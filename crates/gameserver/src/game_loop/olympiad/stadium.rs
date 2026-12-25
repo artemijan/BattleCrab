@@ -157,7 +157,7 @@ pub(super) fn spawn_buffers(world: &mut World, stadium: usize) {
         })
         .unwrap_or_default();
     for (group, npc) in places {
-        instances::spawn_template_npc(world, instance, group, npc);
+        instances::spawn_template_npc(world, instance, group, npc, None);
     }
 }
 

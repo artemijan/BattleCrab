@@ -2,7 +2,7 @@
 
 use super::{FortTimer, announce, is_under_siege, schedule};
 use crate::game_loop::helpers::object_name;
-use crate::game_loop::npc::{despawn_npc_by_oid, doors, introduce_npc, spawn_npc_at};
+use crate::game_loop::npc::{despawn_npc_by_oid, doors, introduce_npc, place_npc_at};
 use crate::game_loop::space::position::maybe_position;
 use crate::model::door::Door;
 use crate::model::fort::{FortNpc, FortRole, FortSpawns, STATE_UNDECIDED};
@@ -30,7 +30,16 @@ mod npc_strings {
     pub const I_FEEL_SO_MUCH_GRIEF: i32 = 1300020;
 }
 
-fn spawn(world: &mut World, fort_id: i32, role: FortRole, spawn: SiegeSpawn, respawn_delay: i32) {
+/// `Spawn.doSpawn`, or with `reuse` `Spawn.respawnNpc(oldNpc)`: the decayed
+/// NPC comes back under its own object id.
+fn spawn(
+    world: &mut World,
+    fort_id: i32,
+    role: FortRole,
+    spawn: SiegeSpawn,
+    respawn_delay: i32,
+    reuse: Option<i32>,
+) {
     let there = world
         .forts
         .get(&fort_id)
@@ -45,13 +54,13 @@ fn spawn(world: &mut World, fort_id: i32, role: FortRole, spawn: SiegeSpawn, res
     if taken {
         return;
     }
-    let Some(oid) = spawn_npc_at(
+    let Some(oid) = place_npc_at(
         world,
         spawn.npc_id,
-        spawn.x,
-        spawn.y,
-        spawn.z,
+        (spawn.x, spawn.y, spawn.z),
         spawn.heading,
+        None,
+        reuse,
     ) else {
         return;
     };
@@ -84,7 +93,7 @@ fn spawn_all(
         .map(|f| spawns(&f.spawns).clone())
         .unwrap_or_default();
     for s in spawns {
-        spawn(world, fort_id, role, s, RESPAWN_SECS);
+        spawn(world, fort_id, role, s, RESPAWN_SECS, None);
     }
 }
 
@@ -120,7 +129,7 @@ pub(super) fn spawn_envoys(world: &mut World, fort_id: i32) {
     let mut came = false;
     for (s, castle) in envoys {
         if crate::game_loop::siege::owner_clan_id_opt(world, castle).is_some() {
-            spawn(world, fort_id, FortRole::Envoy, s, 0);
+            spawn(world, fort_id, FortRole::Envoy, s, 0, None);
             came = true;
         }
     }
@@ -162,7 +171,7 @@ pub(super) fn spawn_commanders(world: &mut World, fort_id: i32) {
         return;
     };
     for (s, n) in world.data.fort_siege.commanders(&name) {
-        spawn(world, fort_id, FortRole::Commander(n), s, 0);
+        spawn(world, fort_id, FortRole::Commander(n), s, 0, None);
     }
 }
 
@@ -172,7 +181,14 @@ pub(super) fn spawn_guards(world: &mut World, fort_id: i32) {
         return;
     };
     for g in guards {
-        spawn(world, fort_id, FortRole::Guard, g.spawn, g.respawn_delay);
+        spawn(
+            world,
+            fort_id,
+            FortRole::Guard,
+            g.spawn,
+            g.respawn_delay,
+            None,
+        );
     }
 }
 
@@ -216,12 +232,17 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
             world,
             npc.fort_id,
             i64::from(npc.respawn_delay) * 1000,
-            FortTimer::Respawn { npc },
+            FortTimer::Respawn {
+                npc,
+                object_id: npc_oid,
+            },
         );
     }
 }
 
-pub(crate) fn respawn(world: &mut World, npc: FortNpc) {
+/// `RespawnTaskManager` → `Spawn.respawnNpc(oldNpc)`: the decayed NPC
+/// `object_id` comes back under its own id.
+pub(crate) fn respawn(world: &mut World, npc: FortNpc, object_id: i32) {
     let siege = is_under_siege(world, npc.fort_id);
     let wanted = match npc.role {
         FortRole::Resident => true,
@@ -234,7 +255,14 @@ pub(crate) fn respawn(world: &mut World, npc: FortNpc) {
         FortRole::Envoy | FortRole::Commander(_) => false,
     };
     if wanted {
-        spawn(world, npc.fort_id, npc.role, npc.spawn, npc.respawn_delay);
+        spawn(
+            world,
+            npc.fort_id,
+            npc.role,
+            npc.spawn,
+            npc.respawn_delay,
+            Some(object_id),
+        );
     }
 }
 

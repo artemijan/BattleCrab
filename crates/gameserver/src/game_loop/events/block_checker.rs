@@ -543,7 +543,8 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
     let c = COORDS[i];
     for n in 0..count {
         let (x, y) = (c[4] + world.roll(801) - 400, c[5] + world.roll(801) - 400);
-        let Some(oid) = crate::game_loop::npc::spawn_minion_npc_at(world, BLOCK, x, y, Z, 1) else {
+        let Some(oid) = crate::game_loop::npc::spawn_minion_npc_at(world, BLOCK, x, y, Z, 1, None)
+        else {
             continue;
         };
         // Red first, then alternating.
@@ -591,7 +592,8 @@ pub(crate) fn spawn_girl(world: &mut World, x: i32, y: i32, leaves_tick: u64) {
     if world.tick >= leaves_tick {
         return;
     }
-    let Some(girl) = crate::game_loop::npc::spawn_minion_npc_at(world, GIRL, x, y, Z, 1) else {
+    let Some(girl) = crate::game_loop::npc::spawn_minion_npc_at(world, GIRL, x, y, Z, 1, None)
+    else {
         return;
     };
     world

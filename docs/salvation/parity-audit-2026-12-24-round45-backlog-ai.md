@@ -1,0 +1,27 @@
+# Parity audit 2026-12-24, round 45 backlog: respawn and saved-move tail
+
+Java reference: L2J_Mobius `368d1d560b0`, `L2J_Mobius_05.0_Salvation` (read with `git show`).
+
+Java files: `model/spawns/Spawn.java` (`decreaseCount`, `respawnNpc`, `initializeNpc`), `model/spawns/NpcSpawnTemplate.java` (`spawnNpc`), `managers/SiegeGuardManager.java` (`spawnSiegeGuard`, `loadSiegeGuard`), `model/siege/Fort.java` (`initNpcs` and the other `Spawn`-backed fortress spawns), `ai/PlayerAI.java` (`changeIntention`, `onActionReadyToAct`, `onActionCancel`, `onActionFinishCasting`, `onIntentionMoveTo`), `model/actor/Creature.java` (the `READY_TO_ACT` notifiers).
+
+Port files (under `crates/gameserver/src/`): `game_loop/npc/mod.rs` (`spawn_minion_npc_at` takes `reuse`; its other callers pass `None`), `game_loop/space/instances.rs` (`spawn_template_npc`, `schedule_respawn`), `game_loop/fort/mod.rs` (`FortTimer::Respawn`), `game_loop/fort/npcs.rs` (`spawn`, `schedule_respawn`, `respawn`), `game_loop/siege/battlefield.rs` (`spawn_guard`, `schedule_guard_respawn`, `respawn_guard`), `scheduler.rs` (`InstanceNpcRespawn`, `SiegeGuardRespawn`), `game_loop/tasks.rs`, `game_loop/olympiad/stadium.rs`, `skills/trap.rs`, `npc/minions.rs`, `npc/doppelganger.rs`, `events/block_checker.rs` (new argument only), `game_loop/combat/intent.rs` (`player_combat_tick`, `player_attack_think`).
+
+Tests: `game_loop/tests/round45_backlog_ai_tests.rs`. `instance_script_tests.rs::an_instance_spawn_line_respawns_into_its_world` changed: the respawned Handyman is now the same object, not a fresh id; `social_tests.rs` only for the new argument. Built with clippy; the tests were not run (the main agent runs the suite after the merge).
+
+Legend: **F** fixed, **C** compared and matches, **Left:** not done, with the reason. V/M/J are the backlog's severities.
+
+## Entries
+
+1. **M** Saved-move tail: a move saved after a cast while skill-blocked (not stunned) gets one more ActionFailed on the next tick if an `Intent` stands, then is dropped (Java keeps it until the next event) — round44-backlog-ai §Left
+   **F.** Java has `READY_TO_ACT` only from the attack paths (`Creature.doAttack`'s finish, and the 300 ms / 1000 ms `NotifyAITask` of a refused shot) and `FINISH_CASTING` from `stopCasting`. `_nextIntention` is replayed only there, cleared by `onActionCancel` and by any `changeIntention` other than a good-skill CAST. Between events nothing looks at it: a move that `onIntentionMoveTo` saved again because the player is skill-disabled waits while the standing intention thinks on. The port's `player_combat_tick` replayed a saved move on every tick once no swing was running, so such a move got one more `ActionFailed` and was dropped (`after_cast == false`). Now the sweep replays a saved move only on the tick its swing ends (`attack_end_tick == tick`, the `READY_TO_ACT` moment; the `AttackFinish` task already does it, this keeps the order should the think run first), still waits silently mid-swing and while action-blocked, and otherwise leaves the move saved and lets the intention think. `player_attack_think`'s in-loop backstop replayed any `QueuedAction`; `thinkAttack` checks `_queuedSkill` only, so it now replays a queued skill only. Test `a_move_saved_after_a_cast_waits_for_the_next_event`.
+
+2. **M** Respawn object-id reuse tail: instance, fortress and siege-guard respawns still allocate a new object id where Java's `Spawn.respawnNpc(oldNpc)` keeps the object (the spawn-line and GM-spawn respawns keep it since round 44) — round44-backlog-ai §Left
+   **F.** All three are `Spawn`s in Java (instance lines through `NpcSpawnTemplate.spawnNpc`, fortress NPCs through `Fort`'s `Spawn` + `setRespawnDelay`, garrison guards through `SiegeGuardManager`'s `Spawn`), so `decreaseCount(oldNpc)` → `RespawnTaskManager` → `respawnNpc(oldNpc)` → `initializeNpc(oldNpc)` (`refreshID()` commented out) brings back the same object; for an instance, `instance.addNpc(oldNpc)` re-registers it. Port, reusing round 44's id threading (`build_npc_entity`'s `reuse`):
+   - Instance: `InstanceNpcRespawn` carries `object_id` (set in `schedule_respawn`); `spawn_template_npc(.., reuse)` places through `npc::spawn_minion_npc_at(.., reuse)`, so the instance tag and `on_spawn_announce` order is unchanged. The instance's NPC list keeps a decayed id, so a reused one is not pushed again (Java's `addNpc` adds to a set). A reused leader takes back its live escort with `minions::readopt_escort` before the top-up, as round 44's spawn-line respawn does.
+   - Fortress: `FortTimer::Respawn` carries `object_id`; `npcs::respawn` passes it to `npcs::spawn(.., reuse)`, which places with `place_npc_at(.., None, reuse)`.
+   - Siege guard: `SiegeGuardRespawn` carries `object_id` (set in `schedule_guard_respawn`); `respawn_guard` passes it to `spawn_guard(.., reuse)`, which places with `place_npc_at`.
+   Tests `a_fortress_respawn_keeps_the_object_id`, `a_siege_guard_respawn_keeps_the_object_id`; the instance case is `an_instance_spawn_line_respawns_into_its_world` (updated).
+
+## Left
+
+- A swing aborted by something other than an action block (the port's `abort_attack` keeps `attack_end_tick`) with a saved move and a standing intention: the sweep still replays the move on that swing's end tick, where Java's cancelled `READY_TO_ACT` does not. The port has no per-swing "finish consumed" marker; a stun, sleep or paralysis (the common abort) still waits.

@@ -624,8 +624,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 instance_id,
                 group_idx,
                 npc_idx,
+                object_id,
             } => {
-                instances::spawn_template_npc(world, instance_id, group_idx, npc_idx);
+                instances::spawn_template_npc(
+                    world,
+                    instance_id,
+                    group_idx,
+                    npc_idx,
+                    Some(object_id),
+                );
             }
             ScheduledTask::FrintezzaIntro { instance_id, step } => {
                 frintezza::handle_intro_step(world, instance_id, step)
@@ -888,8 +895,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 castle_id,
                 epoch,
                 slot,
+                object_id,
             } => {
-                siege::respawn_guard(world, castle_id, epoch, slot);
+                siege::respawn_guard(world, castle_id, epoch, slot, object_id);
             }
             ScheduledTask::Fort { fort_id, timer } => {
                 crate::game_loop::fort::handle_timer(world, fort_id, timer);

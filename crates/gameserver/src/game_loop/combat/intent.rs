@@ -590,7 +590,16 @@ pub(crate) fn player_combat_tick(world: &mut World) {
         // A move clicked mid-swing (`saveNextIntention(MOVE_TO)`) left the
         // intention standing: nothing thinks about it until the swing ends,
         // and then `onActionReadyToAct` replays the move before the think, so
-        // the attack's target dying with the swing does not drop it.
+        // the attack's target dying with the swing does not drop it. The
+        // `AttackFinish` task is that replay; this one, at the swing's end
+        // tick only, keeps the order should the think run first. Stunned,
+        // asleep or paralysed, the stun aborted the swing, so no
+        // `READY_TO_ACT` comes; the move waits, and the stun's end
+        // (`BlockActions.onExit` → ACTIVE) forgets it. A move saved outside a
+        // swing (skill-disabled, or saved again after a cast) waits in
+        // `_nextIntention` for the next `READY_TO_ACT` / `FINISH_CASTING`
+        // while the intention thinks on: no replay here, which would answer
+        // one more `ActionFailed` and drop it.
         if matches!(
             world
                 .objects
@@ -601,23 +610,23 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             .has_component::<components::combat::Casting>(&object_id)
             && !helpers::is_dead(world, object_id)
         {
-            // Stunned, asleep or paralysed: the stun aborted the swing, so no
-            // `READY_TO_ACT` comes; the move waits, and the stun's end
-            // (`BlockActions.onExit` → ACTIVE) forgets it.
-            if world
+            let swing_end = world
                 .objects
                 .get_component::<components::combat::AttackState>(&object_id)
-                .is_some_and(|st| st.attack_end_tick > world.tick)
+                .map_or(0, |st| st.attack_end_tick);
+            if swing_end > world.tick
                 || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
             {
                 continue;
             }
-            run_queued_action(world, object_id, false);
-            if !world
-                .objects
-                .has_component::<components::combat::Intent>(&object_id)
-            {
-                continue;
+            if swing_end == world.tick {
+                run_queued_action(world, object_id, false);
+                if !world
+                    .objects
+                    .has_component::<components::combat::Intent>(&object_id)
+                {
+                    continue;
+                }
             }
         }
         match world
@@ -724,10 +733,14 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     // `thinkAttack`'s queued-skill check). Normally the `AttackFinish` task
     // consumed it already this tick — this is the in-loop backstop. A cast
     // takes over the turn; anything else interleaves with the loop.
-    if world
-        .objects
-        .has_component::<components::combat::QueuedAction>(&object_id)
-    {
+    // `thinkAttack` checks `_queuedSkill` only; a saved move waits for its
+    // `READY_TO_ACT`.
+    if matches!(
+        world
+            .objects
+            .get_component::<components::combat::QueuedAction>(&object_id),
+        Some(components::combat::QueuedAction::Skill { .. })
+    ) {
         run_queued_action(world, object_id, false);
         // A cast takes over; a replay refused inside `castSkill` set the
         // player IDLE (`doCast`'s failed cast), which ends the loop too.

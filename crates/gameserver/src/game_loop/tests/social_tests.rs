@@ -1393,7 +1393,7 @@ fn a_boss_spawn_is_announced_server_wide() {
     // exists (see `spawn_minion_npc_at`).
     let _ = boss;
     drain(&mut rx);
-    game_loop::npc::spawn_minion_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    game_loop::npc::spawn_minion_npc_at(&mut world, 25001, 0, 0, 0, 0, None).expect("spawned");
     assert!(
         drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
         "a minion is a reinforcement, not an event"

@@ -78,9 +78,15 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     let Some(pos) = world.objects.get_component::<Position>(&effected).copied() else {
         return;
     };
-    let Some(oid) =
-        crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, pos.x, pos.y, pos.z, pos.heading)
-    else {
+    let Some(oid) = crate::game_loop::npc::spawn_minion_npc_at(
+        world,
+        npc_id,
+        pos.x,
+        pos.y,
+        pos.z,
+        pos.heading,
+        None,
+    ) else {
         return;
     };
     // `fullRestore()` is the spawn's own full HP/MP; `setInvul(true)`.
@@ -145,7 +151,7 @@ pub(crate) fn lay(
 ) -> Option<i32> {
     let template = world.data.npc_data.get(npc_id)?;
     let skill = template.ai_skill_params.get("trap_skill").copied();
-    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading)?;
+    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading, None)?;
     world.objects.add_components(
         &oid,
         (

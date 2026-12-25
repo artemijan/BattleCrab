@@ -107,7 +107,8 @@ fn an_empty_zero_world_goes_when_its_last_player_leaves() {
 }
 
 /// A Handyman line carries `respawnTime="15sec"`: after its corpse decays the
-/// NPC comes back into the same world.
+/// NPC comes back into the same world, as the same object
+/// (`Spawn.respawnNpc(oldNpc)`), listed once.
 #[test]
 fn an_instance_spawn_line_respawns_into_its_world() {
     let (mut world, _rx) = belis_world();
@@ -140,11 +141,11 @@ fn an_instance_spawn_line_respawns_into_its_world() {
     advance_ticks(&mut world, 150);
     let after = handymen(&world);
     assert_eq!(after.len(), 4, "the line respawned");
-    let fresh = *after.iter().find(|oid| !before.contains(oid)).unwrap();
+    assert_eq!(after, before, "back under its own id");
     assert_eq!(
         world
             .objects
-            .get_component::<InstanceId>(&fresh)
+            .get_component::<InstanceId>(&victim)
             .map(|i| i.0),
         Some(id)
     );

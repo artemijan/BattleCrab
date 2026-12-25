@@ -52,8 +52,11 @@ pub enum FortTimer {
     MaxOwnTime { seq: u64 },
     /// `FortFunction.FunctionTask`, for the period ending at `due`.
     Function { func_type: i32, due: i64 },
-    /// `Spawn`'s respawn.
-    Respawn { npc: crate::model::fort::FortNpc },
+    /// `Spawn`'s respawn of the decayed NPC `object_id`.
+    Respawn {
+        npc: crate::model::fort::FortNpc,
+        object_id: i32,
+    },
     /// The envoys of castles without a lord look again.
     Envoys { seq: u64 },
     /// `CastleAmbassador`'s `DESPAWN`.
@@ -115,7 +118,7 @@ pub(crate) fn handle_timer(world: &mut World, fort_id: i32, timer: FortTimer) {
         FortTimer::Function { func_type, due } => {
             owner::function_period_ended(world, fort_id, func_type, due);
         }
-        FortTimer::Respawn { npc } => respawn(world, npc),
+        FortTimer::Respawn { npc, object_id } => respawn(world, npc, object_id),
         FortTimer::Envoys { seq } => {
             if fort.envoy_task == Some(seq) && fort.state == STATE_UNDECIDED {
                 npcs::spawn_envoys(world, fort_id);

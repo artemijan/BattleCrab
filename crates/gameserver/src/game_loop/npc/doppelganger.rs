@@ -89,7 +89,7 @@ pub(crate) fn summon(
         } else {
             -world.roll(21)
         };
-        let Some(oid) = super::spawn_minion_npc_at(world, npc_id, x, y, pos.z, 0) else {
+        let Some(oid) = super::spawn_minion_npc_at(world, npc_id, x, y, pos.z, 0, None) else {
             continue;
         };
         if let Some(npc) = world.objects.get_component_mut::<super::Npc>(&oid) {

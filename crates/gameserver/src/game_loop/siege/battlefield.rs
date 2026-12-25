@@ -519,12 +519,13 @@ pub(super) fn spawn_siege_guards(world: &mut World, castle_id: i32) {
             }
             None => return,
         };
-        spawn_guard(world, castle_id, index);
+        spawn_guard(world, castle_id, index, None);
     }
 }
 
-/// `Spawn.doSpawn` for one garrison slot.
-fn spawn_guard(world: &mut World, castle_id: i32, index: usize) {
+/// `Spawn.doSpawn` for one garrison slot, or with `reuse`
+/// `Spawn.respawnNpc(oldNpc)`: the decayed guard comes back under its own id.
+fn spawn_guard(world: &mut World, castle_id: i32, index: usize, reuse: Option<i32>) {
     let Some(s) = world
         .sieges
         .get(&castle_id)
@@ -533,8 +534,14 @@ fn spawn_guard(world: &mut World, castle_id: i32, index: usize) {
     else {
         return;
     };
-    let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
-    else {
+    let Some(oid) = crate::game_loop::npc::place_npc_at(
+        world,
+        s.npc_id,
+        (s.x, s.y, s.z),
+        s.heading,
+        None,
+        reuse,
+    ) else {
         return;
     };
     // `spawn.getLastSpawn().setImmobilized(holder.isStationary())`, for an npc
@@ -599,6 +606,7 @@ pub(crate) fn schedule_guard_respawn(world: &mut World, npc_oid: i32) {
                 castle_id,
                 epoch,
                 slot,
+                object_id: npc_oid,
             },
         );
     }
@@ -606,7 +614,13 @@ pub(crate) fn schedule_guard_respawn(world: &mut World, npc_oid: i32) {
 
 /// The respawn [`schedule_guard_respawn`] armed: the guard comes back unless
 /// its garrison was unspawned or its control tower fell in the meantime.
-pub(crate) fn respawn_guard(world: &mut World, castle_id: i32, epoch: u32, slot: usize) {
+pub(crate) fn respawn_guard(
+    world: &mut World,
+    castle_id: i32,
+    epoch: u32,
+    slot: usize,
+    object_id: i32,
+) {
     let due = world.sieges.get(&castle_id).is_some_and(|s| {
         s.guard_epoch == epoch
             && s.guards
@@ -614,6 +628,6 @@ pub(crate) fn respawn_guard(world: &mut World, castle_id: i32, epoch: u32, slot:
                 .is_some_and(|g| g.do_respawn && g.oid == 0)
     });
     if due {
-        spawn_guard(world, castle_id, slot);
+        spawn_guard(world, castle_id, slot, Some(object_id));
     }
 }

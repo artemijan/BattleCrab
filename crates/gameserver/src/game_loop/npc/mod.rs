@@ -523,7 +523,9 @@ pub(crate) fn place_npc_at(
 /// It needs its own entry point because `MinionOf` can only be attached once
 /// the entity exists, so an announcement inside the spawn itself would fire
 /// before anything could suppress it. Same reason `clear_champion_for_raid_
-/// minion` runs at the call site.
+/// minion` runs at the call site. An instance line's respawn passes the
+/// decayed NPC's id as `reuse` (`Spawn.respawnNpc(oldNpc)` brings it back
+/// under its own id).
 pub(crate) fn spawn_minion_npc_at(
     world: &mut World,
     npc_id: i32,
@@ -531,6 +533,7 @@ pub(crate) fn spawn_minion_npc_at(
     y: i32,
     z: i32,
     heading: i32,
+    reuse: Option<i32>,
 ) -> Option<i32> {
     spawn_npc_entity(
         world,
@@ -544,7 +547,7 @@ pub(crate) fn spawn_minion_npc_at(
         (0, 0, 0),
         0,
         None,
-        None,
+        reuse,
     )
 }
 

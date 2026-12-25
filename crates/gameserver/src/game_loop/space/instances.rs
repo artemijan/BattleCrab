@@ -31,7 +31,7 @@ pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Optio
         }
         for (npc_idx, line) in group.npcs.iter().enumerate() {
             for _ in 0..line.count {
-                spawn_template_npc(world, instance_id, group_idx, npc_idx);
+                spawn_template_npc(world, instance_id, group_idx, npc_idx, None);
             }
         }
     }
@@ -40,11 +40,15 @@ pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Optio
 
 /// One NPC of a template spawn line into a live instance, tagged with its line so a
 /// `respawnTime` brings it back here. A no-op once the instance is gone.
+/// A respawn passes the decayed NPC's id as `reuse`: `Spawn.respawnNpc(oldNpc)`
+/// re-initialises the same object, so it keeps its id (and its place in the
+/// instance's NPC list), and a leader takes back its surviving escort.
 pub(crate) fn spawn_template_npc(
     world: &mut World,
     instance_id: i32,
     group_idx: usize,
     npc_idx: usize,
+    reuse: Option<i32>,
 ) -> Option<i32> {
     let template_id = world.instances.get(instance_id)?.template_id;
     let spawn = world
@@ -73,12 +77,17 @@ pub(crate) fn spawn_template_npc(
     } else {
         (spawn.x, spawn.y, spawn.z, spawn.heading)
     };
-    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, spawn.npc_id, x, y, z, heading)?;
+    let oid =
+        crate::game_loop::npc::spawn_minion_npc_at(world, spawn.npc_id, x, y, z, heading, reuse)?;
+    let reused = reuse == Some(oid);
     world.objects.add_components(&oid, InstanceId(instance_id));
     world
         .objects
         .add_components(&oid, InstanceSpawn { group_idx, npc_idx });
-    world.instances.record_npc(instance_id, oid);
+    // The instance's list keeps a decayed NPC's id, so a reused one is in it.
+    if !reused {
+        world.instances.record_npc(instance_id, oid);
+    }
     // `spawnAnimation` → `Spawn.doSpawn(true)`: shown as summoned. Java never
     // clears the flag, and a respawn reuses the same NPC, so it stays.
     if spawn.spawn_animation
@@ -92,6 +101,9 @@ pub(crate) fn spawn_template_npc(
     crate::game_loop::npc::introduce_npc(world, oid);
     crate::game_loop::npc::on_spawn_announce(world, oid);
     // `Monster.onSpawn`: a leader brings its escort, and the line's own.
+    if reused {
+        crate::game_loop::npc::minions::readopt_escort(world, oid);
+    }
     crate::game_loop::npc::minions::spawn_minions(world, oid);
     if !spawn.minions.is_empty() {
         crate::game_loop::npc::minions::attach_minions(world, oid, spawn.minions);
@@ -131,6 +143,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
             instance_id,
             group_idx,
             npc_idx,
+            object_id: npc_oid,
         },
     );
 }
@@ -365,7 +378,7 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
         }
         for (npc_idx, line) in group.npcs.iter().enumerate() {
             for _ in 0..line.count {
-                spawn_template_npc(world, instance_id, group_idx, npc_idx);
+                spawn_template_npc(world, instance_id, group_idx, npc_idx, None);
             }
         }
     }
@@ -407,7 +420,7 @@ pub(crate) fn spawn_npc(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading)?;
+    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading, None)?;
     world.objects.add_components(&oid, InstanceId(instance_id));
     world.instances.record_npc(instance_id, oid);
     crate::game_loop::npc::introduce_npc(world, oid);

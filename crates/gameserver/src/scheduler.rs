@@ -559,11 +559,13 @@ pub enum ScheduledTask {
         instance_id: i32,
         seq: u64,
     },
-    /// An instance spawn line's `respawnTime` respawn.
+    /// An instance spawn line's `respawnTime` respawn, of the decayed NPC
+    /// `object_id` (`Spawn.respawnNpc(oldNpc)` keeps the object).
     InstanceNpcRespawn {
         instance_id: i32,
         group_idx: usize,
         npc_idx: usize,
+        object_id: i32,
     },
     /// Frintezza (G27 content): one beat of the intro cinematic step machine
     /// (step 0 = the 10-min-later start; the chain spawns the boss ensemble and
@@ -1200,6 +1202,8 @@ pub enum ScheduledTask {
         castle_id: i32,
         epoch: u32,
         slot: usize,
+        /// The decayed guard's object id (`Spawn.respawnNpc(oldNpc)` keeps it).
+        object_id: i32,
     },
     /// Every timer of a fortress.
     Fort {
