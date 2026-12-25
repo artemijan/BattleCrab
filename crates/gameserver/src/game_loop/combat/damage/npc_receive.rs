@@ -75,24 +75,7 @@ pub(crate) fn npc_receive_damage(
     // only: the events, the cap and the damage message see the whole hit.
     // Java omits an `else` and applies `value/2` *and* `value` for 1.5x;
     // fixed (plan F16, see `AdvancedHeadquarter`).
-    let hp_divisor = {
-        let cfg = &world.cfg.champion;
-        let is_champion = cfg.enable
-            && world
-                .objects
-                .get_component::<Npc>(&npc_oid)
-                .is_some_and(|n| n.champion);
-        if is_champion && cfg.hp != 0 {
-            cfg.hp as f64
-        } else if world
-            .objects
-            .has_component::<data::model::components::player::AdvancedHeadquarter>(&npc_oid)
-        {
-            2.0
-        } else {
-            1.0
-        }
-    };
+    let hp_divisor = hp_divisor(world, npc_oid);
 
     // `Attackable.reduceCurrentHp` opens with the loot-privilege block: a
     // big-enough command channel claims (or refreshes) raid looting rights
@@ -253,63 +236,8 @@ pub(crate) fn npc_receive_damage(
         npc::ai::on_npc_attacked_think(world, npc_oid);
     }
 
-    // `Guard.addDamage`: after `super.addDamage`, the struck guard follows the
-    // attacker with `addDamageHate(attacker, 0, 10)`, and so does every other
-    // guard within 500 — a town guard hit by anyone brings the post with it.
-    if !folk
-        && attacker_oid != npc_oid
-        && world
-            .objects
-            .get_component::<Npc>(&npc_oid)
-            .is_some_and(|n| n.is_guard(&world.data))
-    {
-        let mut guards = vec![npc_oid];
-        if let (Some(region), Some(pos)) = (
-            crate::game_loop::space::position::region_cell_of(world, npc_oid),
-            crate::game_loop::space::position::maybe_position(world, npc_oid),
-        ) {
-            guards.extend(npc::ai::perception::guards_in_range(
-                world,
-                npc_oid,
-                region,
-                (pos.x, pos.y, pos.z),
-                Npc::is_guard,
-            ));
-        }
-        for guard in guards {
-            npc::minions::add_hate(world, guard, attacker_oid, 10.0);
-        }
-    }
-
-    // `Defender.addDamage`: after `super.addDamage`, every other `Defender`
-    // (a siege guard or a fortress commander) within 500 takes
-    // `addDamageHate(attacker, 0, 10)` — a struck siege guard brings the
-    // guards around it. `Defender.addDamageHate` ignores a `Defender`
-    // attacker. The port gave the struck guard its blow's hate only.
-    let is_defender = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<Npc>(&oid)
-            .is_some_and(|n| n.is_defender(&world.data))
-    };
-    if attacker_oid != npc_oid && is_defender(world, npc_oid) && !is_defender(world, attacker_oid) {
-        let defenders = match (
-            crate::game_loop::space::position::region_cell_of(world, npc_oid),
-            crate::game_loop::space::position::maybe_position(world, npc_oid),
-        ) {
-            (Some(region), Some(pos)) => npc::ai::perception::guards_in_range(
-                world,
-                npc_oid,
-                region,
-                (pos.x, pos.y, pos.z),
-                Npc::is_defender,
-            ),
-            _ => Vec::new(),
-        };
-        for defender in defenders {
-            npc::minions::add_hate(world, defender, attacker_oid, 10.0);
-        }
-    }
+    guards_follow(world, npc_oid, attacker_oid, folk);
+    defenders_follow(world, npc_oid, attacker_oid);
 
     // `onActionAttacked`'s minion call: an `Attackable` that fights back pulls
     // its pack in.
@@ -514,6 +442,89 @@ pub(crate) fn npc_receive_damage(
         &server_packets::status_update(npc_oid, helpers::is_playable(world, npc_oid), 0, &updates),
     );
     Some(hp_damage)
+}
+
+/// The divisor `NpcStatus.reduceHp` applies at the HP cut: a champion's
+/// `CHAMPION_HP`, an advanced HQ's 2, otherwise 1.
+fn hp_divisor(world: &World, npc_oid: i32) -> f64 {
+    let cfg = &world.cfg.champion;
+    let is_champion = cfg.enable
+        && world
+            .objects
+            .get_component::<Npc>(&npc_oid)
+            .is_some_and(|n| n.champion);
+    if is_champion && cfg.hp != 0 {
+        cfg.hp as f64
+    } else if world
+        .objects
+        .has_component::<data::model::components::player::AdvancedHeadquarter>(&npc_oid)
+    {
+        2.0
+    } else {
+        1.0
+    }
+}
+
+/// `Guard.addDamage`: after `super.addDamage`, the struck guard follows the
+/// attacker with `addDamageHate(attacker, 0, 10)`, and so does every other
+/// guard within 500 — a town guard hit by anyone brings the post with it.
+fn guards_follow(world: &mut World, npc_oid: i32, attacker_oid: i32, folk: bool) {
+    if !folk
+        && attacker_oid != npc_oid
+        && world
+            .objects
+            .get_component::<Npc>(&npc_oid)
+            .is_some_and(|n| n.is_guard(&world.data))
+    {
+        let mut guards = vec![npc_oid];
+        if let (Some(region), Some(pos)) = (
+            crate::game_loop::space::position::region_cell_of(world, npc_oid),
+            crate::game_loop::space::position::maybe_position(world, npc_oid),
+        ) {
+            guards.extend(npc::ai::perception::guards_in_range(
+                world,
+                npc_oid,
+                region,
+                (pos.x, pos.y, pos.z),
+                Npc::is_guard,
+            ));
+        }
+        for guard in guards {
+            npc::minions::add_hate(world, guard, attacker_oid, 10.0);
+        }
+    }
+}
+
+/// `Defender.addDamage`: after `super.addDamage`, every other `Defender`
+/// (a siege guard or a fortress commander) within 500 takes
+/// `addDamageHate(attacker, 0, 10)` — a struck siege guard brings the
+/// guards around it. `Defender.addDamageHate` ignores a `Defender`
+/// attacker. The port gave the struck guard its blow's hate only.
+fn defenders_follow(world: &mut World, npc_oid: i32, attacker_oid: i32) {
+    let is_defender = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<Npc>(&oid)
+            .is_some_and(|n| n.is_defender(&world.data))
+    };
+    if attacker_oid != npc_oid && is_defender(world, npc_oid) && !is_defender(world, attacker_oid) {
+        let defenders = match (
+            crate::game_loop::space::position::region_cell_of(world, npc_oid),
+            crate::game_loop::space::position::maybe_position(world, npc_oid),
+        ) {
+            (Some(region), Some(pos)) => npc::ai::perception::guards_in_range(
+                world,
+                npc_oid,
+                region,
+                (pos.x, pos.y, pos.z),
+                Npc::is_defender,
+            ),
+            _ => Vec::new(),
+        };
+        for defender in defenders {
+            npc::minions::add_hate(world, defender, attacker_oid, 10.0);
+        }
+    }
 }
 
 /// `UCTower.reduceCurrentHp`, which replaces all of `Creature.reduceCurrentHp`:

@@ -182,7 +182,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
 
     // Uncapped: a huge flat restore fills the pool.
     set_pools(&mut world);
-    effects::cp(&mut world, CASTER, CASTER, 100_000.0, false);
+    effects::vitals::cp(&mut world, CASTER, CASTER, 100_000.0, false);
     assert_eq!(cur_cp(&world), 1000.0, "no cap → restore to full");
 
     // Noblesse Harmony's `PER −40` on `MAX_RECOVERABLE_CP`.
@@ -195,7 +195,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
     world.objects.add_components(&CASTER, mods);
 
     set_pools(&mut world);
-    effects::cp(&mut world, CASTER, CASTER, 100_000.0, false);
+    effects::vitals::cp(&mut world, CASTER, CASTER, 100_000.0, false);
     assert_eq!(
         cur_cp(&world),
         600.0,
@@ -219,7 +219,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
     world.data.skill_data.insert_for_test(blocker.clone());
     effects::apply_continuous_effects(&mut world, CASTER, CASTER, &blocker, None);
     set_pools(&mut world);
-    effects::cp(&mut world, CASTER, CASTER, 100_000.0, false);
+    effects::vitals::cp(&mut world, CASTER, CASTER, 100_000.0, false);
     assert_eq!(cur_cp(&world), 100.0, "HP-blocked, so no CP is restored");
 }
 

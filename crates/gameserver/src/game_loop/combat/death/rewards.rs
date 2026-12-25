@@ -77,9 +77,6 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     // `calculateDistance3D(attacker) > ALT_PARTY_RANGE` drops the entry, so
     // the range is 3D and inclusive).
     let reward_range = world.cfg.character.alt_party_range as f64;
-    let mut shares: Vec<(i32, f64)> = Vec::new();
-    let mut total_damage = 0.0;
-    let mut max_dealer: Option<(i32, f64)> = None;
     // Java `calculateRewards`: `info.getAttacker().getActingPlayer()` — every
     // damage dealer is resolved to the player behind it, so a **summon's**
     // damage counts for its owner. Without this a summoner's pet did all the
@@ -100,76 +97,11 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             .map(|(&oid, info)| (oid, info.damage))
             .collect()
     };
-    for &(dealer_oid, damage) in &entries {
-        let player_oid = crate::game_loop::combat::pvp::acting_player(world, dealer_oid);
-        // Only players earn. A summon resolves to its owner; a mob to itself,
-        // which is not a player and so is skipped as before.
-        if !world.objects.has_component::<Player>(&player_oid) {
-            continue;
-        }
-        // Range is measured from the **earner**, as Java does — a pet fighting
-        // out of its owner's reward range earns them nothing.
-        let Some(ppos) = world.objects.get_component::<Position>(&player_oid) else {
-            continue;
-        };
-        if damage <= 1.0 {
-            continue;
-        }
-        let dist =
-            crate::game_loop::space::distance::dist3d_xyz(ppos.x, ppos.y, ppos.z, nx, ny, nz);
-        if dist > reward_range {
-            continue;
-        }
-        total_damage += damage;
-        // A player who both hit the mob and had a pet hit it appears twice;
-        // merge rather than double-counting them in the share split.
-        if let Some(existing) = shares.iter_mut().find(|(id, _)| *id == player_oid) {
-            existing.1 += damage;
-        } else {
-            shares.push((player_oid, damage));
-        }
-        let merged = shares
-            .iter()
-            .find(|(id, _)| *id == player_oid)
-            .map(|(_, d)| *d)
-            .unwrap_or(damage);
-        if max_dealer.is_none_or(|(_, d)| merged > d) {
-            max_dealer = Some((player_oid, merged));
-        }
-    }
+    let (shares, total_damage, max_dealer) =
+        damage_shares(world, &entries, (nx, ny, nz), reward_range);
 
-    // Java's `damagingParties`: each party's damage is the sum of its
-    // members' **own** aggro entries above 1 — a summon's entry is not a
-    // member's, and no range test applies here.
-    let mut party_damage: Vec<(u32, f64)> = Vec::new();
-    for &(dealer_oid, damage) in &entries {
-        if damage <= 1.0 || !world.objects.has_component::<Player>(&dealer_oid) {
-            continue;
-        }
-        let Some(pid) = world
-            .objects
-            .get_component::<data::model::components::social::PartyRef>(&dealer_oid)
-            .map(|r| r.0)
-        else {
-            continue;
-        };
-        match party_damage.iter_mut().find(|(id, _)| *id == pid) {
-            Some(entry) => entry.1 += damage,
-            None => party_damage.push((pid, damage)),
-        }
-    }
-    // `mostDamageParty`, and its leader when
-    // `mostDamageParty.damage > maxDamage`.
-    let mut most_damage_party: Option<(u32, f64)> = None;
-    for &(pid, damage) in &party_damage {
-        if most_damage_party.is_none_or(|(_, d)| damage > d) {
-            most_damage_party = Some((pid, damage));
-        }
-    }
     let max_damage = max_dealer.map_or(0.0, |(_, d)| d);
-    let top_party_leader = most_damage_party
-        .filter(|&(_, damage)| damage > max_damage)
-        .and_then(|(pid, _)| world.parties.get(&pid).map(|p| p.leader()));
+    let top_party_leader = top_party_leader(world, &entries, max_damage);
 
     // Drops go to the leader of the party that out-damaged the top
     // individual, else to the top damage dealer (fall back to the killer); a
@@ -193,109 +125,16 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 .then_some(killer_oid)
         });
     if let Some(looter) = looter {
-        // `doItemDrop`'s `CursedWeaponsManager.checkDrop(this, player)`,
-        // before the spoil and the death drops.
-        crate::game_loop::items::cursed_weapon::on_monster_killed(world, npc_oid, looter);
-        // `doItemDrop`: a mob that died spoiled rolls its `<spoil>` list into
-        // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
-        // `Sweeper` cast claims it. The level-gap gate uses the same main
-        // damage dealer as the death drops (Java passes the same `player`).
-        // `isSpoiled() && !_plundered`: a plundered mob rolled its spoil
-        // while alive and keeps whatever Plunder left.
-        let spoiled = world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc_oid)
-            .is_some_and(|n| n.spoiler_object_id != 0 && !n.plundered);
-        if spoiled {
-            let sweep = roll_spoil_drops(world, &t, looter);
-            if let Some(npc) = world
-                .objects
-                .get_component_mut::<data::model::npc::Npc>(&npc_oid)
-            {
-                // `_sweepItems.set(...)`: `null`/empty → `isSweepActive()` false.
-                npc.sweep_items = if sweep.is_empty() { None } else { Some(sweep) };
-            }
-        }
-
-        // `Chest.doItemDrop` — a chest that was **not** unlocked rolls a
-        // *different* npc id's drop list (18265-18286 shift by +3536, the
-        // 18287-18298 pairs map onto six fixed ids). So smashing a box open
-        // and picking its lock are two different loot tables, and only the
-        // Unlock path (`setSpecialDrop`) gets the box's own.
-        let drop_template = chest_drop_template(world, npc_oid, &t);
-        let mut drops = roll_drops(
+        drop_loot(
             world,
-            drop_template.as_ref().unwrap_or(&t),
+            npc_oid,
+            &t,
             looter,
+            killer_oid,
+            top_party_leader,
             is_champion,
+            (nx, ny),
         );
-        // The event drops ride the same loop below, but only the template's
-        // own drops are announced for a raid.
-        let death_drop_count = drops.len();
-        // `doEventDrop(lastAttacker, this)` (or the top party's leader): the
-        // event drops go to whoever landed the killing blow, not to the top
-        // damage dealer (round 20).
-        let event_looter = top_party_leader.unwrap_or(killer_oid);
-        drops.extend(event_drops(world, &t, event_looter));
-        // A raid's drops follow `AutoLootRaids` (off on this dist — they hit
-        // the ground even though `AutoLoot` is on), everything else `AutoLoot`
-        // (Java `Attackable.doItemDrop`).
-        let is_raid = crate::game_loop::npc::bosses::raid_curse::gives_raid_curse(world, npc_oid);
-        // `_isRaid && !_isRaidMinion` — the boss itself, not its adds.
-        let announces = t.is_raid();
-        for (index, (item_id, count)) in drops.into_iter().enumerate() {
-            let looter = if index >= death_drop_count {
-                event_looter
-            } else {
-                looter
-            };
-            let party_id = world
-                .objects
-                .get_component::<data::model::components::social::PartyRef>(&looter)
-                .map(|r| r.0);
-            // `isFlying()` sits beside the item-id list at the head of
-            // Java's test: a flying mob's drops never touch the ground.
-            // `EventDropManager.doEventDrop` asks the plain `AutoLoot` (or the
-            // id list), raid or herb alike, not `doItemDrop`'s three-way test.
-            let auto = if index >= death_drop_count {
-                let cfg = &world.cfg.character;
-                cfg.auto_loot_item_ids.contains(&item_id) || cfg.auto_loot
-            } else {
-                auto_loots(world, item_id, is_raid)
-            };
-            if !(t.flying || auto) {
-                // `dropItem(player, drop)`: scattered around the corpse.
-                drop_item_from_npc(world, npc_oid, item_id, count, looter);
-            } else {
-                match party_id {
-                    // `Player.doAutoLoot`: a herb is never shared out.
-                    Some(pid) if !is_herb(world, item_id) => {
-                        crate::game_loop::party::distribute_item(
-                            world,
-                            pid,
-                            looter,
-                            item_id,
-                            count,
-                            (nx, ny),
-                        )
-                    }
-                    _ => give_item(world, looter, item_id, count),
-                }
-            }
-            // "Broadcast message if RaidBoss was defeated" — once per drop,
-            // looted or on the ground.
-            if announces && index < death_drop_count {
-                let sm = server_packets::system_message_with(
-                    C1_DIED_AND_DROPPED_S3_S2_S,
-                    &[
-                        SmParam::Text(t.name.clone()),
-                        SmParam::ItemName(item_id),
-                        SmParam::Long(count),
-                    ],
-                );
-                crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &sm);
-            }
-        }
     }
     // `doItemDrop(lastAttacker)` with no player to drop for: a fake player's
     // kill drops loot under `FakePlayerCanDropItems`.
@@ -509,6 +348,211 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             is_raid,
             use_vitality_rate,
         );
+    }
+}
+
+/// The damage shares: each aggro entry resolved to the player behind it,
+/// kept when it dealt more than 1 and stands within `reward_range` (3D,
+/// inclusive) of the corpse, a player's own and pet's entries merged. Returns
+/// the shares, their total and the top dealer.
+fn damage_shares(
+    world: &World,
+    entries: &[(i32, f64)],
+    (nx, ny, nz): (i32, i32, i32),
+    reward_range: f64,
+) -> (Vec<(i32, f64)>, f64, Option<(i32, f64)>) {
+    let mut shares: Vec<(i32, f64)> = Vec::new();
+    let mut total_damage = 0.0;
+    let mut max_dealer: Option<(i32, f64)> = None;
+    for &(dealer_oid, damage) in entries {
+        let player_oid = crate::game_loop::combat::pvp::acting_player(world, dealer_oid);
+        // Only players earn. A summon resolves to its owner; a mob to itself,
+        // which is not a player and so is skipped as before.
+        if !world.objects.has_component::<Player>(&player_oid) {
+            continue;
+        }
+        // Range is measured from the **earner**, as Java does — a pet fighting
+        // out of its owner's reward range earns them nothing.
+        let Some(ppos) = world.objects.get_component::<Position>(&player_oid) else {
+            continue;
+        };
+        if damage <= 1.0 {
+            continue;
+        }
+        let dist =
+            crate::game_loop::space::distance::dist3d_xyz(ppos.x, ppos.y, ppos.z, nx, ny, nz);
+        if dist > reward_range {
+            continue;
+        }
+        total_damage += damage;
+        // A player who both hit the mob and had a pet hit it appears twice;
+        // merge rather than double-counting them in the share split.
+        if let Some(existing) = shares.iter_mut().find(|(id, _)| *id == player_oid) {
+            existing.1 += damage;
+        } else {
+            shares.push((player_oid, damage));
+        }
+        let merged = shares
+            .iter()
+            .find(|(id, _)| *id == player_oid)
+            .map(|(_, d)| *d)
+            .unwrap_or(damage);
+        if max_dealer.is_none_or(|(_, d)| merged > d) {
+            max_dealer = Some((player_oid, merged));
+        }
+    }
+    (shares, total_damage, max_dealer)
+}
+
+/// Java's `damagingParties`: each party's damage is the sum of its
+/// members' **own** aggro entries above 1 — a summon's entry is not a
+/// member's, and no range test applies here.
+///
+/// Returns that party's leader when `mostDamageParty.damage > maxDamage`.
+fn top_party_leader(world: &World, entries: &[(i32, f64)], max_damage: f64) -> Option<i32> {
+    let mut party_damage: Vec<(u32, f64)> = Vec::new();
+    for &(dealer_oid, damage) in entries {
+        if damage <= 1.0 || !world.objects.has_component::<Player>(&dealer_oid) {
+            continue;
+        }
+        let Some(pid) = world
+            .objects
+            .get_component::<data::model::components::social::PartyRef>(&dealer_oid)
+            .map(|r| r.0)
+        else {
+            continue;
+        };
+        match party_damage.iter_mut().find(|(id, _)| *id == pid) {
+            Some(entry) => entry.1 += damage,
+            None => party_damage.push((pid, damage)),
+        }
+    }
+    // `mostDamageParty`, and its leader when
+    // `mostDamageParty.damage > maxDamage`.
+    let mut most_damage_party: Option<(u32, f64)> = None;
+    for &(pid, damage) in &party_damage {
+        if most_damage_party.is_none_or(|(_, d)| damage > d) {
+            most_damage_party = Some((pid, damage));
+        }
+    }
+    most_damage_party
+        .filter(|&(_, damage)| damage > max_damage)
+        .and_then(|(pid, _)| world.parties.get(&pid).map(|p| p.leader()))
+}
+
+/// `doItemDrop` for `looter`: the cursed-weapon check, the spoil roll, the
+/// death and event drops — on the ground, auto-looted or shared out by the
+/// party — and a raid boss's drop announcement.
+fn drop_loot(
+    world: &mut World,
+    npc_oid: i32,
+    t: &data::npc_data::NpcTemplate,
+    looter: i32,
+    killer_oid: i32,
+    top_party_leader: Option<i32>,
+    is_champion: bool,
+    (nx, ny): (i32, i32),
+) {
+    // `doItemDrop`'s `CursedWeaponsManager.checkDrop(this, player)`,
+    // before the spoil and the death drops.
+    crate::game_loop::items::cursed_weapon::on_monster_killed(world, npc_oid, looter);
+    // `doItemDrop`: a mob that died spoiled rolls its `<spoil>` list into
+    // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
+    // `Sweeper` cast claims it. The level-gap gate uses the same main
+    // damage dealer as the death drops (Java passes the same `player`).
+    // `isSpoiled() && !_plundered`: a plundered mob rolled its spoil
+    // while alive and keeps whatever Plunder left.
+    let spoiled = world
+        .objects
+        .get_component::<data::model::npc::Npc>(&npc_oid)
+        .is_some_and(|n| n.spoiler_object_id != 0 && !n.plundered);
+    if spoiled {
+        let sweep = roll_spoil_drops(world, t, looter);
+        if let Some(npc) = world
+            .objects
+            .get_component_mut::<data::model::npc::Npc>(&npc_oid)
+        {
+            // `_sweepItems.set(...)`: `null`/empty → `isSweepActive()` false.
+            npc.sweep_items = if sweep.is_empty() { None } else { Some(sweep) };
+        }
+    }
+
+    // `Chest.doItemDrop` — a chest that was **not** unlocked rolls a
+    // *different* npc id's drop list (18265-18286 shift by +3536, the
+    // 18287-18298 pairs map onto six fixed ids). So smashing a box open
+    // and picking its lock are two different loot tables, and only the
+    // Unlock path (`setSpecialDrop`) gets the box's own.
+    let drop_template = chest_drop_template(world, npc_oid, t);
+    let mut drops = roll_drops(
+        world,
+        drop_template.as_ref().unwrap_or(t),
+        looter,
+        is_champion,
+    );
+    // The event drops ride the same loop below, but only the template's
+    // own drops are announced for a raid.
+    let death_drop_count = drops.len();
+    // `doEventDrop(lastAttacker, this)` (or the top party's leader): the
+    // event drops go to whoever landed the killing blow, not to the top
+    // damage dealer (round 20).
+    let event_looter = top_party_leader.unwrap_or(killer_oid);
+    drops.extend(event_drops(world, t, event_looter));
+    // A raid's drops follow `AutoLootRaids` (off on this dist — they hit
+    // the ground even though `AutoLoot` is on), everything else `AutoLoot`
+    // (Java `Attackable.doItemDrop`).
+    let is_raid = crate::game_loop::npc::bosses::raid_curse::gives_raid_curse(world, npc_oid);
+    // `_isRaid && !_isRaidMinion` — the boss itself, not its adds.
+    let announces = t.is_raid();
+    for (index, (item_id, count)) in drops.into_iter().enumerate() {
+        let looter = if index >= death_drop_count {
+            event_looter
+        } else {
+            looter
+        };
+        let party_id = world
+            .objects
+            .get_component::<data::model::components::social::PartyRef>(&looter)
+            .map(|r| r.0);
+        // `isFlying()` sits beside the item-id list at the head of
+        // Java's test: a flying mob's drops never touch the ground.
+        // `EventDropManager.doEventDrop` asks the plain `AutoLoot` (or the
+        // id list), raid or herb alike, not `doItemDrop`'s three-way test.
+        let auto = if index >= death_drop_count {
+            let cfg = &world.cfg.character;
+            cfg.auto_loot_item_ids.contains(&item_id) || cfg.auto_loot
+        } else {
+            auto_loots(world, item_id, is_raid)
+        };
+        if !(t.flying || auto) {
+            // `dropItem(player, drop)`: scattered around the corpse.
+            drop_item_from_npc(world, npc_oid, item_id, count, looter);
+        } else {
+            match party_id {
+                // `Player.doAutoLoot`: a herb is never shared out.
+                Some(pid) if !is_herb(world, item_id) => crate::game_loop::party::distribute_item(
+                    world,
+                    pid,
+                    looter,
+                    item_id,
+                    count,
+                    (nx, ny),
+                ),
+                _ => give_item(world, looter, item_id, count),
+            }
+        }
+        // "Broadcast message if RaidBoss was defeated" — once per drop,
+        // looted or on the ground.
+        if announces && index < death_drop_count {
+            let sm = server_packets::system_message_with(
+                C1_DIED_AND_DROPPED_S3_S2_S,
+                &[
+                    SmParam::Text(t.name.clone()),
+                    SmParam::ItemName(item_id),
+                    SmParam::Long(count),
+                ],
+            );
+            crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &sm);
+        }
     }
 }
 

@@ -1,7 +1,8 @@
 //! The instant (one-shot) skill effects — Java's `AbstractEffect.instant()`
 //! implementations, one function per [`data::model::skill::effects::SkillEffect`] variant.
 //!
-//! These were the fat arms of [`super::effects::apply_skill_effects`]'s match.
+//! These were the fat arms of the instant dispatch
+//! ([`super::effects::apply_instant_effects`] and its effect families).
 //! They are pure extractions: each body is its original arm verbatim, with the
 //! loop's `continue` (skip to the next effect) rewritten as `return`, which is
 //! equivalent because the match was the last statement in the effect loop.
@@ -27,7 +28,7 @@ pub(crate) mod magic;
 pub(in crate::game_loop::skills) mod physical;
 
 /// The per-cast state the instant effects share, computed once by
-/// `apply_skill_effects` before it walks the effect list.
+/// `effects::cast_ctx` before `apply_instant_effects` walks the effect list.
 #[derive(Clone, Copy)]
 pub(super) struct CastCtx {
     pub caster_oid: i32,

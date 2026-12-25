@@ -50,7 +50,7 @@ fn add_sowable_mob(world: &mut World, npc_id: i32, level: i32) {
 /// `Harvesting` on the dead mob hands it over (and clears it).
 #[test]
 fn sow_then_harvest_yields_the_crop() {
-    use crate::game_loop::skills::effects::{apply_harvesting, apply_sow};
+    use crate::game_loop::skills::effects::gathering::{apply_harvesting, apply_sow};
     use data::model::components::stats::Vitals;
     use data::model::npc::Npc;
 
@@ -126,7 +126,7 @@ fn sow_then_harvest_yields_the_crop() {
 /// sown corpse yields nothing and leaves the crop stashed.
 #[test]
 fn harvest_refused_when_not_the_seeder() {
-    use crate::game_loop::skills::effects::apply_harvesting;
+    use crate::game_loop::skills::effects::gathering::apply_harvesting;
     use data::model::components::stats::Vitals;
     use data::model::npc::Npc;
 
@@ -2060,7 +2060,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
 /// Audit 4.1: **sowing spends the seed, and without one nothing happens.**
 #[test]
 fn sowing_needs_the_seed_in_the_bag() {
-    use crate::game_loop::skills::effects::apply_sow;
+    use crate::game_loop::skills::effects::gathering::apply_sow;
     use data::model::npc::Npc;
 
     let (mut world, mut rx) = chamberlain_world();
@@ -2122,7 +2122,7 @@ fn a_raid_boss_is_unavailable_for_seeding() {
 /// seed's band still takes on the luckiest roll.
 #[test]
 fn a_far_out_of_band_sow_still_has_its_one_percent() {
-    use crate::game_loop::skills::effects::apply_sow;
+    use crate::game_loop::skills::effects::gathering::apply_sow;
     use data::model::npc::Npc;
 
     let (mut world, _rx) = chamberlain_world();
@@ -2183,7 +2183,7 @@ fn sown_corpse_world(
 /// take, and on a failed roll.
 #[test]
 fn a_failed_harvest_says_why() {
-    use crate::game_loop::skills::effects::apply_harvesting;
+    use crate::game_loop::skills::effects::gathering::apply_harvesting;
 
     let (mut world, mut rx) = sown_corpse_world(10, false, 0);
     world.force_roll(0);
@@ -2205,7 +2205,7 @@ fn a_failed_harvest_says_why() {
 /// (`C1_HARVESTED_S3_S2_S`), the harvester gets "You have obtained".
 #[test]
 fn the_party_hears_of_a_harvest() {
-    use crate::game_loop::skills::effects::apply_harvesting;
+    use crate::game_loop::skills::effects::gathering::apply_harvesting;
 
     let (mut world, mut rx) = sown_corpse_world(10, true, 3);
     let mut mate_rx = ingame_player(&mut world, 2, 999, 0, 0, 0);
