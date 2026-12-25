@@ -107,6 +107,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             custom_items_load: config.general.custom_items_load,
             custom_multisell_load: config.general.custom_multisell_load,
             custom_buylist_load: config.general.custom_buylist_load,
+            fake_players_enabled: config.custom_misc.fake_players_enabled,
         },
     );
     // Stat ceilings + run-speed boost live in Player.ini; fold them into the

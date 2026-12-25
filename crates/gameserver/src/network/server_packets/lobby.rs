@@ -389,6 +389,40 @@ pub fn ex_is_char_name_creatable(allowed: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `Ex2ndPasswordCheck`: the PIN window — `PASSWORD_NEW` 0, `PASSWORD_PROMPT`
+/// 1, `PASSWORD_OK` 2.
+pub fn ex_2nd_password_check(window_type: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_2ND_PASSWORD_CHECK);
+    w.write_i32(window_type);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// `Ex2ndPasswordVerify`: `PASSWORD_OK` 0, `PASSWORD_WRONG` 1,
+/// `PASSWORD_BAN` 2, and the wrong tries so far.
+pub fn ex_2nd_password_verify(mode: i32, wrong_tentatives: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_2ND_PASSWORD_VERIFY);
+    w.write_i32(mode);
+    w.write_i32(wrong_tentatives);
+    w.into_bytes()
+}
+
+/// `Ex2ndPasswordAck`: the request (`_changePass`) and whether the PIN broke
+/// the pattern (`response == WRONG_PATTERN`, 1).
+pub fn ex_2nd_password_ack(status: u8, wrong_pattern: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_2ND_PASSWORD_ACK);
+    w.write_u8(status);
+    w.write_i32(i32::from(wrong_pattern));
+    w.write_i32(0);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/CharSelected` — the reply to `CharacterSelect` that
 /// starts the enter-world loading screen. `game_time` is game-minutes of the
 /// in-game day (`game_time::game_time_minutes`, G33; the client self-advances

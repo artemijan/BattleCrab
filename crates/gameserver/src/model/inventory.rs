@@ -228,6 +228,12 @@ pub struct ItemInstance {
     pub appearance: ItemAppearance,
     /// Elemental attributes added by stones and crystals (`item_elementals`).
     pub attributes: crate::model::attributes::ItemAttributes,
+    /// Java `Item._locData` (`items.loc_data`): for a bag item the grid slot
+    /// the client saved with `RequestSaveInventoryOrder`, written as the
+    /// item row's T1 byte; the paperdoll index while worn. `0` for an item
+    /// that entered the bag (or came off the paperdoll) since, as Java's
+    /// `setItemLocation(INVENTORY)` resets it.
+    pub loc_data: i32,
 }
 
 /// Java's `Item` constructors: `_time = getTime() == -1 ? -1 : now + getTime()
@@ -257,6 +263,7 @@ impl ItemInstance {
             ensoul_special_option: r.ensoul_special_option,
             appearance: r.appearance,
             attributes: r.attributes,
+            loc_data: r.loc_data,
         }
     }
 
@@ -301,6 +308,7 @@ impl ItemInstance {
             ensoul_special_option: 0,
             appearance: ItemAppearance::default(),
             attributes: Default::default(),
+            loc_data: 0,
         }
     }
 
@@ -595,23 +603,17 @@ impl Inventory {
     /// equipped instance gets `loc="PAPERDOLL"` with `loc_data` = its paperdoll
     /// slot (the lowest slot it occupies, matching how Java stores a
     /// slot-spanning item under a single row). Plain inventory items get
-    /// `loc="INVENTORY"` with `loc_data` = their running position, so the
-    /// client's saved arrangement (`RequestSaveInventoryOrder` →
-    /// [`apply_inventory_order`](Self::apply_inventory_order)) survives relog —
-    /// `load_items` restores with `ORDER BY loc_data`.
+    /// `loc="INVENTORY"` with their own `loc_data` (Java `Item._locData`), so
+    /// the client's saved grid slots (`RequestSaveInventoryOrder` →
+    /// [`apply_inventory_order`](Self::apply_inventory_order)) survive relog.
     pub fn to_rows(&self) -> Vec<ItemRow> {
-        let mut inv_order = 0i32;
         self.items
             .iter()
             .map(|i| {
                 let (loc, loc_data) =
                     match self.paperdoll.iter().position(|p| *p == Some(i.object_id)) {
                         Some(slot) => ("PAPERDOLL".to_string(), slot as i32),
-                        None => {
-                            let order = inv_order;
-                            inv_order += 1;
-                            ("INVENTORY".to_string(), order)
-                        }
+                        None => ("INVENTORY".to_string(), i.loc_data),
                     };
                 i.to_row(loc, loc_data)
             })
@@ -661,15 +663,20 @@ impl Inventory {
         }
     }
 
-    /// Apply a client `RequestSaveInventoryOrder` arrangement: reorder the
-    /// in-memory item list by the given `(object_id, order)` pairs so the new
-    /// order persists to `items.loc_data` on the next flush (memory-first — no
-    /// per-packet DB write). Items not named in `order` (e.g. equipped ones)
-    /// keep their relative position after the arranged ones (stable sort).
+    /// Apply a client `RequestSaveInventoryOrder` arrangement: Java's
+    /// `item.setItemLocation(INVENTORY, order, false)` for each `(object_id,
+    /// order)` pair, i.e. the item's `_locData` becomes the client's grid
+    /// slot, sent back as T1 in every item row and persisted to
+    /// `items.loc_data` on the next flush (memory-first — no per-packet DB
+    /// write). The list order is left alone: Java's container is a hash set,
+    /// so the client lays the grid out from T1, not from the row order.
+    /// The caller filters out worn items, as Java's `INVENTORY` test does.
     pub fn apply_inventory_order(&mut self, order: &[(i32, i32)]) {
-        let want: rustc_hash::FxHashMap<i32, i32> = order.iter().copied().collect();
-        self.items
-            .sort_by_key(|i| want.get(&i.object_id).copied().unwrap_or(i32::MAX));
+        for &(object_id, slot) in order {
+            if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+                item.loc_data = slot;
+            }
+        }
     }
 
     /// `PlayerInventory.addItem`: stacks onto an existing instance of the same
@@ -850,6 +857,12 @@ impl Inventory {
             existing.count += inst.count;
             return *existing;
         }
+        // `transferItem` → `setItemLocation(INVENTORY)`: back in the bag at
+        // grid slot 0.
+        let inst = ItemInstance {
+            loc_data: 0,
+            ..inst
+        };
         self.items.push(inst);
         inst
     }
@@ -970,6 +983,11 @@ impl Inventory {
 
     /// Note a slot that has just been emptied of `object_id`.
     fn note_unequipped(&mut self, slot: usize, object_id: i32) {
+        // `old.setItemLocation(getBaseLocation())`: back in the bag, grid
+        // slot 0.
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.loc_data = 0;
+        }
         if let Some(item) = self.find(object_id).copied() {
             self.paperdoll_events.push(PaperdollEvent {
                 slot,
@@ -1322,6 +1340,10 @@ impl Inventory {
 
     fn set(&mut self, slot: PaperdollSlot, object_id: i32) -> i32 {
         self.paperdoll[slot as usize] = Some(object_id);
+        // `item.setItemLocation(getEquipLocation(), slot)`.
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.loc_data = slot as i32;
+        }
         if let Some(item) = self.find(object_id).copied() {
             self.paperdoll_events.push(PaperdollEvent {
                 slot: slot as usize,

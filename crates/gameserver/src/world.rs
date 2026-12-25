@@ -329,6 +329,11 @@ pub struct World {
     /// client's own first. Read by `//tracert` and `//strict_find_dualbox`;
     /// cleared with [`World::hwids`].
     pub client_tracerts: FxHashMap<u32, [[u8; 4]; 5]>,
+    /// Per-connection character-select PIN state (Java `GameClient.
+    /// _secondaryAuth`), present only with `SecondaryAuth.xml` on; cleared
+    /// with [`World::hwids`].
+    pub(crate) secondary_auth:
+        FxHashMap<u32, crate::game_loop::client::secondary_auth::SecondaryAuth>,
     /// Players whose inventory refreshes are suppressed (Java
     /// `Player._inventoryDisable`), by object id.
     ///
@@ -946,6 +951,7 @@ impl World {
             hwids: FxHashMap::default(),
             protocol_versions: FxHashMap::default(),
             client_tracerts: FxHashMap::default(),
+            secondary_auth: FxHashMap::default(),
             inventory_blocked: rustc_hash::FxHashSet::default(),
             siege_fame_armed: rustc_hash::FxHashMap::default(),
             offline_traders: FxHashMap::default(),

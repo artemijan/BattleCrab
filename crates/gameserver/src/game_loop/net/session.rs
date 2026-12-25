@@ -358,6 +358,7 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
     world.hwids.remove(&client_id); // Java `GameClient` hardware info dies with the connection (G31).
     world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
     world.client_tracerts.remove(&client_id);
+    world.secondary_auth.remove(&client_id);
     let account = world
         .login
         .accounts_in_gameserver
@@ -435,6 +436,15 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
             // Ask the DB thread; reply on the CharCount event.
             let _ = world.db.send(db::DbCommand::CountCharacters { account });
         }
+        // `ChangePasswordResponse`: `World.getPlayer(character)` gets the
+        // line, if online.
+        LoginLinkEvent::ChangePasswordResponse { character, message } => {
+            if let Some((client_id, _)) =
+                crate::game_loop::party::find_player_by_name(world, &character)
+            {
+                crate::game_loop::helpers::send_message(world, client_id, &message);
+            }
+        }
         LoginLinkEvent::Failed { reason } => {
             warn!("GameLoop: login-server registration failed (reason {reason}).");
         }
@@ -490,6 +500,10 @@ pub(crate) fn handle_player_auth_response(world: &mut World, account: String, au
             world
                 .clients
                 .insert(client_id, ClientSession::Authenticated(s));
+            // `setAccountName`'s `SecondaryPasswordAuth` (with
+            // `SecondaryAuth.xml` on), asked ahead of the character list so
+            // the DB thread answers it before the lobby exists.
+            crate::game_loop::client::secondary_auth::load_for(world, client_id, &account);
             // Load the character list; CharSelectionInfo is sent on the result.
             let _ = world
                 .db

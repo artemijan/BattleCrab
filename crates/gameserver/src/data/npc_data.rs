@@ -476,6 +476,14 @@ pub struct NpcData {
     /// than trust bytes that were written before an `insert_for_test`.
     #[serde(skip)]
     drop_index: OnceLock<FxHashMap<i32, Vec<CbDrop>>>,
+    /// `FakePlayerData._fakePlayerNames`: each kept `<fakePlayer>` template's
+    /// name, lowercased → as written (`FakePlayerHolder`'s constructor fills
+    /// it). Empty unless `EnableFakePlayers` is on, as in Java, where the
+    /// templates are never built with the system off.
+    fake_player_names: FxHashMap<String, String>,
+    /// The `EnableFakePlayers` this catalogue was parsed under, so `//reload
+    /// npc` parses the same way.
+    fake_players_enabled: bool,
 }
 
 /// Hand-written rather than derived: `drop_index` is a cache *derived from*
@@ -487,6 +495,8 @@ impl Clone for NpcData {
         Self {
             by_id: self.by_id.clone(),
             drop_index: OnceLock::new(),
+            fake_player_names: self.fake_player_names.clone(),
+            fake_players_enabled: self.fake_players_enabled,
         }
     }
 }
@@ -515,35 +525,49 @@ impl NpcData {
     /// an id wins. `parse_file` inserts into the same map, which reproduces
     /// that.
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
-        Self::load_checked(file_path, custom, None)
+        Self::load_checked(file_path, custom, None, false)
     }
 
     /// [`Self::load_from_with`] against the loaded skills, as Java's parse
     /// does: a `<skillList>` row whose skill SkillData lacks is skipped (with
     /// Java's log line), so a repeated id whose later level is missing keeps
     /// the earlier one.
+    ///
+    /// `fake_players` is `EnableFakePlayers`: with it off (this dist) the
+    /// `<fakePlayer>` templates are dropped, as Java's `continue` drops them.
     pub fn load_with_skills(
         file_path: &str,
         custom: bool,
         skills: &crate::data::SkillData,
+        fake_players: bool,
     ) -> Self {
-        Self::load_checked(file_path, custom, Some(skills))
+        Self::load_checked(file_path, custom, Some(skills), fake_players)
     }
 
     fn load_checked(
         file_path: &str,
         custom: bool,
         skills: Option<&crate::data::SkillData>,
+        fake_players: bool,
     ) -> Self {
         let mut by_id = FxHashMap::default();
+        let mut fake_player_names = FxHashMap::default();
         let dir = format!("{file_path}{NPCS_DIR}");
         {
+            let mut parse = |path: &std::path::Path| {
+                parse_file(
+                    path,
+                    &mut by_id,
+                    skills,
+                    fake_players.then_some(&mut fake_player_names),
+                );
+            };
             for path in xml::xml_files_in(&dir) {
-                parse_file(&path, &mut by_id, skills);
+                parse(&path);
             }
             if custom {
                 for path in xml::xml_files_in(format!("{dir}/custom")) {
-                    parse_file(&path, &mut by_id, skills);
+                    parse(&path);
                 }
             }
         }
@@ -551,7 +575,23 @@ impl NpcData {
         Self {
             by_id,
             drop_index: OnceLock::new(),
+            fake_player_names,
+            fake_players_enabled: fake_players,
         }
+    }
+
+    /// `FakePlayerData.getProperName(name)`: the fake player's name as
+    /// written, for a case-insensitive match; `None` when no kept
+    /// `<fakePlayer>` template carries it (always, with the system off).
+    pub fn fake_player_proper_name(&self, name: &str) -> Option<&str> {
+        self.fake_player_names
+            .get(&name.to_lowercase())
+            .map(String::as_str)
+    }
+
+    /// The `EnableFakePlayers` this catalogue was parsed under.
+    pub fn fake_players_enabled(&self) -> bool {
+        self.fake_players_enabled
     }
 
     pub fn get(&self, npc_id: i32) -> Option<&NpcTemplate> {
@@ -615,6 +655,8 @@ impl NpcData {
         Self {
             by_id: FxHashMap::default(),
             drop_index: OnceLock::new(),
+            fake_player_names: FxHashMap::default(),
+            fake_players_enabled: false,
         }
     }
 
@@ -624,6 +666,8 @@ impl NpcData {
         Self {
             by_id: templates.into_iter().map(|t| (t.id, t)).collect(),
             drop_index: OnceLock::new(),
+            fake_player_names: FxHashMap::default(),
+            fake_players_enabled: false,
         }
     }
 
@@ -695,6 +739,14 @@ impl NpcData {
     #[doc(hidden)]
     pub fn insert_for_test(&mut self, t: NpcTemplate) {
         self.by_id.insert(t.id, t);
+    }
+
+    /// Register a fake player's name as a kept `<fakePlayer>` template would
+    /// (`FakePlayerHolder` → `FakePlayerData.addFakePlayerName`).
+    #[doc(hidden)]
+    pub fn insert_fake_player_name_for_test(&mut self, name: &str) {
+        self.fake_player_names
+            .insert(name.to_lowercase(), name.to_string());
     }
 }
 
@@ -789,6 +841,7 @@ fn parse_file(
     path: &std::path::Path,
     out: &mut FxHashMap<i32, NpcTemplate>,
     skills: Option<&crate::data::SkillData>,
+    mut fake_player_names: Option<&mut FxHashMap<String, String>>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
@@ -1142,13 +1195,26 @@ fn parse_file(
                 }
             }
             // `if (!FAKE_PLAYERS_ENABLED && fakePlayer) continue;` — Java
-            // never registers the template. `EnableFakePlayers = False` here
-            // and the port has no fake players, so the template is dropped
-            // on the spot (its remaining children then have nothing to fill).
-            // Without this, `Others/FakePlayers.xml` stood "Evi" (80000) up in
-            // Giran as a plain Folk, and the nine `fpc_combat` ones loaded as
-            // monsters.
-            "fakeplayer" => cur = None,
+            // never registers the template. `EnableFakePlayers = False` here,
+            // so the template is dropped on the spot (its remaining children
+            // then have nothing to fill). Without this, `Others/FakePlayers.xml`
+            // stood "Evi" (80000) up in Giran as a plain Folk, and the nine
+            // `fpc_combat` ones loaded as monsters.
+            //
+            // With the system on, Java keeps the template and its
+            // `FakePlayerHolder` registers the name with `FakePlayerData`
+            // (`addFakePlayerName(name.toLowerCase(), name)`), which
+            // `CharacterCreate` and `RequestCharacterNameCreatable` refuse.
+            // The fake player's look and AI are not ported, so such a
+            // template stands as a plain NPC of its type.
+            "fakeplayer" => match fake_player_names.as_deref_mut() {
+                Some(names) => {
+                    if let Some(t) = cur.as_ref() {
+                        names.insert(t.name.to_lowercase(), t.name.clone());
+                    }
+                }
+                None => cur = None,
+            },
             // `NpcData`: `case "shots"` — `soul`, `spirit`, `shotChance`,
             // `spiritChance`.
             "shots" => {
@@ -1678,5 +1744,37 @@ mod race_tests {
             Some(crate::enums::Race::Undead.ordinal()),
             "undead parses to its own Race ordinal"
         );
+    }
+}
+
+#[cfg(test)]
+mod fake_player_tests {
+    use super::*;
+
+    /// `EnableFakePlayers` on: `fpc_passive.xml`'s Evi (80000) is kept and
+    /// `FakePlayerData` learns her name, matched case-insensitively and
+    /// answered as written. Off, the template and the name are both gone.
+    #[test]
+    fn fake_player_names_follow_enable_fake_players() {
+        let path = std::path::PathBuf::from(format!(
+            "{}{NPCS_DIR}/custom/fpc_passive.xml",
+            crate::data::DIST_GAME
+        ));
+        let mut by_id = FxHashMap::default();
+        let mut names = FxHashMap::default();
+        parse_file(&path, &mut by_id, None, Some(&mut names));
+        assert!(by_id.contains_key(&80_000), "kept with the system on");
+        let data = NpcData {
+            by_id,
+            drop_index: OnceLock::new(),
+            fake_player_names: names,
+            fake_players_enabled: true,
+        };
+        assert_eq!(data.fake_player_proper_name("eVI"), Some("Evi"));
+        assert_eq!(data.fake_player_proper_name("Evil"), None);
+
+        let mut by_id = FxHashMap::default();
+        parse_file(&path, &mut by_id, None, None);
+        assert!(!by_id.contains_key(&80_000), "dropped with the system off");
     }
 }

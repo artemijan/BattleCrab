@@ -490,6 +490,21 @@ pub(crate) fn npc_listeners(s: &dyn QuestScript) -> [(&'static str, &[i32]); 19]
     ]
 }
 
+/// Java's listener registration order for `//quest_info`: the script's
+/// `EventType` names in the order its constructor registered them, when that
+/// differs from the fixed order of [`npc_listeners`]. Looked up by the
+/// script's `getPath()` + class name (the class name alone is not unique:
+/// two `Herphah`s and two `Tarti`s), so a port script whose html directory
+/// is not its Java package keeps the fixed order.
+pub(crate) fn java_listener_order(html_dir: &str, name: &str) -> Option<&'static [&'static str]> {
+    use listener_order::JAVA_LISTENER_ORDER as TABLE;
+    let key = format!("{html_dir}/{name}");
+    TABLE
+        .binary_search_by(|(k, _)| (*k).cmp(key.as_str()))
+        .ok()
+        .map(|i| TABLE[i].1)
+}
+
 mod ctx;
 mod ctx_ai;
 mod ctx_instance;
@@ -498,6 +513,7 @@ mod ctx_npc;
 mod ctx_player;
 mod ctx_ui;
 pub(crate) mod dispatch;
+mod listener_order;
 mod registry;
 mod render;
 pub(crate) mod timers;

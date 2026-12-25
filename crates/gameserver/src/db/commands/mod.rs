@@ -763,6 +763,9 @@ pub(crate) async fn run(
             DbCommand::SetAccessLevel { char_id, level } => {
                 characters::set_access_level(&db, char_id, level).await
             }
+            DbCommand::LoadSecondaryAuth { client_id, account } => {
+                characters::load_secondary_auth(&db, &event_tx, client_id, account).await
+            }
             DbCommand::StoreAccountVar {
                 account_name,
                 var,

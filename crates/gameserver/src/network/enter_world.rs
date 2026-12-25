@@ -137,13 +137,13 @@ pub(crate) fn write_item_row(
     w.write_u8(mask);
     w.write_i32(item.object_id);
     w.write_i32(item.item_id);
-    // T1: `isQuestItem() || equipped ? 0xFF : getLocation()`. The location
-    // (`Item._locData`, the client's saved grid slot) is not kept per item:
-    // the port keeps the saved order as the list order instead, so 0.
+    // T1: `isQuestItem() || equipped ? 0xFF : getLocation()` — the location
+    // is `Item._locData`, the grid slot the client saved with
+    // `RequestSaveInventoryOrder` (`writeByte`: its low byte).
     w.write_u8(if equipped || template.is_quest_item {
         0xFF
     } else {
-        0
+        item.loc_data as u8
     });
     w.write_i64(item.count);
     w.write_u8(template.type2 as u8);

@@ -99,15 +99,54 @@ pub enum LoginLinkCommand {
     ServerStatus {
         attrs: Vec<(i32, i32)>,
     },
+    /// `LoginServerThread.sendTempBan` (`SecondaryPasswordAuth`'s last wrong
+    /// PIN): ban the account and IP until `until_millis` (Java's
+    /// `currentTimeMillis() + minutes * 60000`).
+    TempBan {
+        account: String,
+        ip: String,
+        until_millis: i64,
+    },
+    /// `LoginServerThread.sendMail` (the `SATempBan` mail after that ban).
+    SendMail {
+        account: String,
+        mail_id: String,
+        args: Vec<String>,
+    },
+    /// `LoginServerThread.sendChangePassword` (the `.changepassword` voiced
+    /// command); the login server answers with `ChangePasswordResponse`.
+    ChangePassword {
+        account: String,
+        character: String,
+        old_password: String,
+        new_password: String,
+    },
 }
 
 /// Events the link reports to the game thread (LS → game).
 pub enum LoginLinkEvent {
-    Registered { server_id: i32, server_name: String },
-    PlayerAuthResponse { account: String, authed: bool },
-    KickPlayer { account: String },
-    RequestCharacters { account: String },
-    Failed { reason: u8 },
+    Registered {
+        server_id: i32,
+        server_name: String,
+    },
+    PlayerAuthResponse {
+        account: String,
+        authed: bool,
+    },
+    KickPlayer {
+        account: String,
+    },
+    RequestCharacters {
+        account: String,
+    },
+    /// `ChangePasswordResponse` (0x06): the line to show the named character.
+    ChangePasswordResponse {
+        character: String,
+        message: String,
+    },
+    Failed {
+        reason: u8,
+    },
 }
 
 pub type CommandTx = tokio::sync::mpsc::UnboundedSender<LoginLinkCommand>;
@@ -244,7 +283,11 @@ async fn session(
                             let _ = event_tx.send(LoginLinkEvent::RequestCharacters { account });
                         }
                     }
-                    0x06 => {} // ChangePasswordResponse — ignored
+                    0x06 => { // ChangePasswordResponse
+                        if let Some((character, message)) = packets::read_change_password_response(body) {
+                            let _ = event_tx.send(LoginLinkEvent::ChangePasswordResponse { character, message });
+                        }
+                    }
                     other => warn!("LoginServerThread: Unknown opcode 0x{other:02X} from login."),
                 }
             }
@@ -266,6 +309,15 @@ async fn session(
                     LoginLinkCommand::ServerStatus { attrs } => packets::server_status(&attrs),
                     LoginLinkCommand::PlayerTracert { account, pc_ip, hops } => {
                         packets::player_tracert(&account, &pc_ip, &hops)
+                    }
+                    LoginLinkCommand::TempBan { account, ip, until_millis } => {
+                        packets::temp_ban(&account, &ip, until_millis)
+                    }
+                    LoginLinkCommand::SendMail { account, mail_id, args } => {
+                        packets::send_mail(&account, &mail_id, &args)
+                    }
+                    LoginLinkCommand::ChangePassword { account, character, old_password, new_password } => {
+                        packets::change_password(&account, &character, &old_password, &new_password)
                     }
                 };
                 send(&mut write, &crypt, body).await?;
