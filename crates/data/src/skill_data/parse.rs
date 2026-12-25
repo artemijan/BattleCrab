@@ -7,7 +7,7 @@ use super::ParsedSkills;
 use super::RangedRow;
 use super::SkillGaps;
 use super::effect_level_attrs;
-use super::finalize_skill;
+use super::finalize::finalize_skill;
 use super::is_recorded_decision;
 use super::ranged_bounds;
 use super::record_dropped_scope;

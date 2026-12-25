@@ -7,9 +7,8 @@
 
 use std::cell::RefCell;
 
-use super::super::{
-    EFFECT_REGISTRY, LeveledValues, PERCENT_EFFECTS, ParsedEffect, SkillGaps, value_at,
-};
+use super::super::registry::{EFFECT_REGISTRY, PERCENT_EFFECTS};
+use super::super::{LeveledValues, ParsedEffect, SkillGaps, value_at};
 use crate::model::skill;
 use crate::model::stats::{Stat, StatModifierType, StatQualifier};
 

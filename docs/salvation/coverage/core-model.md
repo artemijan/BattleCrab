@@ -871,7 +871,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `item/enums/BodyPart.java` | 231 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs | matches |
+| `item/enums/BodyPart.java` | 231 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory/paperdoll.rs | matches |
 | `item/enums/BroochJewel.java` | 90 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/brooch_jewel.rs | J: updateActiveBroochJewel's `i > 0` skips Ruby Lv1; the port counts it |
 | `item/enums/ElementalItemType.java` | 46 | n/a | data/elemental_attribute_data.rs | data holder / enum |
 | `item/enums/ItemGrade.java` | 74 | n/a | network/user_info.rs | data holder / enum |
@@ -906,7 +906,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `item/instance/Item.java` | 2876 | partial | model/inventory.rs, game_loop/items/{item_mana,life_time,item_lock,ground_items,conditions}.rs | parity-audit-2026-12-23-round12-items-b §1, §4: isAvailable on the item row, new shadow items' mana, pickup closing a MaintainEnchantment multisell (fixed); left: the stuck `_consumingMana` (J, task-manager batch), visual-id race filter on the row, restore of attributes for non-equipables. Not reached: setEnchantLevel's agathion swap, rune passive skills, visual-set skills, dropMe geodata, lazy DB update. Earlier: augmented drops (parity-audit-2026-12-22-round2), crystal count (parity-audit-2026-12-22), hero items (parity-audit-2026-12-23-round3) |
+| `item/instance/Item.java` | 2876 | partial | model/inventory.rs, model/inventory/contents.rs, game_loop/items/{item_mana,life_time,item_lock,ground_items,conditions}.rs | parity-audit-2026-12-23-round12-items-b §1, §4: isAvailable on the item row, new shadow items' mana, pickup closing a MaintainEnchantment multisell (fixed); left: the stuck `_consumingMana` (J, task-manager batch), visual-id race filter on the row, restore of attributes for non-equipables. Not reached: setEnchantLevel's agathion swap, rune passive skills, visual-set skills, dropMe geodata, lazy DB update. Earlier: augmented drops (parity-audit-2026-12-22-round2), crystal count (parity-audit-2026-12-22), hero items (parity-audit-2026-12-23-round3) |
 
 ### `item/type`
 
@@ -925,13 +925,13 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `itemcontainer/ClanWarehouse.java` | 125 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse (refusals, view privilege); round 12: capacity, script events |
-| `itemcontainer/Inventory.java` | 2320 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, game_loop/items/equip.rs, game_loop/items/item_skills.rs, game_loop/items/armor_sets.rs | fixed: bracelet/brooch listeners, bow/crossbow ammunition listener, equipItem hero and store gates; left: reloadEquippedItems |
+| `itemcontainer/Inventory.java` | 2320 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, model/inventory/paperdoll.rs, game_loop/items/equip.rs, game_loop/items/item_skills.rs, game_loop/items/armor_sets.rs | fixed: bracelet/brooch listeners, bow/crossbow ammunition listener, equipItem hero and store gates; left: reloadEquippedItems |
 | `itemcontainer/InventoryBlockType.java` | 39 | n/a | model/inventory.rs | plain enum |
-| `itemcontainer/ItemContainer.java` | 728 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, game_loop/character/inventory.rs | matches |
+| `itemcontainer/ItemContainer.java` | 728 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, model/inventory/contents.rs, game_loop/character/inventory.rs | matches |
 | `itemcontainer/Mail.java` | 166 | audited | game_loop/mail/ | parity-audit-2026-12-22 §B Mail |
 | `itemcontainer/PetInventory.java` | 142 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | game_loop/servitor/pet.rs, game_loop/servitor/feeding.rs | fixed: a herb needs no slot on a pet's pickup |
 | `itemcontainer/PlayerFreight.java` | 79 | audited | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse (freight cap, merge) |
-| `itemcontainer/PlayerInventory.java` | 1261 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, game_loop/stats/weight.rs | fixed: destroyItemByItemId spares the worn copy, validateCapacity's quest and zero-slot branches |
+| `itemcontainer/PlayerInventory.java` | 1261 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | model/inventory.rs, model/inventory/contents.rs, game_loop/stats/weight.rs | fixed: destroyItemByItemId spares the worn copy, validateCapacity's quest and zero-slot branches |
 | `itemcontainer/PlayerRefund.java` | 107 | audited | model/inventory.rs | parity-audit-2026-12-22 §B NPC shops (refund stacks) |
 | `itemcontainer/PlayerWarehouse.java` | 58 | audited | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse |
 | `itemcontainer/Warehouse.java` | 28 | n/a |  | abstract base, no logic |
@@ -1164,7 +1164,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `stats/Formulas.java` | 1671 | audited, round 8 | model/formulas/ | parity-audit-2026-12-23-round8-stats-formulas |
 | `stats/IStatFunction.java` | 339 | audited, round 8 | model/enchant_bonus.rs, model/player_stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
 | `stats/MoveType.java` | 28 | n/a |  | plain enum |
-| `stats/Stat.java` | 417 | audited, round 8 | data/skill_data.rs, model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
+| `stats/Stat.java` | 417 | audited, round 8 | data/skill_data/registry.rs, model/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
 | `stats/TraitType.java` | 131 | audited, round 8 | model/skill/traits.rs | parity-audit-2026-12-23-round8-stats-formulas |
 
 ### `stats/finalizers`

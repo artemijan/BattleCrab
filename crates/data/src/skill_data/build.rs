@@ -18,7 +18,7 @@ use super::LeveledValues;
 use super::ParsedCondition;
 use super::ParsedEffect;
 use super::SkillGaps;
-use super::build_condition;
+use super::conditions::build_condition;
 use super::record_unported_condition;
 use super::value_at;
 use crate::model::skill;

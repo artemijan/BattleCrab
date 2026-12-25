@@ -2269,8 +2269,10 @@ fn percent_effects_resolve_or_are_unused() {
         .flat_map(dist_effects_in)
         .map(|(name, _)| name)
         .collect();
-    for name in super::PERCENT_EFFECTS {
-        let in_registry = super::EFFECT_REGISTRY.iter().any(|(n, _)| n == name);
+    for name in super::registry::PERCENT_EFFECTS {
+        let in_registry = super::registry::EFFECT_REGISTRY
+            .iter()
+            .any(|(n, _)| n == name);
         assert!(
             in_registry || *name == "VampiricDefence" || !used.contains(*name),
             "{name}: a percent effect the dist uses but nothing builds"
@@ -2278,7 +2280,7 @@ fn percent_effects_resolve_or_are_unused() {
     }
     // No registry name appears twice (the first would shadow the second).
     let mut seen = BTreeSet::new();
-    for (name, _) in super::EFFECT_REGISTRY {
+    for (name, _) in super::registry::EFFECT_REGISTRY {
         assert!(seen.insert(name), "{name} registered twice");
     }
 }

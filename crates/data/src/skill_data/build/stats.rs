@@ -752,7 +752,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // stat, whatever the `<mode>`; an unknown name fails `Stat.valueOf`.
         "StatUp" => {
             let names = value_at(params, "stat", level).unwrap_or("STR");
-            let stats = super::super::stat_up_stats(names);
+            let stats = super::super::registry::stat_up_stats(names);
             let amount = param("amount").unwrap_or(0.0);
             stats
                 .unwrap_or_default()
