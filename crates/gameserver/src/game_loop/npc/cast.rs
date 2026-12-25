@@ -353,6 +353,13 @@ pub(crate) fn try_idle_buff(world: &mut World, npc_oid: i32) -> bool {
         let Some(target) = skill_target_reconsider(world, npc_oid, &skill, true) else {
             continue;
         };
+        // `setTarget(target)` ahead of `npc.doCast(sk)`, whether or not the
+        // cast then starts: the AI target is the creature buffed (often the
+        // mob itself), which keeps a mob past its drift radius from walking
+        // home until something clears it.
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+            ai.target = target;
+        }
         if let Some(cast_target) = resolve_npc_cast_target(world, npc_oid, target, &skill) {
             start_cast(world, npc_oid, cast_target, &skill);
         }

@@ -486,8 +486,27 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
     let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
-    let camp = dead_player_target && world.cfg.npc.attackables_camp_player_corpses;
-    if dist_sq > max_drift * max_drift && !camp {
+    // The walk home's target legs: `getTarget() == null ||
+    // getTarget().isInvisible() || (getTarget().isPlayer() &&
+    // !ATTACKABLES_CAMP_PLAYER_CORPSES && getTarget().asPlayer().isAlikeDead())`.
+    // Any other target — a player it gave up on at the attack timeout, the
+    // creature it last buffed, a corpse with the key on — keeps the mob where
+    // it is. (An id no longer in the world is no target: Java's forget would
+    // have cleared it.)
+    let invisible = |t: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&t)
+            .is_some_and(|f| f.hidden)
+            || world
+                .objects
+                .has_component::<components::space::HiddenNpc>(&t)
+    };
+    let holds_target = target != 0
+        && crate::game_loop::space::position::region_cell_of(world, target).is_some()
+        && !invisible(target)
+        && !(dead_player_target && !world.cfg.npc.attackables_camp_player_corpses);
+    if dist_sq > max_drift * max_drift && !holds_target {
         // `!npc.isWalker()`: a route NPC's way home is its route. And
         // `onIntentionMoveTo` refuses a caster.
         if world
@@ -499,7 +518,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         {
             return;
         }
-        // Drifted out of range with nothing to chase: `npc.setWalking();
+        // Drifted out of range with no target held: `npc.setWalking();
         // npc.returnHome()` — `Attackable.returnHome` clears the aggro list
         // and sets `MOVE_TO` the spawn, which nothing re-thinks until the
         // walk ends.
@@ -570,15 +589,28 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
 /// and walk there — but only if the clamped spot is still within drift range.
 fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn: (i32, i32, i32)) {
     let drift = world.cfg.npc.max_drift_range;
-    // Java: deltaX ∈ [0, 2·drift); deltaY ∈ [deltaX, 2·drift] (Rnd.get(min,max)
-    // is inclusive of max); then deltaY = √(deltaY² − deltaX²) so the offset
-    // lands on a quarter arc of the drift circle around the spawn point.
-    let delta_x = world.roll(drift * 2);
-    let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
-    let delta_y = (((delta_y as f64).powi(2) - (delta_x as f64).powi(2)).max(0.0)).sqrt() as i32;
-    let x1 = (delta_x + spawn.0) - drift;
-    let y1 = (delta_y + spawn.1) - drift;
-    let z1 = cur.2; // Java uses the NPC's current z, not the spawn z.
+    // `npc.isInsideRadius2D(spawn, MAX_DRIFT_RANGE)` (strictly inside). A mob
+    // outside it — one whose live target kept it from walking home — heads
+    // for the spawn point itself.
+    let inside = f64::from(cur.0 - spawn.0).hypot(f64::from(cur.1 - spawn.1)) < f64::from(drift);
+    let (x1, y1, z1) = if inside {
+        // Java: deltaX ∈ [0, 2·drift); deltaY ∈ [deltaX, 2·drift]
+        // (Rnd.get(min,max) is inclusive of max); then deltaY =
+        // √(deltaY² − deltaX²) so the offset lands on a quarter arc of the
+        // drift circle around the spawn point.
+        let delta_x = world.roll(drift * 2);
+        let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
+        let delta_y =
+            (((delta_y as f64).powi(2) - (delta_x as f64).powi(2)).max(0.0)).sqrt() as i32;
+        // Java uses the NPC's current z, not the spawn z.
+        (
+            (delta_x + spawn.0) - drift,
+            (delta_y + spawn.1) - drift,
+            cur.2,
+        )
+    } else {
+        spawn
+    };
 
     let (vx, vy, vz) = world
         .geo_of(npc_oid)

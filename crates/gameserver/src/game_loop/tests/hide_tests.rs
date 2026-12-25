@@ -54,6 +54,12 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
                 damage: 0.0,
             },
         );
+    // …and has turned on them: its AI target is what `Hide` looks for.
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&MOB)
+        .unwrap()
+        .target = PLAYER;
     assert!(
         skill_by_id(&world, 922, 1)
             .unwrap()

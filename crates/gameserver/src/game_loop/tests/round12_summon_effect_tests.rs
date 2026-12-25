@@ -145,8 +145,8 @@ fn get_agro_calls_clan_mates_in_help_range() {
     );
 }
 
-/// `TargetCancel` on a monster is `Attackable.setTarget(null)`: the top-hated
-/// entry is dropped, and with the list empty the mob goes calm.
+/// `TargetCancel` on a monster is `Attackable.setTarget(null)`: the AI
+/// target's entry is dropped, and with the list empty the mob goes calm.
 #[test]
 fn target_cancel_drops_a_mobs_top_hate() {
     let (mut world, ..) = combat_test_world();
@@ -154,6 +154,12 @@ fn target_cancel_drops_a_mobs_top_hate() {
     register(&mut world, ORC_ID, "Monster", &[], 0);
     add_test_npc(&mut world, MOB, ORC_ID, "Monster", 5, 100, 0, 0);
     set_hate(&mut world, MOB, CASTER, 300.0);
+    // The mob is fighting the caster: its AI target.
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&MOB)
+        .unwrap()
+        .target = CASTER;
 
     let bash = skill(352, SkillEffect::TargetCancel { chance: 100 });
     effects::apply_skill_effects(&mut world, CASTER, MOB, &bash);

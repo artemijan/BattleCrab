@@ -22,7 +22,6 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Attackable tail: the living-target leg of the walk-home skip (Java skips the return for a live, visible `_target`) needs `NpcAi.target` cleared wherever Java clears `_target` (forget-object, idle buffs) first; `is_auto_attackable` answers open for any monster a guard or other non-monster Attackable asks about (Java: `!isInMyClan && (chaos || hating>0)`); `isInMyClan` not modelled in `guard_mob_scan` — round47-backlog-tail §Left
 ## Network/packets
 
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17

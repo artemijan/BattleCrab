@@ -1611,6 +1611,7 @@ pub(crate) fn withdraw_npc(world: &mut World, npc_oid: i32, region: crate::world
     // AI, then `setTarget(null)`. A holder out of view keeps its last spot
     // instead.
     crate::game_loop::combat::players_forget_object(world, npc_oid, region);
+    ai::hate::npcs_forget_object(world, npc_oid, region, None);
     target::release_target_holders_around(world, npc_oid, region);
     broadcast::broadcast_near_region_in(
         world,
@@ -1716,15 +1717,20 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     let template = npc_template(world, npc_oid);
     let attackable = template.is_some_and(|t| t.is_attackable_class());
     let monster = template.is_some_and(|t| t.is_monster());
+    // `teleToLocation`'s own `setTarget(null)`, ahead of `decayMe`: for an
+    // `Attackable` the target's aggro entry goes and a list left empty
+    // drops it into the −25 calm window (walking).
+    ai::hate::clear_target(world, npc_oid);
     if attackable {
         ai::clear_aggro(world, npc_oid);
         ai::set_active_intention(world, npc_oid);
     }
     // `decayMe()`: release every holder's selection, then un-spawn the NPC for
-    // the players around its old position. NPCs hold no `TargetRef` here (an
-    // NPC's "target" is its aggro list), so only players need the packet.
-    // A player AI holding it forgets it first (`FORGET_OBJECT`).
+    // the players around its old position. Only players need the packet.
+    // A player AI holding it forgets it first (`FORGET_OBJECT`), and so does
+    // an NPC AI.
     crate::game_loop::combat::players_forget_object(world, npc_oid, old_region);
+    ai::hate::npcs_forget_object(world, npc_oid, old_region, None);
     target::release_target_holders_around(world, npc_oid, old_region);
     broadcast::broadcast_near_region_in(
         world,

@@ -707,19 +707,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // instead of instantly re-aggroing whoever is still standing there.
     // (Adjacency is symmetric: the NPCs the mover can no longer see are
     // exactly the ones that can no longer see the mover.)
-    let departed: Vec<i32> = world
-        .npcs_visible_from(old)
-        .into_iter()
-        .filter(|npc_id| {
-            world
-                .objects
-                .get_component::<RegionCell>(npc_id)
-                .is_some_and(|r| !regions_adjacent(new, r.0))
-        })
-        .collect();
-    for npc_oid in departed {
-        crate::game_loop::npc::ai::on_forget_object(world, npc_oid, object_id);
-    }
+    crate::game_loop::npc::ai::hate::npcs_forget_object(world, object_id, old, Some(new));
 
     // NPC deltas: NpcInfo for NPCs entering the 3×3×3 block, DeleteObject for
     // NPCs leaving it. The npc_regions index makes this a walk over the two
@@ -1051,6 +1039,22 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     }
     world.npc_regions.remove(&old, npc_object_id);
     world.npc_regions.insert(new, npc_object_id);
+
+    // `switchRegion` at the NPCs' AIs: the mover forgets its own AI target
+    // when that drops out of its block, and every NPC that drops out of the
+    // mover's block and holds the mover as its target forgets it
+    // (`FORGET_OBJECT` → `setTarget(null)`).
+    if let Some(aim) = world
+        .objects
+        .get_component::<crate::model::npc::NpcAi>(&npc_object_id)
+        .map(|ai| ai.target)
+        .filter(|&t| t != 0 && t != npc_object_id)
+        && region_cell_of(world, aim)
+            .is_some_and(|r| regions_adjacent(old, r) && !regions_adjacent(new, r))
+    {
+        crate::game_loop::npc::ai::on_forget_object(world, npc_object_id, aim);
+    }
+    crate::game_loop::npc::ai::hate::npcs_forget_object(world, npc_object_id, old, Some(new));
 
     // Deltas are collected first so the target drop (which needs `&mut World`
     // for its TargetUnselected broadcast) can run before the DeleteObject

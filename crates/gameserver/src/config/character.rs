@@ -511,9 +511,10 @@ pub struct CharacterConfig {
     /// `FakeDeathDamageStand` — **True**: any damage while playing dead stands
     /// the player back up.
     pub fake_death_damage_stand: bool,
-    /// `FakeDeathUntarget` — **False**, so the sweep that clears the feigning
-    /// player out of everyone else's target slot never runs. The port has no
-    /// such sweep, which is the same behaviour.
+    /// `FakeDeathUntarget` — **False** on the dist (`True ` with a trailing
+    /// space, which `Boolean.parseBoolean` reads as false), so the sweep that
+    /// clears the feigning player out of everyone else's target slot
+    /// (`skills::effects::control::fake_death`) never runs.
     pub fake_death_untarget: bool,
     /// `PlayerFakeDeathUpProtection` (seconds) — a grace window against
     /// aggressive monsters after *standing up* from fake death, the sibling of

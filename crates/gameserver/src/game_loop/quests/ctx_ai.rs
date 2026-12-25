@@ -445,8 +445,15 @@ impl QuestCtx<'_> {
         }
         let before = crate::game_loop::combat::target::is_targetable(self.world, npc);
         if !value && before {
-            for holder in crate::game_loop::combat::target::release_target_holders(self.world, npc)
-            {
+            // Players and NPCs alike (`forEachVisibleObject(this,
+            // Creature.class, …)`); an attackable holder's `setTarget(null)`
+            // strikes the NPC off its aggro list.
+            let mut holders =
+                crate::game_loop::combat::target::release_target_holders(self.world, npc);
+            holders.extend(crate::game_loop::npc::ai::hate::release_npc_target_holders(
+                self.world, npc,
+            ));
+            for holder in holders {
                 crate::game_loop::combat::abort_attack(self.world, holder);
                 crate::game_loop::skills::cast::abort_cast(self.world, holder);
             }

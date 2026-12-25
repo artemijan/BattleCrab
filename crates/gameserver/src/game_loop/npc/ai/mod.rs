@@ -169,10 +169,8 @@ fn switch_ai_off(world: &mut World, cell: crate::world::RegionKey) {
         {
             continue;
         }
-        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
-            ai.target = 0;
-            ai.intention = NpcIntention::Active;
-        }
+        // `mob.setTarget(null)` — `Attackable.setTarget(null)`, ACTIVE with it.
+        hate::clear_target(world, npc_oid);
         crate::game_loop::combat::npc_client_stop_auto_attack(world, npc_oid);
         world.objects.remove_component::<Movement>(&npc_oid);
         crate::game_loop::skills::effects::expire_active_buffs(world, npc_oid);

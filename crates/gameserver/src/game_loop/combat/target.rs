@@ -32,7 +32,8 @@ pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
 /// * **NPC** → an auto-attackable template (monsters), or a siege
 ///   control/flame tower, HQ flag, or stationed guard the attacker may engage —
 ///   *unless* the attacker is itself a wild monster, which sees other monsters
-///   as friendly.
+///   as friendly. An `Attackable` attacker (guard, friendly NPC, …) instead
+///   takes what it hates outside its NPC clans (`Npc.isAutoAttackable`).
 pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
     if world.objects.has_component::<model::Player>(&target_oid) {
         return pvp::is_player_auto_attackable(world, attacker_oid, target_oid);
@@ -144,59 +145,80 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         return open;
     }
     // `Monster.isAutoAttackable`'s second arm: with `GuardAttackAggroMob`
-    // (False on the dist) an aggressive monster is open to a town guard. The
-    // answer below is already open for any monster a guard asks about.
+    // (False on the dist) an aggressive monster is open to a town guard.
+    let target_tpl = npc_template(world, target_oid);
+    let attacker_tpl = npc_template(world, attacker_oid);
+    let target_is_monster = target_tpl.is_some_and(|t| t.is_monster());
     if world.cfg.npc.guard_attack_aggro_mob
-        && npc_template(world, target_oid).is_some_and(|t| t.is_monster() && t.is_aggressive)
-        && npc_template(world, attacker_oid).is_some_and(|t| t.is_guard())
+        && target_tpl.is_some_and(|t| t.is_monster() && t.is_aggressive)
+        && attacker_tpl.is_some_and(|t| t.is_guard())
     {
         return true;
     }
-    // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
-    // attacker.isFakePlayer();` — for a plain monster attacker that is
-    // `false`; a fake player attacker falls through to the template's answer,
-    // which for a monster target is the same `true`.
-    // Only ever consulted for an NPC attacker, so no player path changes.
-    //
-    // This became reachable when NPC casts started resolving through the
-    // target-type handlers (`skills::cast::resolve_handler_target`): `Enemy.java`
-    // asks exactly this question, and without the rule a mob's offensive skill
-    // would happily accept a faction-mate the AI handed it. Siege towers, HQ
-    // flags and stationed guards keep their own relations below — Java gates
-    // those through `Npc.isAutoAttackable`'s clan checks, not through
-    // `Monster`.
-    let attacker_is_wild_monster = npc_template(world, attacker_oid)
-        .is_some_and(|t| t.is_monster())
-        // A summon/pet is an NPC here but `isSummon()` in Java, and Java's
-        // `Npc.isAutoAttackable` lets summons attack NPCs outright.
-        && !world
+    // A summon/pet is an NPC here but `isSummon()` in Java: neither a monster
+    // nor an `Attackable`.
+    let attacker_is_summon = world
+        .objects
+        .has_component::<components::summons::ServitorOf>(&attacker_oid)
+        || world
             .objects
-            .has_component::<components::summons::ServitorOf>(&attacker_oid)
-        && !world
-            .objects
-            .has_component::<components::summons::PetOf>(&attacker_oid)
-        // `return attacker.isFakePlayer()` — Monster's own arm, so only
-        // against a monster target.
-        && !(crate::game_loop::npc::fake_player::is_fake(world, attacker_oid)
-            && npc_template(world, target_oid).is_some_and(|t| t.is_monster()));
+            .has_component::<components::summons::PetOf>(&attacker_oid);
+    if target_is_monster && !attacker_is_summon {
+        // `if (attacker.isMonster()) return attacker.isFakePlayer();`
+        //
+        // This became reachable when NPC casts started resolving through the
+        // target-type handlers (`skills::cast::resolve_handler_target`):
+        // `Enemy.java` asks exactly this question, and without the rule a
+        // mob's offensive skill would happily accept a faction-mate the AI
+        // handed it.
+        if attacker_tpl.is_some_and(|t| t.is_monster()) {
+            return crate::game_loop::npc::fake_player::is_fake(world, attacker_oid);
+        }
+        // "Anything considers monsters friendly except Players, Attackables
+        // (Guards, Friendly NPC), Traps and EffectPoints."
+        if attacker_tpl.is_some_and(|t| !t.is_attackable_class() && t.type_name != "EffectPoint")
+            && !helpers::is_playable(world, attacker_oid)
+            && !crate::game_loop::skills::trap::is_trap(world, attacker_oid)
+        {
+            return false;
+        }
+    }
 
-    // "Anything considers monsters friendly except Players, Attackables (Guards,
-    // Friendly NPC), Traps and EffectPoints."
-    let bystander = npc_template(world, target_oid).is_some_and(|t| t.is_monster())
-        && npc_template(world, attacker_oid)
-            .is_some_and(|t| !t.is_attackable_class() && t.type_name != "EffectPoint")
-        && !helpers::is_playable(world, attacker_oid)
-        && !crate::game_loop::skills::trap::is_trap(world, attacker_oid);
-
-    (!attacker_is_wild_monster
-        && !bystander
-        && (npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable())
+    // `Npc.isAutoAttackable`. An `Attackable` attacker (a guard, a friendly
+    // NPC, … — a monster already answered above for a monster target) takes
+    // what it does not share a clan with and hates: `!isTargetable()` false;
+    // `isInMyClan(attacker)` false; a chaos template (`isChaos`, which no
+    // template of the dist sets, so the port reads none) true; else
+    // `getHating(this) > 0`. Round 48: the port answered the template's
+    // `_isAutoAttackable` here, which let a guard's offensive skills and
+    // `checkTarget` take any monster.
+    let attacker_is_attackable =
+        !attacker_is_summon && attacker_tpl.is_some_and(|t| t.is_attackable_class());
+    let npc_open = if attacker_is_attackable {
+        is_targetable(world, target_oid)
+            && !in_my_clan(world, target_oid, attacker_oid)
+            && crate::game_loop::npc::ai::hate::hating(world, attacker_oid, target_oid) > 0.0
+    } else {
+        target_tpl.is_some_and(|t| t.is_auto_attackable())
             || world
                 .objects
-                .has_component::<components::combat::AutoAttackableNpc>(&target_oid)))
+                .has_component::<components::combat::AutoAttackableNpc>(&target_oid)
+    };
+    // Siege towers, HQ flags and stationed guards keep their own relations
+    // (their overrides).
+    npc_open
         || crate::game_loop::siege::attackable_siege_tower(world, target_oid, attacker_oid)
         || crate::game_loop::siege::attackable_siege_flag(world, target_oid)
         || crate::game_loop::siege::attackable_siege_guard(world, target_oid, attacker_oid)
+}
+
+/// `Npc.isInMyClan(npc)`: `getTemplate().isClan(npc.getTemplate().getClans())`
+/// — `npc_oid`'s template is in one of `other`'s clans (or declares `ALL`).
+pub(crate) fn in_my_clan(world: &World, npc_oid: i32, other: i32) -> bool {
+    match (npc_template(world, npc_oid), npc_template(world, other)) {
+        (Some(me), Some(them)) => me.is_clan(&them.clans),
+        _ => false,
+    }
 }
 
 /// Java `WorldObject.canBeAttacked()` for an NPC target — the gate

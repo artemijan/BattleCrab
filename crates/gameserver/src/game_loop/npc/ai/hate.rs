@@ -109,6 +109,50 @@ pub(super) fn check_hate(world: &mut World, npc_oid: i32) {
 /// any attacker no longer spawned or hidden, is struck off the list (0); an
 /// attacker feigning death or dead keeps its entry with the hate stopped.
 pub(crate) fn get_hating(world: &mut World, npc_oid: i32, target: i32) -> f64 {
+    match weigh_hate(world, npc_oid, target) {
+        Hating::None => 0.0,
+        Hating::Value(hate) => hate,
+        Hating::StruckOff => {
+            if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
+                aggro.0.remove(&target);
+            }
+            0.0
+        }
+        Hating::Stopped => {
+            if let Some(info) = world
+                .objects
+                .get_component_mut::<AggroList>(&npc_oid)
+                .and_then(|a| a.0.get_mut(&target))
+            {
+                info.hate = 0.0;
+            }
+            0.0
+        }
+    }
+}
+
+/// [`get_hating`]'s answer without its write-back (the entry struck off or
+/// its hate stopped), for a caller holding only `&World`
+/// (`Npc.isAutoAttackable`'s `getHating(this) > 0`).
+pub(crate) fn hating(world: &World, npc_oid: i32, target: i32) -> f64 {
+    match weigh_hate(world, npc_oid, target) {
+        Hating::Value(hate) => hate,
+        Hating::None | Hating::StruckOff | Hating::Stopped => 0.0,
+    }
+}
+
+/// What `getHating` finds for one entry.
+enum Hating {
+    /// No entry.
+    None,
+    Value(f64),
+    /// Hidden, a shielded player, or no longer spawned: the entry goes.
+    StruckOff,
+    /// Dead or feigning death: the entry stays with its hate stopped.
+    Stopped,
+}
+
+fn weigh_hate(world: &World, npc_oid: i32, target: i32) -> Hating {
     use crate::game_loop::combat::{damage_message, spawn_protection};
     let Some(hate) = world
         .objects
@@ -116,7 +160,7 @@ pub(crate) fn get_hating(world: &mut World, npc_oid: i32, target: i32) -> f64 {
         .and_then(|a| a.0.get(&target))
         .map(|i| i.hate)
     else {
-        return 0.0;
+        return Hating::None;
     };
     let hidden = world
         .objects
@@ -130,22 +174,12 @@ pub(crate) fn get_hating(world: &mut World, npc_oid: i32, target: i32) -> f64 {
             || spawn_protection::is_protected(world, target));
     let spawned = world.objects.has_component::<Vitals>(&target);
     if hidden || player_shielded || !spawned {
-        if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
-            aggro.0.remove(&target);
-        }
-        return 0.0;
+        return Hating::StruckOff;
     }
     if crate::game_loop::helpers::is_alike_dead(world, target) {
-        if let Some(info) = world
-            .objects
-            .get_component_mut::<AggroList>(&npc_oid)
-            .and_then(|a| a.0.get_mut(&target))
-        {
-            info.hate = 0.0;
-        }
-        return 0.0;
+        return Hating::Stopped;
     }
-    hate
+    Hating::Value(hate)
 }
 
 /// `Attackable.addDamageHate`'s redirect: an untargetable NPC that a player
@@ -187,22 +221,122 @@ pub(crate) fn hate_holder(world: &World, attacker: i32) -> i32 {
 /// only ever assigns one in `thinkAttack` from `getMostHated` — so the
 /// most-hated stands in for `getTarget()`.
 pub(crate) fn on_forget_object(world: &mut World, npc_oid: i32, object_id: i32) {
-    let Some(aggro) = world.objects.get_component::<AggroList>(&npc_oid) else {
-        return;
-    };
-    if aggro.most_hated() != Some(object_id) {
+    // `if (target == object) setTarget(null)`: only the AI's own target
+    // (`NpcAi.target`, round 47) — a hated creature the mob has not yet
+    // turned on is no forget. With the target gone `isFollowing()` is false,
+    // and `Attackable.setTarget(null)` has already set ACTIVE.
+    if world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .is_some_and(|ai| ai.target == object_id && object_id != 0)
+    {
+        clear_target(world, npc_oid);
+    }
+}
+
+/// `Npc.setTarget(null)`, which for an `Attackable` is the override
+/// (`Attackable.java` 1857-1891): nothing while dead; else the target's
+/// aggro entry goes, a list left empty (literally empty: a zeroed entry left
+/// for another attacker keeps it out) sends the mob into the −25 calm window
+/// ([`go_calm`]: walking, list cleared), and either way the AI goes ACTIVE.
+/// Any other NPC just lets go.
+pub(crate) fn clear_target(world: &mut World, npc_oid: i32) {
+    let attackable = crate::game_loop::npc::npc_template(world, npc_oid)
+        .is_some_and(|t| t.is_attackable_class())
+        && crate::game_loop::servitor::owner_of(world, npc_oid).is_none();
+    if !attackable {
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+            ai.target = 0;
+        }
         return;
     }
-    let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) else {
+    if world
+        .objects
+        .get_component::<Vitals>(&npc_oid)
+        .is_none_or(|v| v.dead)
+    {
         return;
+    }
+    let target = world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .map_or(0, |ai| ai.target);
+    // `if (target != null) _aggroList.remove(target);` then
+    // `if (_aggroList.isEmpty())` — an NPC with no list has an empty one.
+    let emptied = match world.objects.get_component_mut::<AggroList>(&npc_oid) {
+        Some(aggro) => {
+            if target != 0 {
+                aggro.0.remove(&target);
+            }
+            aggro.0.is_empty()
+        }
+        None => true,
     };
-    // `if (target != null) _aggroList.remove(target);`
-    aggro.0.remove(&object_id);
-    // `if (_aggroList.isEmpty())` — literally empty, as in Java: a zeroed entry
-    // left behind for some other attacker keeps the mob out of the calm window.
-    if aggro.0.is_empty() {
+    if emptied {
         go_calm(world, npc_oid);
+    } else {
+        super::set_active_intention(world, npc_oid);
     }
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        ai.target = 0;
+    }
+}
+
+/// The NPC half of `forEachVisibleObject(object, Creature.class, c -> { if
+/// (c.getTarget() == object) c.setTarget(null); })` — `setTargetable(false)`,
+/// `Untargetable`, `FakeDeathUntarget`: every NPC around `object_id` whose
+/// AI target it is lets go ([`clear_target`]). Returns them.
+pub(crate) fn release_npc_target_holders(world: &mut World, object_id: i32) -> Vec<i32> {
+    let Some(region) = region_cell_of(world, object_id) else {
+        return Vec::new();
+    };
+    let holders = npc_target_holders(world, object_id, region, None);
+    for &npc in &holders {
+        clear_target(world, npc);
+    }
+    holders
+}
+
+/// `World.removeVisibleObject` / `switchRegion` at the NPCs' AIs: every NPC
+/// around `view_region` whose AI target is `object_id` forgets it
+/// ([`on_forget_object`]) — skipping those still around `still_seen_from`
+/// (a region change's new block, where the object stays in view).
+pub(crate) fn npcs_forget_object(
+    world: &mut World,
+    object_id: i32,
+    view_region: crate::world::RegionKey,
+    still_seen_from: Option<crate::world::RegionKey>,
+) {
+    for npc in npc_target_holders(world, object_id, view_region, still_seen_from) {
+        on_forget_object(world, npc, object_id);
+    }
+}
+
+/// The NPCs around `region` (not `object_id` itself, and not around
+/// `except_around`) whose `NpcAi.target` is `object_id`.
+fn npc_target_holders(
+    world: &World,
+    object_id: i32,
+    region: crate::world::RegionKey,
+    except_around: Option<crate::world::RegionKey>,
+) -> Vec<i32> {
+    world
+        .npc_regions
+        .visible_from(region)
+        .filter(|&npc| {
+            npc != object_id
+                && world
+                    .objects
+                    .get_component::<NpcAi>(&npc)
+                    .is_some_and(|ai| ai.target == object_id)
+                && except_around.is_none_or(|new| {
+                    world
+                        .objects
+                        .get_component::<RegionCell>(&npc)
+                        .is_none_or(|r| !regions_adjacent(new, r.0))
+                })
+        })
+        .collect()
 }
 
 /// `Attackable.clearAggroList()` — forget everyone. A no-op for an NPC with

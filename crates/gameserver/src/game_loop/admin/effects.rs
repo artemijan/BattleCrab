@@ -368,6 +368,20 @@ pub(super) fn admin_settargetable(world: &mut World, object_id: i32) {
         .unwrap_or_default();
     flags.untargetable = !flags.untargetable;
     world.objects.add_components(&object_id, flags);
+    // `WorldObject.setTargetable(false)`: every creature around that has the
+    // GM as its target lets go and stops its blow and its cast — a monster
+    // with it the GM's aggro entry (`Attackable.setTarget(null)`).
+    if flags.untargetable {
+        let mut holders =
+            crate::game_loop::combat::target::release_target_holders(world, object_id);
+        holders.extend(crate::game_loop::npc::ai::hate::release_npc_target_holders(
+            world, object_id,
+        ));
+        for holder in holders {
+            crate::game_loop::combat::abort_attack(world, holder);
+            crate::game_loop::skills::cast::abort_cast(world, holder);
+        }
+    }
 }
 
 /// `//para [type]` / `//unpara [type]` on the current target, and the `_all`

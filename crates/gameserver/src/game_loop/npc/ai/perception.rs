@@ -377,7 +377,8 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::w
 /// hate (`addDamageHate(t, 0, 0)` while unhated) and 10 hate in every other
 /// guard within 500. Open is `Monster.isAutoAttackable`: its
 /// `GuardAttackAggroMob` arm for an aggressive template, else `Npc`'s
-/// "attackables attack everything they hate". A fake player goes the scan's
+/// "attackables attack everything they hate" outside the guard's own clans
+/// ([`target::is_auto_attackable`]). A fake player goes the scan's
 /// fake leg instead. The `ON_NPC_HATE` hook Java fires here carries no player
 /// for a monster; no script of the port listens for that.
 pub(super) fn guard_mob_scan(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
@@ -401,13 +402,11 @@ pub(super) fn guard_mob_scan(world: &mut World, npc_oid: i32, region: crate::wor
                     .is_some_and(|to| can_see_object(world, npc_oid, &from, t, &to))
         })
         .collect();
-    let mut open = Vec::new();
-    for t in mobs {
-        let aggressive = npc_template(world, t).is_some_and(|t| t.is_aggressive);
-        if aggressive || super::hate::get_hating(world, npc_oid, t) > 0.0 {
-            open.push(t);
-        }
-    }
+    // `t.isAutoAttackable(npc)`, `isInMyClan` included (round 48).
+    let open: Vec<i32> = mobs
+        .into_iter()
+        .filter(|&t| target::is_auto_attackable(world, npc_oid, t))
+        .collect();
     let guards = guards_in_range(world, npc_oid, region, at, crate::model::npc::Npc::is_guard);
     set_hate_for(world, npc_oid, open.clone());
     for &t in &open {

@@ -428,6 +428,7 @@ mod round45_backlog_npc_tests;
 mod round46_backlog_ai_tests;
 mod round46_backlog_faction_tests;
 mod round47_backlog_tail_tests;
+mod round48_backlog_ai_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

@@ -1975,38 +1975,24 @@ pub(super) fn dispel_by_slot_probability(
 
 /// The NPC half of `TargetCancel`'s `setTarget(null)` + `setIntention(IDLE)`.
 ///
-/// An attackable runs `Attackable.setTarget(null)`: alive, it strikes its
-/// current target — the most hated, which is what an NPC here aims at — off
-/// the aggro list; a list left empty sends it into the −25 calm window
-/// (walking, list cleared); either way the AI goes `ACTIVE`, which is where
-/// the following `IDLE` request lands an attackable with players about.
-/// A summon drops its target and stands idle (`SummonAI.onIntentionIdle`).
+/// An attackable runs `Attackable.setTarget(null)`
+/// ([`crate::game_loop::npc::ai::hate::clear_target`]): alive, it strikes its
+/// AI target off the aggro list; a list left empty sends it into the −25
+/// calm window (walking, list cleared); either way the AI goes `ACTIVE`,
+/// which is where the following `IDLE` request lands an attackable with
+/// players about. A summon drops its target and stands idle
+/// (`SummonAI.onIntentionIdle`).
 fn target_cancel_npc(world: &mut World, target_oid: i32) {
-    use crate::model::npc::AggroList;
     if crate::game_loop::servitor::owner_of(world, target_oid).is_some() {
         crate::game_loop::servitor::summon_idle(world, target_oid);
         return;
     }
     if !crate::game_loop::npc::npc_template(world, target_oid)
         .is_some_and(|t| t.is_attackable_class())
-        || helpers::is_dead(world, target_oid)
     {
         return;
     }
-    let emptied = world
-        .objects
-        .get_component_mut::<AggroList>(&target_oid)
-        .is_some_and(|aggro| {
-            if let Some(top) = aggro.most_hated() {
-                aggro.0.remove(&top);
-            }
-            aggro.0.is_empty()
-        });
-    if emptied {
-        crate::game_loop::npc::ai::go_calm(world, target_oid);
-    } else {
-        crate::game_loop::npc::ai::set_active_intention(world, target_oid);
-    }
+    crate::game_loop::npc::ai::hate::clear_target(world, target_oid);
 }
 
 pub(super) fn target_cancel(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: i32) {

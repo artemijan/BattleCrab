@@ -138,6 +138,9 @@ pub(crate) fn distrust_exit(world: &mut World, npc_oid: i32) {
     world
         .objects
         .remove_component::<crate::model::components::combat::DistrustTarget>(&npc_oid);
+    // `monster.setTarget(null)` — `Attackable.setTarget(null)` — then
+    // `setWalking()` and `setIntention(ACTIVE)`.
+    npc::ai::hate::clear_target(world, npc_oid);
     npc::ai::set_active(world, npc_oid);
 }
 
@@ -342,12 +345,9 @@ fn passive_start(world: &mut World, npc_oid: i32) {
         .objects
         .get_component::<crate::model::npc::NpcAi>(&npc_oid)
         .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Active);
-    if let Some(ai) = world
-        .objects
-        .get_component_mut::<crate::model::npc::NpcAi>(&npc_oid)
-    {
-        ai.target = 0;
-    }
+    // `Attackable.setTarget(null)`: the target's aggro entry goes, and an
+    // emptied list means the −25 calm window.
+    npc::ai::hate::clear_target(world, npc_oid);
     npc::ai::set_active(world, npc_oid);
     if !was_active {
         npc::ai::stop_npc(world, npc_oid);
@@ -527,11 +527,12 @@ fn root_start(world: &mut World, target_oid: i32) {
 /// phase) and `setIntention(IDLE)`.
 fn disable_targeting_start(world: &mut World, target_oid: i32) {
     crate::game_loop::combat::target::drop_target_notify(world, target_oid);
-    if let Some(ai) = world
+    // An NPC bearer: `Attackable.setTarget(null)`.
+    if world
         .objects
-        .get_component_mut::<crate::model::npc::NpcAi>(&target_oid)
+        .has_component::<crate::model::npc::NpcAi>(&target_oid)
     {
-        ai.target = 0;
+        npc::ai::hate::clear_target(world, target_oid);
     }
     world
         .objects
@@ -544,15 +545,9 @@ fn disable_targeting_start(world: &mut World, target_oid: i32) {
 /// go (`setTarget(null)`), players with their `TargetUnselected`.
 fn untargetable_start(world: &mut World, target_oid: i32) {
     crate::game_loop::combat::target::release_target_holders(world, target_oid);
-    for watcher in crate::game_loop::space::visibility::visible_creatures(world, target_oid) {
-        if let Some(ai) = world
-            .objects
-            .get_component_mut::<crate::model::npc::NpcAi>(&watcher)
-            && ai.target == target_oid
-        {
-            ai.target = 0;
-        }
-    }
+    // An NPC holder runs `Attackable.setTarget(null)`: the bearer's aggro
+    // entry goes with it.
+    npc::ai::hate::release_npc_target_holders(world, target_oid);
 }
 
 /// `BlockActions.onStart` — `startParalyze()` plus `abortAllSkillCasters()`
@@ -712,9 +707,10 @@ pub(crate) fn bluff(
 /// being targeted), and the client is told with
 /// `ChangeWaitType(WT_START_FAKEDEATH)`.
 ///
-/// Java's `FAKE_DEATH_UNTARGET` block (clearing the fake-dead player off
-/// everyone else's target) is **False** on this dist's `Player.ini`, so it
-/// is deliberately not ported.
+/// Java's `FAKE_DEATH_UNTARGET` block clears the fake-dead player off every
+/// creature around that has it as its target — a monster with it the
+/// player's aggro entry (`Attackable.setTarget(null)`). The key reads
+/// **False** on this dist's `Player.ini` (its trailing space).
 pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     // Players only — Java's `startFakeDeath` returns immediately for anything
     // else.
@@ -743,6 +739,12 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
         target_oid,
         server_packets::wait_type::START_FAKEDEATH,
     );
+    if world.cfg.character.fake_death_untarget
+        && let Some(region) = crate::game_loop::space::position::region_cell_of(world, target_oid)
+    {
+        crate::game_loop::combat::target::release_target_holders_around(world, target_oid, region);
+        npc::ai::hate::release_npc_target_holders(world, target_oid);
+    }
 }
 
 /// `SkillTurning.instant` — Spell Turning (1412). Offensive despite the name:
@@ -1093,10 +1095,6 @@ pub(crate) fn hide_start(world: &mut World, oid: i32) {
                     .objects
                     .get_component::<crate::model::npc::NpcAi>(&c)
                     .is_some_and(|ai| ai.target == oid)
-                || world
-                    .objects
-                    .get_component::<crate::model::npc::AggroList>(&c)
-                    .is_some_and(|a| a.most_hated() == Some(oid))
         })
         .collect();
     crate::game_loop::space::visibility::set_invisible(world, oid, true);

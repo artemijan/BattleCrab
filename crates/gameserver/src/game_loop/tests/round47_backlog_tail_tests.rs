@@ -160,9 +160,13 @@ fn guard_world(guard_attack_aggro_mob: bool) -> World {
 fn a_guard_hunts_aggressive_monsters_only_with_the_key() {
     for on in [false, true] {
         let mut world = guard_world(on);
-        assert!(
+        // Unhated, the monster is open to the guard only through the key's
+        // arm (round 48: `Npc.isAutoAttackable`'s hate test, not the
+        // template's flag).
+        assert_eq!(
             crate::game_loop::combat::target::is_auto_attackable(&world, GUARD_OID, MOB),
-            "open either way"
+            on,
+            "key {on}"
         );
         ai::npc_ai_tick(&mut world);
         let want = if on { 1.0 } else { 0.0 };

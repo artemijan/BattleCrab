@@ -34,6 +34,16 @@ fn mob_hating_player(world: &mut World, hate: f64) {
     add_hate(world, MOB, PLAYER, hate, 0.0);
 }
 
+/// The mob has turned on the player: its AI target (`NpcAi.target`), which
+/// is what a forget compares against.
+fn aim_at_player(world: &mut World) {
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&MOB)
+        .unwrap()
+        .target = PLAYER;
+}
+
 fn intention(world: &World) -> NpcIntention {
     world
         .objects
@@ -147,6 +157,7 @@ fn a_mob_whose_only_target_leaves_the_block_stands_down_for_25s() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     mob_hating_player(&mut world, 100.0);
+    aim_at_player(&mut world);
     drain(&mut rx);
 
     // Region 0 → region 3: out of the mob's 3×3 block.
@@ -173,6 +184,7 @@ fn a_logout_mid_fight_also_stands_the_mob_down() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     mob_hating_player(&mut world, 100.0);
+    aim_at_player(&mut world);
     drain(&mut rx);
 
     visibility::on_leave_world(&mut world, PLAYER);
@@ -191,6 +203,7 @@ fn a_second_attacker_on_the_list_keeps_the_mob_engaged() {
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     mob_hating_player(&mut world, 100.0);
     add_hate(&mut world, MOB, PLAYER + 1, 0.0, 5.0);
+    aim_at_player(&mut world);
     drain(&mut rx);
 
     world
