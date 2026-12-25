@@ -14,9 +14,6 @@ serde_json.workspace = true
 quick-xml.workspace = true
 
 [dev-dependencies]
-# Tests still assert with SQL and build fixtures; the crate itself no longer
-# speaks it — every statement goes through `entities`.
-sqlx.workspace = true
 migration = { path = "../migration" }
 # RSA key fixtures in the tests; the crate itself does not use it.
 num-bigint-dig.workspace = true

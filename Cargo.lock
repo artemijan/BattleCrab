@@ -1579,7 +1579,6 @@ dependencies = [
  "regex",
  "rustc-hash 2.1.5",
  "serde_json",
- "sqlx",
  "tokio",
  "tracing",
 ]
@@ -2291,7 +2290,6 @@ dependencies = [
  "num-bigint-dig",
  "quick-xml",
  "serde_json",
- "sqlx",
  "tokio",
  "tracing",
 ]

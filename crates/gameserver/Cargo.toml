@@ -24,9 +24,6 @@ libmimalloc-sys.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]
-# Tests still assert with SQL and build fixtures; the crate itself no longer
-# speaks it — every statement goes through `entities`.
-sqlx.workspace = true
 commons = { path = "../commons" }
 loginserver = { path = "../loginserver" }
 migration = { path = "../migration" }
