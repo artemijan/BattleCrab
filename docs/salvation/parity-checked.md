@@ -767,3 +767,15 @@ Audit: `parity-audit-2026-12-24-round47-backlog-tail.md`.
 | Fake players | a monster ignores a fake player in a peace + NO_PVP zone with `AltMobAgroInPeaceZone` off |
 | Already resolved | whisper, FakePlayerInfo (round 42), NpcClick follow, Monster fake arm (round 43), AttackableAI fake branches (rounds 43–44), NOPVPZONE compass (round 46): lines dropped |
 
+## Round 48 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round48-backlog-ai.md`.
+
+| What | Result |
+|---|---|
+| `Attackable.setTarget(null)` | one `hate::clear_target` (aggro entry removed, −25 calm on an empty list, AI ACTIVE), wired at forget-object (view loss, NPC despawn/decay/teleport), teleport, region off, targetable off (`//settargetable` too), fake-death untarget, Untargetable/DisableTargeting/Passive/Distrust/TargetCancel; idle buffs set the target |
+| Walk home (visible on the dist) | a drifted mob holding a live, visible target stays; the random walk heads for the spawn outside the radius |
+| `Npc.isAutoAttackable` for an Attackable asker (visible on the dist) | targetable, `!isInMyClan`, `hating > 0`; Monster's arms only for a monster target; `guard_mob_scan` uses it |
+| Forget (visible on the dist) | a mob forgets a departing player only when it is the AI target |
+| Merge | clean; six existing tests moved to `NpcAi.target` by the agent |
+
