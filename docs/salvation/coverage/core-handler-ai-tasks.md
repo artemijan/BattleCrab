@@ -49,8 +49,8 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/GameServer.java` | 543 | audited, round 15 | `main.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §10. Left: boot order not compared manager by manager |
-| `gameserver/LoginServerThread.java` | 827 | audited, round 15 | `loginlink/{mod,packets}.rs`, `game_loop/net/session.rs`, `config/hexid.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §2. temp-ban/mail/change-password callers ported, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`). Left: setClientTracert |
-| `gameserver/Shutdown.java` | 592 | audited, round 15 | `game_loop/mod.rs` (`Shutdown`), `game_loop/upkeep/restart.rs`, `scheduler.rs` (`ServerShutdownTick`), `game_loop/admin/world_cmds.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §1. Left: exit codes, precautionary restart, DB backup |
+| `gameserver/LoginServerThread.java` | 827 | audited, round 15 | `loginlink.rs`, `loginlink/packets.rs`, `game_loop/net/session.rs`, `config/hexid.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §2. temp-ban/mail/change-password callers ported, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`). Left: setClientTracert |
+| `gameserver/Shutdown.java` | 592 | audited, round 15 | `game_loop.rs` (`Shutdown`), `game_loop/upkeep/restart.rs`, `scheduler.rs` (`ServerShutdownTick`), `game_loop/admin/world_cmds.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §1. Left: exit codes, precautionary restart, DB backup |
 
 ### gameserver/ai
 
@@ -85,14 +85,14 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/communitybbs/BB/Forum.java` | 260 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/BB/Post.java` | 258 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/BB/Topic.java` | 151 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/Manager/BaseBBSManager.java` | 83 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/Manager/ForumsBBSManager.java` | 174 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/Manager/PostBBSManager.java` | 191 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/Manager/TopicBBSManager.java` | 311 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
-| `gameserver/communitybbs/TopicConstructorType.java` | 27 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board/mod.rs:186`) |
+| `gameserver/communitybbs/BB/Forum.java` | 260 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/BB/Post.java` | 258 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/BB/Topic.java` | 151 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/Manager/BaseBBSManager.java` | 83 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/Manager/ForumsBBSManager.java` | 174 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/Manager/PostBBSManager.java` | 191 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/Manager/TopicBBSManager.java` | 311 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
+| `gameserver/communitybbs/TopicConstructorType.java` | 27 | n/a | — | old BBS forum tables (`forums`/`topic`/`posts`); `tools/tests/persistence_census.rs`: "this dist's board is the custom one"; no Salvation board handler reaches the Topic/Post managers (`community_board.rs:186`) |
 
 ### gameserver/config
 
@@ -167,15 +167,15 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/geoengine/GeoEngine.java` | 856 | audited, round 12 | `geo/mod.rs`, `geo/worker.rs`, `main.rs` | parity-audit-2026-12-23-round12-geodata.md §1 (NW anti-corner cut, 40-unit rise, AvoidObstructedPathNodes, isCompletelyBlocked, pathfinding off without regions); `reloadRegion` not ported |
-| `gameserver/geoengine/geodata/Cell.java` | 48 | audited, round 12 | `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md |
+| `gameserver/geoengine/GeoEngine.java` | 856 | audited, round 12 | `geo.rs`, `geo/worker.rs`, `main.rs` | parity-audit-2026-12-23-round12-geodata.md §1 (NW anti-corner cut, 40-unit rise, AvoidObstructedPathNodes, isCompletelyBlocked, pathfinding off without regions); `reloadRegion` not ported |
+| `gameserver/geoengine/geodata/Cell.java` | 48 | audited, round 12 | `geo.rs` | parity-audit-2026-12-23-round12-geodata.md |
 | `gameserver/geoengine/geodata/IBlock.java` | 48 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md |
 | `gameserver/geoengine/geodata/IRegion.java` | 57 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md |
 | `gameserver/geoengine/geodata/blocks/ComplexBlock.java` | 144 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md §2 |
 | `gameserver/geoengine/geodata/blocks/FlatBlock.java` | 86 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md §2 |
 | `gameserver/geoengine/geodata/blocks/MultilayerBlock.java` | 316 | audited, round 12 | `geo/region.rs` | parity-audit-2026-12-23-round12-geodata.md §2.1 (floor over 1000 above → next lower) |
-| `gameserver/geoengine/geodata/regions/NullRegion.java` | 77 | audited, round 12 | `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md |
-| `gameserver/geoengine/geodata/regions/Region.java` | 225 | audited, round 12 | `geo/region.rs`, `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md §2; J not copied: flat→complex height truncation at runtime |
+| `gameserver/geoengine/geodata/regions/NullRegion.java` | 77 | audited, round 12 | `geo.rs` | parity-audit-2026-12-23-round12-geodata.md |
+| `gameserver/geoengine/geodata/regions/Region.java` | 225 | audited, round 12 | `geo/region.rs`, `geo.rs` | parity-audit-2026-12-23-round12-geodata.md §2; J not copied: flat→complex height truncation at runtime |
 | `gameserver/geoengine/pathfinding/GeoLocation.java` | 162 | audited, round 12 | `geo/path.rs` | parity-audit-2026-12-23-round12-geodata.md §4 |
 | `gameserver/geoengine/pathfinding/GeoNode.java` | 207 | audited, round 12 | `geo/path.rs` | parity-audit-2026-12-23-round12-geodata.md §4 |
 | `gameserver/geoengine/pathfinding/NodeBuffer.java` | 356 | audited, round 12 | `geo/path.rs` | parity-audit-2026-12-23-round12-geodata.md §4.1 (A* with Java's PriorityQueue order, 7000 polls) |
@@ -191,12 +191,12 @@ By package (units / lines):
 | `gameserver/handler/ActionClickHandler.java` | 80 | audited, round 14 | `game_loop/client/actions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
 | `gameserver/handler/ActionShiftHandler.java` | 79 | audited, round 14 | `game_loop/client/actions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
 | `gameserver/handler/ActionUserHandler.java` | 66 | audited, round 14 | `game_loop/client/actions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry); round2 pets §2 for the summon actions |
-| `gameserver/handler/AdminCommandHandler.java` | 163 | audited, round 14 | `game_loop/admin/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4; Left: case-insensitive lookup (deliberate) |
+| `gameserver/handler/AdminCommandHandler.java` | 163 | audited, round 14 | `game_loop/admin.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4; Left: case-insensitive lookup (deliberate) |
 | `gameserver/handler/AffectObjectHandler.java` | 69 | audited, round 14 | `game_loop/skills/affect.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
 | `gameserver/handler/AffectScopeHandler.java` | 69 | audited, round 14 | `game_loop/skills/affect.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
 | `gameserver/handler/BypassHandler.java` | 79 | audited, round 14 | `game_loop/client/bypass.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
-| `gameserver/handler/ChatHandler.java` | 91 | audited | `game_loop/social/chat/mod.rs` | parity-audit-2026-12-22-round2.md §1 Chat (Say2 → per-channel dispatch) |
-| `gameserver/handler/CommunityBoardHandler.java` | 235 | audited | `game_loop/community_board/mod.rs` | parity-audit-2026-12-22.md C "Community board"; parity-checked.md "Community board: routing … matches" |
+| `gameserver/handler/ChatHandler.java` | 91 | audited | `game_loop/social/chat.rs` | parity-audit-2026-12-22-round2.md §1 Chat (Say2 → per-channel dispatch) |
+| `gameserver/handler/CommunityBoardHandler.java` | 235 | audited | `game_loop/community_board.rs` | parity-audit-2026-12-22.md C "Community board"; parity-checked.md "Community board: routing … matches" |
 | `gameserver/handler/ConditionHandler.java` | 70 | n/a | — | PLAN R14: Java registers the factories but nothing asks for one; dead in Java |
 | `gameserver/handler/DailyMissionHandler.java` | 69 | audited, round 12 | `game_loop/clans/mission.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §6 (registry: `MissionHandler` enum) |
 | `gameserver/handler/EffectHandler.java` | 70 | audited, round 14 | `model/skill/effects.rs`, `game_loop/skills/effects/` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry only) |
@@ -221,7 +221,7 @@ By package (units / lines):
 | `gameserver/handler/SkillConditionHandler.java` | 70 | audited, round 14 | `game_loop/skills/conditions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry only) |
 | `gameserver/handler/TargetHandler.java` | 69 | audited, round 14 | `game_loop/skills/cast/target.rs`, `model/skill/target.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
 | `gameserver/handler/UserCommandHandler.java` | 74 | audited, round 14 | `game_loop/client/user_commands.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
-| `gameserver/handler/VoicedCommandHandler.java` | 74 | audited, round 14 | `game_loop/social/chat/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry); handler internals are the voiced scripts' |
+| `gameserver/handler/VoicedCommandHandler.java` | 74 | audited, round 14 | `game_loop/social/chat.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry); handler internals are the voiced scripts' |
 
 ### gameserver/scripting
 
@@ -244,27 +244,27 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/taskmanagers/AttackStanceTaskManager.java` | 170 | audited, round 10 | `game_loop/combat/mod.rs`, `game_loop/net/session.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (summons AutoAttackStart/Stop with the owner) |
-| `gameserver/taskmanagers/AttackableThinkTaskManager.java` | 132 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
+| `gameserver/taskmanagers/AttackStanceTaskManager.java` | 170 | audited, round 10 | `game_loop/combat.rs`, `game_loop/net/session.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (summons AutoAttackStart/Stop with the owner) |
+| `gameserver/taskmanagers/AttackableThinkTaskManager.java` | 132 | audited, round 7 | `game_loop/npc/ai.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/taskmanagers/AutoPlayTaskManager.java` | 423 | audited, round 14 | `game_loop/automation/play.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §1; Left: FOLLOW on the leader, servitor assist |
 | `gameserver/taskmanagers/AutoPotionTaskManager.java` | 160 | audited, round 14 | `game_loop/automation/potions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §3 |
 | `gameserver/taskmanagers/AutoUseTaskManager.java` | 607 | audited, round 14 | `game_loop/automation/use_items.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §2; Left: attach skills, servitor/pet skills, the auto-action loop |
 | `gameserver/taskmanagers/BuyListTaskManager.java` | 136 | audited, round 12 | `game_loop/commerce/shop.rs`, `scheduler.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.5 (boot restart J, fixed already) |
-| `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | audited, round 10 | `game_loop/combat/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
+| `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | audited, round 10 | `game_loop/combat.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 | `gameserver/taskmanagers/CreatureFollowTaskManager.java` | 185 | audited, round 10 | `game_loop/npc/ai/follow.rs`, `game_loop/servitor/ai.rs`, `game_loop/combat/intent.rs` | parity-audit-2026-12-23-round10-player-ai.md §3.3 (summon follow), §6 |
 | `gameserver/taskmanagers/CreatureSeeTaskManager.java` | 79 | audited, round 7 | `game_loop/quests/dispatch.rs`, `scheduler.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/taskmanagers/DecayTaskManager.java` | 179 | audited, round 10 | `game_loop/combat/death/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching); player branches off or not ported |
+| `gameserver/taskmanagers/DecayTaskManager.java` | 179 | audited, round 10 | `game_loop/combat/death.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching); player branches off or not ported |
 | `gameserver/taskmanagers/GameTimeTaskManager.java` | 131 | audited, round 10 | `game_loop/upkeep/game_time.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.1: left, UTC anchor vs Java local midnight |
 | `gameserver/taskmanagers/ItemAppearanceTaskManager.java` | 96 | audited, round 12 | `game_loop/items/appearance.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.3 |
 | `gameserver/taskmanagers/ItemLifeTimeTaskManager.java` | 96 | audited, round 12 | `game_loop/items/life_time.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.1 |
 | `gameserver/taskmanagers/ItemManaTaskManager.java` | 101 | audited, round 12 | `game_loop/items/item_mana.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.2 (stuck `_consumingMana`, J, fixed) |
 | `gameserver/taskmanagers/ItemsAutoDestroyTaskManager.java` | 106 | audited, round 12 | `game_loop/items/ground_items.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.4 (player-drop herb gate, fixed) |
 | `gameserver/taskmanagers/MessageDeletionTaskManager.java` | 133 | audited, round 12 | `game_loop/mail/expiry.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.6; parity-checked.md "Mail: … expired system mail" (round 1) |
-| `gameserver/taskmanagers/MovementTaskManager.java` | 157 | audited, round 10 | `game_loop/mod.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
+| `gameserver/taskmanagers/MovementTaskManager.java` | 157 | audited, round 10 | `game_loop.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 | `gameserver/taskmanagers/PlayerAutoSaveTaskManager.java` | 105 | audited, round 12 | `game_loop/net/persistence.rs`, `world.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.7 |
 | `gameserver/taskmanagers/PvpFlagTaskManager.java` | 94 | audited, round 10 | `game_loop/combat/pvp.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (matching) |
-| `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | audited, round 10 | `game_loop/npc/mod.rs`, `game_loop/combat/death/mod.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
+| `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | audited, round 7 | `game_loop/npc/ai.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
+| `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | audited, round 10 | `game_loop/npc.rs`, `game_loop/combat/death.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 
 ### gameserver/ui
 
@@ -288,14 +288,14 @@ By package (units / lines):
 | `gameserver/util/FloodProtectorSettings.java` | 95 | audited, round 14 | `config/flood_protector.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §5 |
 | `gameserver/util/FloodProtectors.java` | 145 | audited, round 14 | `game_loop/client/flood.rs`, `session.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §5; Left: gates charge before handler checks |
 | `gameserver/util/FormatUtil.java` | 47 | n/a | — | number formatting helper |
-| `gameserver/util/GMAudit.java` | 127 | audited, round 14 | `crates/commons/src/audit.rs`, `game_loop/admin/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6 |
-| `gameserver/util/GeoUtils.java` | 319 | audited, round 12 | `game_loop/admin/debug_draw.rs`, `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md §2.3 (grid arrows at the drawn z); `debug2DLine`/`debug3DLine` have no Java caller |
-| `gameserver/util/HtmlUtil.java` | 483 | audited, round 14 | `game_loop/community_board/mod.rs`, `game_loop/npc/view.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6; Left: html action registry |
+| `gameserver/util/GMAudit.java` | 127 | audited, round 14 | `crates/commons/src/audit.rs`, `game_loop/admin.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6 |
+| `gameserver/util/GeoUtils.java` | 319 | audited, round 12 | `game_loop/admin/debug_draw.rs`, `geo.rs` | parity-audit-2026-12-23-round12-geodata.md §2.3 (grid arrows at the drawn z); `debug2DLine`/`debug3DLine` have no Java caller |
+| `gameserver/util/HtmlUtil.java` | 483 | audited, round 14 | `game_loop/community_board.rs`, `game_loop/npc/view.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6; Left: html action registry |
 | `gameserver/util/LocationUtil.java` | 211 | audited, round 10 | `game_loop/space/distance.rs`, `game_loop/commerce/private_store.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.4 (matching) |
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
 | `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `game_loop/space/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
-| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc/mod.rs` (`polygon_territory_point`), `scripts/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
+| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc.rs` (`polygon_territory_point`), `scripts/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
 | `gameserver/util/PrimeCapacityAllocator.java` | 313 | n/a | — | IdManager BitSet sizing; config-keys.md: the port's id counter has none |
 
 ### commons
@@ -384,7 +384,7 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `loginserver/FloodProtectorListener.java` | 227 | ported, not audited | `crates/loginserver/src/net_flood.rs` |  |
-| `loginserver/GameServerListener.java` | 147 | ported, not audited | `crates/loginserver/src/gs_link/mod.rs` |  |
+| `loginserver/GameServerListener.java` | 147 | ported, not audited | `crates/loginserver/src/gs_link.rs` |  |
 | `loginserver/GameServerTable.java` | 749 | ported, not audited | `crates/loginserver/src/gs_table.rs` |  |
 | `loginserver/GameServerThread.java` | 557 | ported, not audited | `crates/loginserver/src/gs_link/connection.rs` |  |
 | `loginserver/HackingException.java` | 46 | ported, not audited | `crates/loginserver/src/gs_link/` |  |

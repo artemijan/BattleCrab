@@ -14,7 +14,7 @@ mod battlefield;
 pub(crate) mod capture;
 pub(crate) mod doors;
 mod mercenaries;
-// Unlike the tick drivers in `game_loop/mod.rs`, this re-export is load-bearing:
+// Unlike the tick drivers in `game_loop.rs`, this re-export is load-bearing:
 // `game_loop::tests` is a **sibling** of `siege`, not a descendant, so it cannot
 // name `siege::mercenaries` while that module is private. Deleting this line
 // does not compile.

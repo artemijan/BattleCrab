@@ -74,8 +74,8 @@ Line numbers are from before the change.
 | `skills/limits.rs:63` `held_level` | `maybe_buff_level` |
 | `npc/bosses/valakas.rs:194` `regen_level_worn` body | calls `maybe_buff_level(..).unwrap_or(0)` |
 | `scripts/hot_springs.rs:28`, `scripts/npc_buffers.rs:57`: inline Buffs lookups | `maybe_buff_level` |
-| `commerce/sell_buffs.rs:701`, `skills/replace.rs:24`, `automation/use_items.rs:933` `known_level` (SkillBook level) | one `known_level` in `game_loop/skills/mod.rs` |
-| `items/handlers.rs:651` `item_is_equipped`, `items/appearance.rs:113` and `items/item_mana.rs:139` `is_equipped` | one `item_is_equipped` in `game_loop/items/mod.rs` |
+| `commerce/sell_buffs.rs:701`, `skills/replace.rs:24`, `automation/use_items.rs:933` `known_level` (SkillBook level) | one `known_level` in `game_loop/skills.rs` |
+| `items/handlers.rs:651` `item_is_equipped`, `items/appearance.rs:113` and `items/item_mana.rs:139` `is_equipped` | one `item_is_equipped` in `game_loop/items.rs` |
 | `model/inventory.rs:745` `Inventory::set_enchant_level` | `Inventory::set_item_enchant` (doc comments merged) |
 | `events/underground_coliseum.rs:89`, `skills/affect.rs:1339` `party_of` | `party::command_channel::party_id_of` |
 | `events/underground_coliseum.rs:351` `has_cursed_weapon` | `items::cursed_weapon::is_cursed` |
@@ -86,7 +86,7 @@ Line numbers are from before the change.
 | `admin/skills.rs:1124` `creature_name`, `npc/view.rs:250` `attacker_name` | new `helpers::player_or_npc_name` (`helpers/lookup.rs`) |
 | `network/server_packets/quest.rs:291` `play_voice` (same bytes as `play_npc_voice`) | `play_npc_voice`; `QuestCtx::play_voice` sends it |
 | `commons/src/util.rs:86` `rnd::get_bound` (same as `rnd::get`, no callers) | deleted |
-| `gameserver/src/network/mod.rs:76` and `loginserver/src/metrics.rs:57` `note_inbound_frame` | one `commons::network::traffic::note_inbound_frame`, beside the counters it bumps |
+| `gameserver/src/network.rs:76` and `loginserver/src/metrics.rs:57` `note_inbound_frame` | one `commons::network::traffic::note_inbound_frame`, beside the counters it bumps |
 
 Everything is behaviour-identical: the same component reads, the same packet
 bytes, no RNG call added, removed or reordered.

@@ -43,7 +43,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
 | `BlowFishKeygen` | 62 | partial | network/cipher.rs | protocol.md §4 |
-| `ClientPackets` | 271 | audited | game_loop/client/dispatch.rs, network/client_packets/mod.rs (+1) | protocol.md §1 + crates/tools/tests/wire_ids.rs (every Rust opcode const = Java's id) |
+| `ClientPackets` | 271 | audited | game_loop/client/dispatch.rs, network/client_packets.rs (+1) | protocol.md §1 + crates/tools/tests/wire_ids.rs (every Rust opcode const = Java's id) |
 | `ClientString` | 34 | audited | network/server_packets/system_message.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §8 |
 | `ConnectionState` | 30 | audited | network/connection_state.rs, network/connection.rs (+6) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `Disconnection` | 177 | audited | game_loop/net/session.rs, game_loop/net/persistence.rs (+7) | parity-audit-2026-12-23-round9-session §4.3 (audited, round 9) |
@@ -69,9 +69,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/AnswerJoinPartyRoom` | 73 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
 | `clientpackets/AnswerPartyLootModification` | 50 | audited | network/client_packets/party.rs | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/AnswerTradeRequest` | 92 | audited | game_loop/commerce/trade.rs | parity-audit-2026-12-22 §B Trade; parity-checked Economy |
-| `clientpackets/Appearing` | 57 | audited | game_loop/combat/death/mod.rs, game_loop/combat/death/restart.rs (+5) | parity-audit-2026-12-23-round10-combat-packets §5.1 (audited, round 10) |
+| `clientpackets/Appearing` | 57 | audited | game_loop/combat/death.rs, game_loop/combat/death/restart.rs (+5) | parity-audit-2026-12-23-round10-combat-packets §5.1 (audited, round 10) |
 | `clientpackets/AttackRequest` | 141 | audited | game_loop/client/probes.rs, game_loop/combat/attack.rs (+7) | parity-audit-2026-12-23-round10-combat-packets §2.1-2.4, §2.8 (audited, round 10) |
-| `clientpackets/AuthLogin` | 78 | audited | game_loop/client/lobby.rs, game_loop/client/mod.rs (+6) | parity-audit-2026-12-23-round9-session §5.2 (audited, round 9) |
+| `clientpackets/AuthLogin` | 78 | audited | game_loop/client/lobby.rs, game_loop/client.rs (+6) | parity-audit-2026-12-23-round9-session §5.2 (audited, round 9) |
 | `clientpackets/BrEventRankerList` | 52 | audited | game_loop/client/dispatch.rs | R7 port; game_loop/tests/misc_packets_tests.rs `br_event_ranker_list_answers_zero_scores`; parity-audit-2026-12-24-round17-map-info-premium-packets §4.2 |
 | `clientpackets/BypassUserCmd` | 62 | audited | game_loop/client/user_commands.rs, network/client_packets/social.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (dispatcher; handler bodies are their own units) (audited, round 10) |
 | `clientpackets/CannotMoveAnymore` | 60 | audited | game_loop/space/position.rs | parity-audit-2026-12-23-round10-combat-packets §3.5 (audited, round 10) |
@@ -81,28 +81,28 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/CharacterRestore` | 64 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs | parity-audit-2026-12-23-round9-session §1.6 (audited, round 9) |
 | `clientpackets/CharacterSelect` | 236 | audited | game_loop/client/lobby.rs, game_loop/moderation/punishment.rs (+5) | parity-audit-2026-12-23-round9-session §3 (audited, round 9) |
 | `clientpackets/ClientPacket` | 82 | n/a |  | abstract base (read helpers); port reads with commons PacketReader |
-| `clientpackets/DlgAnswer` | 209 | audited | game_loop/admin/mod.rs, game_loop/admin/zone_build.rs (+7) | parity-audit-2026-12-23-round13-net-b5 §2; parity-checked Second pass: resurrection answer routing only; other dialog kinds not compared |
+| `clientpackets/DlgAnswer` | 209 | audited | game_loop/admin.rs, game_loop/admin/zone_build.rs (+7) | parity-audit-2026-12-23-round13-net-b5 §2; parity-checked Second pass: resurrection answer routing only; other dialog kinds not compared |
 | `clientpackets/EndScenePlayer` | 53 | audited | game_loop/admin/effects.rs, model/components/space.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §7 |
-| `clientpackets/EnterWorld` | 905 | audited | game_loop/admin/flags.rs, game_loop/admin/mod.rs (+30) | parity-audit-2026-12-23-round9-session §6 (config-off branches listed as not reached) (audited, round 9) |
+| `clientpackets/EnterWorld` | 905 | audited | game_loop/admin/flags.rs, game_loop/admin.rs (+30) | parity-audit-2026-12-23-round9-session §6 (config-off branches listed as not reached) (audited, round 9) |
 | `clientpackets/ExGetOnAirShip` | 51 | audited | game_loop/space/airships.rs, network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §3.3 (no opcode in Java; nothing to port) |
 | `clientpackets/ExPCCafeRequestOpenWindowWithoutNPC` | 48 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `clientpackets/ExRequestAutoFish` | 52 | audited | game_loop/activities/fishing.rs | parity-audit-2026-12-23-round4-fishing §1–7; parity-checked Fourth audit |
 | `clientpackets/ExSendSelectedQuestZoneID` | 45 | audited | game_loop/npc/teleporter.rs, game_loop/space/position.rs (+2) | parity-audit-2026-12-24-round14-npc-dialogs-messages §4 |
 | `clientpackets/FinishRotating` | 63 | audited | game_loop/space/clan_airships.rs, game_loop/space/position.rs | parity-audit-2026-12-23-round10-combat-packets §3.6 (audited, round 10) |
-| `clientpackets/GameGuardReply` | 88 | n/a |  | result never read; GameGuardQuery never sent (client_packets/mod.rs) |
+| `clientpackets/GameGuardReply` | 88 | n/a |  | result never read; GameGuardQuery never sent (client_packets.rs) |
 | `clientpackets/Logout` | 104 | audited | game_loop/net/session.rs, game_loop/party/rooms.rs (+2) | parity-audit-2026-12-23-round9-session §4 (audited, round 9) |
 | `clientpackets/MoveToLocation` | 207 | audited | game_loop/admin/teleport.rs, game_loop/bench_api.rs (+13) | parity-audit-2026-12-23-round10-combat-packets §3.1-3.4, §3.7 (audited, round 10) |
 | `clientpackets/MoveToLocationAirShip` | 159 | audited | game_loop/space/clan_airships.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §3.2 |
 | `clientpackets/MoveToLocationInAirShip` | 96 | audited | game_loop/space/airships.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §3.1 (F), §3.2 |
-| `clientpackets/MoveWithDelta` | 45 | n/a |  | Java runImpl is `// TODO` (client_packets/mod.rs) |
+| `clientpackets/MoveWithDelta` | 45 | n/a |  | Java runImpl is `// TODO` (client_packets.rs) |
 | `clientpackets/MultiSellChoose` | 738 | audited | game_loop/commerce/multisell.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `clientpackets/NewCharacter` | 56 | audited | game_loop/client/lobby.rs, data/player_template.rs (+4) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `clientpackets/NotifyExitBeautyShop` | 43 | audited | game_loop/character/beauty_shop.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §1 |
 | `clientpackets/ObserverReturn` | 50 | audited | game_loop/space/observation.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §5. Left: Olympiad spectator, setBlockActions |
-| `clientpackets/ProtocolVersion` | 74 | audited | game_loop/mod.rs, game_loop/net/session.rs (+6) | parity-audit-2026-12-23-round9-session §5.2 (audited, round 9) |
+| `clientpackets/ProtocolVersion` | 74 | audited | game_loop.rs, game_loop/net/session.rs (+6) | parity-audit-2026-12-23-round9-session §5.2 (audited, round 9) |
 | `clientpackets/RequestAcquireSkill` | 734 | audited | game_loop/character/certification.rs, game_loop/client/shortcuts.rs (+4) | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `clientpackets/RequestAcquireSkillInfo` | 154 | audited | game_loop/clans/ranks.rs, game_loop/skills/acquire.rs (+1) | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
-| `clientpackets/RequestActionUse` | 155 | audited | game_loop/client/actions.rs, game_loop/client/mod.rs (+6) | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
+| `clientpackets/RequestActionUse` | 155 | audited | game_loop/client/actions.rs, game_loop/client.rs (+6) | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
 | `clientpackets/RequestAddExpandQuestAlarm` | 51 | audited | game_loop/quests/dispatch.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §4 |
 | `clientpackets/RequestAlchemySkillList` | 44 | audited | game_loop/items/alchemy.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1.3, §5 |
 | `clientpackets/RequestAllAgitInfo` | 43 | audited | game_loop/clans/hall_auction.rs | parity-audit-2026-12-23-round13-net-b5 §5; parity-audit-2026-12-22-round2 §3 Clan halls ("ExShowAgitInfo layout" not covered; F126) |
@@ -111,22 +111,22 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestAllyCrest` | 52 | audited | game_loop/clans/crests.rs, network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `clientpackets/RequestAllyInfo` | 110 | audited | game_loop/clans/alliance.rs | parity-audit-2026-12-24-round14-clan-admin §5 |
 | `clientpackets/RequestAnswerJoinAlly` | 84 | audited | game_loop/clans/alliance.rs | parity-audit-2026-12-24-round14-clan-admin §5 |
-| `clientpackets/RequestAnswerJoinParty` | 120 | audited | game_loop/party/invite.rs, game_loop/party/mod.rs (+2) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
+| `clientpackets/RequestAnswerJoinParty` | 120 | audited | game_loop/party/invite.rs, game_loop/party.rs (+2) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestAnswerJoinPledge` | 154 | audited | game_loop/clans/academy.rs, game_loop/clans/membership.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `clientpackets/RequestAskJoinPartyRoom` | 67 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2.4: target checks before the room check (audited, round 15) |
 | `clientpackets/RequestAutoSoulShot` | 231 | audited | game_loop/items/shots.rs, network/server_packets/manor.rs (+1) | parity-audit-2026-12-22 §A Shots; parity-checked Shots and enchanting |
-| `clientpackets/RequestBBSwrite` | 57 | audited | game_loop/community_board/mod.rs, network/client_packets/social.rs | parity-audit-2026-12-22 §C Community board; parity-checked Party, clan, town |
+| `clientpackets/RequestBBSwrite` | 57 | audited | game_loop/community_board.rs, network/client_packets/social.rs | parity-audit-2026-12-22 §C Community board; parity-checked Party, clan, town |
 | `clientpackets/RequestBidItemAuction` | 71 | audited | game_loop/items/item_auction.rs | parity-audit-2026-12-23-round4-auction §2–5 Item auction |
 | `clientpackets/RequestBlock` | 139 | audited | game_loop/social/chat/block_list.rs, network/server_packets/system_message.rs (+1) | parity-audit-2026-12-22-round2 chat §2 Friends and block list (F123) |
 | `clientpackets/RequestBookMarkSlotInfo` | 41 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
 | `clientpackets/RequestBuyItem` | 266 | audited | game_loop/commerce/multisell.rs, game_loop/commerce/shop.rs (+1) | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
-| `clientpackets/RequestBuySeed` | 207 | audited | game_loop/manor/mod.rs, game_loop/manor/packets.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
+| `clientpackets/RequestBuySeed` | 207 | audited | game_loop/manor.rs, game_loop/manor/packets.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestBuySellUIClose` | 43 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §4.2 |
-| `clientpackets/RequestBypassToServer` | 359 | audited | game_loop/admin/mod.rs, game_loop/client/bypass.rs (+3) | parity-audit-2026-12-24-round14-npc-dialogs-messages §2; Left: html action cache, empty bypass not a disconnect |
+| `clientpackets/RequestBypassToServer` | 359 | audited | game_loop/admin.rs, game_loop/client/bypass.rs (+3) | parity-audit-2026-12-24-round14-npc-dialogs-messages §2; Left: html action cache, empty bypass not a disconnect |
 | `clientpackets/RequestCancelPostAttachment` | 214 | audited | game_loop/mail/attachments.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestChangeBookMarkSlot` | 33 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
 | `clientpackets/RequestChangeNicknameColor` | 81 | audited | game_loop/character/nickname.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §2 |
-| `clientpackets/RequestChangePartyLeader` | 70 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
+| `clientpackets/RequestChangePartyLeader` | 70 | audited | game_loop/party/membership.rs, game_loop/party.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestChangePetName` | 97 | audited | game_loop/servitor/pet_name.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
 | `clientpackets/RequestChangeToAwakenedClass` | 59 | audited | scripts/awakening_master.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
 | `clientpackets/RequestCharacterNameCreatable` | 77 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs (+3) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
@@ -146,7 +146,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestDestroyItem` | 244 | audited | game_loop/items/handlers.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only; parity-audit-2026-12-23-round11-inventory-packets §1 (audited, round 11) |
 | `clientpackets/RequestDismissAlly` | 53 | audited | game_loop/clans/alliance.rs | parity-audit-2026-12-24-round14-clan-admin §5 |
 | `clientpackets/RequestDismissPartyRoom` | 54 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
-| `clientpackets/RequestDispel` | 104 | audited | game_loop/skills/mod.rs, network/client_packets/combat.rs (+2) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `clientpackets/RequestDispel` | 104 | audited | game_loop/skills.rs, network/client_packets/combat.rs (+2) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `clientpackets/RequestDropItem` | 227 | audited | game_loop/items/ground_items.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only; parity-audit-2026-12-23-round11-inventory-packets §2 (audited, round 11) |
 | `clientpackets/RequestDuelAnswerStart` | 122 | audited | game_loop/combat/duel.rs, network/client_packets/combat.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §4; Left: refused accept keeps the request (Java) |
 | `clientpackets/RequestDuelStart` | 237 | audited | game_loop/combat/duel.rs, network/client_packets/combat.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §4 |
@@ -184,7 +184,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestExPledgeCrestLarge` | 66 | audited | game_loop/clans/crests.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `clientpackets/RequestExRemoveEnchantSupportItem` | 58 | audited | game_loop/items/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
 | `clientpackets/RequestExRemoveItemAttribute` | 209 | audited | game_loop/items/attributes.rs, network/server_packets/system_message.rs | parity-audit-2026-12-22-round2 crafting §3 Attributes (F98, F99, F102) |
-| `clientpackets/RequestExRqItemLink` | 57 | audited | game_loop/social/chat/mod.rs, network/enter_world.rs (+1) | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
+| `clientpackets/RequestExRqItemLink` | 57 | audited | game_loop/social/chat.rs, network/enter_world.rs (+1) | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `clientpackets/RequestExSetPledgeCrestLarge` | 110 | audited | game_loop/clans/crests.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `clientpackets/RequestExShowContactList` | 50 | audited | game_loop/social/contacts.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §3 |
 | `clientpackets/RequestExTryToPutEnchantSupportItem` | 88 | audited | game_loop/items/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
@@ -193,15 +193,15 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestExitPartyMatchingWaitingRoom` | 43 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
 | `clientpackets/RequestFortressMapInfo` | 58 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §2 |
 | `clientpackets/RequestFortressSiegeInfo` | 51 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §2 |
-| `clientpackets/RequestGMCommand` | 121 | audited | game_loop/admin/mod.rs, network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
+| `clientpackets/RequestGMCommand` | 121 | audited | game_loop/admin.rs, network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
 | `clientpackets/RequestGetBossRecord` | 47 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §9 (logs only) |
 | `clientpackets/RequestGetItemFromPet` | 93 | audited | game_loop/servitor/death.rs, game_loop/servitor/feeding.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
 | `clientpackets/RequestGetOffVehicle` | 68 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.1, §2.4 (F) |
 | `clientpackets/RequestGetOnVehicle` | 82 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.1–2.3 (F) |
 | `clientpackets/RequestGiveItemToPet` | 133 | audited | game_loop/servitor/feeding.rs, config/character.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
 | `clientpackets/RequestGiveNickName` | 93 | audited | game_loop/clans/ranks.rs, network/server_packets/system_message.rs (+1) | parity-audit-2026-12-24-round14-clan-admin §6 |
-| `clientpackets/RequestGmList` | 48 | audited | game_loop/admin/mod.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §6 |
-| `clientpackets/RequestGotoLobby` | 39 | audited | db/commands/mod.rs | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
+| `clientpackets/RequestGmList` | 48 | audited | game_loop/admin.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §6 |
+| `clientpackets/RequestGotoLobby` | 39 | audited | db/commands.rs | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `clientpackets/RequestHardWareInfo` | 83 | audited | game_loop/moderation/punishment.rs, game_loop/net/clients.rs (+4) | parity-audit-2026-12-23-round9-session §5.1 (audited, round 9) |
 | `clientpackets/RequestHennaEquip` | 117 | audited | game_loop/character/henna.rs, network/client_packets/combat.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
 | `clientpackets/RequestHennaItemInfo` | 63 | audited | game_loop/character/henna.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
@@ -214,13 +214,13 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestItemAuctionStatus` | 47 | audited | game_loop/items/item_auction.rs | parity-audit-2026-12-23-round4-auction §2–5 Item auction |
 | `clientpackets/RequestItemList` | 51 | audited | game_loop/items/handlers.rs, world.rs | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `clientpackets/RequestJoinAlly` | 79 | audited | game_loop/clans/alliance.rs | parity-audit-2026-12-24-round14-clan-admin §5; Left: offline-shop target |
-| `clientpackets/RequestJoinParty` | 289 | audited | game_loop/party/invite.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
+| `clientpackets/RequestJoinParty` | 289 | audited | game_loop/party/invite.rs, game_loop/party.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestJoinPledge` | 121 | audited | game_loop/clans/membership.rs, model/components/social.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `clientpackets/RequestJoinSiege` | 92 | audited | game_loop/siege/packets.rs, network/server_packets/system_message.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `clientpackets/RequestLinkHtml` | 77 | audited | game_loop/client/bypass.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §3; Left: html action cache |
 | `clientpackets/RequestListPartyMatchingWaitingRoom` | 74 | audited | game_loop/party/rooms.rs, network/client_packets/party.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
-| `clientpackets/RequestMagicSkillList` | 55 | audited | game_loop/skills/mod.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
-| `clientpackets/RequestMagicSkillUse` | 102 | audited | game_loop/combat/spawn_protection.rs, game_loop/skills/cast/mod.rs (+3) | parity-audit-2026-12-23-round10-combat-packets §4.1, §4.6 (audited, round 10) |
+| `clientpackets/RequestMagicSkillList` | 55 | audited | game_loop/skills.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
+| `clientpackets/RequestMagicSkillUse` | 102 | audited | game_loop/combat/spawn_protection.rs, game_loop/skills/cast.rs (+3) | parity-audit-2026-12-23-round10-combat-packets §4.1, §4.6 (audited, round 10) |
 | `clientpackets/RequestMakeMacro` | 119 | audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs (+1) | parity-audit-2026-12-24-round16-skill-progression-windows §3; SHORTCUT-command refusal dropped (round28-backlog-misc §1) |
 | `clientpackets/RequestManorList` | 43 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestModifyBookMarkSlot` | 52 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
@@ -229,7 +229,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestOlympiadMatchList` | 51 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round3 Olympiad §3 Client packets / "packets"; parity-checked Third audit |
 | `clientpackets/RequestOlympiadObserverEnd` | 46 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round3 Olympiad §3 Client packets / "packets"; parity-checked Third audit |
 | `clientpackets/RequestOustFromPartyRoom` | 72 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2.5: J, fixed (both sides read the leader's party) (audited, round 15) |
-| `clientpackets/RequestOustPartyMember` | 62 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
+| `clientpackets/RequestOustPartyMember` | 62 | audited | game_loop/party/membership.rs, game_loop/party.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestOustPledgeMember` | 108 | audited | game_loop/clans/membership.rs, db/types/command.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `clientpackets/RequestPCCafeCouponUse` | 40 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `clientpackets/RequestPVPMatchRecord` | 33 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §6 |
@@ -248,18 +248,18 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestPledgeCrest` | 51 | audited | game_loop/clans/crests.rs, network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `clientpackets/RequestPledgeDraftListApply` | 84 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeDraftListSearch` | 65 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1. Left: offline rows show the registration-time copy |
-| `clientpackets/RequestPledgeExtendedInfo` | 35 | n/a | network/client_packets/mod.rs | empty runImpl in Java (client_packets/mod.rs) |
-| `clientpackets/RequestPledgeInfo` | 55 | audited | game_loop/clans/mod.rs, network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
+| `clientpackets/RequestPledgeExtendedInfo` | 35 | n/a | network/client_packets.rs | empty runImpl in Java (client_packets.rs) |
+| `clientpackets/RequestPledgeInfo` | 55 | audited | game_loop/clans.rs, network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
 | `clientpackets/RequestPledgeMemberInfo` | 67 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgeMemberList` | 52 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
 | `clientpackets/RequestPledgeMemberPowerInfo` | 65 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgePower` | 77 | audited | game_loop/clans/ranks.rs, model/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgePowerGradeList` | 49 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
-| `clientpackets/RequestPledgeRecruitApplyInfo` | 61 | audited | game_loop/clans/mod.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeRecruitApplyInfo` | 61 | audited | game_loop/clans.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeRecruitBoardAccess` | 111 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeRecruitBoardDetail` | 54 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeRecruitBoardSearch` | 76 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1. Left: unsorted order is map order |
-| `clientpackets/RequestPledgeRecruitInfo` | 54 | audited | game_loop/clans/mod.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeRecruitInfo` | 54 | audited | game_loop/clans.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeReorganizeMember` | 91 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgeSetAcademyMaster` | 158 | audited | game_loop/clans/academy.rs, model/clan.rs | parity-audit-2026-12-24-round14-clan-admin §3 |
 | `clientpackets/RequestPledgeSetMemberPowerGrade` | 88 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
@@ -271,7 +271,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestPledgeWaitingUserAccept` | 131 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeWarList` | 57 | audited | game_loop/clans/wars.rs | parity-audit-2026-12-24-round14-clan-admin §6 |
 | `clientpackets/RequestPostAttachment` | 261 | audited | game_loop/mail/attachments.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `clientpackets/RequestPostItemList` | 62 | audited | game_loop/mail/mod.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
+| `clientpackets/RequestPostItemList` | 62 | audited | game_loop/mail.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestPreviewItem` | 242 | audited | game_loop/commerce/shop.rs, scheduler.rs | parity-audit-2026-12-23-round11-inventory-packets §5 (audited, round 11) |
 | `clientpackets/RequestPrivateStoreBuy` | 170 | audited | game_loop/commerce/offline_trade.rs, game_loop/commerce/private_store.rs (+1) | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/RequestPrivateStoreManageBuy` | 52 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
@@ -279,11 +279,11 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestPrivateStoreQuitBuy` | 49 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/RequestPrivateStoreQuitSell` | 49 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/RequestPrivateStoreSell` | 163 | audited | game_loop/commerce/private_store.rs, network/client_packets/commerce.rs (+1) | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
-| `clientpackets/RequestProcureCropList` | 247 | audited | game_loop/manor/mod.rs, game_loop/manor/packets.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
+| `clientpackets/RequestProcureCropList` | 247 | audited | game_loop/manor.rs, game_loop/manor/packets.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestQuestAbort` | 75 | audited | network/client_packets/quests.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §4 |
 | `clientpackets/RequestQuestList` | 47 | audited | game_loop/quests/dispatch.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §4 |
 | `clientpackets/RequestReceivedPost` | 78 | audited | game_loop/mail/read.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `clientpackets/RequestReceivedPostList` | 50 | audited | game_loop/mail/mod.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
+| `clientpackets/RequestReceivedPostList` | 50 | audited | game_loop/mail.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestRecipeBookDestroy` | 73 | audited | game_loop/commerce/crafting.rs, network/client_packets/commerce.rs | parity-audit-2026-12-22-round2 crafting §1; parity-checked Second audit |
 | `clientpackets/RequestRecipeBookOpen` | 67 | audited | game_loop/commerce/crafting.rs | parity-audit-2026-12-22-round2 crafting §1; parity-checked Second audit |
 | `clientpackets/RequestRecipeItemMakeInfo` | 57 | audited | game_loop/commerce/crafting.rs, network/client_packets/commerce.rs | parity-audit-2026-12-23-round13-net-b5 §5; parity-audit-2026-12-22-round2 crafting §1 reaches the answer packet only |
@@ -301,28 +301,28 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestRefundItem` | 210 | audited | game_loop/commerce/shop.rs, network/client_packets/commerce.rs (+2) | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `clientpackets/RequestRegistBeauty` | 139 | audited | game_loop/character/beauty_shop.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §1 (PLAN F154 kept: the worn colour is not charged again) |
 | `clientpackets/RequestRejectPostAttachment` | 98 | audited | game_loop/mail/attachments.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `clientpackets/RequestReplyStartPledgeWar` | 81 | n/a | game_loop/client/dispatch.rs | unreachable: nothing sets the active requester for wars (client_packets/mod.rs; PLAN F122) |
-| `clientpackets/RequestReplyStopPledgeWar` | 68 | n/a | network/client_packets/mod.rs | unreachable: nothing sets the active requester for wars (client_packets/mod.rs; PLAN F122) |
-| `clientpackets/RequestReplySurrenderPledgeWar` | 65 | n/a | network/client_packets/mod.rs | unreachable: nothing sets the active requester for wars (client_packets/mod.rs; PLAN F122) |
+| `clientpackets/RequestReplyStartPledgeWar` | 81 | n/a | game_loop/client/dispatch.rs | unreachable: nothing sets the active requester for wars (client_packets.rs; PLAN F122) |
+| `clientpackets/RequestReplyStopPledgeWar` | 68 | n/a | network/client_packets.rs | unreachable: nothing sets the active requester for wars (client_packets.rs; PLAN F122) |
+| `clientpackets/RequestReplySurrenderPledgeWar` | 65 | n/a | network/client_packets.rs | unreachable: nothing sets the active requester for wars (client_packets.rs; PLAN F122) |
 | `clientpackets/RequestResetNickname` | 44 | audited | game_loop/character/nickname.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §2 |
 | `clientpackets/RequestRestart` | 116 | audited | game_loop/net/session.rs, network/server_packets/lobby.rs (+1) | parity-audit-2026-12-23-round9-session §4 (audited, round 9) |
-| `clientpackets/RequestRestartPoint` | 298 | audited | game_loop/combat/death/mod.rs, game_loop/combat/death/restart.rs (+3) | parity-audit-2026-12-22 §A Resurrection and restart; parity-checked Kills, death, resurrection |
+| `clientpackets/RequestRestartPoint` | 298 | audited | game_loop/combat/death.rs, game_loop/combat/death/restart.rs (+3) | parity-audit-2026-12-22 §A Resurrection and restart; parity-checked Kills, death, resurrection |
 | `clientpackets/RequestSaveBookMarkSlot` | 50 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
 | `clientpackets/RequestSaveInventoryOrder` | 81 | audited | game_loop/items/handlers.rs, network/client_packets/items.rs (+2) | parity-audit-2026-12-23-round11-inventory-packets §4 (audited, round 11) |
 | `clientpackets/RequestSeedPhase` | 47 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §2 |
 | `clientpackets/RequestSellItem` | 190 | audited | game_loop/commerce/shop.rs, network/client_packets/commerce.rs (+3) | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `clientpackets/RequestSendPost` | 382 | audited | game_loop/mail/send.rs, game_loop/social/chat/block_list.rs (+3) | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestSentPost` | 75 | audited | game_loop/mail/read.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `clientpackets/RequestSentPostList` | 50 | audited | game_loop/mail/mod.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
+| `clientpackets/RequestSentPostList` | 50 | audited | game_loop/mail.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestSetAllyCrest` | 102 | audited | game_loop/clans/crests.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `clientpackets/RequestSetCastleSiegeTime` | 124 | audited | game_loop/siege/packets.rs, network/server_packets/system_message.rs (+1) | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
-| `clientpackets/RequestSetCrop` | 112 | audited | game_loop/manor/mod.rs, game_loop/manor/packets.rs (+1) | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
+| `clientpackets/RequestSetCrop` | 112 | audited | game_loop/manor.rs, game_loop/manor/packets.rs (+1) | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestSetPledgeCrest` | 114 | audited | game_loop/clans/crests.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
-| `clientpackets/RequestSetSeed` | 111 | audited | game_loop/manor/mod.rs, game_loop/manor/packets.rs (+1) | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
+| `clientpackets/RequestSetSeed` | 111 | audited | game_loop/manor.rs, game_loop/manor/packets.rs (+1) | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestShortcutDel` | 58 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §2 |
 | `clientpackets/RequestShortcutReg` | 74 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §2 |
 | `clientpackets/RequestShowBeautyList` | 46 | audited | game_loop/character/beauty_shop.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §1 |
-| `clientpackets/RequestShowBoard` | 46 | audited | game_loop/community_board/mod.rs, config/community_board.rs | parity-audit-2026-12-22 §C Community board; parity-checked Party, clan, town |
+| `clientpackets/RequestShowBoard` | 46 | audited | game_loop/community_board.rs, config/community_board.rs | parity-audit-2026-12-22 §C Community board; parity-checked Party, clan, town |
 | `clientpackets/RequestShowMiniMap` | 48 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §3 |
 | `clientpackets/RequestShowResetShopList` | 107 | audited | game_loop/character/beauty_shop.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §1 |
 | `clientpackets/RequestSiegeAttackerList` | 58 | audited | game_loop/siege/packets.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
@@ -341,15 +341,15 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestTutorialLinkHtml` | 64 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
 | `clientpackets/RequestTutorialPassCmdToServer` | 71 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
 | `clientpackets/RequestTutorialQuestionMark` | 57 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
-| `clientpackets/RequestUnEquipItem` | 129 | audited | game_loop/items/handlers.rs, game_loop/items/mod.rs (+1) | protocol.md §3 read changes; handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §1.1 (audited, round 11) |
+| `clientpackets/RequestUnEquipItem` | 129 | audited | game_loop/items/handlers.rs, game_loop/items.rs (+1) | protocol.md §3 read changes; handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §1.1 (audited, round 11) |
 | `clientpackets/RequestVoteNew` | 121 | audited | game_loop/character/reco.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §8; fake-player arm, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | `clientpackets/RequestWithDrawPremiumItem` | 109 | audited | game_loop/items/premium_items.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §7.1 (F), §7.4. Left: herb arm of addItem |
-| `clientpackets/RequestWithDrawalParty` | 66 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
+| `clientpackets/RequestWithDrawalParty` | 66 | audited | game_loop/party/membership.rs, game_loop/party.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestWithdrawPartyRoom` | 62 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
 | `clientpackets/RequestWithdrawalPledge` | 81 | audited | game_loop/clans/membership.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `clientpackets/RequestWriteHeroWords` | 52 | audited | game_loop/olympiad/heroes.rs | parity-audit-2026-12-23-round3 Olympiad §3 Client packets / "packets"; parity-checked Third audit |
-| `clientpackets/Say2` | 298 | audited | game_loop/clans/mod.rs, game_loop/client/bypass.rs (+13) | parity-audit-2026-12-22-round2 chat §1 |
-| `clientpackets/SendBypassBuildCmd` | 58 | audited | game_loop/admin/mod.rs, network/client_packets/social.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §6 |
+| `clientpackets/Say2` | 298 | audited | game_loop/clans.rs, game_loop/client/bypass.rs (+13) | parity-audit-2026-12-22-round2 chat §1 |
+| `clientpackets/SendBypassBuildCmd` | 58 | audited | game_loop/admin.rs, network/client_packets/social.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §6 |
 | `clientpackets/SendWareHouseDepositList` | 213 | audited | game_loop/commerce/warehouse.rs, network/client_packets/commerce.rs | parity-audit-2026-12-22 §B Warehouse; parity-checked Economy (F128 deposit fee) |
 | `clientpackets/SendWareHouseWithDrawList` | 187 | audited | game_loop/commerce/warehouse.rs, network/client_packets/commerce.rs | parity-audit-2026-12-22 §B Warehouse; parity-checked Economy (F128 deposit fee) |
 | `clientpackets/SetPrivateStoreListBuy` | 209 | audited | game_loop/commerce/private_store.rs, network/client_packets/commerce.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
@@ -357,7 +357,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/SetPrivateStoreMsgBuy` | 61 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/SetPrivateStoreMsgSell` | 61 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `clientpackets/SetPrivateStoreWholeMsg` | 57 | audited | game_loop/commerce/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
-| `clientpackets/SnoopQuit` | 53 | audited | game_loop/social/chat/mod.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §7 |
+| `clientpackets/SnoopQuit` | 53 | audited | game_loop/social/chat.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §7 |
 | `clientpackets/StartRotating` | 65 | audited | game_loop/space/clan_airships.rs, game_loop/space/position.rs | parity-audit-2026-12-23-round10-combat-packets §3.6 (audited, round 10) |
 | `clientpackets/TradeDone` | 108 | audited | game_loop/commerce/trade.rs, network/server_packets/player_trade.rs | parity-audit-2026-12-22 §B Trade; parity-checked Economy |
 | `clientpackets/TradeRequest` | 241 | audited | game_loop/client/actions.rs, game_loop/commerce/trade.rs (+3) | parity-audit-2026-12-22 §B Trade; parity-checked Economy |
@@ -544,7 +544,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `enums/ExBrProductReplyType` | 52 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `enums/ExManagePartyRoomMemberType` | 27 | audited | network/server_packets/command_channel.rs | parity-audit-2026-12-24-round15-party-window-rooms §2.11 compared, matching (audited, round 15) |
 | `enums/HtmlActionScope` | 29 | n/a |  | html-action bypass cache not ported by design: recorded deviation in game_loop/client/bypass.rs (distance re-check instead; config/general.rs html_action_cache_debug) |
-| `enums/InventorySlot` | 87 | audited | network/enter_world.rs, network/server_packets/mod.rs (+3) | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests); parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
+| `enums/InventorySlot` | 87 | audited | network/enter_world.rs, network/server_packets.rs (+3) | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests); parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
 | `enums/ItemListType` | 44 | audited | network/enter_world.rs | protocol.md §2 "Masked packets" (Java enums compared; Rust masks tests); parity-audit-2026-12-23-round11-inventory-packets §3 (audited, round 11) |
 | `enums/LuckyGameItemType` | 39 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `enums/LuckyGameResultType` | 40 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
@@ -576,12 +576,12 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `loginserverpackets/game/AuthRequest` | 98 | partial | config/ipconfig.rs, loginlink/mod.rs (+1) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
-| `loginserverpackets/game/BlowFishKey` | 94 | partial | loginlink/mod.rs, loginlink/packets.rs (+1) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
+| `loginserverpackets/game/AuthRequest` | 98 | partial | config/ipconfig.rs, loginlink.rs (+1) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
+| `loginserverpackets/game/BlowFishKey` | 94 | partial | loginlink.rs, loginlink/packets.rs (+1) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
 | `loginserverpackets/game/ChangeAccessLevel` | 63 | ported, not audited | loginlink/packets.rs, loginserver/src/gs_link/connection.rs (+1) |  |
-| `loginserverpackets/game/ChangePassword` | 70 | ported, not audited | game_loop/social/chat/mod.rs, loginserver/src/controller.rs (+1) |  |
+| `loginserverpackets/game/ChangePassword` | 70 | ported, not audited | game_loop/social/chat.rs, loginserver/src/controller.rs (+1) |  |
 | `loginserverpackets/game/PlayerAuthRequest` | 67 | ported, not audited | game_loop/client/lobby.rs, loginserver/src/network/client_connection.rs (+5) |  |
-| `loginserverpackets/game/PlayerInGame` | 78 | partial | game_loop/net/session.rs, loginlink/mod.rs (+3) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
+| `loginserverpackets/game/PlayerInGame` | 78 | partial | game_loop/net/session.rs, loginlink.rs (+3) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
 | `loginserverpackets/game/PlayerLogout` | 58 | ported, not audited | game_loop/commerce/offline_trade.rs, game_loop/net/session.rs (+4) |  |
 | `loginserverpackets/game/PlayerTracert` | 79 | ported, not audited | loginserver/src/gs_link/connection.rs, models/src/repo/accounts.rs |  |
 | `loginserverpackets/game/ReplyCharacters` | 74 | ported, not audited | game_loop/net/db_events.rs, loginserver/src/network/client_connection.rs (+7) |  |
@@ -593,7 +593,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `loginserverpackets/login/` all 7: AuthResponse, ChangePasswordResponse, InitLS, KickPlayer, LoginServerFail, PlayerAuthResponse, RequestCharacters | 324 | ported, not audited | loginlink/mod.rs, loginlink/packets.rs, loginserver/src/controller.rs |  |
+| `loginserverpackets/login/` all 7: AuthResponse, ChangePasswordResponse, InitLS, KickPlayer, LoginServerFail, PlayerAuthResponse, RequestCharacters | 324 | ported, not audited | loginlink.rs, loginlink/packets.rs, loginserver/src/controller.rs |  |
 
 ### `serverpackets/` (422 files, 30,771 lines)
 
@@ -607,7 +607,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/AcquireSkillDone` | 37 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `serverpackets/AcquireSkillInfo` | 135 | audited | network/server_packets/skill.rs, network/enter_world.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/AcquireSkillList` | 107 | audited | network/enter_world.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
-| `serverpackets/ActionFailed` | 76 | audited | network/mod.rs, network/server_packets/movement.rs (+1) | parity-audit-2026-12-23-round10-combat-packets §3.9 (audited, round 10) |
+| `serverpackets/ActionFailed` | 76 | audited | network.rs, network/server_packets/movement.rs (+1) | parity-audit-2026-12-23-round10-combat-packets §3.9 (audited, round 10) |
 | `serverpackets/AdminForgePacket` | 106 | audited | game_loop/admin/pforge.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §8 |
 | `serverpackets/AgitDecoInfo` | 201 | audited | game_loop/clans/hall_function.rs | parity-audit-2026-12-23-round13-net-b5 §5; parity-audit-2026-12-22-round2 §3 Clan halls ("ExShowAgitInfo layout" not covered; F126) |
 | `serverpackets/AllianceInfo` | 115 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §5 |
@@ -616,8 +616,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/AskJoinParty` | 50 | audited | network/server_packets/party.rs | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `serverpackets/AskJoinPledge` | 56 | audited | network/server_packets/clan.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `serverpackets/Attack` | 140 | audited | network/server_packets/combat.rs, network/client_packets/items.rs (+1) | parity-audit-2026-12-23-round10-combat-packets §2.5-2.7, §2.9 (audited, round 10) |
-| `serverpackets/AutoAttackStart` | 48 | audited | network/mod.rs, network/server_packets/combat.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/AutoAttackStop` | 51 | audited | network/mod.rs, network/server_packets/combat.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `serverpackets/AutoAttackStart` | 48 | audited | network.rs, network/server_packets/combat.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `serverpackets/AutoAttackStop` | 51 | audited | network.rs, network/server_packets/combat.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/BlockListPacket` | 49 | audited | network/server_packets/friend.rs | parity-audit-2026-12-22-round2 chat §2 Friends and block list (F123) |
 | `serverpackets/BuyList` | 70 | audited | network/trade.rs | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `serverpackets/BuyListSeed` | 89 | audited | network/server_packets/manor.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
@@ -631,7 +631,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/CharDeleteSuccess` | 34 | audited | network/server_packets/lobby.rs | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `serverpackets/CharInfo` | 265 | audited, round 9 | network/server_packets/char_info.rs, game_loop/space/visibility.rs, game_loop/character/player_info.rs | parity-audit-2026-12-23-round9-info-packets.md: invisible byte + GM variant + party visibility, non-visual transforms, fly byte, large crest gate; earlier: parity-audit-2026-12-23-round3/parity-audit-2026-12-23-round4-fishing (dead byte, fishing bob) + protocol.md §2 wire; field-by-field not compared |
 | `serverpackets/CharSelected` | 83 | audited | network/server_packets/lobby.rs | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
-| `serverpackets/CharSelectionInfo` | 497 | audited | network/server_packets/lobby.rs, network/server_packets/mod.rs | parity-audit-2026-12-23-round9-session §1 (audited, round 9) |
+| `serverpackets/CharSelectionInfo` | 497 | audited | network/server_packets/lobby.rs, network/server_packets.rs | parity-audit-2026-12-23-round9-session §1 (audited, round 9) |
 | `serverpackets/ChooseInventoryItem` | 42 | audited | network/server_packets/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
 | `serverpackets/ClientSetTime` | 43 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ConfirmDlg` | 140 | audited | network/server_packets/system_message.rs, network/client_packets/social.rs | parity-checked Second pass ("ConfirmDlg parameter encoding") |
@@ -859,12 +859,12 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/FriendAddRequest` | 46 | n/a | network/server_packets/friend.rs | duplicate of friend/FriendAddRequest; Java uses only the friend/ one |
 | `serverpackets/GMHennaInfo` | 87 | audited | network/server_packets/gm_view.rs, network/server_packets/henna.rs | parity-audit-2026-12-24-round16-skill-progression-windows §4 |
 | `serverpackets/GMHide` | 44 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/GMViewCharacterInfo` | 178 | audited | network/server_packets/gm_view.rs, network/server_packets/mod.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
+| `serverpackets/GMViewCharacterInfo` | 178 | audited | network/server_packets/gm_view.rs, network/server_packets.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
 | `serverpackets/GMViewItemList` | 86 | audited | network/enter_world.rs, network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
 | `serverpackets/GMViewPledgeInfo` | 85 | audited | network/server_packets/clan.rs, network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
 | `serverpackets/GMViewSkillInfo` | 63 | audited | network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 (Left: displayId/displayLevel, custom skills only) |
 | `serverpackets/GMViewWarehouseWithdrawList` | 80 | audited | network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
-| `serverpackets/GameGuardQuery` | 44 | n/a | network/client_packets/mod.rs | result never read; GameGuardQuery never sent (client_packets/mod.rs) |
+| `serverpackets/GameGuardQuery` | 44 | n/a | network/client_packets.rs | result never read; GameGuardQuery never sent (client_packets.rs) |
 | `serverpackets/GetItem` | 49 | audited | network/server_packets/ground_item.rs | parity-audit-2026-12-23-round11-inventory-packets §2 (audited, round 11) |
 | `serverpackets/GetOffVehicle` | 60 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/GetOnVehicle` | 55 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
@@ -888,9 +888,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/MagicSkillUse` | 106 | audited | network/server_packets/effect.rs, network/server_packets/skill.rs | parity-audit-2026-12-23-round10-combat-packets §4.3-4.5 (audited, round 10) |
 | `serverpackets/ManagePledgePower` | 49 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `serverpackets/MonRaceInfo` | 79 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.3 |
-| `serverpackets/MoveToLocation` | 67 | audited | network/mod.rs, network/server_packets/movement.rs (+3) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `serverpackets/MoveToLocation` | 67 | audited | network.rs, network/server_packets/movement.rs (+3) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/MoveToLocationInVehicle` | 61 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
-| `serverpackets/MoveToPawn` | 74 | audited | network/mod.rs, network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `serverpackets/MoveToPawn` | 74 | audited | network.rs, network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/MultiSellList` | 154 | audited | network/server_packets/multisell.rs | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `serverpackets/MyTargetSelected` | 57 | audited | network/server_packets/target.rs | parity-audit-2026-12-23-round10-combat-packets §1.12-1.13 (audited, round 10) |
 | `serverpackets/NetPing` | 45 | audited | network/server_packets/lobby.rs | R7 port; game_loop/tests/misc_packets_tests.rs `net_ping_answers_the_game_time`; parity-audit-2026-12-24-round17-map-info-premium-packets §4.2 |
@@ -983,14 +983,14 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/SkillCoolTime` | 68 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `serverpackets/SkillList` | 95 | audited | network/enter_world.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1; Left: display id, 300 ms debounce |
 | `serverpackets/Snoop` | 56 | audited | network/server_packets/chat.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §7 (Left: NPC lines and announcements are not mirrored) |
-| `serverpackets/SocialAction` | 55 | audited | network/mod.rs, network/server_packets/combat.rs (+1) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `serverpackets/SocialAction` | 55 | audited | network.rs, network/server_packets/combat.rs (+1) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/SpawnItem` | 58 | audited | network/server_packets/ground_item.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §2.1 (audited, round 11) |
 | `serverpackets/SpecialCamera` | 126 | audited | network/server_packets/npc.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §8 |
 | `serverpackets/StartPledgeWar` | 45 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/StartRotation` | 51 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/StaticObjectInfo` | 88 | audited, round 9 | network/server_packets/door.rs, game_loop/npc/doors.rs | parity-audit-2026-12-23-round9-info-packets.md: isEnemy, residence damage grade, targetable variant for GMs and residence doors |
-| `serverpackets/StatusUpdate` | 101 | audited, round 9 | network/mod.rs, network/server_packets/status.rs (+1) | parity-audit-2026-12-23-round9-info-packets.md: isVisible + caster for a playable's vitals (heal numbers); earlier: protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
-| `serverpackets/StopMove` | 67 | audited | network/server_packets/movement.rs, network/mod.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
+| `serverpackets/StatusUpdate` | 101 | audited, round 9 | network.rs, network/server_packets/status.rs (+1) | parity-audit-2026-12-23-round9-info-packets.md: isVisible + caster for a playable's vitals (heal numbers); earlier: protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
+| `serverpackets/StopMove` | 67 | audited | network/server_packets/movement.rs, network.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/StopMoveInVehicle` | 54 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/StopPledgeWar` | 45 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/StopRotation` | 49 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |

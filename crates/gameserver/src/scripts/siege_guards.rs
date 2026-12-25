@@ -1,7 +1,7 @@
 //! The guards of the castles and the fortresses and the mercenaries of the
 //! castles — `ai/others/SiegeGuards.java`.
 //! Whom they go for is in `npc/ai/think.rs`, and that they leave when the
-//! siege is over in `siege/mod.rs`; here is how they stand, and that they
+//! siege is over in `siege.rs`; here is how they stand, and that they
 //! bear no grudge against the defenders of another castle.
 
 use std::sync::LazyLock;

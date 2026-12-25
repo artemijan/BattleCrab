@@ -189,7 +189,7 @@ this was decided.)
 
 ### The poller
 
-`monitor/mod.rs`. It wakes 1.5 s after each period boundary, so the servers' boundary samples
+`monitor.rs`. It wakes 1.5 s after each period boundary, so the servers' boundary samples
 already exist, and polls each target in turn with `since <newest stored ts>`.
 
 - **It resumes from the store, not from memory**, so a dashboard restart backfills from the
@@ -528,7 +528,7 @@ with the datapack.
 |---|---|
 | Metric registry (counters, gauges, `Kind`) | `crates/commons/src/metrics.rs` |
 | Wire traffic counters | `crates/commons/src/network/traffic.rs`, `crates/loginserver/src/metrics.rs`, and the call sites named in §2 |
-| Sampler, ring, `MonitorConfig` | `crates/commons/src/monitor/mod.rs` |
+| Sampler, ring, `MonitorConfig` | `crates/commons/src/monitor.rs` |
 | CPU and RSS readings | `crates/commons/src/monitor/process.rs` |
 | Monitor channel | `crates/commons/src/monitor/channel.rs` |
 | Bind rule | `crates/commons/src/network/internal.rs` |
@@ -536,7 +536,7 @@ with the datapack.
 | Game server's client list and kick | `crates/gameserver/src/game_loop/net/clients.rs` |
 | Login server's client registry | `crates/loginserver/src/clients.rs` |
 | Log scanner | `crates/commons/src/logsearch/` |
-| Poller, target state, channel requests | `crates/dashboard_api/src/monitor/mod.rs` |
+| Poller, target state, channel requests | `crates/dashboard_api/src/monitor.rs` |
 | Sample store | `crates/dashboard_api/src/monitor/store.rs` |
 | Sample line parsing | `crates/dashboard_api/src/monitor/wire.rs` |
 | Dashboard's own log search | `crates/dashboard_api/src/logsearch.rs` |

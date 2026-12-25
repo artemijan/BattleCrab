@@ -62,7 +62,7 @@ game state: the outbound queue-depth estimate and the inbound in-flight
 permits (§4 rule 3).
 
 Boot order and the channel wiring are in `crates/gameserver/src/main.rs`; the
-loop itself is `game_loop/mod.rs`.
+loop itself is `game_loop.rs`.
 
 ---
 
