@@ -14,37 +14,37 @@ Also fixed: the fourteen other Java scripts that round 5 left under "Not reached
 
 ## 10360 Certification of Fate
 
-1. **J: Selon's race button answers at any step.** Java `Q10360` 176-219 handles `33518-06.htm` with no cond check and sets the race's cond (8–15); Selon's talk leads there only at cond 7, after Sakum's Shine Stone (382-392). Port `scripts/q10360_certification_of_fate.rs` `selon_race_cond` copied this, with a comment saying so. Effect: a sent bypass at cond 1–6 jumps to the masters' `classChange` and the whole second-transfer payout, past Renfad, Joel, Schuazen and the three captains. **F**: the button answers only a started quest at cond 7. Test: `second_class_transfer_tests::selons_race_button_waits_for_the_shine_stone`.
+1. **J: Selon's race button answers at any step.** Java `Q10360` 176-219 handles `33518-06.htm` with no cond check and sets the race's cond (8–15); Selon's talk leads there only at cond 7, after Sakum's Shine Stone (382-392). Port `scripts/quests/q10360_certification_of_fate.rs` `selon_race_cond` copied this, with a comment saying so. Effect: a sent bypass at cond 1–6 jumps to the masters' `classChange` and the whole second-transfer payout, past Renfad, Joel, Schuazen and the three captains. **F**: the button answers only a started quest at cond 7. Test: `second_class_transfer_tests::selons_race_button_waits_for_the_shine_stone`.
 
 (The port's `classChange` is stricter than Java's `childOf` check, which lets any other class through from cond 8; that is a commented fix of a Java hole, not a difference to undo.)
 
 ## 10362 Certification of the Seeker
 
-1. **M: the last kill skips Java's `setCond(0)`.** Java `Q10362` 141-142 moves on with `setCond(0)` then `setCond(3, true)`, which stores `__compltdStateFlags` 0x80000005 (step 2 skipped). Port `scripts/q10362_certification_of_the_seeker.rs` set cond 3 straight, so the quest log carried a plain cond. **F**: through cond 0 first, as round 5 did for 10364 and 10365. Test: `talking_island_tests::q10362_ten_of_each` (the flags after the twentieth kill).
+1. **M: the last kill skips Java's `setCond(0)`.** Java `Q10362` 141-142 moves on with `setCond(0)` then `setCond(3, true)`, which stores `__compltdStateFlags` 0x80000005 (step 2 skipped). Port `scripts/quests/q10362_certification_of_the_seeker.rs` set cond 3 straight, so the quest log carried a plain cond. **F**: through cond 0 first, as round 5 did for 10364 and 10365. Test: `talking_island_tests::q10362_ten_of_each` (the flags after the twentieth kill).
 
 ## 10331 Start of Fate
 
-1. **M: the start button does not check Sebion's level.** Java `Q10331` 118-122 starts on `32978-03.htm` with no check; Sebion offers the quest only from level 18 (270). Port `scripts/q10331_start_of_fate.rs` checked the new state and `FIRST_CLASS_GROUP` but not the level, so a sent bypass started it below 18. **F** (F176's rule: the button checks what the offer checks): the button also needs level 18. Test: a new row in `quest_start_button_tests::STARTS` (`a_start_button_checks_the_npcs_offer`).
+1. **M: the start button does not check Sebion's level.** Java `Q10331` 118-122 starts on `32978-03.htm` with no check; Sebion offers the quest only from level 18 (270). Port `scripts/quests/q10331_start_of_fate.rs` checked the new state and `FIRST_CLASS_GROUP` but not the level, so a sent bypass started it below 18. **F** (F176's rule: the button checks what the offer checks): the button also needs level 18. Test: a new row in `quest_start_button_tests::STARTS` (`a_start_button_checks_the_npcs_offer`).
 
 ## 10745 The Secret Ingredients
 
-1. **J: the start button checks nothing.** Java `Q10745` 77-80 starts on `33954-02.htm` for anyone with a quest state (any talk to Dolkin or Karla); port `scripts/q10745_the_secret_ingredients.rs` did the same, unlike every other start of the batch (F176). A non-Ertheia, or an Ertheia outside 17–25, started it with a sent bypass. **F**: the button checks `is_created` and `start_condition_html`. Test: a new row in `quest_start_button_tests::STARTS`.
+1. **J: the start button checks nothing.** Java `Q10745` 77-80 starts on `33954-02.htm` for anyone with a quest state (any talk to Dolkin or Karla); port `scripts/quests/q10745_the_secret_ingredients.rs` did the same, unlike every other start of the batch (F176). A non-Ertheia, or an Ertheia outside 17–25, started it with a sent bypass. **F**: the button checks `is_created` and `start_condition_html`. Test: a new row in `quest_start_button_tests::STARTS`.
 
 ## 10552, 10553, 10554: the Balthus Knights' pay
 
-1. **M: the rewards took the quest rates.** Java `Q10552` 205, `Q10553` 136 and 226 and `Q10554` 307 pay with `player.addExpAndSp(...)`, the player's own method, not `AbstractScript.addExpAndSp`: no premium quest rate, no `RateQuestRewardXP`/`SP`, no PC café points. Port `scripts/q10552_challenge_balthus_knight.rs`, `q10553_what_matters_more_than_ability.rs` (twice) and `q10554_gift_for_you.rs` called `ctx.add_exp_and_sp`, the rated helper. Effect with a quest rate other than 1 or premium: the 414M–647M exp payouts multiplied, and café points given. **F**: the four calls use `ctx.add_plain_exp_and_sp`. 10738 and 10739 use the rated form in Java and keep it. Test: `balthus_knights_tests::a_balthus_reward_takes_no_quest_rate`.
+1. **M: the rewards took the quest rates.** Java `Q10552` 205, `Q10553` 136 and 226 and `Q10554` 307 pay with `player.addExpAndSp(...)`, the player's own method, not `AbstractScript.addExpAndSp`: no premium quest rate, no `RateQuestRewardXP`/`SP`, no PC café points. Port `scripts/quests/q10552_challenge_balthus_knight.rs`, `q10553_what_matters_more_than_ability.rs` (twice) and `q10554_gift_for_you.rs` called `ctx.add_exp_and_sp`, the rated helper. Effect with a quest rate other than 1 or premium: the 414M–647M exp payouts multiplied, and café points given. **F**: the four calls use `ctx.add_plain_exp_and_sp`. 10738 and 10739 use the rated form in Java and keep it. Test: `balthus_knights_tests::a_balthus_reward_takes_no_quest_rate`.
 
 ## 10556, 10557: the awakening
 
-1. **M: the awakening had no flash and a plain banner.** Java `changeBalthusClass` (`Q10556` 670-673, `Q10557` 232-235) shows "Talk to the Monk of Chaos" with `showEffect = true` and broadcasts `MagicSkillUse(player, PRODUCTION_CLAN_TRANSFER 5103, 1, 1000, 0)`. Port `scripts/q10556_forgotten_power_start_of_fate.rs` `change_balthus_class` (shared by 10557) sent the banner without the effect flag and no cast. **F**: the banner goes with the flag (`QuestCtx::send_screen_message_npc_string_effect`, the `showOnScreenMsg(..., showEffect)` overload, beside the plain one, which now calls it with false) and the 5103 cast is broadcast. Test: `balthus_knights_tests::faeron_village_awakens_an_ertheia` (the cast and the banner after the change).
+1. **M: the awakening had no flash and a plain banner.** Java `changeBalthusClass` (`Q10556` 670-673, `Q10557` 232-235) shows "Talk to the Monk of Chaos" with `showEffect = true` and broadcasts `MagicSkillUse(player, PRODUCTION_CLAN_TRANSFER 5103, 1, 1000, 0)`. Port `scripts/quests/q10556_forgotten_power_start_of_fate.rs` `change_balthus_class` (shared by 10557) sent the banner without the effect flag and no cast. **F**: the banner goes with the flag (`QuestCtx::send_screen_message_npc_string_effect`, the `showOnScreenMsg(..., showEffect)` overload, beside the plain one, which now calls it with false) and the 5103 cast is broadcast. Test: `balthus_knights_tests::faeron_village_awakens_an_ertheia` (the cast and the banner after the change).
 
 ## 10542: the Museum Dungeon
 
-1. **M: "Watch out! You are being attacked!" lost its effect flag.** Java `MuseumDungeon.onFirstTalk` sends it with `showOnScreenMsg(..., 4500, true)`; port `scripts/museum_dungeon.rs` sent it plain. **F**: with the flag. Test: `talking_island_tests::q10542_museum_run` (the banner at the book desk).
+1. **M: "Watch out! You are being attacked!" lost its effect flag.** Java `MuseumDungeon.onFirstTalk` sends it with `showOnScreenMsg(..., 4500, true)`; port `scripts/instances/museum_dungeon.rs` sent it plain. **F**: with the flag. Test: `talking_island_tests::q10542_museum_run` (the banner at the book desk).
 
 ## Fourteen scripts: quest drops without the NPC
 
-1. **M: a champion's kill paid the champion bonus.** Round 5 fixed 10756 and 10770; fourteen more Java scripts call the npc-less `giveItemRandomly(player, itemId, amount, limit, chance, playSound)` overload, so a champion drops at the plain chance and amount: 460, 470, 485, 488, 489 (the last three share `scripts/adventurer_daily_hunt.rs`), 751, 753 (`scripts/isle_of_souls_dailies.rs`), 783 (its supply boxes, paid at an NPC), 817, 10318, 10403, 10405, 10538, 10857. The port called `give_item_randomly`, which reads the killed NPC. **F**: they call `QuestCtx::give_item_randomly_without_npc`. Test: `wall_of_argos_tests::q485_drop_takes_no_champion_bonus` (one test for the pattern). Lindvior's scale drops pass a null NPC too; that boss script was not part of this round.
+1. **M: a champion's kill paid the champion bonus.** Round 5 fixed 10756 and 10770; fourteen more Java scripts call the npc-less `giveItemRandomly(player, itemId, amount, limit, chance, playSound)` overload, so a champion drops at the plain chance and amount: 460, 470, 485, 488, 489 (the last three share `scripts/quests/adventurer_daily_hunt.rs`), 751, 753 (`scripts/quests/isle_of_souls_dailies.rs`), 783 (its supply boxes, paid at an NPC), 817, 10318, 10403, 10405, 10538, 10857. The port called `give_item_randomly`, which reads the killed NPC. **F**: they call `QuestCtx::give_item_randomly_without_npc`. Test: `wall_of_argos_tests::q485_drop_takes_no_champion_bonus` (one test for the pattern). Lindvior's scale drops pass a null NPC too; that boss script was not part of this round.
 
 ## Compared and found matching
 
@@ -70,7 +70,7 @@ Also fixed: the fourteen other Java scripts that round 5 left under "Not reached
 
 ## Not reached
 
-- The PowerOf* halls (`scripts/balthus_powers.rs`) and Faeron Village beyond the awakening, against their Java instance scripts.
+- The PowerOf* halls (`scripts/instances/balthus_knights/balthus_powers.rs`) and Faeron Village beyond the awakening, against their Java instance scripts.
 - The world spawns of Kanilov, Poslof and Sakum.
 - The html pages' texts, except where a page decides a flow.
 - Lindvior's npc-less scale drops (a boss script).

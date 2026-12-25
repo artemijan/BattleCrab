@@ -40,7 +40,7 @@ fn hit(world: &mut World, npc: i32, times: usize) {
 #[test]
 fn arcan_holds_its_ceremony_every_other_half_hour() {
     let (mut world, mut rx) = world_of(99);
-    crate::scripts::arcan_city::start(&mut world);
+    crate::scripts::ai::areas::ancient_city_arcan::arcan_city::start(&mut world);
     stand(&mut world, PLAYER, (207_559, 86_429, -1000));
     game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
     assert!(

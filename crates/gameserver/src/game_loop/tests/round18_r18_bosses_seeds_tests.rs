@@ -116,7 +116,7 @@ fn teredor_far_poison_on_the_blow_that_sends_him_off() {
 #[test]
 fn energy_seeds_early_close_drops_the_pending_end() {
     use crate::game_loop::upkeep::global_vars;
-    use crate::scripts::energy_seeds;
+    use crate::scripts::ai::others::energy_seeds;
     let (mut world, _rx) = super::talking_island_tests::ti_world(95);
     world.cfg.gracia_seeds.stage_2_minutes = 1;
     energy_seeds::start(&mut world);
@@ -138,7 +138,7 @@ fn energy_seeds_early_close_drops_the_pending_end() {
 #[test]
 fn energy_seeds_an_expired_open_seed_starts_closed() {
     use crate::game_loop::upkeep::global_vars;
-    use crate::scripts::energy_seeds;
+    use crate::scripts::ai::others::energy_seeds;
     let (mut world, _rx) = super::talking_island_tests::ti_world(95);
     global_vars::set(&mut world, "SoDState", 2);
     global_vars::set(&mut world, "SoDLSCDate", 0);

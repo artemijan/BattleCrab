@@ -6,7 +6,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::upkeep::global_vars;
-use crate::scripts::venom;
+use crate::scripts::ai::areas::rune::rune_castle::venom;
 use data::model::components::summons::ServitorOf;
 
 fn alive(world: &World, id: i32) -> Vec<i32> {

@@ -2,7 +2,7 @@
 
 Java = L2J_Mobius `368d1d560b0`, `L2J_Mobius_05.0_Salvation`: `network/clientpackets/RequestMakeMacro.java`, `model/actor/holders/player/MacroList.java`, `model/script/Quest.java` (`executeForEachPlayer`), `quests/Q00493_KickingOutUnwelcomeGuests/Q00493_KickingOutUnwelcomeGuests.java`, `quests/Q00569_BasicMissionSealOfShilen/Q00569_BasicMissionSealOfShilen.java`, `quests/Q00454_CompletelyLost/Q00454_CompletelyLost.java`, `quests/Q00623_TheFinestFood/Q00623_TheFinestFood.java`, `model/World.java` (grid constants).
 
-Port = `crates/gameserver/src/`: `game_loop/client/shortcuts.rs`, `scripts/seal_of_shilen_missions.rs`, `scripts/q00454_completely_lost.rs`, `scripts/q00623_the_finest_food.rs`, `world.rs`, `game_loop/admin/debug_draw.rs`, `game_loop/admin/spawn_file.rs`.
+Port = `crates/gameserver/src/`: `game_loop/client/shortcuts.rs`, `scripts/quests/seal_of_shilen_missions.rs`, `scripts/quests/q00454_completely_lost.rs`, `scripts/quests/q00623_the_finest_food.rs`, `world.rs`, `game_loop/admin/debug_draw.rs`, `game_loop/admin/spawn_file.rs`.
 
 Legend: **F** fixed, **C** compared and matches, **Left:** not done, with the reason. V/M/J as in the backlog. Tests are in `game_loop/tests/round28_backlog_misc_tests.rs` unless named elsewhere.
 

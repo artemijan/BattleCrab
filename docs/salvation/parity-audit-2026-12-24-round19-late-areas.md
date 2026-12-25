@@ -6,7 +6,7 @@ Outcome: **F** = fixed in this pass (with a test where one could be written); ot
 
 The pass was built and passed clippy; the tests were not run (the main agent runs them after the merge). New tests are in `game_loop/tests/round19_late_areas_tests.rs` (the Four Sepulchers fixture of `area_scripts_tests.rs` is now `pub(super)` for them). Round 17 compared Krateis' Cube's model (`KrateiArena`, the managers) and rounds 15/16 the Block Checker and Cube managers and packets; this pass compared the two Fantasy Isle scripts on top of them and did not walk those again.
 
-## 1. Four Sepulchers (`ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.java` → `scripts/four_sepulchers.rs`, `game_loop/activities/four_sepulchers.rs`)
+## 1. Four Sepulchers (`ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.java` → `scripts/ai/areas/imperial_tomb/four_sepulchers.rs`, `game_loop/activities/four_sepulchers.rs`)
 
 The port had been written after an older chronicle's sepulchers (a 60-minute run at any time of the hour, gated by a stored entry stamp `FourSepulchers<npcId>`, the first chest three minutes in). Salvation's runs by the clock.
 
@@ -25,7 +25,7 @@ The port had been written after an older chronicle's sepulchers (a 60-minute run
 13. **J, fixed:** `ENTER` with the quest not under way answers the event name as a chat line in Java; the port shows the no-quest page. `OPEN_GATE` on a used gate or without the quest under way shows the no-quest page, as Java (the port showed nothing).
 14. Compared and matching: the doors per wave and their 15 s opening, the mysterious and key chests (first talk, script value, the next wave or the Chapel Key), the waves from `FourSepulchers.xml`, the wave-4 trap zones and their charms, the wave-5 roll into 6, the boss hall gate at wave 7, the reward chest's 300–1300 adena, the hall sweep on entry, the pass, key and used-pass toll.
 
-## 2. Venom (`ai/areas/Rune/RuneCastle/Venom/Venom.java` → `scripts/venom.rs`)
+## 2. Venom (`ai/areas/Rune/RuneCastle/Venom/Venom.java` → `scripts/ai/areas/rune/rune_castle/venom.rs`)
 
 1. **M: his teleports were his own AI's at any time.** Venom's template lists 4995/4996; Java `disableSkill(…, -1)` on spawn and at the siege's end and `enableSkill` at its start. **F** `lock_teleports` (the `DisableSkill` lock). Test `venom_teleports_only_in_a_siege_and_goes_back_wounded`.
 2. **M: after a siege a living Venom was replaced by a fresh one.** `changeLocation(PRISON)` teleports the living one back, wounds and all, and cancels his timers; only a dead one comes back new (F257). **F**. Same test.
@@ -33,20 +33,20 @@ The port had been written after an older chronicle's sepulchers (a 60-minute run
 4. J (not copied): Java's `onSpawn` also deletes the gatekeeper Massymore when Venom is down at boot, and nothing brings him back after the siege restores Venom; the gatekeeper stays.
 5. Compared and matching: the gatekeeper's pages and the day before the siege (F257's 24 h), the cube's way to town and its 2 minutes, `tower_check` (one tower or none: to the throne, Massymore's shout, `raid_check` every 10 s back into the siege zone), the healing at the siege's start, `onAttack`'s four rolls in Java's order (the casting checks are `cast_checked`'s), the twelve places and their spread (F257's twelfth), the shouts at spawn and death, the status variable.
 
-## 3. Seed of Annihilation (`SeedOfAnnihilation.java`, `Maguen.java`, `Nemo/Nemo.java`, `Klemis/Klemis.java`, `Seyo/Seyo.java` → `scripts/seed_of_annihilation.rs`, `scripts/area_npcs.rs`)
+## 3. Seed of Annihilation (`SeedOfAnnihilation.java`, `Maguen.java`, `Nemo/Nemo.java`, `Klemis/Klemis.java`, `Seyo/Seyo.java` → `scripts/ai/areas/seed_of_annihilation.rs`, `scripts/ai/areas/area_npcs.rs`)
 
 1. **M: Maguens appeared plainly.** Both `addSpawn(MAGUEN, …, true, 60000, true)` are summon spawns. **F** `show_summon_animation` before the info goes out. Test `a_maguen_appears_as_one_summoned`.
 2. **M: Seyo's lines carried the player's name where they have none.** Java passes no parameter to "It's better than losing it all…", "You don't feel bad, right?…" and "A big piece is made up of little pieces…". **F** the exact parameters.
 3. Compared and matching: the six energy orders and the Monday 13:00 change (UTC, as every weekly date of the port), the furnaces' display effect, the zone energies (`EffectZone.addSkill`), the elites' escorts, the four ways between the regions with Q454's soldier, Bomona's transformation and pages; Nemo's collector and its 80 % check, the trial Maguen (F257's per-player and per-Nemo counts), the Maguen's distance check, its three colours and timings, the collector's catch, the plasma levels, the three powers and the harmony (F257's mixtures), the collars' 1/10 000 and 1/20, the party Maguen on an elite's death (10 + 10 × members in 1000, both within 2000); Klemis's level 85; Seyo's three stakes, rolls, returns and the 5 s rest with its random line.
 4. Left (M): the ways teleport only players (Java any creature entering, a summon too), and Q454's soldier is found by whom he follows rather than his target; Java's own Q454 sets both.
 
-## 4. Atelia Fortress (`AteliaManager.java` → `scripts/atelia_manager.rs`)
+## 4. Atelia Fortress (`AteliaManager.java` → `scripts/ai/areas/atelia_fortress/atelia_manager.rs`)
 
 1. **J (unchanged, now noted in the code):** Java shouts at `chance > 90` of 1000 (nine blows in ten) and always the first line (`ATELIA_MSG[getRandom(1)]`); the port, one in eleven and any of the four. F257 registered the raiders' blows (Java only registers the poisoners').
 2. **J (unchanged):** the third floor's range (Java's "need correct!" −2212..−1477 overlaps the second floor and misses the stronghold level); the port's −2019..−1300. Geork's and Burnstein's return lift only their own floor's blow (F257). Java's 19th spy row duplicates the 18th; the port spawns 18. The alert squads go off after 30 minutes (Java leaves them for good).
 3. Compared and matching: the twelve camp NPCs' pages and the four teleport devices, the strongholds and their 30 minutes (F257), the commanders' blows and their returns, the spies, Devianne for 3 h after Burnstein, the poison at 2 % (`!isCastingNow`), the alert at ≤ 6 %, the two captains and the doors for an hour.
 
-## 5. Ancient Arcan City (`AncientArcanCity.java` → `scripts/arcan_city.rs`)
+## 5. Ancient Arcan City (`AncientArcanCity.java` → `scripts/ai/areas/ancient_city_arcan/arcan_city.rs`)
 
 1. **M: the shaking ground's message had no effect.** `showOnScreenMsg(…, TOP_CENTER, 5000, true)`. **F** the effect flag.
 2. Compared and matching: the half-hour ceremony, the two event triggers on change and on entry, the earthquake, the `ArcanCeremony` group and the cats' gesture every 4.5 s without random animation, the first-visit film.

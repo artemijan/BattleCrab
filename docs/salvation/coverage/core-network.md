@@ -128,7 +128,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestChangeNicknameColor` | 81 | audited | game_loop/character/nickname.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §2 |
 | `clientpackets/RequestChangePartyLeader` | 70 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestChangePetName` | 97 | audited | game_loop/servitor/pet_name.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
-| `clientpackets/RequestChangeToAwakenedClass` | 59 | audited | scripts/awakening_master.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
+| `clientpackets/RequestChangeToAwakenedClass` | 59 | audited | scripts/ai/areas/talking_island/awakening_master.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
 | `clientpackets/RequestCharacterNameCreatable` | 77 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs (+3) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `clientpackets/RequestClanAskJoinByName` | 76 | audited | game_loop/clans/membership.rs | parity-audit-2026-12-24-round14-clan-admin §6 |
 | `clientpackets/RequestConfirmCancelItem` | 84 | audited | game_loop/items/augment.rs | parity-audit-2026-12-22-round2 crafting §2 Augmentation ("all six variation server packets"; F133) |

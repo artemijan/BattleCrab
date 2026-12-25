@@ -5,8 +5,8 @@
 //!
 //! Each quest is a `const` of [`WallOfArgosLetter`] in its own file.
 
-use super::letter_quest::{Letter, Mark};
-use super::q10751_winds_of_fate_encounters::TOP_CENTER;
+use super::quests::letter_quest::{Letter, Mark};
+use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 // NPCs

@@ -63,7 +63,13 @@ crates/gameserver/src/
 │   ├── scheduler.rs   one-shot timers, keyed by tick (Java ThreadPool.schedule)
 │   ├── session.rs     per-connection session state machine
 │   └── script_hooks.rs  the only door from the engine to scripts (fn pointers set at boot)
+├── scripts.rs         the script registry (`build_registry`, in registration order) and `install`
 └── scripts/           compiled-in quest/AI scripts (Java's data/scripts/**.java); the engine never imports them
+    ├── ai/            areas/<area>/, bosses/, others/ — as Java's ai/
+    ├── custom/  events/  instances/  vehicles/  village_master/   as Java's folders
+    ├── quests/        one file per Java quest folder, flat as in Java
+    ├── quest_kinds/   Rust-only: the logic several quests of one family share
+    └── hooks.rs       fills the engine's script_hooks; other top-level files are shared quest logic
 ```
 
 ### Where does my code go?
@@ -76,7 +82,7 @@ crates/gameserver/src/
 | Behaviour that runs on the game thread | `game_loop/<subsystem>.rs` | Handlers, tick systems, and the rules. This is where most porting lands. |
 | An outbound packet | `crates/network/src/server_packets/<family>.rs` | Serialization only. |
 | An inbound packet | `crates/network/src/client_packets/` + a handler in `game_loop/` | Parse in the first, act in the second. |
-| A quest or NPC script | `scripts/<name>.rs` + register in `scripts::build_registry` | Mirrors the datapack script's name. |
+| A quest or NPC script | the Java path in snake case: `ai/areas/TownOfGiran/Alexandria/` → `scripts/ai/areas/town_of_giran/alexandria.rs`, `quests/Q00013_ParcelDelivery/` → `scripts/quests/q00013_parcel_delivery.rs`; declare it in its folder's module file and register it in `scripts::build_registry` | Java's folders mirrored down to the folder that holds the class; a class folder becomes the file. Rust-only shared code stays at `scripts/` top level. |
 | A new table's row type | `crates/entities/src/entity/` | See §3 — do not hand-write it. |
 | A query used by more than one binary | `crates/entities/src/repo/` | See §3. |
 | A GM command | `game_loop/admin/<area>.rs` | Gating comes from `AdminCommands.xml`; the body is yours. |

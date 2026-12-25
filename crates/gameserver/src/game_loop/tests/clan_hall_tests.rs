@@ -1235,7 +1235,7 @@ fn a_hall_without_the_function_restores_nothing() {
 // Auctioneer dynamic-page templating
 // ---------------------------------------------------------------------------
 
-use crate::scripts::clan_hall_auctioneer::{
+use crate::scripts::ai::others::clan_hall_auctioneer::{
     render_bid_form, render_bidder_list, render_hall_info, render_hall_list,
 };
 use data::model::clan_hall::ClanHallBid;
@@ -1767,7 +1767,8 @@ fn join_clan_10(world: &mut World, level: i32, leader: bool) {
 /// Send the auctioneer one bypass event from the test player.
 fn ask_auctioneer(world: &mut World, event: &str) -> Option<String> {
     use crate::game_loop::quests::QuestScript as _;
-    let script = std::sync::Arc::new(crate::scripts::clan_hall_auctioneer::ClanHallAuctioneer);
+    let script =
+        std::sync::Arc::new(crate::scripts::ai::others::clan_hall_auctioneer::ClanHallAuctioneer);
     let mut ctx =
         crate::game_loop::quests::QuestCtx::outside_event(world, 1, AUCTION_PLAYER, script.clone());
     script.on_event(&mut ctx, event)

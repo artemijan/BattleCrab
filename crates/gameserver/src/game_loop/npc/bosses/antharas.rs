@@ -1239,7 +1239,7 @@ pub(crate) fn on_bomber_attacked(world: &mut World, bomber_oid: i32, attacker_oi
 
 // ---------------------------------------------------------------------------
 // The entry flow (Java `onEvent("enter")` / `SPAWN_ANTHARAS` /
-// `teleportOut`), reached through `scripts::antharas_heart`.
+// `teleportOut`), reached through `scripts::ai::bosses::antharas_heart`.
 // ---------------------------------------------------------------------------
 
 /// The live Antharas NPC, if one stands in the world.

@@ -927,7 +927,7 @@ fn sprigant_casts_its_trap() {
         0,
     );
 
-    crate::scripts::primeval_isle::handle_sprigant_trap(&mut world, NPC_OID + 700);
+    crate::scripts::ai::areas::primeval_isle::handle_sprigant_trap(&mut world, NPC_OID + 700);
     let cast = world
         .objects
         .get_component::<Casting>(&(NPC_OID + 700))

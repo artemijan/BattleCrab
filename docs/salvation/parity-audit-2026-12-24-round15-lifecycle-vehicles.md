@@ -1,6 +1,6 @@
 # Parity audit 15: server lifecycle, login link, vehicles, schedules (core-ai batch B5)
 
-Java = L2J_Mobius 368d1d560b0, `L2J_Mobius_05.0_Salvation`: `java/org/l2jmobius/gameserver/{GameServer,Shutdown,LoginServerThread}.java`, `gameserver/ai/{BoatAI,AirShipAI,ShuttleAI}.java` (with the parts of `model/actor/Vehicle.java`, `actor/instance/{Boat,AirShip,Shuttle}.java`, `shuttle/ShuttleEngine.java` and the three `data/scripts/vehicles/Boat*.java` they drive), `commons/time/{SchedulingPattern,TimeUtil}.java`, `gameserver/util/{PolygonTerritory,DDSConverter}.java`. Port = `crates/gameserver/src`: `main.rs`, `game_loop/{boot,tasks}.rs`, `game_loop/admin/world_cmds.rs`, `game_loop/upkeep/restart.rs`, `loginlink/{mod,packets}.rs`, `game_loop/net/session.rs`, `config/hexid.rs`, `db/queries/character_store.rs`, `game_loop/space/{boats,airships,shuttles}.rs`, `model/boat.rs`, `game_loop/npc/mod.rs`, `scripts/seed_of_destruction.rs`, `game_loop/moderation/captcha/image.rs`; `crates/commons/src/{cron,util,config}.rs`.
+Java = L2J_Mobius 368d1d560b0, `L2J_Mobius_05.0_Salvation`: `java/org/l2jmobius/gameserver/{GameServer,Shutdown,LoginServerThread}.java`, `gameserver/ai/{BoatAI,AirShipAI,ShuttleAI}.java` (with the parts of `model/actor/Vehicle.java`, `actor/instance/{Boat,AirShip,Shuttle}.java`, `shuttle/ShuttleEngine.java` and the three `data/scripts/vehicles/Boat*.java` they drive), `commons/time/{SchedulingPattern,TimeUtil}.java`, `gameserver/util/{PolygonTerritory,DDSConverter}.java`. Port = `crates/gameserver/src`: `main.rs`, `game_loop/{boot,tasks}.rs`, `game_loop/admin/world_cmds.rs`, `game_loop/upkeep/restart.rs`, `loginlink/{mod,packets}.rs`, `game_loop/net/session.rs`, `config/hexid.rs`, `db/queries/character_store.rs`, `game_loop/space/{boats,airships,shuttles}.rs`, `model/boat.rs`, `game_loop/npc/mod.rs`, `scripts/ai/bosses/tiat/seed_of_destruction.rs`, `game_loop/moderation/captcha/image.rs`; `crates/commons/src/{cron,util,config}.rs`.
 Severity: V = visible in ordinary play, M = minor/edge, J = Java's own bug (the port does what Java means).
 Outcome: **F** = fixed in this pass (with a test where one could be written); otherwise "Left:" and the reason.
 
@@ -80,7 +80,7 @@ Java `commons/time/TimeUtil.java` vs `commons/src/util.rs`, `commons/src/config.
 
 ## 8. PolygonTerritory
 
-Java `util/PolygonTerritory.java` and `Tiat/Stage1.spawnFlaggedNPCs` vs `game_loop/npc/mod.rs`, `scripts/seed_of_destruction.rs`.
+Java `util/PolygonTerritory.java` and `Tiat/Stage1.spawnFlaggedNPCs` vs `game_loop/npc/mod.rs`, `scripts/ai/bosses/tiat/seed_of_destruction.rs`.
 
 1. **M: Tiat's zone spawns used the spawn-territory sampler.** `PolygonTerritory.getRandomPoint` (all points weigh 0): up to 100 points uniform in the bounding box, the first inside by its own crossing test, the height rolled between the zone's `minZ` and `maxZ`; none in 100 → no spawn. Stage1 then takes `getHeight` at that height. The port used `random_territory_point` (spawn territories: a line-of-sight check to the centre and a height cap, 1000 tries, the height from the middle of the band). **F** `npc::polygon_territory_point`, Java's test and roll; Stage1 uses it. Test `a_polygon_territory_point_is_inside_and_in_the_band`.
 2. Left: the weighted-point branch (`_procMax > 0`) has no user.

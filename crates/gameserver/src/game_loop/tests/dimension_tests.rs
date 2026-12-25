@@ -335,7 +335,7 @@ fn the_anghel_waterfall() {
     assert_eq!(instance_of(&world, PLAYER), 0);
     arrive(&mut world);
 
-    let quest = crate::scripts::q10301_shadow_of_terror_blackish_red_fog::QUEST_NAME;
+    let quest = crate::scripts::quests::q10301_shadow_of_terror_blackish_red_fog::QUEST_NAME;
     give_quest(&mut world, PLAYER, quest, "3");
     through(&mut world);
     let id = arrive(&mut world);

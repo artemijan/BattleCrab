@@ -1,5 +1,5 @@
 //! The Saving Santa event's state (`World::saving_santa`). The event itself is
-//! the script `scripts::saving_santa`, started as a long-time event; the state
+//! the script `scripts::events::saving_santa`, started as a long-time event; the state
 //! lives here so that `World` does not name the script.
 
 #[derive(Debug)]

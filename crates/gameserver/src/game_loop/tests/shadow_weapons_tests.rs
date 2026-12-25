@@ -1,6 +1,6 @@
 //! Shadow Weapon Exchange Coupons end-to-end: the village-master desk that
 //! turns a class-transfer coupon into a shadow weapon
-//! ([`crate::scripts::shadow_weapons`]), and the mana clock that takes the
+//! ([`crate::scripts::custom::shadow_weapons`]), and the mana clock that takes the
 //! weapon away again ([`crate::game_loop::items::item_mana`]).
 
 use super::*;

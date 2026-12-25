@@ -73,7 +73,7 @@ fn the_chat_window_button_finishes_the_intro() {
         crate::game_loop::helpers::player_var_int(
             &world,
             3001,
-            crate::scripts::tutorial::TUTORIAL_VAR,
+            crate::scripts::ai::others::tutorial::TUTORIAL_VAR,
             0
         ),
         1
@@ -111,7 +111,7 @@ fn a_tutorial_link_click_is_not_a_bypass_event() {
         crate::game_loop::helpers::player_var_int(
             &world,
             3001,
-            crate::scripts::tutorial::TUTORIAL_VAR,
+            crate::scripts::ai::others::tutorial::TUTORIAL_VAR,
             0
         ),
         0

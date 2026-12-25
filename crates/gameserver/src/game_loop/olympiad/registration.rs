@@ -1,6 +1,6 @@
 //! The waiting lists: `OlympiadManager.registerNoble` / `unRegisterNoble` and
 //! their refusal messages. Who may ask at all is the Olympiad Manager's
-//! business (`scripts/oly_manager.rs`).
+//! business (`scripts/ai/others/oly_manager.rs`).
 
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_sm_to_player;

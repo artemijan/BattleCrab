@@ -9,7 +9,7 @@ use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
-use crate::scripts::ramona::{self, RAMONA, ROOM};
+use crate::scripts::ai::bosses::ramona::{self, RAMONA, ROOM};
 use data::model::components::player::AdminFlags;
 
 const CONTROLLER: i32 = 19642;

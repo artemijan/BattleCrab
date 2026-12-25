@@ -2,12 +2,19 @@
 //! engine's direct calls. [`super::install`] puts [`HOOKS`] in the world.
 
 use super::{
-    anakim_and_lilith, arcan_city, area_scenes, baby_pets, beleth, enchanted_megaliths,
-    energy_seeds, faction_system, fantasy_isle, forge_of_the_gods, four_sepulchers, gainak_siege,
-    harnak_ruins, helios, kelbim, nerva_prison, pailaka_injured_dragon, primeval_isle,
-    provisional_halls, q10320_lets_go_to_the_central_square, queen_shyeed, ramona, saving_santa,
-    seasonal_events, seed_of_annihilation, sel_mahum, sin_eater, trasken, venom,
-    ye_segira_teleport_device,
+    ai::areas::ancient_city_arcan::arcan_city, ai::areas::area_scenes,
+    ai::areas::beast_farm::baby_pets, ai::areas::fantasy_isle, ai::areas::forge_of_the_gods,
+    ai::areas::gainak_underground::gainak_siege,
+    ai::areas::hellbound_island::beleths_magic_circle::enchanted_megaliths,
+    ai::areas::imperial_tomb::four_sepulchers, ai::areas::primeval_isle,
+    ai::areas::raiders_crossroads::nerva_prison, ai::areas::rune::rune_castle::venom,
+    ai::areas::seed_of_annihilation, ai::areas::sel_mahum_training_grounds::sel_mahum,
+    ai::areas::talking_island::harnak_ruins, ai::areas::talking_island::ye_segira_teleport_device,
+    ai::bosses::anakim_and_lilith, ai::bosses::beleth, ai::bosses::helios, ai::bosses::kelbim,
+    ai::bosses::queen_shyeed, ai::bosses::ramona, ai::bosses::trasken, ai::others::energy_seeds,
+    ai::others::provisional_halls, ai::others::servitors::sin_eater, custom::faction_system,
+    events::saving_santa, events::seasonal_events, instances::pailaka_injured_dragon,
+    quests::q10320_lets_go_to_the_central_square,
 };
 use crate::game_loop::script_hooks::ScriptHooks;
 use crate::game_loop::world::World;

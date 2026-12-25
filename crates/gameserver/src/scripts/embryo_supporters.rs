@@ -9,8 +9,8 @@
 //! The pages are named `<npc id>-<page>`; the level and class refusal is a
 //! field, as the two camps' pages for it do not match.
 
-use super::q10751_winds_of_fate_encounters::ERTHEIA;
 use super::quest_kinds::talk;
+use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 

@@ -369,7 +369,7 @@ fn the_sanctum_of_dawn() {
     assert_eq!(world.instances.get(id).unwrap().template_id, 111);
 
     // Nobody is sent back to where a guard stands.
-    use crate::scripts::ssq_sanctum_of_the_lords_of_dawn::SAVE_POINT;
+    use crate::scripts::instances::ssq_sanctum_of_the_lords_of_dawn::SAVE_POINT;
     let guards = [18834, 18835, 27351].map(|g| alive(&world, id, g)).concat();
     assert_eq!(guards.len(), 60);
     for guard in &guards {

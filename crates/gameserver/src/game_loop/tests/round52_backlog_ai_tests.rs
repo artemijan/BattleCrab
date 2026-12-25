@@ -20,7 +20,7 @@ fn ctx(world: &mut World, player: i32) -> QuestCtx<'_> {
         world,
         1,
         player,
-        Arc::new(crate::scripts::combat_npcs::Gordon),
+        Arc::new(crate::scripts::ai::others::combat_npcs::Gordon),
     )
 }
 

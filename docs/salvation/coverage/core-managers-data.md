@@ -46,7 +46,7 @@ By package (cells: units (lines)):
 |---|---|---|---|---|
 | AirShipManager.java | 347 | audited | `game_loop/space/clan_airships.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §3: matching; F55 stands) |
 | AntiFeedManager.java | 327 | audited | `game_loop/client/lobby.rs`, `game_loop/events/tvt.rs`, `config/dualbox.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §11; Left: `AntiFeedManager.check` and the per-IP registries unported, `AntiFeedEnable = False` and every dualbox cap 0 on this dist) |
-| BalthusKnightManager.java | 121 | audited | `scripts/balthus_npcs.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; Left: removeDragonWeapons has no Java caller) |
+| BalthusKnightManager.java | 121 | audited | `scripts/ai/others/balthus_knights/balthus_npcs.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; Left: removeDragonWeapons has no Java caller) |
 | BoatManager.java | 198 | audited | `game_loop/space/boats.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §3: broadcast radius fixed; Left: J Rune dock lock / busy wait not ported) |
 | CaptchaManager.java | 522 | ported, not audited | `game_loop/moderation/captcha/` | off on this dist (`Custom/Captcha.ini`); PLAN line ~3050 |
 | CastleManager.java | 287 | audited | `model/castle.rs`, `game_loop/combat/pvp.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §1: offline circlet removal fixed; Left: truncated nearest-castle distance, concurrent siege dates (backlog)) |
@@ -64,7 +64,7 @@ By package (cells: units (lines)):
 | FortManager.java | 176 | audited | `model/fort.rs`, `world.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §1: matching) |
 | FortSiegeManager.java | 363 | audited | `data/fort_data.rs`, `game_loop/fort/` | parity-audit-2026-12-23-round3.md (sieges) — fortress registration, combat flags; F260 |
 | GlobalVariablesManager.java | 136 | audited | `game_loop/upkeep/global_vars.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §10: matching) |
-| GraciaSeedsManager.java | 248 | audited | `scripts/energy_seeds.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; F235 stands) |
+| GraciaSeedsManager.java | 248 | audited | `scripts/ai/others/energy_seeds.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; F235 stands) |
 | GrandBossManager.java | 280 | audited | `game_loop/npc/bosses/grand_boss.rs` | parity-audit-2026-12-23-round5-bosses-a.md §0 |
 | HandysBlockCheckerManager.java | 385 | audited | `game_loop/events/block_checker.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §6: matching; F49–F53 stand) |
 | IdManager.java | 205 | audited | `db/mod.rs`, `db/boot.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: next-id seed covers clans, ground items, mail; Left: freed-id reuse, monotonic counter kept) |
@@ -152,7 +152,7 @@ By package (cells: units (lines)):
 | RecipeHolder.java | 344 | audited | `data/recipe_data.rs`, `game_loop/commerce/crafting.rs` | round2 (crafting/augment) §1 Crafting |
 | SayuneEntry.java | 101 | audited | `data/sayune_data.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §4: matching) |
 | SellBuffHolder.java | 48 | audited | `game_loop/commerce/sell_buffs.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §5: matching) |
-| SpawnHolder.java | 76 | audited | `scripts/anakim_and_lilith.rs`, `scripts/helios.rs` | round11 world-data (matching) |
+| SpawnHolder.java | 76 | audited | `scripts/ai/bosses/anakim_and_lilith.rs`, `scripts/ai/bosses/helios.rs` | round11 world-data (matching) |
 | StringStringHolder.java | 46 | audited | `data/instance_data.rs` | round11 world-data (matching) |
 | TrainingHolder.java | 105 | audited | `game_loop/character/training_camp.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §10: matching; F121 stands) |
 | WarpedSpaceHolder.java | 44 | n/a | — | unused in Java |

@@ -343,7 +343,7 @@ fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.root = data::DIST_GAME.to_string();
     world.quests = std::sync::Arc::new(crate::game_loop::quests::QuestRegistry::new(vec![
-        std::sync::Arc::new(crate::scripts::faction_system::FactionSystem),
+        std::sync::Arc::new(crate::scripts::custom::faction_system::FactionSystem),
     ]));
     let mut rx = ingame_player(&mut world, 1, GOOD, 0, 0, 0);
     let _e = ingame_player(&mut world, 2, EVIL, 300, 0, 0);
@@ -462,7 +462,7 @@ fn the_manager_is_spawned_only_with_the_system_on() {
         let (mut world, ..) = test_world();
         register_npc(&mut world, 500, "Folk", 80);
         world.cfg.custom_misc.faction_system_enabled = enabled;
-        crate::scripts::faction_system::spawn_at_boot(&mut world);
+        crate::scripts::custom::faction_system::spawn_at_boot(&mut world);
         assert_eq!(!world.npcs_with_id(500).is_empty(), enabled);
     }
 }

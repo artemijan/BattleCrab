@@ -1,0 +1,44 @@
+//! Java's `scripts/ai/areas/`: the AI scripts of one area of the world, one
+//! folder per area as in Java.
+
+pub mod aden;
+pub mod ancient_city_arcan;
+pub(in crate::scripts) mod area_monsters;
+pub(in crate::scripts) mod area_npcs;
+pub(crate) mod area_scenes;
+pub mod atelia_fortress;
+pub mod beast_farm;
+pub mod cruma_tower;
+pub(in crate::scripts) mod den_of_evil;
+pub mod enchanted_valley;
+pub mod faeron_village;
+pub mod fairy_settlement;
+pub mod fantasy_isle;
+pub(crate) mod forge_of_the_gods;
+pub(in crate::scripts) mod frozen_labyrinth;
+pub mod gainak_underground;
+pub mod garden_of_genesis;
+pub mod garden_of_spirits;
+pub mod guillotine_fortress;
+pub mod hellbound_island;
+pub(in crate::scripts) mod hot_springs;
+pub mod hunters_village;
+pub mod imperial_tomb;
+pub mod isle_of_prayer;
+pub mod ivory_tower;
+pub mod ketra_orc_outpust;
+pub mod keucereus_alliance_base;
+pub mod pagan_temple;
+pub mod parnassus;
+pub(in crate::scripts) mod plains_of_dion;
+pub mod primeval_isle;
+pub mod raiders_crossroads;
+pub mod rune;
+pub(crate) mod seed_of_annihilation;
+pub mod seed_of_hellfire;
+pub mod sel_mahum_training_grounds;
+pub mod talking_island;
+pub mod town_of_giran;
+pub mod town_of_goddard;
+pub(in crate::scripts) mod wastelands;
+pub(in crate::scripts) mod wild_areas;

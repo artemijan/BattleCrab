@@ -13,7 +13,7 @@ use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::scripts::trasken::{admin_abort, admin_respawn};
+use crate::scripts::ai::bosses::trasken::{admin_abort, admin_respawn};
 
 const SCRIPT: &str = "Trasken";
 const DAICHIR: i32 = 30537;

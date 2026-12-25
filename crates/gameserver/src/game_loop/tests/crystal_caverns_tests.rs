@@ -9,7 +9,9 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::scripts::crystal_caverns::{CORAL_GARDEN, EMERALD_SQUARE, STEAM_CORRIDOR, open_cavern};
+use crate::scripts::ai::areas::parnassus::crystal_caverns::{
+    CORAL_GARDEN, EMERALD_SQUARE, STEAM_CORRIDOR, open_cavern,
+};
 use data::model::components::player::AdminFlags;
 use data::model::components::space::Movement;
 use data::model::components::stats::Vitals;

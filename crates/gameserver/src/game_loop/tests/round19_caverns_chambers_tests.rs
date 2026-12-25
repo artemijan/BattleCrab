@@ -10,7 +10,7 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{dispatch, timers};
 use crate::game_loop::space::position::pos_of;
-use crate::scripts::crystal_caverns::{CORAL_GARDEN, STEAM_CORRIDOR};
+use crate::scripts::ai::areas::parnassus::crystal_caverns::{CORAL_GARDEN, STEAM_CORRIDOR};
 use data::model::components::stats::Speeds;
 use network::server_packets::sm_ids;
 

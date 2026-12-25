@@ -513,7 +513,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `clan/enums/ClanEntryStatus.java` | 29 | n/a | network/server_packets/clan.rs | plain enum |
-| `clan/enums/ClanHallGrade.java` | 45 | n/a | scripts/clan_hall_auctioneer.rs | plain enum |
+| `clan/enums/ClanHallGrade.java` | 45 | n/a | scripts/ai/others/clan_hall_auctioneer.rs | plain enum |
 | `clan/enums/ClanHallType.java` | 42 | n/a | game_loop/clans/hall_auction.rs | plain enum |
 | `clan/enums/ClanWarState.java` | 34 | n/a | model/clan.rs | plain enum |
 | `clan/enums/CrestType.java` | 53 | n/a | model/clan.rs | plain enum |
@@ -1014,7 +1014,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `residences/ClanHallTeleportHolder.java` | 53 | n/a | data/residence_function_data.rs | data holder / enum |
 | `residences/ResidenceFunction.java` | 193 | audited, round 16 | game_loop/clans/hall_function.rs | parity-audit-2026-12-24-round16-clans §9. Earlier: parity-audit-2026-12-22-round2 §3 Manager (renewal, expiry) |
 | `residences/ResidenceFunctionTemplate.java` | 101 | n/a | data/residence_function_data.rs | data holder / enum |
-| `residences/ResidenceFunctionType.java` | 37 | n/a | scripts/clan_hall_manager.rs | data holder / enum |
+| `residences/ResidenceFunctionType.java` | 37 | n/a | scripts/ai/others/clan_hall_manager.rs | data holder / enum |
 | `residences/ResidenceType.java` | 27 | n/a | game_loop/skills/conditions.rs | data holder / enum |
 
 ### `script`
@@ -1133,7 +1133,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `skill/holders/AttachSkillHolder.java` | 50 | n/a |  | data holder |
-| `skill/holders/SkillHolder.java` | 115 | n/a | scripts/q00421_little_wings_big_adventure.rs | data holder |
+| `skill/holders/SkillHolder.java` | 115 | n/a | scripts/quests/q00421_little_wings_big_adventure.rs | data holder |
 | `skill/holders/SkillLearn.java` | 282 | audited | data/skill_tree.rs | learn checks compared in parity-audit-2026-12-22-round2 §1 through the handlers; parity-audit-2026-12-23-round13-skill-objects §5 (column) |
 | `skill/holders/SkillUseHolder.java` | 53 | n/a | model/components/combat.rs | data holder |
 | `skill/holders/TemplateChanceHolder.java` | 51 | n/a |  | data holder |

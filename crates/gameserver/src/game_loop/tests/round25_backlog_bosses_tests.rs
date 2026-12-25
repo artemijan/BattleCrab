@@ -75,12 +75,12 @@ fn kelbim_quakes_only_by_his_timer() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     drain(&mut rx);
-    crate::scripts::kelbim::reset(&mut world, false);
+    crate::scripts::ai::bosses::kelbim::reset(&mut world, false);
     assert!(
         !drain(&mut rx).iter().any(|p| p[0] == 0xD3),
         "boot: no quake"
     );
-    crate::scripts::kelbim::reset(&mut world, true);
+    crate::scripts::ai::bosses::kelbim::reset(&mut world, true);
     assert!(
         drain(&mut rx).iter().any(|p| p[0] == 0xD3),
         "timer: the quake"

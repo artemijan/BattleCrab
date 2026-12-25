@@ -14,7 +14,11 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::{effects::apply_skill_effects, skill_by_id};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
-use crate::scripts::{area_scenes, enchanted_megaliths, fantasy_isle, seed_of_annihilation, venom};
+use crate::scripts::{
+    ai::areas::area_scenes, ai::areas::fantasy_isle,
+    ai::areas::hellbound_island::beleths_magic_circle::enchanted_megaliths,
+    ai::areas::rune::rune_castle::venom, ai::areas::seed_of_annihilation,
+};
 use data::model::components::player::AdminFlags;
 use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc};

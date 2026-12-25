@@ -13,7 +13,7 @@
 //! The pages are named `<npc id>-<page>`; the refusals are fields, as the
 //! two camps' pages for them do not match.
 
-use super::q10751_winds_of_fate_encounters::ERTHEIA;
+use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MIN_LEVEL: i32 = 76;

@@ -59,7 +59,7 @@ pub(super) fn complete(world: &mut World, quest: &str) {
 /// plays once, on the first walk into the square.
 #[test]
 fn q10320_presentation_movie_plays_once() {
-    use crate::scripts::q10320_lets_go_to_the_central_square::on_player_create;
+    use crate::scripts::quests::q10320_lets_go_to_the_central_square::on_player_create;
     assert_eq!(
         on_player_create(0),
         vec![("TI_presentation_movie".to_string(), "true".to_string())]
@@ -587,7 +587,7 @@ fn q10364_and_q10365_drops_move_the_cond_through_zero() {
 /// The devices teleport; the observatory's movie plays once.
 #[test]
 fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
-    use crate::scripts::ye_segira_teleport_device::on_player_create;
+    use crate::scripts::ai::areas::talking_island::ye_segira_teleport_device::on_player_create;
     assert_eq!(on_player_create(1).len(), 1);
     assert!(on_player_create(6).is_empty());
 

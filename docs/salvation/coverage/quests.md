@@ -32,597 +32,597 @@ Helper classes (not counted above):
 
 | Java file | Lines | Status | Port | Ref |
 |---|---:|---|---|---|
-| `LetterQuest.java` (base of 24 letter quests) | 261 | audited | `letter_quest.rs` | round5-quests-b (read with 10755, 10760, 10769, 10393) |
-| `ThirdClassTransferQuest.java` (base of 10341–10346) | 382 | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D, parity-checked "Day of Destiny" |
-| `QuestMasterHandler.java` (loader) | 1216 | n/a | `scripts::build_registry` (`scripts/mod.rs`) | loader only; the count is held by `crates/tools/tests/quest_census.rs` |
+| `LetterQuest.java` (base of 24 letter quests) | 261 | audited | `quests/letter_quest.rs` | round5-quests-b (read with 10755, 10760, 10769, 10393) |
+| `ThirdClassTransferQuest.java` (base of 10341–10346) | 382 | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D, parity-checked "Day of Destiny" |
+| `QuestMasterHandler.java` (loader) | 1216 | n/a | `scripts::build_registry` (`scripts.rs`) | loader only; the count is held by `crates/tools/tests/quest_census.rs` |
 
 ## All quests
 
 | Java quest | Lines | Start level | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|---|
-| Q00013_ParcelDelivery | 136 | 74+ | audited | `q00013_parcel_delivery.rs` | round5-quests-a |
-| Q00015_SweetWhispers | 155 | 60+ | audited | `q00015_sweet_whispers.rs` | round22-quests-b10 |
-| Q00016_TheComingDarkness | 285 | 62+ | audited | `q00016_the_coming_darkness.rs` | round22-quests-b10 |
-| Q00017_LightAndDarkness | 254 | 61+ | audited | `q00017_light_and_darkness.rs` | round22-quests-b10 |
-| Q00019_GoToThePastureland | 124 | 82+ | audited | `q00019_go_to_the_pastureland.rs` | round22-quests-b10 |
-| Q00020_BringUpWithLove | 144 | 82+* | audited | `q00020_bring_up_with_love.rs` | round5-quests-a |
-| Q00031_SecretBuriedInTheSwamp | 221 | 66+ | audited | `q00031_secret_buried_in_the_swamp.rs` | round5-quests-a |
-| Q00032_AnObviousLie | 300 | 45+* | audited | `q00032_an_obvious_lie.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00033_MakeAPairOfDressShoes | 207 | 85+* | audited | `q00033_make_a_pair_of_dress_shoes.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00034_InSearchOfCloth | 261 | 85+* | audited | `q00034_in_search_of_cloth.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00035_FindGlitteringJewelry | 205 | 85+* | audited | `q00035_find_glittering_jewelry.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00036_MakeASewingKit | 173 | 85+* | audited | `q00036_make_a_sewing_kit.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00037_MakeFormalWear | 272 | 85+* | audited | `q00037_make_formal_wear.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00040_ASpecialOrder | 211 | 85+ | audited | `q00040_a_special_order.rs` | round6-quests-a* |
-| Q00042_HelpTheUncle | 224 | 25+ | audited | `q00042_help_the_uncle.rs` | PLAN S12 re-check 1-3 (2026-12-08) |
-| Q00043_HelpTheSister | 227 | 26+ | audited | `q00043_help_the_sister.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00044_HelpTheSon | 222 | 24+ | audited | `q00044_help_the_son.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
-| Q00061_LawEnforcement | 214 | 76+ | audited | `q00061_law_enforcement.rs` | round 7b |
-| Q00109_InSearchOfTheNest | 179 | 81+ | audited | `q00109_in_search_of_the_nest.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62 |
-| Q00110_ToThePrimevalIsle | 147 | 75+ | audited | `q00110_to_the_primeval_isle.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62, F176 |
-| Q00111_ElrokianHuntersProof | 490 | 75+ | audited | `q00111_elrokian_hunters_proof.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00115_TheOtherSideOfTruth | 809 | 53+ | audited | `q00115_the_other_side_of_truth.rs` | round22-quests-b5 |
-| Q00119_LastImperialPrince | 161 | 74+* | audited | `q00119_last_imperial_prince.rs` | round 7b |
-| Q00124_MeetingTheElroki | 292 | 75+* | audited | `q00124_meeting_the_elroki.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00125_TheNameOfEvil1 | 605 | 76+* | audited | `q00125_the_name_of_evil_1.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
-| Q00126_TheNameOfEvil2 | 784 | 77+* | audited | `q00126_the_name_of_evil_2.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
-| Q00128_PailakaSongOfIceAndFire | 388 | 49-55 | audited | `q00128_pailaka_song_of_ice_and_fire.rs` | round5-quests-a; also F245 |
-| Q00129_PailakaDevilsLegacy | 290 | 61+* | audited | `q00129_pailaka_devils_legacy.rs` | round22-quests-b10 |
-| Q00134_TempleMissionary | 293 | 41+* | audited | `q00134_temple_missionary.rs` | round22-quests-b5 |
-| Q00135_TempleExecutor | 389 | 41+* | audited | `q00135_temple_executor.rs` | round22-quests-b5 |
-| Q00136_MoreThanMeetsTheEye | 371 | 50+* | audited | `q00136_more_than_meets_the_eye.rs` | round22-quests-b5 |
-| Q00137_TempleChampionPart1 | 230 | 35+ | audited | `q00137_temple_champion_part1.rs` | round5-quests-a |
-| Q00138_TempleChampionPart2 | 328 | 36+ | audited | `q00138_temple_champion_part2.rs` | round22-quests-b5 |
-| Q00139_ShadowFoxPart1 | 204 | 37+* | audited | `q00139_shadow_fox_part1.rs` | round22-quests-b5 |
-| Q00140_ShadowFoxPart2 | 265 | 42* | audited | `q00140_shadow_fox_part2.rs` | round22-quests-b5 |
-| Q00141_ShadowFoxPart3 | 221 | 42* | audited | `q00141_shadow_fox_part3.rs` | round22-quests-b5 |
-| Q00142_FallenAngelRequestOfDawn | 348 | 43* | audited | `q00142_fallen_angel_request_of_dawn.rs` | round5-quests-a |
-| Q00143_FallenAngelRequestOfDusk | 339 | 43* | audited | `q00143_fallen_angel_request_of_dusk.rs` | round5-quests-a |
-| Q00144_PailakaInjuredDragon | 304 | 73-77 | audited | `q00144_pailaka_injured_dragon.rs` | round22-quests-b10 |
-| Q00146_TheZeroHour | 136 | 81+* | audited | `q00146_the_zero_hour.rs` | round22-quests-b10 |
-| Q00149_PrimalMotherIstina | 161 | 90+ | audited | `q00149_primal_mother_istina.rs` | round22-quests-b8; Left: refused reward button answers nothing |
-| Q00150_ExtremeChallengePrimalMotherResurrected | 151 | 97+ | audited | `q00150_extreme_challenge_primal_mother_resurrected.rs` | round22-quests-b8 |
-| Q00177_SplitDestiny | 355 | 80+* | audited | `q00177_split_destiny.rs` | round6-quests-a* |
-| Q00180_InfernalFlamesBurningInCrystalPrison | 130 | 97+ | audited | `q00180_infernal_flames_burning_in_crystal_prison.rs` | round22-quests-b9 |
-| Q00181_DevilsStrikeBackAdventOfBalok | 163 | 97+ | audited | `q00181_devils_strike_back_advent_of_balok.rs` | round22-quests-b9 |
-| Q00183_RelicExploration | 199 | 46+* | audited | `q00183_relic_exploration.rs` | round22-quests-b5 |
-| Q00184_ArtOfPersuasion | 280 | 40+* | audited | `q00184_art_of_persuasion.rs` | round22-quests-b5 |
-| Q00185_NikolasCooperation | 280 | 40+* | audited | `q00185_nikolas_cooperation.rs` | round22-quests-b5 |
-| Q00186_ContractExecution | 225 | 41+* | audited | `q00186_contract_execution.rs` | round22-quests-b5 |
-| Q00187_NikolasHeart | 181 | 47+* | audited | `q00187_nikolas_heart.rs` | round22-quests-b5 |
-| Q00188_SealRemoval | 190 | 47+* | audited | `q00188_seal_removal.rs` | round22-quests-b5 (Left: offer after 184 as Java) |
-| Q00189_ContractCompletion | 216 | 48+* | audited | `q00189_contract_completion.rs` | round22-quests-b5 |
-| Q00190_LostDream | 201 | 42+* | audited | `q00190_lost_dream.rs` | round22-quests-b5 |
-| Q00191_VainConclusion | 224 | 48+* | audited | `q00191_vain_conclusion.rs` | round22-quests-b5 |
-| Q00192_SevenSignsSeriesOfDoubt | 316 | 79+ | audited | `q00192_seven_signs_series_of_doubt.rs` | round 9; also F203 |
-| Q00193_SevenSignsDyingMessage | 351 | 79+ | audited | `q00193_seven_signs_dying_message.rs` | round 9; also F203 |
-| Q00194_SevenSignsMammonsContract | 580 | 79+ | audited | `q00194_seven_signs_mammons_contract.rs` | round 9; also F203 |
-| Q00195_SevenSignsSecretRitualOfThePriests | 354 | 79+ | audited | `q00195_seven_signs_secret_ritual_of_the_priests.rs` | round5-quests-a; also F203 |
-| Q00196_SevenSignsSealOfTheEmperor | 378 | 79+ | audited | `q00196_seven_signs_seal_of_the_emperor.rs` | round 9; also F203 |
-| Q00197_SevenSignsTheSacredBookOfSeal | 368 | 79+ | audited | `q00197_seven_signs_the_sacred_book_of_seal.rs` | round 9; also F203 |
-| Q00198_SevenSignsEmbryo | 277 | 79+ | audited | `q00198_seven_signs_embryo.rs` | round 9; also F209 |
-| Q00210_ObtainAWolfPet | 194 | 15+ | audited | `q00210_obtain_a_wolf_pet.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00237_WindsOfChange | 334 | 82+* | audited | `q00237_winds_of_change.rs` | round 9; also F205 |
-| Q00238_SuccessFailureOfBusiness | 220 | 82+* | audited | `q00238_success_failure_of_business.rs` | round 9; also F205 |
-| Q00239_WontYouJoinUs | 220 | 82+* | audited | `q00239_wont_you_join_us.rs` | round 9; also F205 |
-| Q00240_ImTheOnlyOneYouCanTrust | 153 | 81+* | audited | `q00240_im_the_only_one_you_can_trust.rs` | round 9 |
-| Q00254_LegendaryTales | 276 | 80+* | audited | `q00254_legendary_tales.rs` | round 9; also F202 |
-| Q00270_TheOneWhoEndsSilence | 460 | 82+* | audited | `q00270_the_one_who_ends_silence.rs` | round5-quests-a |
-| Q00278_HomeSecurity | 194 | 82+* | audited | `q00278_home_security.rs` | round 9; also F206 |
-| Q00310_OnlyWhatRemains | 170 | 81+* | audited | `q00310_only_what_remains.rs` | round22-quests-b10 |
-| Q00337_AudienceWithTheLandDragon | 648 | 85+ | audited | `q00337_audience_with_the_land_dragon.rs` | round5-quests-a |
-| Q00344_1000YearsTheEndOfLamentation | 395 | 48-55 | audited | `q00344_1000_years_the_end_of_lamentation.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00371_ShrieksOfGhosts | 230 | 59+* | audited | `q00371_shrieks_of_ghosts.rs` | round22-quests-b5 |
-| Q00386_StolenDignity | 849 | 58+* | audited | `q00386_stolen_dignity.rs` | round22-quests-b5 |
-| Q00420_LittleWing | 895 | 35+* | audited | `q00420_little_wing.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F69 |
-| Q00421_LittleWingsBigAdventure | 510 | 45+* | audited | `q00421_little_wings_big_adventure.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F70 |
-| Q00450_GraveRobberRescue | 186 | 80+* | audited | `q00450_grave_robber_rescue.rs` | round5-quests-a |
-| Q00451_LuciensAltar | 180 | 80+ | audited | `q00451_luciens_altar.rs` | round5-quests-a |
-| Q00452_FindingtheLostSoldiers | 143 | 84+* | audited | `q00452_finding_the_lost_soldiers.rs` | round 9; also F206 |
-| Q00453_NotStrongEnoughAlone | 421 | 85+ | audited | `q00453_not_strong_enough_alone.rs` | round6-quests-a* |
-| Q00454_CompletelyLost | 782 | 84+* | audited | `q00454_completely_lost.rs` | round 9; also F209 |
-| Q00455_WingsOfSand | 248 | 80+* | audited | `q00455_wings_of_sand.rs` | round 9; also F202 |
-| Q00456_DontKnowDontCare | 358 | 80+* | audited | `q00456_dont_know_dont_care.rs` | round5-quests-a |
-| Q00457_LostAndFound | 251 | 82+* | audited | `q00457_lost_and_found.rs` | round 9; also F206 |
-| Q00458_PerfectForm | 345 | 82+* | audited | `q00458_perfect_form.rs` | round6-quests-a* |
-| Q00459_TheVillainOfTheUndergroundMineTeredor | 150 | 85+ | audited | `q00459_the_villain_of_the_underground_mine_teredor.rs` | round22-quests-b12 |
-| Q00460_PreciousResearchMaterial | 142 | 85+ | audited | `q00460_precious_research_material.rs` | round22-quests-b12 |
-| Q00462_StuffedAncientHeroes | 213 | 95+ | audited | `q00462_stuffed_ancient_heroes.rs` | round22-quests-b7 |
-| Q00464_Oath | 316 | 82+* | audited | `q00464_oath.rs` | round 9; also F206 |
-| Q00465_WeAreFriends | 167 | 88+ | audited | `q00465_we_are_friends.rs` | round22-quests-b7; Left: unfinishable in Java (nothing frees a Fairy Citizen) |
-| Q00466_PlacingMySmallPower | 265 | 90+ | audited | `q00466_placing_my_small_power.rs` | round22-quests-b7 |
-| Q00468_BeLostInTheMysteriousScent | 211 | 90+ | audited | `garden_of_genesis_dailies.rs` | round22-quests-b7; Left: Java's level refusal page is not in the datapack |
-| Q00469_SuspiciousGardener | 167 | 90+ | audited | `garden_of_genesis_dailies.rs` | round22-quests-b7 |
-| Q00470_DivinityProtector | 170 | 60-64 | audited | `q00470_divinity_protector.rs` | round5-quests-a |
-| Q00471_BreakingThroughTheEmeraldSquare | 131 | 97+ | audited | `q00471_breaking_through_the_emerald_square.rs` | round6-quests-a* |
-| Q00472_ChallengeSteamCorridor | 132 | 97+ | audited | `q00472_challenge_steam_corridor.rs` | round6-quests-a* |
-| Q00473_InTheCoralGarden | 131 | 97+ | audited | `q00473_in_the_coral_garden.rs` | round6-quests-a* |
-| Q00474_WaitingForTheSummer | 190 | 60-64 | audited | `q00474_waiting_for_the_summer.rs` | round5-quests-a |
-| Q00476_PlainMission | 238 | 65-69 | audited | `q00476_plain_mission.rs` | round 7b |
-| Q00482_RecertificationOfValue | 342 | 48+ | audited | `q00482_recertification_of_value.rs` | round22-quests-b5 (Left: NPCs unspawned) |
-| Q00483_IntendedTactic | 187 | 48+ | audited | `q00483_intended_tactic.rs` | round22-quests-b5 (Left: NPC unspawned) |
-| Q00485_HotSpringWater | 164 | 70-74 | audited | `q00485_hot_spring_water.rs` | round 7b |
-| Q00488_WondersOfCaring | 166 | 75-79 | audited | `q00488_wonders_of_caring.rs` | round 7b |
-| Q00489_InThisQuietPlace | 163 | 75-79 | audited | `q00489_in_this_quiet_place.rs` | round 7b |
-| Q00491_InNominePatris | 165 | 76-81 | audited | `q00491_in_nomine_patris.rs` | round 7b |
-| Q00492_TombRaiders | 154 | 80+ | audited | `q00492_tomb_raiders.rs` | round22-quests-b10 |
-| Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | audited | `seal_of_shilen_missions.rs` | round22-quests-b7 |
-| Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
-| Q00495_IncarnationOfJealousyPellineGroup | 145 | 90-94 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
-| Q00496_IncarnationOfGluttonyKaliosGroup | 145 | 95-99 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
-| Q00497_IncarnationOfGreedZellakaSolo | 139 | 85-89 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
-| Q00498_IncarnationOfJealousyPellineSolo | 139 | 90-94 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
-| Q00499_IncarnationOfGluttonyKaliosSolo | 139 | 95-99 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
-| Q00500_BrothersBoundInChains | 264 | 85+ | audited | `q00500_brothers_bound_in_chains.rs` | round5-quests-a |
+| Q00013_ParcelDelivery | 136 | 74+ | audited | `quests/q00013_parcel_delivery.rs` | round5-quests-a |
+| Q00015_SweetWhispers | 155 | 60+ | audited | `quests/q00015_sweet_whispers.rs` | round22-quests-b10 |
+| Q00016_TheComingDarkness | 285 | 62+ | audited | `quests/q00016_the_coming_darkness.rs` | round22-quests-b10 |
+| Q00017_LightAndDarkness | 254 | 61+ | audited | `quests/q00017_light_and_darkness.rs` | round22-quests-b10 |
+| Q00019_GoToThePastureland | 124 | 82+ | audited | `quests/q00019_go_to_the_pastureland.rs` | round22-quests-b10 |
+| Q00020_BringUpWithLove | 144 | 82+* | audited | `quests/q00020_bring_up_with_love.rs` | round5-quests-a |
+| Q00031_SecretBuriedInTheSwamp | 221 | 66+ | audited | `quests/q00031_secret_buried_in_the_swamp.rs` | round5-quests-a |
+| Q00032_AnObviousLie | 300 | 45+* | audited | `quests/q00032_an_obvious_lie.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00033_MakeAPairOfDressShoes | 207 | 85+* | audited | `quests/q00033_make_a_pair_of_dress_shoes.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
+| Q00034_InSearchOfCloth | 261 | 85+* | audited | `quests/q00034_in_search_of_cloth.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
+| Q00035_FindGlitteringJewelry | 205 | 85+* | audited | `quests/q00035_find_glittering_jewelry.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
+| Q00036_MakeASewingKit | 173 | 85+* | audited | `quests/q00036_make_a_sewing_kit.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
+| Q00037_MakeFormalWear | 272 | 85+* | audited | `quests/q00037_make_formal_wear.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00040_ASpecialOrder | 211 | 85+ | audited | `quests/q00040_a_special_order.rs` | round6-quests-a* |
+| Q00042_HelpTheUncle | 224 | 25+ | audited | `quests/q00042_help_the_uncle.rs` | PLAN S12 re-check 1-3 (2026-12-08) |
+| Q00043_HelpTheSister | 227 | 26+ | audited | `quests/q00043_help_the_sister.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
+| Q00044_HelpTheSon | 222 | 24+ | audited | `quests/q00044_help_the_son.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F57-F60 |
+| Q00061_LawEnforcement | 214 | 76+ | audited | `quests/q00061_law_enforcement.rs` | round 7b |
+| Q00109_InSearchOfTheNest | 179 | 81+ | audited | `quests/q00109_in_search_of_the_nest.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62 |
+| Q00110_ToThePrimevalIsle | 147 | 75+ | audited | `quests/q00110_to_the_primeval_isle.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62, F176 |
+| Q00111_ElrokianHuntersProof | 490 | 75+ | audited | `quests/q00111_elrokian_hunters_proof.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00115_TheOtherSideOfTruth | 809 | 53+ | audited | `quests/q00115_the_other_side_of_truth.rs` | round22-quests-b5 |
+| Q00119_LastImperialPrince | 161 | 74+* | audited | `quests/q00119_last_imperial_prince.rs` | round 7b |
+| Q00124_MeetingTheElroki | 292 | 75+* | audited | `quests/q00124_meeting_the_elroki.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00125_TheNameOfEvil1 | 605 | 76+* | audited | `quests/q00125_the_name_of_evil_1.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
+| Q00126_TheNameOfEvil2 | 784 | 77+* | audited | `quests/q00126_the_name_of_evil_2.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
+| Q00128_PailakaSongOfIceAndFire | 388 | 49-55 | audited | `quests/q00128_pailaka_song_of_ice_and_fire.rs` | round5-quests-a; also F245 |
+| Q00129_PailakaDevilsLegacy | 290 | 61+* | audited | `quests/q00129_pailaka_devils_legacy.rs` | round22-quests-b10 |
+| Q00134_TempleMissionary | 293 | 41+* | audited | `quests/q00134_temple_missionary.rs` | round22-quests-b5 |
+| Q00135_TempleExecutor | 389 | 41+* | audited | `quests/q00135_temple_executor.rs` | round22-quests-b5 |
+| Q00136_MoreThanMeetsTheEye | 371 | 50+* | audited | `quests/q00136_more_than_meets_the_eye.rs` | round22-quests-b5 |
+| Q00137_TempleChampionPart1 | 230 | 35+ | audited | `quests/q00137_temple_champion_part1.rs` | round5-quests-a |
+| Q00138_TempleChampionPart2 | 328 | 36+ | audited | `quests/q00138_temple_champion_part2.rs` | round22-quests-b5 |
+| Q00139_ShadowFoxPart1 | 204 | 37+* | audited | `quests/q00139_shadow_fox_part1.rs` | round22-quests-b5 |
+| Q00140_ShadowFoxPart2 | 265 | 42* | audited | `quests/q00140_shadow_fox_part2.rs` | round22-quests-b5 |
+| Q00141_ShadowFoxPart3 | 221 | 42* | audited | `quests/q00141_shadow_fox_part3.rs` | round22-quests-b5 |
+| Q00142_FallenAngelRequestOfDawn | 348 | 43* | audited | `quests/q00142_fallen_angel_request_of_dawn.rs` | round5-quests-a |
+| Q00143_FallenAngelRequestOfDusk | 339 | 43* | audited | `quests/q00143_fallen_angel_request_of_dusk.rs` | round5-quests-a |
+| Q00144_PailakaInjuredDragon | 304 | 73-77 | audited | `quests/q00144_pailaka_injured_dragon.rs` | round22-quests-b10 |
+| Q00146_TheZeroHour | 136 | 81+* | audited | `quests/q00146_the_zero_hour.rs` | round22-quests-b10 |
+| Q00149_PrimalMotherIstina | 161 | 90+ | audited | `quests/q00149_primal_mother_istina.rs` | round22-quests-b8; Left: refused reward button answers nothing |
+| Q00150_ExtremeChallengePrimalMotherResurrected | 151 | 97+ | audited | `quests/q00150_extreme_challenge_primal_mother_resurrected.rs` | round22-quests-b8 |
+| Q00177_SplitDestiny | 355 | 80+* | audited | `quests/q00177_split_destiny.rs` | round6-quests-a* |
+| Q00180_InfernalFlamesBurningInCrystalPrison | 130 | 97+ | audited | `quests/q00180_infernal_flames_burning_in_crystal_prison.rs` | round22-quests-b9 |
+| Q00181_DevilsStrikeBackAdventOfBalok | 163 | 97+ | audited | `quests/q00181_devils_strike_back_advent_of_balok.rs` | round22-quests-b9 |
+| Q00183_RelicExploration | 199 | 46+* | audited | `quests/q00183_relic_exploration.rs` | round22-quests-b5 |
+| Q00184_ArtOfPersuasion | 280 | 40+* | audited | `quests/q00184_art_of_persuasion.rs` | round22-quests-b5 |
+| Q00185_NikolasCooperation | 280 | 40+* | audited | `quests/q00185_nikolas_cooperation.rs` | round22-quests-b5 |
+| Q00186_ContractExecution | 225 | 41+* | audited | `quests/q00186_contract_execution.rs` | round22-quests-b5 |
+| Q00187_NikolasHeart | 181 | 47+* | audited | `quests/q00187_nikolas_heart.rs` | round22-quests-b5 |
+| Q00188_SealRemoval | 190 | 47+* | audited | `quests/q00188_seal_removal.rs` | round22-quests-b5 (Left: offer after 184 as Java) |
+| Q00189_ContractCompletion | 216 | 48+* | audited | `quests/q00189_contract_completion.rs` | round22-quests-b5 |
+| Q00190_LostDream | 201 | 42+* | audited | `quests/q00190_lost_dream.rs` | round22-quests-b5 |
+| Q00191_VainConclusion | 224 | 48+* | audited | `quests/q00191_vain_conclusion.rs` | round22-quests-b5 |
+| Q00192_SevenSignsSeriesOfDoubt | 316 | 79+ | audited | `quests/q00192_seven_signs_series_of_doubt.rs` | round 9; also F203 |
+| Q00193_SevenSignsDyingMessage | 351 | 79+ | audited | `quests/q00193_seven_signs_dying_message.rs` | round 9; also F203 |
+| Q00194_SevenSignsMammonsContract | 580 | 79+ | audited | `quests/q00194_seven_signs_mammons_contract.rs` | round 9; also F203 |
+| Q00195_SevenSignsSecretRitualOfThePriests | 354 | 79+ | audited | `quests/q00195_seven_signs_secret_ritual_of_the_priests.rs` | round5-quests-a; also F203 |
+| Q00196_SevenSignsSealOfTheEmperor | 378 | 79+ | audited | `quests/q00196_seven_signs_seal_of_the_emperor.rs` | round 9; also F203 |
+| Q00197_SevenSignsTheSacredBookOfSeal | 368 | 79+ | audited | `quests/q00197_seven_signs_the_sacred_book_of_seal.rs` | round 9; also F203 |
+| Q00198_SevenSignsEmbryo | 277 | 79+ | audited | `quests/q00198_seven_signs_embryo.rs` | round 9; also F209 |
+| Q00210_ObtainAWolfPet | 194 | 15+ | audited | `quests/q00210_obtain_a_wolf_pet.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00237_WindsOfChange | 334 | 82+* | audited | `quests/q00237_winds_of_change.rs` | round 9; also F205 |
+| Q00238_SuccessFailureOfBusiness | 220 | 82+* | audited | `quests/q00238_success_failure_of_business.rs` | round 9; also F205 |
+| Q00239_WontYouJoinUs | 220 | 82+* | audited | `quests/q00239_wont_you_join_us.rs` | round 9; also F205 |
+| Q00240_ImTheOnlyOneYouCanTrust | 153 | 81+* | audited | `quests/q00240_im_the_only_one_you_can_trust.rs` | round 9 |
+| Q00254_LegendaryTales | 276 | 80+* | audited | `quests/q00254_legendary_tales.rs` | round 9; also F202 |
+| Q00270_TheOneWhoEndsSilence | 460 | 82+* | audited | `quests/q00270_the_one_who_ends_silence.rs` | round5-quests-a |
+| Q00278_HomeSecurity | 194 | 82+* | audited | `quests/q00278_home_security.rs` | round 9; also F206 |
+| Q00310_OnlyWhatRemains | 170 | 81+* | audited | `quests/q00310_only_what_remains.rs` | round22-quests-b10 |
+| Q00337_AudienceWithTheLandDragon | 648 | 85+ | audited | `quests/q00337_audience_with_the_land_dragon.rs` | round5-quests-a |
+| Q00344_1000YearsTheEndOfLamentation | 395 | 48-55 | audited | `quests/q00344_1000_years_the_end_of_lamentation.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00371_ShrieksOfGhosts | 230 | 59+* | audited | `quests/q00371_shrieks_of_ghosts.rs` | round22-quests-b5 |
+| Q00386_StolenDignity | 849 | 58+* | audited | `quests/q00386_stolen_dignity.rs` | round22-quests-b5 |
+| Q00420_LittleWing | 895 | 35+* | audited | `quests/q00420_little_wing.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F69 |
+| Q00421_LittleWingsBigAdventure | 510 | 45+* | audited | `quests/q00421_little_wings_big_adventure.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F70 |
+| Q00450_GraveRobberRescue | 186 | 80+* | audited | `quests/q00450_grave_robber_rescue.rs` | round5-quests-a |
+| Q00451_LuciensAltar | 180 | 80+ | audited | `quests/q00451_luciens_altar.rs` | round5-quests-a |
+| Q00452_FindingtheLostSoldiers | 143 | 84+* | audited | `quests/q00452_finding_the_lost_soldiers.rs` | round 9; also F206 |
+| Q00453_NotStrongEnoughAlone | 421 | 85+ | audited | `quests/q00453_not_strong_enough_alone.rs` | round6-quests-a* |
+| Q00454_CompletelyLost | 782 | 84+* | audited | `quests/q00454_completely_lost.rs` | round 9; also F209 |
+| Q00455_WingsOfSand | 248 | 80+* | audited | `quests/q00455_wings_of_sand.rs` | round 9; also F202 |
+| Q00456_DontKnowDontCare | 358 | 80+* | audited | `quests/q00456_dont_know_dont_care.rs` | round5-quests-a |
+| Q00457_LostAndFound | 251 | 82+* | audited | `quests/q00457_lost_and_found.rs` | round 9; also F206 |
+| Q00458_PerfectForm | 345 | 82+* | audited | `quests/q00458_perfect_form.rs` | round6-quests-a* |
+| Q00459_TheVillainOfTheUndergroundMineTeredor | 150 | 85+ | audited | `quests/q00459_the_villain_of_the_underground_mine_teredor.rs` | round22-quests-b12 |
+| Q00460_PreciousResearchMaterial | 142 | 85+ | audited | `quests/q00460_precious_research_material.rs` | round22-quests-b12 |
+| Q00462_StuffedAncientHeroes | 213 | 95+ | audited | `quests/q00462_stuffed_ancient_heroes.rs` | round22-quests-b7 |
+| Q00464_Oath | 316 | 82+* | audited | `quests/q00464_oath.rs` | round 9; also F206 |
+| Q00465_WeAreFriends | 167 | 88+ | audited | `quests/q00465_we_are_friends.rs` | round22-quests-b7; Left: unfinishable in Java (nothing frees a Fairy Citizen) |
+| Q00466_PlacingMySmallPower | 265 | 90+ | audited | `quests/q00466_placing_my_small_power.rs` | round22-quests-b7 |
+| Q00468_BeLostInTheMysteriousScent | 211 | 90+ | audited | `quests/garden_of_genesis_dailies.rs` | round22-quests-b7; Left: Java's level refusal page is not in the datapack |
+| Q00469_SuspiciousGardener | 167 | 90+ | audited | `quests/garden_of_genesis_dailies.rs` | round22-quests-b7 |
+| Q00470_DivinityProtector | 170 | 60-64 | audited | `quests/q00470_divinity_protector.rs` | round5-quests-a |
+| Q00471_BreakingThroughTheEmeraldSquare | 131 | 97+ | audited | `quests/q00471_breaking_through_the_emerald_square.rs` | round6-quests-a* |
+| Q00472_ChallengeSteamCorridor | 132 | 97+ | audited | `quests/q00472_challenge_steam_corridor.rs` | round6-quests-a* |
+| Q00473_InTheCoralGarden | 131 | 97+ | audited | `quests/q00473_in_the_coral_garden.rs` | round6-quests-a* |
+| Q00474_WaitingForTheSummer | 190 | 60-64 | audited | `quests/q00474_waiting_for_the_summer.rs` | round5-quests-a |
+| Q00476_PlainMission | 238 | 65-69 | audited | `quests/q00476_plain_mission.rs` | round 7b |
+| Q00482_RecertificationOfValue | 342 | 48+ | audited | `quests/q00482_recertification_of_value.rs` | round22-quests-b5 (Left: NPCs unspawned) |
+| Q00483_IntendedTactic | 187 | 48+ | audited | `quests/q00483_intended_tactic.rs` | round22-quests-b5 (Left: NPC unspawned) |
+| Q00485_HotSpringWater | 164 | 70-74 | audited | `quests/q00485_hot_spring_water.rs` | round 7b |
+| Q00488_WondersOfCaring | 166 | 75-79 | audited | `quests/q00488_wonders_of_caring.rs` | round 7b |
+| Q00489_InThisQuietPlace | 163 | 75-79 | audited | `quests/q00489_in_this_quiet_place.rs` | round 7b |
+| Q00491_InNominePatris | 165 | 76-81 | audited | `quests/q00491_in_nomine_patris.rs` | round 7b |
+| Q00492_TombRaiders | 154 | 80+ | audited | `quests/q00492_tomb_raiders.rs` | round22-quests-b10 |
+| Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | audited | `quests/seal_of_shilen_missions.rs` | round22-quests-b7 |
+| Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | audited | `quests/kartia_incarnations.rs` | round22-quests-b6 |
+| Q00495_IncarnationOfJealousyPellineGroup | 145 | 90-94 | audited | `quests/kartia_incarnations.rs` | round6-quests-a*; also F214 |
+| Q00496_IncarnationOfGluttonyKaliosGroup | 145 | 95-99 | audited | `quests/kartia_incarnations.rs` | round6-quests-a*; also F214 |
+| Q00497_IncarnationOfGreedZellakaSolo | 139 | 85-89 | audited | `quests/kartia_incarnations.rs` | round22-quests-b6 |
+| Q00498_IncarnationOfJealousyPellineSolo | 139 | 90-94 | audited | `quests/kartia_incarnations.rs` | round6-quests-a*; also F214 |
+| Q00499_IncarnationOfGluttonyKaliosSolo | 139 | 95-99 | audited | `quests/kartia_incarnations.rs` | round22-quests-b6 |
+| Q00500_BrothersBoundInChains | 264 | 85+ | audited | `quests/q00500_brothers_bound_in_chains.rs` | round5-quests-a |
 | Q00504_CompetitionForTheBanditStronghold | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00511_AwlUnderFoot | 142 | 85+ | audited | `q00511_awl_under_foot.rs` | round22-quests-b10 |
-| Q00512_BladeUnderFoot | 133 | 90+ | audited | `q00512_blade_under_foot.rs` | round22-quests-b10 |
-| Q00551_OlympiadStarter | 273 | 75+* | audited | `q00551_olympiad_starter.rs` | round22-quests-b10 |
-| Q00553_OlympiadUndefeated | 198 | 75+* | audited | `q00553_olympiad_undefeated.rs` | round5-quests-a; also F259 |
-| Q00561_BasicMissionHarnakUndergroundRuins | 227 | 85-87 | audited | `q00561_basic_mission_harnak_underground_ruins.rs` | round22-quests-b6 |
-| Q00562_BasicMissionAltarOfEvil | 282 | 85-88 | audited | `altar_and_fairy_missions.rs` | round22-quests-b6 |
-| Q00563_BasicMissionBloodySwampland | 196 | 86-90 | audited | `q00563_basic_mission_bloody_swampland.rs` | round22-quests-b6 (Left: Vollodos repeats his page at cond 3) |
-| Q00564_BasicMissionKartiasLabyrinthSolo | 217 | 85-97 | audited | `kartia_missions.rs` | round22-quests-b6 |
-| Q00565_BasicMissionFairySettlementWest | 283 | 88-92 | audited | `altar_and_fairy_missions.rs` | round22-quests-b6 |
-| Q00566_BasicMissionFairySettlementEast | 283 | 90-94 | audited | `altar_and_fairy_missions.rs` | round22-quests-b6 |
-| Q00567_BasicMissionIsleOfSouls | 269 | 93-94 | audited | `isle_of_souls_missions.rs` | round22-quests-b6 |
-| Q00568_SpecialMissionNornilsCave | 269 | 93-95 | audited | `isle_of_souls_missions.rs` | round22-quests-b6 (Left: needs 588, whose larva never spawns) |
-| Q00569_BasicMissionSealOfShilen | 183 | 94-96 | audited | `seal_of_shilen_missions.rs` | round22-quests-b6 |
-| Q00570_SpecialMissionKartiasLabyrinthParty | 214 | 87-99 | audited | `kartia_missions.rs` | round22-quests-b6 |
-| Q00571_SpecialMissionProofOfUnityFieldRaid | 198 | 86-88 | audited | `special_boss_missions.rs` | round22-quests-b6 |
-| Q00572_SpecialMissionProofOfCourageFieldRaid | 203 | 88-92 | audited | `special_boss_missions.rs` | round22-quests-b6 |
-| Q00573_SpecialMissionProofOfStrengthFieldRaid | 197 | 92-95 | audited | `special_boss_missions.rs` | round22-quests-b6 |
-| Q00574_SpecialMissionNornilsGarden | 148 | 93-96 | audited | `special_boss_missions.rs` | round22-quests-b6 |
+| Q00511_AwlUnderFoot | 142 | 85+ | audited | `quests/q00511_awl_under_foot.rs` | round22-quests-b10 |
+| Q00512_BladeUnderFoot | 133 | 90+ | audited | `quests/q00512_blade_under_foot.rs` | round22-quests-b10 |
+| Q00551_OlympiadStarter | 273 | 75+* | audited | `quests/q00551_olympiad_starter.rs` | round22-quests-b10 |
+| Q00553_OlympiadUndefeated | 198 | 75+* | audited | `quests/q00553_olympiad_undefeated.rs` | round5-quests-a; also F259 |
+| Q00561_BasicMissionHarnakUndergroundRuins | 227 | 85-87 | audited | `quests/q00561_basic_mission_harnak_underground_ruins.rs` | round22-quests-b6 |
+| Q00562_BasicMissionAltarOfEvil | 282 | 85-88 | audited | `quests/altar_and_fairy_missions.rs` | round22-quests-b6 |
+| Q00563_BasicMissionBloodySwampland | 196 | 86-90 | audited | `quests/q00563_basic_mission_bloody_swampland.rs` | round22-quests-b6 (Left: Vollodos repeats his page at cond 3) |
+| Q00564_BasicMissionKartiasLabyrinthSolo | 217 | 85-97 | audited | `quests/kartia_missions.rs` | round22-quests-b6 |
+| Q00565_BasicMissionFairySettlementWest | 283 | 88-92 | audited | `quests/altar_and_fairy_missions.rs` | round22-quests-b6 |
+| Q00566_BasicMissionFairySettlementEast | 283 | 90-94 | audited | `quests/altar_and_fairy_missions.rs` | round22-quests-b6 |
+| Q00567_BasicMissionIsleOfSouls | 269 | 93-94 | audited | `quests/isle_of_souls_missions.rs` | round22-quests-b6 |
+| Q00568_SpecialMissionNornilsCave | 269 | 93-95 | audited | `quests/isle_of_souls_missions.rs` | round22-quests-b6 (Left: needs 588, whose larva never spawns) |
+| Q00569_BasicMissionSealOfShilen | 183 | 94-96 | audited | `quests/seal_of_shilen_missions.rs` | round22-quests-b6 |
+| Q00570_SpecialMissionKartiasLabyrinthParty | 214 | 87-99 | audited | `quests/kartia_missions.rs` | round22-quests-b6 |
+| Q00571_SpecialMissionProofOfUnityFieldRaid | 198 | 86-88 | audited | `quests/special_boss_missions.rs` | round22-quests-b6 |
+| Q00572_SpecialMissionProofOfCourageFieldRaid | 203 | 88-92 | audited | `quests/special_boss_missions.rs` | round22-quests-b6 |
+| Q00573_SpecialMissionProofOfStrengthFieldRaid | 197 | 92-95 | audited | `quests/special_boss_missions.rs` | round22-quests-b6 |
+| Q00574_SpecialMissionNornilsGarden | 148 | 93-96 | audited | `quests/special_boss_missions.rs` | round22-quests-b6 |
 | Q00575_SpecialMissionFortuna | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00576_SpecialMissionDefeatSpezion | 142 | 90-94 | audited | `special_boss_missions.rs` | round22-quests-b6 |
-| Q00580_BeyondTheMemories | 219 | 85+ | audited | `q00580_beyond_the_memories.rs` | round22-quests-b6 |
-| Q00581_ThePurificationRitual | 220 | 85-95 | audited | `swampland_dailies.rs` | round22-quests-b6 |
-| Q00582_WashBloodWithBlood | 223 | 85-95 | audited | `swampland_dailies.rs` | round22-quests-b6 |
-| Q00583_MeaningOfSurvival | 221 | 86-96 | audited | `swampland_dailies.rs` | round22-quests-b6 |
-| Q00584_NeverSayGoodBye | 224 | 86-96 | audited | `swampland_dailies.rs` | round22-quests-b6 |
-| Q00585_CantGoAgainstTheTime | 169 | 88-98 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
-| Q00586_MutatedCreatures | 149 | 90-100 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
-| Q00587_MoreAggressiveOperation | 231 | 93-103 | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 |
-| Q00588_HeadOnCrash | 171 | 93-103 | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 (Left: no Spicula Larva spawn in the datapack) |
-| Q00617_GatherTheFlames | 235 | 74+* | audited | `q00617_gather_the_flames.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F67 |
-| Q00618_IntoTheFlame | 204 | 60+* | audited | `q00618_into_the_flame.rs` | round22-quests-b10 |
-| Q00620_FourGoblets | 1241 | 74-80 | audited | `q00620_four_goblets.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F72-F74, F176 |
-| Q00621_EggDelivery | 289 | 68+* | audited | `q00621_egg_delivery.rs` | round5-quests-a |
-| Q00622_SpecialtyLiquorDelivery | 289 | 68+* | audited | `q00622_specialty_liquor_delivery.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F68 |
-| Q00623_TheFinestFood | 190 | 71+* | audited | `q00623_the_finest_food.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00627_HeartInSearchOfPower | 231 | 60+ | audited | `q00627_heart_in_search_of_power.rs` | round22-quests-b10 |
-| Q00631_DeliciousTopChoiceMeat | 222 | 82+* | audited | `q00631_delicious_top_choice_meat.rs` | round5-quests-a |
-| Q00641_AttackSailren | 143 | 77+* | audited | `q00641_attack_sailren.rs` | PLAN S12 re-check 1-3 (2026-12-08) |
-| Q00642_APowerfulPrimevalCreature | 162 | 75+* | audited | `q00642_a_powerful_primeval_creature.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00643_RiseAndFallOfTheElrokiTribe | 260 | 75+* | audited | `q00643_rise_and_fall_of_the_elroki_tribe.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F66 |
-| Q00645_GhostsOfBatur | 154 | 80+* | audited | `q00645_ghosts_of_batur.rs` | round22-quests-b10 |
-| Q00648_AnIceMerchantsDream | 381 | 53+* | audited | `q00648_an_ice_merchants_dream.rs` | round22-quests-b5 |
+| Q00576_SpecialMissionDefeatSpezion | 142 | 90-94 | audited | `quests/special_boss_missions.rs` | round22-quests-b6 |
+| Q00580_BeyondTheMemories | 219 | 85+ | audited | `quests/q00580_beyond_the_memories.rs` | round22-quests-b6 |
+| Q00581_ThePurificationRitual | 220 | 85-95 | audited | `quests/swampland_dailies.rs` | round22-quests-b6 |
+| Q00582_WashBloodWithBlood | 223 | 85-95 | audited | `quests/swampland_dailies.rs` | round22-quests-b6 |
+| Q00583_MeaningOfSurvival | 221 | 86-96 | audited | `quests/swampland_dailies.rs` | round22-quests-b6 |
+| Q00584_NeverSayGoodBye | 224 | 86-96 | audited | `quests/swampland_dailies.rs` | round22-quests-b6 |
+| Q00585_CantGoAgainstTheTime | 169 | 88-98 | audited | `quests/fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00586_MutatedCreatures | 149 | 90-100 | audited | `quests/fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00587_MoreAggressiveOperation | 231 | 93-103 | audited | `quests/isle_of_souls_dailies.rs` | round22-quests-b6 |
+| Q00588_HeadOnCrash | 171 | 93-103 | audited | `quests/isle_of_souls_dailies.rs` | round22-quests-b6 (Left: no Spicula Larva spawn in the datapack) |
+| Q00617_GatherTheFlames | 235 | 74+* | audited | `quests/q00617_gather_the_flames.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F67 |
+| Q00618_IntoTheFlame | 204 | 60+* | audited | `quests/q00618_into_the_flame.rs` | round22-quests-b10 |
+| Q00620_FourGoblets | 1241 | 74-80 | audited | `quests/q00620_four_goblets.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F72-F74, F176 |
+| Q00621_EggDelivery | 289 | 68+* | audited | `quests/q00621_egg_delivery.rs` | round5-quests-a |
+| Q00622_SpecialtyLiquorDelivery | 289 | 68+* | audited | `quests/q00622_specialty_liquor_delivery.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F68 |
+| Q00623_TheFinestFood | 190 | 71+* | audited | `quests/q00623_the_finest_food.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00627_HeartInSearchOfPower | 231 | 60+ | audited | `quests/q00627_heart_in_search_of_power.rs` | round22-quests-b10 |
+| Q00631_DeliciousTopChoiceMeat | 222 | 82+* | audited | `quests/q00631_delicious_top_choice_meat.rs` | round5-quests-a |
+| Q00641_AttackSailren | 143 | 77+* | audited | `quests/q00641_attack_sailren.rs` | PLAN S12 re-check 1-3 (2026-12-08) |
+| Q00642_APowerfulPrimevalCreature | 162 | 75+* | audited | `quests/q00642_a_powerful_primeval_creature.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00643_RiseAndFallOfTheElrokiTribe | 260 | 75+* | audited | `quests/q00643_rise_and_fall_of_the_elroki_tribe.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F66 |
+| Q00645_GhostsOfBatur | 154 | 80+* | audited | `quests/q00645_ghosts_of_batur.rs` | round22-quests-b10 |
+| Q00648_AnIceMerchantsDream | 381 | 53+* | audited | `quests/q00648_an_ice_merchants_dream.rs` | round22-quests-b5 |
 | Q00655_AGrandPlanForTamingWildBeasts | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00662_AGameOfCards | 808 | 61+* | audited | `q00662_a_game_of_cards.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F71 |
-| Q00663_SeductiveWhispers | 540 | 50+ | audited | `q00663_seductive_whispers.rs` | round22-quests-b10 |
-| Q00665_BasicTrainingForHunterGuildMember | 280 | 85+ | audited | `q00665_basic_training_for_hunter_guild_member.rs` | round22-quests-b7 |
-| Q00666_HunterGuildMembersKnowledge | 188 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00667_HowToCoverShilensEyes | 238 | 85+ | audited | `q00667_how_to_cover_shilens_eyes.rs` | round22-quests-b7 |
-| Q00668_ABattleWithTheGiants | 177 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00669_DesperateFightWithTheDragons | 176 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00670_DefeatingTheLordOfSeed | 177 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00671_PathToFindingThePast | 188 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00672_ArchenemyEmbryo | 174 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00673_BelethAmbition | 175 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
-| Q00674_ChangesInTheShadowOfTheMotherTree | 403 | 103+ | audited | `q00674_changes_in_the_shadow_of_the_mother_tree.rs` | round6-quests-c* |
-| Q00675_WhatTheThreadOfThePastShows | 381 | 103+ | audited | `q00675_what_the_thread_of_the_past_shows.rs` | round6-quests-c* |
-| Q00688_DefeatTheElrokianRaiders | 162 | 75+* | audited | `q00688_defeat_the_elrokian_raiders.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00726_LightWithinTheDarkness | 136 | 85+ | audited | `q00726_light_within_the_darkness.rs` | round22-quests-b10 |
-| Q00727_HopeWithinTheDarkness | 124 | 90+ | audited | `q00727_hope_within_the_darkness.rs` | round22-quests-b10 |
-| Q00737_ASwordHiddenInASmile | 361 | 102+ | audited | `q00737_a_sword_hidden_in_a_smile.rs` | round6-quests-c* |
-| Q00738_DimensionalExplorationOfTheUnworldlyVisitors | 171 | 95-106 | audited | `q00738_dimensional_exploration_of_the_unworldly_visitors.rs` | round6-quests-a* |
-| Q00743_AtTheAltarOfOblivion | 238 | 102+ | audited | `q00743_at_the_altar_of_oblivion.rs` | round6-quests-c* |
-| Q00744_TheAlligatorHunterReturns | 226 | 40-45 | audited | `q00744_the_alligator_hunter_returns.rs` | round22-quests-b5 |
-| Q00745_TheOutlawsAreIncoming | 276 | 46-55 | audited | `q00745_the_outlaws_are_incoming.rs` | round22-quests-b5 (Left: failed-step pages show, as Java) |
+| Q00662_AGameOfCards | 808 | 61+* | audited | `quests/q00662_a_game_of_cards.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F71 |
+| Q00663_SeductiveWhispers | 540 | 50+ | audited | `quests/q00663_seductive_whispers.rs` | round22-quests-b10 |
+| Q00665_BasicTrainingForHunterGuildMember | 280 | 85+ | audited | `quests/q00665_basic_training_for_hunter_guild_member.rs` | round22-quests-b7 |
+| Q00666_HunterGuildMembersKnowledge | 188 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00667_HowToCoverShilensEyes | 238 | 85+ | audited | `quests/q00667_how_to_cover_shilens_eyes.rs` | round22-quests-b7 |
+| Q00668_ABattleWithTheGiants | 177 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00669_DesperateFightWithTheDragons | 176 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00670_DefeatingTheLordOfSeed | 177 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00671_PathToFindingThePast | 188 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00672_ArchenemyEmbryo | 174 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00673_BelethAmbition | 175 | 85+ | audited | `quests/hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00674_ChangesInTheShadowOfTheMotherTree | 403 | 103+ | audited | `quests/q00674_changes_in_the_shadow_of_the_mother_tree.rs` | round6-quests-c* |
+| Q00675_WhatTheThreadOfThePastShows | 381 | 103+ | audited | `quests/q00675_what_the_thread_of_the_past_shows.rs` | round6-quests-c* |
+| Q00688_DefeatTheElrokianRaiders | 162 | 75+* | audited | `quests/q00688_defeat_the_elrokian_raiders.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
+| Q00726_LightWithinTheDarkness | 136 | 85+ | audited | `quests/q00726_light_within_the_darkness.rs` | round22-quests-b10 |
+| Q00727_HopeWithinTheDarkness | 124 | 90+ | audited | `quests/q00727_hope_within_the_darkness.rs` | round22-quests-b10 |
+| Q00737_ASwordHiddenInASmile | 361 | 102+ | audited | `quests/q00737_a_sword_hidden_in_a_smile.rs` | round6-quests-c* |
+| Q00738_DimensionalExplorationOfTheUnworldlyVisitors | 171 | 95-106 | audited | `quests/q00738_dimensional_exploration_of_the_unworldly_visitors.rs` | round6-quests-a* |
+| Q00743_AtTheAltarOfOblivion | 238 | 102+ | audited | `quests/q00743_at_the_altar_of_oblivion.rs` | round6-quests-c* |
+| Q00744_TheAlligatorHunterReturns | 226 | 40-45 | audited | `quests/q00744_the_alligator_hunter_returns.rs` | round22-quests-b5 |
+| Q00745_TheOutlawsAreIncoming | 276 | 46-55 | audited | `quests/q00745_the_outlaws_are_incoming.rs` | round22-quests-b5 (Left: failed-step pages show, as Java) |
 | Q00746_TheReasonOneCannotWait | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00747_DefendingTheForsakenPlains | 261 | 56-60 | audited | `q00747_defending_the_forsaken_plains.rs` | round22-quests-b5 |
-| Q00748_EndlessRevenge | 231 | 61-64 | audited | `q00748_endless_revenge.rs` | round22-quests-b5 |
-| Q00749_TiesWithTheGuardians | 348 | 88+ | audited | `q00749_ties_with_the_guardians.rs` | round22-quests-b7 |
+| Q00747_DefendingTheForsakenPlains | 261 | 56-60 | audited | `quests/q00747_defending_the_forsaken_plains.rs` | round22-quests-b5 |
+| Q00748_EndlessRevenge | 231 | 61-64 | audited | `quests/q00748_endless_revenge.rs` | round22-quests-b5 |
+| Q00749_TiesWithTheGuardians | 348 | 88+ | audited | `quests/q00749_ties_with_the_guardians.rs` | round22-quests-b7 |
 | Q00750_SevenFlowers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00751_LiberatingTheSpirits | 193 | 95+ | audited | `q00751_liberating_the_spirits.rs` | round22-quests-b8 |
-| Q00752_UncoverTheSecret | 203 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 |
-| Q00753_ReactingToACrisis | 215 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 (Left: vaccine checks skill targets, not the caster's target) |
-| Q00754_AssistingTheRebelForces | 189 | 97+ | audited | `q00754_assisting_the_rebel_forces.rs` | round22-quests-b8 |
-| Q00755_InNeedOfPetras | 136 | 97+ | audited | `q00755_in_need_of_petras.rs` | round22-quests-b8 |
-| Q00756_TopQualityPetra | 142 | 97+ | audited | `q00756_top_quality_petra.rs` | round22-quests-b8; Left: the Lesser Zahak drop is the port's (F216) |
-| Q00757_TriolsMovement | 213 | 97+ | audited | `q00757_triols_movement.rs` | round6-quests-a* |
-| Q00758_TheFallenKingsMen | 225 | 97+ | audited | `q00758_the_fallen_kings_men.rs` | round6-quests-a* |
-| Q00759_TheDwarvenNightmareContinues | 180 | 98+ | audited | `q00759_the_dwarven_nightmare_continues.rs` | round22-quests-b8 |
-| Q00760_BlockTheExit | 149 | 99+ | audited | `q00760_block_the_exit.rs` | round6-quests-a*; round6-quests-c* |
-| Q00761_AssistingTheGoldenRamArmy | 204 | 65-70 | audited | `q00761_assisting_the_golden_ram_army.rs` | round5-quests-a |
-| Q00762_AnOminousRequest | 233 | 65-70 | audited | `q00762_an_ominous_request.rs` | round22-quests-b5 |
-| Q00763_ADauntingTask | 222 | 70-75 | audited | `q00763_a_daunting_task.rs` | round22-quests-b5 |
-| Q00764_WeakeningTheVarkaSilenosForces | 264 | 76-80 | audited | `q00764_weakening_the_varka_silenos_forces.rs` | round 7b |
-| Q00765_WeakeningTheKetraOrcForces | 264 | 76-80 | audited | `q00765_weakening_the_ketra_orc_forces.rs` | round 7b |
-| Q00772_PurifyingSouls | 193 | 99+ | audited | `q00772_purifying_souls.rs` | round6-quests-a*; round6-quests-c* |
-| Q00773_ToCalmTheFlood | 274 | 88-98 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
-| Q00774_DreamingOfPeace | 206 | 90-100 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
-| Q00775_RetrievingTheChaosFragment | 379 | 99+ | audited | `q00775_retrieving_the_chaos_fragment.rs` | round6-quests-a*; round6-quests-c* |
-| Q00776_SlayDarkLordEkimus | 153 | 95+ | audited | `q00776_slay_dark_lord_ekimus.rs` | round6-quests-a* |
-| Q00777_SlayDarkLordTiat | 154 | 93-97 | audited | `q00777_slay_dark_lord_tiat.rs` | round22-quests-b8 |
-| Q00778_OperationRoaringFlame | 203 | 97+ | audited | `q00778_operation_roaring_flame.rs` | round6-quests-a* |
-| Q00779_UtilizeTheDarknessSeedOfDestruction | 196 | 93-97 | audited | `q00779_utilize_the_darkness_seed_of_destruction.rs` | round22-quests-b8 |
-| Q00780_UtilizeTheDarknessSeedOfInfinity | 194 | 95+ | audited | `q00780_utilize_the_darkness_seed_of_infinity.rs` | round6-quests-a* |
-| Q00781_UtilizeTheDarknessSeedOfAnnihilation | 211 | 85+ | audited | `q00781_utilize_the_darkness_seed_of_annihilation.rs` | round6-quests-a* |
-| Q00782_UtilizeTheDarknessSeedOfHellfire | 212 | 97+ | audited | `q00782_utilize_the_darkness_seed_of_hellfire.rs` | round22-quests-b8; Left: refused pay button answers nothing |
-| Q00783_VestigeOfTheMagicPower | 274 | 99+ | audited | `q00783_vestige_of_the_magic_power.rs` | round6-quests-a* |
-| Q00787_TheRoleOfAWatcher | 257 | 81-84 | audited | `q00787_the_role_of_a_watcher.rs` | round5-quests-a |
-| Q00789_WaitingForPaagrio | 303 | 97-99 | audited | `q00789_waiting_for_paagrio.rs` | round22-quests-b10 |
-| Q00790_ObtainingFerinsTrust | 370 | 102+ | audited | `q00790_obtaining_ferins_trust.rs` | round6-quests-c* |
-| Q00792_TheSuperionGiants | 367 | 102+ | audited | `q00792_the_superion_giants.rs` | round6-quests-c* |
-| Q00816_PlansToRepairTheStronghold | 427 | 101+ | audited | `q00816_plans_to_repair_the_stronghold.rs` | round6-quests-c* |
-| Q00817_BlackAteliaResearch | 141 | 101+ | audited | `q00817_black_atelia_research.rs` | round6-quests-c* |
-| Q00823_DisappearedRaceNewFairy | 363 | 102+ | audited | `q00823_disappeared_race_new_fairy.rs` | round6-quests-c* |
-| Q00824_AttackTheCommandPost | 170 | 100+ | audited | `q00824_attack_the_command_post.rs` | round6-quests-c* |
-| Q00826_InSearchOfTheSecretWeapon | 180 | 100+ | audited | `q00826_in_search_of_the_secret_weapon.rs` | round6-quests-c* |
-| Q00827_EinhasadsOrder | 205 | 100+ | audited | `q00827_einhasads_order.rs` | round6-quests-c* |
-| Q00828_EvasBlessing | 233 | 100+ | audited | `q00828_evas_blessing.rs` | round6-quests-c* |
-| Q00829_MaphrsSalvation | 187 | 100+ | audited | `q00829_maphrs_salvation.rs` | round6-quests-c* |
-| Q00830_TheWayOfTheGiantsPawn | 217 | 100+ | audited | `q00830_the_way_of_the_giants_pawn.rs` | round6-quests-c* |
-| Q00831_SayhasScheme | 171 | 100+ | audited | `q00831_sayhas_scheme.rs` | round6-quests-c* |
-| Q00833_DevilsTreasureTauti | 234 | none (prev. quest) | audited | `q00833_devils_treasure_tauti.rs` | round22-quests-b10 |
-| Q00835_PitiableMelisa | 161 | none (prev. quest) | audited | `q00835_pitiable_melisa.rs` | round22-quests-b10 |
+| Q00751_LiberatingTheSpirits | 193 | 95+ | audited | `quests/q00751_liberating_the_spirits.rs` | round22-quests-b8 |
+| Q00752_UncoverTheSecret | 203 | 93+ | audited | `quests/isle_of_souls_dailies.rs` | round22-quests-b6 |
+| Q00753_ReactingToACrisis | 215 | 93+ | audited | `quests/isle_of_souls_dailies.rs` | round22-quests-b6 (Left: vaccine checks skill targets, not the caster's target) |
+| Q00754_AssistingTheRebelForces | 189 | 97+ | audited | `quests/q00754_assisting_the_rebel_forces.rs` | round22-quests-b8 |
+| Q00755_InNeedOfPetras | 136 | 97+ | audited | `quests/q00755_in_need_of_petras.rs` | round22-quests-b8 |
+| Q00756_TopQualityPetra | 142 | 97+ | audited | `quests/q00756_top_quality_petra.rs` | round22-quests-b8; Left: the Lesser Zahak drop is the port's (F216) |
+| Q00757_TriolsMovement | 213 | 97+ | audited | `quests/q00757_triols_movement.rs` | round6-quests-a* |
+| Q00758_TheFallenKingsMen | 225 | 97+ | audited | `quests/q00758_the_fallen_kings_men.rs` | round6-quests-a* |
+| Q00759_TheDwarvenNightmareContinues | 180 | 98+ | audited | `quests/q00759_the_dwarven_nightmare_continues.rs` | round22-quests-b8 |
+| Q00760_BlockTheExit | 149 | 99+ | audited | `quests/q00760_block_the_exit.rs` | round6-quests-a*; round6-quests-c* |
+| Q00761_AssistingTheGoldenRamArmy | 204 | 65-70 | audited | `quests/q00761_assisting_the_golden_ram_army.rs` | round5-quests-a |
+| Q00762_AnOminousRequest | 233 | 65-70 | audited | `quests/q00762_an_ominous_request.rs` | round22-quests-b5 |
+| Q00763_ADauntingTask | 222 | 70-75 | audited | `quests/q00763_a_daunting_task.rs` | round22-quests-b5 |
+| Q00764_WeakeningTheVarkaSilenosForces | 264 | 76-80 | audited | `quests/q00764_weakening_the_varka_silenos_forces.rs` | round 7b |
+| Q00765_WeakeningTheKetraOrcForces | 264 | 76-80 | audited | `quests/q00765_weakening_the_ketra_orc_forces.rs` | round 7b |
+| Q00772_PurifyingSouls | 193 | 99+ | audited | `quests/q00772_purifying_souls.rs` | round6-quests-a*; round6-quests-c* |
+| Q00773_ToCalmTheFlood | 274 | 88-98 | audited | `quests/fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00774_DreamingOfPeace | 206 | 90-100 | audited | `quests/fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00775_RetrievingTheChaosFragment | 379 | 99+ | audited | `quests/q00775_retrieving_the_chaos_fragment.rs` | round6-quests-a*; round6-quests-c* |
+| Q00776_SlayDarkLordEkimus | 153 | 95+ | audited | `quests/q00776_slay_dark_lord_ekimus.rs` | round6-quests-a* |
+| Q00777_SlayDarkLordTiat | 154 | 93-97 | audited | `quests/q00777_slay_dark_lord_tiat.rs` | round22-quests-b8 |
+| Q00778_OperationRoaringFlame | 203 | 97+ | audited | `quests/q00778_operation_roaring_flame.rs` | round6-quests-a* |
+| Q00779_UtilizeTheDarknessSeedOfDestruction | 196 | 93-97 | audited | `quests/q00779_utilize_the_darkness_seed_of_destruction.rs` | round22-quests-b8 |
+| Q00780_UtilizeTheDarknessSeedOfInfinity | 194 | 95+ | audited | `quests/q00780_utilize_the_darkness_seed_of_infinity.rs` | round6-quests-a* |
+| Q00781_UtilizeTheDarknessSeedOfAnnihilation | 211 | 85+ | audited | `quests/q00781_utilize_the_darkness_seed_of_annihilation.rs` | round6-quests-a* |
+| Q00782_UtilizeTheDarknessSeedOfHellfire | 212 | 97+ | audited | `quests/q00782_utilize_the_darkness_seed_of_hellfire.rs` | round22-quests-b8; Left: refused pay button answers nothing |
+| Q00783_VestigeOfTheMagicPower | 274 | 99+ | audited | `quests/q00783_vestige_of_the_magic_power.rs` | round6-quests-a* |
+| Q00787_TheRoleOfAWatcher | 257 | 81-84 | audited | `quests/q00787_the_role_of_a_watcher.rs` | round5-quests-a |
+| Q00789_WaitingForPaagrio | 303 | 97-99 | audited | `quests/q00789_waiting_for_paagrio.rs` | round22-quests-b10 |
+| Q00790_ObtainingFerinsTrust | 370 | 102+ | audited | `quests/q00790_obtaining_ferins_trust.rs` | round6-quests-c* |
+| Q00792_TheSuperionGiants | 367 | 102+ | audited | `quests/q00792_the_superion_giants.rs` | round6-quests-c* |
+| Q00816_PlansToRepairTheStronghold | 427 | 101+ | audited | `quests/q00816_plans_to_repair_the_stronghold.rs` | round6-quests-c* |
+| Q00817_BlackAteliaResearch | 141 | 101+ | audited | `quests/q00817_black_atelia_research.rs` | round6-quests-c* |
+| Q00823_DisappearedRaceNewFairy | 363 | 102+ | audited | `quests/q00823_disappeared_race_new_fairy.rs` | round6-quests-c* |
+| Q00824_AttackTheCommandPost | 170 | 100+ | audited | `quests/q00824_attack_the_command_post.rs` | round6-quests-c* |
+| Q00826_InSearchOfTheSecretWeapon | 180 | 100+ | audited | `quests/q00826_in_search_of_the_secret_weapon.rs` | round6-quests-c* |
+| Q00827_EinhasadsOrder | 205 | 100+ | audited | `quests/q00827_einhasads_order.rs` | round6-quests-c* |
+| Q00828_EvasBlessing | 233 | 100+ | audited | `quests/q00828_evas_blessing.rs` | round6-quests-c* |
+| Q00829_MaphrsSalvation | 187 | 100+ | audited | `quests/q00829_maphrs_salvation.rs` | round6-quests-c* |
+| Q00830_TheWayOfTheGiantsPawn | 217 | 100+ | audited | `quests/q00830_the_way_of_the_giants_pawn.rs` | round6-quests-c* |
+| Q00831_SayhasScheme | 171 | 100+ | audited | `quests/q00831_sayhas_scheme.rs` | round6-quests-c* |
+| Q00833_DevilsTreasureTauti | 234 | none (prev. quest) | audited | `quests/q00833_devils_treasure_tauti.rs` | round22-quests-b10 |
+| Q00835_PitiableMelisa | 161 | none (prev. quest) | audited | `quests/q00835_pitiable_melisa.rs` | round22-quests-b10 |
 | Q00836_RequestFromTheBlackbirdClan | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00837_RequestFromTheGiantTrackers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00838_RequestFromTheMotherTreeGuardians | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00839_RequestFromTheUnworldlyVisitors | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00840_RequestFromTheKingdomsRoyalGuard | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00841_ContaminationContainment | 597 | 102+ | audited | `q00841_contamination_containment.rs` | round6-quests-c* |
-| Q00842_CaptiveDemons | 313 | 100+ | audited | `q00842_captive_demons.rs` | round6-quests-a*; round6-quests-c* |
-| Q00843_GiantEvolutionControl | 462 | 100+ | audited | `q00843_giant_evolution_control.rs` | round6-quests-a*; round6-quests-c* |
-| Q00844_GiantsTreasure | 296 | 100+ | audited | `q00844_giants_treasure.rs` | round6-quests-a*; round6-quests-c* |
-| Q00845_SabotageTheEmbryoSupplies | 370 | 101+ | audited | `q00845_sabotage_the_embryo_supplies.rs` | round6-quests-c* |
-| Q00846_BuildingUpStrength | 719 | 101+ | audited | `q00846_building_up_strength.rs` | round6-quests-c* |
-| Q00901_HowLavasaurusesAreMade | 226 | 76+* | audited | `q00901_how_lavasauruses_are_made.rs` | round 7b |
-| Q00902_ReclaimOurEra | 244 | 80+ | audited | `q00902_reclaim_our_era.rs` | round22-quests-b10 |
-| Q00903_TheCallOfAntharas | 197 | 85+* | audited | `q00903_the_call_of_antharas.rs` | round6-quests-a* |
-| Q00905_RefinedDragonBlood | 217 | 85+* | audited | `q00905_refined_dragon_blood.rs` | round22-quests-b10 |
-| Q00906_TheCallOfValakas | 178 | 85+* | audited | `q00906_the_call_of_valakas.rs` | round6-quests-a* |
-| Q00923_ShinedustExtraction | 366 | 100+ | audited | `q00923_shinedust_extraction.rs` | round6-quests-c* |
-| Q00924_GiantOfTheRestorationRoom | 380 | 100+ | audited | `q00924_giant_of_the_restoration_room.rs` | round6-quests-c* |
-| Q00926_30DaySearchOperation | 171 | 95-102 | audited | `q00926_30_day_search_operation.rs` | round6-quests-a* |
-| Q00928_100DaySubjugationOperation | 215 | 100+ | audited | `q00928_100_day_subjugation_operation.rs` | round6-quests-c* |
+| Q00841_ContaminationContainment | 597 | 102+ | audited | `quests/q00841_contamination_containment.rs` | round6-quests-c* |
+| Q00842_CaptiveDemons | 313 | 100+ | audited | `quests/q00842_captive_demons.rs` | round6-quests-a*; round6-quests-c* |
+| Q00843_GiantEvolutionControl | 462 | 100+ | audited | `quests/q00843_giant_evolution_control.rs` | round6-quests-a*; round6-quests-c* |
+| Q00844_GiantsTreasure | 296 | 100+ | audited | `quests/q00844_giants_treasure.rs` | round6-quests-a*; round6-quests-c* |
+| Q00845_SabotageTheEmbryoSupplies | 370 | 101+ | audited | `quests/q00845_sabotage_the_embryo_supplies.rs` | round6-quests-c* |
+| Q00846_BuildingUpStrength | 719 | 101+ | audited | `quests/q00846_building_up_strength.rs` | round6-quests-c* |
+| Q00901_HowLavasaurusesAreMade | 226 | 76+* | audited | `quests/q00901_how_lavasauruses_are_made.rs` | round 7b |
+| Q00902_ReclaimOurEra | 244 | 80+ | audited | `quests/q00902_reclaim_our_era.rs` | round22-quests-b10 |
+| Q00903_TheCallOfAntharas | 197 | 85+* | audited | `quests/q00903_the_call_of_antharas.rs` | round6-quests-a* |
+| Q00905_RefinedDragonBlood | 217 | 85+* | audited | `quests/q00905_refined_dragon_blood.rs` | round22-quests-b10 |
+| Q00906_TheCallOfValakas | 178 | 85+* | audited | `quests/q00906_the_call_of_valakas.rs` | round6-quests-a* |
+| Q00923_ShinedustExtraction | 366 | 100+ | audited | `quests/q00923_shinedust_extraction.rs` | round6-quests-c* |
+| Q00924_GiantOfTheRestorationRoom | 380 | 100+ | audited | `quests/q00924_giant_of_the_restoration_room.rs` | round6-quests-c* |
+| Q00926_30DaySearchOperation | 171 | 95-102 | audited | `quests/q00926_30_day_search_operation.rs` | round6-quests-a* |
+| Q00928_100DaySubjugationOperation | 215 | 100+ | audited | `quests/q00928_100_day_subjugation_operation.rs` | round6-quests-c* |
 | Q00929_SeekerRescue | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00930_DisparagingThePhantoms | 373 | 99+ | audited | `q00930_disparaging_the_phantoms.rs` | round6-quests-a* |
-| Q00931_MemoriesOfTheWind | 350 | 102+ | audited | `q00931_memories_of_the_wind.rs` | round6-quests-c* |
-| Q00932_SayhasEnergy | 314 | 102+ | audited | `q00932_sayhas_energy.rs` | round6-quests-c* |
-| Q00937_ToReviveTheFishingGuild | 212 | 85+ | audited | `q00937_to_revive_the_fishing_guild.rs` | round6-quests-a* |
-| Q00938_TheFishermansOtherHobby | 177 | 85+ | audited | `q00938_the_fishermans_other_hobby.rs` | round6-quests-a* |
+| Q00930_DisparagingThePhantoms | 373 | 99+ | audited | `quests/q00930_disparaging_the_phantoms.rs` | round6-quests-a* |
+| Q00931_MemoriesOfTheWind | 350 | 102+ | audited | `quests/q00931_memories_of_the_wind.rs` | round6-quests-c* |
+| Q00932_SayhasEnergy | 314 | 102+ | audited | `quests/q00932_sayhas_energy.rs` | round6-quests-c* |
+| Q00937_ToReviveTheFishingGuild | 212 | 85+ | audited | `quests/q00937_to_revive_the_fishing_guild.rs` | round6-quests-a* |
+| Q00938_TheFishermansOtherHobby | 177 | 85+ | audited | `quests/q00938_the_fishermans_other_hobby.rs` | round6-quests-a* |
 | Q00985_AdventureGuildsSpecialRequestLv1 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00986_AdventureGuildsSpecialRequestLv2 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00987_AdventureGuildsSpecialRequestLv3 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00988_AdventureGuildsSpecialRequestLv4 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00989_AdventureGuildsSpecialRequestLv5 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10273_GoodDayToFly | 187 | 75+* | audited | `q10273_good_day_to_fly.rs` | round 7b |
-| Q10274_CollectingInTheAir | 178 | 75+* | audited | `q10274_collecting_in_the_air.rs` | round 7b |
-| Q10282_ToTheSeedOfAnnihilation | 134 | 85+ | audited | `q10282_to_the_seed_of_annihilation.rs` | round22-quests-b11 |
-| Q10283_RequestOfIceMerchant | 183 | 82+* | audited | `q10283_request_of_ice_merchant.rs` | round 9; also F207 |
-| Q10284_AcquisitionOfDivineSword | 336 | 82+* | audited | `q10284_acquisition_of_divine_sword.rs` | round 9; also F207 |
-| Q10285_MeetingSirra | 379 | 82+* | audited | `q10285_meeting_sirra.rs` | round 9; also F207, F208 |
-| Q10286_ReunionWithSirra | 266 | 82+* | audited | `q10286_reunion_with_sirra.rs` | round 9; also F208 |
-| Q10287_StoryOfThoseLeft | 247 | 82+* | audited | `q10287_story_of_those_left.rs` | round 9; also F208 |
-| Q10288_SecretMission | 185 | 82+* | audited | `q10288_secret_mission.rs` | round 9 |
-| Q10289_FadeToBlack | 337 | 82+* | audited | `q10289_fade_to_black.rs` | round 9; also F207 |
-| Q10290_LandDragonConqueror | 165 | 85+* | audited | `q10290_land_dragon_conqueror.rs` | round22-quests-b10 |
-| Q10291_FireDragonDestroyer | 162 | 85+* | audited | `q10291_fire_dragon_destroyer.rs` | round22-quests-b10 |
-| Q10292_SevenSignsGirlOfDoubt | 340 | 81+ | audited | `q10292_seven_signs_girl_of_doubt.rs` | round 9; also F209 |
-| Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom | 405 | 81+ | audited | `q10293_seven_signs_forbidden_book.rs` | round 9; also F210 |
-| Q10294_SevenSignsToTheMonasteryOfSilence | 453 | 81+ | audited | `q10294_seven_signs_to_the_monastery.rs` | round 9; also F210 |
-| Q10295_SevenSignsSolinasTomb | 598 | 81+ | audited | `q10295_seven_signs_solinas_tomb.rs` | round 9; also F210 |
-| Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal | 277 | 81+ | audited | `q10296_seven_signs_power_of_the_seal.rs` | round 9; also F210 |
-| Q10297_GrandOpeningComeToOurPub | 257 | 99+ | audited | `q10297_grand_opening_come_to_our_pub.rs` | round22-quests-b12 |
+| Q10273_GoodDayToFly | 187 | 75+* | audited | `quests/q10273_good_day_to_fly.rs` | round 7b |
+| Q10274_CollectingInTheAir | 178 | 75+* | audited | `quests/q10274_collecting_in_the_air.rs` | round 7b |
+| Q10282_ToTheSeedOfAnnihilation | 134 | 85+ | audited | `quests/q10282_to_the_seed_of_annihilation.rs` | round22-quests-b11 |
+| Q10283_RequestOfIceMerchant | 183 | 82+* | audited | `quests/q10283_request_of_ice_merchant.rs` | round 9; also F207 |
+| Q10284_AcquisitionOfDivineSword | 336 | 82+* | audited | `quests/q10284_acquisition_of_divine_sword.rs` | round 9; also F207 |
+| Q10285_MeetingSirra | 379 | 82+* | audited | `quests/q10285_meeting_sirra.rs` | round 9; also F207, F208 |
+| Q10286_ReunionWithSirra | 266 | 82+* | audited | `quests/q10286_reunion_with_sirra.rs` | round 9; also F208 |
+| Q10287_StoryOfThoseLeft | 247 | 82+* | audited | `quests/q10287_story_of_those_left.rs` | round 9; also F208 |
+| Q10288_SecretMission | 185 | 82+* | audited | `quests/q10288_secret_mission.rs` | round 9 |
+| Q10289_FadeToBlack | 337 | 82+* | audited | `quests/q10289_fade_to_black.rs` | round 9; also F207 |
+| Q10290_LandDragonConqueror | 165 | 85+* | audited | `quests/q10290_land_dragon_conqueror.rs` | round22-quests-b10 |
+| Q10291_FireDragonDestroyer | 162 | 85+* | audited | `quests/q10291_fire_dragon_destroyer.rs` | round22-quests-b10 |
+| Q10292_SevenSignsGirlOfDoubt | 340 | 81+ | audited | `quests/q10292_seven_signs_girl_of_doubt.rs` | round 9; also F209 |
+| Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom | 405 | 81+ | audited | `quests/q10293_seven_signs_forbidden_book.rs` | round 9; also F210 |
+| Q10294_SevenSignsToTheMonasteryOfSilence | 453 | 81+ | audited | `quests/q10294_seven_signs_to_the_monastery.rs` | round 9; also F210 |
+| Q10295_SevenSignsSolinasTomb | 598 | 81+ | audited | `quests/q10295_seven_signs_solinas_tomb.rs` | round 9; also F210 |
+| Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal | 277 | 81+ | audited | `quests/q10296_seven_signs_power_of_the_seal.rs` | round 9; also F210 |
+| Q10297_GrandOpeningComeToOurPub | 257 | 99+ | audited | `quests/q10297_grand_opening_come_to_our_pub.rs` | round22-quests-b12 |
 | Q10298_WastelandQueen | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10301_ShadowOfTerrorBlackishRedFog | 295 | 88+ | audited | `q10301_shadow_of_terror_blackish_red_fog.rs` | round22-quests-b7 |
-| Q10302_UnsettlingShadowAndRumors | 257 | 88+ | audited | `q10302_unsettling_shadow_and_rumors.rs` | round22-quests-b7 |
-| Q10303_CrossroadsBetweenLightAndDarkness | 275 | 90+* | audited | `q10303_crossroads_between_light_and_darkness.rs` | round22-quests-b7 |
-| Q10304_ForForgottenHeroes | 329 | 90+* | audited | `q10304_for_forgotten_heroes.rs` | round22-quests-b7 |
-| Q10305_UnstoppableFutileEfforts | 164 | 88+ | audited | `q10305_unstoppable_futile_efforts.rs` | round22-quests-b7 |
-| Q10306_TheCorruptedLeader | 149 | 90+ | audited | `q10306_the_corrupted_leader.rs` | round22-quests-b7 |
-| Q10307_TheCorruptedLeaderHisTruth | 166 | 90+ | audited | `q10307_the_corrupted_leader_his_truth.rs` | round22-quests-b7 |
-| Q10310_TwistedCreationTree | 259 | 90+ | audited | `q10310_twisted_creation_tree.rs` | round22-quests-b7 |
-| Q10311_PeacefulDaysAreOver | 132 | 90+ | audited | `q10311_peaceful_days_are_over.rs` | round22-quests-b7 |
-| Q10312_AbandonedGodsCreature | 161 | 90+ | audited | `q10312_abandoned_gods_creature.rs` | round22-quests-b7 |
-| Q10315_ToThePrisonOfDarkness | 163 | 90+ | audited | `q10315_to_the_prison_of_darkness.rs` | round22-quests-b7 |
-| Q10316_UndecayingMemoryOfThePast | 171 | 90+ | audited | `q10316_undecaying_memory_of_the_past.rs` | round22-quests-b7 |
-| Q10317_OrbisWitch | 127 | 95+ | audited | `q10317_orbis_witch.rs` | round22-quests-b7 |
-| Q10318_DecayingDarkness | 221 | 95+ | audited | `q10318_decaying_darkness.rs` | round22-quests-b7 |
-| Q10320_LetsGoToTheCentralSquare | 159 | <=20 | audited | `q10320_lets_go_to_the_central_square.rs` | round5-quests-b |
-| Q10321_QualificationsOfTheSeeker | 117 | <=20 | audited | `q10321_qualifications_of_the_seeker.rs` | round5-quests-b |
-| Q10330_ToTheRuinsOfYeSagira | 254 | 7-20 | audited | `q10330_to_the_ruins_of_ye_sagira.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b*; also F80 |
-| Q10331_StartOfFate | 572 | 18+* | audited | `q10331_start_of_fate.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10332_ToughRoad | 165 | 20-40 | audited | `q10332_tough_road.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10333_DisappearedSakum | 264 | 18-40 | audited | `q10333_disappeared_sakum.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10334_ReportingTheStatusOfTheWindmillHill | 123 | 22-40 | audited | `q10334_reporting_the_status_of_the_windmill_hill.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10335_RequestToFindSakum | 283 | 23-40 | audited | `q10335_request_to_find_sakum.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10336_DividedSakumKanilov | 177 | 27-40 | audited | `q10336_divided_sakum_kanilov.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10337_SakumsImpact | 295 | 28-40 | audited | `q10337_sakums_impact.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10338_SeizeYourDestiny | 246 | 85+ | audited | `q10338_seize_your_destiny.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F176 |
-| Q10341_DayOfDestinyHumansFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10342_DayOfDestinyElvenFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10343_DayOfDestinyDarkElfsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10344_DayOfDestinyOrcsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10345_DayOfDestinyDwarfsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10346_DayOfDestinyKamaelsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10351_OwnerOfHall | 150 | 95+ | audited | `q10351_owner_of_hall.rs` | round22-quests-b8 |
-| Q10353_CertificationOfValue | 254 | 48+ | audited | `q10353_certification_of_value.rs` | round22-quests-b5 (Left: NPCs unspawned, Rieye script missing (as Java)) |
-| Q10354_ResurrectedOwnerOfHall | 149 | 95+ | audited | `q10354_resurrected_owner_of_hall.rs` | round22-quests-b8 |
-| Q10355_BlacksmithsSoul1 | 329 | 99+ | audited | `q10355_blacksmiths_soul_1.rs` | round22-quests-b11 |
-| Q10356_BlacksmithsSoul2 | 380 | 99+ | audited | `q10356_blacksmiths_soul_2.rs` | round22-quests-b11 |
-| Q10358_DividedSakumPoslof | 223 | 33-40 | audited | `q10358_divided_sakum_poslof.rs` | round6-quests-b*; also F168 |
-| Q10359_TracesOfEvil | 602 | 34-40 | audited | `q10359_traces_of_evil.rs` | round5-quests-b |
-| Q10360_CertificationOfFate | 557 | 38+ | audited | `q10360_certification_of_fate.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10362_CertificationOfTheSeeker | 221 | 9-20 | audited | `q10362_certification_of_the_seeker.rs` | round6-quests-b*; also F81 |
-| Q10363_RequestOfTheSeeker | 152 | 11-20 | audited | `q10363_request_of_the_seeker.rs` | round5-quests-b |
-| Q10364_ObligationsOfTheSeeker | 203 | 13-25 | audited | `q10364_obligations_of_the_seeker.rs` | round5-quests-b |
-| Q10365_ForTheSearchdogKing | 165 | 15-25 | audited | `q10365_for_the_searchdog_king.rs` | round5-quests-b |
-| Q10366_ReportOnTheSituationAtTheRuins | 179 | 17-25 | audited | `q10366_report_on_the_situation_at_the_ruins.rs` | round5-quests-b |
-| Q10369_NoblesseSoulTesting | 670 | 75+ | audited | `q10369_noblesse_soul_testing.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10370_MenacingTimes | 313 | 76-81 | audited | `q10370_menacing_times.rs` | round 7b |
-| Q10371_GraspThyPower | 214 | 76-81 | audited | `q10371_grasp_thy_power.rs` | round 7b |
-| Q10372_PurgatoryVolvere | 195 | 76-81 | audited | `q10372_purgatory_volvere.rs` | round 7b |
-| Q10373_ExploringTheDimensionSealingTheDimension | 114 | 95+ | audited | `q10373_exploring_the_dimension_sealing_the_dimension.rs` | round22-quests-b8 |
-| Q10374_ThatPlaceSuccubus | 281 | 80+ | audited | `q10374_that_place_succubus.rs` | round22-quests-b8 |
-| Q10375_SuccubusDisciples | 251 | 80+ | audited | `q10375_succubus_disciples.rs` | round22-quests-b8 |
-| Q10376_BloodyGoodTime | 254 | 80+ | audited | `q10376_bloody_good_time.rs` | round22-quests-b8 |
-| Q10377_TheInvadedExecutionGrounds | 241 | 95+ | audited | `q10377_the_invaded_execution_grounds.rs` | round22-quests-b8 |
-| Q10378_WeedingWork | 174 | 95+ | audited | `q10378_weeding_work.rs` | round22-quests-b8 |
-| Q10379_AnUninvitedGuest | 209 | 95+ | audited | `endrigos_hunts.rs` | round22-quests-b8 |
-| Q10380_TheExecutionersExecution | 198 | 95+ | audited | `endrigos_hunts.rs` | round22-quests-b8 |
-| Q10381_ToTheSeedOfHellfire | 165 | 97+ | audited | `q10381_to_the_seed_of_hellfire.rs` | round22-quests-b8 |
-| Q10382_DayOfLiberation | 132 | 97+ | audited | `q10382_day_of_liberation.rs` | round22-quests-b8 |
-| Q10383_FergasonsOffer | 177 | 97+ | audited | `q10383_fergasons_offer.rs` | round22-quests-b8 |
-| Q10384_AnAudienceWithTauti | 164 | 97+ | audited | `q10384_an_audience_with_tauti.rs` | round22-quests-b8 |
-| Q10385_RedThreadOfFate | 842 | 85+ | audited | `q10385_red_thread_of_fate.rs` | round22-quests-b11 |
-| Q10386_MysteriousJourney | 218 | 93+ | audited | `q10386_mysterious_journey.rs` | round22-quests-b8 |
-| Q10387_SoullessOne | 222 | 93+ | audited | `q10387_soulless_one.rs` | round22-quests-b8; Left: party range on Spicula's credit is the port's |
-| Q10388_ConspiracyBehindDoor | 151 | 97+ | audited | `q10388_conspiracy_behind_door.rs` | round22-quests-b8; Left: explicit low-level page |
-| Q10389_TheVoiceOfAuthority | 175 | 97+ | audited | `q10389_the_voice_of_authority.rs` | round22-quests-b8; Left: explicit low-level page |
-| Q10390_KekropusLetter | 352 | 40+* | audited | `q10390_kekropus_letter.rs` | audited, round 7a |
-| Q10391_ASuspiciousHelper | 177 | 40-46 | audited | `q10391_a_suspicious_helper.rs` | round5-quests-b; also F176 |
-| Q10392_FailureAndItsConsequences | 184 | 40-46 | audited | `q10392_failure_and_its_consequences.rs` | round5-quests-b |
-| Q10393_KekropusLetterAClueCompleted | 149 | 46+* | audited | `q10393_kekropus_letter_a_clue_completed.rs` | round5-quests-b |
-| Q10394_MutualBenefit | 202 | 46-52 | audited | `q10394_mutual_benefit.rs` | round5-quests-b |
-| Q10395_NotATraitor | 180 | 46-52 | audited | `q10395_not_a_traitor.rs` | round5-quests-b |
+| Q10301_ShadowOfTerrorBlackishRedFog | 295 | 88+ | audited | `quests/q10301_shadow_of_terror_blackish_red_fog.rs` | round22-quests-b7 |
+| Q10302_UnsettlingShadowAndRumors | 257 | 88+ | audited | `quests/q10302_unsettling_shadow_and_rumors.rs` | round22-quests-b7 |
+| Q10303_CrossroadsBetweenLightAndDarkness | 275 | 90+* | audited | `quests/q10303_crossroads_between_light_and_darkness.rs` | round22-quests-b7 |
+| Q10304_ForForgottenHeroes | 329 | 90+* | audited | `quests/q10304_for_forgotten_heroes.rs` | round22-quests-b7 |
+| Q10305_UnstoppableFutileEfforts | 164 | 88+ | audited | `quests/q10305_unstoppable_futile_efforts.rs` | round22-quests-b7 |
+| Q10306_TheCorruptedLeader | 149 | 90+ | audited | `quests/q10306_the_corrupted_leader.rs` | round22-quests-b7 |
+| Q10307_TheCorruptedLeaderHisTruth | 166 | 90+ | audited | `quests/q10307_the_corrupted_leader_his_truth.rs` | round22-quests-b7 |
+| Q10310_TwistedCreationTree | 259 | 90+ | audited | `quests/q10310_twisted_creation_tree.rs` | round22-quests-b7 |
+| Q10311_PeacefulDaysAreOver | 132 | 90+ | audited | `quests/q10311_peaceful_days_are_over.rs` | round22-quests-b7 |
+| Q10312_AbandonedGodsCreature | 161 | 90+ | audited | `quests/q10312_abandoned_gods_creature.rs` | round22-quests-b7 |
+| Q10315_ToThePrisonOfDarkness | 163 | 90+ | audited | `quests/q10315_to_the_prison_of_darkness.rs` | round22-quests-b7 |
+| Q10316_UndecayingMemoryOfThePast | 171 | 90+ | audited | `quests/q10316_undecaying_memory_of_the_past.rs` | round22-quests-b7 |
+| Q10317_OrbisWitch | 127 | 95+ | audited | `quests/q10317_orbis_witch.rs` | round22-quests-b7 |
+| Q10318_DecayingDarkness | 221 | 95+ | audited | `quests/q10318_decaying_darkness.rs` | round22-quests-b7 |
+| Q10320_LetsGoToTheCentralSquare | 159 | <=20 | audited | `quests/q10320_lets_go_to_the_central_square.rs` | round5-quests-b |
+| Q10321_QualificationsOfTheSeeker | 117 | <=20 | audited | `quests/q10321_qualifications_of_the_seeker.rs` | round5-quests-b |
+| Q10330_ToTheRuinsOfYeSagira | 254 | 7-20 | audited | `quests/q10330_to_the_ruins_of_ye_sagira.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b*; also F80 |
+| Q10331_StartOfFate | 572 | 18+* | audited | `quests/q10331_start_of_fate.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10332_ToughRoad | 165 | 20-40 | audited | `quests/q10332_tough_road.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10333_DisappearedSakum | 264 | 18-40 | audited | `quests/q10333_disappeared_sakum.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10334_ReportingTheStatusOfTheWindmillHill | 123 | 22-40 | audited | `quests/q10334_reporting_the_status_of_the_windmill_hill.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10335_RequestToFindSakum | 283 | 23-40 | audited | `quests/q10335_request_to_find_sakum.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10336_DividedSakumKanilov | 177 | 27-40 | audited | `quests/q10336_divided_sakum_kanilov.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10337_SakumsImpact | 295 | 28-40 | audited | `quests/q10337_sakums_impact.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10338_SeizeYourDestiny | 246 | 85+ | audited | `quests/q10338_seize_your_destiny.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F176 |
+| Q10341_DayOfDestinyHumansFate | 138 | 76+ | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10342_DayOfDestinyElvenFate | 138 | 76+ | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10343_DayOfDestinyDarkElfsFate | 138 | 76+ | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10344_DayOfDestinyOrcsFate | 138 | 76+ | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10345_DayOfDestinyDwarfsFate | 138 | 76+ | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10346_DayOfDestinyKamaelsFate | 138 | 76+ | audited | `quests/third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10351_OwnerOfHall | 150 | 95+ | audited | `quests/q10351_owner_of_hall.rs` | round22-quests-b8 |
+| Q10353_CertificationOfValue | 254 | 48+ | audited | `quests/q10353_certification_of_value.rs` | round22-quests-b5 (Left: NPCs unspawned, Rieye script missing (as Java)) |
+| Q10354_ResurrectedOwnerOfHall | 149 | 95+ | audited | `quests/q10354_resurrected_owner_of_hall.rs` | round22-quests-b8 |
+| Q10355_BlacksmithsSoul1 | 329 | 99+ | audited | `quests/q10355_blacksmiths_soul_1.rs` | round22-quests-b11 |
+| Q10356_BlacksmithsSoul2 | 380 | 99+ | audited | `quests/q10356_blacksmiths_soul_2.rs` | round22-quests-b11 |
+| Q10358_DividedSakumPoslof | 223 | 33-40 | audited | `quests/q10358_divided_sakum_poslof.rs` | round6-quests-b*; also F168 |
+| Q10359_TracesOfEvil | 602 | 34-40 | audited | `quests/q10359_traces_of_evil.rs` | round5-quests-b |
+| Q10360_CertificationOfFate | 557 | 38+ | audited | `quests/q10360_certification_of_fate.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10362_CertificationOfTheSeeker | 221 | 9-20 | audited | `quests/q10362_certification_of_the_seeker.rs` | round6-quests-b*; also F81 |
+| Q10363_RequestOfTheSeeker | 152 | 11-20 | audited | `quests/q10363_request_of_the_seeker.rs` | round5-quests-b |
+| Q10364_ObligationsOfTheSeeker | 203 | 13-25 | audited | `quests/q10364_obligations_of_the_seeker.rs` | round5-quests-b |
+| Q10365_ForTheSearchdogKing | 165 | 15-25 | audited | `quests/q10365_for_the_searchdog_king.rs` | round5-quests-b |
+| Q10366_ReportOnTheSituationAtTheRuins | 179 | 17-25 | audited | `quests/q10366_report_on_the_situation_at_the_ruins.rs` | round5-quests-b |
+| Q10369_NoblesseSoulTesting | 670 | 75+ | audited | `quests/q10369_noblesse_soul_testing.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10370_MenacingTimes | 313 | 76-81 | audited | `quests/q10370_menacing_times.rs` | round 7b |
+| Q10371_GraspThyPower | 214 | 76-81 | audited | `quests/q10371_grasp_thy_power.rs` | round 7b |
+| Q10372_PurgatoryVolvere | 195 | 76-81 | audited | `quests/q10372_purgatory_volvere.rs` | round 7b |
+| Q10373_ExploringTheDimensionSealingTheDimension | 114 | 95+ | audited | `quests/q10373_exploring_the_dimension_sealing_the_dimension.rs` | round22-quests-b8 |
+| Q10374_ThatPlaceSuccubus | 281 | 80+ | audited | `quests/q10374_that_place_succubus.rs` | round22-quests-b8 |
+| Q10375_SuccubusDisciples | 251 | 80+ | audited | `quests/q10375_succubus_disciples.rs` | round22-quests-b8 |
+| Q10376_BloodyGoodTime | 254 | 80+ | audited | `quests/q10376_bloody_good_time.rs` | round22-quests-b8 |
+| Q10377_TheInvadedExecutionGrounds | 241 | 95+ | audited | `quests/q10377_the_invaded_execution_grounds.rs` | round22-quests-b8 |
+| Q10378_WeedingWork | 174 | 95+ | audited | `quests/q10378_weeding_work.rs` | round22-quests-b8 |
+| Q10379_AnUninvitedGuest | 209 | 95+ | audited | `quests/endrigos_hunts.rs` | round22-quests-b8 |
+| Q10380_TheExecutionersExecution | 198 | 95+ | audited | `quests/endrigos_hunts.rs` | round22-quests-b8 |
+| Q10381_ToTheSeedOfHellfire | 165 | 97+ | audited | `quests/q10381_to_the_seed_of_hellfire.rs` | round22-quests-b8 |
+| Q10382_DayOfLiberation | 132 | 97+ | audited | `quests/q10382_day_of_liberation.rs` | round22-quests-b8 |
+| Q10383_FergasonsOffer | 177 | 97+ | audited | `quests/q10383_fergasons_offer.rs` | round22-quests-b8 |
+| Q10384_AnAudienceWithTauti | 164 | 97+ | audited | `quests/q10384_an_audience_with_tauti.rs` | round22-quests-b8 |
+| Q10385_RedThreadOfFate | 842 | 85+ | audited | `quests/q10385_red_thread_of_fate.rs` | round22-quests-b11 |
+| Q10386_MysteriousJourney | 218 | 93+ | audited | `quests/q10386_mysterious_journey.rs` | round22-quests-b8 |
+| Q10387_SoullessOne | 222 | 93+ | audited | `quests/q10387_soulless_one.rs` | round22-quests-b8; Left: party range on Spicula's credit is the port's |
+| Q10388_ConspiracyBehindDoor | 151 | 97+ | audited | `quests/q10388_conspiracy_behind_door.rs` | round22-quests-b8; Left: explicit low-level page |
+| Q10389_TheVoiceOfAuthority | 175 | 97+ | audited | `quests/q10389_the_voice_of_authority.rs` | round22-quests-b8; Left: explicit low-level page |
+| Q10390_KekropusLetter | 352 | 40+* | audited | `quests/q10390_kekropus_letter.rs` | audited, round 7a |
+| Q10391_ASuspiciousHelper | 177 | 40-46 | audited | `quests/q10391_a_suspicious_helper.rs` | round5-quests-b; also F176 |
+| Q10392_FailureAndItsConsequences | 184 | 40-46 | audited | `quests/q10392_failure_and_its_consequences.rs` | round5-quests-b |
+| Q10393_KekropusLetterAClueCompleted | 149 | 46+* | audited | `quests/q10393_kekropus_letter_a_clue_completed.rs` | round5-quests-b |
+| Q10394_MutualBenefit | 202 | 46-52 | audited | `quests/q10394_mutual_benefit.rs` | round5-quests-b |
+| Q10395_NotATraitor | 180 | 46-52 | audited | `quests/q10395_not_a_traitor.rs` | round5-quests-b |
 | Q10396_WitchOfSpores | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10397_KekropusLetterASuspiciousBadge | 153 | 52+* | audited | `q10397_kekropus_letter_a_suspicious_badge.rs` | audited, round 7a |
-| Q10398_ASuspiciousBadge | 162 | 52-58 | audited | `q10398_a_suspicious_badge.rs` | audited, round 7a |
-| Q10399_TheAlphabetOfTheGiants | 151 | 52-58 | audited | `q10399_the_alphabet_of_the_giants.rs` | audited, round 7a |
-| Q10401_KekropusLetterDecodingTheBadge | 153 | 56+* | audited | `q10401_kekropus_letter_decoding_the_badge.rs` | audited, round 7a |
-| Q10402_NowhereToTurn | 172 | 56-61 | audited | `q10402_nowhere_to_turn.rs` | audited, round 7a |
-| Q10403_TheGuardianGiant | 176 | 58-61 | audited | `q10403_the_guardian_giant.rs` | audited, round 7a |
-| Q10404_KekropusLetterAHiddenMeaning | 153 | 61+* | audited | `q10404_kekropus_letter_a_hidden_meaning.rs` | audited, round 7a |
-| Q10405_KartiasSeed | 151 | 61-65 | audited | `q10405_kartias_seed.rs` | audited, round 7a |
-| Q10406_BeforeDarknessBearsFruit | 164 | 61-65 | audited | `q10406_before_darkness_bears_fruit.rs` | audited, round 7a |
-| Q10408_KekropusLetterTheSwampOfScreams | 159 | 65+* | audited | `q10408_kekropus_letter_the_swamp_of_screams.rs` | audited, round 7a |
-| Q10409_ASuspiciousVagabondInTheSwamp | 135 | 65-70 | audited | `q10409_a_suspicious_vagabond_in_the_swamp.rs` | audited, round 7a |
-| Q10410_EmbryoInTheSwampOfScreams | 188 | 65-70 | audited | `q10410_embryo_in_the_swamp_of_screams.rs` | audited, round 7a |
-| Q10411_KekropusLetterTheForestOfTheDead | 159 | 65+* | audited | `q10411_kekropus_letter_the_forest_of_the_dead.rs` | audited, round 7a |
-| Q10412_ASuspiciousVagabondInTheForest | 135 | 65-70 | audited | `q10412_a_suspicious_vagabond_in_the_forest.rs` | audited, round 7a |
-| Q10413_EmbryoInTheForestOfTheDead | 217 | 65-70 | audited | `q10413_embryo_in_the_forest_of_the_dead.rs` | audited, round 7a |
-| Q10414_KekropusLetterWithCourage | 159 | 70+* | audited | `q10414_kekropus_letter_with_courage.rs` | audited, round 7a |
-| Q10415_KekropusLetterWithWisdom | 155 | 70+* | audited | `q10415_kekropus_letter_with_wisdom.rs` | audited, round 7a |
-| Q10416_InSearchOfTheEyeOfArgos | 195 | 70-75 | audited | `q10416_in_search_of_the_eye_of_argos.rs` | audited, round 7a |
-| Q10417_DaimonTheWhiteEyed | 153 | 70-75 | audited | `q10417_daimon_the_white_eyed.rs` | audited, round 7a |
-| Q10418_TheImmortalPirateKing | 136 | 83-90 | audited | `q10418_the_immortal_pirate_king.rs` | round 9; also F206 |
-| Q10419_KekropusLetterKampfsWhereabouts | 159 | 76+* | audited | `q10419_kekropus_letter_kampfs_whereabouts.rs` | audited, round 7a |
-| Q10420_TheVarkaSilenosSupporters | 210 | 76+ | audited | `q10420_the_varka_silenos_supporters.rs` | audited, round 7a |
-| Q10421_AssassinationOfTheVarkaSilenosCommander | 141 | 76+ | audited | `q10421_assassination_of_the_varka_silenos_commander.rs` | audited, round 7a |
-| Q10422_AssassinationOfTheVarkaSilenosChief | 154 | 76-80 | audited | `q10422_assassination_of_the_varka_silenos_chief.rs` | audited, round 7a |
-| Q10423_EmbryoStrongholdRaid | 209 | 100+ | audited | `q10423_embryo_stronghold_raid.rs` | round22-quests-b12 |
-| Q10424_KekropusLetterBelosWhereabouts | 159 | 76+* | audited | `q10424_kekropus_letter_belos_whereabouts.rs` | audited, round 7a |
-| Q10425_TheKetraOrcSupporters | 217 | 76-80 | audited | `q10425_the_ketra_orc_supporters.rs` | audited, round 7a |
-| Q10426_AssassinationOfTheKetraOrcCommander | 147 | 76-80 | audited | `q10426_assassination_of_the_ketra_orc_commander.rs` | audited, round 7a |
-| Q10427_AssassinationOfTheKetraOrcChief | 154 | 76-80 | audited | `q10427_assassination_of_the_ketra_orc_chief.rs` | audited, round 7a |
-| Q10442_TheAnnihilatedPlains1 | 125 | 99+ | audited | `q10442_the_annihilated_plains_1.rs` | round22-quests-b12 |
-| Q10443_TheAnnihilatedPlains2 | 166 | 99+ | audited | `q10443_the_annihilated_plains_2.rs` | round22-quests-b12 |
-| Q10444_TheOriginOfMonsters | 177 | 99+ | audited | `q10444_the_origin_of_monsters.rs` | round22-quests-b12 |
-| Q10445_AnImpendingThreat | 181 | 97+ | audited | `q10445_an_impending_threat.rs` | round22-quests-b12 |
-| Q10446_HitAndRun | 176 | 99+ | audited | `q10446_hit_and_run.rs` | round22-quests-b12 |
-| Q10447_TimingIsEverything | 174 | 99+ | audited | `q10447_timing_is_everything.rs` | round22-quests-b12 |
-| Q10450_ADarkAmbition | 135 | 99+ | audited | `q10450_a_dark_ambition.rs` | round22-quests-b12 |
-| Q10452_IsItEdible | 179 | 81+ | audited | `q10452_is_it_edible.rs` | round 7b |
-| Q10453_StoppingTheWindDragon | 121 | 95+ | audited | `q10453_stopping_the_wind_dragon.rs` | round22-quests-b12 |
-| Q10454_FinalEmbryoApostle | 149 | 102+ | audited | `q10454_final_embryo_apostle.rs` | round22-quests-b12 |
-| Q10455_ElikiasLetter | 151 | 99+ | audited | `q10455_elikias_letter.rs` | round22-quests-b12 |
-| Q10456_OperationRescue | 155 | 99+ | audited | `q10456_operation_rescue.rs` | round22-quests-b12; Left: reward button before cond 2 answers nothing (M) |
-| Q10457_KefensisIllusion | 248 | 99+ | audited | `q10457_kefensis_illusion.rs` | round22-quests-b12 |
-| Q10459_ASickAmbition | 163 | 99+ | audited | `q10459_a_sick_ambition.rs` | round22-quests-b12 |
-| Q10460_ReturnOfTheAlligatorHunter | 172 | 40-46 | audited | `q10460_return_of_the_alligator_hunter.rs` | round5-quests-b |
-| Q10472_WindsOfFateEncroachingShadows | 571 | 85+* | audited | `q10472_winds_of_fate_encroaching_shadows.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F246 |
-| Q10501_ZakenEmbroideredSoulCloak | 141 | 78+* | audited | `q10501_zaken_embroidered_soul_cloak.rs` | round 7b |
-| Q10502_FreyaEmbroideredSoulCloak | 151 | 82+* | audited | `q10502_freya_embroidered_soul_cloak.rs` | round 7b |
-| Q10503_FrintezzaEmbroideredSoulCloak | 142 | 80+* | audited | `q10503_frintezza_embroidered_soul_cloak.rs` | round 7b |
-| Q10504_JewelOfAntharas | 170 | 85+* | audited | `q10504_jewel_of_antharas.rs` | round22-quests-b10 |
-| Q10505_JewelOfValakas | 170 | 85+* | audited | `q10505_jewel_of_valakas.rs` | round22-quests-b10 |
+| Q10397_KekropusLetterASuspiciousBadge | 153 | 52+* | audited | `quests/q10397_kekropus_letter_a_suspicious_badge.rs` | audited, round 7a |
+| Q10398_ASuspiciousBadge | 162 | 52-58 | audited | `quests/q10398_a_suspicious_badge.rs` | audited, round 7a |
+| Q10399_TheAlphabetOfTheGiants | 151 | 52-58 | audited | `quests/q10399_the_alphabet_of_the_giants.rs` | audited, round 7a |
+| Q10401_KekropusLetterDecodingTheBadge | 153 | 56+* | audited | `quests/q10401_kekropus_letter_decoding_the_badge.rs` | audited, round 7a |
+| Q10402_NowhereToTurn | 172 | 56-61 | audited | `quests/q10402_nowhere_to_turn.rs` | audited, round 7a |
+| Q10403_TheGuardianGiant | 176 | 58-61 | audited | `quests/q10403_the_guardian_giant.rs` | audited, round 7a |
+| Q10404_KekropusLetterAHiddenMeaning | 153 | 61+* | audited | `quests/q10404_kekropus_letter_a_hidden_meaning.rs` | audited, round 7a |
+| Q10405_KartiasSeed | 151 | 61-65 | audited | `quests/q10405_kartias_seed.rs` | audited, round 7a |
+| Q10406_BeforeDarknessBearsFruit | 164 | 61-65 | audited | `quests/q10406_before_darkness_bears_fruit.rs` | audited, round 7a |
+| Q10408_KekropusLetterTheSwampOfScreams | 159 | 65+* | audited | `quests/q10408_kekropus_letter_the_swamp_of_screams.rs` | audited, round 7a |
+| Q10409_ASuspiciousVagabondInTheSwamp | 135 | 65-70 | audited | `quests/q10409_a_suspicious_vagabond_in_the_swamp.rs` | audited, round 7a |
+| Q10410_EmbryoInTheSwampOfScreams | 188 | 65-70 | audited | `quests/q10410_embryo_in_the_swamp_of_screams.rs` | audited, round 7a |
+| Q10411_KekropusLetterTheForestOfTheDead | 159 | 65+* | audited | `quests/q10411_kekropus_letter_the_forest_of_the_dead.rs` | audited, round 7a |
+| Q10412_ASuspiciousVagabondInTheForest | 135 | 65-70 | audited | `quests/q10412_a_suspicious_vagabond_in_the_forest.rs` | audited, round 7a |
+| Q10413_EmbryoInTheForestOfTheDead | 217 | 65-70 | audited | `quests/q10413_embryo_in_the_forest_of_the_dead.rs` | audited, round 7a |
+| Q10414_KekropusLetterWithCourage | 159 | 70+* | audited | `quests/q10414_kekropus_letter_with_courage.rs` | audited, round 7a |
+| Q10415_KekropusLetterWithWisdom | 155 | 70+* | audited | `quests/q10415_kekropus_letter_with_wisdom.rs` | audited, round 7a |
+| Q10416_InSearchOfTheEyeOfArgos | 195 | 70-75 | audited | `quests/q10416_in_search_of_the_eye_of_argos.rs` | audited, round 7a |
+| Q10417_DaimonTheWhiteEyed | 153 | 70-75 | audited | `quests/q10417_daimon_the_white_eyed.rs` | audited, round 7a |
+| Q10418_TheImmortalPirateKing | 136 | 83-90 | audited | `quests/q10418_the_immortal_pirate_king.rs` | round 9; also F206 |
+| Q10419_KekropusLetterKampfsWhereabouts | 159 | 76+* | audited | `quests/q10419_kekropus_letter_kampfs_whereabouts.rs` | audited, round 7a |
+| Q10420_TheVarkaSilenosSupporters | 210 | 76+ | audited | `quests/q10420_the_varka_silenos_supporters.rs` | audited, round 7a |
+| Q10421_AssassinationOfTheVarkaSilenosCommander | 141 | 76+ | audited | `quests/q10421_assassination_of_the_varka_silenos_commander.rs` | audited, round 7a |
+| Q10422_AssassinationOfTheVarkaSilenosChief | 154 | 76-80 | audited | `quests/q10422_assassination_of_the_varka_silenos_chief.rs` | audited, round 7a |
+| Q10423_EmbryoStrongholdRaid | 209 | 100+ | audited | `quests/q10423_embryo_stronghold_raid.rs` | round22-quests-b12 |
+| Q10424_KekropusLetterBelosWhereabouts | 159 | 76+* | audited | `quests/q10424_kekropus_letter_belos_whereabouts.rs` | audited, round 7a |
+| Q10425_TheKetraOrcSupporters | 217 | 76-80 | audited | `quests/q10425_the_ketra_orc_supporters.rs` | audited, round 7a |
+| Q10426_AssassinationOfTheKetraOrcCommander | 147 | 76-80 | audited | `quests/q10426_assassination_of_the_ketra_orc_commander.rs` | audited, round 7a |
+| Q10427_AssassinationOfTheKetraOrcChief | 154 | 76-80 | audited | `quests/q10427_assassination_of_the_ketra_orc_chief.rs` | audited, round 7a |
+| Q10442_TheAnnihilatedPlains1 | 125 | 99+ | audited | `quests/q10442_the_annihilated_plains_1.rs` | round22-quests-b12 |
+| Q10443_TheAnnihilatedPlains2 | 166 | 99+ | audited | `quests/q10443_the_annihilated_plains_2.rs` | round22-quests-b12 |
+| Q10444_TheOriginOfMonsters | 177 | 99+ | audited | `quests/q10444_the_origin_of_monsters.rs` | round22-quests-b12 |
+| Q10445_AnImpendingThreat | 181 | 97+ | audited | `quests/q10445_an_impending_threat.rs` | round22-quests-b12 |
+| Q10446_HitAndRun | 176 | 99+ | audited | `quests/q10446_hit_and_run.rs` | round22-quests-b12 |
+| Q10447_TimingIsEverything | 174 | 99+ | audited | `quests/q10447_timing_is_everything.rs` | round22-quests-b12 |
+| Q10450_ADarkAmbition | 135 | 99+ | audited | `quests/q10450_a_dark_ambition.rs` | round22-quests-b12 |
+| Q10452_IsItEdible | 179 | 81+ | audited | `quests/q10452_is_it_edible.rs` | round 7b |
+| Q10453_StoppingTheWindDragon | 121 | 95+ | audited | `quests/q10453_stopping_the_wind_dragon.rs` | round22-quests-b12 |
+| Q10454_FinalEmbryoApostle | 149 | 102+ | audited | `quests/q10454_final_embryo_apostle.rs` | round22-quests-b12 |
+| Q10455_ElikiasLetter | 151 | 99+ | audited | `quests/q10455_elikias_letter.rs` | round22-quests-b12 |
+| Q10456_OperationRescue | 155 | 99+ | audited | `quests/q10456_operation_rescue.rs` | round22-quests-b12; Left: reward button before cond 2 answers nothing (M) |
+| Q10457_KefensisIllusion | 248 | 99+ | audited | `quests/q10457_kefensis_illusion.rs` | round22-quests-b12 |
+| Q10459_ASickAmbition | 163 | 99+ | audited | `quests/q10459_a_sick_ambition.rs` | round22-quests-b12 |
+| Q10460_ReturnOfTheAlligatorHunter | 172 | 40-46 | audited | `quests/q10460_return_of_the_alligator_hunter.rs` | round5-quests-b |
+| Q10472_WindsOfFateEncroachingShadows | 571 | 85+* | audited | `quests/q10472_winds_of_fate_encroaching_shadows.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F246 |
+| Q10501_ZakenEmbroideredSoulCloak | 141 | 78+* | audited | `quests/q10501_zaken_embroidered_soul_cloak.rs` | round 7b |
+| Q10502_FreyaEmbroideredSoulCloak | 151 | 82+* | audited | `quests/q10502_freya_embroidered_soul_cloak.rs` | round 7b |
+| Q10503_FrintezzaEmbroideredSoulCloak | 142 | 80+* | audited | `quests/q10503_frintezza_embroidered_soul_cloak.rs` | round 7b |
+| Q10504_JewelOfAntharas | 170 | 85+* | audited | `quests/q10504_jewel_of_antharas.rs` | round22-quests-b10 |
+| Q10505_JewelOfValakas | 170 | 85+* | audited | `quests/q10505_jewel_of_valakas.rs` | round22-quests-b10 |
 | Q10506_DianasRequest | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10521_QueenNavarisLetterVarkaSilenosBarracks | 144 | 76+* | audited | `q10521_queen_navaris_letter_varka_silenos_barracks.rs` | round 7b |
-| Q10522_TheDarkSecretOfVarkaSilenos | 235 | 76-80 | audited | `q10522_the_dark_secret_of_varka_silenos.rs` | round 7b |
-| Q10523_TheAssassinationOfTheVarkaSilenosCommander | 152 | 76-80 | audited | `q10523_the_assassination_of_the_varka_silenos_commander.rs` | round 7b |
-| Q10524_TheAssassinationOfTheVarkaSilenosCommanderChief | 158 | 76-80 | audited | `q10524_the_assassination_of_the_varka_silenos_commander_chief.rs` | round 7b |
-| Q10525_QueenNavarisLetterKetraOrcOutpost | 143 | 76+* | audited | `q10525_queen_navaris_letter_ketra_orc_outpost.rs` | round 7b |
-| Q10526_TheDarkSecretOfTheKetraOrcs | 245 | 76-80 | audited | `q10526_the_dark_secret_of_the_ketra_orcs.rs` | round 7b |
-| Q10527_TheAssassinationOfTheKetraOrcCommander | 153 | 76-80 | audited | `q10527_the_assassination_of_the_ketra_orc_commander.rs` | round 7b |
-| Q10528_TheAssassinationOfTheKetraOrcChief | 159 | 76-80 | audited | `q10528_the_assassination_of_the_ketra_orc_chief.rs` | round 7b |
-| Q10529_IvoryTowersResearchSeaOfSporesJournal | 250 | 106+ | audited | `q10529_ivory_towers_research_sea_of_spores_journal.rs` | round22-quests-b12 |
-| Q10530_KekropusLetterTheDragonsTransition | 158 | 81+* | audited | `q10530_kekropus_letter_the_dragons_transition.rs` | round 7b |
-| Q10531_OddHappeningsAtDragonValley | 194 | 81-84 | audited | `q10531_odd_happenings_at_dragon_valley.rs` | round 7b |
-| Q10532_UncoveringTheConspiracy | 190 | 81-84 | audited | `q10532_uncovering_the_conspiracy.rs` | round 7b |
-| Q10534_HatchlingResearch | 153 | 81-84 | audited | `q10534_hatchling_research.rs` | round 7b |
-| Q10535_BlacksmithsSoul3 | 249 | 99+ | audited | `q10535_blacksmiths_soul_3.rs` | round22-quests-b11 |
-| Q10537_KamaelDisarray | 374 | 100+ | audited | `q10537_kamael_disarray.rs` | round22-quests-b9 |
-| Q10538_GiantsEvolution | 194 | 100+ | audited | `q10538_giants_evolution.rs` | round22-quests-b9 |
-| Q10539_EnergySupplyCutoffPlan | 191 | 100+ | audited | `q10539_energy_supply_cutoff_plan.rs` | round22-quests-b9 |
-| Q10540_ThwartingMimirsPlan | 146 | 100+ | audited | `q10540_thwarting_mimirs_plan.rs` | round22-quests-b9 |
-| Q10541_TrainLikeTheRealThing | 283 | <=20 | audited | `q10541_train_like_the_real_thing.rs` | round6-quests-b*; also F75 |
-| Q10542_SearchingForNewPower | 257 | <=20 | audited | `q10542_searching_for_new_power.rs` | round6-quests-b*; also F76-F77 |
-| Q10543_SheddingWeight | 167 | <=20 | audited | `q10543_shedding_weight.rs` | round6-quests-b*; also F78 |
-| Q10544_SeekerSupplies | 331 | <=20 | audited | `q10544_seeker_supplies.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b*; also F79 |
-| Q10552_ChallengeBalthusKnight | 235 | none (prev. quest) | audited | `q10552_challenge_balthus_knight.rs` | round6-quests-b* |
-| Q10553_WhatMattersMoreThanAbility | 285 | none (prev. quest) | audited | `q10553_what_matters_more_than_ability.rs` | round6-quests-b* |
-| Q10554_GiftForYou | 314 | none (prev. quest) | audited | `q10554_gift_for_you.rs` | round6-quests-b* |
-| Q10555_ChargeAtAntharas | 389 | none (prev. quest) | audited | `q10555_charge_at_antharas.rs` | round22-quests-b11 |
-| Q10556_ForgottenPowerStartOfFate | 715 | none (prev. quest) | audited | `q10556_forgotten_power_start_of_fate.rs` | round6-quests-b* |
-| Q10557_NewPowerWindsOfFate | 277 | none (prev. quest) | audited | `q10557_new_power_winds_of_fate.rs` | round6-quests-b* |
+| Q10521_QueenNavarisLetterVarkaSilenosBarracks | 144 | 76+* | audited | `quests/q10521_queen_navaris_letter_varka_silenos_barracks.rs` | round 7b |
+| Q10522_TheDarkSecretOfVarkaSilenos | 235 | 76-80 | audited | `quests/q10522_the_dark_secret_of_varka_silenos.rs` | round 7b |
+| Q10523_TheAssassinationOfTheVarkaSilenosCommander | 152 | 76-80 | audited | `quests/q10523_the_assassination_of_the_varka_silenos_commander.rs` | round 7b |
+| Q10524_TheAssassinationOfTheVarkaSilenosCommanderChief | 158 | 76-80 | audited | `quests/q10524_the_assassination_of_the_varka_silenos_commander_chief.rs` | round 7b |
+| Q10525_QueenNavarisLetterKetraOrcOutpost | 143 | 76+* | audited | `quests/q10525_queen_navaris_letter_ketra_orc_outpost.rs` | round 7b |
+| Q10526_TheDarkSecretOfTheKetraOrcs | 245 | 76-80 | audited | `quests/q10526_the_dark_secret_of_the_ketra_orcs.rs` | round 7b |
+| Q10527_TheAssassinationOfTheKetraOrcCommander | 153 | 76-80 | audited | `quests/q10527_the_assassination_of_the_ketra_orc_commander.rs` | round 7b |
+| Q10528_TheAssassinationOfTheKetraOrcChief | 159 | 76-80 | audited | `quests/q10528_the_assassination_of_the_ketra_orc_chief.rs` | round 7b |
+| Q10529_IvoryTowersResearchSeaOfSporesJournal | 250 | 106+ | audited | `quests/q10529_ivory_towers_research_sea_of_spores_journal.rs` | round22-quests-b12 |
+| Q10530_KekropusLetterTheDragonsTransition | 158 | 81+* | audited | `quests/q10530_kekropus_letter_the_dragons_transition.rs` | round 7b |
+| Q10531_OddHappeningsAtDragonValley | 194 | 81-84 | audited | `quests/q10531_odd_happenings_at_dragon_valley.rs` | round 7b |
+| Q10532_UncoveringTheConspiracy | 190 | 81-84 | audited | `quests/q10532_uncovering_the_conspiracy.rs` | round 7b |
+| Q10534_HatchlingResearch | 153 | 81-84 | audited | `quests/q10534_hatchling_research.rs` | round 7b |
+| Q10535_BlacksmithsSoul3 | 249 | 99+ | audited | `quests/q10535_blacksmiths_soul_3.rs` | round22-quests-b11 |
+| Q10537_KamaelDisarray | 374 | 100+ | audited | `quests/q10537_kamael_disarray.rs` | round22-quests-b9 |
+| Q10538_GiantsEvolution | 194 | 100+ | audited | `quests/q10538_giants_evolution.rs` | round22-quests-b9 |
+| Q10539_EnergySupplyCutoffPlan | 191 | 100+ | audited | `quests/q10539_energy_supply_cutoff_plan.rs` | round22-quests-b9 |
+| Q10540_ThwartingMimirsPlan | 146 | 100+ | audited | `quests/q10540_thwarting_mimirs_plan.rs` | round22-quests-b9 |
+| Q10541_TrainLikeTheRealThing | 283 | <=20 | audited | `quests/q10541_train_like_the_real_thing.rs` | round6-quests-b*; also F75 |
+| Q10542_SearchingForNewPower | 257 | <=20 | audited | `quests/q10542_searching_for_new_power.rs` | round6-quests-b*; also F76-F77 |
+| Q10543_SheddingWeight | 167 | <=20 | audited | `quests/q10543_shedding_weight.rs` | round6-quests-b*; also F78 |
+| Q10544_SeekerSupplies | 331 | <=20 | audited | `quests/q10544_seeker_supplies.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b*; also F79 |
+| Q10552_ChallengeBalthusKnight | 235 | none (prev. quest) | audited | `quests/q10552_challenge_balthus_knight.rs` | round6-quests-b* |
+| Q10553_WhatMattersMoreThanAbility | 285 | none (prev. quest) | audited | `quests/q10553_what_matters_more_than_ability.rs` | round6-quests-b* |
+| Q10554_GiftForYou | 314 | none (prev. quest) | audited | `quests/q10554_gift_for_you.rs` | round6-quests-b* |
+| Q10555_ChargeAtAntharas | 389 | none (prev. quest) | audited | `quests/q10555_charge_at_antharas.rs` | round22-quests-b11 |
+| Q10556_ForgottenPowerStartOfFate | 715 | none (prev. quest) | audited | `quests/q10556_forgotten_power_start_of_fate.rs` | round6-quests-b* |
+| Q10557_NewPowerWindsOfFate | 277 | none (prev. quest) | audited | `quests/q10557_new_power_winds_of_fate.rs` | round6-quests-b* |
 | Q10558_HiddenInChaos | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10559_BeforeTheGuide | 153 | none (prev. quest) | audited | `q10559_before_the_guide.rs` | round6-quests-b* |
-| Q10560_WayOfWanderingKnight | 309 | 85-97 | audited | `q10560_way_of_wandering_knight.rs` | round22-quests-b11 |
-| Q10561_AcrossTheDeathLine | 199 | 85-97 | audited | `q10561_across_the_death_line.rs` | round22-quests-b11 |
-| Q10562_TakeUpArms | 175 | 85-97 | audited | `q10562_take_up_arms.rs` | round22-quests-b11 |
-| Q10563_ControlOfPower | 234 | 85-99 | audited | `herphahs_last_lessons.rs` | round22-quests-b11 |
-| Q10564_ProveProgress | 232 | 85-99 | audited | `herphahs_last_lessons.rs` | round22-quests-b11 |
-| Q10565_NothingIsImpossible | 232 | 85-99 | audited | `herphahs_last_lessons.rs` | round22-quests-b11 |
-| Q10566_BestChoice | 136 | 95+ | audited | `q10566_best_choice.rs` | round22-quests-b11 |
-| Q10567_SpecialMissionNornilsGarden | 231 | 93-96 | audited | `isle_of_souls_missions.rs` | round22-quests-b11 |
-| Q10568_KamaelsTechnologicalAdvancement | 184 | 102+ | audited | `q10568_kamaels_technological_advancement.rs` | round22-quests-b9 |
-| Q10569_DeclarationOfWar | 306 | 102+ | audited | `q10569_declaration_of_war.rs` | round22-quests-b9; Left: J, Java reopens the finished quest at the next talk, kept once |
+| Q10559_BeforeTheGuide | 153 | none (prev. quest) | audited | `quests/q10559_before_the_guide.rs` | round6-quests-b* |
+| Q10560_WayOfWanderingKnight | 309 | 85-97 | audited | `quests/q10560_way_of_wandering_knight.rs` | round22-quests-b11 |
+| Q10561_AcrossTheDeathLine | 199 | 85-97 | audited | `quests/q10561_across_the_death_line.rs` | round22-quests-b11 |
+| Q10562_TakeUpArms | 175 | 85-97 | audited | `quests/q10562_take_up_arms.rs` | round22-quests-b11 |
+| Q10563_ControlOfPower | 234 | 85-99 | audited | `quests/herphahs_last_lessons.rs` | round22-quests-b11 |
+| Q10564_ProveProgress | 232 | 85-99 | audited | `quests/herphahs_last_lessons.rs` | round22-quests-b11 |
+| Q10565_NothingIsImpossible | 232 | 85-99 | audited | `quests/herphahs_last_lessons.rs` | round22-quests-b11 |
+| Q10566_BestChoice | 136 | 95+ | audited | `quests/q10566_best_choice.rs` | round22-quests-b11 |
+| Q10567_SpecialMissionNornilsGarden | 231 | 93-96 | audited | `quests/isle_of_souls_missions.rs` | round22-quests-b11 |
+| Q10568_KamaelsTechnologicalAdvancement | 184 | 102+ | audited | `quests/q10568_kamaels_technological_advancement.rs` | round22-quests-b9 |
+| Q10569_DeclarationOfWar | 306 | 102+ | audited | `quests/q10569_declaration_of_war.rs` | round22-quests-b9; Left: J, Java reopens the finished quest at the next talk, kept once |
 | Q10570_HurrahForKamaelsIndependence | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10571_StrategicReconciliation | 154 | 95-106 | audited | `q10571_strategic_reconciliation.rs` | round22-quests-b11 |
+| Q10571_StrategicReconciliation | 154 | 95-106 | audited | `quests/q10571_strategic_reconciliation.rs` | round22-quests-b11 |
 | Q10572_ToExpelTheEmbryosForces | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10574_SpecialMissionFortuna | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10575_LetsGoFishing | 203 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
-| Q10576_GlitteringWeapons | 232 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
-| Q10577_TemperARustingBlade | 182 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
-| Q10578_TheSoulOfASword | 194 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
-| Q10579_ContainingTheAttributePower | 258 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
+| Q10575_LetsGoFishing | 203 | 95+ | audited | `quests/best_choice_missions.rs` | round22-quests-b11 |
+| Q10576_GlitteringWeapons | 232 | 95+ | audited | `quests/best_choice_missions.rs` | round22-quests-b11 |
+| Q10577_TemperARustingBlade | 182 | 95+ | audited | `quests/best_choice_missions.rs` | round22-quests-b11 |
+| Q10578_TheSoulOfASword | 194 | 95+ | audited | `quests/best_choice_missions.rs` | round22-quests-b11 |
+| Q10579_ContainingTheAttributePower | 258 | 95+ | audited | `quests/best_choice_missions.rs` | round22-quests-b11 |
 | Q10580_SpecialMissionDefeatSpezion | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10594_FergasonsScheme | 329 | 97+ | audited | `q10594_fergasons_scheme.rs` | round22-quests-b11 |
+| Q10594_FergasonsScheme | 329 | 97+ | audited | `quests/q10594_fergasons_scheme.rs` | round22-quests-b11 |
 | Q10595_TheDimensionalWarpPart8 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10596_TheDimensionalWarpPart9 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10597_EscapeToTheShadowOfTheMotherTree | 280 | 103+ | audited | `q10597_escape_to_the_shadow_of_the_mother_tree.rs` | round22-quests-b9 |
-| Q10598_WithAllYourMight | 224 | 103+ | audited | `q10598_with_all_your_might.rs` | round22-quests-b9 |
-| Q10599_ThreadOfFateHangingOnTheMotherTree | 235 | 103+ | audited | `q10599_thread_of_fate_hanging_on_the_mother_tree.rs` | round22-quests-b9 |
-| Q10658_MakkumInTheDimension | 139 | 100+ | audited | `q10658_makkum_in_the_dimension.rs` | round22-quests-b12 |
-| Q10701_TheRoadToDestruction | 122 | 93+ | audited | `q10701_the_road_to_destruction.rs` | round22-quests-b11 |
-| Q10702_TheRoadToInfinity | 122 | 95+ | audited | `q10702_the_road_to_infinity.rs` | round22-quests-b11 |
-| Q10703_BottleOfIstinasSoul | 137 | 97+ | audited | `q10703_bottle_of_istinas_soul.rs` | round22-quests-b8 |
-| Q10704_BottleOfOctavisSoul | 138 | 95+ | audited | `q10704_bottle_of_octavis_soul.rs` | round22-quests-b8 |
-| Q10705_BottleOfTautisSoul | 134 | 97+ | audited | `q10705_bottle_of_tautis_soul.rs` | round22-quests-b8 |
-| Q10707_FlamesOfSorrow | 187 | 46-51 | audited | `q10707_flames_of_sorrow.rs` | round 8 |
-| Q10708_StrengthenTheBarrier | 161 | 52-57 | audited | `q10708_strengthen_the_barrier.rs` | round 8 |
-| Q10709_TheStolenSeed | 219 | 56-61 | audited | `q10709_the_stolen_seed.rs` | round 8 |
-| Q10710_LifeEnergyRepository | 167 | 61-65 | audited | `q10710_life_energy_repository.rs` | round 8 |
-| Q10732_AForeignLand | 128 | <=20 | audited | `q10732_a_foreign_land.rs` | round5-quests-b |
-| Q10733_TheTestForSurvival | 162 | <=20 | audited | `q10733_the_test_for_survival.rs` | round6-quests-b*; also F85 |
-| Q10734_DoOrDie | 295 | 20+* | audited | `q10734_do_or_die.rs` | round6-quests-b*; also F82, F83, F86 |
-| Q10735_ASpecialPower | 175 | 4-20 | audited | `q10735_a_special_power.rs` | round5-quests-b; also F84 |
-| Q10736_ASpecialPower | 174 | 4-20 | audited | `q10735_a_special_power.rs` | audited, round 7a |
-| Q10737_GrakonsWarehouse | 188 | 5+* | audited | `q10737_grakons_warehouse.rs` | audited, round 7a |
-| Q10738_AnInnerBeauty | 130 | 5-20 | audited | `q10738_an_inner_beauty.rs` | round6-quests-b*; also F85 |
-| Q10739_SupplyAndDemand | 224 | 6-20 | audited | `q10739_supply_and_demand.rs` | round6-quests-b*; also F85 |
-| Q10740_NeverForget | 201 | 8-20 | audited | `q10740_never_forget.rs` | round5-quests-b |
-| Q10741_ADraughtForTheCold | 179 | 10-20 | audited | `q10741_a_draught_for_the_cold.rs` | round6-quests-b*; also F85 |
-| Q10742_AFurryFriend | 236 | 11-20 | audited | `q10742_a_furry_friend.rs` | round6-quests-b*; also F89 |
-| Q10743_StrangeFungus | 215 | 13-20 | audited | `q10743_strange_fungus.rs` | round5-quests-b |
-| Q10744_StrongerThanSteel | 168 | 15-20 | audited | `q10744_stronger_than_steel.rs` | round5-quests-b |
-| Q10745_TheSecretIngredients | 194 | 17-25 | audited | `q10745_the_secret_ingredients.rs` | round6-quests-b*; also F87-F88 |
-| Q10746_SeeTheWorld | 168 | 19-25 | audited | `q10746_see_the_world.rs` | round5-quests-b |
-| Q10748_MysteriousSuggestion1 | 197 | 85+ | audited | `q10748_mysterious_suggestion_1.rs` | round22-quests-b11 |
-| Q10749_MysteriousSuggestion2 | 198 | 85+ | audited | `q10749_mysterious_suggestion_2.rs` | round22-quests-b11 |
-| Q10751_WindsOfFateEncounters | 582 | 38+ | audited | `q10751_winds_of_fate_encounters.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
-| Q10752_WindsOfFateAPromise | 607 | 76+* | audited | `q10752_winds_of_fate_a_promise.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10753_WindsOfFateChoices | 887 | 85+* | audited | `q10753_winds_of_fate_choices.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F176 |
-| Q10755_LettersFromTheQueenWindyHill | 131 | 20+* | audited | `q10755_letters_from_the_queen_windy_hill.rs` | round5-quests-b |
-| Q10756_AnInterdimensionalDraft | 146 | 20+ | audited | `q10756_an_interdimensional_draft.rs` | round5-quests-b |
-| Q10757_QuietingTheStorm | 187 | 24+ | audited | `q10757_quieting_the_storm.rs` | round5-quests-b |
-| Q10758_TheOathOfTheWind | 154 | 28+ | audited | `q10758_the_oath_of_the_wind.rs` | round6-quests-b*; also F167 |
-| Q10760_LettersFromTheQueenOrcBarracks | 131 | 30+* | audited | `q10760_letters_from_the_queen_orc_barracks.rs` | round5-quests-b |
-| Q10761_AnOrcInLove | 175 | 30+ | audited | `q10761_an_orc_in_love.rs` | round5-quests-b |
-| Q10762_MarionetteSpirit | 137 | 34+ | audited | `q10762_marionette_spirit.rs` | round5-quests-b |
-| Q10763_TerrifyingChertuba | 136 | 34+ | audited | `q10763_terrifying_chertuba.rs` | round5-quests-b |
-| Q10764_FreeSpirit | 171 | 38+ | audited | `q10764_free_spirit.rs` | round5-quests-b |
-| Q10766_ANewCraft | 239 | 85+ | audited | `q10766_a_new_craft.rs` | round22-quests-b11 (Left: item-create fired by alchemy only) |
-| Q10767_AWholeNewLevelOfAlchemy | 164 | 97+ | audited | `q10767_a_whole_new_level_of_alchemy.rs` | round22-quests-b11 (Left: item-create fired by alchemy only) |
-| Q10769_LettersFromTheQueenCrumaTowerPart1 | 139 | 40+* | audited | `q10769_letters_from_the_queen_cruma_tower_part1.rs` | round5-quests-b |
-| Q10770_InSearchOfTheGrail | 173 | 40+ | audited | `q10770_in_search_of_the_grail.rs` | round5-quests-b |
-| Q10771_VolatilePower | 226 | 44+ | audited | `q10771_volatile_power.rs` | round 8 |
-| Q10772_ReportsFromCrumaTowerPart1 | 176 | 45+ | audited | `q10772_reports_from_cruma_tower_part1.rs` | round5-quests-b |
-| Q10774_LettersFromTheQueenCrumaTowerPart2 | 135 | 46+* | audited | `q10774_letters_from_the_queen_cruma_tower_part2.rs` | round 8 |
-| Q10775_InSearchOfAnAncientGiant | 164 | 46+ | audited | `q10775_in_search_of_an_ancient_giant.rs` | round 8 |
-| Q10776_TheWrathOfTheGiants | 304 | 46+ | audited | `q10776_the_wrath_of_the_giants.rs` | round 8 |
-| Q10777_ReportsFromCrumaTowerPart2 | 178 | 46+ | audited | `q10777_reports_from_cruma_tower_part2.rs` | round 8 |
-| Q10779_LettersFromTheQueenSeaOfSpores | 134 | 52+* | audited | `q10779_letters_from_the_queen_sea_of_spores.rs` | round 8 |
-| Q10780_AWeakenedBarrier | 181 | 52-58 | audited | `q10780_a_weakened_barrier.rs` | round 8 |
-| Q10781_IngredientsToEnforcements | 154 | 52-58 | audited | `q10781_ingredients_to_enforcements.rs` | round 8 |
-| Q10782_LettersFromTheQueenForsakenPlains | 133 | 56+* | audited | `q10782_letters_from_the_queen_forsaken_plains.rs` | round 8 |
-| Q10783_TracesOfAnAmbush | 178 | 56-61 | audited | `q10783_traces_of_an_ambush.rs` | round 8 |
-| Q10784_TheBrokenDevice | 161 | 56-61 | audited | `q10784_the_broken_device.rs` | round 8 |
-| Q10785_LettersFromTheQueenFieldsOfMassacre | 133 | 61+* | audited | `q10785_letters_from_the_queen_fields_of_massacre.rs` | round 8 |
-| Q10786_ResidentProblemSolver | 184 | 61-65 | audited | `q10786_resident_problem_solver.rs` | round 8 |
-| Q10787_ASpyMission | 172 | 61-65 | audited | `q10787_a_spy_mission.rs` | round 8 |
-| Q10789_LettersFromTheQueenSwampOfScreams | 139 | 65+* | audited | `q10789_letters_from_the_queen_swamp_of_screams.rs` | round 8 |
-| Q10790_AMercenaryHelper | 181 | 65-70 | audited | `q10790_a_mercenary_helper.rs` | round 8 |
-| Q10791_TheManOfMystery | 229 | 65-70 | audited | `q10791_the_man_of_mystery.rs` | round 8 |
-| Q10792_LettersFromTheQueenForestOfTheDead | 140 | 65+* | audited | `q10792_letters_from_the_queen_forest_of_the_dead.rs` | round 8 |
-| Q10793_SaveTheSouls | 182 | 65-70 | audited | `q10793_save_the_souls.rs` | round 8 |
-| Q10794_InvestigateTheForest | 235 | 65-70 | audited | `q10794_investigate_the_forest.rs` | round 8 |
-| Q10795_LettersFromTheQueenWallOfAgros | 134 | 70+* | audited | `q10795_letters_from_the_queen_wall_of_agros.rs` | round 8 |
-| Q10796_TheEyeThatDefiedTheGods | 199 | 70-75 | audited | `q10796_the_eye_that_defied_the_gods.rs` | round 8 |
-| Q10797_CrossingFate | 191 | 70-75 | audited | `q10797_crossing_fate.rs` | round 8 |
-| Q10798_LettersFromTheQueenDragonValley | 134 | 81+* | audited | `q10798_letters_from_the_queen_dragon_valley.rs` | round 8 |
-| Q10799_StrangeThingsAfootInTheValley | 181 | 81-84 | audited | `q10799_strange_things_afoot_in_the_valley.rs` | round 8 |
-| Q10800_ReconnaissanceAtDragonValley | 183 | 76-85 | audited | `q10800_reconnaissance_at_dragon_valley.rs` | round 8 |
-| Q10801_TheDimensionalWarpPart1 | 187 | 99+ | audited | `q10801_the_dimensional_warp_part_1.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10802_TheDimensionalWarpPart2 | 187 | 99+ | audited | `q10802_the_dimensional_warp_part_2.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10803_TheDimensionalWarpPart3 | 189 | 99+ | audited | `q10803_the_dimensional_warp_part_3.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10804_TheDimensionalWarpPart4 | 189 | 99+ | audited | `q10804_the_dimensional_warp_part_4.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10805_TheDimensionalWarpPart5 | 189 | 99+ | audited | `q10805_the_dimensional_warp_part_5.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10806_TheDimensionalWarpPart6 | 187 | 99+ | audited | `q10806_the_dimensional_warp_part_6.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10807_TheDimensionalWarpPart7 | 187 | 99+ | audited | `q10807_the_dimensional_warp_part_7.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
-| Q10811_ExaltedOneWhoFacesTheLimit | 156 | 99+* | audited | `q10811_exalted_one_who_faces_the_limit.rs` | round22-quests-b9 |
-| Q10812_FacingSadness | 245 | 99+ | audited | `q10812_facing_sadness.rs` | round22-quests-b9 |
-| Q10813_ForGlory | 181 | 99+ | audited | `q10813_for_glory.rs` | round22-quests-b9 |
-| Q10814_BefittingOfTheStatus | 323 | 99+ | audited | `q10814_befitting_of_the_status.rs` | round22-quests-b9 |
-| Q10815_StepUp | 214 | 99+ | audited | `q10815_step_up.rs` | round22-quests-b9; J kept: only world-chat lines that go out count |
-| Q10817_ExaltedOneWhoOvercomesTheLimit | 144 | 99+ | audited | `q10817_exalted_one_who_overcomes_the_limit.rs` | round22-quests-b9 |
-| Q10818_ConfrontingAGiantMonster | 196 | 99+ | audited | `q10818_confronting_a_giant_monster.rs` | round22-quests-b9 |
-| Q10819_ForHonor | 192 | 99+ | audited | `q10819_for_honor.rs` | round22-quests-b9 |
-| Q10820_RelationshipsBefittingOfTheStatus | 190 | 99+ | audited | `q10820_relationships_befitting_of_the_status.rs` | round6-quests-d* |
-| Q10821_HelpingOthers | 153 | 99+ | audited | `q10821_helping_others.rs` | round6-quests-d* |
-| Q10823_ExaltedOneWhoShattersTheLimit | 153 | 100+ | audited | `q10823_exalted_one_who_shatters_the_limit.rs` | round6-quests-d* |
-| Q10824_ConfrontingTheGreatestDanger | 155 | 100+ | audited | `q10824_confronting_the_greatest_danger.rs` | round6-quests-d* |
-| Q10825_ForVictory | 178 | 100+ | audited | `q10825_for_victory.rs` | round22-quests-b9 |
-| Q10826_LuckBefittingOfTheStatus | 204 | 100+ | audited | `q10826_luck_befitting_of_the_status.rs` | round22-quests-b9 |
-| Q10827_StepUpToLead | 209 | 100+ | audited | `q10827_step_up_to_lead.rs` | round22-quests-b9; J kept (F237): Exalted rank from 10823, not here |
-| Q10829_InSearchOfTheCause | 189 | 100+ | audited | `q10829_in_search_of_the_cause.rs` | round6-quests-d* |
-| Q10830_TheLostGardenOfSpirits | 152 | 100+ | audited | `q10830_the_lost_garden_of_spirits.rs` | round6-quests-d* |
-| Q10831_UnbelievableSight | 183 | 100+ | audited | `q10831_unbelievable_sight.rs` | round6-quests-d* |
-| Q10832_EnergyOfSadnessAndAnger | 234 | 102+ | audited | `q10832_energy_of_sadness_and_anger.rs` | round6-quests-d* |
-| Q10833_PutTheQueenOfSpiritsToSleep | 147 | 102+ | audited | `q10833_put_the_queen_of_spirits_to_sleep.rs` | round6-quests-d* |
-| Q10836_DisappearedClanMember | 155 | 101+ | audited | `q10836_disappeared_clan_member.rs` | round22-quests-b9 |
-| Q10837_LookingForTheBlackbirdClanMember | 213 | 101+ | audited | `q10837_looking_for_the_blackbird_clan_member.rs` | round6-quests-d* |
-| Q10838_TheReasonForNotBeingAbleToGetOut | 191 | 101+ | audited | `q10838_the_reason_for_not_being_able_to_get_out.rs` | round6-quests-d* |
-| Q10839_BlackbirdsNameValue | 183 | 101+ | audited | `q10839_blackbirds_name_value.rs` | round6-quests-d* |
-| Q10840_TimeToRecover | 184 | 101+ | audited | `q10840_time_to_recover.rs` | round6-quests-d* |
-| Q10841_DeepInsideAteliaFortress | 170 | 101+ | audited | `q10841_deep_inside_atelia_fortress.rs` | round6-quests-d* |
-| Q10843_AnomalyInTheEnchantedValley | 143 | 100+ | audited | `q10843_anomaly_in_the_enchanted_valley.rs` | round6-quests-d* |
-| Q10844_BloodyBattleSeizingSupplies | 205 | 101+ | audited | `q10844_bloody_battle_seizing_supplies.rs` | round6-quests-d* |
-| Q10845_BloodyBattleRescueTheSmiths | 290 | 101+ | audited | `q10845_bloody_battle_rescue_the_smiths.rs` | round22-quests-b9 |
-| Q10846_BloodyBattleMeetingTheCommander | 169 | 101+ | audited | `q10846_bloody_battle_meeting_the_commander.rs` | round6-quests-d* |
-| Q10848_TrialsBeforeTheBattle | 265 | 99+ | audited | `q10848_trials_before_the_battle.rs` | round6-quests-d* |
-| Q10849_TrialsForAdaptation | 309 | 102+ | audited | `q10849_trials_for_adaptation.rs` | round6-quests-d* |
-| Q10851_ElvenBotany | 205 | 102+ | audited | `q10851_elven_botany.rs` | round6-quests-d* |
-| Q10852_TheMotherTreeRevivalProject | 260 | 102+ | audited | `q10852_the_mother_tree_revival_project.rs` | round6-quests-d* |
-| Q10853_ToWeakenTheGiants | 287 | 100+ | audited | `q10853_to_weaken_the_giants.rs` | round22-quests-b9 |
-| Q10854_ToSeizeTheFortress | 425 | 101+ | audited | `q10854_to_seize_the_fortress.rs` | round22-quests-b9 |
-| Q10856_SuperionAppears | 181 | 102+ | audited | `q10856_superion_appears.rs` | round6-quests-d* |
-| Q10857_SecretTeleport | 202 | 102+ | audited | `q10857_secret_teleport.rs` | round6-quests-d* |
-| Q10858_QueenRamonaControllerOfTheVessel | 150 | 102+ | audited | `q10858_queen_ramona_controller_of_the_vessel.rs` | round6-quests-d* |
-| Q10859_OwnTheEarthAndTheHeavens | 150 | 102+ | audited | `q10859_own_the_earth_and_the_heavens.rs` | round6-quests-d* |
-| Q10873_ExaltedReachingAnotherLevel | 143 | 103+ | audited | `q10873_exalted_reaching_another_level.rs` | round22-quests-b9 |
-| Q10874_AgainstTheNewEnemy | 283 | 103+ | audited | `q10874_against_the_new_enemy.rs` | round6-quests-d* |
-| Q10875_ForReputation | 178 | 103+ | audited | `q10875_for_reputation.rs` | round22-quests-b9 |
-| Q10876_LeadersGrace | 164 | 103+ | audited | `q10876_leaders_grace.rs` | round22-quests-b9; Left: no stew source (datapack, Java too) |
-| Q10877_BreakThroughCrisis | 191 | 103+ | audited | `q10877_break_through_crisis.rs` | round6-quests-d* |
-| Q10879_ExaltedGuideToPower | 143 | 105+ | audited | `q10879_exalted_guide_to_power.rs` | round6-quests-d* |
-| Q10880_TheLastOneStanding | 318 | 104+ | audited | `q10880_the_last_one_standing.rs` | round6-quests-d* |
-| Q10881_ForThePride | 189 | 104+ | audited | `q10881_for_the_pride.rs` | round6-quests-d* |
-| Q10882_VictoryCollection | 207 | 104+ | audited | `q10882_victory_collection.rs` | round22-quests-b9; Left: storybooks have no source yet (Java TODO) |
-| Q10883_ImmortalHonor | 186 | 104+ | audited | `q10883_immortal_honor.rs` | round22-quests-b9; Left: Camille/Kain have no spawn yet |
+| Q10597_EscapeToTheShadowOfTheMotherTree | 280 | 103+ | audited | `quests/q10597_escape_to_the_shadow_of_the_mother_tree.rs` | round22-quests-b9 |
+| Q10598_WithAllYourMight | 224 | 103+ | audited | `quests/q10598_with_all_your_might.rs` | round22-quests-b9 |
+| Q10599_ThreadOfFateHangingOnTheMotherTree | 235 | 103+ | audited | `quests/q10599_thread_of_fate_hanging_on_the_mother_tree.rs` | round22-quests-b9 |
+| Q10658_MakkumInTheDimension | 139 | 100+ | audited | `quests/q10658_makkum_in_the_dimension.rs` | round22-quests-b12 |
+| Q10701_TheRoadToDestruction | 122 | 93+ | audited | `quests/q10701_the_road_to_destruction.rs` | round22-quests-b11 |
+| Q10702_TheRoadToInfinity | 122 | 95+ | audited | `quests/q10702_the_road_to_infinity.rs` | round22-quests-b11 |
+| Q10703_BottleOfIstinasSoul | 137 | 97+ | audited | `quests/q10703_bottle_of_istinas_soul.rs` | round22-quests-b8 |
+| Q10704_BottleOfOctavisSoul | 138 | 95+ | audited | `quests/q10704_bottle_of_octavis_soul.rs` | round22-quests-b8 |
+| Q10705_BottleOfTautisSoul | 134 | 97+ | audited | `quests/q10705_bottle_of_tautis_soul.rs` | round22-quests-b8 |
+| Q10707_FlamesOfSorrow | 187 | 46-51 | audited | `quests/q10707_flames_of_sorrow.rs` | round 8 |
+| Q10708_StrengthenTheBarrier | 161 | 52-57 | audited | `quests/q10708_strengthen_the_barrier.rs` | round 8 |
+| Q10709_TheStolenSeed | 219 | 56-61 | audited | `quests/q10709_the_stolen_seed.rs` | round 8 |
+| Q10710_LifeEnergyRepository | 167 | 61-65 | audited | `quests/q10710_life_energy_repository.rs` | round 8 |
+| Q10732_AForeignLand | 128 | <=20 | audited | `quests/q10732_a_foreign_land.rs` | round5-quests-b |
+| Q10733_TheTestForSurvival | 162 | <=20 | audited | `quests/q10733_the_test_for_survival.rs` | round6-quests-b*; also F85 |
+| Q10734_DoOrDie | 295 | 20+* | audited | `quests/q10734_do_or_die.rs` | round6-quests-b*; also F82, F83, F86 |
+| Q10735_ASpecialPower | 175 | 4-20 | audited | `quests/q10735_a_special_power.rs` | round5-quests-b; also F84 |
+| Q10736_ASpecialPower | 174 | 4-20 | audited | `quests/q10735_a_special_power.rs` | audited, round 7a |
+| Q10737_GrakonsWarehouse | 188 | 5+* | audited | `quests/q10737_grakons_warehouse.rs` | audited, round 7a |
+| Q10738_AnInnerBeauty | 130 | 5-20 | audited | `quests/q10738_an_inner_beauty.rs` | round6-quests-b*; also F85 |
+| Q10739_SupplyAndDemand | 224 | 6-20 | audited | `quests/q10739_supply_and_demand.rs` | round6-quests-b*; also F85 |
+| Q10740_NeverForget | 201 | 8-20 | audited | `quests/q10740_never_forget.rs` | round5-quests-b |
+| Q10741_ADraughtForTheCold | 179 | 10-20 | audited | `quests/q10741_a_draught_for_the_cold.rs` | round6-quests-b*; also F85 |
+| Q10742_AFurryFriend | 236 | 11-20 | audited | `quests/q10742_a_furry_friend.rs` | round6-quests-b*; also F89 |
+| Q10743_StrangeFungus | 215 | 13-20 | audited | `quests/q10743_strange_fungus.rs` | round5-quests-b |
+| Q10744_StrongerThanSteel | 168 | 15-20 | audited | `quests/q10744_stronger_than_steel.rs` | round5-quests-b |
+| Q10745_TheSecretIngredients | 194 | 17-25 | audited | `quests/q10745_the_secret_ingredients.rs` | round6-quests-b*; also F87-F88 |
+| Q10746_SeeTheWorld | 168 | 19-25 | audited | `quests/q10746_see_the_world.rs` | round5-quests-b |
+| Q10748_MysteriousSuggestion1 | 197 | 85+ | audited | `quests/q10748_mysterious_suggestion_1.rs` | round22-quests-b11 |
+| Q10749_MysteriousSuggestion2 | 198 | 85+ | audited | `quests/q10749_mysterious_suggestion_2.rs` | round22-quests-b11 |
+| Q10751_WindsOfFateEncounters | 582 | 38+ | audited | `quests/q10751_winds_of_fate_encounters.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
+| Q10752_WindsOfFateAPromise | 607 | 76+* | audited | `quests/q10752_winds_of_fate_a_promise.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
+| Q10753_WindsOfFateChoices | 887 | 85+* | audited | `quests/q10753_winds_of_fate_choices.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F176 |
+| Q10755_LettersFromTheQueenWindyHill | 131 | 20+* | audited | `quests/q10755_letters_from_the_queen_windy_hill.rs` | round5-quests-b |
+| Q10756_AnInterdimensionalDraft | 146 | 20+ | audited | `quests/q10756_an_interdimensional_draft.rs` | round5-quests-b |
+| Q10757_QuietingTheStorm | 187 | 24+ | audited | `quests/q10757_quieting_the_storm.rs` | round5-quests-b |
+| Q10758_TheOathOfTheWind | 154 | 28+ | audited | `quests/q10758_the_oath_of_the_wind.rs` | round6-quests-b*; also F167 |
+| Q10760_LettersFromTheQueenOrcBarracks | 131 | 30+* | audited | `quests/q10760_letters_from_the_queen_orc_barracks.rs` | round5-quests-b |
+| Q10761_AnOrcInLove | 175 | 30+ | audited | `quests/q10761_an_orc_in_love.rs` | round5-quests-b |
+| Q10762_MarionetteSpirit | 137 | 34+ | audited | `quests/q10762_marionette_spirit.rs` | round5-quests-b |
+| Q10763_TerrifyingChertuba | 136 | 34+ | audited | `quests/q10763_terrifying_chertuba.rs` | round5-quests-b |
+| Q10764_FreeSpirit | 171 | 38+ | audited | `quests/q10764_free_spirit.rs` | round5-quests-b |
+| Q10766_ANewCraft | 239 | 85+ | audited | `quests/q10766_a_new_craft.rs` | round22-quests-b11 (Left: item-create fired by alchemy only) |
+| Q10767_AWholeNewLevelOfAlchemy | 164 | 97+ | audited | `quests/q10767_a_whole_new_level_of_alchemy.rs` | round22-quests-b11 (Left: item-create fired by alchemy only) |
+| Q10769_LettersFromTheQueenCrumaTowerPart1 | 139 | 40+* | audited | `quests/q10769_letters_from_the_queen_cruma_tower_part1.rs` | round5-quests-b |
+| Q10770_InSearchOfTheGrail | 173 | 40+ | audited | `quests/q10770_in_search_of_the_grail.rs` | round5-quests-b |
+| Q10771_VolatilePower | 226 | 44+ | audited | `quests/q10771_volatile_power.rs` | round 8 |
+| Q10772_ReportsFromCrumaTowerPart1 | 176 | 45+ | audited | `quests/q10772_reports_from_cruma_tower_part1.rs` | round5-quests-b |
+| Q10774_LettersFromTheQueenCrumaTowerPart2 | 135 | 46+* | audited | `quests/q10774_letters_from_the_queen_cruma_tower_part2.rs` | round 8 |
+| Q10775_InSearchOfAnAncientGiant | 164 | 46+ | audited | `quests/q10775_in_search_of_an_ancient_giant.rs` | round 8 |
+| Q10776_TheWrathOfTheGiants | 304 | 46+ | audited | `quests/q10776_the_wrath_of_the_giants.rs` | round 8 |
+| Q10777_ReportsFromCrumaTowerPart2 | 178 | 46+ | audited | `quests/q10777_reports_from_cruma_tower_part2.rs` | round 8 |
+| Q10779_LettersFromTheQueenSeaOfSpores | 134 | 52+* | audited | `quests/q10779_letters_from_the_queen_sea_of_spores.rs` | round 8 |
+| Q10780_AWeakenedBarrier | 181 | 52-58 | audited | `quests/q10780_a_weakened_barrier.rs` | round 8 |
+| Q10781_IngredientsToEnforcements | 154 | 52-58 | audited | `quests/q10781_ingredients_to_enforcements.rs` | round 8 |
+| Q10782_LettersFromTheQueenForsakenPlains | 133 | 56+* | audited | `quests/q10782_letters_from_the_queen_forsaken_plains.rs` | round 8 |
+| Q10783_TracesOfAnAmbush | 178 | 56-61 | audited | `quests/q10783_traces_of_an_ambush.rs` | round 8 |
+| Q10784_TheBrokenDevice | 161 | 56-61 | audited | `quests/q10784_the_broken_device.rs` | round 8 |
+| Q10785_LettersFromTheQueenFieldsOfMassacre | 133 | 61+* | audited | `quests/q10785_letters_from_the_queen_fields_of_massacre.rs` | round 8 |
+| Q10786_ResidentProblemSolver | 184 | 61-65 | audited | `quests/q10786_resident_problem_solver.rs` | round 8 |
+| Q10787_ASpyMission | 172 | 61-65 | audited | `quests/q10787_a_spy_mission.rs` | round 8 |
+| Q10789_LettersFromTheQueenSwampOfScreams | 139 | 65+* | audited | `quests/q10789_letters_from_the_queen_swamp_of_screams.rs` | round 8 |
+| Q10790_AMercenaryHelper | 181 | 65-70 | audited | `quests/q10790_a_mercenary_helper.rs` | round 8 |
+| Q10791_TheManOfMystery | 229 | 65-70 | audited | `quests/q10791_the_man_of_mystery.rs` | round 8 |
+| Q10792_LettersFromTheQueenForestOfTheDead | 140 | 65+* | audited | `quests/q10792_letters_from_the_queen_forest_of_the_dead.rs` | round 8 |
+| Q10793_SaveTheSouls | 182 | 65-70 | audited | `quests/q10793_save_the_souls.rs` | round 8 |
+| Q10794_InvestigateTheForest | 235 | 65-70 | audited | `quests/q10794_investigate_the_forest.rs` | round 8 |
+| Q10795_LettersFromTheQueenWallOfAgros | 134 | 70+* | audited | `quests/q10795_letters_from_the_queen_wall_of_agros.rs` | round 8 |
+| Q10796_TheEyeThatDefiedTheGods | 199 | 70-75 | audited | `quests/q10796_the_eye_that_defied_the_gods.rs` | round 8 |
+| Q10797_CrossingFate | 191 | 70-75 | audited | `quests/q10797_crossing_fate.rs` | round 8 |
+| Q10798_LettersFromTheQueenDragonValley | 134 | 81+* | audited | `quests/q10798_letters_from_the_queen_dragon_valley.rs` | round 8 |
+| Q10799_StrangeThingsAfootInTheValley | 181 | 81-84 | audited | `quests/q10799_strange_things_afoot_in_the_valley.rs` | round 8 |
+| Q10800_ReconnaissanceAtDragonValley | 183 | 76-85 | audited | `quests/q10800_reconnaissance_at_dragon_valley.rs` | round 8 |
+| Q10801_TheDimensionalWarpPart1 | 187 | 99+ | audited | `quests/q10801_the_dimensional_warp_part_1.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10802_TheDimensionalWarpPart2 | 187 | 99+ | audited | `quests/q10802_the_dimensional_warp_part_2.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10803_TheDimensionalWarpPart3 | 189 | 99+ | audited | `quests/q10803_the_dimensional_warp_part_3.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10804_TheDimensionalWarpPart4 | 189 | 99+ | audited | `quests/q10804_the_dimensional_warp_part_4.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10805_TheDimensionalWarpPart5 | 189 | 99+ | audited | `quests/q10805_the_dimensional_warp_part_5.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10806_TheDimensionalWarpPart6 | 187 | 99+ | audited | `quests/q10806_the_dimensional_warp_part_6.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10807_TheDimensionalWarpPart7 | 187 | 99+ | audited | `quests/q10807_the_dimensional_warp_part_7.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10811_ExaltedOneWhoFacesTheLimit | 156 | 99+* | audited | `quests/q10811_exalted_one_who_faces_the_limit.rs` | round22-quests-b9 |
+| Q10812_FacingSadness | 245 | 99+ | audited | `quests/q10812_facing_sadness.rs` | round22-quests-b9 |
+| Q10813_ForGlory | 181 | 99+ | audited | `quests/q10813_for_glory.rs` | round22-quests-b9 |
+| Q10814_BefittingOfTheStatus | 323 | 99+ | audited | `quests/q10814_befitting_of_the_status.rs` | round22-quests-b9 |
+| Q10815_StepUp | 214 | 99+ | audited | `quests/q10815_step_up.rs` | round22-quests-b9; J kept: only world-chat lines that go out count |
+| Q10817_ExaltedOneWhoOvercomesTheLimit | 144 | 99+ | audited | `quests/q10817_exalted_one_who_overcomes_the_limit.rs` | round22-quests-b9 |
+| Q10818_ConfrontingAGiantMonster | 196 | 99+ | audited | `quests/q10818_confronting_a_giant_monster.rs` | round22-quests-b9 |
+| Q10819_ForHonor | 192 | 99+ | audited | `quests/q10819_for_honor.rs` | round22-quests-b9 |
+| Q10820_RelationshipsBefittingOfTheStatus | 190 | 99+ | audited | `quests/q10820_relationships_befitting_of_the_status.rs` | round6-quests-d* |
+| Q10821_HelpingOthers | 153 | 99+ | audited | `quests/q10821_helping_others.rs` | round6-quests-d* |
+| Q10823_ExaltedOneWhoShattersTheLimit | 153 | 100+ | audited | `quests/q10823_exalted_one_who_shatters_the_limit.rs` | round6-quests-d* |
+| Q10824_ConfrontingTheGreatestDanger | 155 | 100+ | audited | `quests/q10824_confronting_the_greatest_danger.rs` | round6-quests-d* |
+| Q10825_ForVictory | 178 | 100+ | audited | `quests/q10825_for_victory.rs` | round22-quests-b9 |
+| Q10826_LuckBefittingOfTheStatus | 204 | 100+ | audited | `quests/q10826_luck_befitting_of_the_status.rs` | round22-quests-b9 |
+| Q10827_StepUpToLead | 209 | 100+ | audited | `quests/q10827_step_up_to_lead.rs` | round22-quests-b9; J kept (F237): Exalted rank from 10823, not here |
+| Q10829_InSearchOfTheCause | 189 | 100+ | audited | `quests/q10829_in_search_of_the_cause.rs` | round6-quests-d* |
+| Q10830_TheLostGardenOfSpirits | 152 | 100+ | audited | `quests/q10830_the_lost_garden_of_spirits.rs` | round6-quests-d* |
+| Q10831_UnbelievableSight | 183 | 100+ | audited | `quests/q10831_unbelievable_sight.rs` | round6-quests-d* |
+| Q10832_EnergyOfSadnessAndAnger | 234 | 102+ | audited | `quests/q10832_energy_of_sadness_and_anger.rs` | round6-quests-d* |
+| Q10833_PutTheQueenOfSpiritsToSleep | 147 | 102+ | audited | `quests/q10833_put_the_queen_of_spirits_to_sleep.rs` | round6-quests-d* |
+| Q10836_DisappearedClanMember | 155 | 101+ | audited | `quests/q10836_disappeared_clan_member.rs` | round22-quests-b9 |
+| Q10837_LookingForTheBlackbirdClanMember | 213 | 101+ | audited | `quests/q10837_looking_for_the_blackbird_clan_member.rs` | round6-quests-d* |
+| Q10838_TheReasonForNotBeingAbleToGetOut | 191 | 101+ | audited | `quests/q10838_the_reason_for_not_being_able_to_get_out.rs` | round6-quests-d* |
+| Q10839_BlackbirdsNameValue | 183 | 101+ | audited | `quests/q10839_blackbirds_name_value.rs` | round6-quests-d* |
+| Q10840_TimeToRecover | 184 | 101+ | audited | `quests/q10840_time_to_recover.rs` | round6-quests-d* |
+| Q10841_DeepInsideAteliaFortress | 170 | 101+ | audited | `quests/q10841_deep_inside_atelia_fortress.rs` | round6-quests-d* |
+| Q10843_AnomalyInTheEnchantedValley | 143 | 100+ | audited | `quests/q10843_anomaly_in_the_enchanted_valley.rs` | round6-quests-d* |
+| Q10844_BloodyBattleSeizingSupplies | 205 | 101+ | audited | `quests/q10844_bloody_battle_seizing_supplies.rs` | round6-quests-d* |
+| Q10845_BloodyBattleRescueTheSmiths | 290 | 101+ | audited | `quests/q10845_bloody_battle_rescue_the_smiths.rs` | round22-quests-b9 |
+| Q10846_BloodyBattleMeetingTheCommander | 169 | 101+ | audited | `quests/q10846_bloody_battle_meeting_the_commander.rs` | round6-quests-d* |
+| Q10848_TrialsBeforeTheBattle | 265 | 99+ | audited | `quests/q10848_trials_before_the_battle.rs` | round6-quests-d* |
+| Q10849_TrialsForAdaptation | 309 | 102+ | audited | `quests/q10849_trials_for_adaptation.rs` | round6-quests-d* |
+| Q10851_ElvenBotany | 205 | 102+ | audited | `quests/q10851_elven_botany.rs` | round6-quests-d* |
+| Q10852_TheMotherTreeRevivalProject | 260 | 102+ | audited | `quests/q10852_the_mother_tree_revival_project.rs` | round6-quests-d* |
+| Q10853_ToWeakenTheGiants | 287 | 100+ | audited | `quests/q10853_to_weaken_the_giants.rs` | round22-quests-b9 |
+| Q10854_ToSeizeTheFortress | 425 | 101+ | audited | `quests/q10854_to_seize_the_fortress.rs` | round22-quests-b9 |
+| Q10856_SuperionAppears | 181 | 102+ | audited | `quests/q10856_superion_appears.rs` | round6-quests-d* |
+| Q10857_SecretTeleport | 202 | 102+ | audited | `quests/q10857_secret_teleport.rs` | round6-quests-d* |
+| Q10858_QueenRamonaControllerOfTheVessel | 150 | 102+ | audited | `quests/q10858_queen_ramona_controller_of_the_vessel.rs` | round6-quests-d* |
+| Q10859_OwnTheEarthAndTheHeavens | 150 | 102+ | audited | `quests/q10859_own_the_earth_and_the_heavens.rs` | round6-quests-d* |
+| Q10873_ExaltedReachingAnotherLevel | 143 | 103+ | audited | `quests/q10873_exalted_reaching_another_level.rs` | round22-quests-b9 |
+| Q10874_AgainstTheNewEnemy | 283 | 103+ | audited | `quests/q10874_against_the_new_enemy.rs` | round6-quests-d* |
+| Q10875_ForReputation | 178 | 103+ | audited | `quests/q10875_for_reputation.rs` | round22-quests-b9 |
+| Q10876_LeadersGrace | 164 | 103+ | audited | `quests/q10876_leaders_grace.rs` | round22-quests-b9; Left: no stew source (datapack, Java too) |
+| Q10877_BreakThroughCrisis | 191 | 103+ | audited | `quests/q10877_break_through_crisis.rs` | round6-quests-d* |
+| Q10879_ExaltedGuideToPower | 143 | 105+ | audited | `quests/q10879_exalted_guide_to_power.rs` | round6-quests-d* |
+| Q10880_TheLastOneStanding | 318 | 104+ | audited | `quests/q10880_the_last_one_standing.rs` | round6-quests-d* |
+| Q10881_ForThePride | 189 | 104+ | audited | `quests/q10881_for_the_pride.rs` | round6-quests-d* |
+| Q10882_VictoryCollection | 207 | 104+ | audited | `quests/q10882_victory_collection.rs` | round22-quests-b9; Left: storybooks have no source yet (Java TODO) |
+| Q10883_ImmortalHonor | 186 | 104+ | audited | `quests/q10883_immortal_honor.rs` | round22-quests-b9; Left: Camille/Kain have no spawn yet |
 
 ## Suggested next audits
 
@@ -634,7 +634,7 @@ Twelve batches cover every quest still partial or not audited (353). Families an
 
 10390, 10397†, 10398, 10399, 10401†, 10402, 10403, 10404†, 10405†, 10406†, 10408†, 10409†, 10410†, 10411†, 10412†, 10413†, 10414†, 10415†, 10416†, 10417, 10419†, 10420†, 10421†, 10422†, 10424†, 10425†, 10426†, 10427, 10736, 10737
 
-The letter quests run on `letter_quest.rs`, already audited in round 5; the per-quest parts (pages, rewards, the follow-up hunts) are what is left. 10736 shares `q10735_a_special_power.rs` with the audited 10735.
+The letter quests run on `quests/letter_quest.rs`, already audited in round 5; the per-quest parts (pages, rewards, the follow-up hunts) are what is left. 10736 shares `quests/q10735_a_special_power.rs` with the audited 10735.
 
 ### Batch 2: Levels 76–84: Navari's Varka/Ketra letters, Dragon Valley (10452), mid-level dailies
 
@@ -674,7 +674,7 @@ All partial through F-entries from porting; the Nikola chain (183–191) has onl
 
 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 576, 580, 581, 582, 583, 584, 585, 586, 587†, 588, 494, 497, 499, 773†, 774, 752, 753
 
-Most share `altar_and_fairy_missions.rs`, `isle_of_souls_missions.rs`, `kartia_missions.rs`, `special_boss_missions.rs`, `swampland_dailies.rs`, `fairy_settlement_dailies.rs`, `isle_of_souls_dailies.rs`, `kartia_incarnations.rs`.
+Most share `quests/altar_and_fairy_missions.rs`, `quests/isle_of_souls_missions.rs`, `quests/kartia_missions.rs`, `quests/special_boss_missions.rs`, `quests/swampland_dailies.rs`, `quests/fairy_settlement_dailies.rs`, `quests/isle_of_souls_dailies.rs`, `quests/kartia_incarnations.rs`.
 
 ### Batch 7: Hunters' Guild, Garden of Genesis, Orbis/Spezion story, 85–95
 
@@ -682,7 +682,7 @@ Most share `altar_and_fairy_missions.rs`, `isle_of_souls_missions.rs`, `kartia_m
 
 665, 666, 667, 668, 669, 670, 671, 672, 673, 10301, 10302, 10303, 10304, 10305, 10306, 10307, 10310, 10311†, 10312, 10315, 10316, 10317, 10318, 465, 466, 468, 469, 749, 462†, 493†
 
-`hunter_guild_hunts.rs` (666, 668–673) and `garden_of_genesis_dailies.rs` (468, 469) are shared.
+`quests/hunter_guild_hunts.rs` (666, 668–673) and `quests/garden_of_genesis_dailies.rs` (468, 469) are shared.
 
 ### Batch 8: Seeds, Guillotine Fortress, Tauti, the soul bottles, 80–98
 
@@ -714,7 +714,7 @@ Small mixed families; 511/512/726/727 go with the fortress and castle dungeons (
 
 10555, 10560, 10561, 10562, 10563, 10564, 10565, 10566, 10567, 10571, 10575, 10576, 10577, 10578, 10579, 10594, 10748, 10749, 10766, 10767, 10355, 10356, 10535, 10701, 10702, 10282, 10385
 
-`herphahs_last_lessons.rs` (10563–10565) and `best_choice_missions.rs` (10575–10579) are shared.
+`quests/herphahs_last_lessons.rs` (10563–10565) and `quests/best_choice_missions.rs` (10575–10579) are shared.
 
 ### Batch 12: Dimensional Warp, Annihilated Plains, Embryo, Teredor, 85–106
 

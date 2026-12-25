@@ -27,7 +27,7 @@ fn a_stale_accept_with_a_gift_shows_the_page_only() {
     assert_eq!(quest_cond(&world, PLAYER, Q451), Some(1));
 }
 
-/// A shared daily (485, through `adventurer_daily_hunt.rs`): the accept
+/// A shared daily (485, through `scripts/quests/adventurer_daily_hunt.rs`): the accept
 /// pressed again shows its page, as Java's plain case does.
 #[test]
 fn a_stale_accept_in_a_shared_file_shows_its_page() {

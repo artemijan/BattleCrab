@@ -111,7 +111,7 @@ fn eilhalder_comes_only_at_night() {
 fn rooney_is_placed_at_boot_and_moves_on() {
     let (mut world, mut rx) = world_of(80);
     world.force_roll(0);
-    crate::scripts::forge_of_the_gods::spawn_rooney(&mut world);
+    crate::scripts::ai::areas::forge_of_the_gods::spawn_rooney(&mut world);
     let rooney = living(&world, 32049);
     assert_eq!(rooney.len(), 1, "Rooney is in the world");
     let rooney = rooney[0];

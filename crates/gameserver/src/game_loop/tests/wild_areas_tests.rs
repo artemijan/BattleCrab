@@ -361,7 +361,7 @@ fn kaysen_is_let_out() {
         let template = world.data.door_data.get(door).unwrap().clone();
         crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     }
-    crate::scripts::nerva_prison::spawn_at_boot(&mut world);
+    crate::scripts::ai::areas::raiders_crossroads::nerva_prison::spawn_at_boot(&mut world);
     let prisons = all(&world, &[19459]);
     let kaysens = all(&world, &[19458]);
     assert_eq!((prisons.len(), kaysens.len()), (8, 8));

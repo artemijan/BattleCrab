@@ -1,7 +1,7 @@
 # Parity audit, round 25 backlog: quests
 
 Java = L2J_Mobius `368d1d560b0`, `L2J_Mobius_05.0_Salvation`: `dist/game/data/scripts/events/SavingSanta/SavingSanta.java`, `quests/Q00454_CompletelyLost/Q00454_CompletelyLost.java`, `model/itemcontainer/ItemContainer.java` (`transferItem`, `addItem`), `model/itemcontainer/PlayerInventory.java` (`addItem`), `managers/ItemManager.java` (`createItem`), `model/actor/Creature.java` (`onHitTarget`), `model/actor/Npc.java` (`canBeAttacked`), `config/NpcConfig.java` (`AltAttackableNpcs`), and the quest scripts named below.
-Port = `crates/gameserver/src/`: `scripts/saving_santa.rs`, `scripts/q00454_completely_lost.rs`, `game_loop/character/inventory.rs` (`give_transferred_item`), and the quest files named below.
+Port = `crates/gameserver/src/`: `scripts/events/saving_santa.rs`, `scripts/quests/q00454_completely_lost.rs`, `game_loop/character/inventory.rs` (`give_transferred_item`), and the quest files named below.
 Slice: 5 lines of `docs/salvation/backlog.md` (Quests).
 Legend: **F** fixed, **C** compared and matches (or the port already does what Java means), "Left:" with the reason. V/M/J as in the backlog.
 Tests: `game_loop/tests/round25_backlog_quests_tests.rs` (not run here; the main agent runs the suite).

@@ -7,7 +7,7 @@
 
 use super::*;
 
-use crate::scripts::baby_pets;
+use crate::scripts::ai::areas::beast_farm::baby_pets;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::PetOf;
 

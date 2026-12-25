@@ -11,7 +11,7 @@ use crate::game_loop::skills::trap;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
-use crate::scripts::energy_seeds;
+use crate::scripts::ai::others::energy_seeds;
 use data::seed_of_destruction::SodPlace;
 
 const ALLENOS: i32 = 32526;

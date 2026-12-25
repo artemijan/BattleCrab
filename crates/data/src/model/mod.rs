@@ -300,7 +300,7 @@ pub struct Player {
     /// (`FactionSystem.ini`, off on this dist,
     /// `game_loop::character::good_evil`), restored from and stored to
     /// `characters.faction` (1 good, 2 evil). The faction manager
-    /// (`scripts::faction_system`) sets it.
+    /// (`scripts::custom::faction_system`) sets it.
     pub is_good: bool,
     pub is_evil: bool,
     /// Java `Player._classIndex` — 0 is the base class, 1..=`MaxSubclass` are

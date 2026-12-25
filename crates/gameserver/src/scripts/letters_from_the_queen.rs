@@ -13,8 +13,8 @@
 //! Each quest file holds its `QueenLetter` as `QUEST`; the logic is here
 //! once.
 
-use super::letter_quest::Letter;
-use super::q10751_winds_of_fate_encounters::TOP_CENTER;
+use super::quests::letter_quest::Letter;
+use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 /// What one letter differs from the others in.

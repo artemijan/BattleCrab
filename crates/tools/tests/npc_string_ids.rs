@@ -135,18 +135,24 @@ const NOT_NPC_STRINGS: &[(&str, &str)] = &[
     // Class ids.
     ("game_loop/items/support_boxes.rs", "GLADIATOR"),
     ("game_loop/items/support_boxes.rs", "WARLORD"),
-    ("scripts/q10331_start_of_fate.rs", "MAGE"),
+    ("scripts/quests/q10331_start_of_fate.rs", "MAGE"),
     // A zone id.
-    ("scripts/enchanted_megaliths.rs", "HELLBOUND"),
+    (
+        "scripts/ai/areas/hellbound_island/beleths_magic_circle/enchanted_megaliths.rs",
+        "HELLBOUND",
+    ),
     // A castle id.
-    ("scripts/venom.rs", "RUNE"),
+    ("scripts/ai/areas/rune/rune_castle/venom.rs", "RUNE"),
     // Script states.
-    ("scripts/tauti_warzone.rs", "FIGHT"),
-    ("scripts/istina_cavern.rs", "FIGHT"),
-    ("scripts/istina_cavern.rs", "CHARGING"),
-    ("scripts/lindvior.rs", "CHARGE"),
+    ("scripts/ai/bosses/tauti/tauti_warzone.rs", "FIGHT"),
+    ("scripts/ai/bosses/istina/istina_cavern.rs", "FIGHT"),
+    ("scripts/ai/bosses/istina/istina_cavern.rs", "CHARGING"),
+    ("scripts/ai/bosses/lindvior.rs", "CHARGE"),
     // An item id.
-    ("scripts/q00020_bring_up_with_love.rs", "WATER_CRYSTAL"),
+    (
+        "scripts/quests/q00020_bring_up_with_love.rs",
+        "WATER_CRYSTAL",
+    ),
 ];
 
 /// `long` names `short` whole: equal, or `short` sits in it between `_`

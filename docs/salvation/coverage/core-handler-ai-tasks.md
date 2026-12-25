@@ -228,7 +228,7 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/scripting/ScriptEngine.java` | 223 | n/a | — | runtime Java script loader; scripts are compiled in (SCOPE.md "Dropped by decision", JAVA_TO_RUST_CHALLENGES.md #3) |
-| `gameserver/scripting/annotations/Disabled.java` | 31 | audited | `scripts/mod.rs`, `scripts/den_of_evil.rs` | parity-audit-2026-12-23-round5-bosses-b.md §2: `@Disabled` scripts are not registered (LimitBarrier removed; DenOfEvil zone part left out) |
+| `gameserver/scripting/annotations/Disabled.java` | 31 | audited | `scripts.rs`, `scripts/ai/areas/den_of_evil.rs` | parity-audit-2026-12-23-round5-bosses-b.md §2: `@Disabled` scripts are not registered (LimitBarrier removed; DenOfEvil zone part left out) |
 | `gameserver/scripting/engine/ScriptClassData.java` | 150 | n/a | — | runtime Java script loader; scripts are compiled in (SCOPE.md "Dropped by decision", JAVA_TO_RUST_CHALLENGES.md #3) |
 | `gameserver/scripting/engine/ScriptClassLoader.java` | 62 | n/a | — | runtime Java script loader; scripts are compiled in (SCOPE.md "Dropped by decision", JAVA_TO_RUST_CHALLENGES.md #3) |
 | `gameserver/scripting/engine/ScriptExecutor.java` | 227 | n/a | — | runtime Java script loader; scripts are compiled in (SCOPE.md "Dropped by decision", JAVA_TO_RUST_CHALLENGES.md #3) |
@@ -295,7 +295,7 @@ By package (units / lines):
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
 | `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `game_loop/space/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
-| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc/mod.rs` (`polygon_territory_point`), `scripts/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
+| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc/mod.rs` (`polygon_territory_point`), `scripts/ai/bosses/tiat/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
 | `gameserver/util/PrimeCapacityAllocator.java` | 313 | n/a | — | IdManager BitSet sizing; config-keys.md: the port's id counter has none |
 
 ### commons

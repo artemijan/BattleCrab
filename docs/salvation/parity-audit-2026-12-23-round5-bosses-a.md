@@ -14,7 +14,7 @@ Line numbers on the port side are from before this pass.
 
 ## 1. Antharas
 
-Java `ai/bosses/Antharas/Antharas.java` vs `game_loop/npc/bosses/antharas.rs`, `scripts/antharas_heart.rs`.
+Java `ai/bosses/Antharas/Antharas.java` vs `game_loop/npc/bosses/antharas.rs`, `scripts/ai/bosses/antharas_heart.rs`.
 
 1. **V: html events.** The dist pages send `ENTER` / `EXIT`; the port matched `enter` / `teleportOut` (`antharas_heart.rs:50-58`), so the buttons did nothing. **F**
 2. **V: restart while WAITING or IN_FIGHT re-arms nothing.** Java's constructor restarts `SPAWN_ANTHARAS` (WAITING) or `CHECK_ATTACK` + `SPAWN_MINION` (IN_FIGHT) and spawns at the idle point for every state but IN_FIGHT. **F** `antharas::on_spawned_from_record`.
@@ -27,14 +27,14 @@ Java `ai/bosses/Antharas/Antharas.java` vs `game_loop/npc/bosses/antharas.rs`, `
 9. **V: no earthquake on respawn.** Java `CLEAR_STATUS` sends `Earthquake(185708,114298,-8221,20,10)` to every online player. **F**
 10. **V: skill hits weighted as melee.** `damage.rs:784` passed `is_melee = true` for every hit; Java's ×1000 is only for `skill == null`. **F** passes `!hit.skill` (also for Baium).
 11. **M: breath 4110 cast at level 1;** Java uses level 2. **F** (round 6) `Choice::level`, the breath goes out at level 2 (`the_breath_attack_is_cast_at_level_two`).
-12. **V: sandstorm / fear phase and the bombers are missing.** **F** (round 6) a finished Terror (4108/5092) arms `TID_USED_FEAR` (7 s): he drops his AI (`CoreAiDisabled`) and walks to (177648,114816,-7735); `TID_FEAR_MOVE_TIMEOVER` re-issues the walk three times 5 s apart, then puts him there; on arrival he takes his AI back and each of the 18 `antaras_clear_npc_*` points sends six Dragon Bombers (29070, 50-100 off the point, 15 s to live) at its template's `suicide<n>_x/y`; `TID_FEAR_COOLTIME` (5 min) allows the next; the idle reset drops it all. Bombers cast 5042 and die on arriving, on a player entering aggro range, or on a blow from within 230 (`antharas::Sandstorm`, hooks in `scripts/antharas_heart.rs`). Java spawns each invisible point NPC only to read its template and delete it; the port reads the template and places none.
+12. **V: sandstorm / fear phase and the bombers are missing.** **F** (round 6) a finished Terror (4108/5092) arms `TID_USED_FEAR` (7 s): he drops his AI (`CoreAiDisabled`) and walks to (177648,114816,-7735); `TID_FEAR_MOVE_TIMEOVER` re-issues the walk three times 5 s apart, then puts him there; on arrival he takes his AI back and each of the 18 `antaras_clear_npc_*` points sends six Dragon Bombers (29070, 50-100 off the point, 15 s to live) at its template's `suicide<n>_x/y`; `TID_FEAR_COOLTIME` (5 min) allows the next; the idle reset drops it all. Bombers cast 5042 and die on arriving, on a player entering aggro range, or on a blow from within 230 (`antharas::Sandstorm`, hooks in `scripts/ai/bosses/antharas_heart.rs`). Java spawns each invisible point NPC only to read its template and delete it; the port reads the template and places none.
 13. **M: `manageSkills` is not re-run after a spell or on `CHECK_ATTACK`;** **M** core AI not disabled during the cinematic; **M** per-minute `getRandom(10)` hate decay; **M** threat-slot tie-break; **M** `SET_REGEN` armed from `onSpawn` always; **M** entry distance 3D 1000 of the Heart vs 2D of the leader; **M** respawn rolled in whole hours; **M** wave adds placed without the random offset. **F** (round 6): `onSpellFinished` arms `MANAGE_SKILL` (1 s) and `CHECK_ATTACK` decays every slot above 10 by `getRandom(10)` then runs `manageSkills`, which now returns while casting, AI-disabled or out of combat; `SPAWN_ANTHARAS` disables his AI until `START_MOVE`; the top slot is read Antharas's way (the secondary wins a tie with the primary, the tertiary must beat the pick); `SET_REGEN` is armed from every spawn and stops only on his death (Java cancels it on the idle reset and never re-arms it until a restart, a plain bug, not copied); the Heart gathers members within 3D 1000 of itself. Wave adds: not a gap, Java's `addSpawn(id, npc, true)` is the summon-spawn overload, which adds no offset (the port now also uses his heading, as Java does). Left: the respawn in whole hours, which is the shared `grand_boss` respawn roll for every boss, not this script's.
 
 ## 2. Baium
 
-Java `ai/bosses/Baium/Baium.java` vs `game_loop/npc/bosses/baium.rs`, `scripts/baium.rs`.
+Java `ai/bosses/Baium/Baium.java` vs `game_loop/npc/bosses/baium.rs`, `scripts/ai/bosses/baium.rs`.
 
-1. **V: html events** `ENTER` / `WAKE_UP` / `EXIT` vs the port's `enter` / `wakeUp` / `teleportOut` (`scripts/baium.rs:50-71`). **F**
+1. **V: html events** `ENTER` / `WAKE_UP` / `EXIT` vs the port's `enter` / `wakeUp` / `teleportOut` (`scripts/ai/bosses/baium.rs:50-71`). **F**
 2. **V: no speech at `PLAYER_KILL`.** Java says NpcString 22937 with the waker's name and, with `BaiumRecognizeHero`, shows 1000521 naming the first hero in zone 70051. **F**
 3. **V: skill hits weighted as melee** (`damage.rs:769-779`). **F** (see Antharas 10).
 4. **M:** `PLAYER_PORT`/`PLAYER_KILL` fallback to another player within 16000; `SPAWN_ARCHANGEL` attacks a dead waker with no status check. **F** (round 6) a waker beyond 16000 is replaced at `PLAYER_PORT` by a living player within 2000 of Baium in the lair (who is then struck at `PLAYER_KILL`; a waker still beyond 16000 is not); `SPAWN_ARCHANGEL` runs only IN_FIGHT, and with the waker dead Baium engages a living lair player instead. The port takes the nearest such player where Java takes the first its scan yields.
@@ -48,7 +48,7 @@ Java `ai/bosses/Core/Core.java` vs `game_loop/npc/bosses/core_boss.rs`.
 
 1. **V: only 3 of the 19 minions spawned.** Java places 10 Death Knights (29007), 5 Doom Wraiths (29008) and 4 Susceptors (29011) at fixed points. **F**
 2. **M: a minion killed while Core lives came back at its spawn point;** Java respawns it after 60 s where it fell. **F**
-3. **V: no exit cubes.** Java spawns two Teleportation Cubics (899099) for 15 min at (16502,110165,-6394) and (18948,110166,-6397). **F** (`scripts/core_cube.rs` serves `899099.html`).
+3. **V: no exit cubes.** Java spawns two Teleportation Cubics (899099) for 15 min at (16502,110165,-6394) and (18948,110166,-6397). **F** (`scripts/ai/bosses/core_cube.rs` serves `899099.html`).
 4. **J: the cube page's buttons have no handler in Java.** **F** the two buttons go to (17719,115590,-6584) and (17253,114232,-3440), what the page offers.
 5. **M: the death lines lacked the third, empty NpcString 18568.** **F**
 6. **M: minions were not raid minions** (`setIsRaidMinion`). **F**
@@ -64,7 +64,7 @@ Java `ai/bosses/Orfen/Orfen.java` vs `game_loop/npc/bosses/orfen.rs`.
 4. **V: the half-HP retreat was a silent `set_position`** and did not change her spawn point. Java `setSpawnPoint(0)` clears aggro, makes the nest her spawn and teleports. **F**
 5. **V: the respawn point.** Java rolls `getRandom(10)`: < 4 → (55024,17368,-5412), < 7 → (53504,21248,-5486), else (53248,24576,-5262). **F**
 6. **M: the drag said nothing and ignored summons.** Java says one of NpcStrings 1000028-1000030 with the attacker's name, and its `attacker` is the acting player, so a summon's hit drags its owner. **F**
-7. **M: no `onSkillSee`.** A skill with a positive effect point seen within 1000, one time in five: one of 1000028-1000031, the caster is pulled in and paralysed. **F** (`scripts/orfen.rs`).
+7. **M: no `onSkillSee`.** A skill with a positive effect point seen within 1000, one time in five: one of 1000028-1000031, the caster is pulled in and paralysed. **F** (`scripts/ai/bosses/orfen.rs`).
 8. **J: Riba Iren `onAttack` casts 4516 on the attacker** (a heal on the player). **F** the heal goes to Orfen (as the port already did), and now skips while Riba Iren is casting, as Java does.
 
 ## 5. Queen Ant
@@ -80,7 +80,7 @@ Java `ai/bosses/QueenAnt/QueenAnt.java` vs `game_loop/npc/bosses/queen_ant.rs`.
 
 ## 6. Valakas
 
-Java `ai/bosses/Valakas/Valakas.java` vs `game_loop/npc/bosses/valakas.rs`, `scripts/valakas_teleporters.rs`.
+Java `ai/bosses/Valakas/Valakas.java` vs `game_loop/npc/bosses/valakas.rs`, `scripts/ai/others/valakas_teleporters.rs`.
 
 1. **V: the gatekeepers opened doors 24210004-6;** Valakas's are 25140004-6 (Java `ValakasTeleporters`, `DoorData.xml`). **F**
 2. **V: restart while WAITING or FIGHTING re-arms nothing.** **F** `valakas::on_spawned_from_record`.
@@ -102,7 +102,7 @@ Java `ai/bosses/Valakas/Valakas.java` vs `game_loop/npc/bosses/valakas.rs`, `scr
 
 ## 7. Sailren
 
-Java `ai/bosses/Sailren/Sailren.java` vs `game_loop/npc/bosses/sailren.rs`, `scripts/sailren_altar.rs`.
+Java `ai/bosses/Sailren/Sailren.java` vs `game_loop/npc/bosses/sailren.rs`, `scripts/ai/bosses/sailren_altar.rs`.
 
 1. **V: html events** `ENTER` / `EXIT`. **F**
 2. **V: the cube's first talk teleported at once;** Java shows `32107.htm`. **F**
@@ -116,7 +116,7 @@ Java `ai/bosses/Sailren/Sailren.java` vs `game_loop/npc/bosses/sailren.rs`, `scr
 
 ## 8. Frintezza (Last Imperial Tomb)
 
-Java `instances/LastImperialTomb/LastImperialTomb.java` vs `scripts/last_imperial_tomb.rs`, `game_loop/npc/bosses/frintezza.rs`.
+Java `instances/LastImperialTomb/LastImperialTomb.java` vs `scripts/ai/bosses/frintezza/last_imperial_tomb.rs`, `game_loop/npc/bosses/frintezza.rs`.
 
 1. **V: `KILL_NPCS` lacked 18332 (Hall Keeper Patrol),** so the first room never cleared. **F**
 2. **V: entry skipped the template's conditions** (party/CC, leader, item 8073, 21-35 members, level 80, re-entry, max worlds). **F** entry goes through `enter_instance`.
@@ -143,13 +143,13 @@ Java `instances/LastImperialTomb/LastImperialTomb.java` vs `scripts/last_imperia
 
 ## 9. Zaken (Cavern of the Pirate Captain)
 
-Java `instances/CavernOfThePirateCaptain/CavernOfThePirateCaptain.java` vs `scripts/cavern_of_the_pirate_captain.rs`.
+Java `instances/CavernOfThePirateCaptain/CavernOfThePirateCaptain.java` vs `scripts/ai/bosses/zaken/cavern_of_the_pirate_captain.rs`.
 
 No new finding. The port's `call` (`:89-93`) also checks that the player is still in the instance before the crew attacks; no effect in play. Left.
 
 ## 10. Baylor (Baylor Warzone)
 
-Java `instances/BaylorWarzone/BaylorWarzone.java` vs `scripts/baylor_warzone.rs`.
+Java `instances/BaylorWarzone/BaylorWarzone.java` vs `scripts/ai/bosses/baylor/baylor_warzone.rs`.
 
 1. **M, unconfirmed: the third eye may be deleted before shot 19.** `on_spell_finished` (`:269`) deletes every eye. Whether that drops camera shot 19 (`:240`) depends on whether the 5401 cast time is scaled by attack speed. **F** (round 6): confirmed, shot 19 was lost. Eye 3 now stays while `START_SCENE_19` is pending and goes after the last shot. Java's own `NPC_DESPAWN` in `START_SCENE_15` would delete it before shots 18 and 19 (J); the port keeps the shots. Test `both_baylors_come_and_fall` (now expects all shots, the last at 700).
 2. **M: `START_SCENE_12` does not turn off the Baylors' random animation** (`:95-96`). **F** (round 6) (in `both_baylors_come_and_fall`).
@@ -158,7 +158,7 @@ Java `instances/BaylorWarzone/BaylorWarzone.java` vs `scripts/baylor_warzone.rs`
 
 ## 11. Beleth (leftovers)
 
-Java `ai/bosses/Beleth/Beleth.java` vs `scripts/beleth.rs`. Items already in the plan (statuses, F-numbers) are left out.
+Java `ai/bosses/Beleth/Beleth.java` vs `scripts/ai/bosses/beleth.rs`. Items already in the plan (statuses, F-numbers) are left out.
 
 1. **M: the closing scene's camera (29122) was spawned with the centre's heading 49152** (`:398`); Java uses `new Location(16323, 213170, -9357)`, heading 0. **F** (no test: the heading only changes how the client frames the shot).
 2. **M: reach measured in 3D.** Java measures 890 (fireball reach), 500 and 900 (`onAttack`) in 2D; the port used `within_3d` (`:546`, `:744`, `:750`). **F**

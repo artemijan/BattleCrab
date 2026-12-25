@@ -7,7 +7,7 @@ use crate::game_loop::npc::{npc_do_die, on_decay};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
-use crate::scripts::queen_shyeed::{self, BLESSING_ZONE, CRY_ZONE, SHYEED};
+use crate::scripts::ai::bosses::queen_shyeed::{self, BLESSING_ZONE, CRY_ZONE, SHYEED};
 use data::model::components::combat::CoreAiDisabled;
 
 const ANAIS: i32 = 25701;

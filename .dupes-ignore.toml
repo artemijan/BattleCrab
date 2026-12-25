@@ -991,7 +991,7 @@ fingerprint = "1ff17a3f33ce8cc5"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "64016885dd565fc7"
+fingerprint = "1086999a2f244db3"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1063,7 +1063,7 @@ fingerprint = "1e603bde0555381a"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "cc48d51adac22a0d"
+fingerprint = "88a2008bb4efec9e"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1071,7 +1071,7 @@ fingerprint = "e8053ff9595b4852"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "eba8983e5edb3ffa"
+fingerprint = "b40543e3034feef4"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1083,7 +1083,7 @@ fingerprint = "05566f9fd595e915"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "05dbbdb560b20ec8"
+fingerprint = "11e9b3e5578a1523"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1111,7 +1111,7 @@ fingerprint = "71deae5dc72b67d3"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "86fee0f585d10c43"
+fingerprint = "17e4254678b8e980"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1123,7 +1123,7 @@ fingerprint = "aa25dab0cff8e9c2"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "05759c64ba75c744"
+fingerprint = "31d15c658d747283"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1139,7 +1139,7 @@ fingerprint = "520573e8796f1e34"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "57533a872c2fc09b"
+fingerprint = "4cee4622187fea6d"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1171,7 +1171,7 @@ fingerprint = "f8e491465a32b72e"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "0b764de146daa8c6"
+fingerprint = "7b62a63263eac3eb"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1215,7 +1215,7 @@ fingerprint = "766d319c9208f501"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "8677b813efb4af74"
+fingerprint = "f49db447ea89b6e9"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1223,7 +1223,7 @@ fingerprint = "87b3af5a22194217"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "a02c61bd549857f4"
+fingerprint = "fdea88d8aab3d4da"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1235,7 +1235,7 @@ fingerprint = "d5a7890542d4fc94"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "e760367ffc8ac22f"
+fingerprint = "8857fbd8020d28e3"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1319,7 +1319,7 @@ fingerprint = "3aa872253e734169"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "450d8242688c9fac"
+fingerprint = "1908d2073c38b28c"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1351,7 +1351,7 @@ fingerprint = "74ace39a00c6f4b6"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "7649ce970358e41c"
+fingerprint = "46a80b3f82f613a9"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1363,11 +1363,11 @@ fingerprint = "835bc57f1dcc094f"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "93a6dc2a5a59addd"
+fingerprint = "582e5be849f40fd2"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "95b7b91a2e456aca"
+fingerprint = "aca292ef285bcb2a"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1375,7 +1375,7 @@ fingerprint = "9bc4616f3a092377"
 reason = "each script sets its own movie variable (TI_YESEGIRA_MOVIE, TI_presentation_movie)"
 
 [[ignore]]
-fingerprint = "a81bb4094fc8754d"
+fingerprint = "1bbc40e09dc5ce06"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -1395,7 +1395,7 @@ fingerprint = "aea93baf509d274a"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "afa9c641ba5b63c5"
+fingerprint = "1ba4fcfc15f9dce4"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
@@ -2047,7 +2047,7 @@ fingerprint = "46ad34a0844e262c"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "ed7006e91ee9258c"
+fingerprint = "f54c012fb4b54309"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]

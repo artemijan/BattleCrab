@@ -558,7 +558,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, valakas_oid: i32, step: u
 // ---------------------------------------------------------------------------
 
 /// The Teleport Cubic — its `teleportOut` talk is already routed by
-/// `scripts::valakas_teleporters`; the kill just has to spawn the cubes.
+/// `scripts::ai::others::valakas_teleporters`; the kill just has to spawn the cubes.
 const CUBE: i32 = 31759;
 
 /// `addSpawn(..., 900000)` — the cubes' 15-minute despawn, in ticks.
@@ -708,7 +708,7 @@ fn broadcast_to_lair(world: &World, pkt: &[u8]) {
 
 // ---------------------------------------------------------------------------
 // The entry flow (Java `ai/others/ValakasTeleporters`), reached through
-// `scripts::valakas_teleporters`. Slice 15 built the cinematic and never wired
+// `scripts::ai::others::valakas_teleporters`. Slice 15 built the cinematic and never wired
 // a caller; this is the caller.
 // ---------------------------------------------------------------------------
 

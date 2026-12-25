@@ -7,7 +7,7 @@ Outcome: **F** = fixed in this pass (with a test where one could be written); ot
 
 The pass was built and passed clippy; the tests were not run (the main agent runs them after the merge). New tests are in `game_loop/tests/round20_monsters_servitors_vehicles_tests.rs`.
 
-## 1. Small monster behaviours (`scripts/mob_behaviours.rs`)
+## 1. Small monster behaviours (`scripts/ai/others/mob_behaviours.rs`)
 
 1. **V: `FleeMonsters` listed the wrong mobs.** Java's list is the eight Victims 18150–18157, the Rabbit 20002, the Grey Elpy 22228 and the Mutated Elpy 25604. The port listed 20002 and Interlude's Elpy 20432, which is not on Java's list. So the Grey Elpy, the only one of them with spawns here (30), stood and fought. **F**: Java's list. Tests `a_grey_elpy_switches_its_ai_off_and_runs_away`, `interludes_elpy_does_not_flee`.
 2. **M: `FleeMonsters` neither turned the core AI off nor ran.** Java calls `disableCoreAI(true)` and `setRunning()` before the `MOVE_TO`. A struck mob never fights back or thinks for itself again; every later hit sends it off once more. **F**: both calls (`CoreAiDisabled` stops `think`). Same test.
@@ -19,7 +19,7 @@ The pass was built and passed clippy; the tests were not run (the main agent run
 8. **M: `PolymorphingAngel` was an Interlude script.** It is not in Salvation's tree, and its five angels have no spawns here. **F**: removed. The test `killing_an_angel_raises_its_twin` was removed with it.
 9. Matching: the `MOBSPAWNS` table and the three bark groups (1000406–1000414 in Java's order). `TimakOrcTroopLeader`'s `getRandom(1, 100) <= SummonPrivateRate`, its count below three, the first missing `Privates` entry and its barks (1000294, 1000403, 1000405, 1000404). `NonLethalableNpcs` (Headquarters 35062).
 
-## 2. Combat scripts (`scripts/combat_npcs.rs`)
+## 2. Combat scripts (`scripts/ai/others/combat_npcs.rs`)
 
 1. **V: `Gordon` was not ported.** The walking raid boss (29095, a `RaidbossSpawns` entry on a 67-node route) has two hooks in Java. `onCreatureSee` gives a player with a cursed weapon equipped `addAttackPlayerDesire`. `onSpawn` calls `setCanReturnToSpawnPoint(false)`. The port moved him along his route but did neither. **F**: new `Gordon` script, using `npc_stay_put` and 999 hate, run, ATTACK. Tests `gordon_does_not_return_to_his_spawn_point`, `gordon_goes_for_a_cursed_weapon_wielder`.
 2. `AltarOfEvil` matches: the pull happens once, beyond 200, from both `onAttack` and `onNpcHate`, and `onNpcHate` returns `true`. Then the screen message 1811218 (TOP_CENTER, 5 s) and the teleport to the Rifter.
@@ -27,7 +27,7 @@ The pass was built and passed clippy; the tests were not run (the main agent run
 4. `CrimsonHatuOtis` matches: Spinning Slasher 5 s after the first blow and then every 60 s, Haste and the shout below 30 %, timers cancelled on kill.
 5. `PrisonGuards` matches: the stamp chance with the ≤ 3 stamps and range-100 gates, petrify or silence on anyone without the Event Timer, the aggro list cleared after either lands, `onNpcHate` = racing, the head guard immobile and invulnerable, and the walkers' 30 s home check. See Left for the home check's in-combat test.
 
-## 3. Servitor NPCs (`scripts/servitor_npcs.rs`, `scripts/sin_eater.rs`)
+## 3. Servitor NPCs (`scripts/ai/others/servitors/servitor_npcs.rs`, `scripts/ai/others/servitors/sin_eater.rs`)
 
 1. **M: the Sin Eater's death bark only came when the pet's death cost exp.** Java's `ON_CREATURE_DEATH` listener fires on every death. The port called it inside `pet_do_die`'s penalty gate, so a death in a duel or an arena (outside a siege) was silent. **F**: the bark comes before the gate. Test `a_sin_eater_dying_in_a_duel_still_complains`.
 2. **J, kept as fixed:** Java's `TALK` timer is keyed on the owner and speaks through `player.getPet()`. After a swap to another pet, that pet would voice the Sin Eater's lines under its own npc id. The port's beat is tied to the Sin Eater's object and ends with it.
@@ -48,7 +48,7 @@ The pass was built and passed clippy; the tests were not run (the main agent run
 
 1. Matches. `onKill`: the killer's command channel, else party, else the killer alone; members within 2D 2500 of the killer and level ≥ 99. `Player.updateMonsterBook`: counted up to the last reward's kills, `ExMonsterBookCloseForce`, and the reward icon when the next reward is due. F261 stays as fixed.
 
-## 6. WarriorFishingBlock (`scripts/warrior_fishing_block.rs`)
+## 6. WarriorFishingBlock (`scripts/ai/others/warrior_fishing_block.rs`)
 
 1. **M: the caught monster waited for its next aggro scan.** Java's `SPAWN` timer runs `addDamageHate(target, 0, 2000)` and then `notifyAction(ATTACKED, target)`, which runs the monster and sets ATTACK at once. The port only added hate. **F**: `minions::add_hate(…, 2000)`. No spawn on the dist uses these monsters (round 4 "Not reached"). The script is now compared line by line: the string ids 1010400–1010408, the 33 % attack shout, the 2 s and 50 s timers, and the decay without a target.
 
@@ -64,7 +64,7 @@ The pass was built and passed clippy; the tests were not run (the main agent run
    - The system message ids (F166 stays as fixed).
    - The fares and oust points; spawn headings.
 
-## 8. AirShipGludioGracia (`scripts/air_ship_gludio_gracia.rs`, `game_loop/space/airships.rs`)
+## 8. AirShipGludioGracia (`scripts/vehicles/air_ship_gludio_gracia.rs`, `game_loop/space/airships.rs`)
 
 1. **V: the scheduled airship flew at 280 instead of 350.** `getNewAirShip` spawns it at 280 / 2000. But every point of its four paths is `new VehiclePathPoint(x, y, z)`, which defaults to 350 / 4000, and `executePath` / `moveToNextRoutePoint` take up both whenever they are above 0. The port's points carried 280 and no rotation, so each leg took 25 % longer. `ExAirShipInfo` also always reported 2000. **F**: the points are 350 / 4000. `AirShip.rotation` (2000 at spawn) is taken up by `execute_path` and `next_route_point` through `take_point_speeds`, and `ExAirShipInfo` reports it. A jump point's `rotationSpeed` stays its heading. Clan airships benefit too: their paths' 280 / 2000 now set the rotation, and Keucereus South's arrival points are 350 / 4000. Tests `the_scheduled_airship_flies_at_its_path_points_speed`, `a_clan_airships_arrival_takes_its_points_speeds`.
 2. Matching:
@@ -74,7 +74,7 @@ The pass was built and passed clippy; the tests were not run (the main agent run
    - The shouts 1800220–1800223 from the Flight Device within 600 (F54 stays as fixed).
    - The boarding refusals in Java's order, and `onFirstTalk`.
 
-## 9. AirShipController and its four docks (`scripts/air_ship_controller.rs`, `game_loop/space/clan_airships.rs`)
+## 9. AirShipController and its four docks (`scripts/vehicles/air_ship_controller.rs`, `game_loop/space/clan_airships.rs`)
 
 1. Per-dock data matches Java for SoI, SoD, Keucereus North and South:
    - Zone ids 50600–50603 and location ids 101, 102, 100, 100.

@@ -8,14 +8,14 @@ Status (2026-12-24): one V, eleven M and one J fixed; nothing left open inside t
 
 Covered: batch 10 of `coverage/quests.md`'s "Suggested next audits", twenty-seven quests:
 15, 16, 17, 19, 618, 627, 663, 129, 144, 146, 310, 551, 645, 902, 905, 492, 10504, 10505, 10290, 10291, 511, 512, 726, 727, 789, 833, 835.
-The shared files they run on were read with them: `scripts/hierarch_altar_round.rs` (16, 17), `scripts/under_foot.rs` (511, 512), `scripts/within_the_darkness.rs` (726, 727), `scripts/dragon_jewel.rs` (10504, 10505), and the quest chooser in `game_loop/quests/dispatch.rs` (146).
+The shared files they run on were read with them: `scripts/quests/hierarch_altar_round.rs` (16, 17), `scripts/under_foot.rs` (511, 512), `scripts/within_the_darkness.rs` (726, 727), `scripts/quests/dragon_jewel.rs` (10504, 10505), and the quest chooser in `game_loop/quests/dispatch.rs` (146).
 Each quest's whole Java script was compared: events and their gates, talk pages by state and cond, kill credit (party picks, ranges, chances, counters), rewards, level/class gates, repeat and daily handling, and that every page the port returns exists in the quest's dist folder.
 
 Tests: `game_loop/tests/round22_quests_b10_mixed_leftovers_tests.rs` (named `round22_b10::…` below).
 
 ## 1. 663 Seductive Whispers
 
-1. **V: a win streak never passed one win.** In Java the 50-bead buy-in (`30846-15.html`, Java 233) only takes the beads; `winCount` lives on until a loss (`reset(true)`) or the prize button. After a win, the page `30846-18.html` offers "play on" (`30846-19.html`), which links back to the buy-in, so successive deals build the streak the 2–8-win prizes pay for. The port's buy-in (`scripts/q00663_seductive_whispers.rs`, F187) called `reset(ctx, true)`, wiping the streak, so only the one-win prize could ever be had. **F**: the buy-in (and the practice buy-in, which in Java does not touch the streak either) resets only the cards; a won deal ends the deal (`game` unset) for both kinds so the next draw needs a new buy-in; the prize button pays whatever streak there is, as Java's does. Test: `round22_b10::q663_a_streak_runs_over_successive_deals`.
+1. **V: a win streak never passed one win.** In Java the 50-bead buy-in (`30846-15.html`, Java 233) only takes the beads; `winCount` lives on until a loss (`reset(true)`) or the prize button. After a win, the page `30846-18.html` offers "play on" (`30846-19.html`), which links back to the buy-in, so successive deals build the streak the 2–8-win prizes pay for. The port's buy-in (`scripts/quests/q00663_seductive_whispers.rs`, F187) called `reset(ctx, true)`, wiping the streak, so only the one-win prize could ever be had. **F**: the buy-in (and the practice buy-in, which in Java does not touch the streak either) resets only the cards; a won deal ends the deal (`game` unset) for both kinds so the next draw needs a new buy-in; the prize button pays whatever streak there is, as Java's does. Test: `round22_b10::q663_a_streak_runs_over_successive_deals`.
 2. **J: Wilbert's first draw never dealt the last card.** `getRandomCard` (Java 395) picks `getRandom(0, 7)` from the cards not drawn; on Wilbert's first draw nine are left, so the ninth (by order, the sun 5 unless the player holds it) never came. **F**: the pick is over every card left (`J, fixed` in the code).
 
 ## 2. 144 Pailaka - Injured Dragon

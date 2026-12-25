@@ -664,7 +664,7 @@ fn a_provisional_lease_runs_out() {
     // A lease still running is left alone.
     gv(&mut world, "PCH_OWNER_191", 78);
     gv(&mut world, "PCH_TIME_191", commons::util::now_millis());
-    crate::scripts::provisional_halls::restore_resets(&mut world);
+    crate::scripts::ai::others::provisional_halls::restore_resets(&mut world);
     advance_ticks(&mut world, 12);
     assert!(!world.global_vars.contains_key("PCH_OWNER_190"));
     assert!(!world.global_vars.contains_key("PCH_TIME_190"));

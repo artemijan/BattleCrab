@@ -39,7 +39,7 @@ Java `SayuneData.java`, `SayuneEntry.java` vs `data/sayune_data.rs`.
 
 ## 5. Gracia seeds and the Balthus Knights
 
-Java `GraciaSeedsManager.java`, `BalthusKnightManager.java`, `BalthusKnightZone.java` vs `scripts/energy_seeds.rs`, `scripts/balthus_npcs.rs`.
+Java `GraciaSeedsManager.java`, `BalthusKnightManager.java`, `BalthusKnightZone.java` vs `scripts/ai/others/energy_seeds.rs`, `scripts/ai/others/balthus_knights/balthus_npcs.rs`.
 
 1. Compared and matching: the Seed of Destruction states (1 fortress, 2 open for `SoDStage2Length`, 3 falls back to 1), the global variables `SoDState`/`SoDTiatKilled`/`SoDLSCDate`, the boot path (an expired state 2 closes, a running one schedules its end), `increaseSoDTiatKilled` and the open at `SoDTiatKillCount` (F235 holds the rest); `checkSpawnLocation` (phase 1 → nest camp, 2 → barracks, anything else reset to 2) for an allowed class logging in inside the zone.
 2. **M: `removeDragonWeapons` has no caller in Java.** Left: nothing to port.

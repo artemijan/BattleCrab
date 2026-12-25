@@ -14,7 +14,7 @@ Tests: `game_loop/tests/round22_quests_b9_exalted_atelia_tests.rs`.
 
 ## 1. 10812 Facing Sadness
 
-1. **M: Elikia's cond-2 page without the proofs.** Java `Q10812` onTalk shows 31620-07 at cond 2 only while the player holds all 8,000 Proofs of Disposal, the no-quest page otherwise. Port `scripts/q10812_facing_sadness.rs` showed 07 at cond 2 whatever the count. **F**: the page waits for the count. Test: `q10812_elikia_waits_for_every_proof`.
+1. **M: Elikia's cond-2 page without the proofs.** Java `Q10812` onTalk shows 31620-07 at cond 2 only while the player holds all 8,000 Proofs of Disposal, the no-quest page otherwise. Port `scripts/quests/q10812_facing_sadness.rs` showed 07 at cond 2 whatever the count. **F**: the page waits for the count. Test: `q10812_elikia_waits_for_every_proof`.
 2. **M, Left: one sound at the last proof.** Java plays the item sound for every proof and the step sound on top at the 8,000th (`setCond(2, true)`); the port plays the step sound alone there. The same holds for 10813, 10819, 10882, 10598 and others: the two overlap in the client, and the port's quest scripts play one sound per event throughout. Left.
 
 ## 2. 10814 Befitting of the Status

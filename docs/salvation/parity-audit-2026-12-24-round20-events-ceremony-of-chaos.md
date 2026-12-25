@@ -43,7 +43,7 @@ Java `CeremonyOfChaos.java` vs `game_loop/events/ceremony_of_chaos.rs`.
 
 ## 5. TvT
 
-Java `custom/events/TeamVsTeam/TvT.java` vs `game_loop/events/tvt.rs`, `scripts/tvt.rs`.
+Java `custom/events/TeamVsTeam/TvT.java` vs `game_loop/events/tvt.rs`, `scripts/custom/events/team_vs_team/tvt.rs`.
 
 1. **V: the level floor was 76.** Salvation's `MINIMUM_PARTICIPANT_LEVEL` is 85. **F**. Test `tvt_takes_level_85`.
 2. **V: the reward was 100,000 Adena.** Java's `REWARD` is 1,000,000. **F**; the two reward assertions in `tvt_tests.rs` follow.

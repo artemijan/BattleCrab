@@ -2,7 +2,7 @@
 
 Java = L2J_Mobius 368d1d560b0, `L2J_Mobius_05.0_Salvation`. Read: `model/actor/Creature.java` (`moveToLocation`'s offset/`distance < 1` gate, `moveToNextRoutePoint`), `ai/AbstractAI.java` (`notifyAction`'s ARRIVED case, `moveToPawn`, `moveTo`, `clientStoppedMoving`), `ai/CreatureAI.java` (`onActionArrived`), `managers/WalkingManager.java` (`onArrived`), `model/script/Quest.java` (`addKillId`), `quests/Q00493_KickingOutUnwelcomeGuests/Q00493_KickingOutUnwelcomeGuests.java`.
 
-Port = `crates/gameserver/src/` (paths below are relative to it): `game_loop/npc/ai/{mod,movement}.rs`, `game_loop/space/visibility.rs`, `model/movement.rs`, `game_loop/npc/walkers.rs` (read), `game_loop/quests/dispatch.rs` (read), `scripts/seal_of_shilen_missions.rs`.
+Port = `crates/gameserver/src/` (paths below are relative to it): `game_loop/npc/ai/{mod,movement}.rs`, `game_loop/space/visibility.rs`, `model/movement.rs`, `game_loop/npc/walkers.rs` (read), `game_loop/quests/dispatch.rs` (read), `scripts/quests/seal_of_shilen_missions.rs`.
 
 Severity: V = visible in ordinary play, M = minor/edge, J = Java's own bug (the port does what Java means).
 Outcome: **F** fixed in this round; **C** compared and matches; "Left:" with the reason otherwise.
@@ -24,7 +24,7 @@ Built with `cargo check` and clippy; the tests were not run (the main agent runs
    Tests `a_sub_unit_move_drops_a_plain_leg_under_way`, `a_sub_unit_move_on_a_route_goes_on_to_the_next_point`.
 
 3. **M** Q493 sends the NPC log list on every kill that does not finish the step; Java's `actionForEachPlayer` sends nothing itself (check `Quest.notifyKill`) — round28-backlog-misc §Left.
-   **F** `Quest.addKillId`'s listener runs `onKill`, then `if (!getNpcLogList(player).isEmpty()) sendNpcLogList(player)` for the killer only; the port's `quests::dispatch::notify_kill` already has that tail. Q493's `on_kill` (`scripts/seal_of_shilen_missions.rs`) no longer sends the list per party member, so the killer gets one list per kill (it had two) and a party mate none (it had one). The `setCond(2)` that finishes the step still sends its list through `QuestState.setCond`, as in Java.
+   **F** `Quest.addKillId`'s listener runs `onKill`, then `if (!getNpcLogList(player).isEmpty()) sendNpcLogList(player)` for the killer only; the port's `quests::dispatch::notify_kill` already has that tail. Q493's `on_kill` (`scripts/quests/seal_of_shilen_missions.rs`) no longer sends the list per party member, so the killer gets one list per kill (it had two) and a party mate none (it had one). The `setCond(2)` that finishes the step still sends its list through `QuestState.setCond`, as in Java.
    Test `q493_kill_sends_the_log_list_to_the_killer_once`.
 
 ## Behaviour changes other tests may see

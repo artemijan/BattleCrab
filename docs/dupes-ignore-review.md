@@ -73,7 +73,7 @@ Line numbers are from before the change.
 | `skills/cast/channeling.rs:216` `buff_level` | `skills::effects::maybe_buff_level` (`skills/effects/traits.rs`); its callers in `effects/triggers.rs` (7), `items/item_skills.rs` and the tests use it |
 | `skills/limits.rs:63` `held_level` | `maybe_buff_level` |
 | `npc/bosses/valakas.rs:194` `regen_level_worn` body | calls `maybe_buff_level(..).unwrap_or(0)` |
-| `scripts/hot_springs.rs:28`, `scripts/npc_buffers.rs:57`: inline Buffs lookups | `maybe_buff_level` |
+| `scripts/ai/areas/hot_springs.rs:28`, `scripts/ai/others/npc_buffers.rs:57`: inline Buffs lookups | `maybe_buff_level` |
 | `commerce/sell_buffs.rs:701`, `skills/replace.rs:24`, `automation/use_items.rs:933` `known_level` (SkillBook level) | one `known_level` in `game_loop/skills/mod.rs` |
 | `items/handlers.rs:651` `item_is_equipped`, `items/appearance.rs:113` and `items/item_mana.rs:139` `is_equipped` | one `item_is_equipped` in `game_loop/items/mod.rs` |
 | `model/inventory.rs:745` `Inventory::set_enchant_level` | `Inventory::set_item_enchant` (doc comments merged) |
@@ -97,7 +97,7 @@ bytes, no RNG call added, removed or reordered.
   Done in M3: the one copy is `space::zones::in_peace_zone`, both old copies
   are gone and entry `20d8cd5720f184e2` with them. `combat/pvp.rs` `in_peace`
   is *not* a copy: it also counts no-PvP zones.
-- **`scripts/helios.rs` and `scripts/ramona.rs` `on_damage_received`**
+- **`scripts/ai/bosses/helios.rs` and `scripts/ai/bosses/ramona.rs` `on_damage_received`**
   are the same boss-threat forwarder (only a local's name differs). Reviewed in
   M3 and kept: each is its script's port of Java's own `refreshAiParams`
   override, a trait method; a shared helper would still leave two forwarding

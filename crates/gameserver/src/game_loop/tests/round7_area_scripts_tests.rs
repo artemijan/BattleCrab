@@ -237,7 +237,7 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     assert!(inside(&siege, BATTLEFIELD) && !inside(&town, BATTLEFIELD));
 
     world.force_rolls([0]);
-    crate::scripts::gainak_siege::start(&mut world);
+    crate::scripts::ai::areas::gainak_underground::gainak_siege::start(&mut world);
     go(&mut world, TOWN);
     assert!(flag(&world, ZoneKind::Peace));
     go(&mut world, BATTLEFIELD);
@@ -276,10 +276,14 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
             .unwrap()
             .pvp_kills
     };
-    crate::scripts::gainak_siege::on_player_death(&mut world, PLAYER, victim);
+    crate::scripts::ai::areas::gainak_underground::gainak_siege::on_player_death(
+        &mut world, PLAYER, victim,
+    );
     assert_eq!(kills(&world), 1);
     stand(&mut world, victim, TOWN);
-    crate::scripts::gainak_siege::on_player_death(&mut world, PLAYER, victim);
+    crate::scripts::ai::areas::gainak_underground::gainak_siege::on_player_death(
+        &mut world, PLAYER, victim,
+    );
     assert_eq!(kills(&world), 1);
 
     // A fallen assassin is back a minute later.

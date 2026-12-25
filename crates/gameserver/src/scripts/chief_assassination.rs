@@ -8,8 +8,8 @@
 //!
 //! The pages are named `<npc id>-<page>`.
 
-use super::q10421_assassination_of_the_varka_silenos_commander::reward_stone;
-use super::q10751_winds_of_fate_encounters::ERTHEIA;
+use super::quests::q10421_assassination_of_the_varka_silenos_commander::reward_stone;
+use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const KAMPF: i32 = 27516;

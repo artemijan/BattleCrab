@@ -39,7 +39,7 @@ Compared against all six templates (205–210): parameters (doors, helper ids, r
 
 ## 5. Kartia helpers and support troops
 
-`KartiaHelper{Adolph,Barton,Hayuk,Eliyah,Elise,Guardian}` and `KartiaSupportTroop` vs `scripts/kartia_helpers.rs` (one script for all seven).
+`KartiaHelper{Adolph,Barton,Hayuk,Eliyah,Elise,Guardian}` and `KartiaSupportTroop` vs `scripts/instances/kartia_helpers.rs` (one script for all seven).
 
 1. Compared and matching: the 3 s `CHECK_ACTION` and 6 s `USE_SKILL` timers from status 1 (here the `start` event), keep-up (300 run, 600 teleport to +50 z, ±100 or the spirits' ±50), Adolph's own hunt within 500 (not mirrors, not friends, targetable, in sight), the others joining Adolph's fight and the spirits Eliyah's target, the skill tables and their lines (`getRandom(n + 1)`, 0 and 1 for the first skill), the 25% MP gate, Adolph's Final Ultimate Defense below 50% HP, his aggression aura's 10000 hate on monsters within 300, the attacked reply (and Adolph's hate skill), Elise's heal choice (several below 80%: Progressive Heal and 20% each; one: Radiant Heal; none: Recharge below 50% MP), Adolph's death destroying the instance, Eliyah's taking his spirits with him, the troop's two lines and 1 s target check.
 2. Kept: helpers look their leaders up rather than learn them from `onCreatureSee` within 200; the spirits are started by Eliyah's own start (F214).

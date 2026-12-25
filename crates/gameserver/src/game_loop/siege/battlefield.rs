@@ -79,7 +79,7 @@ pub(crate) fn killed_control_tower(world: &mut World, npc_oid: i32) {
         // what the caster is told (`death::revive_request`). It does
         // **not** gate the restart-point respawn; the tower consequence that
         // does bite is the mass gatekeeper's 8-minute delay
-        // (`scripts::castle_services`).
+        // (`scripts::ai::others::castle_services`).
     }
 }
 

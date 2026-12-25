@@ -1,11 +1,11 @@
 //! What the scripted grand-boss fights keep between two events: the state
 //! `World` holds for each (`World::trasken`, `World::necropolis`, …). The
-//! fights themselves are scripts (`scripts::trasken`, `scripts::lindvior`,
-//! `scripts::helios`, `scripts::ramona`, `scripts::kelbim`,
-//! `scripts::anakim_and_lilith`, `scripts::beleth`); their state lives here so
+//! fights themselves are scripts (`scripts::ai::bosses::trasken`, `scripts::ai::bosses::lindvior`,
+//! `scripts::ai::bosses::helios`, `scripts::ai::bosses::ramona`, `scripts::ai::bosses::kelbim`,
+//! `scripts::ai::bosses::anakim_and_lilith`, `scripts::ai::bosses::beleth`); their state lives here so
 //! that `World` does not name the scripts.
 
-/// The fight going on in Trasken's cave (`scripts::trasken`).
+/// The fight going on in Trasken's cave (`scripts::ai::bosses::trasken`).
 #[derive(Debug, Clone, Default)]
 pub struct TraskenFight {
     /// When it began: what one fight left to be done, the next does not do.
@@ -21,7 +21,7 @@ pub struct TraskenFight {
     pub(crate) heart_ends: Option<u64>,
 }
 
-/// The fight going on at Lindvior's altar (`scripts::lindvior`).
+/// The fight going on at Lindvior's altar (`scripts::ai::bosses::lindvior`).
 #[derive(Debug, Clone, Default)]
 pub struct LindviorFight {
     pub(crate) stage: i32,
@@ -37,7 +37,7 @@ pub struct LindviorFight {
     pub(crate) empty: u64,
 }
 
-/// The fight at Helios's throne (`scripts::helios`).
+/// The fight at Helios's throne (`scripts::ai::bosses::helios`).
 #[derive(Debug, Clone, Default)]
 pub struct HeliosFight {
     /// Which of the script's `FORMS` he has, or is about to take.
@@ -51,7 +51,7 @@ pub struct HeliosFight {
 }
 
 /// The fight in Queen Ramona's controller room, from when the Controller can
-/// be broken (`scripts::ramona`).
+/// be broken (`scripts::ai::bosses::ramona`).
 #[derive(Debug, Clone, Default)]
 pub struct RamonaFight {
     /// Which of the script's `FORMS` she has, or is about to take.
@@ -64,7 +64,7 @@ pub struct RamonaFight {
     pub(crate) idle: u64,
 }
 
-/// The fight in the Atelia Castle (`scripts::kelbim`).
+/// The fight in the Atelia Castle (`scripts::ai::bosses::kelbim`).
 #[derive(Debug, Clone, Default)]
 pub struct KelbimFight {
     /// Kelbim himself, 0 before he comes.
@@ -75,7 +75,7 @@ pub struct KelbimFight {
     pub(crate) idle: u64,
 }
 
-/// A raid on Anakim or on Lilith (`scripts::anakim_and_lilith`).
+/// A raid on Anakim or on Lilith (`scripts::ai::bosses::anakim_and_lilith`).
 #[derive(Debug, Clone, Default)]
 pub struct NecropolisRaid {
     /// Everyone it brought and who still stands: the guards, the ways and the
@@ -89,7 +89,7 @@ pub struct NecropolisRaid {
 }
 
 /// What lasts from one moment of Beleth's chamber to the next
-/// (`scripts::beleth`).
+/// (`scripts::ai::bosses::beleth`).
 #[derive(Debug, Clone, Default)]
 pub struct BelethChamber {
     /// The step of the scene going on, 0 while there is none.

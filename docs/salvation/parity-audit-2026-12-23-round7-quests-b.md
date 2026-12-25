@@ -7,7 +7,7 @@ Status (2026-12-23): every V and M fixed (**F**); the J findings are done as Jav
 
 Covered: batch 2 of `coverage/quests.md`'s "Suggested next audits", 31 quests:
 10521, 10522, 10523, 10524, 10525, 10526, 10527, 10528, 10530, 10531, 10532, 10534, 10452, 764, 765, 10370, 10371, 10372, 491, 61, 901, 10501, 10502, 10503, 10273, 10274, 476, 485, 488, 489, 119.
-The shared code they run on was read with them: `scripts/queen_navaris_letter.rs` (10521, 10525), `scripts/ertheia_assassination.rs` (10523, 10524, 10527, 10528), `scripts/weakening_forces.rs` (764, 765), `scripts/dragon_valley_hunt.rs` (10531, 10532), `scripts/soul_cloak.rs` (10501–10503) and `scripts/adventurer_daily_hunt.rs` (485, 488, 489). `scripts/letter_quest.rs` (10521, 10525, 10530) was not changed.
+The shared code they run on was read with them: `scripts/queen_navaris_letter.rs` (10521, 10525), `scripts/ertheia_assassination.rs` (10523, 10524, 10527, 10528), `scripts/weakening_forces.rs` (764, 765), `scripts/dragon_valley_hunt.rs` (10531, 10532), `scripts/quests/soul_cloak.rs` (10501–10503) and `scripts/quests/adventurer_daily_hunt.rs` (485, 488, 489). `scripts/quests/letter_quest.rs` (10521, 10525, 10530) was not changed.
 
 Findings: V 0, M 5, J 5.
 
@@ -29,7 +29,7 @@ Nothing found (see below).
 
 ## 10501 Zaken, 10502 Freya, 10503 Frintezza Embroidered Soul Cloak
 
-1. **M: the fragments counted the height.** Java `Q10501_ZakenEmbroideredSoulCloak.actionForEachPlayer` (59; the same line in `Q10502` 64 and `Q10503` 60) gives fragments only to a member with `LocationUtil.checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: `includeZ` is false, so the range is flat. Port `scripts/soul_cloak.rs:96` used `geo::distance::within_3d`, so a command-channel member on another floor or ledge within 1,500 on the map but more than 1,500 away in 3D got nothing at Zaken, Freya or Scarlet van Halisha. **F**: the gate is `QuestCtx::in_range_of_npc(player, AltPartyRange, false)`, as 10874's. Test: `round7_b::soul_cloak_fragments_ignore_height`.
+1. **M: the fragments counted the height.** Java `Q10501_ZakenEmbroideredSoulCloak.actionForEachPlayer` (59; the same line in `Q10502` 64 and `Q10503` 60) gives fragments only to a member with `LocationUtil.checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: `includeZ` is false, so the range is flat. Port `scripts/quests/soul_cloak.rs:96` used `geo::distance::within_3d`, so a command-channel member on another floor or ledge within 1,500 on the map but more than 1,500 away in 3D got nothing at Zaken, Freya or Scarlet van Halisha. **F**: the gate is `QuestCtx::in_range_of_npc(player, AltPartyRange, false)`, as 10874's. Test: `round7_b::soul_cloak_fragments_ignore_height`.
 
 ## 10531 Odd Happenings at Dragon Valley, 10532 Uncovering the Conspiracy (`dragon_valley_hunt.rs`)
 
@@ -37,7 +37,7 @@ Nothing found (see below).
 
 ## 10452 Is It Edible
 
-1. **J: a kill at cond 2 sets cond 2 again.** Java `Q10452_IsItEdible.onKill` 174-178 checks for the three items after the switch whatever the cond, so every kill of the three kinds made at cond 2 calls `setCond(2, true)` again and replays the middle sound. Port `scripts/q10452_is_it_edible.rs` checks the kill at cond 1 only, which is what Java means. Left as is.
+1. **J: a kill at cond 2 sets cond 2 again.** Java `Q10452_IsItEdible.onKill` 174-178 checks for the three items after the switch whatever the cond, so every kill of the three kinds made at cond 2 calls `setCond(2, true)` again and replays the middle sound. Port `scripts/quests/q10452_is_it_edible.rs` checks the kill at cond 1 only, which is what Java means. Left as is.
 
 ## 10530, 10534, 10273, 10274
 
@@ -45,15 +45,15 @@ No finding; what was compared is listed below.
 
 ## 10370 Menacing Times
 
-1. **M: Gerkenshtein's step skips Java's `setCond(0)`.** Java `Q10370_MenacingTimes.java` 144-150 moves the quest from cond 2 with `setCond(0)` and then `setCond(3, true)`; going through 0 is what makes `QuestState.setCond` store `__compltdStateFlags` (0x80000005: steps 1 and 3, step 2 skipped), so the quest log's QuestList carries the flags. Port `scripts/q10370_menacing_times.rs:96` set cond 3 straight. **F**: through `set_cond(0, false)` first, as 10364/10365 do. Test: `round7_b::q10370_and_q10372_gerkenshtein_steps_go_through_cond_zero`.
+1. **M: Gerkenshtein's step skips Java's `setCond(0)`.** Java `Q10370_MenacingTimes.java` 144-150 moves the quest from cond 2 with `setCond(0)` and then `setCond(3, true)`; going through 0 is what makes `QuestState.setCond` store `__compltdStateFlags` (0x80000005: steps 1 and 3, step 2 skipped), so the quest log's QuestList carries the flags. Port `scripts/quests/q10370_menacing_times.rs:96` set cond 3 straight. **F**: through `set_cond(0, false)` first, as 10364/10365 do. Test: `round7_b::q10370_and_q10372_gerkenshtein_steps_go_through_cond_zero`.
 
 ## 10371 Grasp Thy Power
 
-1. **M: the count's sound went to the party member.** Java `Q10371_GraspThyPower.java` 138-197 picks the credited member with `getRandomPartyMemberState(killer, 1, 3, npc)` but plays `ITEMSOUND_QUEST_ITEMGET` with `playSound(killer, …)`; only the NPC log goes to `qs.getPlayer()` (206). Port `scripts/q10371_grasp_thy_power.rs:110` played it through the re-targeted context, so the member heard it and the killer did not. **F**: the sound is played to the killer, the log still to the member. Test: `round7_b::q10371_count_sound_goes_to_the_killer`.
+1. **M: the count's sound went to the party member.** Java `Q10371_GraspThyPower.java` 138-197 picks the credited member with `getRandomPartyMemberState(killer, 1, 3, npc)` but plays `ITEMSOUND_QUEST_ITEMGET` with `playSound(killer, …)`; only the NPC log goes to `qs.getPlayer()` (206). Port `scripts/quests/q10371_grasp_thy_power.rs:110` played it through the re-targeted context, so the member heard it and the killer did not. **F**: the sound is played to the killer, the log still to the member. Test: `round7_b::q10371_count_sound_goes_to_the_killer`.
 
 ## 10372 Purgatory Volvere
 
-1. **M: the report step skips Java's `setCond(0)`.** Java `Q10372_PurgatoryVolvere.java` 95-103 takes the essences, gives the report, then `setCond(0)` and `setCond(3, true)` (flags 0x80000005). Port `scripts/q10372_purgatory_volvere.rs:77` set cond 3 straight. **F**: through `set_cond(0, false)` first. Test: `round7_b::q10370_and_q10372_gerkenshtein_steps_go_through_cond_zero`.
+1. **M: the report step skips Java's `setCond(0)`.** Java `Q10372_PurgatoryVolvere.java` 95-103 takes the essences, gives the report, then `setCond(0)` and `setCond(3, true)` (flags 0x80000005). Port `scripts/quests/q10372_purgatory_volvere.rs:77` set cond 3 straight. **F**: through `set_cond(0, false)` first. Test: `round7_b::q10370_and_q10372_gerkenshtein_steps_go_through_cond_zero`.
 
 ## 491 In Nomine Patris
 
@@ -61,19 +61,19 @@ No findings.
 
 ## 61 Law Enforcement
 
-1. **J: Kekropus' `32138-09.html` button shows no page.** Java `Q00061_LawEnforcement.java` 104-111 sets cond 3 but never sets `htmltext`, so the press answers with nothing although the page (sending the player to Eindburgh) ships and `32138-08.html` links to it. Port `scripts/q00061_law_enforcement.rs:79` already shows the page at cond 2 (what Java means) and nothing otherwise. Left as is; nothing to change.
+1. **J: Kekropus' `32138-09.html` button shows no page.** Java `Q00061_LawEnforcement.java` 104-111 sets cond 3 but never sets `htmltext`, so the press answers with nothing although the page (sending the player to Eindburgh) ships and `32138-08.html` links to it. Port `scripts/quests/q00061_law_enforcement.rs:79` already shows the page at cond 2 (what Java means) and nothing otherwise. Left as is; nothing to change.
 
 ## 901 How Lavasauruses Are Made
 
-1. **J: the count closes only on the kill after the last fragment.** Java `Q00901_HowLavasaurusesAreMade.java` 208-220 gives a fragment while under ten and checks `gotAllQuestItems` only in the `else` arm, so after the fortieth fragment the step stays at cond 1 until one more kill of a kind already at ten; the quest log keeps saying hunt with every fragment in the bag. Port `scripts/q00901_how_lavasauruses_are_made.rs:136` copied it ("as written"). **F**: the check runs after the give too, so the last fragment moves the quest to cond 2 (a later kill at ten still does too). Test: `round7_b::q901_last_fragment_closes_the_count`.
+1. **J: the count closes only on the kill after the last fragment.** Java `Q00901_HowLavasaurusesAreMade.java` 208-220 gives a fragment while under ten and checks `gotAllQuestItems` only in the `else` arm, so after the fortieth fragment the step stays at cond 1 until one more kill of a kind already at ten; the quest log keeps saying hunt with every fragment in the bag. Port `scripts/quests/q00901_how_lavasauruses_are_made.rs:136` copied it ("as written"). **F**: the check runs after the give too, so the last fragment moves the quest to cond 2 (a later kill at ten still does too). Test: `round7_b::q901_last_fragment_closes_the_count`.
 
 ## 476 Plain Mission, 485 Hot Spring Water, 488 Wonders of Caring, 489 In This Quiet Place
 
-1. **J: 488's Adventurer shows the cond 1 reminder at cond 2.** Java `Q00488_WondersOfCaring` 120 answers the Adventurer at cond 2 with `32327-05.html` ("Just so you don't forget… collect 50 Relic Boxes"), where 476 (137), 485 (121) and 489 (117) send `32327-06.html`; 488's own `32327-06.html` ("The hero returns!… take the 50 Relic Boxes you collected to Dolphren") is in its folder and nothing else sends it. Port `scripts/adventurer_daily_hunt.rs:100` sends `32327-06.html` for all three family quests, which is what the page set means. **F** (already the port's behaviour; kept and now pinned): test `round7_b::q488_adventurer_greets_the_returning_hunter_at_cond_2`.
+1. **J: 488's Adventurer shows the cond 1 reminder at cond 2.** Java `Q00488_WondersOfCaring` 120 answers the Adventurer at cond 2 with `32327-05.html` ("Just so you don't forget… collect 50 Relic Boxes"), where 476 (137), 485 (121) and 489 (117) send `32327-06.html`; 488's own `32327-06.html` ("The hero returns!… take the 50 Relic Boxes you collected to Dolphren") is in its folder and nothing else sends it. Port `scripts/quests/adventurer_daily_hunt.rs:100` sends `32327-06.html` for all three family quests, which is what the page set means. **F** (already the port's behaviour; kept and now pinned): test `round7_b::q488_adventurer_greets_the_returning_hunter_at_cond_2`.
 
 ## 119 Last Imperial Prince
 
-No new finding. F197 (quitting without the brooch drops the quest instead of completing it, `scripts/q00119_last_imperial_prince.rs:92`) was re-read against `31453-08.html` ("Try again after you obtain it. This quest is terminated.") and stands.
+No new finding. F197 (quitting without the brooch drops the quest instead of completing it, `scripts/quests/q00119_last_imperial_prince.rs:92`) was re-read against `31453-08.html` ("Try again after you obtain it. This quest is terminated.") and stands.
 
 ## Compared and found matching
 

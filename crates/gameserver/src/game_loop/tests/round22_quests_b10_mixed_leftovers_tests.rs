@@ -65,9 +65,9 @@ fn q663_a_streak_runs_over_successive_deals() {
 /// 146: the chooser names The Zero Hour by Java's NpcString block 640.
 #[test]
 fn q146_names_itself_by_block_640() {
-    use crate::scripts::q00146_the_zero_hour::Q00146TheZeroHour;
+    use crate::scripts::quests::q00146_the_zero_hour::Q00146TheZeroHour;
     assert_eq!(Q00146TheZeroHour.npc_string_id(), 640);
-    use crate::scripts::q00015_sweet_whispers::Q00015SweetWhispers;
+    use crate::scripts::quests::q00015_sweet_whispers::Q00015SweetWhispers;
     assert_eq!(Q00015SweetWhispers.npc_string_id(), 15);
 }
 

@@ -2,7 +2,7 @@
 //! Java `model/olympiad/{Olympiad, OlympiadManager}`.
 //!
 //! Slices 1–2 cover the noble records, the registration queues and the Grand
-//! Olympiad Manager NPC dialog (`scripts/oly_manager.rs`). The daily
+//! Olympiad Manager NPC dialog (`scripts/ai/others/oly_manager.rs`). The daily
 //! competition-window / weekly / monthly period scheduling, DB persistence,
 //! match execution and hero calculation are later slices (see
 //! `PLAN_G25_OLYMPIAD.md`).

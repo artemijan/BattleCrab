@@ -7,7 +7,7 @@ Outcome: **F** = fixed in this pass (with a test where one could be written); ot
 
 Covered: batch 5 of `coverage/quests.md`'s "Suggested next audits", 29 quests:
 134, 135, 136, 138, 139, 140, 141, 183, 184, 185, 186, 187, 188, 189, 190, 191, 115, 648, 371, 386, 482, 483, 10353, 744, 745, 747, 748, 762, 763.
-The shared helper `scripts/nikola_contract.rs` (184 and 185) was read and changed with them; the Cruma Tower `Alarm` AI (`scripts/cruma_alarm.rs`) was compared by F175 and not reread.
+The shared helper `scripts/quests/nikola_contract.rs` (184 and 185) was read and changed with them; the Cruma Tower `Alarm` AI (`scripts/ai/areas/cruma_tower/cruma_alarm.rs`) was compared by F175 and not reread.
 
 Each quest was read whole: every `onEvent` case, every `onTalk` page per NPC and step, the kill credit (chances, `getRandomPartyMember` / `getRandomPartyMemberState` / the script's own party pick, range checks), rewards (items, adena, exp/sp, level caps), the start gates (`addCond*`, the talk's own checks), the repeat type and the daily reset, and the html pages: every page the port names was checked against the files, and every `bypass` in the pages against the events the port answers.
 
@@ -19,7 +19,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 1. Temple Missionary, Temple Executor, More Than Meets the Eye, Temple Champion 2 (134, 135, 136, 138)
 
-`scripts/q00134_temple_missionary.rs`, `q00135_temple_executor.rs`, `q00136_more_than_meets_the_eye.rs`, `q00138_temple_champion_part2.rs`.
+`scripts/quests/q00134_temple_missionary.rs`, `q00135_temple_executor.rs`, `q00136_more_than_meets_the_eye.rs`, `q00138_temple_champion_part2.rs`.
 
 1. **J: 134's go-ahead buttons work at any step.** `30067-06.html` sets cond 2 and `31418-03.html` cond 3 with no check, so a player at cond 4 holding the three reports sent the quest back to the fragment hunt. **F** 06 only at cond 1, 03 only at cond 2. Test `a_q00134_glyvka_go_ahead_takes_its_own_step_at_glyvka`.
 2. **J: 135's go-ahead buttons work at any step.** `30068-04.html` (cond 2) and `30291-07.html` (cond 3, unsets `talk`) likewise sent a finished hunt back. **F** 04 at cond 1, 07 at cond 2 after Alex's talk set `talk`.
@@ -28,7 +28,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 2. Shadow Fox 1–3 (139, 140, 141)
 
-`scripts/q00139_shadow_fox_part1.rs`, `q00140_shadow_fox_part2.rs`, `q00141_shadow_fox_part3.rs`.
+`scripts/quests/q00139_shadow_fox_part1.rs`, `q00140_shadow_fox_part2.rs`, `q00141_shadow_fox_part3.rs`.
 
 1. **J (pay): 139's flag button opens the reward without the hand-in.** `30896-11.html` sets `talk` at any step. At cond 2, F170 gates the reward `30896-19.html` on cond 2 + `talk` (meaning "fragments handed in"), so 11 then 19 paid 14,050 adena and the exp with no fragment or chest; the flag also stopped the drops. **F** 11 only at cond 1; 13 (cond 2) only at cond 1 with the flag. Test `a_q00139_no_reward_without_the_fragments`.
 2. **J: 140's go-ahead buttons at any step.** `30895-07.html` sent cond 3/4 back to 2; `30912-06.html` / `30912-09.html` set the flag and cond 3 from anywhere (09 skipped Xenovia's talk at cond 1). **F** 07 at cond 1, 06 at cond 2, 09 at cond 2 with the flag.
@@ -38,7 +38,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 3. Relic Exploration and Nikola's contracts (183–191)
 
-`scripts/q00183_relic_exploration.rs`, `nikola_contract.rs` (184, 185), `q00186_contract_execution.rs` … `q00191_vain_conclusion.rs`.
+`scripts/quests/q00183_relic_exploration.rs`, `nikola_contract.rs` (184, 185), `q00186_contract_execution.rs` … `q00191_vain_conclusion.rs`.
 
 1. **M: 184/185's low-level offer is a missing file.** Java names `30621-02.html`; the file is `30621-02.htm`, so Nikola showed nothing to a player under 40 (reachable only after losing levels, since 183 starts at 40). **F** the `.htm`. Test `a_q00184_low_level_offer_page_opens`.
 2. **J: the device's alarm button spawns the alarm on any NPC.** `32366-03.html` reads `npc` as the device: sent by hand at Lorain at memo 3 it set Lorain's `SPAWNED`/`PLAYER_ID` and made her the alarm's summoner. **F** with item 3.
@@ -47,7 +47,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 4. The Other Side of Truth, An Ice Merchant's Dream (115, 648)
 
-`scripts/q00115_the_other_side_of_truth.rs`, `q00648_an_ice_merchants_dream.rs`.
+`scripts/quests/q00115_the_other_side_of_truth.rs`, `q00648_an_ice_merchants_dream.rs`.
 
 1. **J: 115's Rafforty, Misa and Kier pages answer anywhere.** E.g. `32020-15.html` (Rafforty's wing-flap step) moved the quest at Misa. **F** each at its NPC; the sculptures' pages already go by the sculpture's bit. Test `a_q00115_rafforty_buttons_only_at_rafforty`.
 2. **J: 648's buttons answer at the wrong NPC.** Rafforty's `REWARD` bought the crystals at the ice shelf, the shelf's game (`32023-*`, `REPLY4/5`) ran at Rafforty. **F** each at its own NPC. Test `a_q00648_crystals_sell_at_rafforty_only`.
@@ -55,7 +55,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 5. Shrieks of Ghosts, Stolen Dignity (371, 386)
 
-`scripts/q00371_shrieks_of_ghosts.rs`, `q00386_stolen_dignity.rs`.
+`scripts/quests/q00371_shrieks_of_ghosts.rs`, `q00386_stolen_dignity.rs`.
 
 1. **V: 371's low-level refusal is a missing file.** Java names `30867-03.htm`; the file is `30867-03.html`, so a player under 59 talking to Reva got a blank window. **F** the `.html` (J, fixed). Test `a_q00371_low_level_refusal_opens`.
 2. **J: 371's Reva and Patrin answer each other's buttons** (the urn purchase at Patrin, the appraisal at Reva). **F** each at its NPC.
@@ -64,7 +64,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 6. Certification of Value, Recertification, Intended Tactic (10353, 482, 483)
 
-`scripts/q10353_certification_of_value.rs`, `q00482_recertification_of_value.rs`, `q00483_intended_tactic.rs`. None of the four NPCs spawns in Salvation's data.
+`scripts/quests/q10353_certification_of_value.rs`, `q00482_recertification_of_value.rs`, `q00483_intended_tactic.rs`. None of the four NPCs spawns in Salvation's data.
 
 1. **J: Kyuori's `02` page leads to nothing.** 482's `oman_cuori_q0482_02.htm` links to `04`, which Java's switch does not list, so the button closed the window. **F** `04` opens at Kyuori. Test `a_q00482_kyuori_second_page_opens`.
 2. **J: 483's first talk after the daily reset offers nothing.** Java sets the state back to CREATED and `break`s out with the no-quest page. **F** the quest is offered on that talk, through `start_condition_html` (round 7's 764 rule). Test `a_q00483_offer_right_after_the_reset`.
@@ -75,7 +75,7 @@ Most J findings are round 8's and 9's shape: Java's `onEvent` acts on whichever 
 
 ## 7. The outlaw hunts and the Gainak/Argos dailies (744, 745, 747, 748, 762, 763)
 
-`scripts/q00744_the_alligator_hunter_returns.rs`, `q00745_the_outlaws_are_incoming.rs`, `q00747_defending_the_forsaken_plains.rs`, `q00748_endless_revenge.rs`, `q00762_an_ominous_request.rs`, `q00763_a_daunting_task.rs`.
+`scripts/quests/q00744_the_alligator_hunter_returns.rs`, `q00745_the_outlaws_are_incoming.rs`, `q00747_defending_the_forsaken_plains.rs`, `q00748_endless_revenge.rs`, `q00762_an_ominous_request.rs`, `q00763_a_daunting_task.rs`.
 
 1. **J: the go-ahead and reward buttons answer at any NPC.** 744's Flutter reward paid at Enron, 745's Mouen reward at Kelios, 747's Paterson reward at Eblune, 748's Mathias reward at Shuvann, 763's Andrei reward at Janitt (and each go-ahead likewise). **F** each at its NPC. Test `a_q00744_flutter_pays_at_flutter_only`.
 2. **M: 762's offer after the daily reset skips the start conditions.** Java answers the first talk after the reset with `31522-01.htm` straight, past race, level band and mage group; the start button then refuses (F176). **F** `start_condition_html` first, as round 7 did for 764. Test `a_q00762_offer_after_the_reset_checks_the_level`.

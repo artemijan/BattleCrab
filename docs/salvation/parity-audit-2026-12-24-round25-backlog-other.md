@@ -2,7 +2,7 @@
 
 Java = L2J_Mobius 368d1d560b0, `L2J_Mobius_05.0_Salvation` (read with `git show`). Java files: `network/clientpackets/{CharacterCreate,RequestCharacterNameCreatable,RequestChangePetName}.java`, `data/sql/PetNameTable.java`, `config/ServerConfig.java` (`CHARNAME_TEMPLATE_PATTERN`), `dist/game/data/scripts/ai/others/NameChangeTicket.java`, `managers/ItemCommissionManager.java`, `model/actor/Creature.java` (`moveToLocation`, `updatePosition`, `broadcastMoveToLocation`, `MoveData`), `ai/AbstractAI.java` (`moveTo`, `moveToPawn`, `_clientMovingToPawnOffset`), `GameServer.java`, `model/clan/Clan.java` (`restoreSkills`).
 
-Port = `crates/commons/src/util.rs`, `crates/gameserver/src`: `game_loop/client/lobby.rs`, `game_loop/servitor/pet_name.rs`, `scripts/name_change_ticket.rs`, `model/movement.rs`, `game_loop/combat/intent.rs` (`pawn_destination`, chase leg), `game_loop/space/{position,visibility}.rs`, `db/boot.rs`, `game_loop/net/db_events.rs`, `game_loop/siege/treasury.rs`, `game_loop/clans/{hall_auction,hall_function}.rs`, `db/queries/clans.rs`.
+Port = `crates/commons/src/util.rs`, `crates/gameserver/src`: `game_loop/client/lobby.rs`, `game_loop/servitor/pet_name.rs`, `scripts/ai/others/name_change_ticket.rs`, `model/movement.rs`, `game_loop/combat/intent.rs` (`pawn_destination`, chase leg), `game_loop/space/{position,visibility}.rs`, `db/boot.rs`, `game_loop/net/db_events.rs`, `game_loop/siege/treasury.rs`, `game_loop/clans/{hall_auction,hall_function}.rs`, `db/queries/clans.rs`.
 
 Tests: `game_loop/tests/round25_backlog_other_tests.rs`. Built and clippy-clean; the tests were not run.
 

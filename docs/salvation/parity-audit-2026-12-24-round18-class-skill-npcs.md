@@ -29,21 +29,21 @@ Java `Hardin`, `Toyron` vs `scripts/{hardin,toyron}.rs`.
 
 ## 3. Minigame (Sumiel's furnaces)
 
-Java `Minigame` vs `scripts/minigame.rs`. The port-time quirks F148–F152 (listener never removed, `getRandom(8)`, the "teleport1" chat line, `currentPot` kept on restart, Mirage with no target) stay fixed.
+Java `Minigame` vs `scripts/ai/others/minigame.rs`. The port-time quirks F148–F152 (listener never removed, `getRandom(8)`, the "teleport1" chat line, `currentPot` kept on restart, Mirage with no target) stay fixed.
 
 1. Compared and matching: the room (nine burners within 1000, 2D), `restart`'s torch and participant gates, the Unlit/Lit Torchlight swap, the eight NpcStrings (60000–60007), the 120/180/190 s clock, the pattern (`start` at 1 s, a pot every 3 s, each lit 2 s), the hit/miss/third-miss branches, the Abbey chest at the player and its 180 s life, `end`'s reset, `teleport1/2`, the pass-through pages.
 2. **M: `restart` during a started game** (a hand-made bypass; no page offers it then) skips the torch check, gives a Lit Torchlight for nothing and restarts the pattern, in Java as in the port. Left: not reachable from the pages; the intended behaviour is not clear from Java.
 
 ## 4. Harnak Underground Ruins: the open zone
 
-Java `HarnakUndergroundRuinsZone`, `HurnakMobMsg` vs `scripts/harnak_ruins.rs`. F254's rework (rooms told by their middle, the demonic twins, the clock kept on screen) stays.
+Java `HarnakUndergroundRuinsZone`, `HurnakMobMsg` vs `scripts/ai/areas/talking_island/harnak_ruins.rs`. F254's rework (rooms told by their middle, the demonic twins, the clock kept on screen) stays.
 
 1. Compared and matching: the 300-kill danger count and its `ExSendUIEvent` (NORNIL, `DANGER_INCREASING`), the stage-1+ damage count capped at 10 (`MONITOR_THE_DAMAGE`), the six 5 s lines (1600064–1600070), the activation at 10 (1600071, the 600 s `DEMONIC_SYSTEM_ACTIVATED` clock), the reset under 10, the 10-minute end with `ExSendUIEvent` removal, the glowing one-in-twenty (`getRandom(20) > 18`) and its avenger (500/99999 hate), HurnakMobMsg's lines (1622011/13/14 on attack every 3–9 s, 1622015/16 on Seknus's death).
 2. **M: HurnakMobMsg's `ATTACK` line comes from a dead NPC in Java** when the timer outlives it; the port skips a dead speaker. Left: a corpse's line is not what the script means.
 
 ## 5. Harnak Underground Ruins: the instance
 
-Java `instances/HarnakUndergroundRuins` vs `scripts/harnak_underground_ruins.rs`.
+Java `instances/HarnakUndergroundRuins` vs `scripts/instances/harnak_underground_ruins.rs`.
 
 1. **J/V: the seals could not be released.** The script registers the Seal Control Device (33548) for first talk but has no `onFirstTalk`, so a click shows nothing and `33548.html`'s `activate_seal` is out of reach; only the Wraith's death frees Hermuncus. The port had kept this. **F** (J, fixed) the device's first talk shows `33548.html`; releasing both seals sets Q10338 cond 3, clears the room and brings Hermuncus as in Java's `activate_seal`. Test `releasing_both_seals_frees_hermuncus`.
 2. **J/V: the seals' countdown never counted.** `seal_say` reads `timerCount` from the instance and stores it back unchanged, so each seal shouts "50 seconds are remaining" every 10 s until the fail clock; one shared counter would also have the two seals step each other's lines. **F** (J, fixed) each seal keeps its own counter (an NPC variable) and advances it per line: 50, 40, 30, 20, 10 at 10 s, then 5 … 1 at 1 s (Java's timings). Test `each_seal_counts_its_clock_down`.

@@ -52,7 +52,7 @@ fn open_doors(world: &mut World, instance_id: i32, doors: &[i32]) {
 
 /// Build instance 136 and move one player in, with none of the template's
 /// conditions — the tests' shortcut to the crawl. Play goes through
-/// `enterInstance` (`scripts::last_imperial_tomb`).
+/// `enterInstance` (`scripts::ai::bosses::frintezza::last_imperial_tomb`).
 #[cfg(test)]
 pub(crate) fn try_enter(world: &mut World, player_oid: i32) -> bool {
     let Some(instance_id) = instances::create_from_template(world, TEMPLATE_ID) else {

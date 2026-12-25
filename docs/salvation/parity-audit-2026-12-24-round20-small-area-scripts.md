@@ -15,7 +15,7 @@ Java `Ruine`, `Celestiel`, `RemembranceTower`, `Belas`, `Dinford`, `Merlot`, `Fi
 
 ## 2. Tower of Insolence vortex
 
-Java `ToIVortex` vs `scripts/misc_npcs.rs` `ToIVortex`.
+Java `ToIVortex` vs `scripts/ai/others/misc_npcs.rs` `ToIVortex`.
 
 1. **V: the vortex took the wrong stones at ten times the price.** Java's floors eat the Green, Blue and Red Dimensional Stones (4401–4403) and Keplon, Euclie and Pithgon sell one for 10,000 adena (their pages say so). The port used the stones' shards (4404–4406), which nobody buys from these NPCs, at 100,000 adena: a player with real stones was refused every ride. **F**; the two existing `others_scripts_tests` vortex tests carried the wrong ids and price and are corrected. Test `toi_vortex_runs_on_dimensional_stones_at_ten_thousand`.
 2. **M: the ride landed on the exact point.** `teleToLocation(loc, true)` scatters within the teleport offset. **F** (`teleport_scattered`).
@@ -31,7 +31,7 @@ Java `BeastFarm`, `BabyPets`, `ImprovedBabyPets`, `Tunatun` vs `scripts/{beast_f
 
 ## 4. Cruma Tower
 
-Java `CrumaTower`, `Alarm` vs `scripts/cruma_alarm.rs`.
+Java `CrumaTower`, `Alarm` vs `scripts/ai/areas/cruma_tower/cruma_alarm.rs`.
 
 1. **V: `CrumaTower` was not ported** (the census put it in `cruma_alarm.rs`, which held only the alarm). Carsus never pointed at the elevator. **F** `CrumaTower`: on spawn a 15 s timer that says `YOU_CAN_GO_TO_UNDERGROUND_LV_3…` and re-arms. Test `carsus_points_at_the_elevator`.
 2. **M: the teleport devices' damage listener.** **F** ported as written: a struck device sends its attacker to its `x;y;z` `teleport` parameter. None of the eleven devices in `spawns/Dion/CrumaTower.xml` carries one, so in Java the lookup throws and is logged, and nobody moves; the port warns the same way.
@@ -39,7 +39,7 @@ Java `CrumaTower`, `Alarm` vs `scripts/cruma_alarm.rs`.
 
 ## 5. Den of Evil
 
-Java `FrightenedRagnaOrc`, `RagnaOrcCommander`, `RagnaOrcHero`, `RagnaOrcSeer` vs `scripts/den_of_evil.rs`.
+Java `FrightenedRagnaOrc`, `RagnaOrcCommander`, `RagnaOrcHero`, `RagnaOrcSeer` vs `scripts/ai/areas/den_of_evil.rs`.
 
 1. **M: one player could frighten only one orc at a time.** Java's `say`, `reward` and `despawn` timers are keyed by the orc (`say` and `despawn` with no player); the port's quest timers were keyed by player and name, so a second orc struck while the first still whimpered got no timer, and a second bribe lost its reward. **F** on the script timers, keyed as Java keys them. Test `two_frightened_orcs_whimper_each`.
 2. **M: the whimper's period.** Java's repeating `say` timer draws its 3–7 s period once; the port drew a new delay at every line. **F**.
@@ -49,7 +49,7 @@ Java `FrightenedRagnaOrc`, `RagnaOrcCommander`, `RagnaOrcHero`, `RagnaOrcSeer` v
 
 ## 6. Forge of the Gods
 
-Java `ForgeOfTheGods`, `Rooney` vs `scripts/forge_of_the_gods.rs`.
+Java `ForgeOfTheGods`, `Rooney` vs `scripts/ai/areas/forge_of_the_gods.rs`.
 
 1. **V: Rooney was never in the world.** No spawn list places him: Java's script constructor spawns him at one of 39 spots. The port had his quests (617, 901) but not the script, so neither quest could be started or handed in. **F** `forge_of_the_gods::spawn_rooney` at boot (`area::spawn_at_boot`) and `Rooney`: a player in sight while he idles gets "Welcome!", four minute-beats of grumbling follow, and on the fifth he moves to another spot and idles again. Test `rooney_is_placed_at_boot_and_moves_on`.
 2. Compared and matching: the kill streak tiers and rolls of both floors, the 15 s refresh, the lavasaurus's 60 s `doDie` and its hate on the killer.
@@ -75,7 +75,7 @@ Java `Apherus`, `ApherusLookout`, `Statues` vs `scripts/{apherus,statues}.rs`.
 
 ## 10. Guillotine Fortress
 
-Java `GuillotineFortress`, `Spirit` vs `scripts/guillotine_fortress.rs`.
+Java `GuillotineFortress`, `Spirit` vs `scripts/ai/areas/guillotine_fortress.rs`.
 
 1. **M: the spirits lamented as far as any NPC talks.** `Spirit` says its lines with `broadcastSay(NPC_GENERAL, line, 1000)`; the port used the 1250 default. **F** (`npc_say_within`). Test `the_spirits_lament_within_a_thousand`.
 2. Compared and matching: the Chaos Shield cast and break (F222 stays fixed), the Proof of Survival and Scaldisect.

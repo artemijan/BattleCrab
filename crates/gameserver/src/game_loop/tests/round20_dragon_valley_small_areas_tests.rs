@@ -1,5 +1,5 @@
 //! Round 20: Dragon Valley and the small areas — the page NPCs and the
-//! monsters of `area_npcs.rs` / `area_monsters.rs`
+//! monsters of `scripts/ai/areas/area_npcs.rs` / `scripts/ai/areas/area_monsters.rs`
 //! (`parity-audit-2026-12-24-round20-dragon-valley-small-areas.md`).
 
 use super::ai_others_tests::first_talk;

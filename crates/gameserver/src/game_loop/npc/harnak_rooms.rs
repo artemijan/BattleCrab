@@ -1,5 +1,5 @@
 //! The alarm state of the Harnak Underground Ruins' rooms (`World::harnak_rooms`).
-//! The zone's behaviour is the script `scripts::harnak_ruins`; the state lives
+//! The zone's behaviour is the script `scripts::ai::areas::talking_island::harnak_ruins`; the state lives
 //! here so that `World` does not name the script. A demonic room changes which
 //! NPC its spawn group places (the `who_spawns` script hook).
 

@@ -2,8 +2,8 @@
 //! three gangs of prisoners, one leader at a time, and those on the
 //! residence's marks quest share the marks when the last one falls.
 //!
-//! Callers: the castle dungeons ([`super::super::castle_dungeon`], for quest
-//! 512) and the fortress dungeons ([`super::super::fortress_dungeon`], for
+//! Callers: the castle dungeons ([`super::super::instances::castle_dungeon`], for quest
+//! 512) and the fortress dungeons ([`super::super::instances::fortress_dungeon`], for
 //! quest 511).
 
 use crate::game_loop::quests::QuestCtx;

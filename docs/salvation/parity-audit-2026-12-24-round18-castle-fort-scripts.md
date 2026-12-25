@@ -8,7 +8,7 @@ The pass was built and passed clippy; the tests were not run (the main agent run
 
 ## 1. CastleChamberlain
 
-Java `CastleChamberlain.java` vs `scripts/castle_chamberlain.rs`, `game_loop/siege/{treasury,doors}.rs`. The coverage row said "manor bypasses only"; the whole console is ported (reports, vault, doors, door and trap upgrades, the five functions, banish, siege list, products, cloak, crown) and was compared branch by branch.
+Java `CastleChamberlain.java` vs `scripts/ai/others/castle_chamberlain.rs`, `game_loop/siege/{treasury,doors}.rs`. The coverage row said "manor bypasses only"; the whole console is ported (reports, vault, doors, door and trap upgrades, the five functions, banish, siege list, products, cloak, crown) and was compared branch by branch.
 
 1. **V: the lord got the wrong cloak.** `give_cloak` gives `LORD_CLOAK_OF_LIGHT` 34996 (Cloak of Radiant Light) or `LORD_CLOAK_OF_DARK` 34997 (Cloak of Cold Darkness) by the castle's side. The port gave 34925/34926, the court magician's member cloaks. **F** the ids. Test `the_chamberlain_gives_the_lords_own_cloak`.
 2. **J: a negative withdrawal credits the treasury.** `withdraw` parses the amount with `Long.parseLong` and checks only `amount <= treasury`; `withdraw -500` adds 500 to the vault and "pays" the player nothing. The port did the same. **F** (J, fixed) a negative amount moves nothing and returns the main page. Test `a_negative_withdrawal_moves_nothing`.
@@ -18,7 +18,7 @@ Java `CastleChamberlain.java` vs `scripts/castle_chamberlain.rs`, `game_loop/sie
 
 ## 2. Castle staff
 
-Java `CastleBlacksmith`, `CastleCourtMagician`, `CastleDoorManager`, `CastleMercenaryManager`, `CastleSideEffect`, `CastleTeleporter`, `CastleWarehouse` vs `scripts/castle_services.rs`, `game_loop/npc/area.rs`.
+Java `CastleBlacksmith`, `CastleCourtMagician`, `CastleDoorManager`, `CastleMercenaryManager`, `CastleSideEffect`, `CastleTeleporter`, `CastleWarehouse` vs `scripts/ai/others/castle_services.rs`, `game_loop/npc/area.rs`.
 
 1. **M: the doorman moved any door.** `CastleDoorManager.manageDoors` goes through `Castle.openCloseDoor` (the castle's own doors). **F** through `siege::doors::open_close_door`, as §1.3. `others_scripts_tests.rs`'s doorman test now places Gludio's gates where they stand.
 2. **M: a bare `manageDoors`/`teleport` showed nothing.** Java answers `isOwningClan && hasMoreTokens` with the console action and anything else with the `-no` page; the port returned nothing when the argument was missing. **F**.
@@ -27,13 +27,13 @@ Java `CastleBlacksmith`, `CastleCourtMagician`, `CastleDoorManager`, `CastleMerc
 
 ## 3. Fortress staff and the ballista
 
-Java `FortressArcherCaptain`, `SupportUnitCaptain`, `CastleAmbassador`, `Ballista` vs `scripts/fortress_services.rs`, `game_loop/fort/{owner,npcs,mod}.rs`.
+Java `FortressArcherCaptain`, `SupportUnitCaptain`, `CastleAmbassador`, `Ballista` vs `scripts/ai/others/fortress_services.rs`, `game_loop/fort/{owner,npcs,mod}.rs`.
 
 1. Compared and matching: the archer captain's two pages; the support unit captain's rights, `giveTalisman` (the court magician's ladder; the last band's `getRandom(46)` with 42–45 giving White Talisman - Fire), `squadSkill`; the envoy (`signed`/`rejected` by state, the three-second leave, the hour's stay ending in independence, a lordless castle sending nobody, F260's leader-only answers kept); the ballista (core AI off, undying, 40 % of a targeted Ballista Bomb, the reputation for a level-5 clan during the siege).
 
 ## 4. SiegeGuards and the Defender
 
-Java `SiegeGuards.java`, `actor/instance/Defender.java`, `AttackableAI.thinkActive` vs `scripts/siege_guards.rs`, `game_loop/npc/ai/think.rs`, `game_loop/combat/target.rs`, `game_loop/siege/battlefield.rs`.
+Java `SiegeGuards.java`, `actor/instance/Defender.java`, `AttackableAI.thinkActive` vs `scripts/ai/others/siege_guards.rs`, `game_loop/npc/ai/think.rs`, `game_loop/combat/target.rs`, `game_loop/siege/battlefield.rs`.
 
 1. **M: a siege guard talked and attacked at any height.** `Defender.onAction` (inherited by `FortCommander`): the second click attacks when the guard is auto-attackable, not a corpse and within 600 in height; otherwise the player walks up if out of reach and nothing more — a guard never opens a chat window. The port used the generic NPC click (no height limit, the talk path for a non-attackable guard). **F** a `Defender` branch in `interact_with_npc`. Test `a_siege_guard_click_attacks_within_600_and_never_talks`.
 2. Compared and matching: the four id lists (504 ids, the stationary mercenaries including the battlefield gatekeepers); `onSpawn` (no random walk, only swordsmen and pikemen move); `onAttack`'s `stopHating` of another field's defender; the aggro scan (the port's every-think guard scan in `think.rs` against `AggroCheckTask`'s three-second one: anyone but a registered defender, in sight); the despawn at the siege's end (`siege/mod.rs`, `fort/npcs.rs`).
@@ -53,7 +53,7 @@ Java `WyvernManager`, `FameManager`, `ClanTrader`, `Proclaimer` vs `scripts/{wyv
 
 ## 6. Provisional halls
 
-Java `ProvisionalHalls.java` vs `scripts/provisional_halls.rs`.
+Java `ProvisionalHalls.java` vs `scripts/ai/others/provisional_halls.rs`.
 
 1. Compared and matching: the nine halls in Java's order, the weekend gate, the leader and hideout checks, the price, the lease dated from Saturday 00:01, the hall owner set and revoked, the restart re-arm (at least a second, 30 s early), `enter`/`leave` with the stored return point and its default, the reset a minute early. The week and midnight are reckoned in UTC like the rest of the port's calendar code, where Java's `Calendar` uses the host's zone.
 

@@ -758,7 +758,7 @@ Notes on what was done:
 - Also removed a duplicate from the previous slice: the Doppelganger's peace-zone check copied `zones::in_zone`.
 - The census is down to 8 entries: fortresses (4), airships (2) and `TeleportToNpc` (2).
 
-**The scheduled airship — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::airships`, `scripts::air_ship_gludio_gracia`.
+**The scheduled airship — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::airships`, `scripts::vehicles::air_ship_gludio_gracia`.
 - One airship flies Gludio–Keucereus on `AirShipGludioGracia`'s eight-step cycle: a minute at the Wharf of Gludio Airships, out to the warp gate, a jump, 5 s, on to the Keucereus Alliance Base, a minute there, and back the same way. The Flight Devices (32609 Gludio, 32607 Keucereus) shout each departure and arrival (NpcStrings 1800220–1800223) when within 600 of the ship.
 - A device's "Board the airship" boards the docked ship nearby. Refusals in Java's order, each with its line (2247–2257): transformed, petrified, dead, fishing, in battle, in a duel, sitting, casting, a cursed weapon, a combat flag, a pet, servitor or mount.
 - Flight is the boats' model: `ExMoveToLocationAirShip` to each point, arrival after distance / 280, riders kept at the ship's position. A point with speed 0 is a jump: the ship and its riders teleport and stay aboard (`Vehicle.isTeleporting`). On arrival riders get `ExGetOffAirShip` and are set down at the dock; one who logs out aboard wakes up there.
@@ -769,7 +769,7 @@ Notes on what was done:
 - Dedup: `has_abnormal_type` (ensoul, bookmarks, PvP) and `is_fishing` (TvT) now each have one copy.
 - The census is unchanged at 8: `RefuelAirship` is the clan airships' slice.
 
-**Clan airships — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::clan_airships`, `scripts::{air_ship_controller, lekon, nottingale}`.
+**Clan airships — done 2026-12-07, from Salvation's Java (Essence has none).** `game_loop::space::clan_airships`, `scripts::{vehicles::air_ship_controller, ai::areas::keucereus_alliance_base::lekon, ai::areas::keucereus_alliance_base::nottingale}`.
 - Licences (`AirShipManager`): a level 5 clan's leader buys an Airship Summon License from Lekon (32557) for 10 Energy Star Stones and registers it at the Keucereus North or South controller ("register"). That clan gets 600 fuel in the `airships` table. The licences load at boot and a ship's fuel is written back when it is gone.
 - The four docks (`SoIController`, `SoDController`, `KeucereusNorthController`, `KeucereusSouthController`), with Java's paths, oust points, teleport lists, fuel costs and landing movies:
   - "summon" (the airship privilege, a licence, no ship out, 5 Energy Star Stones) flies the clan's ship in. The controller shouts that it leaves in 5 minutes.
@@ -1752,7 +1752,7 @@ not hand-kept. The second is the 28 re-checks.
 - Census: 73 ported. By start level: 1–19 21/21, 20–39 12/28.
 
 **New quests, batch 9 (Ertheia 20–39: 10755–10764) — done 2026-12-15.** Ertheia's levels 20–39 are complete.
-- **`LetterQuest`** (`scripts/letter_quest.rs`), the base class of 24 Salvation quests. A letter quest has no start NPC. A qualifying player gets a tutorial question mark at login and on level-up (not with `DisableTutorial`, not for `ALLOWED_BALTHUS_CLASSES`). Clicking it starts the quest, plays the sender's voice line, gives the start scroll and shows `popup.html`, whose button teleports the player (behind 10751's tutorial-teleport refusals) and takes the scroll. At cond 1, any bypass moves the quest to cond 2, as Java's listener does. Abandoning the quest restarts it with SM 4091. **10755** (Windy Hill) and **10760** (Orc Barracks) are the first two subclasses.
+- **`LetterQuest`** (`scripts/quests/letter_quest.rs`), the base class of 24 Salvation quests. A letter quest has no start NPC. A qualifying player gets a tutorial question mark at login and on level-up (not with `DisableTutorial`, not for `ALLOWED_BALTHUS_CLASSES`). Clicking it starts the quest, plays the sender's voice line, gives the start scroll and shows `popup.html`, whose button teleports the player (behind 10751's tutorial-teleport refusals) and takes the scroll. At cond 1, any bypass moves the quest to cond 2, as Java's listener does. Abandoning the quest restarts it with SM 4091. **10755** (Windy Hill) and **10760** (Orc Barracks) are the first two subclasses.
 - **10756–10758:** Pio's Windy Hill line. Thirty Unworldly Winds; five Wind Vortexes and a Giant or Immense Windima; the summoned Windima (F167).
 - **10761–10764:** Vorbos's line. Thirty Turek Orcs; the Marionette's key (70%); Chertuba's key; ten chained spirits freed for Loosened Chains.
 - Engine: `QuestScript::on_quest_aborted` (Java `onQuestAborted`, called by `RequestQuestAbort`); `QuestCtx::tutorial_show_html`. **`deleteMe` now runs `onDecay`:** `delete_npc` used to only despawn. Like Java, it now goes through `Spawn.decreaseCount`, so a spawn-list NPC a script removes comes back after its respawn time instead of staying gone until restart (`npc::on_decay`, split out of `handle_npc_decay`).
@@ -2363,7 +2363,7 @@ D7 systems come last.
     `NpcData` does; the occurrence cap keeps the first lines that drop.
   - Done with R22: the Olympiad damage tally and `cleanEffects`.
 - **R5. Adventurers' Guide and Black Judge, done 2026-12-14**
-  (`scripts/adventurers_guide.rs`, `scripts/black_judge.rs`): the guides'
+  (`scripts/ai/others/adventurers_guide.rs`, `scripts/ai/others/black_judge.rs`): the guides'
   buff sets (melodies and sonatas, the chosen harmony, Blessing of
   Protection under 40 in a first class; nothing past 94) as NPC trigger
   casts, and both NPCs' "weaken" service through
@@ -2405,7 +2405,7 @@ D7 systems come last.
     `config/MentorCoins.xml`, graduation on level 86 or awakening, and both
     cancels with their `Player.ini` penalties (`game_loop/social/mentoring.rs`).
     The NPC half (33587's pages and the certificate exchange) is
-    `scripts/mentor_guide.rs`.
+    `scripts/ai/others/mentor_guide.rs`.
   - The profession-change listeners (MentorGuide's and ClanMaster's) now
     also run on a subclass switch, which goes through `setClassTemplate` in
     Java too.
@@ -2966,7 +2966,7 @@ D7 systems come last.
   - Alchemy (`items/alchemy.rs`), the Monster Book
     (`character/monster_book.rs`), F261; the seasonal events with the frame
     they stand on (`events/long_time_event.rs`), their shrines, event drops,
-    `scripts/seasonal_events.rs` and `scripts/saving_santa.rs`, F262. The
+    `scripts/events/seasonal_events.rs` and `scripts/events/saving_santa.rs`, F262. The
     dates of every shipped event are past, so none runs until its
     `config.xml` is given new ones. Heavy Medal's drop period ends before it
     begins, so its medals never fall.

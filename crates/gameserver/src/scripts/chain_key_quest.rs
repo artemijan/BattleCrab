@@ -6,7 +6,7 @@
 //! in whether the key always drops, in the experience and in the quest that
 //! comes before.
 
-use super::q10751_winds_of_fate_encounters::ERTHEIA;
+use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const VORBOS: i32 = 33966;

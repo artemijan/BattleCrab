@@ -10,7 +10,7 @@ use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
-use crate::scripts::venom;
+use crate::scripts::ai::areas::rune::rune_castle::venom;
 use data::model::components::skills::DisabledSkills;
 use data::model::components::stats::Vitals;
 use data::model::event::KrateisClock;

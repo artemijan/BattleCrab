@@ -59,5 +59,5 @@ Legend: **F** fixed, **C** compared and matching, **Left:** not done, with the r
 - Login link callers: `SecondaryPasswordAuth` and `.changepassword` are off on the dist and not ported (entry 5).
 - GameServer boot order: per-manager comparison beyond the offline-trader restore (entry 7).
 - Sub-pledge clan skills: no per-sub-unit skill model (entry 8).
-- New: character names (`client/lobby.rs` `CharacterCreate`/`RequestCharacterNameCreatable`), the name-change ticket (`scripts/name_change_ticket.rs`) and pet names (`servitor/pet_name.rs`, which already uses the category regex but allows an empty or non-BMP name) still use their own letter-or-digit checks. Java uses `StringUtil.isAlphaNumeric` for all of them, now `commons::util::is_alpha_numeric` (entry 8). Left alone as other agents' areas.
+- New: character names (`client/lobby.rs` `CharacterCreate`/`RequestCharacterNameCreatable`), the name-change ticket (`scripts/ai/others/name_change_ticket.rs`) and pet names (`servitor/pet_name.rs`, which already uses the category regex but allows an empty or non-BMP name) still use their own letter-or-digit checks. Java uses `StringUtil.isAlphaNumeric` for all of them, now `commons::util::is_alpha_numeric` (entry 8). Left alone as other agents' areas.
 - Clan forum row: needs the root forum seed in a migration (entry 11).

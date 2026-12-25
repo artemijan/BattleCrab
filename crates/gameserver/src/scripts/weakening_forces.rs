@@ -8,7 +8,7 @@
 //!
 //! The pages are named `<npc id>-<page>`.
 
-use super::q10751_winds_of_fate_encounters::ERTHEIA;
+use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 

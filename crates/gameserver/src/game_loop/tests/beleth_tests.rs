@@ -10,7 +10,7 @@ use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBE
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
-use crate::scripts::beleth::reset;
+use crate::scripts::ai::bosses::beleth::reset;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 
 const WORMHOLE: i32 = 33901;
@@ -244,7 +244,7 @@ fn beleth_and_the_coffin() {
     let gone = living(&world, COFFIN)[0];
     game_loop::npc::on_decay(&mut world, gone);
     world.beleth.heir = 0;
-    crate::scripts::beleth::restore_coffin(&mut world);
+    crate::scripts::ai::bosses::beleth::restore_coffin(&mut world);
     assert_eq!(world.beleth.heir, PLAYER);
 
     // The ring is the raid leader's, once.

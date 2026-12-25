@@ -699,7 +699,7 @@ fn the_mentoring_skills_and_buffs_are_never_saved() {
 #[test]
 fn the_mentor_guide_trades_a_certificate_for_diplomas() {
     use crate::game_loop::quests::QuestScript;
-    let s = crate::scripts::mentor_guide::MentorGuide;
+    let s = crate::scripts::ai::others::mentor_guide::MentorGuide;
     assert_eq!(s.first_talk_npcs(), &[33587]);
     assert_eq!(s.html_dir(), "ai/others/MentorGuide");
 }

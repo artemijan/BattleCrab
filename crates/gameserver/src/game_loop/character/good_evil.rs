@@ -1,6 +1,6 @@
 //! The Good-vs-Evil custom (`Custom/FactionSystem.ini`, Java
 //! `FactionSystemConfig`): a player picks a side at the faction manager
-//! (`scripts::faction_system`), the sides fight each other freely, keep to
+//! (`scripts::custom::faction_system`), the sides fight each other freely, keep to
 //! their own chat, respawn at their base and are balanced at login. Everything
 //! here is behind `EnableFactionSystem`, **False on this dist**. (The guild
 //! amity points are another thing: [`super::faction`].)

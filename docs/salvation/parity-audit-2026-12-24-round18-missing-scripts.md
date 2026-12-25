@@ -8,13 +8,13 @@ The batch was listed as "port first: the six missing scripts", but all six had b
 
 ## 1. Herphah, Penny, Tarti (Aden)
 
-Java `Aden/{Herphah,Penny,Tarti}` vs `scripts/area_npcs.rs` (`AREA_NPCS` entries).
+Java `Aden/{Herphah,Penny,Tarti}` vs `scripts/ai/areas/area_npcs.rs` (`AREA_NPCS` entries).
 
 1. Compared and matching: Herphah's first page `34362.html` with no voice (Java's `PlaySound` is commented out), its ten pages `34362-01..10.html` and nothing else; Tarti's and Penny's `PlaySound(3, …)` greeting, one of three by `getRandom(3)`, sent to the talker only, then `34360.html` / `34413.html`; Penny's `medal` / `grand_medal` events returning nothing, as in Java; Tarti having no talk id. The html is the datapack's own.
 
 ## 2. GainakSiege
 
-Java `GainakUnderground/GainakSiege.java`, `SiegeZone.java`, `PeaceZone.java`, `ZoneType.java` vs `scripts/gainak_siege.rs`, `game_loop/space/zones.rs`.
+Java `GainakUnderground/GainakSiege.java`, `SiegeZone.java`, `PeaceZone.java`, `ZoneType.java` vs `scripts/ai/areas/gainak_underground/gainak_siege.rs`, `game_loop/space/zones.rs`.
 
 1. **V: Gainak's war did not reach summons and NPCs.** Players carry cached zone flags, to which `apply_war` adds the battlefield's `PVP`/`SIEGE` and from which it takes the disabled town's `PEACE`. A summon or an NPC has no cached flags and is asked through `zones::in_zone(kind)`, which read the raw geometry: a pet in Gainak's town at war still stood in a peace zone (so `is_inside_peace_zone` refused fights involving it), and anything on the battlefield counted as inside a `SIEGE` zone even at peace (Gainak's castle-less zone was not filtered, unlike `mask_at`). Java's `SiegeZone.onEnter` sets the flags on every creature while active, and the disabled `PeaceZone` holds nobody. **F** `in_zone` answers `Peace`/`Pvp`/`Siege` from `mask_at` plus `apply_war`. Test `gainaks_war_reaches_npcs_and_summons_too`.
 2. **M: a logout on the battlefield at war stayed there.** `Player.deleteMe` → `SiegeZone.onPlayerLogoutInside`: `getClanId() != siegableId` (-1 for Gainak's zone, never equal) → `teleToLocation(TOWN)`. The port's `on_player_logout_inside` only looked at castle and fortress sieges. Java has no active check, so it would send everyone off the battlefield at any time; the port's earlier fix of the same method reads it as "only while the siege runs" (J, fixed there), and Gainak now follows that reading. **F** `on_player_logout_inside` stores a player on Gainak's battlefield at war in town (`gainak_siege::on_battlefield_at_war`, also used by `on_player_death`). Test `a_logout_on_gainaks_battlefield_at_war_is_stored_in_town`.
@@ -24,13 +24,13 @@ Java `GainakUnderground/GainakSiege.java`, `SiegeZone.java`, `PeaceZone.java`, `
 
 ## 3. Zofan
 
-Java `SeedOfHellfire/Zofan.java` vs `scripts/zofan.rs`.
+Java `SeedOfHellfire/Zofan.java` vs `scripts/ai/areas/seed_of_hellfire/zofan.rs`.
 
 1. Compared and matching: outside instances and with a spawn, unless `i_childrengarden_guard`, each of the nine `i_adult1_sil … i_child6_sil` parameters present adds that minion. `Npc.getParameters()` merges template and spawn-line parameters; the five Zofan templates carry none of these, so reading the spawn line's parameters gives the same answer, and a minion or script-placed Zofan (no line) brings nobody, as in Java.
 
 ## 4. Wastelands
 
-Java `Wastelands/Wastelands.java`, `Npc.broadcastSay` vs `scripts/wastelands.rs`, `game_loop/npc/say.rs`.
+Java `Wastelands/Wastelands.java`, `Npc.broadcastSay` vs `scripts/ai/areas/wastelands.rs`, `game_loop/npc/say.rs`.
 
 1. **M: the commander's shout carried 1250.** `SOCIAL_SHOW` calls `broadcastSay(NPC_GENERAL, GUARD_SHOUT[…], 1000)`, the radius overload (`toKnownPlayersInRadius(…, 1000)`); the port used the plain `NPC_GENERAL` say (1250). **F** `say::npc_say_within`; the plain `NPC_GENERAL` path shares its delivery (`send_within`). Test `the_wastelands_commanders_shout_carries_a_thousand`.
 2. **J: Joel and Schuazen cry the other's monster.** Joel (against Kanilov) says "Regenerator Poslof appeared again" and Schuazen the reverse. **F** (J, fixed in round 7) each names his own.

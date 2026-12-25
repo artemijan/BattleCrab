@@ -274,7 +274,7 @@ Tutorial and the level 1-20 chain (Q10330, Q10332-10337, Q10544) match.
   `ShortcutInit`**; `set_active_class` also skips `SkillCoolTime`,
   `EtcStatusUpdate`, the charge reset, the recipe book and the level-up
   animation (`subclass.rs:118-368`).
-- Raina reawaken gives back the old class's cloak (`scripts/raina.rs:313-326`).
+- Raina reawaken gives back the old class's cloak (`scripts/ai/areas/talking_island/raina.rs:313-326`).
 - Q10369: Lanya's `bottle` button has no handler; the quest is listed red on
   a main class where Java hides it; `set_noble` runs inside the simulated
   quest-window probe; Eva's space advances the cond only on a successful

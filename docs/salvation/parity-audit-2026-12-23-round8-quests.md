@@ -7,7 +7,7 @@ Status (2026-12-23): the one M is fixed (**F**); of the seven J findings six are
 
 Covered: batch 3 of `coverage/quests.md`'s "Suggested next audits", 30 quests:
 10707, 10708, 10709, 10710, 10771, 10774, 10775, 10776, 10777, 10779, 10780, 10781, 10782, 10783, 10784, 10785, 10786, 10787, 10789, 10790, 10791, 10792, 10793, 10794, 10795, 10796, 10797, 10798, 10799, 10800.
-The shared code they run on was read with them: `scripts/letters_from_the_queen.rs` (the eight letters; changed), `scripts/ertheia_dragon_valley_hunt.rs` (10799, 10800), and the monster lists and start-condition helpers the quests borrow from 10398, 10399, 10402, 10403, 10405, 10416, 10772, 10790, 10793 and 10796. `scripts/letter_quest.rs` (audited in round 5) was not changed.
+The shared code they run on was read with them: `scripts/letters_from_the_queen.rs` (the eight letters; changed), `scripts/ertheia_dragon_valley_hunt.rs` (10799, 10800), and the monster lists and start-condition helpers the quests borrow from 10398, 10399, 10402, 10403, 10405, 10416, 10772, 10790, 10793 and 10796. `scripts/quests/letter_quest.rs` (audited in round 5) was not changed.
 
 Findings: V 0, M 1, J 7.
 
@@ -30,7 +30,7 @@ No findings. (F176, F178 stand: `activateKey` works only at the Barrier Enforcer
 
 ## 10709 The Stolen Seed
 
-1. **M: the Cursed Akum's kill skips Java's `setCond(0)`.** Java `Q10709_TheStolenSeed.onKill` (209-218) moves the quest from cond 2 with `qs.setCond(0)` and then `setCond(3, true)`; going through 0 is what makes `QuestState.setCond` store `__compltdStateFlags` (0x80000005: steps 1 and 3, step 2 skipped), which the quest log's QuestList carries. Port `scripts/q10709_the_stolen_seed.rs:165` (before the fix) set cond 3 straight, so the log showed step 2 as done. **F**: through `set_cond(0, false)` first, as 10370/10372 (round 7). Test: `round8::b_q10709_akum_kill_goes_through_cond_zero`.
+1. **M: the Cursed Akum's kill skips Java's `setCond(0)`.** Java `Q10709_TheStolenSeed.onKill` (209-218) moves the quest from cond 2 with `qs.setCond(0)` and then `setCond(3, true)`; going through 0 is what makes `QuestState.setCond` store `__compltdStateFlags` (0x80000005: steps 1 and 3, step 2 skipped), which the quest log's QuestList carries. Port `scripts/quests/q10709_the_stolen_seed.rs:165` (before the fix) set cond 3 straight, so the log showed step 2 as done. **F**: through `set_cond(0, false)` first, as 10370/10372 (round 7). Test: `round8::b_q10709_akum_kill_goes_through_cond_zero`.
 
 ## 10710 Life Energy Repository
 
@@ -46,11 +46,11 @@ No findings.
 
 ## 10776 The Wrath of the Giants
 
-1. **J: the device's button works at any NPC.** Java `Q10776_TheWrathOfTheGiants.onEvent` `spawn_narsides` (100-118) acts on `npc`, whichever NPC the player last talked to: sent by hand at Belkadhi it sets cond 2, writes the player's name as Belkadhi's title, claims him with the script value and spawns Narsides with Belkadhi as summoner. Port `scripts/q10776_the_wrath_of_the_giants.rs:92` (F174 gated it to cond 1–3 but not to the NPC) did the same. This is the F178 pattern of 10707–10709; Java means the destroyed device. **F**: `spawn_narsides` is answered only at the device (32366). Test: `round8::b_q10776_narsides_wakes_only_at_the_device`.
+1. **J: the device's button works at any NPC.** Java `Q10776_TheWrathOfTheGiants.onEvent` `spawn_narsides` (100-118) acts on `npc`, whichever NPC the player last talked to: sent by hand at Belkadhi it sets cond 2, writes the player's name as Belkadhi's title, claims him with the script value and spawns Narsides with Belkadhi as summoner. Port `scripts/quests/q10776_the_wrath_of_the_giants.rs:92` (F174 gated it to cond 1–3 but not to the NPC) did the same. This is the F178 pattern of 10707–10709; Java means the destroyed device. **F**: `spawn_narsides` is answered only at the device (32366). Test: `round8::b_q10776_narsides_wakes_only_at_the_device`.
 
 ## 10777 Reports from Cruma Tower, Part 2
 
-1. **J: the owl's send-off button works at any NPC.** Java `Q10777_ReportsFromCrumaTowerPart2.onEvent` `despawn` (99-111) acts on `npc`: sent by hand at Belkadhi it sets cond 2 with no owl summoned, Belkadhi says the owl's line and casts its teleport (2588). Port `scripts/q10777_reports_from_cruma_tower_part2.rs:72` took any NPC. **F**: `despawn` is answered only at the magic owl (33991). Test: `round8::b_q10777_report_goes_only_by_the_owl`. The same shape is in 10772's `despawn_owl` (`scripts/q10772_reports_from_cruma_tower_part1.rs:70`, audited in round 5, outside this batch); not changed here.
+1. **J: the owl's send-off button works at any NPC.** Java `Q10777_ReportsFromCrumaTowerPart2.onEvent` `despawn` (99-111) acts on `npc`: sent by hand at Belkadhi it sets cond 2 with no owl summoned, Belkadhi says the owl's line and casts its teleport (2588). Port `scripts/quests/q10777_reports_from_cruma_tower_part2.rs:72` took any NPC. **F**: `despawn` is answered only at the magic owl (33991). Test: `round8::b_q10777_report_goes_only_by_the_owl`. The same shape is in 10772's `despawn_owl` (`scripts/quests/q10772_reports_from_cruma_tower_part1.rs:70`, audited in round 5, outside this batch); not changed here.
 
 ## 10780 A Weakened Barrier
 
