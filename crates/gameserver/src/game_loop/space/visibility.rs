@@ -278,10 +278,15 @@ fn send_summon_info(
 }
 
 /// `Npc.sendInfo(viewer)`: `NpcInfo`, or `ServerObjectInfo` for an NPC whose
-/// run speed is 0.
+/// run speed is 0, or a fake player's `FakePlayerInfo` and store title.
 fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32, viewer: i32) {
     use crate::game_loop::npc::object_info;
-    if object_info::shown_as_server_object(world, npc_id) {
+    if let Some(pkt) = crate::game_loop::npc::fake_player::info_bytes(world, npc_id) {
+        session.send(pkt);
+        if let Some(msg) = crate::game_loop::npc::fake_player::store_message(world, npc_id) {
+            session.send(msg);
+        }
+    } else if object_info::shown_as_server_object(world, npc_id) {
         if let Some(pkt) = object_info::server_object_info_for(world, npc_id, viewer) {
             session.send(pkt);
         }
@@ -296,6 +301,10 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
     // `Decoy.sendInfo`: the owner's `CharInfo` in its place.
     if crate::game_loop::npc::decoy::owner_of(world, npc_id).is_some() {
         return crate::game_loop::npc::decoy::char_info_bytes(world, npc_id);
+    }
+    // `Npc.broadcastInfo` of a fake player: `FakePlayerInfo`.
+    if let Some(pkt) = crate::game_loop::npc::fake_player::info_bytes(world, npc_id) {
+        return Some(pkt);
     }
     let mut v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
     v.in_water = in_water_zone(world, npc_id);

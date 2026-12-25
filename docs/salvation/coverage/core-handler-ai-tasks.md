@@ -135,7 +135,7 @@ By package (units / lines):
 | `gameserver/config/custom/DelevelManagerConfig.java` | 50 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value; 3 of 5 keys unread (feature off) |
 | `gameserver/config/custom/DualboxCheckConfig.java` | 90 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value; offline-play caps unread |
 | `gameserver/config/custom/FactionSystemConfig.java` | 76 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
-| `gameserver/config/custom/FakePlayersConfig.java` | 62 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
+| `gameserver/config/custom/FakePlayersConfig.java` | 62 | n/a | config/custom_misc.rs | Custom feature off on this dist; `EnableFakePlayers` (round 41) and `FakePlayerChat` (round 42, `parity-audit-2026-12-24-round42-backlog-fake.md`) read; the AI/kill/shot keys are not |
 | `gameserver/config/custom/FindPvpConfig.java` | 42 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/FreeMountsConfig.java` | 44 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/MerchantZeroSellPriceConfig.java` | 42 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |

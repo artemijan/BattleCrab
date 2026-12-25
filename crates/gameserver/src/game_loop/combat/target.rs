@@ -629,6 +629,8 @@ pub(crate) fn on_action(
                 // shift-click on either to `onAction(player, false)`.
                 && crate::game_loop::servitor::owner_of(world, target).is_none()
                 && crate::game_loop::npc::decoy::owner_of(world, target).is_none()
+                // `|| obj.isFakePlayer()`: a fake player is never viewed.
+                && crate::game_loop::npc::fake_player::info(world, target).is_none()
             {
                 // `NpcActionShift`: set the target, then open the info window
                 // ("Only show view if NPC is alive").

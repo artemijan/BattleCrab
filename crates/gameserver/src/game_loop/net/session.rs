@@ -359,6 +359,7 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
     world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
     world.client_tracerts.remove(&client_id);
     world.secondary_auth.remove(&client_id);
+    world.secondary_auth_waiting.remove(&client_id);
     let account = world
         .login
         .accounts_in_gameserver

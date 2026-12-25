@@ -333,6 +333,20 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EquipSlotResend { object_id } => {
                 crate::game_loop::items::send_equip_slot_snapshot(world, object_id);
             }
+            ScheduledTask::FakePlayerChat {
+                object_id,
+                fpc_name,
+                message,
+            } => {
+                npc::fake_player::manage_response(world, object_id, &fpc_name, &message);
+            }
+            ScheduledTask::FakePlayerDeny {
+                object_id,
+                kind,
+                name,
+            } => {
+                npc::fake_player::deny(world, object_id, kind, &name);
+            }
             ScheduledTask::ClearBlink { object_id } => {
                 if let Some(p) = world
                     .objects

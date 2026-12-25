@@ -172,6 +172,40 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     if clan_id == 0 {
         return; // Java: getClan() == null → silent
     }
+    // `player.getTarget() != null && FakePlayerData.isTalkable(target.
+    // getName())`: a fake player in a clan already belongs to one; else the
+    // invitation lapses ten seconds later.
+    if let Some(target) = crate::game_loop::combat::target::current(world, player)
+        && let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
+        && crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some()
+    {
+        use crate::game_loop::npc::fake_player;
+        // `getTarget().asNpc().getTemplate().getFakePlayerInfo().getClanId()`
+        // throws for a target that is no fake player's NPC — a real
+        // character sharing the name (J, fixed: such a target counts as
+        // clanless).
+        if fake_player::info(world, target).is_some_and(|f| f.clan_id > 0) {
+            send_sm_with(
+                world,
+                player,
+                sm_ids::THAT_PLAYER_ALREADY_BELONGS_TO_ANOTHER_CLAN,
+                &[],
+            );
+        } else if crate::game_loop::character::requests::is_processing_request(world, player) {
+            send_sm_with(
+                world,
+                player,
+                sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+                &[SmParam::Text(name)],
+            );
+        } else {
+            // Java's deny reads `player.getTarget().getName()` when it runs
+            // and throws once the target is gone (J, fixed: the name is taken
+            // here).
+            fake_player::schedule_deny(world, player, fake_player::DenyKind::Pledge, &name);
+        }
+        return;
+    }
     // Java resolves the target through `World.getPlayer(objectId)` (online only).
     if client_for_player(world, target_oid).is_none() {
         send_sm_with(

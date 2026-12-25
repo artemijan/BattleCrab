@@ -37,6 +37,7 @@ pub mod enchant_skill_groups;
 pub mod ensoul_data;
 pub mod experience;
 pub mod experience_loss_data;
+pub mod fake_player_data;
 pub mod fence_data;
 pub mod fishing_data;
 pub mod fort_data;

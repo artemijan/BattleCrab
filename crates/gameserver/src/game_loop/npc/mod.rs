@@ -28,6 +28,7 @@ pub(crate) mod cast;
 pub(crate) mod decoy;
 pub(crate) mod doors;
 pub(crate) mod doppelganger;
+pub(crate) mod fake_player;
 pub(crate) mod minions;
 pub(crate) mod mp_reward;
 pub(crate) mod object_info;
@@ -1697,6 +1698,14 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
         ) {
             broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
         }
+        return;
+    }
+    // `_isFakePlayer`: `FakePlayerInfo` to each viewer.
+    if let (Some(pkt), Some(region)) = (
+        fake_player::info_bytes(world, object_id),
+        region_cell_of(world, object_id),
+    ) {
+        broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
         return;
     }
     // `getRunSpeed() == 0`: each viewer gets its own `ServerObjectInfo`.

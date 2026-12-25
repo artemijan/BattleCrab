@@ -34,12 +34,11 @@ pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `AdminFakePlayers`' `//fakechat <player> <fpc> <message>`: a fake player
-/// whispers to `player`. MasterHandler registers the command whatever
-/// `EnableFakePlayers` says, but with the system off (this dist) `NpcData`
-/// skips every `fakePlayer` NPC, so `FakePlayerData` holds no names and every
-/// well-formed line ends at "Fake player not found." (round 21 §4.1). The
-/// fake-player chat itself is not ported, as the subsystem is off.
+/// `AdminFakePlayers`' `//fakechat <player> <fpc> <message>`: the fake
+/// player whispers the message to `player` (`FakePlayerChatManager.
+/// sendChat`). MasterHandler registers the command whatever
+/// `EnableFakePlayers` says; with the system off (this dist) `FakePlayerData`
+/// holds no names, so every well-formed line ends at "Fake player not found."
 pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
     // `command.substring(15)`: Java throws on a bare `//fakechat` (14
     // characters) and reports the exception (J, fixed: the usage line).
@@ -55,11 +54,25 @@ pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
             client_id,
             "Usage: //fakechat playername fpcname message",
         );
-    } else if crate::game_loop::party::find_player_by_name(world, words[0]).is_none() {
-        send_message(world, client_id, "Player not found.");
-    } else {
-        send_message(world, client_id, "Fake player not found.");
+        return;
     }
+    let Some((_, player)) = crate::game_loop::party::find_player_by_name(world, words[0]) else {
+        send_message(world, client_id, "Player not found.");
+        return;
+    };
+    let Some(fpc_name) = world
+        .data
+        .npc_data
+        .fake_player_proper_name(words[1])
+        .map(str::to_string)
+    else {
+        send_message(world, client_id, "Fake player not found.");
+        return;
+    };
+    // Each word after the second, each followed by a space.
+    let message: String = words[2..].iter().map(|w| format!("{w} ")).collect();
+    crate::game_loop::npc::fake_player::send_chat(world, player, &fpc_name, &message);
+    send_message(world, client_id, "Your message has been sent.");
 }
 
 /// `AdminAdmin`'s `//diet [on|off]` — weight-overload immunity
@@ -1034,8 +1047,11 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             );
             return;
         }
-        "door" | "zone" | "crest" | "primeshop" | "attendance" | "fakeplayerchat"
-        | "localisations" => {
+        "fakeplayerchat" => {
+            world.data.npc_data.reload_fake_player_chat(&root);
+            "Fake Player Chat data."
+        }
+        "door" | "zone" | "crest" | "primeshop" | "attendance" | "localisations" => {
             send_message(
                 world,
                 client_id,

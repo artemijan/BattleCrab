@@ -353,8 +353,55 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
     let Some(challenger) = world.player_oid(client_id) else {
         return;
     };
-    // Java's fake-player branch is skipped: fake players are a disabled
-    // custom feature here.
+    // `FakePlayerData.isTalkable(_player)`: a talkable fake player within
+    // 250, the challenger out of a PvP, peace or siege zone, is challenged
+    // and declines ten seconds later.
+    if let Some(fpc) = crate::game_loop::npc::fake_player::talkable_name(world, &name) {
+        use crate::game_loop::npc::fake_player;
+        let text = [SmParam::Text(fpc.clone())];
+        if crate::game_loop::combat::pvp::inside_pvp_zone(world, challenger)
+            || crate::game_loop::space::zones::has_zone_flag(
+                world,
+                challenger,
+                crate::data::zone_data::ZoneKind::Peace,
+            )
+            || crate::game_loop::combat::pvp::active_siege_residence(world, challenger).is_some()
+        {
+            sm(
+                world,
+                challenger,
+                sm_ids::C1_IS_IN_AN_AREA_WHERE_DUEL_IS_NOT_ALLOWED_AND_YOU_CANNOT_APPLY_FOR_A_DUEL,
+                &text,
+            );
+            return;
+        }
+        if !fake_player::npc_named_in_range(world, challenger, &fpc, 250.0) {
+            sm(
+                world,
+                challenger,
+                sm_ids::C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE,
+                &text,
+            );
+            return;
+        }
+        if requests::is_processing_request(world, challenger) {
+            sm(
+                world,
+                challenger,
+                sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+                &text,
+            );
+            return;
+        }
+        sm(
+            world,
+            challenger,
+            sm_ids::C1_HAS_BEEN_CHALLENGED_TO_A_DUEL,
+            &text,
+        );
+        fake_player::schedule_deny(world, challenger, fake_player::DenyKind::Duel, &fpc);
+        return;
+    }
     let target = party::find_player_by_name(world, &name).map(|(_, oid)| oid);
     let Some(target) = target.filter(|&t| t != challenger) else {
         sm(

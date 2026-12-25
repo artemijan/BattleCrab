@@ -342,7 +342,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestTutorialPassCmdToServer` | 71 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
 | `clientpackets/RequestTutorialQuestionMark` | 57 | audited | network/client_packets/quests.rs | parity-checked Quests ("Tutorial (login hook, pages, voice) matches"); parity-audit-2026-12-22 §F |
 | `clientpackets/RequestUnEquipItem` | 129 | audited | game_loop/items/handlers.rs, game_loop/items/mod.rs (+1) | protocol.md §3 read changes; handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §1.1 (audited, round 11) |
-| `clientpackets/RequestVoteNew` | 121 | audited | game_loop/character/reco.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §8. Left: fake-player arm (fake players off) |
+| `clientpackets/RequestVoteNew` | 121 | audited | game_loop/character/reco.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §8; fake-player arm, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | `clientpackets/RequestWithDrawPremiumItem` | 109 | audited | game_loop/items/premium_items.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §7.1 (F), §7.4. Left: herb arm of addItem |
 | `clientpackets/RequestWithDrawalParty` | 66 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestWithdrawPartyRoom` | 62 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
@@ -854,7 +854,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExVitalityPointInfo` | 41 | audited, round 9 | network/enter_world.rs | parity-audit-2026-12-23-round9-info-packets.md (matches) |
 | `serverpackets/ExVoteSystemInfo` | 55 | audited | network/server_packets/char_info.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §8.2 |
 | `serverpackets/ExWorldChatCnt` | 43 | audited | network/server_packets/chat.rs | parity-audit-2026-12-22-round2 chat §1 |
-| `serverpackets/FakePlayerInfo` | 215 | partial | network/mod.rs, network/server_packets/char_info.rs | parity-audit-2026-12-23-round9-info-packets.md "Not reached": EnableFakePlayers=False and the templates are dropped at load, no writer |
+| `serverpackets/FakePlayerInfo` | 215 | partial | network/server_packets/char_info.rs, game_loop/npc/fake_player.rs | parity-audit-2026-12-23-round9-info-packets.md "Not reached"; writer and its `sendInfo`/`broadcastInfo`/`updateAbnormalVisualEffects` uses ported behind `EnableFakePlayers`, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | `serverpackets/FlyToLocation` | 108 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/FriendAddRequest` | 46 | n/a | network/server_packets/friend.rs | duplicate of friend/FriendAddRequest; Java uses only the friend/ one |
 | `serverpackets/GMHennaInfo` | 87 | audited | network/server_packets/gm_view.rs, network/server_packets/henna.rs | parity-audit-2026-12-24-round16-skill-progression-windows §4 |

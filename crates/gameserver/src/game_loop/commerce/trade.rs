@@ -68,8 +68,29 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm(world, me, sm_ids::THAT_IS_AN_INCORRECT_TARGET, &[]);
         return;
     }
-    // Java's fake-player branch is skipped: fake players are a disabled
-    // custom feature here.
+    // `FakePlayerData.isTalkable(target.getName())`: a talkable fake player
+    // within 150 is asked, and refuses ten seconds later.
+    if let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
+        .and_then(|n| crate::game_loop::npc::fake_player::talkable_name(world, &n))
+    {
+        use crate::game_loop::npc::fake_player;
+        if !fake_player::npc_named_in_range(world, me, &name, TRADE_RANGE) {
+            send_sm(world, me, sm_ids::YOUR_TARGET_IS_OUT_OF_RANGE, &[]);
+            return;
+        }
+        if requests::is_processing_request(world, me) {
+            send_sm(world, me, sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE, &[]);
+        } else {
+            send_sm(
+                world,
+                me,
+                sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1,
+                &[SmParam::Text(name.clone())],
+            );
+            fake_player::schedule_deny(world, me, fake_player::DenyKind::Trade, &name);
+        }
+        return;
+    }
     if player(world, target).is_none() {
         send_sm(world, me, sm_ids::INVALID_TARGET, &[]);
         return;

@@ -238,7 +238,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/holders/npc/DropGroupHolder.java` | 61 | n/a | data/npc_data.rs | data holder |
 | `actor/holders/npc/DropHolder.java` | 69 | n/a | data/npc_data.rs | data holder |
 | `actor/holders/npc/EventDropHolder.java` | 56 | n/a | game_loop/events/long_time_event.rs | data holder |
-| `actor/holders/npc/FakePlayerHolder.java` | 270 | n/a |  | fake players: FakePlayers.ini disabled (SCOPE.md) |
+| `actor/holders/npc/FakePlayerHolder.java` | 270 | n/a | data/fake_player_data.rs | fake players: FakePlayers.ini disabled (SCOPE.md); ported behind `EnableFakePlayers`, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | `actor/holders/npc/MinionHolder.java` | 98 | n/a | data/npc_data.rs | data holder |
 | `actor/holders/npc/MinionList.java` | 427 | audited, round 13 | game_loop/npc/minions.rs | parity-audit-2026-12-23-round13-npc-world §3 |
 | `actor/holders/npc/TeleporterQuestRecommendationHolder.java` | 60 | n/a |  | data holder |

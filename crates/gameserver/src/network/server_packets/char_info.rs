@@ -319,3 +319,151 @@ pub fn char_info(
     w.write_u8(v.ability_points_used() as u8); // used ability points
     w.into_bytes()
 }
+
+/// Port of `serverpackets/FakePlayerInfo` — a fake player's NPC drawn as a
+/// player (`CHAR_INFO`), its equipment and appearance from the `<fakePlayer>`
+/// holder and its state from the NPC. `collision` is the NPC's current
+/// cylinder (`getCollisionRadius`/`Height`); `visuals` its abnormal visual
+/// effects. Java writes the NPC's script value as the pvp flag.
+pub fn fake_player_info(
+    v: &crate::model::npc::NpcView,
+    t: &crate::data::npc_data::NpcTemplate,
+    fpc: &crate::data::fake_player_data::FakePlayerInfo,
+    // `ClanTable.getClan(holder.getClanId())`.
+    clan: Option<&crate::model::clan::Clan>,
+    collision: (f64, f64),
+    visuals: &[i16],
+) -> Vec<u8> {
+    let crate::model::npc::NpcView {
+        npc,
+        pos,
+        vitals,
+        speeds,
+        in_combat,
+        invisible,
+        in_water,
+        team,
+        combat,
+        ..
+    } = v;
+    let mut w = PacketWriter::with_capacity(512);
+    w.write_u8(opcodes::CHAR_INFO);
+    w.write_u8(0); // Grand Crusade
+    w.write_i32(pos.x);
+    w.write_i32(pos.y);
+    w.write_i32(pos.z);
+    w.write_i32(0); // vehicleId
+    w.write_i32(npc.object_id);
+    w.write_string(&t.name);
+    w.write_i16(t.race.unwrap_or(0) as i16);
+    w.write_u8(t.is_female as u8);
+    w.write_i32(crate::model::class_names::root_class(fpc.class_id));
+    w.write_i32(0); // Inventory.PAPERDOLL_UNDER
+    for id in [
+        fpc.equip_head,
+        fpc.equip_rhand,
+        fpc.equip_lhand,
+        fpc.equip_gloves,
+        fpc.equip_chest,
+        fpc.equip_legs,
+        fpc.equip_feet,
+        fpc.equip_cloak,
+        fpc.equip_rhand, // dual hand
+        fpc.equip_hair,
+        fpc.equip_hair2,
+    ] {
+        w.write_i32(id);
+    }
+    for _ in CHAR_INFO_PAPERDOLL_ORDER_AUGMENT {
+        w.write_i32(0);
+        w.write_i32(0);
+    }
+    w.write_u8(fpc.armor_enchant_level as u8);
+    for _ in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {
+        w.write_i32(0);
+    }
+    w.write_u8(npc.script_value as u8); // getPvpFlag()
+    w.write_i32(0); // getReputation(): nothing sets an NPC's
+    let (p_atk_spd, m_atk_spd) = combat.map_or((t.base_p_atk_spd as i32, t.base_m_atk_spd), |c| {
+        (c.p_atk_spd, c.m_atk_spd)
+    });
+    w.write_i32(m_atk_spd);
+    w.write_i32(p_atk_spd);
+    let client_speeds = speeds.client_speed_fields();
+    for spd in client_speeds {
+        w.write_i16(spd);
+    }
+    let (fly_run, fly_walk) = if t.flying || npc.transform_flying {
+        (client_speeds[0], client_speeds[1])
+    } else {
+        (0, 0)
+    };
+    w.write_i16(fly_run);
+    w.write_i16(fly_walk);
+    w.write_i16(fly_run);
+    w.write_i16(fly_walk);
+    w.write_f64(speeds.client_move_multiplier());
+    w.write_f64(combat.map_or(1.0, |c| c.client_atk_speed_multiplier()));
+    w.write_f64(collision.0);
+    w.write_f64(collision.1);
+    w.write_i32(fpc.hair);
+    w.write_i32(fpc.hair_color);
+    w.write_i32(fpc.face);
+    w.write_string(&t.title);
+    let field = |f: fn(&crate::model::clan::Clan) -> i32| clan.map_or(0, f);
+    w.write_i32(field(|c| c.id));
+    w.write_i32(field(|c| c.crest_id));
+    w.write_i32(field(|c| c.ally_id));
+    w.write_i32(field(|c| c.ally_crest_id));
+    w.write_u8(!fpc.sitting as u8);
+    w.write_u8(speeds.running as u8);
+    w.write_u8(*in_combat as u8);
+    w.write_u8(vitals.dead as u8); // isAlikeDead()
+    w.write_u8(*invisible as u8);
+    w.write_u8(0); // mount type
+    w.write_u8(fpc.private_store_type as u8);
+    w.write_i16(0); // cubics
+    w.write_u8(0); // isInMatchingRoom
+    w.write_u8(*in_water as u8);
+    w.write_i16(fpc.recommends as i16);
+    w.write_i32(0); // mount npc id
+    w.write_i32(fpc.class_id);
+    w.write_i32(0);
+    w.write_u8(fpc.weapon_enchant_level as u8);
+    w.write_u8(*team);
+    w.write_i32(field(|c| c.crest_large_id));
+    w.write_u8(fpc.noble_level as u8);
+    w.write_u8(fpc.hero as u8);
+    w.write_u8(fpc.fishing as u8);
+    w.write_i32(fpc.bait_location.0);
+    w.write_i32(fpc.bait_location.1);
+    w.write_i32(fpc.bait_location.2);
+    w.write_i32(fpc.name_color);
+    w.write_i32(pos.heading);
+    w.write_u8(fpc.pledge_status as u8);
+    w.write_i16(0); // pledge type
+    w.write_i32(fpc.title_color);
+    w.write_u8(0); // cursed weapon
+    w.write_i32(0); // clan reputation
+    w.write_i32(0); // transformation display id
+    w.write_i32(fpc.agathion_id);
+    w.write_u8(0);
+    w.write_i32(0); // current CP
+    w.write_i32(vitals.max_hp);
+    w.write_i32(vitals.cur_hp.round() as i32);
+    w.write_i32(vitals.max_mp);
+    w.write_i32(vitals.cur_mp.round() as i32);
+    w.write_u8(0);
+    use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
+    w.write_i32((visuals.len() + usize::from(*invisible)) as i32);
+    for &id in visuals {
+        w.write_i16(id);
+    }
+    if *invisible {
+        w.write_i16(STEALTH_CLIENT_ID);
+    }
+    w.write_u8(0); // cocPlayer position
+    w.write_u8((fpc.hair > 0 || fpc.equip_hair2 > 0) as u8);
+    w.write_u8(0); // used ability points
+    w.into_bytes()
+}

@@ -168,6 +168,23 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
+    // `FakePlayerData.isTalkable(target.getName())`: the request is shown
+    // sent and denied ten seconds later.
+    if let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
+        && crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some()
+    {
+        use crate::game_loop::npc::fake_player;
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_REQUESTED_A_COUPLE_ACTION_WITH_C1,
+            &[SmParam::Text(name.clone())],
+        );
+        if !crate::game_loop::character::requests::is_processing_request(world, player) {
+            fake_player::schedule_deny(world, player, fake_player::DenyKind::Couple, &name);
+        }
+        return;
+    }
     if !world.objects.has_component::<Player>(&target) {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;

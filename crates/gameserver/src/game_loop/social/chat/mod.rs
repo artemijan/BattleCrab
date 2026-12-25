@@ -470,6 +470,19 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 return;
             }
             let target_name = pkt.target.as_deref().unwrap_or_default();
+            // `FAKE_PLAYERS_ENABLED && getProperName(target) != null`: a fake
+            // player's name is answered by the fake-player branch.
+            if crate::game_loop::npc::fake_player::whisper(
+                world,
+                client_id,
+                sender_oid,
+                target_name,
+                &pkt.text,
+            )
+            .is_some()
+            {
+                return;
+            }
             // `World.getPlayer(name)` — case-insensitive, so the reply must
             // echo the name as stored, not as the sender typed it. It also
             // finds an offline shop, whose `Player` is still in the world.

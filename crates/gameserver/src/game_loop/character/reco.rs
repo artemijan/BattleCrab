@@ -63,14 +63,42 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
     };
     // Java: `object instanceof Player`. A non-player target (NPC) falls to the
     // else branch → THAT_IS_AN_INCORRECT_TARGET.
-    // SKIP(fake-players): Java also has a fake-player branch here — recommending
-    // a `fakePlayerTalkable` NPC decrements `rec_left` with no `rec_have` target
-    // to credit. Not a gap: fake players are a Mobius `config/Custom/*` feature
-    // that `docs/SCOPE.md` scopes out except where the operator enables them, and
-    // this dist ships `Custom/FakePlayers.ini` with `EnableFakePlayers = False`.
-    // The same skip is recorded for bot reporting in `bot_report.rs`. Reviving
-    // it means porting `FakePlayerData`/`FakePlayerInfo` first, not adding a
-    // branch here.
+    // `object.isFakePlayer() && FakePlayerData.isTalkable(object.getName())`:
+    // recommending a talkable fake player spends a recommendation with no
+    // one to credit.
+    if crate::game_loop::npc::fake_player::info(world, target).is_some()
+        && let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
+            .and_then(|n| crate::game_loop::npc::fake_player::talkable_name(world, &n))
+    {
+        let rec_left = world
+            .objects
+            .get_component::<Player>(&player)
+            .map_or(0, |p| p.rec_left);
+        if rec_left <= 0 {
+            send_sm(
+                world,
+                player,
+                sm_ids::YOU_ARE_OUT_OF_RECOMMENDATIONS_TRY_AGAIN_LATER,
+                &[],
+            );
+            return;
+        }
+        // Java fills `$s2` before `setRecomLeft(getRecomLeft() - 1)`, one
+        // more than are left (J, fixed: the count after this one, as the
+        // player path says).
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_HAVE_RECOMMENDED_C1_YOU_HAVE_S2_RECOMMENDATIONS_LEFT,
+            &[SmParam::Text(name), SmParam::Int(rec_left - 1)],
+        );
+        if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
+            p.rec_left -= 1;
+        }
+        update_user_info(world, player);
+        send_ex_vote(world, player);
+        return;
+    }
     if world.objects.get_component::<Player>(&target).is_none() {
         send_sm(world, player, sm_ids::THAT_IS_AN_INCORRECT_TARGET, &[]);
         return;
