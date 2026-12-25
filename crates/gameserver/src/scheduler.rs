@@ -839,6 +839,10 @@ pub enum ScheduledTask {
     /// (`run_queued_action`); a no-op when nothing is queued.
     AttackFinish {
         object_id: i32,
+        /// The swing's `AttackState::swing_seq`: an aborted swing
+        /// (`abortAttack` → `CreatureAttackTaskManager.abortAttack` drops the
+        /// scheduled finish) sends no `READY_TO_ACT`.
+        swing_seq: u64,
     },
     /// `GetMomentum`'s own `onActionTime` period on `target`'s buff of
     /// `skill_id` (Momentum Charge 10280); ends with the buff.
@@ -913,11 +917,17 @@ pub enum ScheduledTask {
         /// The group's `World::respawn_epochs` when armed; stale once the
         /// group was despawned since.
         epoch: u32,
+        /// The decayed NPC's object id, which the respawn keeps
+        /// (`respawnNpc(oldNpc)`); `None` for a `DatabaseSpawnManager`
+        /// boss, whose `doSpawn` makes a new object.
+        object_id: Option<i32>,
     },
     /// A GM runtime spawn's respawn came due (`Spawn.decreaseCount` for a
     /// `Spawn` with no spawn line).
     RuntimeSpawnRespawn {
         spawn: crate::model::npc::RuntimeSpawn,
+        /// The decayed NPC's object id, which the respawn keeps.
+        object_id: i32,
     },
     /// A leader-requested clan dissolution came due (`ClanTable.
     /// scheduleRemoveClan`): destroy the clan if `dissolving_expiry_time` is

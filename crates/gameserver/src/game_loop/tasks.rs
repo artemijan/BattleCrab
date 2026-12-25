@@ -733,8 +733,20 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SiegeFame { player_oid, seq } => {
                 siege::handle_siege_fame(world, player_oid, seq);
             }
-            ScheduledTask::AttackFinish { object_id } => {
-                crate::game_loop::combat::run_queued_action(world, object_id, false);
+            ScheduledTask::AttackFinish {
+                object_id,
+                swing_seq,
+            } => {
+                // `abortAttack` (a stun, a paralysis, …) cancelled the finish:
+                // nothing held back is replayed, a queued skill waits for the
+                // next `thinkAttack`.
+                if !world
+                    .objects
+                    .get_component::<crate::model::components::combat::AttackState>(&object_id)
+                    .is_some_and(|st| st.swing_seq != swing_seq)
+                {
+                    crate::game_loop::combat::run_queued_action(world, object_id, false);
+                }
             }
             ScheduledTask::NpcAttackReady { npc_oid } => {
                 ai::on_npc_attack_ready(world, npc_oid);
@@ -759,6 +771,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 group_idx,
                 npc_idx,
                 epoch,
+                object_id,
             } => {
                 // Called off by a `despawn_group` since it was armed.
                 let current = world
@@ -767,11 +780,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     .copied()
                     .unwrap_or(0);
                 if epoch == current {
-                    npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx);
+                    npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx, object_id);
                 }
             }
-            ScheduledTask::RuntimeSpawnRespawn { spawn } => {
-                crate::game_loop::admin::spawn::respawn_runtime_spawn(world, spawn);
+            ScheduledTask::RuntimeSpawnRespawn { spawn, object_id } => {
+                crate::game_loop::admin::spawn::respawn_runtime_spawn(world, spawn, object_id);
             }
             ScheduledTask::RequestTimeout { object_id, seq } => {
                 party::handle_request_timeout(world, object_id, seq);

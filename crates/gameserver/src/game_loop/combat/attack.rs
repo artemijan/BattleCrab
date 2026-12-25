@@ -346,6 +346,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
             now + ms_to_ticks(time_atk),
             ScheduledTask::AttackFinish {
                 object_id: attacker_oid,
+                swing_seq,
             },
         );
     } else {

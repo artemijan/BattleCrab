@@ -446,6 +446,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         now + ms_to_ticks(time_atk),
         ScheduledTask::AttackFinish {
             object_id: attacker_oid,
+            swing_seq,
         },
     );
     // Land the damage at `timeToHit`, like a creature swing (Java `doAttack`
@@ -600,10 +601,14 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             .has_component::<components::combat::Casting>(&object_id)
             && !helpers::is_dead(world, object_id)
         {
+            // Stunned, asleep or paralysed: the stun aborted the swing, so no
+            // `READY_TO_ACT` comes; the move waits, and the stun's end
+            // (`BlockActions.onExit` → ACTIVE) forgets it.
             if world
                 .objects
                 .get_component::<components::combat::AttackState>(&object_id)
                 .is_some_and(|st| st.attack_end_tick > world.tick)
+                || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
             {
                 continue;
             }
@@ -2419,20 +2424,17 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
     };
     match action {
         QueuedAction::Move { x, y, z } => {
-            // Still skill-disabled (stunned, asleep, paralysed, skill-blocked),
-            // `onIntentionMoveTo` saves the move again with an `ActionFailed`.
-            // The port's think asks every tick where Java waits for the next
-            // `READY_TO_ACT`, so the move goes back to the slot without the
-            // packet; a stun's end (`BlockActions.onExit` → ACTIVE) forgets
-            // it.
-            if crate::game_loop::abnormal::all_skills_disabled(world, object_id) {
-                world.objects.add_components(&object_id, action);
-                return;
-            }
             // `setIntention(MOVE_TO)`: `stopFollow()`, then `onIntentionMoveTo`
             // — `changeIntention(MOVE_TO)` replaces the intention a mid-swing
-            // click left standing.
+            // click left standing. Still skill-disabled (stunned, asleep,
+            // paralysed, skill-blocked), it answers `ActionFailed` and saves
+            // the move again: after a cast (`onActionFinishCasting`) the saved move
+            // stays; at a swing's end `onActionReadyToAct` sets
+            // `_nextIntention = null` right after, so it is gone.
             position::on_intention_move_to(world, client_id, object_id, (x, y, z));
+            if !after_cast {
+                world.objects.remove_component::<QueuedAction>(&object_id);
+            }
         }
         QueuedAction::Skill {
             skill_id,

@@ -1232,19 +1232,42 @@ pub(crate) fn players_targeting(world: &mut World, object_id: i32) -> Vec<i32> {
     holders
 }
 
-/// Java `World.removeVisibleObject`'s selection sweep: release every player
-/// holding `object_id` as their target, each through [`drop_target_notify`] so
-/// the holder and its neighbours both see the `TargetUnselected`. The object
-/// itself is skipped — Java walks the *other* visible objects, which matters
-/// for a self-targeted GM going invisible (`WorldObject.setInvisible`).
+/// Release every player holding `object_id` as their target, wherever they
+/// stand, each through [`drop_target_notify`] so the holder and its
+/// neighbours both see the `TargetUnselected`. The object itself is skipped
+/// — Java walks the *other* objects, which matters for a self-targeted GM
+/// going invisible (`WorldObject.setInvisible`).
 ///
 /// Call this *before* broadcasting the object's `DeleteObject`, per
-/// [`drop_target_notify`]'s contract. Shared by corpse decay / `//delete`
-/// ([`npc::despawn_npc`]), NPC teleports ([`npc::relocate_npc`])
-/// and `//invis`.
+/// [`drop_target_notify`]'s contract. Shared by `//invis`, `Untargetable`
+/// and `npc.setTargetable(false)`; an object leaving the world goes through
+/// [`release_target_holders_around`].
 pub(crate) fn release_target_holders(world: &mut World, object_id: i32) -> Vec<i32> {
     let mut holders = players_targeting(world, object_id);
     holders.retain(|&h| h != object_id);
+    for &holder_oid in &holders {
+        drop_target_notify(world, holder_oid);
+    }
+    holders
+}
+
+/// [`release_target_holders`] for an object leaving the world
+/// (`World.removeVisibleObject(object, oldRegion)`): only a holder in a
+/// region around `view_region` is released (`setTarget(null)` runs in
+/// `oldRegion.getSurroundingRegions()` alone); one farther away keeps the
+/// gone object selected. A holder outside the region index (no `RegionCell`)
+/// counts as around, as in [`crate::game_loop::combat::players_forget_object`].
+pub(crate) fn release_target_holders_around(
+    world: &mut World,
+    object_id: i32,
+    view_region: crate::world::RegionKey,
+) -> Vec<i32> {
+    let mut holders = players_targeting(world, object_id);
+    holders.retain(|&h| {
+        h != object_id
+            && crate::game_loop::space::position::region_cell_of(world, h)
+                .is_none_or(|r| crate::world::regions_adjacent(view_region, r))
+    });
     for &holder_oid in &holders {
         drop_target_notify(world, holder_oid);
     }

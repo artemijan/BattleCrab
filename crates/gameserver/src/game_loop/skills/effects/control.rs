@@ -283,10 +283,13 @@ pub(crate) fn fear_can_start(world: &World, target_oid: i32) -> bool {
 /// Java's `toRadians(atan2-in-degrees)` round-trip collapses to the raw
 /// `atan2`, so the first case is computed directly in radians here.
 pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i32) {
+    let client_id = helpers::client_for_player(world, effected);
     // `Creature.moveToLocation`'s own bail — a rooted or stunned victim can't
-    // be driven anywhere, though the fear's timer keeps running.
-    if crate::game_loop::abnormal::is_movement_disabled(world, effected)
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, effected)
+    // be driven anywhere, though the fear's timer keeps running. A player's
+    // `PlayerAI.onIntentionMoveTo` answers those itself (below).
+    if client_id.is_none()
+        && (crate::game_loop::abnormal::is_movement_disabled(world, effected)
+            || crate::game_loop::abnormal::is_blocked_from_actions(world, effected))
     {
         return;
     }
@@ -307,13 +310,15 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
 
     // `getAI().setIntention(AI_INTENTION_MOVE_TO, destination)` — the player and
     // NPC halves of Java's shared `Creature.moveToLocation` (each already does
-    // its own geodata/pathfinding pass on top of the clamp above).
-    if let Some(client_id) = helpers::client_for_player(world, effected) {
-        crate::game_loop::space::position::intention_move_to(
+    // its own geodata/pathfinding pass on top of the clamp above). A player
+    // goes through `onIntentionMoveTo`: sitting, or stunned, mid-cast or
+    // mid-swing, it gets `ActionFailed` (the move saved when busy); rooted,
+    // `moveTo`'s `ActionFailed`.
+    if let Some(client_id) = client_id {
+        crate::game_loop::space::position::on_intention_move_to(
             world,
             client_id,
             effected,
-            pos,
             (vx, vy, vz),
         );
     } else {
@@ -1201,7 +1206,7 @@ pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i
     {
         return;
     }
-    let (Some(pos), Some(dest)) = (
+    let (Some(_), Some(dest)) = (
         maybe_position(world, target_oid),
         maybe_position(world, caster_oid),
     ) else {
@@ -1209,11 +1214,11 @@ pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i
     };
     if let Some(client_id) = helpers::client_for_player(world, target_oid) {
         crate::game_loop::client::actions::set_running(world, target_oid, true);
-        crate::game_loop::space::position::intention_move_to(
+        // `PlayerAI.onIntentionMoveTo`, its rest and busy branches included.
+        crate::game_loop::space::position::on_intention_move_to(
             world,
             client_id,
             target_oid,
-            pos,
             (dest.x, dest.y, dest.z),
         );
     } else {

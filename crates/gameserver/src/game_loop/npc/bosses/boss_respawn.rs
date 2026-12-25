@@ -158,7 +158,13 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     let (min, max) = crate::game_loop::npc::respawn_window_secs(respawn, random);
     let min = (f64::from(min) * world.cfg.npc.raid_min_respawn_multiplier) as i32;
     let max = ((f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier) as i32).max(min);
-    let delay_secs = crate::game_loop::npc::schedule_line_respawn(world, spawn_ref, (min, max));
+    let delay_secs = crate::game_loop::npc::schedule_line_respawn(
+        world,
+        spawn_ref,
+        (min, max),
+        // `DatabaseSpawnManager`'s `doSpawn` makes a new object.
+        None,
+    );
     if let Some(pos) = maybe_position(world, npc_oid) {
         persist_death_at(world, npc_id, pos, delay_secs);
     }

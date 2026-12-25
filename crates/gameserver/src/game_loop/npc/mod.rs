@@ -362,16 +362,27 @@ fn spawnable(world: &World, def: &NpcSpawnDef) -> bool {
 
 /// `Spawn.doSpawn` → `initializeNpc` for one placement. Returns the placed
 /// NPC's object id (respawns need it to broadcast `NpcInfo`).
-///
-/// Deviation from Java: `Spawn.respawnNpc` reuses the dead `Npc` object (and
-/// its object id); here a respawn runs this same function and gets a fresh
-/// transient id — clients saw the corpse `DeleteObject`d at decay, so the new
-/// id is indistinguishable from the old one on the wire.
 pub(crate) fn spawn_one(
     world: &mut World,
     spawn_idx: usize,
     group_idx: usize,
     npc_idx: usize,
+) -> Option<i32> {
+    spawn_line_npc(world, (spawn_idx, group_idx, npc_idx), None)
+}
+
+/// [`spawn_one`], or with `reuse` `Spawn.respawnNpc(oldNpc)` →
+/// `initializeNpc(oldNpc)`: the decayed NPC comes back under its own object
+/// id (`refreshID()` is commented out), so a player who kept it selected or
+/// held at its last spot out of view finds it alive again. Its components are
+/// built afresh (`onRespawn` resets the object). A non-raid leader's escort
+/// outlives its body (`onMasterDie(false)` keeps `_spawnedMinions`), so the
+/// survivors still led by the id rejoin it and `spawnMinions` only tops the
+/// pack up.
+fn spawn_line_npc(
+    world: &mut World,
+    (spawn_idx, group_idx, npc_idx): (usize, usize, usize),
+    reuse: Option<i32>,
 ) -> Option<i32> {
     let (npc_id, loc, respawn_secs, respawn_random_secs, chase_range) = {
         let template = world.data.spawn_data.spawns.get(spawn_idx)?;
@@ -408,6 +419,7 @@ pub(crate) fn spawn_one(
         (spawn_idx, group_idx, npc_idx),
         chase_range,
         None,
+        reuse,
     )?;
     // `NpcSpawnTemplate.spawnNpc`: a leader brings its escort. Hooked here
     // rather than in `spawn_npc_entity` so a minion that itself declares
@@ -418,6 +430,9 @@ pub(crate) fn spawn_one(
     spawn_scripts::apply_spawn_ai(world, oid, spawn_idx);
     // `WalkingManager.onSpawn` — attach a walking route if this id has one.
     walkers::on_npc_spawn(world, oid, npc_id);
+    if reuse == Some(oid) {
+        minions::readopt_escort(world, oid);
+    }
     // The escort lands in `world.minions_placed` inside `spawn_minion_group`
     // (the script-chosen named groups count themselves the same way).
     minions::spawn_minions(world, oid);
@@ -452,11 +467,7 @@ pub(crate) fn spawn_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None);
-    if let Some(oid) = oid {
-        on_spawn_announce(world, oid);
-    }
-    oid
+    place_npc_at(world, npc_id, (x, y, z), heading, None, None)
 }
 
 /// [`spawn_npc_at`] for an NPC a player summoned (`SummonNpc`): Java sets
@@ -466,9 +477,24 @@ pub(crate) fn spawn_npc_at(
 pub(crate) fn spawn_summoned_npc_at(
     world: &mut World,
     npc_id: i32,
-    (x, y, z): (i32, i32, i32),
+    loc: (i32, i32, i32),
     heading: i32,
     summoner: i32,
+) -> Option<i32> {
+    place_npc_at(world, npc_id, loc, heading, Some(summoner), None)
+}
+
+/// [`spawn_npc_at`] with an optional summoner (see
+/// [`spawn_summoned_npc_at`]) and, for a GM spawn's respawn, the decayed
+/// NPC's object id to reuse (`Spawn.respawnNpc(oldNpc)` brings it back under
+/// its own id).
+pub(crate) fn place_npc_at(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+    summoner: Option<i32>,
+    reuse: Option<i32>,
 ) -> Option<i32> {
     let oid = spawn_npc_entity(
         world,
@@ -481,7 +507,8 @@ pub(crate) fn spawn_summoned_npc_at(
         0,
         (0, 0, 0),
         0,
-        Some(summoner),
+        summoner,
+        reuse,
     );
     if let Some(oid) = oid {
         on_spawn_announce(world, oid);
@@ -505,7 +532,20 @@ pub(crate) fn spawn_minion_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, None)
+    spawn_npc_entity(
+        world,
+        npc_id,
+        x,
+        y,
+        z,
+        heading,
+        0,
+        0,
+        (0, 0, 0),
+        0,
+        None,
+        None,
+    )
 }
 
 /// `Attackable.onRespawn`'s champion lottery — the whole of Java's guard chain
@@ -563,6 +603,7 @@ fn spawn_npc_entity(
     spawn_ref: (usize, usize, usize),
     chase_range: i32,
     summoner: Option<i32>,
+    reuse: Option<i32>,
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
     // `initializeNpc`: monsters snap to the geodata surface unless it's more
@@ -604,6 +645,7 @@ fn spawn_npc_entity(
         spawn_ref,
         chase_range,
         champion,
+        reuse,
     )?;
     world.npc_regions.insert(region_of(x, y, z), object_id);
     if let Some(summoner) = summoner {
@@ -624,12 +666,23 @@ fn spawn_npc_entity(
 /// roll and no spawn scripts. `//fight_calculator_show <id> <id>` fights two
 /// of these on paper; the caller removes them with `world.objects.despawn`.
 pub(crate) fn detached_npc(world: &mut World, npc_id: i32) -> Option<i32> {
-    build_npc_entity(world, npc_id, (0, 0, 0, 0), (0, 0), (0, 0, 0), 0, false)
+    build_npc_entity(
+        world,
+        npc_id,
+        (0, 0, 0, 0),
+        (0, 0),
+        (0, 0, 0),
+        0,
+        false,
+        None,
+    )
 }
 
 /// The entity half of a spawn: finalized stats, the `Npc` row and its
-/// components, under a fresh object id. Registration (region index, id
-/// index, spawn scripts) is the caller's.
+/// components, under a fresh object id, or under `reuse` — the id of the
+/// decayed NPC a respawn brings back (`Spawn.respawnNpc(oldNpc)` re-initialises
+/// the same object, so its id stays) — when no entity holds it any more.
+/// Registration (region index, id index, spawn scripts) is the caller's.
 fn build_npc_entity(
     world: &mut World,
     npc_id: i32,
@@ -638,8 +691,10 @@ fn build_npc_entity(
     spawn_ref: (usize, usize, usize),
     chase_range: i32,
     champion: bool,
+    reuse: Option<i32>,
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
+    let reuse = reuse.filter(|oid| !world.objects.contains_id(oid));
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
@@ -677,7 +732,7 @@ fn build_npc_entity(
         .unwrap_or(0);
 
     let npc = Npc {
-        object_id: world.next_npc_object_id,
+        object_id: reuse.unwrap_or(world.next_npc_object_id),
         npc_id,
         respawn_secs,
         respawn_random_secs,
@@ -734,7 +789,9 @@ fn build_npc_entity(
     // `Chest.isMovementDisabled()` is always true: a chest never chases.
     let chest = t.type_name == "Chest";
     let region = region_of(x, y, z);
-    world.next_npc_object_id += 1;
+    if reuse.is_none() {
+        world.next_npc_object_id += 1;
+    }
     world.objects.spawn(
         object_id,
         (
@@ -1435,14 +1492,17 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     // (`_doRespawn = respawnMinDelay > 0`), with the ± random spread.
     if npc.respawn_secs > 0 && !db_saved {
         let window = respawn_window_secs(npc.respawn_secs, npc.respawn_random_secs);
-        schedule_line_respawn(world, npc.spawn_ref, window);
+        schedule_line_respawn(world, npc.spawn_ref, window, Some(npc_oid));
     }
     // A GM runtime spawn: `setRespawnDelay(delay)`, no random spread.
     if let Some(spawn) = runtime_spawn.filter(|s| s.respawn_secs > 0) {
         let (delay, _) = respawn_window_secs(spawn.respawn_secs, 0);
         world.scheduler.schedule(
             world.tick + crate::scheduler::ms_to_ticks(delay as u64 * 1000),
-            ScheduledTask::RuntimeSpawnRespawn { spawn },
+            ScheduledTask::RuntimeSpawnRespawn {
+                spawn,
+                object_id: npc_oid,
+            },
         );
     }
 }
@@ -1477,6 +1537,7 @@ pub(crate) fn schedule_line_respawn(
     world: &mut World,
     (spawn_idx, group_idx, npc_idx): (usize, usize, usize),
     (min, max): (i32, i32),
+    object_id: Option<i32>,
 ) -> i32 {
     let delay_secs = if max > min {
         min + world.roll(max - min + 1)
@@ -1495,6 +1556,7 @@ pub(crate) fn schedule_line_respawn(
             group_idx,
             npc_idx,
             epoch,
+            object_id,
         },
     );
     delay_secs
@@ -1502,9 +1564,10 @@ pub(crate) fn schedule_line_respawn(
 
 /// Remove an NPC from the world: despawn the entity, drop it from the region
 /// index, broadcast `DeleteObject`, and clear it as a target for every player
-/// still holding it (each gets its own `TargetUnselected` so the selection ring
-/// clears — our client keeps a deleted target locked otherwise). Shared by
-/// corpse decay and the admin `//delete` path.
+/// around its region still holding it (each gets its own `TargetUnselected`
+/// so the selection ring clears — our client keeps a deleted target locked
+/// otherwise; one out of view keeps it, as in Java). Shared by corpse decay
+/// and the admin `//delete` path.
 pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
     withdraw_npc(world, npc_oid, region);
     world.objects.despawn(&npc_oid);
@@ -1537,7 +1600,7 @@ pub(crate) fn withdraw_npc(world: &mut World, npc_oid: i32, region: crate::world
     // AI, then `setTarget(null)`. A holder out of view keeps its last spot
     // instead.
     crate::game_loop::combat::players_forget_object(world, npc_oid, region);
-    target::release_target_holders(world, npc_oid);
+    target::release_target_holders_around(world, npc_oid, region);
     broadcast::broadcast_near_region_in(
         world,
         region,
@@ -1554,13 +1617,15 @@ pub(crate) fn despawn_npc_by_oid(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `RespawnTaskManager` firing → `Spawn.respawnNpc`: re-run the spawn line
-/// and introduce the fresh NPC to nearby players.
+/// `RespawnTaskManager` firing → `Spawn.respawnNpc(oldNpc)`: re-run the spawn
+/// line under the decayed NPC's `object_id` (see [`spawn_line_npc`]) and
+/// introduce it to nearby players.
 pub(crate) fn handle_npc_respawn(
     world: &mut World,
     spawn_idx: usize,
     group_idx: usize,
     npc_idx: usize,
+    object_id: Option<i32>,
 ) {
     // A `dayTime`/`nightTime` mob killed near the end of its phase must not
     // climb back out during the other half of the day (Java's `despawnAll`
@@ -1568,7 +1633,7 @@ pub(crate) fn handle_npc_respawn(
     if !spawn_scripts::respawn_is_in_phase(world, spawn_idx, group_idx) {
         return;
     }
-    let Some(object_id) = spawn_one(world, spawn_idx, group_idx, npc_idx) else {
+    let Some(object_id) = spawn_line_npc(world, (spawn_idx, group_idx, npc_idx), object_id) else {
         return;
     };
     introduce_npc(world, object_id);
@@ -1649,7 +1714,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     // NPC's "target" is its aggro list), so only players need the packet.
     // A player AI holding it forgets it first (`FORGET_OBJECT`).
     crate::game_loop::combat::players_forget_object(world, npc_oid, old_region);
-    target::release_target_holders(world, npc_oid);
+    target::release_target_holders_around(world, npc_oid, old_region);
     broadcast::broadcast_near_region_in(
         world,
         old_region,

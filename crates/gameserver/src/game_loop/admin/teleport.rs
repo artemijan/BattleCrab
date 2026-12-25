@@ -431,9 +431,10 @@ pub(super) fn admin_go(
 /// `move.htm`. Java sets `AI_INTENTION_MOVE_TO`, i.e. the GM *walks* there
 /// under the ordinary movement pipeline (geodata clamp, pathfinder, arrival
 /// events) rather than teleporting; the pair only makes sense as a pair, so
-/// this routes to the same [`intention_move_to`](position::intention_move_to)
-/// the move packet uses. A malformed coordinate is swallowed silently, as in
-/// Java (`catch (Exception e) {}` with an empty body).
+/// this routes to the same [`on_intention_move_to`](position::on_intention_move_to)
+/// the move packet uses (`setIntention(MOVE_TO)`: sitting or busy, the GM gets
+/// `ActionFailed`). A malformed coordinate is swallowed silently, as in Java
+/// (`catch (Exception e) {}` with an empty body).
 pub(super) fn admin_walk(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let (Some(x), Some(y), Some(z)) = (
         nth_arg::<i32>(args, 0),
@@ -442,10 +443,7 @@ pub(super) fn admin_walk(world: &mut World, client_id: u32, object_id: i32, args
     ) else {
         return;
     };
-    let Some(cur) = position::maybe_position(world, object_id) else {
-        return;
-    };
-    position::intention_move_to(world, client_id, object_id, cur, (x, y, z));
+    position::on_intention_move_to(world, client_id, object_id, (x, y, z));
 }
 
 /// `AdminTeleport`'s `//sendhome [name]` (confirm dialog) — the named player

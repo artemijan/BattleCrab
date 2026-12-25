@@ -118,14 +118,14 @@ pub(super) fn recall_runtime_npc(
 
 /// `RespawnTaskManager` → `Spawn.respawnNpc` for a GM runtime spawn: the NPC
 /// again at the spawn's point and heading, with its escort.
-pub(crate) fn respawn_runtime_spawn(world: &mut World, spawn: RuntimeSpawn) {
-    let Some(oid) = npc::spawn_npc_at(
+pub(crate) fn respawn_runtime_spawn(world: &mut World, spawn: RuntimeSpawn, object_id: i32) {
+    let Some(oid) = npc::place_npc_at(
         world,
         spawn.npc_id,
-        spawn.x,
-        spawn.y,
-        spawn.z,
+        (spawn.x, spawn.y, spawn.z),
         spawn.heading,
+        None,
+        Some(object_id),
     ) else {
         return;
     };

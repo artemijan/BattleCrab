@@ -143,6 +143,28 @@ fn count_alive_minions(world: &World, master_oid: i32, npc_id: i32) -> i32 {
         .count() as i32
 }
 
+/// A leader respawned under its old object id (`Spawn.respawnNpc(oldNpc)`):
+/// its `MinionList._spawnedMinions` outlived its body (`onMasterDie(false)`
+/// keeps a non-raid leader's live escort), so the live minions still led by
+/// the id are its roster again, ahead of the `spawnMinions` top-up.
+pub(crate) fn readopt_escort(world: &mut World, master_oid: i32) {
+    let mut pack: Vec<i32> = Vec::new();
+    world.objects.for_each_mut::<(
+        &npc::Npc,
+        &MinionOf,
+        &Vitals,
+        &crate::model::components::space::RegionCell,
+    )>(|(n, leader, v, _)| {
+        if leader.0 == master_oid && !v.dead {
+            pack.push(n.object_id);
+        }
+    });
+    if !pack.is_empty() {
+        pack.sort_unstable();
+        world.objects.add_components(&master_oid, Minions(pack));
+    }
+}
+
 /// Live members of a leader's escort, from its roster.
 pub(crate) fn live_pack(world: &World, master_oid: i32) -> Vec<i32> {
     let Some(roster) = world.objects.get_component::<Minions>(&master_oid) else {

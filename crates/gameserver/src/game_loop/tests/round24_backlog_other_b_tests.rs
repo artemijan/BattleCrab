@@ -194,7 +194,7 @@ fn clan_and_alliance_names_take_letters_and_decimal_digits_only() {
 #[test]
 fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
     let (mut world, ..) = test_world();
-    crate::game_loop::npc::schedule_line_respawn(&mut world, (3, 1, 0), (5, 5));
+    crate::game_loop::npc::schedule_line_respawn(&mut world, (3, 1, 0), (5, 5), None);
     let queued = world.scheduler.len();
     crate::game_loop::npc::spawn_scripts::despawn_group(&mut world, 3, 1);
     assert_eq!(world.scheduler.len(), queued, "the queue is left alone");
@@ -215,7 +215,7 @@ fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
     assert_eq!(epochs, vec![0]);
     assert_eq!(world.respawn_epochs.get(&(3, 1)), Some(&1), "now stale");
 
-    crate::game_loop::npc::schedule_line_respawn(&mut world, (3, 1, 0), (5, 5));
+    crate::game_loop::npc::schedule_line_respawn(&mut world, (3, 1, 0), (5, 5), None);
     assert!(
         world
             .scheduler

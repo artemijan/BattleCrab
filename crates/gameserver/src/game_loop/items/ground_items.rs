@@ -483,8 +483,8 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 
 /// Remove a ground item from the world (despawn + drop from the region index +
 /// `DeleteObject` to nearby). Java `World.removeVisibleObject`'s sweep first
-/// releases every player holding the item as the target (`setTarget(null)`,
-/// their `TargetUnselected`), ahead of the `DeleteObject`.
+/// releases every player around the region holding the item as the target
+/// (`setTarget(null)`, their `TargetUnselected`), ahead of the `DeleteObject`.
 pub(crate) fn despawn_ground_item(
     world: &mut World,
     item_oid: i32,
@@ -498,7 +498,7 @@ pub(crate) fn despawn_ground_item(
     crate::game_loop::combat::players_forget_object(world, item_oid, region);
     world.objects.despawn(&item_oid);
     world.ground_item_regions.remove(&region, item_oid);
-    crate::game_loop::combat::target::release_target_holders(world, item_oid);
+    crate::game_loop::combat::target::release_target_holders_around(world, item_oid, region);
     broadcast::broadcast_near_region_in(
         world,
         region,
