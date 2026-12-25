@@ -1,8 +1,8 @@
 //! Object/session/name/template lookups.
 
 use crate::game_loop::npc;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model;
 use data::model::Player;
 use data::model::npc::Npc;
@@ -10,7 +10,7 @@ use data::model::npc::Npc;
 /// they've disconnected since the task was scheduled (dead-id ⇒ no-op, per
 /// the scheduler's contract).
 ///
-/// O(1): [`crate::session::ClientTable`] keeps the object-id → client-id
+/// O(1): [`crate::game_loop::session::ClientTable`] keeps the object-id → client-id
 /// reverse index. This used to scan every connected session.
 pub(crate) fn client_for_player(world: &World, player_object_id: i32) -> Option<u32> {
     world.clients.client_of_player(player_object_id)

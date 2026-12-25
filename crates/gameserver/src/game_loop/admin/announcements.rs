@@ -6,7 +6,7 @@ use super::menu::show_admin_html;
 use crate::game_loop::community_board::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::upkeep::announcements::{self as table, Kind};
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 
 const ADD_SYNTAX: &str = "Syntax: //announces add <type> <delay> <repeat> <text>";

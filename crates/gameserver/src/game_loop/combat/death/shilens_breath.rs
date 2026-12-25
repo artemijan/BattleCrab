@@ -7,7 +7,7 @@
 //! Adventurers' Guide and Black Judge "weaken" service).
 
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::stats::StatModifiers;
 use data::model::skill::effect_flag;

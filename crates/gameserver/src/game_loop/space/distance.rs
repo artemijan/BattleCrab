@@ -1,4 +1,4 @@
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Position;
 
 pub fn position_of(world: &World, oid: i32) -> Option<(i32, i32, i32)> {

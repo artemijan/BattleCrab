@@ -4,7 +4,7 @@
 use crate::game_loop::npc::is_chest;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Collision;
 use data::model::components::space::Position;

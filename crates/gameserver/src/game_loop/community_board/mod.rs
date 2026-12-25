@@ -38,7 +38,7 @@
 
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets as sp;
 
 /// `Util.sendCBHtml`'s single-packet chunk size (client reassembles 101/102/103).

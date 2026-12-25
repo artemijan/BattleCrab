@@ -413,7 +413,7 @@ fn path_worker_round_trip_walks_around_wall() {
         world.geo.clone(),
         PathConfig::default(),
         req_rx,
-        crate::events::path_event_tx(ev_tx),
+        crate::game_loop::channel::path_event_tx(ev_tx),
     );
     world.path = req_tx;
 
@@ -432,7 +432,7 @@ fn path_worker_round_trip_walks_around_wall() {
         .recv_timeout(Duration::from_secs(10))
         .expect("worker reply")
     {
-        crate::events::GameEvent::Path(ev) => ev,
+        crate::game_loop::channel::GameEvent::Path(ev) => ev,
         _ => unreachable!("the path worker only sends path events"),
     };
     handle_path_result(&mut world, ev);

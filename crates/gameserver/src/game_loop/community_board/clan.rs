@@ -5,7 +5,7 @@ use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// The `<a>` to a clan's home page that `RegionBoard` puts in its owning-clan
 /// cells.

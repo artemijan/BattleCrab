@@ -11,7 +11,7 @@ use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::next_siege_millis;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 const NPC_SHOUT: i32 = 23;
 

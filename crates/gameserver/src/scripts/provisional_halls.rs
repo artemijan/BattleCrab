@@ -7,7 +7,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::game_loop::upkeep::global_vars;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 const KERRY: i32 = 33359;
 const MAID: i32 = 33360;

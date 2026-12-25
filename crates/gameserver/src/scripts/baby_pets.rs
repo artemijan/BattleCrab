@@ -21,11 +21,11 @@
 use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::npc::cast::check_use_conditions;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::servitor::{summon_cast_intention, summon_follows};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::skills::skill_by_id;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::PetOf;
 

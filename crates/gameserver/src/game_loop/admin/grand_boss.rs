@@ -14,7 +14,7 @@
 
 use super::send_message;
 use crate::game_loop::npc::bosses::{antharas, baium, grand_boss};
-use crate::world::World;
+use crate::game_loop::world::World;
 
 // Boss NPC ids and zones (Java `AdminGrandBoss` constants).
 const ANTHARAS: i32 = antharas::ANTHARAS;

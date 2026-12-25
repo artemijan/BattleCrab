@@ -15,7 +15,7 @@
 //! - **Waiting** — once the delay elapses, advance to the next node and walk.
 
 use crate::game_loop::helpers::is_dead;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Movement;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::route_data::RepeatStyle;
@@ -119,7 +119,7 @@ fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
     {
         world.scheduler.schedule(
             world.tick + data::model::ticks::ms_to_ticks(WALK_CHECK_MS),
-            crate::scheduler::ScheduledTask::WalkerStart { npc_oid, route_idx },
+            crate::game_loop::scheduler::ScheduledTask::WalkerStart { npc_oid, route_idx },
         );
         return;
     }

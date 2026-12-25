@@ -14,7 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 use data::model::inventory::{Inventory, ItemInstance};
@@ -1578,7 +1578,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             }
         }
         for cs in world.clients.values() {
-            let crate::session::ClientSession::InGame(s) = cs else {
+            let crate::game_loop::session::ClientSession::InGame(s) = cs else {
                 continue;
             };
             let other = s.player_object_id();

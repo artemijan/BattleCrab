@@ -15,8 +15,8 @@ use crate::game_loop::items::ground_items;
 use crate::game_loop::npc::area;
 use crate::game_loop::npc::bosses::boss_respawn;
 use crate::game_loop::npc::doors;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 /// The boot sequence: place the static world content and arm the self-
 /// rescheduling cycles before accepting anyone in.
 pub(super) fn boot(world: &mut World) {

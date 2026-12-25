@@ -27,7 +27,7 @@ use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::ItemInstance;
 use network::server_packets::{self, sm_ids};
 

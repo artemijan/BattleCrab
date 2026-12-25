@@ -18,9 +18,9 @@
 //!   bonus, MP cost and reuse time.
 
 use crate::game_loop::helpers::client_for_player;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::{BaseStats, CombatStats, StatModifiers, Vitals};
 use data::model::formulas;
@@ -1019,7 +1019,7 @@ pub(crate) fn apply_instant_effects(
                 if world.objects.has_component::<data::model::Player>(&target_oid) {
                     world.scheduler.schedule(
                         world.tick + data::model::ticks::ms_to_ticks(500),
-                        crate::scheduler::ScheduledTask::ClassChange {
+                        crate::game_loop::scheduler::ScheduledTask::ClassChange {
                             object_id: target_oid,
                             index: *index,
                         },

@@ -12,7 +12,7 @@ use crate::game_loop::npc;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::enums::AdminTeleportType;
 use data::model::Player;
 use data::model::components::stats::Speeds;

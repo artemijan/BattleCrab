@@ -105,7 +105,10 @@ fn the_timer_is_not_armed_when_disabled_or_not_retail_like() {
                 .scheduler
                 .pending_tasks_for_test()
                 .iter()
-                .any(|t| matches!(t, crate::scheduler::ScheduledTask::PcCafeReward { .. })),
+                .any(|t| matches!(
+                    t,
+                    crate::game_loop::scheduler::ScheduledTask::PcCafeReward { .. }
+                )),
             "enabled={enabled} retail_like={retail} arms no task"
         );
         advance_ticks(&mut world, 200);
@@ -134,7 +137,7 @@ fn logging_in_arms_the_timer() {
             .iter()
             .any(|t| matches!(
                 t,
-                crate::scheduler::ScheduledTask::PcCafeReward { player_object_id, .. }
+                crate::game_loop::scheduler::ScheduledTask::PcCafeReward { player_object_id, .. }
                     if *player_object_id == PLAYER
             )),
         "enter-world armed the PA-point timer"
@@ -454,7 +457,7 @@ fn buying_premium_arms_the_timer_on_both_paths() {
         world.scheduler.pending_tasks_for_test().iter().any(|t| {
             matches!(
                 t,
-                crate::scheduler::ScheduledTask::PcCafeReward { player_object_id, .. }
+                crate::game_loop::scheduler::ScheduledTask::PcCafeReward { player_object_id, .. }
                     if *player_object_id == oid
             )
         })

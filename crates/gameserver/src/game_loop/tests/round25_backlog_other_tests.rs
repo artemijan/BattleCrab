@@ -168,7 +168,7 @@ fn a_hall_lease_check_waits_for_the_clans() {
             .filter(|t| {
                 matches!(
                     t,
-                    crate::scheduler::ScheduledTask::ClanHallLeaseCheck { hall_id: 27 }
+                    crate::game_loop::scheduler::ScheduledTask::ClanHallLeaseCheck { hall_id: 27 }
                 )
             })
             .count()

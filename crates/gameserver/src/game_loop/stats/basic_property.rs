@@ -46,7 +46,7 @@
 //! `basic_property_tests`.
 
 use crate::game_loop::helpers::stat_add;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::BasicPropertyResists;
 use data::model::skill::BasicProperty;
 

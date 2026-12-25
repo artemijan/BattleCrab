@@ -13,9 +13,9 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::npc::npc_id_of;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::{Position, RegionCell};
 use data::model::components::stats::Vitals;
 

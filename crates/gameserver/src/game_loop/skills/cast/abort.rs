@@ -4,7 +4,7 @@ use super::stop_casting;
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::net::broadcast;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use network::server_packets;
 /// Java `SkillCaster._item`: mark the running cast as started by this item

@@ -7,7 +7,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::{despawn_npc_by_oid, spawn_npc_at};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::castle::CastleSide;
 use db::DbCommand;
 use network::server_packets::ex_castle_state;

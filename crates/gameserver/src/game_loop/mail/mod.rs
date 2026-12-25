@@ -8,7 +8,7 @@
 
 use crate::game_loop::helpers::{send_sm_to_player as send_sm, send_to_player};
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::{Inventory, ItemInstance};
 use data::model::mail::MailListRow;
 use network::server_packets::{self, MailListView, sm_ids};

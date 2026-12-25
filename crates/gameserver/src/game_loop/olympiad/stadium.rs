@@ -2,9 +2,9 @@
 //! instances, doors and buffers, and who hears what inside.
 
 use crate::game_loop::helpers;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::InstanceId;
 use data::model::olympiad::{CompetitionType, MatchState, OlympiadMatch};

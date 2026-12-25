@@ -21,7 +21,7 @@ use crate::game_loop::helpers::{is_alike_dead, send_message, send_to_client};
 use crate::game_loop::combat::death;
 use crate::game_loop::npc::{npc_name_or_empty, npc_template};
 use crate::game_loop::siege;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::teleporter_data::{TeleportHolder, TeleportLocation};
 use network::server_packets::{self, sm_ids};

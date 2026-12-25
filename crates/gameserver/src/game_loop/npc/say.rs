@@ -3,7 +3,7 @@
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// `ChatType.NPC_GENERAL`'s client id.
 const NPC_GENERAL: i32 = 22;

@@ -4,7 +4,7 @@
 use super::*;
 
 use crate::game_loop::npc::bosses::grand_boss::{ALIVE, DEAD};
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 
 const QUEEN: i32 = 29001;
 const QUEEN_OID: i32 = NPC_OID + 60;

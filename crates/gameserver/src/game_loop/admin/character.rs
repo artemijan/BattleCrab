@@ -6,7 +6,7 @@ use super::guard::{self, Guard, OrReject};
 use crate::game_loop::admin::target_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
 use network::server_packets::sm_ids;

@@ -4,7 +4,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::skills;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::{EtcItemType, ItemHandler};
 use data::model::components::combat::Casting;
 use data::model::inventory::PetInventory;

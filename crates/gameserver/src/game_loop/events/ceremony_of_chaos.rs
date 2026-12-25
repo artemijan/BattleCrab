@@ -29,14 +29,14 @@
 use super::arena;
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::servitor;
 use crate::game_loop::skills::effects;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::visibility;
 use crate::game_loop::upkeep::global_vars;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::Immobilized;
 use data::model::components::social::PartyRef;

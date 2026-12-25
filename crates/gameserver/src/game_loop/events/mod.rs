@@ -23,7 +23,7 @@ pub(crate) mod saving_santa;
 pub(crate) mod tvt;
 pub(crate) mod underground_coliseum;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// The player fights in a match that decides by itself when and where its
 /// fallen get up: no return to the village, and no eviction of the corpse.
@@ -142,7 +142,7 @@ pub(crate) fn arm_schedule(world: &mut World, index: usize, pattern: &str) {
     crate::game_loop::time::schedule_in_ms(
         world,
         delay_ms,
-        crate::scheduler::ScheduledTask::EventSchedule {
+        crate::game_loop::scheduler::ScheduledTask::EventSchedule {
             index,
             pattern: pattern.to_string(),
         },

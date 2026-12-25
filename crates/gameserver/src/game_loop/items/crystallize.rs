@@ -6,7 +6,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{send_action_failed, send_sm_bare_to_client, send_sm_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_crystallization::ChanceItem;
 use data::model::components::player::InCrystallize;
 use data::model::components::skills::SkillBook;

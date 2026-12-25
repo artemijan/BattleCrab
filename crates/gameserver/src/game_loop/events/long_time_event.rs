@@ -19,9 +19,9 @@ use tracing::{info, warn};
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{announce_to_all_online, send_to_client};
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::{MILLIS_PER_DAY, schedule_in_ms};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::xml;
 use db::DbCommand;
 

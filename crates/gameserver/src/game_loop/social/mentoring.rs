@@ -23,7 +23,7 @@
 //!   granted or taken.
 
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::mentoring::MemberInfo;
 use db::DbCommand;
@@ -701,7 +701,7 @@ fn on_mentor_offline(world: &mut World, mentor: i32) {
     let fire_at = world.tick + data::model::ticks::ms_to_ticks(REMOVE_BUFFS_DELAY_MS);
     world.scheduler.schedule(
         fire_at,
-        crate::scheduler::ScheduledTask::MentorBuffsRemoval { mentor, seq },
+        crate::game_loop::scheduler::ScheduledTask::MentorBuffsRemoval { mentor, seq },
     );
     let name = name_of(world, mentor);
     for mentee in world.mentoring.mentees_of(mentor).to_vec() {

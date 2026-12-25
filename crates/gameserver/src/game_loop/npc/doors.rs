@@ -5,9 +5,9 @@
 //! worker — read); this module flips it and broadcasts the client packets.
 //! Group/child cascades are not ported (this dist declares none).
 
-use crate::scheduler::ScheduledTask;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::door_data::DoorOpenMethod;
 use data::model::components::space::{Position, RegionCell};
 use data::model::door::Door;

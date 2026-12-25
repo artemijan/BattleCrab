@@ -5,7 +5,7 @@
 use super::*;
 
 use crate::game_loop::net::auth_guard::{arm, strike};
-use crate::world::WaitingClient;
+use crate::game_loop::world::WaitingClient;
 use db::DbCommand;
 
 /// A test world with the shipped `Security.ini` deadline switched on.

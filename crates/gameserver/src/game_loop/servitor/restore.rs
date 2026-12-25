@@ -8,7 +8,7 @@ use super::servitors_of;
 use super::summon_pet;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::ServitorOf;
 /// Java `CharSummonTable.restorePet` — bring back the pet that was out when the

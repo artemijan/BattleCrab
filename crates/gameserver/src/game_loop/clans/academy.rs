@@ -29,7 +29,7 @@ use crate::game_loop::clans::clan_of;
 use tracing::info;
 
 use crate::game_loop::helpers::send_sm_bare_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::clan::SUBUNIT_ACADEMY;
 use db::DbCommand;

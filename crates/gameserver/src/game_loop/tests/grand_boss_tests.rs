@@ -140,7 +140,7 @@ fn the_respawn_spread_is_drawn_in_milliseconds() {
         .pending_for_test()
         .into_iter()
         .find_map(|(at, t)| {
-            matches!(t, crate::scheduler::ScheduledTask::GrandBossRespawn { boss_id } if boss_id == QUEEN)
+            matches!(t, crate::game_loop::scheduler::ScheduledTask::GrandBossRespawn { boss_id } if boss_id == QUEEN)
                 .then_some(at)
         })
         .expect("the unlock timer is armed");

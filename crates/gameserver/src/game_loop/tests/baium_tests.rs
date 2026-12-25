@@ -1117,7 +1117,7 @@ fn the_cube_exit_bypass_reaches_the_script() {
 // skills, and the cinematic's fallbacks
 // ---------------------------------------------------------------------------
 
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::combat::CoreAiDisabled;
 
 /// Baium on his spot inside the (simplified) lair zone, with the zone loaded.

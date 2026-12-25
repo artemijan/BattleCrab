@@ -23,11 +23,11 @@
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::doors;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::game_loop::space::{airships, visibility, zones};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
 use data::model::boat::InVehicle;
 use data::model::components::space::{Movement, Position, RegionCell};

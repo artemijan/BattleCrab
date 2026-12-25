@@ -7,7 +7,7 @@
 //! first slot only; the port sends each packet's own failure (F112).
 
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::commerce::CompoundRequest;
 use data::model::inventory::Inventory;
 use network::server_packets::{self as sp, opcodes, sm_ids};

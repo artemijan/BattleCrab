@@ -8,7 +8,7 @@
 //! the change happens.
 
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::target::OperateType;

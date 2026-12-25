@@ -27,11 +27,11 @@
 //!   item and all. The port names the licence.
 
 use crate::game_loop::helpers;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::airships::{
     self, AirShip, PathPoint, add_passenger, current_position, is_moving, ship_of,
 };
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::boat::InVehicle;
 use data::model::ticks::ms_to_ticks;

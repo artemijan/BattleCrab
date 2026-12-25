@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 
 use super::schedule_all_expiries;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 /// `DbEvent::MailLoaded` — Java `MailManager.load` + `CharInfoTable`.
 use data::model::inventory::Inventory;

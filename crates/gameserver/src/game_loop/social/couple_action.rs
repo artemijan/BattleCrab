@@ -9,7 +9,7 @@
 
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_sm_to_client, send_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::social::{CoupleAskNext, MultiSocial};
 use data::model::components::space::Position;

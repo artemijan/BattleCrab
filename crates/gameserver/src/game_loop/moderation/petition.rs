@@ -6,8 +6,8 @@
 
 use crate::game_loop::helpers::is_gm;
 use crate::game_loop::helpers::send_to_player;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::enums::ChatType;
 use data::model::Player;

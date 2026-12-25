@@ -19,7 +19,7 @@ use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::servitor::servitors_of;
 use crate::game_loop::upkeep::daily_tasks::GIVE_DANDI_SCROLL;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use network::server_packets::{self, SmParam, sm_ids};
 

@@ -6,7 +6,7 @@ use super::QuestScript;
 use super::no_quest_html;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::npc::npc_id_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::social::Quests;
 use data::model::quest;
 use data::model::quest::COND_VAR;

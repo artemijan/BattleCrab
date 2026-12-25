@@ -24,7 +24,7 @@ use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use network::{enter_world, server_packets as sp};
 

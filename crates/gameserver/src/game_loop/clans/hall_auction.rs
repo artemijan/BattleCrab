@@ -20,8 +20,8 @@
 //! (Wednesday 19:00) no hall has one.
 
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::clan_hall::{ClanHallBid, ClanHallType};
 use db::DbCommand;

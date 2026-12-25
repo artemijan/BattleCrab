@@ -29,7 +29,7 @@ use crate::game_loop::helpers::{player_name_or_empty, send_to_client, send_to_pl
 use commons::network::PacketReader;
 use tracing::warn;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::clan::{ALL_CLAN_PRIVILEGES, Clan, ClanMember};
 use db::DbCommand;
@@ -574,7 +574,7 @@ pub(crate) fn handle_request_pledge_info(world: &World, client_id: u32, body: &[
     // Java guards on a logged-in player before touching the clan table.
     if !matches!(
         world.clients.get(&client_id),
-        Some(crate::session::ClientSession::InGame(_))
+        Some(crate::game_loop::session::ClientSession::InGame(_))
     ) {
         return;
     }

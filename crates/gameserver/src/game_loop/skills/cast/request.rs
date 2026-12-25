@@ -16,7 +16,7 @@ use data::model::components;
 use crate::game_loop::space::position;
 use data::model::Player;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::skill::target::OperateType;
 use data::model::skill::target::TargetType;
 use network::client_packets as cp;
@@ -634,7 +634,7 @@ pub(crate) fn set_cast_intention(
     {
         world.scheduler.schedule(
             attack_end_tick,
-            crate::scheduler::ScheduledTask::CastTask {
+            crate::game_loop::scheduler::ScheduledTask::CastTask {
                 object_id,
                 skill_id: skill.id,
                 skill_level: skill.level,

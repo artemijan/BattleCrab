@@ -6,7 +6,7 @@ use super::mercenaries;
 use super::owner_clan_id_opt;
 use super::spawn_castle_doors;
 use super::update_player_siege_state_flags;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;

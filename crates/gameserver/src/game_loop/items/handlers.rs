@@ -8,7 +8,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::item_is_equipped;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 use network::client_packets as cp;
 use network::server_packets;

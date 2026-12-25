@@ -21,7 +21,7 @@ use crate::game_loop::helpers::{
     send_action_failed, send_message, send_sm_bare_to_client, send_to_client,
 };
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::Observing;
 use network::server_packets::{self, sm_ids};
 

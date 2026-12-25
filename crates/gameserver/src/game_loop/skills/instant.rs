@@ -9,8 +9,8 @@
 use super::effects;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::is_chest;
+use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
-use crate::world::World;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::{CombatStats, Vitals};
 use data::model::formulas;

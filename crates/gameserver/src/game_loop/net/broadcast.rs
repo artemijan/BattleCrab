@@ -3,7 +3,7 @@
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 /// `World.forEachVisibleObject`: only players whose world region is in the
 /// broadcaster's 3×3×3 surrounding-region block **and same instance** receive it.
 pub(crate) fn broadcast_to_others(world: &World, from_object_id: i32, packet: &[u8]) {

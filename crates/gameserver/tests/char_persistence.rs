@@ -117,9 +117,9 @@ fn save_from(c: &data::model::char_data::CharData) -> db::PlayerSaveData {
     }
 }
 
-fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEvent {
+fn recv(rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>) -> DbEvent {
     loop {
-        let gameserver::events::GameEvent::Db(event) =
+        let gameserver::game_loop::channel::GameEvent::Db(event) =
             rx.recv_timeout(Duration::from_secs(5)).expect("db event")
         else {
             unreachable!("the DB thread only sends DB events");
@@ -188,7 +188,7 @@ async fn create_persist_delete_restore() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     // Create a character.
@@ -321,7 +321,7 @@ async fn login_char_count_excludes_expired_deletions() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     // Three characters on the account.
@@ -445,7 +445,7 @@ async fn shortcuts_and_macros_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     let sc = |slot: i32, kind: ShortcutType, id: i32, level: i32| db::NewShortcut {
@@ -653,7 +653,7 @@ async fn friendships_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     // Two characters on separate accounts.
@@ -762,7 +762,7 @@ async fn quest_states_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -896,7 +896,7 @@ async fn recommendations_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     // Create → the seed row grants 20 recommendations to give.
@@ -1005,7 +1005,7 @@ async fn skill_reuse_cooldowns_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1115,7 +1115,7 @@ async fn item_reuse_stamps_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1215,7 +1215,7 @@ async fn active_buffs_persist_with_frozen_countdown() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1357,7 +1357,7 @@ async fn pets_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     let mut data = new_char("Beastmaster");
@@ -1547,7 +1547,7 @@ async fn current_cp_persists() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1634,7 +1634,7 @@ async fn item_appearance_persists() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     let mut data = new_char("Looks");
@@ -1725,7 +1725,7 @@ async fn restorable_exp_survives_a_relog() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1795,7 +1795,7 @@ fn boot_db_thread(
     url: &str,
 ) -> (
     tokio::sync::mpsc::UnboundedSender<DbCommand>,
-    std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
+    std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
     std::thread::JoinHandle<()>,
     i64,
 ) {
@@ -1812,10 +1812,10 @@ fn boot_db_thread(
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
     let start = loop {
-        let gameserver::events::GameEvent::Db(event) = event_rx
+        let gameserver::game_loop::channel::GameEvent::Db(event) = event_rx
             .recv_timeout(Duration::from_secs(5))
             .expect("db event")
         else {
@@ -1939,7 +1939,7 @@ async fn daily_missions_persist_and_purge_with_the_character() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2092,7 +2092,7 @@ async fn instance_reenter_times_persist() {
 
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     let rows = loop {
-        let gameserver::events::GameEvent::Db(event) = event_rx
+        let gameserver::game_loop::channel::GameEvent::Db(event) = event_rx
             .recv_timeout(Duration::from_secs(5))
             .expect("db event")
         else {
@@ -2136,7 +2136,7 @@ async fn subclass_slots_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2207,14 +2207,14 @@ async fn subclass_slots_persist() {
 /// The next boot's `MailLoaded` and `CommissionItemsLoaded`, in that order.
 #[allow(clippy::type_complexity)]
 fn boot_mail_and_listings(
-    rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
+    rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
 ) -> (
     Vec<(i32, Vec<data::model::char_data::ItemRow>)>,
     Vec<db::CommissionItemRow>,
 ) {
     let mut mail = None;
     loop {
-        let gameserver::events::GameEvent::Db(event) =
+        let gameserver::game_loop::channel::GameEvent::Db(event) =
             rx.recv_timeout(Duration::from_secs(5)).expect("db event")
         else {
             unreachable!("the DB thread only sends DB events");
@@ -2431,7 +2431,7 @@ async fn account_variables_load_with_the_characters() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2530,7 +2530,7 @@ async fn olympiad_fights_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        gameserver::events::db_event_tx(event_tx),
+        gameserver::game_loop::channel::db_event_tx(event_tx),
     );
     let mut ids = Vec::new();
     for name in ["Achilles", "Hector"] {
@@ -2609,7 +2609,7 @@ async fn the_coliseums_best_teams_persist() {
 
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     let mut teams = loop {
-        let gameserver::events::GameEvent::Db(event) =
+        let gameserver::game_loop::channel::GameEvent::Db(event) =
             event_rx.recv_timeout(Duration::from_secs(5)).unwrap()
         else {
             continue;

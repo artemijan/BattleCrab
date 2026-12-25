@@ -40,7 +40,7 @@ use tracing::warn;
 
 use data::model::components::player::LastFolkNpc;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::{self, sm_ids};
 
 use crate::game_loop::npc::npc_id_of;

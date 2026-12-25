@@ -8,8 +8,8 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::PvpState;
 use data::model::region::regions_adjacent;

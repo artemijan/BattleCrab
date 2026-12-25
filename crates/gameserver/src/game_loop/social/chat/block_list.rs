@@ -30,7 +30,7 @@ use crate::game_loop::helpers::{
     is_friend, is_gm, send_message, send_sm_bare_to_client as send_sm, send_to_client,
 };
 use crate::game_loop::mail;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::AdminFlags;
 use network::server_packets::{self, sm_ids};
 
@@ -273,7 +273,11 @@ fn resolve(world: &World, name: &str) -> Option<i32> {
 
 fn client_of(world: &World, object_id: i32) -> Option<u32> {
     world.clients.iter().find_map(|(&cid, cs)| match cs {
-        crate::session::ClientSession::InGame(s) if s.player_object_id() == object_id => Some(cid),
+        crate::game_loop::session::ClientSession::InGame(s)
+            if s.player_object_id() == object_id =>
+        {
+            Some(cid)
+        }
         _ => None,
     })
 }

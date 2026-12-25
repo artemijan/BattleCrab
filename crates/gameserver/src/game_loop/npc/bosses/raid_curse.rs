@@ -15,7 +15,7 @@
 
 use crate::game_loop::npc::lvl_of_npc;
 use crate::game_loop::skills::skill_by_id;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 
 /// `CommonSkill.RAID_CURSE` — silence, for helping from a distance.

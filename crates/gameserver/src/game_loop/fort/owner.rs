@@ -4,7 +4,7 @@
 use super::{FortTimer, announce, npcs, save, schedule};
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::util::now_millis;
 use data::model::castle::CastleFunc;
 use data::model::fort::{FortRole, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};

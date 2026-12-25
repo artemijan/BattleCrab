@@ -37,7 +37,7 @@
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{count_of, destroy_item_by_item_id, reduce_adena};
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client, send_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::enchant_skill_groups::EnchantSkillCost;
 use data::item_data::ADENA_ID;

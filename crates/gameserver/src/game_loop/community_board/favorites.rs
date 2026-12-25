@@ -2,7 +2,7 @@
 
 use super::read_html;
 use super::send_cb_html;
-use crate::world::World;
+use crate::game_loop::world::World;
 use tracing::warn;
 /// Port of `HomepageBoard.parseCommunityBoardCommand` (`_bbslink`): serve the
 /// static `homepage.html` verbatim (a plain retail page, no navigation inject).
@@ -58,7 +58,7 @@ pub(super) fn add_favorite(world: &mut World, client_id: u32, object_id: i32) {
     let add_date = commons::util::format_datetime(commons::util::now_millis());
     world.bbs_favorites.entry(object_id).or_default().insert(
         0,
-        crate::world::Favorite {
+        crate::game_loop::world::Favorite {
             fav_id,
             title: title.clone(),
             bypass: bypass.clone(),

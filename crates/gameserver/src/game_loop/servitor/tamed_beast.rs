@@ -16,9 +16,9 @@
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::despawn_npc_by_oid;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::{Position, RegionCell};
 use data::model::components::stats::Vitals;
 use data::model::components::summons::TamedBeastOf;

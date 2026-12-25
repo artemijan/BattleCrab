@@ -2613,3 +2613,7 @@ reason = "each sends its own system message to the talker"
 [[ignore]]
 fingerprint = "bcd73d95132d4b56"
 reason = "read-parse-default-0 shape over different sources: a player variable vs an XML attribute"
+
+[[ignore]]
+fingerprint = "0e82f1f5bdb1dc5f"
+reason = "Same shape, different question: item_id_of returns the instance's item id, item_is_equipped asks whether it sits in a paperdoll slot. Both read one Inventory component; nothing to share."

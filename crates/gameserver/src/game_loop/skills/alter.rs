@@ -9,8 +9,8 @@
 use bevy_ecs::component::Component;
 
 use crate::game_loop::helpers;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::TargetRef;
 use network::server_packets;

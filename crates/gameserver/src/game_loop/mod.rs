@@ -15,6 +15,7 @@ pub(crate) mod automation;
 #[cfg(feature = "bench-api")]
 pub mod bench_api;
 mod boot;
+pub mod channel;
 pub(crate) mod character;
 pub(crate) mod clans;
 pub(crate) mod client;
@@ -36,8 +37,10 @@ pub mod npc;
 pub(crate) mod olympiad;
 pub(crate) mod party;
 pub mod quests;
+pub mod scheduler;
 pub(crate) mod script_hooks;
 pub(crate) mod servitor;
+pub mod session;
 pub(crate) mod siege;
 pub(crate) mod skills;
 pub(crate) mod social;
@@ -48,6 +51,7 @@ mod tasks;
 mod tests;
 pub(crate) mod time;
 pub(crate) mod upkeep;
+pub mod world;
 
 use crate::game_loop::character::inventory;
 use std::sync::Arc;
@@ -55,8 +59,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::events::{GameEvent, GameEventRx};
-use crate::world::World;
+use crate::game_loop::channel::{GameEvent, GameEventRx};
+use crate::game_loop::world::World;
 use combat::death;
 use data::GameData;
 use network::NetEvent;
@@ -158,7 +162,7 @@ impl Shutdown {
 
 /// Everything the game thread needs to start.
 pub struct GameThreadChannels {
-    /// The unified service→game channel (`crate::events`): network, login-link,
+    /// The unified service→game channel (`crate::game_loop::channel`): network, login-link,
     /// DB and path events all arrive here, and the loop sleeps on it.
     pub events_rx: GameEventRx,
     pub link_tx: CommandTx,

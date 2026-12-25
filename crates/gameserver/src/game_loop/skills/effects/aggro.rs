@@ -2,7 +2,7 @@
 
 use super::control::{confuse_chance_passes, random_bystander};
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::skill::Skill;
 
 /// Java `effected.isAttackable()` — the gate every hate effect opens with.

@@ -15,7 +15,7 @@ use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::distance::{within_2d, within_3d};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
@@ -178,7 +178,7 @@ pub(crate) fn summon_cubic(
 fn schedule_action(world: &mut World, owner_oid: i32, cubic_id: i32, at_tick: u64) {
     world.scheduler.schedule(
         at_tick,
-        crate::scheduler::ScheduledTask::CubicAction {
+        crate::game_loop::scheduler::ScheduledTask::CubicAction {
             owner_oid,
             cubic_id,
         },

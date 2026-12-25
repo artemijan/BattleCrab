@@ -186,7 +186,7 @@ fn the_two_raids() {
         for (tick, task) in pending {
             if !matches!(
                 task,
-                crate::scheduler::ScheduledTask::GrandBossRespawn { .. }
+                crate::game_loop::scheduler::ScheduledTask::GrandBossRespawn { .. }
             ) {
                 world.scheduler.schedule(tick, task);
             }

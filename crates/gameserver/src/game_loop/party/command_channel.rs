@@ -19,8 +19,8 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::command_channel::CommandChannel;
 use data::model::components::social::PartyRef;

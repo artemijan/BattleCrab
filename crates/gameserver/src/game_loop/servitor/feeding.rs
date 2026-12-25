@@ -15,7 +15,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 /// Java `Pet.FeedTask`'s fixed period: `scheduleAtFixedRate(..., 10000, 10000)`.
 const FEED_TICK_SECS: u64 = 10;
@@ -24,7 +24,7 @@ const FEED_TICK_SECS: u64 = 10;
 pub(crate) fn start_feed(world: &mut World, pet_oid: i32) {
     world.scheduler.schedule(
         world.tick + FEED_TICK_SECS * TICKS_PER_SECOND,
-        crate::scheduler::ScheduledTask::PetFeedTick { pet_oid },
+        crate::game_loop::scheduler::ScheduledTask::PetFeedTick { pet_oid },
     );
 }
 

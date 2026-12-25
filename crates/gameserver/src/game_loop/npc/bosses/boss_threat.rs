@@ -26,7 +26,7 @@
 //! its own skill ladder.
 
 use crate::game_loop::helpers::hp_pair;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// `getRandom(3000)` — the jitter added to every stored threat value.
 const THREAT_JITTER: i32 = 3000;

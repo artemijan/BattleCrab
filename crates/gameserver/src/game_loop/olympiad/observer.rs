@@ -6,7 +6,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
 use crate::game_loop::servitor;
 use crate::game_loop::space::position::pos_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::{LastFolkNpc, OlympiadObserver};
 use data::model::components::social::PartyRef;

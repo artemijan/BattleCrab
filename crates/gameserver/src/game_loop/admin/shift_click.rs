@@ -11,7 +11,7 @@
 
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::view::{GaugeKind, gauge};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::commerce::GroundItem;
 use data::model::components::space::Position;
 use data::model::door::Door;

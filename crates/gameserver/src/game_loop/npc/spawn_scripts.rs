@@ -27,7 +27,7 @@
 //! the override rides a per-instance [`SpawnActivity`] component applied by
 //! [`apply_spawn_ai`] at spawn time.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::npc::Npc;
 
 /// `ai="DayNightSpawns"`.

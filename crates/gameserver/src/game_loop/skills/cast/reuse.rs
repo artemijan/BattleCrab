@@ -2,7 +2,7 @@
 
 use crate::game_loop::helpers::send_sm_and_action_failed;
 use crate::game_loop::helpers::send_sm_bare_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::skill::Skill;
 use data::model::skill::target::OperateType;
 use data::model::ticks::ms_to_ticks;

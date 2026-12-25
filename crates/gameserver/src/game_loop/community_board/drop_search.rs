@@ -4,7 +4,7 @@ use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets as sp;
 use tracing::warn;
 /// Port of `DropSearchBoard.parseCommunityBoardCommand`. Java splits the raw
@@ -223,7 +223,7 @@ fn territory_point(world: &World, territory: &data::spawn_data::Territory) -> (i
 /// player when the NPC has no line (bosses / instance mobs).
 ///
 /// Java sends the marker 500 ms after the map
-/// ([`ScheduledTask::NpcTraceMarker`](crate::scheduler::ScheduledTask)). It
+/// ([`ScheduledTask::NpcTraceMarker`](crate::game_loop::scheduler::ScheduledTask)). It
 /// also picks the spawn in that delayed task; the pick is made here and the
 /// point carried, which the player cannot tell apart.
 pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
@@ -295,6 +295,6 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     };
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(500),
-        crate::scheduler::ScheduledTask::NpcTraceMarker { object_id, x, y, z },
+        crate::game_loop::scheduler::ScheduledTask::NpcTraceMarker { object_id, x, y, z },
     );
 }

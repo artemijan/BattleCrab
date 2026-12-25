@@ -1,7 +1,7 @@
 //! Summon shots: Beast Soulshot/Spiritshot charging and spending.
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 /// Which Beast shot a recharge is after. Java has one
 /// `Summon.rechargeShots(physical, magic, blessed)` covering both; the two

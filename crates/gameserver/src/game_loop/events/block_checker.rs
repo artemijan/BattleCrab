@@ -39,8 +39,8 @@
 //! nothing new. The port sends the same packet.
 
 use crate::game_loop::helpers;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::BlockCheckerPlayer;
 use data::model::event::BlockCheckerArena;

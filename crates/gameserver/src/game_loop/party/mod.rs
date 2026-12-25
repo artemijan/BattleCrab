@@ -10,13 +10,13 @@ use crate::game_loop::space::distance::within_2d_xy;
 
 use data::model::Player;
 
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::social::PartyRef;
 use data::model::components::space::Position;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use network::server_packets::{self, PartyMemberView};
 
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// `Player.REQUEST_TIMEOUT` (15 s) in ticks — the `_pendingInvitation`
 /// expiry and the friend-invite request timeout.

@@ -28,7 +28,7 @@ use data::model::Player;
 use data::model::components;
 
 use crate::game_loop::net::broadcast;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::client_packets::combat::RequestActionUse;
 use network::server_packets::{self, sm_ids};
 use tracing::warn;

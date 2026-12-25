@@ -22,7 +22,7 @@
 //! source; death and teleport are already gated separately at every call site
 //! here, so only the two effect-driven terms are folded in.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::skill::effect_flag;
 
@@ -197,7 +197,7 @@ pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
 pub(crate) fn schedule_visual_refresh(world: &mut World, object_id: i32) {
     world.scheduler.schedule(
         world.tick + 1,
-        crate::scheduler::ScheduledTask::RefreshVisuals { object_id },
+        crate::game_loop::scheduler::ScheduledTask::RefreshVisuals { object_id },
     );
 }
 

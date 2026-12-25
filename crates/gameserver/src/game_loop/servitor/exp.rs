@@ -10,7 +10,7 @@ use super::recalculate_pet_stats;
 use super::send_pet_info;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::net::broadcast;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 use tracing::warn;
 /// The owner's share of a kill's exp/sp, and the pet's cut, as Java's

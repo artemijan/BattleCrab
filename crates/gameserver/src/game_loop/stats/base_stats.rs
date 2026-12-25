@@ -1,7 +1,7 @@
 //! A player's `BaseStats` as the class template plus every flat bonus that
 //! stacks onto it, read off the live world.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components;
 use data::model::components::stats::{BaseStats, StatModifiers};

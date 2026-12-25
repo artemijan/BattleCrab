@@ -7,7 +7,7 @@ use data::model::components;
 use data::model::Player;
 use geo::worker::{PathEvent, PathRequest};
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::movement::GeoPath;
 use network::client_packets as cp;
 use network::server_packets;
@@ -1155,7 +1155,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     if clear_blink {
         world.scheduler.schedule(
             world.tick + data::model::ticks::ms_to_ticks(100),
-            crate::scheduler::ScheduledTask::ClearBlink { object_id },
+            crate::game_loop::scheduler::ScheduledTask::ClearBlink { object_id },
         );
     }
 

@@ -4,8 +4,8 @@
 use super::*;
 
 use crate::game_loop::character::vitality;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::upkeep::daily_tasks;
-use crate::scheduler::ScheduledTask;
 use data::model::{MAX_VITALITY_POINTS, Player};
 use db::DbCommand;
 

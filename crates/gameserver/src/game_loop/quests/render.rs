@@ -3,7 +3,7 @@
 use super::QuestScript;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 use std::sync::Arc;
 use tracing::warn;
@@ -129,7 +129,9 @@ pub(super) fn send_no_quest_html(world: &mut World, client_id: u32, npc_oid: i32
 }
 
 pub(super) fn player_name_of_client(world: &World, client_id: u32) -> String {
-    if let Some(crate::session::ClientSession::InGame(session)) = world.clients.get(&client_id) {
+    if let Some(crate::game_loop::session::ClientSession::InGame(session)) =
+        world.clients.get(&client_id)
+    {
         world
             .objects
             .get_component::<data::model::Player>(&session.player_object_id())

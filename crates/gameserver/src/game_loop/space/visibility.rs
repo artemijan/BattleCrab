@@ -8,9 +8,9 @@
 
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::maybe_position;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::{Movement, Position, RegionCell};
 use data::model::region::{region_of, regions_adjacent};
 use network::server_packets;

@@ -6,7 +6,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::ItemHandler;
 use data::model::inventory::Inventory;
 use network::server_packets;

@@ -4,7 +4,7 @@
 
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::servitor::pet::{pet_name, pet_of};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::summons::{PetOf, PlayerPets};
 use network::server_packets::sm_ids;
 

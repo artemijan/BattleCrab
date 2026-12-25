@@ -14,7 +14,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::{
     PlayerVariables, VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
 };

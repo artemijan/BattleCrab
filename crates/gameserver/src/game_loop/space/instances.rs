@@ -5,10 +5,10 @@
 
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::position::region_cell_of;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::instance_data::{ExitType, ReenterType};
 use data::model::components::space::{
     InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,

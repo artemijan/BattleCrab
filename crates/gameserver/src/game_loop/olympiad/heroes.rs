@@ -5,7 +5,7 @@ use super::HERO_ACTION_GAINED_HERO;
 use super::HERO_SOCIAL_ACTION;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::olympiad::FightRecord;
 use db::DbCommand;

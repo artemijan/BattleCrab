@@ -8,9 +8,9 @@
 //! Susceptors. On death Core also leaves two Teleportation Cubics (899099) for
 //! a quarter of an hour.
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 pub const CORE: i32 = 29006;
 /// `CORE_DEFAULT_SPAWN`: where Core comes back after death.

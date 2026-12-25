@@ -17,7 +17,7 @@
 //! reason: at a handful of players per flip it is not worth an index.
 
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::skill::effects::SkillEffect;
 use network::server_packets::{SmParam, sm_ids};
 

@@ -7,7 +7,7 @@ use crate::game_loop::character::inventory::give_item_carrying;
 use crate::game_loop::character::inventory::give_item_with_earned_message;
 use crate::game_loop::character::inventory::send_disappeared;
 use crate::game_loop::character::inventory::take_items;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::enums::Faction;
 use data::item_data::ADENA_ID;
 use data::model::inventory::Inventory;

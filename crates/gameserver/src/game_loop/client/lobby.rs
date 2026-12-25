@@ -7,8 +7,8 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_client;
 use tracing::info;
 
-use crate::session::ClientSession;
-use crate::world::{WaitingClient, World};
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::{WaitingClient, World};
 use data::model::PlayerData;
 use data::model::components::combat::{AttackState, TargetRef};
 use data::model::components::space::ClientPos;

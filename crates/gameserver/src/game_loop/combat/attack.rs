@@ -14,8 +14,8 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::combat::AttackState;
 use data::model::components::combat::Intent;
 use data::model::components::space::Position;

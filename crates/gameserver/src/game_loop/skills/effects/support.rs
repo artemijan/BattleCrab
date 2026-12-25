@@ -8,8 +8,8 @@ pub(crate) use crate::game_loop::helpers::{
     send_sm_bare_to_player as send_sm, send_sm_to_player as send_sm_with,
 };
 use crate::game_loop::net::broadcast;
+use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
-use crate::world::World;
 use data::model::components::stats::CombatStats;
 use data::model::formulas;
 use data::model::skill::Skill;

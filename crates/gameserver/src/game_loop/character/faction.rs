@@ -7,7 +7,7 @@
 use crate::game_loop::helpers::{
     player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
 };
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::enums::Faction;
 use network::server_packets::{self, SmParam, sm_ids};
 

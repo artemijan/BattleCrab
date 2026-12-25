@@ -6,7 +6,7 @@
 //! and so does the port.
 
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::BaseStats;
 use data::model::stats::BaseStat;
 use network::server_packets::sm_ids;

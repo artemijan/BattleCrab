@@ -1,7 +1,7 @@
 //! Pet stats: per-level template substitution and stat recalculation.
 
 use super::npc_template_id;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 /// A pet's NPC template with its **per-level pet stats substituted in**.
 ///

@@ -15,9 +15,9 @@ mod registration;
 
 use crate::game_loop::clans::online_members;
 use crate::game_loop::helpers::{is_gm, send_sm_to_player};
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::siege;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED};
 use data::model::siege::{Siege, SiegeClanType};
 use data::model::ticks::ms_to_ticks;

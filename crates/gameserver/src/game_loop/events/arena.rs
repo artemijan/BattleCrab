@@ -5,7 +5,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::npc;
 use crate::game_loop::servitor;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::arena_events::ArenaReward;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};

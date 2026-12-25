@@ -2,8 +2,8 @@
 
 use super::*;
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::siege::next_siege_millis;
-use crate::scheduler::ScheduledTask;
 use data::model::castle::{Castle, CastleSide};
 use data::model::siege::Siege;
 use data::siege_data::{SiegeScheduleEntry, load_siege_schedule};

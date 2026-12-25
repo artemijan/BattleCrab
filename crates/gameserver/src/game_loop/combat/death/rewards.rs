@@ -9,7 +9,7 @@ use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::game_loop::items::ground_items::drop_item_from_npc;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::space::Position;

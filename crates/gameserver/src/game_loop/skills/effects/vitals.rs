@@ -6,7 +6,7 @@ use super::caster_display_name;
 use super::max_recoverable;
 use super::player_or_npc_level;
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
@@ -543,7 +543,7 @@ pub(crate) fn max_vital_heal(world: &mut World, target_oid: i32, skill: &Skill) 
     }
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(100),
-        crate::scheduler::ScheduledTask::MaxVitalHeal {
+        crate::game_loop::scheduler::ScheduledTask::MaxVitalHeal {
             object_id: target_oid,
             skill_id: skill.id,
             skill_level: skill.level,

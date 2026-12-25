@@ -11,10 +11,10 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::items;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::zones::in_zone;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::WeaponType;
 use data::model::Player;
 use data::model::ShotType;

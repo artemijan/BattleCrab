@@ -15,7 +15,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::zones::players_in_zone;
 use crate::game_loop::upkeep::global_vars;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::enter_world::event_trigger;
 use network::server_packets::earthquake;
 

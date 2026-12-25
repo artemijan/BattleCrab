@@ -1,7 +1,7 @@
 use super::creature_level;
 use crate::game_loop::npc::npc_name_or_empty;
 use crate::game_loop::npc::npc_template;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::BaseStats;
 use data::model::components::stats::StatModifiers;

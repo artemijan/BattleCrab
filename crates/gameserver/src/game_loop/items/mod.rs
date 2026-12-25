@@ -54,7 +54,7 @@ pub(crate) use shots::{
 /// `Item.isEquipped()`: whether `item_object_id` sits in a paperdoll slot of
 /// `owner`'s inventory.
 pub(crate) fn item_is_equipped(
-    world: &crate::world::World,
+    world: &crate::game_loop::world::World,
     owner: i32,
     item_object_id: i32,
 ) -> bool {

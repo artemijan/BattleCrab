@@ -21,7 +21,7 @@
 //! holds simply vanishes (and the tax cascade skips a liege with no owner).
 
 use crate::game_loop::character::inventory;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::castle::TaxType;
 use db::DbCommand;
 
@@ -255,7 +255,7 @@ pub(crate) fn remove_circlets_from_clan(world: &mut World, clan_id: i32, castle_
 // rentable teleport / support / regen services the chamberlain console sells.
 // ---------------------------------------------------------------------------
 
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::castle::CastleFunc;
 
 /// The active function of `func_type` on a castle, if rented.

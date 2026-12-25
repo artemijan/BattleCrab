@@ -33,7 +33,7 @@
 //! that intersection before putting a set skill into a skill tree.
 
 use crate::game_loop::admin::refresh_skill_list;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::armor_set_data::ArmorSetStats;
 use data::model::armor_sets::{granted_skills_for, max_set_enchant_for, set_stat_sums_for};
 use data::model::components::skills::SkillBook;

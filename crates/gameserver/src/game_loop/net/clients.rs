@@ -3,17 +3,17 @@
 //! `world.clients`, built on the game thread, which owns them; and the
 //! dashboard's "disconnect" button.
 //!
-//! The request arrives as a [`GameEvent::Monitor`](crate::events::GameEvent)
+//! The request arrives as a [`GameEvent::Monitor`](crate::game_loop::channel::GameEvent)
 //! and is answered in the same drain, so the dashboard pays one event's latency
 //! and the game thread pays nothing while nobody is looking.
 
 use commons::monitor::clients::ClientRecord;
 use serde_json::{Map, Value, json};
 
-use crate::events::MonitorRequest;
+use crate::game_loop::channel::MonitorRequest;
+use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::maybe_position;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components;
 use network::client_packets::session::HardwareInfo;

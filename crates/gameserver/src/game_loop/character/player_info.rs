@@ -6,8 +6,8 @@
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_to_player};
 use crate::game_loop::net::broadcast;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::enums::UserInfoType;
 use data::model::Player;
 use data::model::components::social::PartyRef;

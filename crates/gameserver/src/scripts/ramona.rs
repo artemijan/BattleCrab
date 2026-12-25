@@ -25,7 +25,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
 use crate::game_loop::upkeep::global_vars;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
 use network::enter_world;

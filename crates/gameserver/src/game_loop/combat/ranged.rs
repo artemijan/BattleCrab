@@ -21,7 +21,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_action_failed, spend_mp};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::{EtcItemType, WeaponType};
 use data::model::inventory::{Inventory, PaperdollSlot};
 use network::server_packets::{self, sm_ids};

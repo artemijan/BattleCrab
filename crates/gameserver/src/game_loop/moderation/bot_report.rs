@@ -22,7 +22,7 @@ use crate::game_loop::skills::skill_by_id;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::clans;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::config::bot_report::BotReportConfig;
 use data::model::Player;
 use data::model::ticks::ms_to_ticks;
@@ -435,7 +435,7 @@ pub(crate) fn schedule_initial_points_reset(world: &mut World) {
     }
     world.scheduler.schedule(
         world.tick + ms_to_ticks(delay_ms),
-        crate::scheduler::ScheduledTask::BotReportPointsReset,
+        crate::game_loop::scheduler::ScheduledTask::BotReportPointsReset,
     );
 }
 

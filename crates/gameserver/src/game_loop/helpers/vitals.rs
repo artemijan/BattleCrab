@@ -1,6 +1,6 @@
 //! Vitals, zones, stats and death checks.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model;
 use data::model::Player;
 use data::model::components::stats::StatModifiers;

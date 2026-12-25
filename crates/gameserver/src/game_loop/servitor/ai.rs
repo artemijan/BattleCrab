@@ -11,8 +11,8 @@ use super::unsummon;
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::ai::force_attack_target;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::world::World;
 use crate::game_loop::{helpers, skills};
-use crate::world::World;
 use data::model::components::space::Position;
 use data::model::components::summons::{ServitorOf, SummonCastOrder, SummonHold};
 
@@ -162,7 +162,7 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
     {
         world.scheduler.schedule(
             world.tick + 1,
-            crate::scheduler::ScheduledTask::SummonAvoid {
+            crate::game_loop::scheduler::ScheduledTask::SummonAvoid {
                 summon_oid: servitor_oid,
             },
         );
@@ -1220,7 +1220,7 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     );
     world.scheduler.schedule(
         world.tick + 1,
-        crate::scheduler::ScheduledTask::SummonAvoid { summon_oid },
+        crate::game_loop::scheduler::ScheduledTask::SummonAvoid { summon_oid },
     );
 }
 

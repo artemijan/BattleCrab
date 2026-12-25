@@ -15,7 +15,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::ServitorOf;
 use network::server_packets;

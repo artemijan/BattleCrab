@@ -3,9 +3,9 @@
 
 use super::broadcast_sm;
 use super::start_siege;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;
 use network::server_packets::sm_ids;

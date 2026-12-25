@@ -13,8 +13,8 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::commerce::ActiveWarehouse;

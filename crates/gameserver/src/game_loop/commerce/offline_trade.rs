@@ -32,8 +32,8 @@
 use crate::game_loop::helpers::player_name_or_empty;
 use tracing::info;
 
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::commerce::{ManufactureStore, PrivateBuyStore, PrivateStore};
 use network::server_packets as sp;

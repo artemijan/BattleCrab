@@ -41,7 +41,7 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::{Position, RegionCell};
 use data::model::region::regions_adjacent;

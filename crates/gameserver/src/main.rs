@@ -10,7 +10,7 @@ use std::time::Instant;
 use data::GameData;
 use data::config::Config;
 use db::DbCommand;
-use gameserver::events::{GameEvent, MonitorRequest};
+use gameserver::game_loop::channel::{GameEvent, MonitorRequest};
 use gameserver::game_loop::{self, GameThreadChannels, Shutdown};
 use network::connection::{self, NetworkConfig};
 use network::loginlink::{self, LoginLinkConfig};
@@ -204,9 +204,9 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // service gets its own typed facade over the same sender), plus the
     // per-service command channels the game thread sends *to* them on.
     let (events_tx, events_rx) = std::sync::mpsc::channel::<GameEvent>();
-    let net_tx = gameserver::events::net_event_tx(events_tx.clone());
-    let login_tx = gameserver::events::login_event_tx(events_tx.clone());
-    let db_event_tx = gameserver::events::db_event_tx(events_tx.clone());
+    let net_tx = gameserver::game_loop::channel::net_event_tx(events_tx.clone());
+    let login_tx = gameserver::game_loop::channel::login_event_tx(events_tx.clone());
+    let db_event_tx = gameserver::game_loop::channel::db_event_tx(events_tx.clone());
     // The Audit page's live client list (`docs/MONITORING.md` §10): the
     // monitor channel asks the game thread, which owns the sessions.
     let (list_tx, kick_tx) = (events_tx.clone(), events_tx.clone());
@@ -230,7 +230,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             Some(rx)
         },
     );
-    let path_event_tx = gameserver::events::path_event_tx(events_tx);
+    let path_event_tx = gameserver::game_loop::channel::path_event_tx(events_tx);
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<DbCommand>();
     let (path_tx, path_req_rx) = std::sync::mpsc::channel();

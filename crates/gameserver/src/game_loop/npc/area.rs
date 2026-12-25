@@ -7,10 +7,10 @@
 use crate::game_loop::helpers::announce_to_all_online;
 use crate::game_loop::npc::despawn_npc_by_oid;
 use crate::game_loop::npc::npc_id_of;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::pos_of;
-use crate::scheduler::ScheduledTask;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 

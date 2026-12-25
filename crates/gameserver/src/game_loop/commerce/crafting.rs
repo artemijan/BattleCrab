@@ -19,7 +19,7 @@ use data::item_data::ADENA_ID;
 use data::model::components;
 use data::recipe_data::{RecipeHolder, RecipeProduct};
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 use data::model::stats::Stat;
 use network::client_packets as cp;

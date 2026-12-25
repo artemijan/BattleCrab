@@ -35,7 +35,7 @@ use data::model::Player;
 use data::model::components;
 use data::zone_data::ZoneKind;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::stats::Stat;
 use network::server_packets::{self, SmParam, sm_ids};
 

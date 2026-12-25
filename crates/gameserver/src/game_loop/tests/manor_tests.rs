@@ -1388,7 +1388,7 @@ fn buy_seed_refused_when_it_would_exceed_the_weight_limit() {
 /// (this dist). With it on, Java never schedules the timer.
 #[test]
 fn manor_autosave_is_armed_only_when_per_action_saving_is_off() {
-    use crate::scheduler::ScheduledTask;
+    use crate::game_loop::scheduler::ScheduledTask;
 
     let (mut world, _rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;

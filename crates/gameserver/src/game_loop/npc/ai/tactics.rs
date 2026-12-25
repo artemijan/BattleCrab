@@ -10,7 +10,7 @@ use crate::game_loop::npc::minions::Minions;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 use data::model::npc::AggroList;

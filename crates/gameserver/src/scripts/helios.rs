@@ -23,7 +23,7 @@ use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use network::server_packets as sp;
 

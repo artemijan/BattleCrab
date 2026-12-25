@@ -7,8 +7,8 @@
 //! FOLLOW or ATTACK; the NPC intention setters call [`stop_follow`].
 
 use super::movement::chase;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::space::{NpcFollow, Position};
 use data::model::npc::NpcAi;
 

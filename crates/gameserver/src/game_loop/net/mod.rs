@@ -2,10 +2,10 @@
 //! events, the login-link and DB results, and restart/logout/kick handling.
 //! [`handle_game_event`] routes each unified-channel event to its handler.
 
-use crate::events::GameEvent;
+use crate::game_loop::channel::GameEvent;
 
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 
 pub(crate) mod auth_guard;
 pub mod broadcast;

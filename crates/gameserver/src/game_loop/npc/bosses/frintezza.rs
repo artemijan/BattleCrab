@@ -16,9 +16,9 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::{Movement, Position};
 use data::model::ticks::ms_to_ticks;

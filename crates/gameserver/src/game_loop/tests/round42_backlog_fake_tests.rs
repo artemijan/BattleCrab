@@ -8,7 +8,7 @@
 use super::*;
 use crate::game_loop::combat::duel;
 use crate::game_loop::npc::fake_player;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::NpcData;
 use network::server_packets::{SmParam, sm_ids};
 

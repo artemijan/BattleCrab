@@ -23,7 +23,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_2d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use data::model::components::player::AdminFlags;
 use data::model::skill::effects::SkillEffect;

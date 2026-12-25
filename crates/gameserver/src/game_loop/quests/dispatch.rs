@@ -8,8 +8,8 @@ use super::send_no_quest_html;
 use super::show_result;
 use crate::game_loop::{helpers, npc};
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::player::{LastFolkNpc, LastQuestNpc};
 use data::model::components::social::Quests;
 use data::model::quest::state;

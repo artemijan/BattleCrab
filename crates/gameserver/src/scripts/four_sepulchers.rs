@@ -10,7 +10,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 
@@ -313,7 +313,7 @@ impl QuestScript for FourSepulchers {
                 ctx.npc_set_running(npc);
                 ctx.world.scheduler.schedule(
                     ctx.world.tick + 10,
-                    crate::scheduler::ScheduledTask::FsVictimFlee { npc_oid: npc },
+                    crate::game_loop::scheduler::ScheduledTask::FsVictimFlee { npc_oid: npc },
                 );
             }
             ROOM_5_STATUE_GUARD => {
@@ -327,7 +327,7 @@ impl QuestScript for FourSepulchers {
                 }
                 ctx.world.scheduler.schedule(
                     ctx.world.tick + 5 * 60 * 10,
-                    crate::scheduler::ScheduledTask::FsRemovePetrify { npc_oid: npc },
+                    crate::game_loop::scheduler::ScheduledTask::FsRemovePetrify { npc_oid: npc },
                 );
             }
             _ => {}
@@ -397,7 +397,7 @@ fn drop_adena_reward(ctx: &mut QuestCtx) {
 
 /// `VICTIM_FLEE` — the room-3 victim scrambles about its spawn point crying
 /// for help every three seconds; it runs only while within 600 of it.
-pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) {
+pub(crate) fn handle_victim_flee(world: &mut crate::game_loop::world::World, npc_oid: i32) {
     let alive = world
         .objects
         .get_component::<Vitals>(&npc_oid)
@@ -431,13 +431,13 @@ pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) 
     }
     world.scheduler.schedule(
         world.tick + 30,
-        crate::scheduler::ScheduledTask::FsVictimFlee { npc_oid },
+        crate::game_loop::scheduler::ScheduledTask::FsVictimFlee { npc_oid },
     );
 }
 
 /// `REMOVE_PETRIFY` — five minutes up: the statue comes alive
 /// (`stopSkillEffects(PETRIFY)`; the petrification would last six).
-pub(crate) fn handle_remove_petrify(world: &mut crate::world::World, npc_oid: i32) {
+pub(crate) fn handle_remove_petrify(world: &mut crate::game_loop::world::World, npc_oid: i32) {
     crate::game_loop::skills::effects::handle_buff_expire(world, npc_oid, PETRIFY);
 }
 

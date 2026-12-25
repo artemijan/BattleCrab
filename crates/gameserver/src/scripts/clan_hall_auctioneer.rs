@@ -15,7 +15,7 @@
 use crate::game_loop::clans::hall_auction::{self, BidOutcome, bid_count, highest_bid};
 use crate::game_loop::clans::{clan_name_or_empty, clan_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::clan::CH_AUCTION;
 use data::model::clan_hall::ClanHallType;

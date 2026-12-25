@@ -5,7 +5,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::{SmParam, sm_ids, system_message_with};
 
 // `Race` ordinals.

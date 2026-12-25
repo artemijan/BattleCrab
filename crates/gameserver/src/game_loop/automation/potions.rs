@@ -16,7 +16,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{hp_pair, send_message};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::stats::{PlayerVitals, Vitals};
 

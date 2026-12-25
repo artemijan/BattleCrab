@@ -17,7 +17,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_message, send_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Position;
 use db::DbCommand;

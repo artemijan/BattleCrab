@@ -776,7 +776,7 @@ mod zofan;
 use std::sync::Arc;
 
 use crate::game_loop::quests::{QuestRegistry, QuestScript};
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// Put the scripts in a world fresh from `World::new`: the full registry
 /// ([`build_registry`]) and the engine's hooks ([`hooks::HOOKS`]). The boot

@@ -3,7 +3,7 @@
 
 use super::on_characters_loaded;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use db::DbEvent;
 use network::loginlink::LoginLinkCommand;
 use network::server_packets;
@@ -238,16 +238,14 @@ fn on_player_data_loaded(world: &mut World, event: DbEvent) {
             let mut max_id = 0;
             for (player_id, fav_id, title, bypass, add_date) in entries {
                 max_id = max_id.max(fav_id);
-                world
-                    .bbs_favorites
-                    .entry(player_id)
-                    .or_default()
-                    .push(crate::world::Favorite {
+                world.bbs_favorites.entry(player_id).or_default().push(
+                    crate::game_loop::world::Favorite {
                         fav_id,
                         title,
                         bypass,
                         add_date,
-                    });
+                    },
+                );
             }
             world.next_fav_id = max_id + 1;
             info!(
@@ -524,7 +522,7 @@ fn on_clan_data_loaded(world: &mut World, event: DbEvent) {
             // `scheduleAtFixedRate(this::updateClanRanks, 1000, 1200000)`.
             world.scheduler.schedule(
                 world.tick + data::model::ticks::ms_to_ticks(1000),
-                crate::scheduler::ScheduledTask::UpdateClanRanks,
+                crate::game_loop::scheduler::ScheduledTask::UpdateClanRanks,
             );
             crate::game_loop::clans::mastery::restore_tasks(world);
             world.clan_wars = wars;

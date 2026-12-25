@@ -22,7 +22,7 @@
 //! Java's one calendar quirk is ported with it: a 29-February character is
 //! given its gift on the 28th in non-leap years.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::mail::MailType;
 use db::{BirthdayDay, BirthdayMatch, DbCommand};
 

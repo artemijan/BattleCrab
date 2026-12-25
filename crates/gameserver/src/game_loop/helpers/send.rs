@@ -1,8 +1,8 @@
 //! Unicast send and system-message helpers.
 
 use super::client_for_player;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model;
 use data::model::Player;
 use network::server_packets;

@@ -6,7 +6,7 @@ use super::tvt_tests::fighting_arena;
 use super::*;
 use crate::game_loop::combat::duel;
 use crate::game_loop::events::tvt;
-use crate::scheduler::{ScheduledTask, Scheduler};
+use crate::game_loop::scheduler::{ScheduledTask, Scheduler};
 use data::model::components::social::PartyRef;
 use data::model::components::space::{InstanceId, Position};
 

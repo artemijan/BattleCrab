@@ -37,7 +37,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{
     broadcast_to_zone, dismount_for_siege, players_in_zone, revalidate_zone,
 };
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::zone_data::ZoneKind;
 use network::enter_world::event_trigger;

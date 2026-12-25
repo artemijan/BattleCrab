@@ -2,7 +2,7 @@
 //! (`parity-audit-2026-12-24-round26-backlog-movement.md`).
 
 use super::*;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::space::{MoveToPawnState, PathWait};
 use geo::worker::PathEvent;
 use network::server_packets::opcodes;

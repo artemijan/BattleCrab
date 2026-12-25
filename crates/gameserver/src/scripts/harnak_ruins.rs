@@ -16,7 +16,7 @@ use crate::game_loop::npc::harnak_rooms::RoomId;
 use crate::game_loop::npc::spawn_scripts;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::npc::Npc;
 use network::server_packets as sp;
 

@@ -6,7 +6,7 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::party;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::monster_book::Card;
 use network::server_packets::{self, SmParam, opcodes, sm_ids};
 

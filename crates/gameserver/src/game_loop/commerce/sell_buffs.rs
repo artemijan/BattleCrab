@@ -25,7 +25,7 @@ use crate::game_loop::helpers::{
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::known_level;
 use crate::game_loop::skills::skill_by_id;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets as sp;
 

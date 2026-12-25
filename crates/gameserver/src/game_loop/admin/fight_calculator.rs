@@ -14,7 +14,7 @@
 use crate::game_loop::combat::attack::roll_landed_hit;
 use crate::game_loop::combat::{combatant, target};
 use crate::game_loop::helpers::send_sm_bare_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::formulas;
 use data::model::movement::get_position;
 use network::server_packets::sm_ids;

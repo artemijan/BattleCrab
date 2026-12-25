@@ -57,12 +57,13 @@ crates/network/src/
 crates/gameserver/src/
 ├── main.rs            boot order (mirrors Java GameServer), channel wiring, shutdown
 ├── lib.rs             what the binary and the tests can see
-├── world.rs           World — the single owner of all mutable game state
-├── events.rs          the one event channel the services feed the game thread through
-├── scheduler.rs       one-shot timers, keyed by tick (Java ThreadPool.schedule)
-├── session.rs         per-connection session state machine
-├── game_loop/         the tick loop and every handler and system that runs on it
-└── scripts/           compiled-in quest/AI scripts (Java's data/scripts/**.java)
+├── game_loop/         the engine: the tick loop and every handler and system that runs on it
+│   ├── world.rs       World — the single owner of all mutable game state
+│   ├── channel.rs     the one event channel the services feed the game thread through
+│   ├── scheduler.rs   one-shot timers, keyed by tick (Java ThreadPool.schedule)
+│   ├── session.rs     per-connection session state machine
+│   └── script_hooks.rs  the only door from the engine to scripts (fn pointers set at boot)
+└── scripts/           compiled-in quest/AI scripts (Java's data/scripts/**.java); the engine never imports them
 ```
 
 ### Where does my code go?

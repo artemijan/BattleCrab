@@ -243,7 +243,7 @@ fn class_change_waits_half_a_second() {
             .into_iter()
             .any(|(at, task)| at == due
                 && task
-                    == crate::scheduler::ScheduledTask::ClassChange {
+                    == crate::game_loop::scheduler::ScheduledTask::ClassChange {
                         object_id: PLAYER,
                         index: 1,
                     })

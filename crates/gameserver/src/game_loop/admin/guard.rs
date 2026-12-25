@@ -32,7 +32,7 @@
 //! outcomes) without pushing that tail into the shared helper.
 
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::{SmParam, sm_ids};
 
 /// Why a handler stopped early, and what the client should be told about it.

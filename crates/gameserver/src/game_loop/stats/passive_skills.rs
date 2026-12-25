@@ -15,7 +15,7 @@
 //! No-op when the applicable set is unchanged; sends the changed stats'
 //! `UserInfo` blocks when it flips.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
 use data::model::inventory::Inventory;
 use data::model::skill::condition::SkillCondition;

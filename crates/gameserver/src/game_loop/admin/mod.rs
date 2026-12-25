@@ -15,8 +15,8 @@ use commons::audit;
 use serde_json::json;
 use tracing::warn;
 
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::enums::AdminTeleportType;
 use data::model::Player;
 use data::model::inventory::PaperdollSlot;

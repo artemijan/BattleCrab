@@ -5,7 +5,7 @@ use crate::game_loop::clans::clan_of;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::skills::ClanSkills;
 use db::DbCommand;

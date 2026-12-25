@@ -11,7 +11,7 @@
 
 use crate::game_loop::combat::pvp;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
 use data::model::components::stats::Speeds;
 use data::zone_data::ZoneKind;

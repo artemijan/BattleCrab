@@ -10,8 +10,8 @@
 
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{disconnect_player, send_sm_bare_to_client};
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets::{self, sm_ids};
 

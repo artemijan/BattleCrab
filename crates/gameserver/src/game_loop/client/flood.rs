@@ -30,7 +30,7 @@
 //! as a field that is always `false` at every read.
 
 use crate::game_loop::helpers::kick_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::config::flood_protector::{
     FloodAction, FloodProtectorConfig, FloodProtectorsConfig, FloodPunishment,
 };
@@ -326,7 +326,7 @@ pub(crate) fn gate(world: &mut World, client_id: u32, action: FloodAction) -> bo
 /// connection state: in the world (or entering it) `Name(objectId) `, at the
 /// character screens the account and a space, before that the IP.
 fn log_who(world: &World, client_id: u32) -> String {
-    use crate::session::ClientSession;
+    use crate::game_loop::session::ClientSession;
     match world.clients.get(&client_id) {
         Some(ClientSession::InGame(s)) => {
             let oid = s.player_object_id();

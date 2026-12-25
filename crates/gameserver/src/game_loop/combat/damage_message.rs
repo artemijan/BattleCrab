@@ -14,8 +14,8 @@
 //! matches keep no per-competitor damage tally to feed (R22 in docs/PLAN_SALVATION.md).
 
 use super::DamageHit;
+use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc, servitor};
-use crate::world::World;
 use data::model::components::player::AdminFlags;
 use data::model::components::summons::{CubicOf, PetOf};
 use network::server_packets;

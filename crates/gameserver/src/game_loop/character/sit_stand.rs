@@ -21,9 +21,9 @@
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets;
 

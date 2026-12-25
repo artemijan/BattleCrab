@@ -3,7 +3,7 @@
 //! is drawn that decides an outcome, and no wall clock is read.
 
 use super::*;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::PlayerIntent;
 use data::model::components::combat::{AttackState, QueuedAction, SkillsDisabled, TargetRef};
 use data::model::skill::Skill;

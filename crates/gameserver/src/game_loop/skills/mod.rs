@@ -20,7 +20,7 @@ pub(crate) mod replace;
 pub(crate) mod trap;
 
 use crate::game_loop::admin::refresh_skill_list;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model;
 use network::client_packets as cp;
 

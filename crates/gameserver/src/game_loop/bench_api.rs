@@ -13,8 +13,8 @@ use crate::game_loop::space::position::{maybe_position, set_position};
 
 use crate::game_loop::combat::pvp;
 use crate::game_loop::net::broadcast;
-use crate::session::{ClientSession, Session};
-use crate::world::World;
+use crate::game_loop::session::{ClientSession, Session};
+use crate::game_loop::world::World;
 use data::GameData;
 use data::model::Player;
 use data::model::char_data::CharData;

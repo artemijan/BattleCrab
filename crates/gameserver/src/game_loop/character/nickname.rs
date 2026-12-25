@@ -3,7 +3,7 @@
 
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::net::broadcast;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::ItemHandler;
 use data::model::Player;
 use data::model::inventory::Inventory;

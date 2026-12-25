@@ -16,7 +16,7 @@ use super::send_message;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::olympiad;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::olympiad::CompetitionType;
 use network::server_packets::sm_ids;

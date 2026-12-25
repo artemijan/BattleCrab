@@ -1826,7 +1826,7 @@ fn the_outbid_leader_is_told_the_new_highest_bid() {
 /// free halls only.
 #[test]
 fn the_auction_closes_wednesday_morning_and_restarts_that_evening() {
-    use crate::scheduler::ScheduledTask;
+    use crate::game_loop::scheduler::ScheduledTask;
     let (mut world, _db, _l) = combat_test_world();
     world.clan_halls = load_clan_halls(DIST);
     world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 99;
@@ -1853,7 +1853,7 @@ fn the_auction_closes_wednesday_morning_and_restarts_that_evening() {
 /// opens the halls that are free by then.
 #[test]
 fn no_auction_stands_between_the_close_and_the_start() {
-    use crate::scheduler::ScheduledTask;
+    use crate::game_loop::scheduler::ScheduledTask;
     let mut world = auction_world();
     world.forced_now_millis = Some(WEDNESDAY_1200);
     world.clans.insert(10, mk_clan(10, 5));
@@ -1902,7 +1902,7 @@ fn no_auction_stands_between_the_close_and_the_start() {
 /// more than eight days late.
 #[test]
 fn an_owner_in_arrears_keeps_its_daily_check_across_a_restart() {
-    use crate::scheduler::ScheduledTask;
+    use crate::game_loop::scheduler::ScheduledTask;
     let mut world = auction_world();
     world.forced_now_millis = Some(MONDAY_0830);
     let tick = world.tick;

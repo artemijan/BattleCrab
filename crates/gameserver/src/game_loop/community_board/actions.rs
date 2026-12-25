@@ -10,7 +10,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::skill_by_id;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::inventory::Inventory;
 use network::server_packets as sp;
@@ -76,7 +76,7 @@ pub(super) fn do_teleport(world: &mut World, client_id: u32, object_id: i32, com
         .add_components(&object_id, data::model::components::combat::SkillsDisabled);
     world.scheduler.schedule(
         world.tick + 30,
-        crate::scheduler::ScheduledTask::SkillsReenable { object_id },
+        crate::game_loop::scheduler::ScheduledTask::SkillsReenable { object_id },
     );
     let dead = is_dead(world, object_id);
     if !dead {

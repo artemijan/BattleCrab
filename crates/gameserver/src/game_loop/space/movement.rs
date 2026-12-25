@@ -17,7 +17,7 @@ struct StepContext {
 /// `updatePosition`'s collision term: the target's radius when the mover's AI
 /// is attacking a creature, its own otherwise. An NPC's or summon's target is
 /// its AI's (`NpcAi.target`), which a plain `moveTo` keeps.
-fn step_context(world: &crate::world::World, id: i32) -> StepContext {
+fn step_context(world: &crate::game_loop::world::World, id: i32) -> StepContext {
     use data::model::components::space::Collision;
     let radius = |oid: i32| -> f64 {
         if let Some(door) = world.objects.get_component::<data::model::door::Door>(&oid) {
@@ -148,7 +148,7 @@ pub struct TickOutcome {
 /// final segment aims at the accurate requested destination. The packets that
 /// follow (route segments, the arrival `MoveToLocation`, an attackable's
 /// once-a-second chase resend) are the caller's.
-pub fn tick(world: &mut crate::world::World) -> TickOutcome {
+pub fn tick(world: &mut crate::game_loop::world::World) -> TickOutcome {
     use data::model::components::space::{Movement, Position};
     use data::model::components::stats::Speeds;
     let now = world.tick;
@@ -235,7 +235,10 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
 /// and whose partial step would change its z by more than 300 does not take
 /// the step: one with a spawn is teleported onto it, its lists cleared and
 /// its AI idle; a spawnless one (a minion) just stops where it stood.
-fn layer_jump_guard(world: &mut crate::world::World, jumps: Vec<(i32, (i32, i32, i32))>) {
+fn layer_jump_guard(
+    world: &mut crate::game_loop::world::World,
+    jumps: Vec<(i32, (i32, i32, i32))>,
+) {
     use data::model::components::space::{Movement, Position};
     for (id, (px, py, pz)) in jumps {
         let Some(t) = crate::game_loop::npc::npc_template(world, id) else {

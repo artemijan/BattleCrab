@@ -12,8 +12,8 @@ use tracing::info;
 
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client as send_sm};
 use crate::game_loop::npc;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::commerce::ItemAuctionPolledAt;
 use data::model::item_auction::{AuctionState, ExtendState, ItemAuction};
 use db::DbCommand;

@@ -36,8 +36,8 @@ use crate::game_loop::space::position::{maybe_position, set_position};
 use data::enums::ChatType;
 use data::model::boat;
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::space::{Position, RegionCell};
 use data::model::region::region_of;
 use network::server_packets as sp;

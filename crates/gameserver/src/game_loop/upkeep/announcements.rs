@@ -9,8 +9,8 @@
 use std::collections::BTreeMap;
 
 use crate::game_loop::helpers::send_to_client;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::enums::ChatType;
 use data::model::ticks::ms_to_ticks;
 use db::DbCommand;

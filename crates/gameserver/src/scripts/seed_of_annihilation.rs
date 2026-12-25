@@ -15,7 +15,7 @@ use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::skills::effects::expire_buffs_where;
 use crate::game_loop::upkeep::global_vars;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::components::space::NpcFollow;
 use data::model::npc::Npc;

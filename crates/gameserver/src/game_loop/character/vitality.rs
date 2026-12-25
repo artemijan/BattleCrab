@@ -25,7 +25,7 @@
 //! vitality no longer only ever drains.
 
 use crate::game_loop::helpers::send_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::social::PartyRef;
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
 use network::server_packets::sm_ids;

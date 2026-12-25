@@ -3,7 +3,7 @@
 
 use crate::game_loop::helpers::stat_add;
 use crate::game_loop::npc::npc_template;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;

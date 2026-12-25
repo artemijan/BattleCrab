@@ -5,7 +5,7 @@
 //! handlers — so the menu drives the same commands the `//` bar does.
 
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 
 /// `AdminAdmin.showMainPage`: `mode = parseInt(command.substring(11))` (the

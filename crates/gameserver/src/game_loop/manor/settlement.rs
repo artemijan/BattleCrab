@@ -4,7 +4,7 @@
 use super::castle_owner_clan_id;
 use super::persist::notify_leader;
 use super::reference_price;
-use crate::world::World;
+use crate::game_loop::world::World;
 /// The manor castles that currently have an owning clan — Java skips the rest
 /// (`if (owner == null) continue`).
 use data::model::manor::CropProcure;

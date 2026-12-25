@@ -29,7 +29,7 @@ use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::world::World;
+use crate::game_loop::world::World;
 pub(crate) use ai::{
     all_servitors_defend, avoid_attack, defend_owner, handle_pet_action, handle_servitor_action,
     on_owner_death, servitor_follow_tick, set_immobilized_follow, summon_attack, summon_avoid_run,
@@ -335,7 +335,7 @@ fn spawn_servitor(
     // run is immediate, then every 5 s.
     world.scheduler.schedule(
         world.tick,
-        crate::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
+        crate::game_loop::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
     );
     send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
     // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
@@ -435,7 +435,7 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
     {
         let instance = crate::game_loop::helpers::instance_of(world, owner_oid);
         for cs in world.clients.values() {
-            let crate::session::ClientSession::InGame(session) = cs else {
+            let crate::game_loop::session::ClientSession::InGame(session) = cs else {
                 continue;
             };
             let viewer = session.player_object_id();

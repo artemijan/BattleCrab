@@ -5,9 +5,5 @@
 //! `docs/THREADING_MODEL.md` for the model and its trade-offs, and
 //! `docs/PROJECT_LAYOUT.md` for where things live.
 
-pub mod events;
 pub mod game_loop;
-pub mod scheduler;
 pub mod scripts;
-pub mod session;
-pub mod world;

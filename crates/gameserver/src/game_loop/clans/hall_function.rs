@@ -10,9 +10,9 @@
 //! function menu; the per-type benefits (HP/MP regen, teleport, buffs) are their
 //! own slices.
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::skill_by_id;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::clan_hall::ActiveFunction;
 use data::model::components::skills::Reuses;

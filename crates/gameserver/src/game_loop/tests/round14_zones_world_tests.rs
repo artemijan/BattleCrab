@@ -426,7 +426,7 @@ fn a_region_going_dark_sends_its_monsters_home() {
     world.tick = 1000;
     world.region_activation.insert(
         cell,
-        crate::world::RegionActivation {
+        crate::game_loop::world::RegionActivation {
             activate_at: 0,
             active_until: 999,
         },

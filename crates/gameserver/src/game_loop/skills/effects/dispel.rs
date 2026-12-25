@@ -5,7 +5,7 @@
 use super::buffs_snapshot;
 use super::handle_buff_expire;
 use crate::game_loop::helpers::is_dead;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::StatModifiers;
 use data::model::skill::BuffSlot;
 use data::model::skill::Skill;
@@ -318,7 +318,7 @@ pub(super) fn abnormal_time_change(
         };
         world.scheduler.schedule(
             expires_at_tick,
-            crate::scheduler::ScheduledTask::BuffExpire {
+            crate::game_loop::scheduler::ScheduledTask::BuffExpire {
                 player_object_id: target_oid,
                 skill_id,
                 effector_oid,

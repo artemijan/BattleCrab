@@ -5,7 +5,7 @@
 //! on every class switch (Trandon's `onLogin` / `onSubChange`). The save path
 //! skips them ([`data::skill_tree::SkillTreeData::is_certification_skill`]).
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::PlayerVariables;
 use data::model::components::skills::SkillBook;
 

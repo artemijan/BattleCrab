@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
-use gameserver::events::GameEvent;
+use gameserver::game_loop::channel::GameEvent;
 use network::NetEvent;
 use network::cipher::Encryption;
 use network::connection::{NetworkConfig, accept_loop};
@@ -25,7 +25,7 @@ async fn start_server(
     let (net_tx, net_rx) = std::sync::mpsc::channel::<GameEvent>();
     tokio::spawn(accept_loop(
         listener,
-        gameserver::events::net_event_tx(net_tx),
+        gameserver::game_loop::channel::net_event_tx(net_tx),
         Arc::new(cfg),
         None,
     ));
@@ -187,7 +187,7 @@ async fn a_banned_address_is_refused_on_accept() {
     let (net_tx, net_rx) = std::sync::mpsc::channel::<GameEvent>();
     tokio::spawn(accept_loop(
         listener,
-        gameserver::events::net_event_tx(net_tx),
+        gameserver::game_loop::channel::net_event_tx(net_tx),
         Arc::new(cfg()),
         Some(db),
     ));

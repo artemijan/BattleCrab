@@ -5,7 +5,7 @@
 
 use commons::network::PacketWriter;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::castle::TaxType;
 use data::model::fort::Fort;
 use network::server_packets::opcodes;

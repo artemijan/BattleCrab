@@ -16,7 +16,7 @@
 //!
 //! [`QuestScript`]: crate::game_loop::quests::QuestScript
 
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// One script's `ON_PLAYER_CREATE` listener: the character variables it seeds
 /// for a new character of this race ordinal.

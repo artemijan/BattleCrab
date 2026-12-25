@@ -15,9 +15,9 @@
 //! so "Wednesday" here is UTC-Wednesday — consistent with the reco reset this
 //! generalises.
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::MILLIS_PER_DAY;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
 
 /// 24 h between resets, in 100 ms ticks.

@@ -9,7 +9,7 @@ use crate::game_loop::helpers::{
 use crate::game_loop::skills::cast::known_skill_level;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::stats::weight::{validate_capacity, validate_weight};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::enums::Race;
 use data::model::inventory::Inventory;

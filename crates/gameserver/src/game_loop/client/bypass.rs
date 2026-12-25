@@ -23,7 +23,7 @@ use crate::game_loop::items::{augment, item_auction};
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::npc::{teleporter, view};
 use crate::game_loop::space::position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::LastFolkNpc;
 use network::client_packets as cp;
 use network::server_packets;

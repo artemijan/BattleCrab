@@ -19,7 +19,7 @@ use crate::game_loop::clans::hall_auction::{
 use crate::game_loop::clans::hall_function;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::clan::{CH_DISMISS, CH_OPEN_DOOR, CH_OTHER_RIGHTS, CH_SET_FUNCTIONS};
 use data::model::clan_hall::ClanHallGrade;
 use data::model::components::stats::Vitals;

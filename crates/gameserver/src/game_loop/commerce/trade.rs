@@ -7,7 +7,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_player as send};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::components::commerce::{StoreItem, Trade};
 use data::model::inventory::{Inventory, ItemInstance};

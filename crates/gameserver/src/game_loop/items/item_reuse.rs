@@ -3,7 +3,7 @@
 //! messages and `ExUseSharedGroupItem` that go with them. The skills an item
 //! casts keep their own reuse besides (`skills::cast::reuse`).
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::{ItemReuse, ItemReuses};
 use network::server_packets::{self as sp, SmParam, sm_ids};
 

@@ -3,7 +3,7 @@ use super::magic_success_input;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_template;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 use data::model::formulas;
 use data::model::skill::Skill;

@@ -11,7 +11,7 @@ use crate::game_loop::character::inventory::count_of;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::events::{ceremony_of_chaos, tvt};
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::combat::Immobilized;
 use data::model::components::player::LastFolkNpc;
 use data::model::components::social::PartyRef;

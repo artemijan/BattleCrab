@@ -20,11 +20,11 @@
 //! here rather than with the end-game milestones.
 
 use crate::game_loop::character::player_info;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::world::World;
 use crate::game_loop::{combat, helpers, party};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
 use data::model::Player;
 use data::model::components::social::DuelRef;
 use data::model::components::space::Position;

@@ -28,8 +28,8 @@ use data::model::class_names::class_level;
 use data::model::components;
 use data::model::components::skills::HennaSlots;
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};

@@ -14,7 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 /// are in range of the chamberlain (last folk NPC). Otherwise sends
 /// `ActionFailed` and returns `None`, mirroring Java's early-outs.
 use crate::game_loop::npc::npc_template;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::item_data::ADENA_ID;
 use data::model::Player;
@@ -28,7 +28,7 @@ use network::server_packets::sm_ids;
 
 fn manor_setup_gate(world: &mut World, client_id: u32, manor_id: i32) -> Option<i32> {
     let player_oid = match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => s.player_object_id(),
+        Some(crate::game_loop::session::ClientSession::InGame(s)) => s.player_object_id(),
         _ => return None,
     };
     let ok = world.manor.is_modifiable_period() && {
@@ -229,7 +229,7 @@ fn read_buy_seed(world: &World, body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
 pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &[u8]) {
     let parsed = read_buy_seed(world, body);
     let player_oid = match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => s.player_object_id(),
+        Some(crate::game_loop::session::ClientSession::InGame(s)) => s.player_object_id(),
         _ => return,
     };
     if !crate::game_loop::client::flood::gate(
@@ -406,7 +406,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
     }
 
     let player_oid = match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => s.player_object_id(),
+        Some(crate::game_loop::session::ClientSession::InGame(s)) => s.player_object_id(),
         _ => return,
     };
     // Gate: not under maintenance, and the last folk NPC is a Manor Manager in

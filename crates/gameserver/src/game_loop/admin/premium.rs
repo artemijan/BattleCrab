@@ -7,7 +7,7 @@
 //! the Java handler.
 
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 use super::send_message;
 
@@ -236,7 +236,7 @@ fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
     let at = world.tick + data::model::ticks::ms_to_ticks((end - now).max(0));
     world.scheduler.schedule(
         at,
-        crate::scheduler::ScheduledTask::PremiumExpire { object_id, end },
+        crate::game_loop::scheduler::ScheduledTask::PremiumExpire { object_id, end },
     );
 }
 
@@ -265,7 +265,7 @@ pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
 /// walk with `equalsIgnoreCase` and `break`).
 fn online_player_of(world: &World, account: &str) -> Option<i32> {
     world.clients.values().find_map(|cs| match cs {
-        crate::session::ClientSession::InGame(s) => {
+        crate::game_loop::session::ClientSession::InGame(s) => {
             let oid = s.player_object_id();
             world
                 .objects

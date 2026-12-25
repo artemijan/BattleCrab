@@ -5,7 +5,7 @@ use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::object_name;
 use crate::game_loop::npc::{despawn_npc_by_oid, doors, introduce_npc, place_npc_at};
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::door::Door;
 use data::model::fort::{FortNpc, FortRole, FortSpawns, STATE_UNDECIDED};
 use data::model::siege::SiegeSpawn;

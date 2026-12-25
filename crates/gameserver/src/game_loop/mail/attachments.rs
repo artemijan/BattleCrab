@@ -17,7 +17,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::world::World;
+use crate::game_loop::world::World;
 /// Shared guard chain for the three attachment flows. `peace_sm` differs per
 /// packet in Java, so the caller supplies its trio of messages.
 use data::item_data::ADENA_ID;

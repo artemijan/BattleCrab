@@ -545,7 +545,7 @@ fn one_heavy_blow_arms_both_morphs() {
         .into_iter()
         .filter(|t| !before.contains(t))
         .filter_map(|t| match t {
-            crate::scheduler::ScheduledTask::FrintezzaFight { step, .. } => Some(step),
+            crate::game_loop::scheduler::ScheduledTask::FrintezzaFight { step, .. } => Some(step),
             _ => None,
         })
         .collect();

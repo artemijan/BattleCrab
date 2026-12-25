@@ -10,7 +10,7 @@ use super::{
     ye_segira_teleport_device,
 };
 use crate::game_loop::script_hooks::ScriptHooks;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 pub(crate) static HOOKS: ScriptHooks = ScriptHooks {
     on_global_vars_loaded,

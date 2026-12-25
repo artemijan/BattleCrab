@@ -156,8 +156,9 @@ fn admin_gmspeed_sets_move_multiplier() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7103, 100);
     drain(&mut gm_rx);
-    let speeds =
-        |world: &crate::world::World| *world.objects.get_component::<Speeds>(&7103).unwrap();
+    let speeds = |world: &crate::game_loop::world::World| {
+        *world.objects.get_component::<Speeds>(&7103).unwrap()
+    };
     let base = speeds(&world).base_run_spd;
 
     on_packet(&mut world, 1, build_admin("gmspeed 3"));

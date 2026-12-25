@@ -12,7 +12,7 @@
 use crate::game_loop::helpers::{instance_of, is_gm};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::sm_ids;
 
 const SCRIPT: &str = "EnergySeeds";

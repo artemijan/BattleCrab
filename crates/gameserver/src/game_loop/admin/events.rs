@@ -5,7 +5,7 @@
 
 use super::send_message;
 use crate::game_loop::events;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// `AdminEvents.onCommand`.
 pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, args: &[&str]) {

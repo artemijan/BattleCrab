@@ -16,7 +16,7 @@
 //! [`drop_requests_of_removed`] drops the requests: after each of the
 //! player's own packets and once a tick for everyone.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::template::ItemTemplate;
 use data::item_data::{ADENA_ID, TYPE1_SHIELD_ARMOR, TYPE2_MONEY};
 use data::model::components::commerce::{
@@ -97,7 +97,7 @@ pub(crate) fn drop_requests_of_removed_sweep(world: &mut World) {
         .clients
         .values()
         .filter_map(|cs| match cs {
-            crate::session::ClientSession::InGame(s) => Some(s.player_object_id()),
+            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
             _ => None,
         })
         .collect();

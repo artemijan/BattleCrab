@@ -8,7 +8,7 @@ use crate::game_loop::helpers::{
     client_for_player, player_name_or_empty, send_message, send_sm_to_player, send_to_player,
 };
 use crate::game_loop::social::chat::block_list;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::char_data::FriendInfo;
 use data::model::components::social::{FriendMemos, Friends};

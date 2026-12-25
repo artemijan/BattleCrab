@@ -519,7 +519,7 @@ fn near_enough(ctx: &QuestCtx, a: i32, b: i32) -> bool {
 const TO_ARMS: &str = "TO_ARMS";
 
 /// `onFactionCall`: a squad leader is called to help.
-pub(crate) fn on_faction_call(world: &mut crate::world::World, npc_id: i32, npc: i32) {
+pub(crate) fn on_faction_call(world: &mut crate::game_loop::world::World, npc_id: i32, npc: i32) {
     if SQUAD_LEADERS.contains(&npc_id) {
         crate::game_loop::quests::timers::add(world, "SelMahum", TO_ARMS, 0, npc, 0, false);
     }

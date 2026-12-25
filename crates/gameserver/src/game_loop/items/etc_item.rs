@@ -11,7 +11,7 @@ use data::item_data::kinds::{ActionType, ItemHandler};
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::net::broadcast;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 use network::server_packets;
 use network::server_packets::SmParam;

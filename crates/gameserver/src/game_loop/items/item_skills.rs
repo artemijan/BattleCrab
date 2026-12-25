@@ -54,7 +54,7 @@ use std::collections::BTreeMap;
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::skills::cast::{add_time_stamp, disable_skill, has_skill_reuse};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::template::{ItemSkill, ItemSkillType, ItemTemplate};
 use data::model::components::skills::OptionSkills;
 use data::model::inventory::{
@@ -821,7 +821,7 @@ pub(crate) fn sync_rune_skills_sweep(world: &mut World) {
         .clients
         .values()
         .filter_map(|cs| match cs {
-            crate::session::ClientSession::InGame(s) => Some(s.player_object_id()),
+            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
             _ => None,
         })
         .filter(|oid| {

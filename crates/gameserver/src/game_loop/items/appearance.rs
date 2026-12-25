@@ -32,7 +32,7 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::items;
 use crate::game_loop::items::item_is_equipped;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::appearance_data::{
     AppearanceStone, AppearanceTargetType, AppearanceType, armor_fits, hand_fits, magic_fits,
 };

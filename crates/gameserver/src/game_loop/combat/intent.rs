@@ -15,8 +15,8 @@ use crate::game_loop::skills::effects::target_p_def;
 use crate::game_loop::space::position;
 use data::model::PlayerIntent;
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::formulas;
 use data::model::movement;
 use data::model::movement::MoveData;

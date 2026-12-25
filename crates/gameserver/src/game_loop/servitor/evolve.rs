@@ -35,7 +35,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_sm_to_player, send_to_client};
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::inventory::Inventory;
 use network::server_packets::{self, sm_ids};
@@ -472,7 +472,7 @@ fn summon_evolved(
     // `ThreadPool.schedule(new EvolveFinalizer(player, petSummon), 900)`.
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(EVOLVE_FINALIZER_MS),
-        crate::scheduler::ScheduledTask::PetEvolveFinalizer { player_oid },
+        crate::game_loop::scheduler::ScheduledTask::PetEvolveFinalizer { player_oid },
     );
     true
 }

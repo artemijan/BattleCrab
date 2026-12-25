@@ -24,7 +24,7 @@ use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
@@ -855,7 +855,7 @@ pub(crate) fn schedule_clan_dissolve(world: &mut World, clan_id: i32, due: i64) 
     let delay_ticks = ((due - now_millis()).max(0) / MS_PER_TICK) as u64;
     world.scheduler.schedule(
         world.tick + delay_ticks,
-        crate::scheduler::ScheduledTask::ClanDissolve { clan_id },
+        crate::game_loop::scheduler::ScheduledTask::ClanDissolve { clan_id },
     );
 }
 

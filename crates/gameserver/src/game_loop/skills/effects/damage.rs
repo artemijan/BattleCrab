@@ -11,8 +11,8 @@ use crate::game_loop::{helpers, npc, skills};
 use data::model::components;
 use data::model::components::stats::Vitals;
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::formulas;
 use data::model::skill::Skill;
 use data::model::skill::active_buff::ActiveBuff;

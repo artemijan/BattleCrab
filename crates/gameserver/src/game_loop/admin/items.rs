@@ -6,7 +6,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::{Inventory, ItemChange};
 
 use super::send_message;

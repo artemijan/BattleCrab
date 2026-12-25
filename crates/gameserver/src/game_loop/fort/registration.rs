@@ -4,7 +4,7 @@ use super::{fort_of, npcs, set_siege_date};
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;
 use network::server_packets::sm_ids;

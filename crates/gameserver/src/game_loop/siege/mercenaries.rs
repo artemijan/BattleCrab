@@ -23,7 +23,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_and_action_failed, send_to_client};
 use crate::game_loop::space::position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::siege::Mercenary;
 use db::DbCommand;

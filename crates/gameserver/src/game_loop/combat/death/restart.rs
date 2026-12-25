@@ -5,7 +5,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
@@ -48,7 +48,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     if delay > 0 && attacks_castle_here(world, object_id) {
         world.scheduler.schedule(
             world.tick + data::model::ticks::ms_to_ticks(delay as u64).max(1),
-            crate::scheduler::ScheduledTask::AttackerRespawn {
+            crate::game_loop::scheduler::ScheduledTask::AttackerRespawn {
                 client_id,
                 player_oid: object_id,
                 point_type: pkt.point_type,

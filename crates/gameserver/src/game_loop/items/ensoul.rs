@@ -24,7 +24,7 @@ use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send
 use crate::game_loop::items::{self, item_mana};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::GameData;
 use data::item_data::kinds::ItemKind;
 use data::model::components::commerce::Trade;

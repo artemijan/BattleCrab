@@ -11,7 +11,7 @@ use crate::game_loop::items::ground_items::{DropSource, despawn_ground_item, spa
 use crate::game_loop::items::{destroy_with_message, unequip_if_worn, use_equippable_item_now};
 use crate::game_loop::npc::teleporter::has_combat_flag;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::fort::COMBAT_FLAG;
 use data::model::inventory::Inventory;
 use network::server_packets::{SmParam, sm_ids};

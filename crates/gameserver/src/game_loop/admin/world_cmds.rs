@@ -15,7 +15,7 @@ use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
 use data::zone_data::ZoneKind;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::door::Door;
 use network::server_packets;
 use network::trade;
@@ -754,7 +754,7 @@ fn schedule_shutdown_tick(world: &mut World) {
     let fire_at = deadline.saturating_sub(next_mark * 10).max(world.tick + 1);
     world.scheduler.schedule(
         fire_at,
-        crate::scheduler::ScheduledTask::ServerShutdownTick { deadline },
+        crate::game_loop::scheduler::ScheduledTask::ServerShutdownTick { deadline },
     );
 }
 

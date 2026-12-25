@@ -9,7 +9,7 @@
 /// `base_exp`/`base_sp` already carry `partyDmg/totalDamage × partyMul ×
 /// level-gap` (the caller ports `calculateExpAndSp`); this adds the party
 /// bonus ladder and splits by level².
-use crate::world::World;
+use crate::game_loop::world::World;
 pub(crate) fn distribute_xp_and_sp(
     world: &mut World,
     rewarded: &[(i32, i32)], // (object_id, level), alive + in range

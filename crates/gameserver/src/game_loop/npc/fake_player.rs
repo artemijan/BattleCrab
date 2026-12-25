@@ -24,8 +24,8 @@
 
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::enums::ChatType;
 use data::fake_player_data::{ChatSearch, FakePlayerInfo};
 use data::model::components::space::{Collision, Position};

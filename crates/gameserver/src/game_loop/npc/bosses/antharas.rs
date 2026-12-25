@@ -13,10 +13,10 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::common::players_in_lair_oids;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::CoreAiDisabled;
 
 pub const ANTHARAS: i32 = 29068;
@@ -489,9 +489,9 @@ fn players_in_lair(world: &World) -> usize {
     world
         .clients
         .values()
-        .filter(|cs| matches!(cs, crate::session::ClientSession::InGame(_)))
+        .filter(|cs| matches!(cs, crate::game_loop::session::ClientSession::InGame(_)))
         .filter_map(|cs| match cs {
-            crate::session::ClientSession::InGame(s) => Some(s.player_object_id()),
+            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
             _ => None,
         })
         .filter(|oid| in_zone(world, *oid, zone))

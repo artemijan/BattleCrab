@@ -133,7 +133,7 @@ impl QuestScript for Q00455WingsOfSand {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `checkIfInRange(range, npc, player, false)`: flat, and widened by
         // both collision radii.
-        fn radius(world: &crate::world::World, oid: i32) -> f64 {
+        fn radius(world: &crate::game_loop::world::World, oid: i32) -> f64 {
             world
                 .objects
                 .get_component::<data::model::components::space::Collision>(&oid)

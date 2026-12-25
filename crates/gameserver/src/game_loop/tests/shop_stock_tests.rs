@@ -8,7 +8,7 @@
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::buy_list_data::BuyListData;
 use db::DbEvent;
 
@@ -57,7 +57,7 @@ fn stock_of(world: &World, list_id: i32, item_id: i32) -> i64 {
 
 /// `BuyListTaskManager`'s product sweep (1 s, then every 60 s) after `due`.
 fn restock_beat(due: u64) -> u64 {
-    crate::scheduler::next_sweep_tick(due, 10, 600)
+    crate::game_loop::scheduler::next_sweep_tick(due, 10, 600)
 }
 
 fn restock_tasks(world: &World) -> Vec<ScheduledTask> {

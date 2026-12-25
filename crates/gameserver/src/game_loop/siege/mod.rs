@@ -31,8 +31,8 @@ pub(crate) mod treasury;
 
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_sm_to_player};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 #[cfg(test)]
 pub(crate) use battlefield::spawn_towers as spawn_towers_for_test;
 pub(crate) use battlefield::{

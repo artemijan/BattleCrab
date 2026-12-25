@@ -7,9 +7,9 @@
 use crate::game_loop::time::TICKS_PER_SECOND;
 use tracing::info;
 
-use crate::scheduler::ScheduledTask;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::punishment::{
     IllegalActionPunishment, Punishment, PunishmentAffect, PunishmentType,
@@ -723,7 +723,7 @@ pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32, was_inside
     }
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(RETURN_DELAY_MS),
-        crate::scheduler::ScheduledTask::JailReturn {
+        crate::game_loop::scheduler::ScheduledTask::JailReturn {
             player_oid: object_id,
         },
     );

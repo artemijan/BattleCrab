@@ -6,7 +6,7 @@
 //! Java handlers.
 
 use crate::game_loop::helpers::{format_amount, nth_arg};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets;
 

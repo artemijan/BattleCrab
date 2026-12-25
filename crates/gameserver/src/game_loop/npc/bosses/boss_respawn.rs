@@ -17,9 +17,9 @@
 //!
 //! [`spawn_all`]: crate::game_loop::npc::spawn_all
 use crate::game_loop::npc::npc_id_of;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 use data::spawn_data;

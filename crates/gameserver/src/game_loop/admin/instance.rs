@@ -8,7 +8,7 @@ use super::menu::show_admin_html_replace;
 use super::send_message;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::instances;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::instance_data::InstanceTemplate;
 
 /// Templates the retail panel hides from the list — the Olympiad arenas and the

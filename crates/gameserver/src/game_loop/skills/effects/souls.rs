@@ -4,7 +4,7 @@
 
 use crate::game_loop::World;
 use crate::game_loop::helpers;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::Player;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;

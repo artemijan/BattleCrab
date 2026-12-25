@@ -5,7 +5,7 @@
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::send_to_client as send;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::{Macros, Shortcuts};
 use data::model::shortcut::{MacroUpdateType, Shortcut, ShortcutType};
 use network::client_packets as cp;

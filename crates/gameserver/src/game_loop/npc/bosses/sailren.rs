@@ -16,8 +16,8 @@
 //!
 //! [`SailrenWaveMob`]: SailrenWaveMob
 use crate::game_loop::character::inventory;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::combat::Immobilized;
 use data::model::components::player::AdminFlags;
 use data::model::components::stats::Vitals;

@@ -19,8 +19,8 @@ use super::stop_fake_death;
 use crate::game_loop::moderation::bot_report;
 use crate::game_loop::{helpers, skills};
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;

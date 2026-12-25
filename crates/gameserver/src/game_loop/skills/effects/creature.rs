@@ -1,8 +1,8 @@
 //! Two lookups every effect module needs: a creature's level and its display
 //! name, whichever side of the player/NPC split it is on.
 
+use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
-use crate::world::World;
 
 /// A target creature's level (Java `Creature.getLevel()`) for the debuff
 /// landing-rate math — an NPC reads its template, a player its record. Defaults

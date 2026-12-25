@@ -1,7 +1,7 @@
 use super::apply_skill_effects;
 use crate::game_loop::combat::DamageHit;
 use crate::game_loop::skills::skill_by_id;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::Vitals;
@@ -1138,7 +1138,7 @@ pub(super) fn call_skill(
         }
         world.scheduler.schedule(
             world.tick + data::model::ticks::ms_to_ticks(called.hit_time),
-            crate::scheduler::ScheduledTask::CallSkillCast {
+            crate::game_loop::scheduler::ScheduledTask::CallSkillCast {
                 caster: effector,
                 target: effected,
                 skill_id: called.id,

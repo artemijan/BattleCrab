@@ -148,7 +148,7 @@ impl QuestScript for PrimevalIsle {
             // A Sprigant starts its 15 s trap cycle the moment it stands up.
             ctx.world.scheduler.schedule(
                 ctx.world.tick + 150,
-                crate::scheduler::ScheduledTask::SprigantTrap { npc_oid: npc },
+                crate::game_loop::scheduler::ScheduledTask::SprigantTrap { npc_oid: npc },
             );
         } else if TREX.contains(&ctx.npc_id) {
             // `CollectGhost`: a Tyrannosaurus left alone for its despawn time
@@ -235,7 +235,7 @@ impl QuestScript for PrimevalIsle {
         let (trex, player) = (ctx.npc, ctx.player);
         ctx.world.scheduler.schedule(
             ctx.world.tick + 60,
-            crate::scheduler::ScheduledTask::TrexAttack {
+            crate::game_loop::scheduler::ScheduledTask::TrexAttack {
                 trex_oid: trex,
                 player_oid: player,
             },
@@ -565,7 +565,7 @@ fn most_hated(ctx: &QuestCtx, oid: i32) -> Option<i32> {
 
 /// The Sprigant trap beat: cast the trap AoE and re-arm, forever (they are
 /// stationary plants; the beat dies with the NPC).
-pub(crate) fn handle_sprigant_trap(world: &mut crate::world::World, npc_oid: i32) {
+pub(crate) fn handle_sprigant_trap(world: &mut crate::game_loop::world::World, npc_oid: i32) {
     let Some(npc_id) = npc_id_of(world, npc_oid) else {
         return;
     };
@@ -581,13 +581,17 @@ pub(crate) fn handle_sprigant_trap(world: &mut crate::world::World, npc_oid: i32
     crate::game_loop::npc::cast::cast_skill(world, npc_oid, npc_oid, skill_id, 1);
     world.scheduler.schedule(
         world.tick + 150,
-        crate::scheduler::ScheduledTask::SprigantTrap { npc_oid },
+        crate::game_loop::scheduler::ScheduledTask::SprigantTrap { npc_oid },
     );
 }
 
 /// `TREX_ATTACK` — six seconds after noticing you: still within 800? The
 /// sizing-up is over.
-pub(crate) fn handle_trex_attack(world: &mut crate::world::World, trex_oid: i32, player_oid: i32) {
+pub(crate) fn handle_trex_attack(
+    world: &mut crate::game_loop::world::World,
+    trex_oid: i32,
+    player_oid: i32,
+) {
     if let Some(n) = world
         .objects
         .get_component_mut::<data::model::npc::Npc>(&trex_oid)

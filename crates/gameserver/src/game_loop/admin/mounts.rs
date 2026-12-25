@@ -18,7 +18,7 @@ use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Collision;
 use data::model::inventory::{Inventory, PaperdollSlot};
@@ -360,7 +360,7 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         // resend the client keeps running speed while submerged.
         world.scheduler.schedule(
             world.tick + 15,
-            crate::scheduler::ScheduledTask::DismountWaterUserInfo { object_id: target },
+            crate::game_loop::scheduler::ScheduledTask::DismountWaterUserInfo { object_id: target },
         );
     }
     store_pet_food(world, target);
@@ -481,7 +481,7 @@ pub(crate) fn entered_no_landing(world: &mut World, object_id: i32) {
     );
     world.scheduler.schedule(
         due,
-        crate::scheduler::ScheduledTask::NoLandingDismount {
+        crate::game_loop::scheduler::ScheduledTask::NoLandingDismount {
             player_oid: object_id,
             due,
         },
@@ -598,7 +598,7 @@ fn arm_feed_tick(world: &mut World, target: i32) {
     p.mount_feed_due = due;
     world.scheduler.schedule(
         due,
-        crate::scheduler::ScheduledTask::MountFeedTick {
+        crate::game_loop::scheduler::ScheduledTask::MountFeedTick {
             player_oid: target,
             due,
         },

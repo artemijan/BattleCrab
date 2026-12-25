@@ -7,9 +7,9 @@
 //! black line at z −16000, Java's erase idiom.
 
 use crate::game_loop::helpers::{send_message, send_to_client as send};
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::{pos_of, region_cell_of};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::DebugDraw;
 use network::server_packets;
 const GREEN: u32 = 0x00FF00;
@@ -477,7 +477,7 @@ pub(crate) fn move_tick(world: &mut World, object_id: i32) {
 
 // Java `World`'s array re-basing: the port keys regions by the raw shifted
 // coordinate, and the drawing rebuilds Java's array indices from
-// `world.rs`'s offsets.
+// `game_loop/world.rs`'s offsets.
 use data::model::region::{
     REGION_OFFSET_X, REGION_OFFSET_Y, REGIONS_X, REGIONS_Y, REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE,
 };

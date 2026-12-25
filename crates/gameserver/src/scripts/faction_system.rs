@@ -22,7 +22,7 @@ const SPEAK_MS: u64 = 10_000;
 
 /// The script's constructor: `if (FACTION_SYSTEM_ENABLED)
 /// addSpawn(MANAGER, FACTION_MANAGER_LOCATION, false, 0)`, once at boot.
-pub(crate) fn spawn_at_boot(world: &mut crate::world::World) {
+pub(crate) fn spawn_at_boot(world: &mut crate::game_loop::world::World) {
     if !good_evil::enabled(world) {
         return;
     }

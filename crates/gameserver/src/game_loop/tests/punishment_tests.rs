@@ -5,7 +5,7 @@
 use super::*;
 
 use crate::game_loop::moderation::punishment;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::space::Position;
 use data::model::punishment as punishment_models;
 use data::spawn_data::{Territory, ZoneForm};

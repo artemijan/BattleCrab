@@ -246,7 +246,7 @@ fn q553_counts_a_won_olympiad_match() {
         .dead = true;
     world.scheduler.schedule(
         world.tick + 1,
-        crate::scheduler::ScheduledTask::OlympiadGameTask { arena: 0 },
+        crate::game_loop::scheduler::ScheduledTask::OlympiadGameTask { arena: 0 },
     );
     advance_ticks(&mut world, 25);
     assert!(

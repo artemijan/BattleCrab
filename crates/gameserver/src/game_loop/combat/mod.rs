@@ -33,7 +33,7 @@ use data::model::stats::BaseStat;
 
 use network::server_packets;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 
 use crate::game_loop::helpers::stat_mul;
 

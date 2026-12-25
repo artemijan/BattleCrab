@@ -38,7 +38,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::daily_mission_data::{DailyMission, MissionHandler};
 use data::model::Player;

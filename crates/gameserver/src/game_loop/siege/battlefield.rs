@@ -4,7 +4,7 @@
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::AdvancedHeadquarter;
 use data::model::components::space::Position;
@@ -630,7 +630,7 @@ pub(crate) fn schedule_guard_respawn(world: &mut World, npc_oid: i32) {
         crate::game_loop::time::schedule_in_ms(
             world,
             i64::from(delay) * 1000,
-            crate::scheduler::ScheduledTask::SiegeGuardRespawn {
+            crate::game_loop::scheduler::ScheduledTask::SiegeGuardRespawn {
                 castle_id,
                 epoch,
                 slot,

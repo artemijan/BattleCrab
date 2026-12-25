@@ -6,7 +6,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{client_for_player, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::party::command_channel::{cc_id_of_party, cc_members, party_id_of};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::social::AdenaDistribution;

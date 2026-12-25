@@ -280,8 +280,8 @@ fn a_duellists_bars_reach_the_opponent() {
 /// period only, and re-arms itself either way.
 #[test]
 fn the_half_hour_save_stores_the_olympiad_in_its_period() {
+    use crate::game_loop::scheduler::ScheduledTask;
     use crate::game_loop::upkeep::daily_tasks;
-    use crate::scheduler::ScheduledTask;
     let (mut world, mut db_rx, _l) = quest_test_world();
     drain_db(&mut db_rx);
 

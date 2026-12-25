@@ -32,7 +32,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::npc::AggroList;
 use data::model::npc::NpcAi;
 use data::model::npc::NpcIntention;

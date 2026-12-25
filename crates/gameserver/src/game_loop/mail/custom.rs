@@ -12,7 +12,7 @@
 //! later poll — so an offline character's gift waits rather than being lost,
 //! and the delete only happens on the delivering pass.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::mail::{MailType, Message};
 use db::{CustomMailRow, DbCommand};
 

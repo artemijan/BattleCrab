@@ -17,7 +17,7 @@ pub(crate) fn pledge_show_member_list_all(
     server_id: i32,
     clan: &data::model::clan::Clan,
     standing: PledgeStanding,
-    clients: &crate::session::ClientTable,
+    clients: &crate::game_loop::session::ClientTable,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL);
@@ -68,7 +68,7 @@ pub(crate) fn pledge_show_member_list_send_all(
     server_id: i32,
     clan: &data::model::clan::Clan,
     standing: PledgeStanding,
-    clients: &crate::session::ClientTable,
+    clients: &crate::game_loop::session::ClientTable,
 ) -> Vec<Vec<u8>> {
     let mut out = vec![pledge_show_member_list_all(
         server_id, clan, standing, clients,

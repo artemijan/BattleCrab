@@ -9,7 +9,7 @@
 use crate::game_loop::helpers::{instance_of, nth_arg, send_message};
 use crate::game_loop::space::fences::{self, Fence};
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::fence_data::{FenceState, FenceTemplate};
 
 const PER_PAGE: usize = 10;

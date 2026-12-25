@@ -26,7 +26,7 @@
 use crate::game_loop::combat::target;
 use crate::game_loop::community_board;
 use crate::game_loop::helpers::{format_amount, send_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::npc_data::{DropHolder, NpcTemplate};
 use network::server_packets;
 

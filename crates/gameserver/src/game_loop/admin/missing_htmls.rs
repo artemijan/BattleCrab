@@ -11,7 +11,7 @@
 //! look at it.
 
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 use super::send_message;
 

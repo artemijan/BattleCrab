@@ -13,7 +13,7 @@ use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::items;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::model;
 use data::model::inventory::Inventory;
@@ -564,7 +564,7 @@ pub(crate) fn drain_item_audit(world: &mut World) {
         .clients
         .values()
         .filter_map(|cs| match cs {
-            crate::session::ClientSession::InGame(s) => Some(s.player_object_id()),
+            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
             _ => None,
         })
         .filter(|oid| {
@@ -874,6 +874,6 @@ pub(crate) fn block_inventory(world: &mut World, object_id: i32) {
     world.inventory_blocked.insert(object_id);
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(1500),
-        crate::scheduler::ScheduledTask::InventoryEnable { object_id },
+        crate::game_loop::scheduler::ScheduledTask::InventoryEnable { object_id },
     );
 }

@@ -12,7 +12,7 @@ use rustc_hash::FxHashMap;
 
 use crate::game_loop::character::{certification, inventory, subclass};
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::player::LastFolkNpc;
 use data::model::components::skills::SkillBook;
 use data::model::punishment::IllegalActionPunishment;

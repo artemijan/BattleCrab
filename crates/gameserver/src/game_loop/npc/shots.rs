@@ -1,7 +1,7 @@
 //! A monster's own shots: Java `Npc.rechargeShots`, fed by the template's
 //! `<shots soul spirit shotChance spiritChance/>`.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::ChargedShots;
 use data::model::npc::Npc;
 

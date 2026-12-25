@@ -11,7 +11,7 @@ use crate::game_loop::npc::walkers::WalkState;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Movement;
 use data::model::components::space::Position;
 use data::model::components::stats::Speeds;

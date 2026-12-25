@@ -28,7 +28,7 @@
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::components::space::Movement;
 use data::model::components::stats::{Speeds, Vitals};
@@ -108,7 +108,7 @@ pub(crate) fn refresh_active_regions(
                     let key = (cell.0 + dx, cell.1 + dy, z);
                     let own = dx == 0 && dy == 0 && dz == 0;
                     let entry = world.region_activation.entry(key).or_insert(
-                        crate::world::RegionActivation {
+                        crate::game_loop::world::RegionActivation {
                             activate_at: now + turn_on,
                             active_until: now,
                         },
@@ -432,7 +432,7 @@ pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
     if on_npc_action_arrived(world, npc_oid) {
         world.scheduler.schedule(
             world.tick,
-            crate::scheduler::ScheduledTask::NpcMoveFinished { object_id: npc_oid },
+            crate::game_loop::scheduler::ScheduledTask::NpcMoveFinished { object_id: npc_oid },
         );
     }
 }

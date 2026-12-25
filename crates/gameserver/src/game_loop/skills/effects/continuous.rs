@@ -15,8 +15,8 @@ use super::schedule_dam_over_time;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::{helpers, skills};
 
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::formulas;
 use data::model::skill::Skill;

@@ -6,8 +6,8 @@ use super::guard::{self, Guard, OrReject, Reject};
 use crate::game_loop::clans::clan_name_or_empty;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers};
-use crate::world::World;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 

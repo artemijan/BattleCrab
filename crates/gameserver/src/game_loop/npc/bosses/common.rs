@@ -1,5 +1,5 @@
 use crate::game_loop::helpers::{instance_of, is_dead, send_sm_bare_to_player};
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::sm_ids;
 pub(crate) fn maybe_distance_too_far(world: &World, player_object_id: i32) {
     send_sm_bare_to_player(

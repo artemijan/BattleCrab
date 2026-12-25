@@ -18,8 +18,8 @@
 //! switch, not the reason to skip the code.
 
 use crate::game_loop::helpers::send_to_player;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 

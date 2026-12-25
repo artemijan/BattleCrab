@@ -10,8 +10,8 @@
 //! connection.
 
 use crate::game_loop::helpers::send_to_client;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use db::{DbCommand, SECAUTH_VAR_PWD, SECAUTH_VAR_WTE};
 use network::client_packets as cp;
 use network::loginlink::LoginLinkCommand;

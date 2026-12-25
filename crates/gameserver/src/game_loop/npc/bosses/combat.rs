@@ -2,7 +2,7 @@
 //! Valakas each carried a private copy of: the last-hit inactivity clock and
 //! the anti-strider debuff.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 
 /// `ANTI_STRIDER` (4258, "Hinder Strider") — every lair boss debuffs a
 /// strider-mounted attacker, once.

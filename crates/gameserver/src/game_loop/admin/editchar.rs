@@ -17,7 +17,7 @@ use data::model::components;
 use data::model::Player;
 
 use crate::game_loop::combat::target;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::sm_ids;
 
 /// Java `World.getPlayers()`: every player object, offline shops included,
@@ -488,7 +488,9 @@ pub(super) fn admin_find_account(world: &mut World, client_id: u32, full: &str) 
     // session read them at login.
     let mut chars: Vec<(i32, String)> = helpers::client_for_player(world, target)
         .and_then(|cid| match world.clients.get(&cid) {
-            Some(crate::session::ClientSession::InGame(s)) => Some(s.account_chars().to_vec()),
+            Some(crate::game_loop::session::ClientSession::InGame(s)) => {
+                Some(s.account_chars().to_vec())
+            }
             _ => None,
         })
         .unwrap_or_default();

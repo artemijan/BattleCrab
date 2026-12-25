@@ -4,7 +4,7 @@
 use super::use_etc_item;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 /// The equipable branch of `UseItem.runImpl`, entered from the packet handler
 /// and from the queued replay (`run_queued_action`): while busy, Java defers
@@ -136,7 +136,7 @@ pub(crate) fn use_equippable_item_now(
     // 100)`, after `broadcastUserInfo`, whatever the click changed.
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(100),
-        crate::scheduler::ScheduledTask::EquipSlotResend { object_id },
+        crate::game_loop::scheduler::ScheduledTask::EquipSlotResend { object_id },
     );
     // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`: an
     // item whose passive raises the bag size.

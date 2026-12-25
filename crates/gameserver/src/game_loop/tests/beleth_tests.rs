@@ -345,7 +345,7 @@ fn beleth_times_his_chase_with_his_live_speed() {
         .pending_for_test()
         .into_iter()
         .find_map(|(at, t)| match t {
-            crate::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
+            crate::game_loop::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
                 if event == "CAST" && npc == beleth =>
             {
                 Some(at)

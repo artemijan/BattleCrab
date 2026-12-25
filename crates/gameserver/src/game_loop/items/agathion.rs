@@ -16,7 +16,7 @@
 //! the same skill, removing either takes it away (Java's quirk, kept).
 
 use crate::game_loop::admin::refresh_skill_list;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::OptionSkills;
 use data::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
 use data::model::skill::target::OperateType;

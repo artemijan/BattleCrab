@@ -15,9 +15,9 @@
 //!   strayed past 3000 is pulled back to her. They go 20 s after she dies.
 
 use crate::game_loop::npc::cast;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 

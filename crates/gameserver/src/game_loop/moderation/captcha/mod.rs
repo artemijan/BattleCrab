@@ -20,9 +20,9 @@ use rustc_hash::FxHashMap;
 
 use crate::game_loop::helpers;
 use crate::game_loop::moderation::punishment;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::enums::ChatType;
 use data::model::Player;
 use data::model::punishment::{PunishmentAffect, PunishmentType};

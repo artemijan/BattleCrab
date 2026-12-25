@@ -19,11 +19,11 @@
 //! His threat table is the shared `boss_threat` one — Antharas keeps an
 //! identical copy in Java. Only the skill ladder below is Baium's own.
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::{CoreAiDisabled, Immobilized};
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;

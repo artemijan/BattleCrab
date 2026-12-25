@@ -19,7 +19,7 @@ use super::tactics::{ai_type_of, crowded_on, movement_disabled, shuffle_spot};
 use crate::game_loop::combat;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::components::space::Movement;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};

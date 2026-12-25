@@ -6,7 +6,7 @@ use super::*;
 use crate::game_loop::space::position::set_position;
 
 use crate::game_loop::events::tvt;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::instance_data::{ExitType, InstanceTemplate};
 use data::model::components::space::InstanceId;
 use data::model::event::TvtPhase;

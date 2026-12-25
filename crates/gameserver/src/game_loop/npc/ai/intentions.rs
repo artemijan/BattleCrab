@@ -3,7 +3,7 @@
 
 use super::move_npc_to;
 use crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::npc::AggroList;
 use data::model::npc::NpcAi;
 use data::model::npc::NpcIntention;

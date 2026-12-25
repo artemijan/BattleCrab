@@ -12,7 +12,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AutoPlaySettings;

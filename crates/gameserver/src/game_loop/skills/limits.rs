@@ -36,7 +36,7 @@
 //! effector of both re-applications.
 
 use crate::game_loop::skills::effects::maybe_buff_level;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -137,7 +137,7 @@ fn set_total_time(world: &mut World, object_id: i32, skill_id: i32, seconds: i32
     };
     world.scheduler.schedule(
         expires_at_tick,
-        crate::scheduler::ScheduledTask::BuffExpire {
+        crate::game_loop::scheduler::ScheduledTask::BuffExpire {
             player_object_id: object_id,
             skill_id,
             effector_oid,

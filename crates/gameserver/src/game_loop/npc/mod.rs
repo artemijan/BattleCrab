@@ -8,12 +8,12 @@ use crate::game_loop::npc::bosses::valakas::VALAKAS;
 use crate::game_loop::npc::bosses::{
     antharas, boss_respawn, core_boss, grand_boss, sailren, valakas,
 };
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
+use crate::game_loop::world::World;
 use crate::game_loop::{quests, servitor, siege};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
 use data::model::Player;
 use data::model::components::space::{Movement, RegionCell};
 use data::model::components::stats::Vitals;

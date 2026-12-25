@@ -1,7 +1,7 @@
 //! The boot spawn of the `StaticObject` decorations (town map panels, castle
 //! thrones, flagpoles) as world entities.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::{Position, RegionCell};
 use data::model::region::region_of;
 use data::model::static_object::StaticObj;

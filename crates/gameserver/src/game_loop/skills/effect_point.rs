@@ -5,9 +5,9 @@
 //! `model/actor/instance/EffectPoint.java` (the fixed-rate `union_skill` cast
 //! task + the despawn schedule); both halves live here.
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::skill_by_id;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 
 use crate::game_loop::npc::{cast, npc_template, set_npc_title};

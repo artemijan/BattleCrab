@@ -8,7 +8,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::skill::Skill;
 use network::server_packets;
 /// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems

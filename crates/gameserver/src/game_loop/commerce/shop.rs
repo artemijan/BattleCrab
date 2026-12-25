@@ -6,7 +6,7 @@
 //! `getCount`/`decreaseCount`/`restock` and the `BuyListTaskManager` timer
 //! behind them. Java keeps the count on the product; the port keeps
 //! `world.data` immutable and hangs [`ProductStock`] off the world instead
-//! (see [`crate::world::World::buy_list_stock`]). The static half —
+//! (see [`crate::game_loop::world::World::buy_list_stock`]). The static half —
 //! `count`/`restock_delay` parsing, prices, the grade filter — is in
 //! [`data::buy_list_data`].
 
@@ -17,8 +17,8 @@ use tracing::warn;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_message;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::buy_list_data::Product;
 use data::item_data::ADENA_ID;
 use data::model::inventory::Inventory;
@@ -136,7 +136,7 @@ pub(crate) fn restart_restock_task(world: &mut World, list_id: i32, item_id: i32
 /// deadline is strictly past, so a restock due at `due` happens at the next
 /// beat, up to a minute late.
 fn restock_sweep_tick(due: u64) -> u64 {
-    crate::scheduler::next_sweep_tick(due, 10, 600)
+    crate::game_loop::scheduler::next_sweep_tick(due, 10, 600)
 }
 
 fn restock_ticks(delay_ms: i64) -> u64 {

@@ -6,7 +6,7 @@
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::skills::SkillBook;
 use network::server_packets::sm_ids;

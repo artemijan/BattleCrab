@@ -3,7 +3,7 @@
 //! `clan_notices` row the community board's clan notice edits.
 
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::Player;
 use db::DbCommand;

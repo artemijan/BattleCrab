@@ -12,7 +12,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items::item_lock;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
 use data::item_data::template::ItemTemplate;
 use data::model::commission::{self as model, CommissionItem};
@@ -104,7 +104,7 @@ fn schedule_expiry(world: &mut World, commission_id: i64, delay_ms: i64) {
     let fire_at = world.tick + data::model::ticks::ms_to_ticks(delay_ms);
     world.scheduler.schedule(
         fire_at,
-        crate::scheduler::ScheduledTask::CommissionExpire { commission_id },
+        crate::game_loop::scheduler::ScheduledTask::CommissionExpire { commission_id },
     );
 }
 

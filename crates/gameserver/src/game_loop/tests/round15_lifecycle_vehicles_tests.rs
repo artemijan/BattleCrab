@@ -171,7 +171,7 @@ fn a_kick_for_an_account_not_in_game_leaves_its_waiting_client() {
     let (mut world, _db, _db_rx, mut link_rx) = test_world();
     world.login.waiting.insert(
         "alice".to_string(),
-        crate::world::WaitingClient {
+        crate::game_loop::world::WaitingClient {
             client_id: 7,
             session_key: SessionKey::new(1, 2, 3, 4),
         },

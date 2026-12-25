@@ -11,7 +11,7 @@ use super::delete_message;
 use super::persist_flags;
 use super::refuse_attachments_outside_peace_zone;
 use crate::game_loop::helpers::send_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::ItemInstance;
 use network::server_packets;
 pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8]) {

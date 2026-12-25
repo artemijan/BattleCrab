@@ -5,7 +5,7 @@ use super::capture;
 use super::teleport_all_to_town;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::castle::CastleSide;
 use data::model::components::space::Position;

@@ -661,7 +661,7 @@ fn a_timed_dye_comes_off_at_its_expiry() {
         .filter(|(_, t)| {
             matches!(
                 t,
-                crate::scheduler::ScheduledTask::HennaExpire {
+                crate::game_loop::scheduler::ScheduledTask::HennaExpire {
                     object_id: 3001,
                     slot: 4,
                     dye_id: PREMIUM_DYE_ID,

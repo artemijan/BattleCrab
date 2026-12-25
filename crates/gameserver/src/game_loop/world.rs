@@ -8,8 +8,8 @@
 
 use rustc_hash::FxHashMap;
 
-use crate::scheduler::{ScheduledTask, Scheduler};
-use crate::session::{ClientSession, ClientTable};
+use crate::game_loop::scheduler::{ScheduledTask, Scheduler};
+use crate::game_loop::session::{ClientSession, ClientTable};
 use data::GameData;
 use data::model::region::RegionKey;
 use data::store::EntityStore;

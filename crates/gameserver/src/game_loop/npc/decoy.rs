@@ -16,8 +16,8 @@
 //!   unless it is dead).
 
 use crate::game_loop::helpers;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::space::{InstanceId, Position};
 use data::model::components::summons::Decoy;
 use data::model::ticks::ms_to_ticks;

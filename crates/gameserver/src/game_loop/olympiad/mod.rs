@@ -14,9 +14,9 @@
 //! * [`season`]: the round's end, the validation day and the leaderboards;
 //! * [`heroes`]: the crown, the diary and the fight history.
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::MILLIS_PER_DAY;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::config::OlympiadConfig;
 use data::config::olympiad::OlympiadPeriod;
 use data::model::olympiad::NobleStats;

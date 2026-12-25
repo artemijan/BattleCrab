@@ -25,7 +25,7 @@ use super::add_clan_reputation;
 use super::add_clan_skill;
 use super::remove_clan_skill;
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;

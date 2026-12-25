@@ -8,7 +8,7 @@ use crate::game_loop::npc::introduce_npc;
 use crate::game_loop::npc::spawn_scripts::{despawn_group, spawn_group};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::space::zones::players_in_zone;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::enter_world::event_trigger;
 use network::server_packets::{earthquake, ex_show_screen_message_npc_string_effect};
 

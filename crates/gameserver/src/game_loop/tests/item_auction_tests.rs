@@ -5,7 +5,7 @@ use super::*;
 use crate::game_loop::character::inventory;
 
 use crate::game_loop::items::item_auction;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::item_auction_data::{AuctionInstanceCfg, AuctionItem, AuctionSchedule};
 use data::model::item_auction::{AuctionState, ExtendState, ItemAuction, next_date};
 

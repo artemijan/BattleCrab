@@ -355,7 +355,7 @@ fn sailren_enters_with_his_cinematic() {
         .pending_for_test()
         .into_iter()
         .any(|(_, t)| {
-            matches!(t, crate::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
+            matches!(t, crate::game_loop::scheduler::ScheduledTask::ScriptTimer { event, npc, .. }
             if event == "ANIMATION" && npc == movie)
         });
     assert!(animation_armed, "the pivot keeps casting");

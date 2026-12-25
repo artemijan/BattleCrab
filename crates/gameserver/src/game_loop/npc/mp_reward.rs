@@ -6,10 +6,10 @@
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::party;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::servitor;
 use crate::game_loop::skills::effects::damage::broadcast_vitals;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 use data::model::ticks::ms_to_ticks;
 use data::npc_data::MpReward;

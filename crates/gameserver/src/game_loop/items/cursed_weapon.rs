@@ -15,10 +15,10 @@
 //! `activate` gives the new wielder.
 
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::GameData;
 use data::model::Player;
 use data::model::components::skills::SkillBook;

@@ -38,7 +38,7 @@
 use commons::network::PacketReader;
 
 use crate::game_loop::character::inventory;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::EtcItemType;
 use data::model::components::commerce::EnchantRequest;
 use data::model::inventory::Inventory;

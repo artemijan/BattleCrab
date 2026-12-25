@@ -203,7 +203,7 @@ fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
         .pending_tasks_for_test()
         .into_iter()
         .filter_map(|t| match t {
-            crate::scheduler::ScheduledTask::NpcRespawn {
+            crate::game_loop::scheduler::ScheduledTask::NpcRespawn {
                 spawn_idx: 3,
                 group_idx: 1,
                 epoch,
@@ -223,7 +223,7 @@ fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
             .iter()
             .any(|t| matches!(
                 t,
-                crate::scheduler::ScheduledTask::NpcRespawn { epoch: 1, .. }
+                crate::game_loop::scheduler::ScheduledTask::NpcRespawn { epoch: 1, .. }
             )),
         "a later respawn carries the new generation"
     );

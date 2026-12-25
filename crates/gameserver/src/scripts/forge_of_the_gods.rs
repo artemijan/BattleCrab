@@ -137,7 +137,7 @@ impl QuestScript for ForgeOfTheGods {
         let npc = ctx.npc;
         ctx.world.scheduler.schedule(
             ctx.world.tick + LAVASAURUS_LIFE_TICKS,
-            crate::scheduler::ScheduledTask::NpcSuicide { npc_oid: npc },
+            crate::game_loop::scheduler::ScheduledTask::NpcSuicide { npc_oid: npc },
         );
     }
 }
@@ -204,7 +204,7 @@ const ROONEY_WELCOME: i32 = 1800886;
 
 /// The script's constructor: `addSpawn(ROONEY, getRandomEntry(LOCATIONS),
 /// false, 0)` once at boot.
-pub(crate) fn spawn_rooney(world: &mut crate::world::World) {
+pub(crate) fn spawn_rooney(world: &mut crate::game_loop::world::World) {
     let (x, y, z) = ROONEY_LOCATIONS[world.roll(ROONEY_LOCATIONS.len() as i32) as usize];
     if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, ROONEY, x, y, z, 0) {
         crate::game_loop::npc::introduce_npc(world, oid);

@@ -9,8 +9,8 @@
 //! registry, so each site calls in directly.
 
 use crate::game_loop::net::broadcast;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::npc::Npc;
 use network::server_packets;
 

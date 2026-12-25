@@ -4,7 +4,7 @@
 
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components;
 use data::model::skill::Skill;

@@ -23,7 +23,7 @@ use rustc_hash::FxHashMap;
 
 use bevy_ecs::component::Component;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 
 /// The option ids each worn item applied, by item object id.

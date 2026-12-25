@@ -1189,7 +1189,7 @@ fn clear_zone_ousts_players_and_despawns_the_cube_through_the_loop() {
 // ---------------------------------------------------------------------------
 
 use crate::game_loop::npc::bosses::combat::BossCombat;
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 
 const AP_PLAYER: i32 = 9700;
 

@@ -10,7 +10,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::game_loop::stats::weight::{slots_needed, validate_capacity, validate_weight};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};

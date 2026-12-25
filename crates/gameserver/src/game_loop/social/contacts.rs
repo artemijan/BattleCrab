@@ -4,7 +4,7 @@
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::mail;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::social::Contacts;
 use network::server_packets::{self, SmParam, sm_ids};

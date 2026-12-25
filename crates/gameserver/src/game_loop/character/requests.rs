@@ -7,7 +7,7 @@
 //! `PartyRequest`) keep their own state in `PendingPartnerRequest` and
 //! `PendingRequest`.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::commerce::Trade;
 

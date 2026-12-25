@@ -46,7 +46,7 @@ use data::model::Player;
 use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::skill::effect_flag::BLOCK_RESURRECTION;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets::{self, sm_ids};
 
 /// Java's `MountType` ordinals as the port stores them on `Player.mount_type`.

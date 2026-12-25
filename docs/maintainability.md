@@ -15,7 +15,7 @@ commons, entities          shared with the login server and the dashboard
        ├─ geo              geodata, LOS, pathfinding
        ├─ db               the DB thread
        └─ network          packets, connections, loginlink
-            └─ gameserver  events, scheduler, session, world → game_loop → scripts → main.rs/boot
+            └─ gameserver  game_loop (the engine) → scripts → main.rs/boot
 ```
 
 | Crate | May depend on |
@@ -26,12 +26,33 @@ commons, entities          shared with the login server and the dashboard
 | `network` | `data`, `db` (today it uses `data`, `entities` and `commons`, not `db`) |
 | `gameserver` | all of the above |
 
-**A lower layer must not name a higher one.** Between crates this is a
-compile error. Inside a crate it is still a rule: in `data`, the loaders may
-use `model`; inside `gameserver`, `game_loop` may not call into `scripts`.
+**A lower layer must not name a higher one, and there are no cycles.**
+Between crates this is a compile error (Cargo refuses a dependency cycle).
+Inside a crate it is a rule: in `data`, the loaders may use `model`.
+
+Inside `gameserver` there are exactly three parts (since round M6):
+
+```
+crates/gameserver/src/
+├── game_loop/   the engine: world, scheduler, session, channel and every system
+├── scripts/     quests, AI, instances, events (Java data/scripts): uses game_loop
+└── main.rs      boot: wires the services, calls scripts::install
+```
+
+**The engine never calls scripts.** No file under `game_loop/` (outside its
+tests) names `crate::scripts` in any form: path, grouped import, `super::`
+path or doc link. Scripts reach the engine through its API; the engine
+reaches scripts only through what `scripts::install` puts into the `World` at
+boot: the quest registry and the `fn` pointers of `game_loop/script_hooks.rs`.
+When the engine needs new script behaviour, add a hook there (and fill it in
+`scripts/hooks.rs`) instead of importing the script. The tests may call
+`scripts::install` (the fixture `game_loop::tests::new_world` does, so tests run
+with scripts like the server). Reviewers check this rule; there is no
+automated check (the user's choice, round M6).
+
 When lower code needs something a higher layer provides, the higher layer
-passes it down (a parameter, a callback, an event), or the shared piece moves
-down to the layer that owns it.
+passes it down (a parameter, a callback, an event, a hook), or the shared
+piece moves down to the layer that owns it.
 
 Test fixtures that other crates' tests need (`data::dist`, the
 `*_for_test` inserters, `OutboundTx::from(sender)`) sit behind a

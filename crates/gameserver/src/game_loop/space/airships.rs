@@ -30,9 +30,9 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::{maybe_position, set_position};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
 use data::model::Player;
 use data::model::boat::InVehicle;

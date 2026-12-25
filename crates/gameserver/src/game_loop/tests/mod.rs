@@ -10,17 +10,18 @@ use super::skills::acquire::handle_request_acquire_skill;
 use super::skills::cast::*;
 use super::skills::*;
 use super::space::position::*;
+use crate::game_loop;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::death::handle_request_restart_point;
 use crate::game_loop::npc::ai;
+use crate::game_loop::session;
+use crate::game_loop::session::{ClientSession, Session};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::visibility;
 use crate::game_loop::space::zones;
 use crate::game_loop::tasks::apply_due_tasks;
+use crate::game_loop::world::World;
 use crate::game_loop::{combat, items};
-use crate::session::{ClientSession, Session};
-use crate::world::World;
-use crate::{game_loop, session};
 use commons::network::PacketWriter;
 use data::model;
 use data::model::char_data::CharData;
@@ -1262,7 +1263,7 @@ async fn character_create_inserts_into_real_schema() {
             empty_dropped_item_table_after_load: false,
         },
         db_cmd_rx,
-        crate::events::db_event_tx(db_event_tx),
+        crate::game_loop::channel::db_event_tx(db_event_tx),
     );
 
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1368,7 +1369,7 @@ async fn character_create_inserts_into_real_schema() {
     // recv timeout.
     let next_event = || loop {
         match db_event_rx.recv_timeout(Duration::from_secs(5)).unwrap() {
-            crate::events::GameEvent::Db(
+            crate::game_loop::channel::GameEvent::Db(
                 e @ (DbEvent::CharacterCreated { .. } | DbEvent::CharactersLoaded { .. }),
             ) => return e,
             _ => continue,

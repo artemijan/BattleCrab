@@ -13,7 +13,7 @@ use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
@@ -328,7 +328,7 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
     let timeout_ticks = (WAR_TIMEOUT_MS / MS_PER_TICK) as u64;
     world.scheduler.schedule(
         world.tick + timeout_ticks,
-        crate::scheduler::ScheduledTask::ClanWarTimeout {
+        crate::game_loop::scheduler::ScheduledTask::ClanWarTimeout {
             attacker: clan_id,
             attacked: target_id,
         },
@@ -532,7 +532,7 @@ pub(crate) fn handle_request_surrender_pledge_war(world: &mut World, client_id: 
     // dead code in the live path).
     world.scheduler.schedule(
         world.tick + 50,
-        crate::scheduler::ScheduledTask::ClanWarDelete {
+        crate::game_loop::scheduler::ScheduledTask::ClanWarDelete {
             clan1: clan_id,
             clan2: target_id,
         },
@@ -584,7 +584,7 @@ pub(crate) fn handle_clan_war_timeout(world: &mut World, attacker: i32, attacked
     store_war(world, &war);
     world.scheduler.schedule(
         world.tick + 50,
-        crate::scheduler::ScheduledTask::ClanWarDelete {
+        crate::game_loop::scheduler::ScheduledTask::ClanWarDelete {
             clan1: attacker,
             clan2: attacked,
         },
@@ -611,7 +611,7 @@ pub(crate) fn rearm_clan_wars_at_boot(world: &mut World) {
         if ended {
             world.scheduler.schedule(
                 world.tick + 100,
-                crate::scheduler::ScheduledTask::ClanWarDelete {
+                crate::game_loop::scheduler::ScheduledTask::ClanWarDelete {
                     clan1: attacker,
                     clan2: attacked,
                 },
@@ -623,7 +623,7 @@ pub(crate) fn rearm_clan_wars_at_boot(world: &mut World) {
             let remaining_ticks = (((start + WAR_TIMEOUT_MS) - now).max(0) / MS_PER_TICK) as u64;
             world.scheduler.schedule(
                 world.tick + remaining_ticks,
-                crate::scheduler::ScheduledTask::ClanWarTimeout { attacker, attacked },
+                crate::game_loop::scheduler::ScheduledTask::ClanWarTimeout { attacker, attacked },
             );
         }
     }

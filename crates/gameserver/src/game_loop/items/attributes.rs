@@ -2,7 +2,7 @@
 //! and the services that add, remove and change attributes.
 
 use crate::game_loop::commerce::private_store::in_store_mode;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::attributes::ItemElementBase;
 use data::model::components::stats::StatModifiers;
 use data::model::inventory::Inventory;

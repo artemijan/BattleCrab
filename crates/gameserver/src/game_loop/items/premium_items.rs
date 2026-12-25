@@ -2,7 +2,7 @@
 //! `ExGetPremiumItemList` shows it, `RequestWithDrawPremiumItem` takes from it.
 
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::social::PremiumItems;
 use data::model::inventory::Inventory;
 use network::server_packets::{self, sm_ids};

@@ -9,9 +9,9 @@
 //! the path runs out and the request closes.
 
 use crate::game_loop::helpers;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::{SayuneRequest, ZoneFlags};
 use data::model::ticks::ms_to_ticks;

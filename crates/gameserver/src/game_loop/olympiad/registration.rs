@@ -4,7 +4,7 @@
 
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::olympiad::CompetitionType;
 use data::model::olympiad::OlympiadState;

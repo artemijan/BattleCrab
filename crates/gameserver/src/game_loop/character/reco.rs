@@ -11,8 +11,8 @@ use crate::game_loop::helpers::send_to_player;
 use commons::network::PacketReader;
 
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 

@@ -8,7 +8,7 @@
 //! stat malus (accuracy/atk-speed/speed/… down); the penalty level is also sent
 //! to the client in `EtcStatusUpdate` so it can draw the penalty icons.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_data::kinds::{CrystalType, EtcItemType, ItemKind};
 use data::model::components::skills::SkillBook;
 use data::model::components::stats::ExpertisePenalty;

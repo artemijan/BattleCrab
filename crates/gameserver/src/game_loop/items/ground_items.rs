@@ -14,11 +14,11 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::party::command_channel;
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
+use crate::game_loop::world::World;
 use crate::game_loop::{items, quests};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
 use data::item_data::kinds::ActionType;
 use data::model::components::commerce::GroundItem;
 use data::model::components::space::{InstanceId, Position, RegionCell};
@@ -373,7 +373,7 @@ pub(crate) fn spawn_ground_item_carrying(
 /// (`scheduleAtFixedRate(this, 5000, 5000)`) and decays an item once its
 /// delay is strictly past, so a decay due at `due` happens at the next beat.
 fn autodestroy_sweep_tick(due: u64) -> u64 {
-    crate::scheduler::next_sweep_tick(due, 50, 50)
+    crate::game_loop::scheduler::next_sweep_tick(due, 50, 50)
 }
 
 /// `Npc.RANDOM_ITEM_DROP_LIMIT` — how far from the corpse, per axis, a drop

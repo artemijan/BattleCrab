@@ -25,8 +25,8 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::inventory::{Inventory, PetInventory, Warehouse};
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{SmParam, sm_ids};

@@ -14,10 +14,10 @@ use crate::game_loop::npc::bosses::common::maybe_distance_too_far;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::space::position;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::Casting;
 use data::model::components::space::Position;

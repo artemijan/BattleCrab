@@ -6,7 +6,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::skills::SkillBook;
 

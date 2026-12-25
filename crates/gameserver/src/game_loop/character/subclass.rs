@@ -25,7 +25,7 @@
 use crate::game_loop::clans::clan_skills;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::SkillBook;
 use data::model::{DUAL_CLASS_SKILLS, Player, SubClass};
 

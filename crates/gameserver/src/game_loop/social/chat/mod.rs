@@ -18,8 +18,8 @@
 use crate::game_loop::character::{good_evil, inventory};
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use commons::audit;
 use data::enums::ChatType;
 use data::model::Player;

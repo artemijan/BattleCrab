@@ -13,7 +13,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
 use data::fence_data::{FenceState, FenceTemplate};
 use data::model::components::space::{InstanceId, Position, RegionCell};

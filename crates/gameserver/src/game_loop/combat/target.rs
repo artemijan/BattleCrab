@@ -10,7 +10,7 @@ use data::model::{components, npc};
 
 use crate::game_loop::npc::{npc_template, teleporter, view};
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::client_packets as cp;
 use network::server_packets;
 
@@ -1807,7 +1807,7 @@ pub(crate) fn show_chat_window(
     // an NPC has exactly one type, so a match over the type is the same thing
     // and says so more plainly.
     let viewer_oid = match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => s.player_object_id(),
+        Some(crate::game_loop::session::ClientSession::InGame(s)) => s.player_object_id(),
         _ => 0,
     };
     let reputation = world

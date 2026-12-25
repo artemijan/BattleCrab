@@ -23,7 +23,7 @@ use commons::network::PacketReader;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_sm_to_player, send_to_player};
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::{Player, TeleportBookmark};
 use network::enter_world::ex_get_bookmark_info;
 use network::server_packets::{SmParam, sm_ids};

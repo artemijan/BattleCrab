@@ -9,7 +9,7 @@ use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::{send_action_failed, send_to_client};
 use crate::game_loop::npc::{self, teleporter};
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::config::feature::FortFee;
 use data::item_data::ADENA_ID;
 use data::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNCTIONS};

@@ -8,7 +8,7 @@
 
 use super::send_message;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::enums::AdminTeleportType;
 use data::model::Player;
 use data::model::components::player::ZoneBuilder;

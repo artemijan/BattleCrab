@@ -26,7 +26,7 @@
 //! The rank still pads names to 24 characters, as Java's `%-24s` does.
 
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::Player;
 use data::model::clan::{

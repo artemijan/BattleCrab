@@ -22,7 +22,7 @@ use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::skills::known_level;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::{AutoPlaySettings, AutoUseSettings};
 use data::model::components::skills::SkillBook;

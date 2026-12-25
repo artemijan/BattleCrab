@@ -36,7 +36,7 @@ use crate::game_loop::skills::effects::{
     merge_attack_traits, merge_defence_traits, remove_attack_traits, remove_defence_traits,
 };
 use crate::game_loop::stats::context::with_stat_ctx;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::{Buffs, OptionSkills, OptionTriggers};
 use data::model::inventory::Inventory;
 use data::model::skill::BuffSlot;

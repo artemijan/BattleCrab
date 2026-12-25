@@ -13,12 +13,12 @@ use super::settlement::charge_next_period;
 use super::settlement::gate_next_period_on_treasury;
 use super::settlement::owned_manor_castles;
 use super::settlement::settle_closing_period;
+use crate::game_loop::scheduler::ScheduledTask;
 /// The five daily cutover times (from `General.ini`), pulled off config.
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::game_loop::time::MILLIS_PER_HOUR;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::manor::ManorMode;
 use network::server_packets::sm_ids;
 #[derive(Debug, Clone, Copy)]

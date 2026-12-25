@@ -19,7 +19,7 @@ use data::htm_cache::read_htm;
 /// Java prints `newPath.substring(5)`, dropping the leading `data/` — the
 /// path as the datapack author would write it.
 pub(crate) fn read_htm_for(
-    world: &crate::world::World,
+    world: &crate::game_loop::world::World,
     player_object_id: i32,
     path: impl AsRef<std::path::Path>,
 ) -> Option<String> {
@@ -60,7 +60,7 @@ pub(crate) fn read_htm_for(
 /// rather than an object id. A client with no in-game player reads the file
 /// with no debug line, which is Java's `getHtm(null, path)`.
 pub(crate) fn read_htm_for_client(
-    world: &crate::world::World,
+    world: &crate::game_loop::world::World,
     client_id: u32,
     path: impl AsRef<std::path::Path>,
 ) -> Option<String> {

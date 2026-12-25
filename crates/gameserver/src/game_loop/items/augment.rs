@@ -24,7 +24,7 @@ use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::{item_mana, unequip_recording};
 use crate::game_loop::skills::abnormal::{has_abnormal_type, is_blocked_from_actions};
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::Player;
 use data::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest, Trade};

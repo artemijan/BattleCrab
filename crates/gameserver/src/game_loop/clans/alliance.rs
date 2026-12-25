@@ -13,7 +13,7 @@ use db::DbCommand;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;

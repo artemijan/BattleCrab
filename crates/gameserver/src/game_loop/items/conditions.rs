@@ -42,7 +42,7 @@ use crate::game_loop::clans;
 use crate::game_loop::helpers::{instance_of, level_of, player_race, send_sm_to_player};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::item_cond::{Cond, CondMessage};
 use data::item_data::template::ItemTemplate;
 use data::model::Player;

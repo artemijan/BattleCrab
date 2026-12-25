@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use tracing::{info, warn};
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::region::{TILE_X_MIN, TILE_Y_MIN};
 use data::model::region::{WORLD_X_MIN, WORLD_Y_MIN};
 

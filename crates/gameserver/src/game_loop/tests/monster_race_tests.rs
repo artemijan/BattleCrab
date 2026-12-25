@@ -8,7 +8,7 @@ use crate::game_loop::character::inventory;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::activities::monster_race::{self, add_bet, calculate_odds, roll_speeds};
-use crate::scheduler::ScheduledTask;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::model::monster_race::RaceState;
 use network::server_packets;
 

@@ -12,9 +12,9 @@ use rustc_hash::FxHashMap;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
-use crate::scheduler::ScheduledTask;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::components::player::RaceTicket;
 use data::model::components::space::Position;
 use data::model::inventory::{Inventory, ItemChange};

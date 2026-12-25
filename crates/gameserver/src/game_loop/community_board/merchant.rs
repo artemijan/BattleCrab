@@ -4,7 +4,7 @@ use super::finalize_custom;
 use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::helpers::send_to_client;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 use tracing::warn;
 /// `HomeBoard`'s `_bbsmultisell;<id>,<page>` / `_bbsexcmultisell;<id>,<page>`

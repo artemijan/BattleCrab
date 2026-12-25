@@ -6,8 +6,8 @@
 //! (**on** for this dist) and replays it verbatim; the port does the same, so
 //! the layout survives a relogin with the character's other variables.
 
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::components::player::UI_KEY_MAPPING;
 
 /// Java `RequestSaveKeyMapping`: `dataSize` then that many raw bytes, stored

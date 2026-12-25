@@ -18,9 +18,9 @@ use std::net::IpAddr;
 
 use tracing::{info, warn};
 
-use crate::scheduler::ScheduledTask;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
 use db::DbCommand;
 

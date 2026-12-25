@@ -7,7 +7,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::skills::trap;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Collision;
 use data::model::components::stats::Speeds;
 use network::server_packets;

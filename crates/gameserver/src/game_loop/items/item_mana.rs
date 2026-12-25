@@ -67,9 +67,9 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::game_loop::items::item_is_equipped;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use crate::game_loop::{helpers, items};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
 use data::model::inventory::Inventory;
 use network::server_packets::{self as sp, SmParam, sm_ids};
 use tracing::warn;

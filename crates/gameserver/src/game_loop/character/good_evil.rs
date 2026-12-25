@@ -13,7 +13,7 @@
 //! clears only the side they leave on), so a side switcher counts on both
 //! sides until restart. Counting the live state is what the maps mean.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 
 /// `FactionSystemConfig.FACTION_SYSTEM_ENABLED`.

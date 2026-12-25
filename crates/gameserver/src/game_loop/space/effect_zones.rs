@@ -20,7 +20,7 @@ use crate::game_loop::space::position::maybe_position;
 
 use crate::game_loop::helpers::spend_mp;
 use crate::game_loop::helpers::stat_add;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::{Position, ZoneFlags};
 use data::model::components::stats::Vitals;
 use data::model::ticks::ms_to_ticks;

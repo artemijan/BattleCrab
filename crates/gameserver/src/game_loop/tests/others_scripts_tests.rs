@@ -1442,7 +1442,9 @@ fn village_guards_stroll_around_their_post() {
         .scheduler
         .pending_tasks_for_test()
         .iter()
-        .filter(|t| **t == crate::scheduler::ScheduledTask::GuardRandomWalk { npc_oid: oid })
+        .filter(|t| {
+            **t == crate::game_loop::scheduler::ScheduledTask::GuardRandomWalk { npc_oid: oid }
+        })
         .count();
     assert_eq!(armed, 2, "the stroll beat keeps going");
 }

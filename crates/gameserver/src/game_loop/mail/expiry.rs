@@ -3,7 +3,7 @@
 
 use super::delete_message;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::Inventory;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::sm_ids;
@@ -28,7 +28,7 @@ pub(crate) fn schedule_expiry(world: &mut World, message_id: i32) {
         * SWEEP_TICKS;
     world.scheduler.schedule(
         due,
-        crate::scheduler::ScheduledTask::MailExpire { message_id },
+        crate::game_loop::scheduler::ScheduledTask::MailExpire { message_id },
     );
 }
 

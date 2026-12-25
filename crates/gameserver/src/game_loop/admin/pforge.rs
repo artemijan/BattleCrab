@@ -22,7 +22,7 @@
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use commons::network::PacketWriter;
 
 use super::{menu, send_message};

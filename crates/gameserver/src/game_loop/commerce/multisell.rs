@@ -31,7 +31,7 @@ use tracing::warn;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_to_client as send_sm;
 use crate::game_loop::items::ensoul;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::commerce::{ActiveMultisell, PreparedRow};
 use data::model::inventory::{Inventory, ItemChange, ItemInstance};
 use data::multisell_data::{MultisellEntry, MultisellList, PAGE_SIZE};

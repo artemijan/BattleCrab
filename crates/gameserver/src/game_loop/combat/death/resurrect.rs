@@ -2,7 +2,7 @@ use crate::game_loop::helpers;
 
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use bevy_ecs::world::Mut;
 use data::model::Player;
 use data::model::components::stats::BaseStats;

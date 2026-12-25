@@ -11,7 +11,7 @@ use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::npc::AggroList;
 use data::model::npc::NpcAi;

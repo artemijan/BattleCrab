@@ -17,8 +17,8 @@ use crate::game_loop::clans::clan_of;
 use crate::game_loop::helpers::{send_message, send_sm_to_client as send_sm};
 use crate::game_loop::{helpers, npc, skills};
 
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::components::space::Position;
 use network::client_packets as cp;

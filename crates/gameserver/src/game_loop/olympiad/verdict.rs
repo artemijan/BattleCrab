@@ -4,7 +4,7 @@
 use super::matches::is_online;
 use super::stadium;
 use crate::game_loop::helpers;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::olympiad::{CompetitionType, FightRecord, NobleStats, OlympiadMatch};
 use db::DbCommand;

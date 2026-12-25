@@ -13,7 +13,7 @@
 //! also fires with no pump behind it. The port records each raise and its exit
 //! restores the level the skill had before, and only undoes a raise it made.
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::{AddedSkill, SkillBook, SkillsAddedBySkill};
 use data::model::skill::effects::SkillEffect;
 

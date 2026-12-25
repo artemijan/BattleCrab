@@ -100,8 +100,11 @@ fn npc_respawn_delay(world: &World) -> u64 {
         .pending_for_test()
         .into_iter()
         .find_map(|(tick, task)| {
-            matches!(task, crate::scheduler::ScheduledTask::NpcRespawn { .. })
-                .then_some(tick - world.tick)
+            matches!(
+                task,
+                crate::game_loop::scheduler::ScheduledTask::NpcRespawn { .. }
+            )
+            .then_some(tick - world.tick)
         })
         .expect("a respawn was scheduled")
 }
@@ -175,7 +178,12 @@ fn a_db_boss_respawn_runs_from_its_death_and_once() {
             .scheduler
             .pending_for_test()
             .into_iter()
-            .filter(|(_, task)| matches!(task, crate::scheduler::ScheduledTask::NpcRespawn { .. }))
+            .filter(|(_, task)| {
+                matches!(
+                    task,
+                    crate::game_loop::scheduler::ScheduledTask::NpcRespawn { .. }
+                )
+            })
             .count()
     };
     let oid = live_boss(&mut world).expect("boss placed");

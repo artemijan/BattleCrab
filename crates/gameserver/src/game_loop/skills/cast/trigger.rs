@@ -7,7 +7,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::conditions;
 use crate::game_loop::space::position::maybe_position;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::skill::Skill;
 use data::model::skill::target::OperateType;

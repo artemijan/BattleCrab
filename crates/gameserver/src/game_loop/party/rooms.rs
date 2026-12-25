@@ -23,7 +23,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::space::instances;
 use data::model::Player;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::matching_room::{MatchingMemberType, RoomKind, RoomLevelFilter};
 use network::client_packets as cp;
 use network::server_packets::{

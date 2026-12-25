@@ -9,9 +9,9 @@ use super::store_and_remove_player;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::helpers::send_to_client;
-use crate::session::ClientSession;
-use crate::session::Session;
-use crate::world::World;
+use crate::game_loop::session::ClientSession;
+use crate::game_loop::session::Session;
+use crate::game_loop::world::World;
 use network::NetEvent;
 use network::loginlink::LoginLinkCommand;
 use network::loginlink::LoginLinkEvent;
@@ -265,7 +265,7 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
                 // for `COMBAT_TIME` before the store and removal.
                 world.scheduler.schedule(
                     world.tick + crate::game_loop::combat::COMBAT_STANCE_TICKS,
-                    crate::scheduler::ScheduledTask::DisconnectedLogout {
+                    crate::game_loop::scheduler::ScheduledTask::DisconnectedLogout {
                         player_object_id: oid,
                     },
                 );

@@ -17,7 +17,7 @@
 //! script listing — *not* `//charquestmenu`), and `NpcView`/`Skills`/
 //! `AggroList` bypass into [`npc_view`](crate::game_loop::npc::view).
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::space::Position;
 use data::model::components::stats::{CombatStats, Speeds, Vitals};
 use data::model::npc::{Npc, NpcAi, NpcIntention};

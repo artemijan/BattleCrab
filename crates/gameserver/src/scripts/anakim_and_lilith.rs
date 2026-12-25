@@ -25,7 +25,7 @@ use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::space::position::pos_of;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;

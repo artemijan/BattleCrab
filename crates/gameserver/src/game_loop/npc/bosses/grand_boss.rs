@@ -12,8 +12,8 @@ use commons::util::now_millis;
 
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::area::find_by_npc_id;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use db::DbCommand;
 
 /// Java's `ALIVE`/`DEAD` for the simple bosses (Queen Ant, Orfen, Core).

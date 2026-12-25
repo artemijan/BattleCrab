@@ -13,7 +13,7 @@ use data::model::components;
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 /// `SummonInfo` (a pet: `ExPetInfo`) to every nearby player except the owner
 /// (who has the `PetInfo` view) — Java's `Summon.broadcastNpcInfo`, one packet
@@ -35,7 +35,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
     };
     let value = if summoned { 0 } else { 1 };
     for cs in world.clients.values() {
-        let crate::session::ClientSession::InGame(session) = cs else {
+        let crate::game_loop::session::ClientSession::InGame(session) = cs else {
             continue;
         };
         let viewer = session.player_object_id();
@@ -267,7 +267,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
 
     world.scheduler.schedule(
         world.tick + LIFE_TICK_SECS * TICKS_PER_SECOND,
-        crate::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
+        crate::game_loop::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
     );
 }
 

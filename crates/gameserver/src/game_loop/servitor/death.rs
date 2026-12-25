@@ -8,7 +8,7 @@ use super::send_pet_item_list;
 use super::set_pet_link;
 use super::sync_pet_row;
 use crate::game_loop::character::inventory;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model;
 /// Java `Pet.doDie` — the pet-specific half, called from the NPC death path
 /// once a dying NPC turns out to be a pet.

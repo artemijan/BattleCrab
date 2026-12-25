@@ -110,7 +110,7 @@ fn the_recipe_book_stays_sorted() {
 /// then 60 s): a deadline is met at the first sweep after it.
 #[test]
 fn sweeps_meet_a_deadline_on_their_beat() {
-    use crate::scheduler::next_sweep_tick;
+    use crate::game_loop::scheduler::next_sweep_tick;
     assert_eq!(next_sweep_tick(0, 50, 50), 50);
     assert_eq!(next_sweep_tick(49, 50, 50), 50);
     assert_eq!(next_sweep_tick(50, 50, 50), 100);

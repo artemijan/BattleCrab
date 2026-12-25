@@ -8,7 +8,7 @@
 //! this dist carries the effect, so its `pump` has nothing to run.
 
 use crate::game_loop::skills::known_level;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
 use data::model::skill::effects::SkillEffect;
 
@@ -143,7 +143,7 @@ fn swap(world: &mut World, object_id: i32, known: (i32, i32), added: (i32, i32))
     crate::game_loop::admin::refresh_skill_list(world, object_id);
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(1100),
-        crate::scheduler::ScheduledTask::ShortcutInit { player: object_id },
+        crate::game_loop::scheduler::ScheduledTask::ShortcutInit { player: object_id },
     );
 }
 
@@ -164,7 +164,7 @@ fn carry_abnormal_time(world: &mut World, object_id: i32, skill_id: i32, time: i
     if let Some((expires_at_tick, effector_oid)) = expires {
         world.scheduler.schedule(
             expires_at_tick,
-            crate::scheduler::ScheduledTask::BuffExpire {
+            crate::game_loop::scheduler::ScheduledTask::BuffExpire {
                 player_object_id: object_id,
                 skill_id,
                 effector_oid,

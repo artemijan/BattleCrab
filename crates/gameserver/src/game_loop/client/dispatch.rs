@@ -6,9 +6,9 @@
 use super::lobby;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::party;
+use crate::game_loop::session::ClientSession;
 use crate::game_loop::social::friends;
-use crate::session::ClientSession;
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::client_packets::{self as cp, ex_opcodes as exop, opcodes as cop};
 use network::server_packets;
 use tracing::trace;

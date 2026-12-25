@@ -520,7 +520,7 @@ fn a_gm_granted_cursed_weapon_arms_its_expiry() {
             .scheduler
             .pending_tasks_for_test()
             .iter()
-            .any(|t| matches!(t, crate::scheduler::ScheduledTask::CursedWeaponExpiry { item_id } if *item_id == ZARICHE)),
+            .any(|t| matches!(t, crate::game_loop::scheduler::ScheduledTask::CursedWeaponExpiry { item_id } if *item_id == ZARICHE)),
         "reActivate arms the removal task — without it the duration is decorative"
     );
 
@@ -1184,7 +1184,7 @@ fn gm_grant_starts_a_fresh_life() {
             .scheduler
             .pending_tasks_for_test()
             .iter()
-            .any(|t| matches!(t, crate::scheduler::ScheduledTask::CursedWeaponExpiry { item_id } if *item_id == ZARICHE)),
+            .any(|t| matches!(t, crate::game_loop::scheduler::ScheduledTask::CursedWeaponExpiry { item_id } if *item_id == ZARICHE)),
         "and its removal task is armed against that deadline"
     );
 }

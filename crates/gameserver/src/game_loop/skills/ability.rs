@@ -11,8 +11,8 @@ use commons::network::PacketReader;
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::helpers::{self, send_sm_to_player, send_to_player, set_player_var_int};
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::components::player::{
     ABILITY_POINTS_USED_DUAL_CLASS, ABILITY_POINTS_USED_MAIN_CLASS,
 };

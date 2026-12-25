@@ -6,7 +6,7 @@ use data::npc_data::NpcTemplate;
 
 use data::model::Player;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;

@@ -16,7 +16,7 @@
 //! local is the zone predicate (see [`crate::game_loop::space::position::is_in_water`]).
 
 use crate::game_loop::helpers::is_dead;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::WaterTask;
 use data::model::components::stats::Vitals;

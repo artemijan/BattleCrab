@@ -10,8 +10,8 @@
 //! and its packets (`Trap.sendInfo`/`broadcastPacket`).
 
 use crate::game_loop::helpers;
-use crate::scheduler::ScheduledTask;
-use crate::world::World;
+use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::{Position, RegionCell};

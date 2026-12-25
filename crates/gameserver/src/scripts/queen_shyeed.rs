@@ -11,7 +11,7 @@
 use crate::game_loop::npc::{delete_me, introduce_npc, spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::upkeep::global_vars;
-use crate::world::World;
+use crate::game_loop::world::World;
 
 pub const SHYEED: i32 = 25671;
 const PLACE: (i32, i32, i32, i32) = (79_634, -55_428, -6104, 0);

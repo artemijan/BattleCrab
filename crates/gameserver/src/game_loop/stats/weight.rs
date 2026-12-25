@@ -15,7 +15,7 @@
 use data::model::Player;
 use data::model::components;
 
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::inventory::{Inventory, total_load};
 use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::effects::StatModifierEffect;

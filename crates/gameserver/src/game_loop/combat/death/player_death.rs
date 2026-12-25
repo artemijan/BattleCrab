@@ -7,7 +7,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::world::World;
+use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::Intent;
 use data::model::components::space::Movement;
