@@ -103,6 +103,13 @@ fn the_pvp_title_ladder_stands_down_for_the_sides() {
     for enabled in [false, true] {
         let mut world = two_sides();
         world.cfg.pvp_title_color.enabled = true;
+        // The test config ships no rungs; give the ladder one so the off case
+        // really sets a title.
+        world.cfg.pvp_title_color.ranks = vec![crate::config::custom_pvp::PvpRank {
+            kills: 1,
+            color: 0x00FF00,
+            title: "Fighter".to_string(),
+        }];
         world.cfg.custom_misc.faction_system_enabled = enabled;
         world
             .objects

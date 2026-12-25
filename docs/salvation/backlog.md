@@ -25,6 +25,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** NO_PVP tail: `Player.isAutoAttackable`'s playable leg (`pvp::is_player_auto_attackable`, `in_peace`) and the active-siege half of `isInsideZone(PVP)` (`pvp::inside_pvp_zone`) do not read `NO_PVP`; `NoPvPZone`'s enter/exit `broadcastInfo` is not sent. Inert on the dist (no `NoPvPZone` in the datapack); left out of `pvp.rs` while the faction work ran there — round46-backlog-ai §Left
 ## Network/packets
 
+- [ ] **M** Custom starting location: `StartingLocation.ini` (off on the dist) is not ported; new characters use the class template's points unless the faction system's `StartingLocation` applies — round46-backlog-faction §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
@@ -55,7 +56,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Olympiad: a defaulted match is dropped at once — 2026-12-22 §C (deliberate deviation F259)
 - [ ] **M** Resurrection on a siege field: the battleground scroll is let through — 2026-12-22 §A (deliberate)
 - [ ] **M** A bad chat type or empty text is dropped, not disconnected — 2026-12-22-round2 §Status (Chat 1.14) (deliberate deviation)
-- [ ] **M** Faction chat and ChatRandomizer — 2026-12-22-round2 §Chat, Not covered (faction system off)
 - [ ] **M** Fake-player whisper branch — 2026-12-22-round2 §Chat, Not covered (fake players off)
 - [ ] **M** Siege maxConcurrent (5) — 2026-12-23-round3 §1.5 (never reached on this dist)
 - [ ] **M** OpFishingCast/OpFishingPumping/OpFishingReeling conditions and the fishing skills — round4-fishing §Not reached (no dist skill uses them)
@@ -110,7 +110,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** isCrafting() not in the appearance-stone busy gate — round11-inventory-packets §7.2 (unreachable)
 - [ ] **M** No re-read of passives on a selection change (TARGET-condition passives 19269/19286/35121) — round11-passive-conditions §3.7 (matches Java)
 - [ ] **M** isAutoAttackable `wantsPeace` arm — round11-player-c §1.8 (never set at this revision)
-- [ ] **M** isAutoAttackable faction good/evil arms — round11-player-c §1.8 (faction system off)
 - [ ] **M** teleToLocation flying-mount z clamp — round11-player-c §5.5 (Java undoes it; no state change)
 - [ ] **M** stopRentPet — round11-player-c §Not reached (no callers)
 - [ ] **M** deleteMe: WYVERN_BREATH removal, stopAllToggles/Passives/Options, variables saveNow, inventory/warehouse/freight deleteMe, clearRefund — round11-player-d §1.4 (go with the despawn)
@@ -128,7 +127,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Dynamic zone ids (300000+) for id-less zones — round11-world-data §Not reached (nothing addresses them by id)
 - [ ] **M** Time user command: DisplayServerTime — round12-bypass-board-commands §Left (config False on this dist)
 - [ ] **M** Loc: Java's getParamCount message check — round12-bypass-board-commands §Left (message already built with the right count)
-- [ ] **M** Unstuck: faction check — round12-bypass-board-commands §Left (faction system off)
 - [ ] **M** NpcViewMod: RAID_*_RESPAWN_MULTIPLIER — round12-bypass-board-commands §Left (1.0 on this dist)
 - [ ] **M** NpcViewMod NPE on an item with no template — round12-bypass-board-commands §Left (Java crash)
 - [ ] **M** TerritoryStatus NPE on a castle owner clan missing from the table — round12-bypass-board-commands §Left (Java crash)
@@ -147,7 +145,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** TrapRemove ON_TRAP_ACTION event — round12-summon-gather-aggro §4.8 (no script listens)
 - [ ] **M** DlgAnswer `.offlineplay` and wedding (USER_ENGAGE) branches — round13-net-b5 §2.4 (custom features, off)
 - [ ] **M** MerchantZeroSellPrice in ExBuySellList/RequestSellItem/RequestRefundItem — round13-net-b5 §6.3 (custom config off)
-- [ ] **M** Guard faction branches of isAutoAttackable/onAction — round13-npc-world §1.3 (faction system off)
 - [ ] **M** Monster.isAutoAttackable GUARD_ATTACK_AGGRO_MOB and fake-player arms — round13-npc-world §2.9, round7-monster-ai §6.5 (config off, no fake players)
 - [ ] **M** Monster.setUseRaidCurse — round13-npc-world §2.10 (never called; default matches)
 - [ ] **M** Spawn getHighZ for a `zone=` spawn — round13-npc-world §4.3 (no dist spawn uses zone=)

@@ -742,3 +742,15 @@ Audits: `parity-audit-2026-12-24-round45-backlog-*` (two slices).
 | `AltMobAgroInPeaceZone` | compared: unreachable (no `NoPvPZone` in the datapack) |
 | Merge | the backlog's two sides each kept the other's finished lines; dropped |
 
+## Round 46 (2026-12-25)
+
+Audits: `parity-audit-2026-12-24-round46-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| Swing/summon (visible on the dist) | an aborted swing no longer replays a saved move (`AttackState::finish_cancelled`); Orfen pulls a casting servitor or pet onto herself and paralyses it (1 in 5); town guards notice a PK's summon within 500 |
+| NoPvPZone | loads as `ZoneKind::NoPvp` (no zone file uses it); peace, PvP, compass and duel checks; the `pvp.rs` legs are left |
+| Faction system (off on the dist) | all 15 `FactionSystem.ini` keys; other-side auto-attack, no flag, karma only for own-side kills; base respawn; chat scramble and side filters, whisper refusal; Unstuck refusal; EnterWorld colours and banner; character-select balance; manager script (npc 500); `characters.faction` written back. J, fixed: live online counts, not Java's stale side maps |
+| Merge | the ladder-title test gets a rung (the test config ships none) |
+| Backlog | four older faction lines (rounds 2, 11, 12, 13) resolved and dropped |
+
