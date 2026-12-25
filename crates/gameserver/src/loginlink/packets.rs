@@ -62,6 +62,43 @@ pub fn player_tracert(account: &str, pc_ip: &str, hops: &[String; 4]) -> Vec<u8>
     w.into_bytes()
 }
 
+/// `SendMail` (0x09): the account, the mail template id and its arguments
+/// (a byte count, then each string).
+pub fn send_mail(account: &str, mail_id: &str, args: &[String]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x09);
+    w.write_string(account);
+    w.write_string(mail_id);
+    w.write_u8(args.len() as u8);
+    for a in args {
+        w.write_string(a);
+    }
+    w.into_bytes()
+}
+
+/// `TempBan` (0x0A): account, IP, the ban's end in epoch milliseconds, and
+/// no reason (`writeByte(0x00)`).
+pub fn temp_ban(account: &str, ip: &str, until_millis: i64) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0A);
+    w.write_string(account);
+    w.write_string(ip);
+    w.write_i64(until_millis);
+    w.write_u8(0x00);
+    w.into_bytes()
+}
+
+/// `ChangePassword` (0x0B): account, character, old and new password.
+pub fn change_password(account: &str, character: &str, old: &str, new: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0B);
+    w.write_string(account);
+    w.write_string(character);
+    w.write_string(old);
+    w.write_string(new);
+    w.into_bytes()
+}
+
 /// `PlayerInGame` (0x02).
 pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -183,6 +220,12 @@ impl PlayerAuthResponse {
 /// A single account-name field (`KickPlayer` 0x04, `RequestCharacters` 0x05).
 pub fn read_account(after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(after_opcode).read_string()
+}
+
+/// `ChangePasswordResponse` (0x06): the character's name and the line for it.
+pub fn read_change_password_response(after_opcode: &[u8]) -> Option<(String, String)> {
+    let mut r = PacketReader::new(after_opcode);
+    Some((r.read_string()?, r.read_string()?))
 }
 
 /// `LoginServerFail` (0x01): reason code.

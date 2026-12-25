@@ -804,11 +804,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 /// the whole line after the dot (so `.online ` with a trailing space names no
 /// command and is said aloud) and there are no params.
 ///
-/// `.password` is deliberately absent: `handlers/voicedcommandhandlers/
-/// ChangePassword` needs `AllowChangePassword`, which is `False` on this
-/// dist, so Java never registers it either and the line is said aloud —
-/// which is what happens here too. Porting it would need the login server's
-/// account-password path, since the game server does not hold credentials.
+/// `.changepassword` (`voiced/ChangePassword`) needs `AllowChangePassword`,
+/// which is `False` on this dist, so Java never registers it and the line is
+/// said aloud — here too; with it on, the request goes to the login server,
+/// which holds the credentials.
 ///
 /// The `voice .<command> [params]` html bypass (`bypass/npc/VoiceCommand`)
 /// splits on its own and calls [`run_voiced`] directly.
@@ -911,6 +910,11 @@ pub(crate) fn run_voiced(
         }
         "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
             super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
+            true
+        }
+        // `voiced/ChangePassword`, registered with `AllowChangePassword`.
+        "changepassword" if world.cfg.custom_misc.allow_change_password => {
+            handle_voiced_change_password(world, client_id, sender_oid, params);
             true
         }
         // `handlers/voicedcommandhandlers/ChatAdmin`.
@@ -1552,6 +1556,75 @@ const ADENA_ITEM_ID: i32 = 57;
 /// Java's singular/plural split is verbatim; the count is every in-game
 /// session, which includes an offline shop still standing (`World.getPlayers`
 /// keeps them, and so does the port's `clients` map plus `offline_traders`).
+/// `voiced/ChangePassword.onCommand`: no params opens
+/// `mods/ChangePassword.htm`; otherwise the first three `StringTokenizer`
+/// tokens are the current, new and repeated password, checked here and sent
+/// to the login server (`sendChangePassword`), whose
+/// `ChangePasswordResponse` carries the outcome line back.
+fn handle_voiced_change_password(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    params: Option<&str>,
+) {
+    let Some(params) = params else {
+        let html = crate::data::htm_cache::read_htm(format!(
+            "{}data/html/mods/ChangePassword.htm",
+            world.data.root
+        ))
+        .unwrap_or_else(|| {
+            "<html><body><br><br><center><font color=LEVEL>404:</font> File Not Found</center></body></html>"
+                .to_string()
+        });
+        helpers::send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
+        return;
+    };
+    let is_delim = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
+    let mut tokens = params.split(is_delim).filter(|t| !t.is_empty());
+    let (Some(current), Some(new), Some(repeat)) = (tokens.next(), tokens.next(), tokens.next())
+    else {
+        helpers::send_message(
+            world,
+            client_id,
+            "Invalid password data! You have to fill all boxes.",
+        );
+        return;
+    };
+    // `String.length()`: UTF-16 units.
+    let len = new.encode_utf16().count();
+    let refusal = if new != repeat {
+        Some("The new password doesn't match with the repeated one!")
+    } else if len < 3 {
+        Some("The new password is shorter than 3 chars! Please try with a longer one.")
+    } else if len > 30 {
+        Some("The new password is longer than 30 chars! Please try with a shorter one.")
+    } else {
+        None
+    };
+    if let Some(line) = refusal {
+        helpers::send_message(world, client_id, line);
+        return;
+    }
+    let account = match world.clients.get(&client_id) {
+        Some(ClientSession::InGame(s)) => s.account().to_string(),
+        _ => return,
+    };
+    let character = world
+        .objects
+        .get_component::<crate::model::Player>(&sender_oid)
+        .map(|p| p.name.clone())
+        .unwrap_or_default();
+    let _ = world
+        .login
+        .link
+        .send(crate::loginlink::LoginLinkCommand::ChangePassword {
+            account,
+            character,
+            old_password: current.to_string(),
+            new_password: new.to_string(),
+        });
+}
+
 fn handle_voiced_online(world: &World, client_id: u32) {
     let count = world
         .clients

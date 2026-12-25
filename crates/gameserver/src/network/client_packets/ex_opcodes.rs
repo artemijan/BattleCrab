@@ -13,6 +13,11 @@ pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `ExRpItemLink`, without which the link stays a bare "?".
 pub const REQUEST_EX_RQ_ITEM_LINK: u16 = 0x1E;
 pub const REQUEST_CHARACTER_NAME_CREATABLE: u16 = 0xA9;
+/// `RequestEx2ndPasswordCheck` / `RequestEx2ndPasswordVerify` /
+/// `RequestEx2ndPasswordReq` — the character-select PIN (`AUTHENTICATED`).
+pub const REQUEST_EX_2ND_PASSWORD_CHECK: u16 = 0xA6;
+pub const REQUEST_EX_2ND_PASSWORD_VERIFY: u16 = 0xA7;
+pub const REQUEST_EX_2ND_PASSWORD_REQ: u16 = 0xA8;
 /// `RequestChangeToAwakenedClass` — the answer to `ExChangeToAwakenedClass`:
 /// 1 accepts the awakening.
 pub const REQUEST_CALL_TO_CHANGE_CLASS: u16 = 0xA1;

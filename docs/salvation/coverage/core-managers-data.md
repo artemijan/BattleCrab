@@ -206,7 +206,7 @@ By package (cells: units (lines)):
 | EnsoulData.java | 241 | audited | `data/ensoul_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | ExperienceData.java | 160 | audited, round 8 | `data/experience.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ExperienceLossData.java | 96 | audited, round 8 | `data/experience_loss_data.rs` | parity-audit-2026-12-23-round8-templates.md |
-| FakePlayerData.java | 125 | n/a | — | fake players off |
+| FakePlayerData.java | 125 | n/a | data/npc_data.rs | fake players off; the name map (`getProperName`) and its `CharacterCreate` / `RequestCharacterNameCreatable` refusals ported with `EnableFakePlayers`, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
 | FenceData.java | 317 | audited | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267; round11 world-data (matching) |
 | FishingData.java | 249 | audited | `data/fishing_data.rs` | round4 fishing "Compared and found matching": Fishing.xml parsing |
 | HennaData.java | 191 | audited | `data/henna_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §2) |
@@ -230,7 +230,7 @@ By package (cells: units (lines)):
 | RecipeData.java | 178 | audited | `data/recipe_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | ResidenceFunctionsData.java | 125 | audited | `data/residence_function_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §8: matching) |
 | SayuneData.java | 119 | audited | `data/sayune_data.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §4: matching) |
-| SecondaryAuthData.java | 167 | n/a | — | secondary password off by config |
+| SecondaryAuthData.java | 167 | n/a | config/secondary_auth.rs | secondary password off by config; loader ported, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
 | SendMessageLocalisationData.java | 159 | n/a | — | `MultiLangEnable = False` |
 | ShuttleData.java | 216 | audited | `data/shuttle_data.rs`, `game_loop/space/shuttles.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §3: matching; F266 stands) |
 | SiegeScheduleData.java | 129 | audited | `data/siege_data.rs` | round3 §1 "lifecycle and schedule" |

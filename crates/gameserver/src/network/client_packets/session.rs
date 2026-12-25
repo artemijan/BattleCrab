@@ -83,6 +83,26 @@ pub fn read_name_creatable(ex_body: &[u8]) -> Option<String> {
     PacketReader::new(ex_body).read_string()
 }
 
+/// `RequestEx2ndPasswordVerify`: the PIN.
+pub fn read_2nd_password_verify(ex_body: &[u8]) -> Option<String> {
+    PacketReader::new(ex_body).read_string()
+}
+
+/// `RequestEx2ndPasswordReq`: `_changePass` (0 sets a PIN, 2 changes it), the
+/// PIN, and for a change the new one (`None` otherwise, as Java leaves
+/// `_newPassword` null).
+pub fn read_2nd_password_req(ex_body: &[u8]) -> Option<(u8, String, Option<String>)> {
+    let mut r = PacketReader::new(ex_body);
+    let change = r.read_u8()?;
+    let password = r.read_string()?;
+    let new_password = if change == 2 {
+        Some(r.read_string()?)
+    } else {
+        None
+    };
+    Some((change, password, new_password))
+}
+
 /// The quest-zone id of `ExSendSelectedQuestZoneID` (`readInt`, after the
 /// sub-opcode).
 pub fn read_selected_quest_zone_id(ex_body: &[u8]) -> Option<i32> {

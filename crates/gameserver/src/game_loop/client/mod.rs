@@ -14,6 +14,7 @@ pub(in crate::game_loop) mod dispatch;
 pub(crate) mod flood;
 pub(in crate::game_loop) mod lobby;
 pub(crate) mod probes;
+pub(crate) mod secondary_auth;
 pub(in crate::game_loop) mod settings;
 pub(in crate::game_loop) mod shortcuts;
 pub(crate) mod user_commands;

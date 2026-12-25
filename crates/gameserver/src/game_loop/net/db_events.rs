@@ -89,6 +89,16 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         } => {
             crate::game_loop::social::friends::on_char_detail_loaded(world, client_id, name, detail)
         }
+        DbEvent::SecondaryAuthLoaded {
+            client_id,
+            password,
+            wrong_attempts,
+        } => crate::game_loop::client::secondary_auth::on_loaded(
+            world,
+            client_id,
+            password,
+            wrong_attempts,
+        ),
         DbEvent::NameCreatable { client_id, result } => {
             send_to_client(
                 world,

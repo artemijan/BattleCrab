@@ -49,6 +49,17 @@ pub(crate) fn handle_request_character_name_creatable(
         );
         return;
     }
+    // `FakePlayerData.getProperName(_name) != null` → NAME_ALREADY_EXISTS=2.
+    // Java tests it after the DB's name-exists check, which answers the same
+    // 2, and before the length check, so it can be decided here.
+    if world.data.npc_data.fake_player_proper_name(&name).is_some() {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::ex_is_char_name_creatable(2),
+        );
+        return;
+    }
     let _ = world
         .db
         .send(db::DbCommand::CheckNameCreatable { client_id, name });
@@ -112,7 +123,14 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .forbidden_names
         .iter()
         .any(|bad| lowered.contains(bad.as_str()));
-    let name_ok = !forbidden && is_valid_char_name(world, &pkt.name);
+    // `FakePlayerData.getProperName(_name) != null` — a fake player's name,
+    // any case, is INCORRECT_NAME. Bites only with `EnableFakePlayers` on.
+    let fake = world
+        .data
+        .npc_data
+        .fake_player_proper_name(&pkt.name)
+        .is_some();
+    let name_ok = !forbidden && !fake && is_valid_char_name(world, &pkt.name);
     let send = |world: &World, body: Vec<u8>| {
         send_to_client(world, client_id, body);
     };
@@ -486,6 +504,17 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     let Some(slot) = cp::session::read_char_slot(body) else {
         return;
     };
+    if !matches!(
+        world.clients.get(&client_id),
+        Some(ClientSession::InLobby(_))
+    ) {
+        return;
+    }
+    // `SecondaryAuthData.isEnabled() && !getSecondaryAuth().isAuthed()` →
+    // `openDialog()` instead of the select.
+    if super::secondary_auth::gate_character_select(world, client_id) {
+        return;
+    }
     let ClientSession::InLobby(s) = (match world.clients.get(&client_id) {
         Some(cs) => cs,
         None => return,

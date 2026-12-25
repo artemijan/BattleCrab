@@ -228,6 +228,31 @@ pub(super) async fn set_access_level(db: &DatabaseConnection, char_id: i32, leve
     .await;
 }
 
+/// `SecondaryPasswordAuth.loadPassword`: `SELECT var, value FROM
+/// account_gsdata WHERE account_name=? AND var LIKE 'secauth_%'`, keeping the
+/// two rows it reads. An unreadable table answers with neither, as Java's
+/// catch leaves the fields at their defaults.
+pub(super) async fn load_secondary_auth(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    account: String,
+) {
+    use crate::game_loop::client::secondary_auth::{VAR_PWD, VAR_WTE};
+    let rows = entity::account_gsdata::Entity::find()
+        .filter(entity::account_gsdata::Column::AccountName.eq(account))
+        .filter(entity::account_gsdata::Column::Var.starts_with("secauth_"))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let value_of = |var: &str| rows.iter().find(|r| r.var == var).map(|r| r.value.clone());
+    let _ = event_tx.send(DbEvent::SecondaryAuthLoaded {
+        client_id,
+        password: value_of(VAR_PWD),
+        wrong_attempts: value_of(VAR_WTE),
+    });
+}
+
 pub(super) async fn store_account_var(
     db: &DatabaseConnection,
     account_name: String,

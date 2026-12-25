@@ -14,6 +14,12 @@ pub enum DbCommand {
         client_id: u32,
         account: String,
     },
+    /// `SecondaryPasswordAuth.loadPassword`: the account's `secauth_%`
+    /// `account_gsdata` rows. Answered with `DbEvent::SecondaryAuthLoaded`.
+    LoadSecondaryAuth {
+        client_id: u32,
+        account: String,
+    },
     CreateCharacter {
         client_id: u32,
         data: NewCharacter,

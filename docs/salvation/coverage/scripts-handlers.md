@@ -323,7 +323,7 @@ By directory:
 | `chat/commands/voiced/AutoPotion.java` | 81 | audited, round 21 | game_loop/automation/potions.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): matching. `AutoPotionsEnabled = false` |
 | `chat/commands/voiced/Banking.java` | 89 | audited, round 21 | game_loop/social/chat/mod.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): inventory update on the add (J). `BankingEnabled = False` |
 | `chat/commands/voiced/CastleHandler.java` | 144 | n/a | - | Commented out of `MasterHandler`, never registered (PLAN R14a) |
-| `chat/commands/voiced/ChangePassword.java` | 122 | n/a | - | `AllowChangePassword = False`: Java never registers it; port leaves it out on purpose (`chat/mod.rs` voiced doc) |
+| `chat/commands/voiced/ChangePassword.java` | 122 | n/a | game_loop/social/chat/mod.rs | `AllowChangePassword = False`: Java never registers it; ported behind the same gate, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
 | `chat/commands/voiced/ChatAdmin.java` | 187 | audited, round 21 | game_loop/admin/moderation.rs (`voiced_chat_admin`) | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): bare-command access right, Java's checks and replies, NO_CHAT, permanent ban without minutes (J). `ChatAdmin = True`, so live |
 | `chat/commands/voiced/ClanHandler.java` | 96 | n/a | - | Commented out of `MasterHandler` (PLAN R14a) |
 | `chat/commands/voiced/ExperienceGain.java` | 67 | audited, round 21 | game_loop/social/chat/mod.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): matching; registered unconditionally, so live |

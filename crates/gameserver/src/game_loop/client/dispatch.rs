@@ -671,13 +671,16 @@ fn opcode_is_pre_game(opcode: u8) -> bool {
 
 /// The `ExClientPackets` entries whose state set is not `IN_GAME` alone:
 /// the `AUTHENTICATED` lobby requests, `RequestKeyMapping` (`ENTERING` too)
-/// and `RequestHardWareInfo` (every state). The three secondary-password
-/// packets (0xA6-0xA8) are `AUTHENTICATED` too, but have no handler here.
+/// and `RequestHardWareInfo` (every state), and the three secondary-password
+/// packets (0xA6-0xA8, `AUTHENTICATED`).
 fn ex_opcode_is_pre_game(sub: u16) -> bool {
     matches!(
         sub,
         exop::REQUEST_GOTO_LOBBY
             | exop::REQUEST_CHARACTER_NAME_CREATABLE
+            | exop::REQUEST_EX_2ND_PASSWORD_CHECK
+            | exop::REQUEST_EX_2ND_PASSWORD_VERIFY
+            | exop::REQUEST_EX_2ND_PASSWORD_REQ
             | exop::EX_SEND_CLIENT_INI
             | exop::REQUEST_KEY_MAPPING
             | exop::REQUEST_HARDWARE_INFO
@@ -709,6 +712,15 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
     match sub {
         exop::REQUEST_CHARACTER_NAME_CREATABLE => {
             lobby::handle_request_character_name_creatable(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_2ND_PASSWORD_CHECK => {
+            super::secondary_auth::handle_check(world, client_id)
+        }
+        exop::REQUEST_EX_2ND_PASSWORD_VERIFY => {
+            super::secondary_auth::handle_verify(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_2ND_PASSWORD_REQ => {
+            super::secondary_auth::handle_req(world, client_id, ex_body)
         }
         // `RequestKeyMapping` (ENTERING + IN_GAME): replay the stored UI key
         // mapping. Java answers nothing at all when `StoreCharUiSettings` is

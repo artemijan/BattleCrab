@@ -417,6 +417,9 @@ pub struct DataOptions {
     pub custom_items_load: bool,
     pub custom_multisell_load: bool,
     pub custom_buylist_load: bool,
+    /// `Custom/FakePlayers.ini`'s `EnableFakePlayers` — whether `NpcData`
+    /// keeps the `<fakePlayer>` templates. False on this dist.
+    pub fake_players_enabled: bool,
 }
 
 impl Default for DataOptions {
@@ -431,6 +434,7 @@ impl Default for DataOptions {
             custom_items_load: true,
             custom_multisell_load: true,
             custom_buylist_load: true,
+            fake_players_enabled: false,
         }
     }
 }
@@ -452,6 +456,7 @@ impl GameData {
             custom_items_load,
             custom_multisell_load,
             custom_buylist_load,
+            fake_players_enabled,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
         // load first.
@@ -474,7 +479,12 @@ impl GameData {
         // (Java does the same bucketing inline at the end of `NpcData.parse`).
         let skill_data = SkillData::load_from_with(file_path, custom_skills_load);
         item_data.fix_item_skill_actions(&skill_data);
-        let npc_data = NpcData::load_with_skills(file_path, custom_npc_data, &skill_data);
+        let npc_data = NpcData::load_with_skills(
+            file_path,
+            custom_npc_data,
+            &skill_data,
+            fake_players_enabled,
+        );
         let cubic_data = CubicData::load_from(file_path);
         let agathions = AgathionData::load_from(file_path, &item_data, &skill_data);
         let elemental_items =

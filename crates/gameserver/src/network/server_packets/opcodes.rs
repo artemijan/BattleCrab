@@ -271,6 +271,11 @@ pub const EX_DISSMISS_MPCC_ROOM: i16 = 0x9E;
 pub const EX_MPCC_ROOM_MEMBER: i16 = 0xA0;
 pub const EX_MPCC_PARTYMASTER_LIST: i16 = 0xA3;
 pub const EX_IS_CHAR_NAME_CREATABLE: i16 = 0x10B;
+/// `Ex2ndPasswordCheck` / `Ex2ndPasswordVerify` / `Ex2ndPasswordAck` — the
+/// character-select PIN windows (`SecondaryAuth.xml`).
+pub const EX_2ND_PASSWORD_CHECK: i16 = 0x105;
+pub const EX_2ND_PASSWORD_VERIFY: i16 = 0x106;
+pub const EX_2ND_PASSWORD_ACK: i16 = 0x107;
 pub const EX_SEND_MANOR_LIST: i16 = 0x22;
 pub const EX_SHOW_CASTLE_INFO: i16 = 0x14;
 pub const EX_SHOW_FORTRESS_INFO: i16 = 0x15;

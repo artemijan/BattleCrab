@@ -3445,3 +3445,15 @@ reason = "different filters: offline-trader name lookup vs cursed-weapon stale s
 [[ignore]]
 fingerprint = "0398c0e875ae4eec"
 reason = "structural match only: is_moving tests Movement/PathWait, in_observer_mode tests Observing/OlympiadObserver"
+
+[[ignore]]
+fingerprint = "a78a82713f8a4972"
+reason = "Default impls of unrelated config structs: Java's per-key defaults, same shape only"
+
+[[ignore]]
+fingerprint = "02243141e238b5fc"
+reason = "Two different server packets (Ex2ndPasswordAck, ExCallToChangeClass) with the same field layout"
+
+[[ignore]]
+fingerprint = "4e4370c141845236"
+reason = "Two different login-link packets (SendMail, ReplyCharacters): opcode, string, count, list"

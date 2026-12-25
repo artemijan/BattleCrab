@@ -619,9 +619,9 @@ pub(crate) fn send_item_message(world: &World, client_id: u32, text: &str) {
 /// client's custom inventory arrangement. For each `(object_id, order)` pair,
 /// Java sets `item.setItemLocation(INVENTORY, order)` — but only for items
 /// *currently* in `INVENTORY` (equipped/paperdoll items are skipped). We mirror
-/// that guard via `paperdoll_slot_of`, then fire-and-forget the new `loc_data`
-/// to the DB; `load_items` restores `ORDER BY loc_data`, so the arrangement
-/// survives relog. No response packet — Java sends none either.
+/// that guard via `paperdoll_slot_of`; the slot becomes the item's
+/// `loc_data` (`Item._locData`), the T1 byte of its later item rows, and is
+/// stored on the next flush. No response packet — Java sends none either.
 pub(crate) fn handle_request_save_inventory_order(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::items::RequestSaveInventoryOrder::read(body) else {
         return;
@@ -634,8 +634,8 @@ pub(crate) fn handle_request_save_inventory_order(world: &mut World, client_id: 
     };
     // Keep only the pairs naming an item actually in the inventory grid — an
     // equipped item occupies a paperdoll slot and keeps its slot index. Applied
-    // to the in-memory order (memory-first); it persists to `loc_data` on the
-    // next flush, not here.
+    // in memory (memory-first); it persists to `loc_data` on the next flush,
+    // not here.
     let order: Vec<(i32, i32)> = pkt
         .order
         .into_iter()

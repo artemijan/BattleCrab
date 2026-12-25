@@ -835,8 +835,9 @@ async fn load_macros(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::model
 /// A character's `items` rows (Java: `PlayerInventory.restore`, called for
 /// every row shown in `CharSelectionInfo`, not just the entered character).
 pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<ItemRow> {
-    // Java `PlayerInventory.restore` orders by `loc_data` so a client's saved
-    // inventory arrangement (`RequestSaveInventoryOrder`) survives relog.
+    // Java `PlayerInventory.restore` orders by `loc_data` (the saved grid
+    // slot, `RequestSaveInventoryOrder`; the slot itself reaches the client as
+    // each row's T1).
     let rows = entity::items::Entity::find()
         .filter(entity::items::Column::OwnerId.eq(owner_id))
         .filter(super::character_item_rows())

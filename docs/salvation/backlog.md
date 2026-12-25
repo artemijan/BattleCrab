@@ -24,8 +24,6 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
-- [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
@@ -41,7 +39,6 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
-- [ ] **M** `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round25-backlog-admin §9, round26-backlog-admin-other §4
 
 ## Data/datapack
 
@@ -49,7 +46,6 @@ need an audit first. V items come first in each group.
 ## Other
 
 - [ ] **T** Test suite speed on CI (user request 2026-12-24): analysis and plan in `docs/test-suite-optimization.md` — CI pipeline (drop the redundant build step, no debuginfo, sharded nextest archive; then re-enable PostgreSQL), datapack loading in tests (Arc + copy-on-write `world.data`, per-catalogue snapshots), the >10 s tail Plan A done 2026-12-24 (sharded CI); C, B1, B2 done in round 35 (local suite 80 → 51 s); B3 not approved.
-- [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
 
 ## Won't fix (reason recorded)
 

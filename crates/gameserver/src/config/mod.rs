@@ -28,6 +28,7 @@ pub mod npc;
 pub mod offline_trade;
 pub mod premium;
 pub mod rates;
+pub mod secondary_auth;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
@@ -56,6 +57,7 @@ pub use ipconfig::IpConfig;
 pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
+pub use secondary_auth::SecondaryAuthConfig;
 pub use sell_buffs::SellBuffsConfig;
 pub use training_camp::TrainingCampConfig;
 pub mod ceremony_of_chaos;
@@ -157,6 +159,8 @@ pub struct CombatConfig {
     pub attribute_system: AttributeSystemConfig,
     /// `TrainingCamp.ini` — the Royal Training Camp.
     pub training_camp: TrainingCampConfig,
+    /// `SecondaryAuth.xml` — the character-select PIN.
+    pub secondary_auth: SecondaryAuthConfig,
 }
 
 /// Aggregate of every loaded config section, owned for the process lifetime
@@ -205,6 +209,7 @@ pub struct Config {
     pub bot_report: BotReportConfig,
     pub attribute_system: AttributeSystemConfig,
     pub training_camp: TrainingCampConfig,
+    pub secondary_auth: SecondaryAuthConfig,
 
     /// Network (subnet, host) pairs advertised to the login server.
     pub ip_config: IpConfig,
@@ -300,6 +305,7 @@ impl Config {
         let bot_report = BotReportConfig::load_from(root);
         let attribute_system = AttributeSystemConfig::load_from(root);
         let training_camp = TrainingCampConfig::load_from(root);
+        let secondary_auth = SecondaryAuthConfig::load_from(root);
         let ip_config = IpConfig::load_from(root);
         let hex = HexId::load_from(root, server.request_id);
         Self {
@@ -342,6 +348,7 @@ impl Config {
             bot_report,
             attribute_system,
             training_camp,
+            secondary_auth,
             ip_config,
             hexid_path: hex.path.clone(),
             hex_id: hex.hex_id,
@@ -396,6 +403,7 @@ impl Config {
             bot_report: self.bot_report.clone(),
             attribute_system: self.attribute_system.clone(),
             training_camp: self.training_camp.clone(),
+            secondary_auth: self.secondary_auth.clone(),
         }
     }
 }

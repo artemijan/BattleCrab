@@ -152,9 +152,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestDuelStart` | 237 | audited | game_loop/combat/duel.rs, network/client_packets/combat.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §4 |
 | `clientpackets/RequestDuelSurrender` | 44 | audited | game_loop/combat/duel.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §4.1 |
 | `clientpackets/RequestEnchantItem` | 497 | audited | game_loop/items/enchant.rs, game_loop/items/item_skills.rs (+3) | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
-| `clientpackets/RequestEx2ndPasswordCheck` | 46 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
-| `clientpackets/RequestEx2ndPasswordReq` | 70 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
-| `clientpackets/RequestEx2ndPasswordVerify` | 45 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
+| `clientpackets/RequestEx2ndPasswordCheck` | 46 | n/a | game_loop/client/secondary_auth.rs | config-disabled; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
+| `clientpackets/RequestEx2ndPasswordReq` | 70 | n/a | game_loop/client/secondary_auth.rs | config-disabled; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
+| `clientpackets/RequestEx2ndPasswordVerify` | 45 | n/a | game_loop/client/secondary_auth.rs | config-disabled; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
 | `clientpackets/RequestExAcceptJoinMPCC` | 78 | audited | game_loop/party/command_channel.rs, network/client_packets/party.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §2.2 |
 | `clientpackets/RequestExAddContactToContactList` | 59 | audited | game_loop/social/contacts.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §3 |
 | `clientpackets/RequestExAddEnchantScrollItem` | 85 | audited | game_loop/items/enchant.rs, data/enchant_data.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
@@ -645,9 +645,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/Earthquake` | 77 | audited | network/server_packets/effect.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §8; parity-audit-2026-12-23-round5-bosses-a §0/§6 (one call site) |
 | `serverpackets/EnchantResult` | 78 | audited | network/server_packets/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
 | `serverpackets/EtcStatusUpdate` | 57 | audited, round 9 | network/enter_world.rs, game_loop/helpers/send.rs, game_loop/space/zones.rs | parity-audit-2026-12-23-round9-info-packets.md: danger-area bit 0x02 from effect zones; earlier: parity-audit-2026-12-22-round2 chat (block-all icon) / parity-audit-2026-12-22 §F only |
-| `serverpackets/Ex2ndPasswordAck` | 49 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
-| `serverpackets/Ex2ndPasswordCheck` | 47 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
-| `serverpackets/Ex2ndPasswordVerify` | 49 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
+| `serverpackets/Ex2ndPasswordAck` | 49 | n/a | network/server_packets/lobby.rs | config-disabled; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
+| `serverpackets/Ex2ndPasswordCheck` | 47 | n/a | network/server_packets/lobby.rs | config-disabled; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
+| `serverpackets/Ex2ndPasswordVerify` | 49 | n/a | network/server_packets/lobby.rs | config-disabled; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
 | `serverpackets/ExAbnormalStatusUpdateFromTarget` | 70 | audited, round 9 | network/enter_world.rs | parity-audit-2026-12-23-round9-info-packets.md: toggle filter, permanent time, effector id |
 | `serverpackets/ExAcquirableSkillListByClass` | 61 | audited | network/server_packets/skill.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/ExAcquireSkillInfo` | 91 | audited | network/server_packets/skill.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |

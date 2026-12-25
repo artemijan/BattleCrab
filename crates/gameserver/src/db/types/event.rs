@@ -48,6 +48,13 @@ pub enum DbEvent {
     },
     /// `ExIsCharNameCreatable` result: -1 = creatable, else a failure code.
     NameCreatable { client_id: u32, result: i32 },
+    /// `DbCommand::LoadSecondaryAuth`'s answer: the `secauth_pwd` and
+    /// `secauth_wte` values, `None` for a missing row.
+    SecondaryAuthLoaded {
+        client_id: u32,
+        password: Option<String>,
+        wrong_attempts: Option<String>,
+    },
     /// `DbCommand::CheckPetName`'s answer.
     PetNameChecked {
         client_id: u32,

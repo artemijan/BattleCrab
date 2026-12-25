@@ -170,8 +170,9 @@ pub use henna::{
 };
 pub use lobby::{
     CharSelectCtx, char_create_fail, char_create_ok, char_delete_fail, char_delete_success,
-    char_selected, char_selection_info, ex_is_char_name_creatable, key_packet, leave_world,
-    login_fail, login_success, net_ping, new_character_success, restart_response, server_close,
+    char_selected, char_selection_info, ex_2nd_password_ack, ex_2nd_password_check,
+    ex_2nd_password_verify, ex_is_char_name_creatable, key_packet, leave_world, login_fail,
+    login_success, net_ping, new_character_success, restart_response, server_close,
 };
 pub use mail::{
     MESSAGE_FEE, MESSAGE_FEE_PER_SLOT, MailListView, ex_change_post_state, ex_notice_post_arrived,

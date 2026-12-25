@@ -49,7 +49,7 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/GameServer.java` | 543 | audited, round 15 | `main.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §10. Left: boot order not compared manager by manager |
-| `gameserver/LoginServerThread.java` | 827 | audited, round 15 | `loginlink/{mod,packets}.rs`, `game_loop/net/session.rs`, `config/hexid.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §2. Left: temp-ban/mail/change-password callers, setClientTracert |
+| `gameserver/LoginServerThread.java` | 827 | audited, round 15 | `loginlink/{mod,packets}.rs`, `game_loop/net/session.rs`, `config/hexid.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §2. temp-ban/mail/change-password callers ported, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`). Left: setClientTracert |
 | `gameserver/Shutdown.java` | 592 | audited, round 15 | `game_loop/mod.rs` (`Shutdown`), `game_loop/upkeep/restart.rs`, `scheduler.rs` (`ServerShutdownTick`), `game_loop/admin/world_cmds.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §1. Left: exit codes, precautionary restart, DB backup |
 
 ### gameserver/ai
@@ -238,7 +238,7 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/security/SecondaryPasswordAuth.java` | 284 | n/a | — | secondary password off by config (SCOPE.md "Measured, and correctly out of scope") |
+| `gameserver/security/SecondaryPasswordAuth.java` | 284 | n/a | game_loop/client/secondary_auth.rs | secondary password off by config; ported for when it is on, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
 
 ### gameserver/taskmanagers
 

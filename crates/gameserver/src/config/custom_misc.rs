@@ -17,6 +17,8 @@ pub const WALKER_BOT_PROTECTION_CONFIG_FILE: &str = "config/Custom/WalkerBotProt
 pub const CUSTOM_MAIL_MANAGER_CONFIG_FILE: &str = "config/Custom/CustomMailManager.ini";
 pub const SCHEME_BUFFER_CONFIG_FILE: &str = "config/Custom/SchemeBuffer.ini";
 pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
+pub const FAKE_PLAYERS_CONFIG_FILE: &str = "config/Custom/FakePlayers.ini";
+pub const PASSWORD_CHANGE_CONFIG_FILE: &str = "config/Custom/PasswordChange.ini";
 
 /// `Custom/CustomMailManager.ini` — the inbound `custom_mail` table poll.
 #[derive(Debug, Clone)]
@@ -217,6 +219,15 @@ pub struct CustomMiscConfig {
     /// `SayuneForAll.ini`'s `FreeJumpsForAll` — Sayune for every class, not
     /// only the Awakened (`SIXTH_CLASS_GROUP`). False on this dist.
     pub free_jumps_for_all: bool,
+    /// `FakePlayers.ini`'s `EnableFakePlayers` (`FakePlayersConfig.
+    /// FAKE_PLAYERS_ENABLED`) — whether `NpcData` keeps the `<fakePlayer>`
+    /// templates (and so `FakePlayerData` learns their names). False on this
+    /// dist. Only this key is read: the rest of the fake-player subsystem
+    /// (look, AI, chat) is not ported.
+    pub fake_players_enabled: bool,
+    /// `PasswordChange.ini`'s `AllowChangePassword` — `MasterHandler`
+    /// registers the `.changepassword` voiced command. False on this dist.
+    pub allow_change_password: bool,
 }
 
 impl Default for CustomMiscConfig {
@@ -231,6 +242,8 @@ impl Default for CustomMiscConfig {
             buffer_item_id: 57,
             buffer_static_cost_per_buff: -1,
             free_jumps_for_all: false,
+            fake_players_enabled: false,
+            allow_change_password: false,
         }
     }
 }
@@ -243,6 +256,8 @@ impl CustomMiscConfig {
         let walker = PropertiesParser::load_rel(root, WALKER_BOT_PROTECTION_CONFIG_FILE);
         let buffer = PropertiesParser::load_rel(root, SCHEME_BUFFER_CONFIG_FILE);
         let sayune = PropertiesParser::load_rel(root, SAYUNE_FOR_ALL_CONFIG_FILE);
+        let fake = PropertiesParser::load_rel(root, FAKE_PLAYERS_CONFIG_FILE);
+        let password = PropertiesParser::load_rel(root, PASSWORD_CHANGE_CONFIG_FILE);
         Self {
             online_command: online.get_bool("EnableOnlineCommand", d.online_command),
             shop_min_range_from_player: shop
@@ -256,6 +271,9 @@ impl CustomMiscConfig {
             buffer_static_cost_per_buff: buffer
                 .get_int("BufferStaticCostPerBuff", d.buffer_static_cost_per_buff),
             free_jumps_for_all: sayune.get_bool("FreeJumpsForAll", d.free_jumps_for_all),
+            fake_players_enabled: fake.get_bool("EnableFakePlayers", d.fake_players_enabled),
+            allow_change_password: password
+                .get_bool("AllowChangePassword", d.allow_change_password),
         }
     }
 }
@@ -284,6 +302,8 @@ mod tests {
         let misc = CustomMiscConfig::load_from(DIST);
         assert!(!misc.online_command, "EnableOnlineCommand = False");
         assert!(!misc.walker_protection, "L2WalkerProtection = False");
+        assert!(!misc.fake_players_enabled, "EnableFakePlayers = False");
+        assert!(!misc.allow_change_password, "AllowChangePassword = False");
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);
         assert_eq!(misc.buffer_max_schemes, 4, "BufferMaxSchemesPerChar = 4");

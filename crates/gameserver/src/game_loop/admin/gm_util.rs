@@ -645,8 +645,12 @@ pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i3
 /// Round 21: a bare `//quest_info` listed every script (Java: nothing — its
 /// test is `startsWith("admin_quest_info ")`), and a named one opened a
 /// port-made page with a different not-found line. The listener types are
-/// the `EventType`s of the hooks the script registers, in a fixed order where
-/// Java has registration order. The Timers rows list the script's live
+/// the `EventType`s of the hooks the script registers, in Java's
+/// registration order (`quest.getListeners()` is a `PriorityBlockingQueue`
+/// of equal-priority listeners, which iterates in insertion order): the
+/// generated [`listener_order`](crate::game_loop::quests::java_listener_order)
+/// table carries that order for every script where it differs from the
+/// fixed one below. The Timers rows list the script's live
 /// `startQuestTimer` timers (`quest.getQuestTimers()`).
 pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str]) {
     if args.is_empty() {
@@ -669,14 +673,24 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
         ("ON_INSTANCE_LEAVE", quest.instance_templates()),
         ("ON_ITEM_TALK", quest.item_talk_items()),
     ];
+    let mut registered: Vec<(&str, &[i32])> = npc_listeners
+        .iter()
+        .chain(other_listeners.iter())
+        .filter(|(_, ids)| !ids.is_empty())
+        .copied()
+        .collect();
+    // Java's first-registration order; a type the table does not name keeps
+    // its fixed place after the named ones (stable sort).
+    if let Some(order) =
+        crate::game_loop::quests::java_listener_order(quest.html_dir(), quest.name())
+    {
+        registered.sort_by_key(|(ty, _)| order.iter().position(|o| o == ty).unwrap_or(usize::MAX));
+    }
     // Java's one `counter` runs through the three lists, reset only where a
     // list is cut short.
     let mut counter = 0;
     let mut types: Vec<&str> = Vec::new();
-    for (ty, ids) in npc_listeners.iter().chain(other_listeners.iter()) {
-        if ids.is_empty() {
-            continue;
-        }
+    for (ty, _) in &registered {
         types.push(ty);
         counter += 1;
         if counter > 10 {
@@ -887,6 +901,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
                 &root,
                 world.cfg.general.custom_npc_data,
                 &world.data.skill_data,
+                world.data.npc_data.fake_players_enabled(),
             )
             .into();
             "Npcs."
