@@ -1474,7 +1474,7 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
     );
     let slots = (
         crate::game_loop::items::open_slots(world, target).talisman,
-        crate::game_loop::skills::effects::triggers::can_equip_cloak(world, target),
+        crate::game_loop::skills::effects::triggers::listeners::can_equip_cloak(world, target),
     );
     let pkt = server_packets::gm_view_character_info(&view, exp_percent, load, is_gm, slots);
     send_to_client(world, client_id, pkt);

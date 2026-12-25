@@ -119,7 +119,7 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
         // is A1, which is what Java's `getOperateType() == A1` demands.
         && skill.operate_type == OperateType::Active
         && !skill.is_continuous
-        && crate::game_loop::skills::effects::calc_skill_mastery(world, object_id)
+        && crate::game_loop::skills::effects::rolls::calc_skill_mastery(world, object_id)
     {
         reuse_delay = 100;
         send_sm_bare_to_player(

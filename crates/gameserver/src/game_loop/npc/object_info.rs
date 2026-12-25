@@ -32,7 +32,8 @@ pub(crate) fn server_object_info_for(world: &World, npc_oid: i32, viewer: i32) -
         .map_or((t.collision_radius, t.collision_height), |c| {
             (c.radius, c.height)
         });
-    let attackable = crate::game_loop::combat::target::is_auto_attackable(world, viewer, npc_oid);
+    let attackable =
+        crate::game_loop::combat::target::attackable::is_auto_attackable(world, viewer, npc_oid);
     Some(server_packets::server_object_info(
         &v, t, attackable, collision,
     ))

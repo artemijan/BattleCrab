@@ -446,7 +446,7 @@ fn can_attack(
 
 /// Java `target.isAutoAttackable(attacker)` for a player `attacker`. A summon
 /// answers for its owner (`Summon.isAutoAttackable`); everything else is
-/// [`target::is_auto_attackable`].
+/// [`target::attackable::is_auto_attackable`].
 fn auto_attackable_by(world: &World, target_oid: i32, attacker_oid: i32) -> bool {
     match super::owner_of(world, target_oid) {
         Some(target_owner) => crate::game_loop::combat::pvp::is_player_auto_attackable(
@@ -454,7 +454,7 @@ fn auto_attackable_by(world: &World, target_oid: i32, attacker_oid: i32) -> bool
             attacker_oid,
             target_owner,
         ),
-        None => target::is_auto_attackable(world, attacker_oid, target_oid),
+        None => target::attackable::is_auto_attackable(world, attacker_oid, target_oid),
     }
 }
 
@@ -718,7 +718,7 @@ pub(crate) fn handle_servitor_action(
         }
         // `ServitorMode` — option 1 passive, option 2 defending
         // (`SummonAI.setDefending`). What the flag then does is in
-        // `combat::damage::npc_receive_damage`.
+        // `combat::damage::npc_receive::npc_receive_damage`.
         "ServitorMode" => {
             let defending = match option {
                 1 => false,

@@ -4,6 +4,8 @@
 use super::client::dispatch::*;
 use super::client::lobby::*;
 use super::combat::handle_attack_request;
+use super::combat::target::attackable::is_auto_attackable;
+use super::combat::target::npc_chat::{interact_with_npc, show_chat_window};
 use super::combat::target::*;
 use super::net::*;
 use super::skills::acquire::handle_request_acquire_skill;

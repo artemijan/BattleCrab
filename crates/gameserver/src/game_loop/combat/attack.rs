@@ -752,7 +752,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
             continue;
         }
         // `obj.isAutoAttackable(this)`, the same gate a click goes through.
-        if !super::target::is_auto_attackable(world, attacker_oid, candidate) {
+        if !super::target::attackable::is_auto_attackable(world, attacker_oid, candidate) {
             continue;
         }
         // `Math.abs(calculateDirectionTo(obj) - headingAngle) > angle` → skip.

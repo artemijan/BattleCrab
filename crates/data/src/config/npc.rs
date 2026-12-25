@@ -176,7 +176,7 @@ pub struct NpcConfig {
     /// `isAttackable()`, and the one caller is `Creature.onForcedAttack`'s
     /// `!target.canBeAttacked() && !allowPeaceAttack` refusal — so with it on
     /// that refusal never fires for an NPC. Read by
-    /// `combat::target::npc_can_be_attacked` on the Ctrl-attack path; skills
+    /// `combat::target::attackable::npc_can_be_attacked` on the Ctrl-attack path; skills
     /// never consult it (Java's `Enemy.java` doesn't either).
     pub alt_attackable_npcs: bool,
     /// `AttackablesCampPlayerCorpses` — **False**: `AttackableAI:486` folds
@@ -190,7 +190,7 @@ pub struct NpcConfig {
     /// `if (GUARD_ATTACK_AGGRO_MOB && getTemplate().isAggressive() &&
     /// (attacker instanceof Guard))`, and `AttackableAI:412` has a guard's
     /// scan hate the monsters that answer open to it. Read by
-    /// `combat::target::is_auto_attackable` and
+    /// `combat::target::attackable::is_auto_attackable` and
     /// `npc::ai::perception::guard_mob_scan`.
     pub guard_attack_aggro_mob: bool,
 }

@@ -614,7 +614,7 @@ fn a_monster_may_attack_the_commission_manager() {
     let mut f = fixture();
     add_test_npc(&mut f.world, 8491, 20001, "Monster", 10, 60, 0, 0);
     add_test_npc(&mut f.world, 8492, 30001, "Folk", 10, 80, 0, 0);
-    let attackable = crate::game_loop::combat::target::is_auto_attackable;
+    let attackable = crate::game_loop::combat::target::attackable::is_auto_attackable;
     assert!(attackable(&f.world, 8491, MANAGER));
     assert!(!attackable(&f.world, 8491, 8492), "a plain folk NPC is not");
     assert!(

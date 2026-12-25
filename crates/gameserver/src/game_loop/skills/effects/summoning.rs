@@ -319,7 +319,7 @@ pub(crate) fn check_summon_target_status(
         ));
     }
     // `ZoneId.NO_SUMMON_FRIEND` and `ZoneId.JAIL` where the target stands,
-    // plus the jail *state*, as the caster-side gate (`conditions::call_pc`)
+    // plus the jail *state*, as the caster-side gate (`conditions::handlers::call_pc`)
     // also reads it.
     let jailed = world
         .objects

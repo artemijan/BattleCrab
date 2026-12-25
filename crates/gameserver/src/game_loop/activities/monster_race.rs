@@ -807,5 +807,5 @@ fn finalize(world: &World, client_id: u32, npc_oid: i32, html: String) {
 
 /// Java `super.onBypassFeedback(player, "Chat 0")` — fall back to the default page.
 fn chat0(world: &mut World, client_id: u32, npc_oid: i32) {
-    crate::game_loop::combat::target::show_chat_window(world, client_id, npc_oid, 0);
+    crate::game_loop::combat::target::npc_chat::show_chat_window(world, client_id, npc_oid, 0);
 }

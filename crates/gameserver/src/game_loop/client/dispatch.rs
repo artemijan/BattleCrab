@@ -2267,7 +2267,7 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
             || answer.message_id
                 == server_packets::sm_ids::WOULD_YOU_LIKE_TO_CLOSE_THE_GATE as i32)
             && oid.is_some_and(|oid| {
-                crate::game_loop::combat::target::answer_door_request(
+                crate::game_loop::combat::target::doors::answer_door_request(
                     world,
                     oid,
                     answer.message_id

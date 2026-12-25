@@ -970,9 +970,11 @@ fn play_pattern(world: &mut World, sumiel: i32) {
 fn lighting_the_furnaces_in_order_wins_the_chest() {
     let (mut world, mut rx) = others_world();
     let (sumiel, burners) = furnace_room(&mut world);
-    assert!(crate::game_loop::combat::target::is_auto_attackable(
-        &world, PLAYER, burners[0]
-    ));
+    assert!(
+        crate::game_loop::combat::target::attackable::is_auto_attackable(
+            &world, PLAYER, burners[0]
+        )
+    );
     give_item(&mut world, PLAYER, 0x3000_0007, 15540, 1);
     world.force_rolls([8, 0, 1, 2, 3, 4, 5, 6, 7]);
     play_pattern(&mut world, sumiel);

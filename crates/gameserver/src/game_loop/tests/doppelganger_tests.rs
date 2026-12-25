@@ -103,8 +103,10 @@ fn clones_look_like_the_summoner() {
         );
     }
     assert_eq!(
-        crate::game_loop::combat::target::is_auto_attackable(&world, STRANGER, clones[0]),
-        crate::game_loop::combat::target::is_auto_attackable(&world, STRANGER, OWNER),
+        crate::game_loop::combat::target::attackable::is_auto_attackable(
+            &world, STRANGER, clones[0]
+        ),
+        crate::game_loop::combat::target::attackable::is_auto_attackable(&world, STRANGER, OWNER),
         "attackable as its summoner is"
     );
 }

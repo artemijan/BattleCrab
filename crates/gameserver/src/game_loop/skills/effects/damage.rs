@@ -5,8 +5,8 @@ use super::creature_name;
 use super::level_mod_of;
 use super::pvp_pve_bonus;
 use super::roll_physical_skill_crit;
-use super::skill_power_add;
-use super::skill_power_mul;
+use super::rolls::skill_power_add;
+use super::rolls::skill_power_mul;
 use crate::game_loop::{helpers, npc, skills};
 use data::model::components;
 use data::model::components::stats::Vitals;
@@ -1128,13 +1128,14 @@ pub(crate) fn physical_attack(
                     race_modifier,
                     ..
                 } => {
-                    let damage = if crate::game_loop::skills::conditions::race_of(world, target_oid)
-                        .is_some_and(|r| races.contains(&r))
-                    {
-                        damage * race_modifier
-                    } else {
-                        damage
-                    };
+                    let damage =
+                        if crate::game_loop::skills::conditions::state::race_of(world, target_oid)
+                            .is_some_and(|r| races.contains(&r))
+                        {
+                            damage * race_modifier
+                        } else {
+                            damage
+                        };
                     let crit_add = if crit {
                         crate::game_loop::combat::crit_damage_add_skill(
                             world, caster_oid, target_oid, false,

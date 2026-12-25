@@ -77,7 +77,7 @@ fn set_running(world: &mut World, oid: i32) {
 #[test]
 fn a_guard_is_open_to_a_monster() {
     let (world, _rx) = npc_world();
-    use crate::game_loop::combat::target::is_auto_attackable;
+    use crate::game_loop::combat::target::attackable::is_auto_attackable;
     assert!(is_auto_attackable(&world, MOB, GUARD), "a monster may");
     assert!(!is_auto_attackable(&world, ME, GUARD), "a player may not");
     assert!(

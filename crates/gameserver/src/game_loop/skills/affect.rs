@@ -413,7 +413,9 @@ fn sweep_npc_party(
             return false;
         }
         if is_dead(world, n)
-            || crate::game_loop::combat::target::is_auto_attackable(world, target_oid, n)
+            || crate::game_loop::combat::target::attackable::is_auto_attackable(
+                world, target_oid, n,
+            )
             || !passes_affect_object(world, caster_oid, n, skill.affect_object)
         {
             return false;
@@ -1089,7 +1091,7 @@ pub(crate) fn passes_affect_object(
                     .get_component::<data::model::npc::Npc>(&candidate)
                     .and_then(|n| world.data.npc_data.get(n.npc_id))
                     .is_some_and(|t| t.race == Some(data::enums::Race::Undead.ordinal()))
-                && crate::game_loop::combat::target::is_auto_attackable(
+                && crate::game_loop::combat::target::attackable::is_auto_attackable(
                     world, caster_oid, candidate,
                 )
         }
@@ -1215,7 +1217,9 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
         // takes: a monster, a door, a siege object. Routed through the general
         // predicate rather than the player-scoped one, which answers `false`
         // for anything that is not a player.
-        return crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
+        return crate::game_loop::combat::target::attackable::is_auto_attackable(
+            world, caster_oid, candidate,
+        );
     }
     if caster == target {
         return false;
@@ -1380,7 +1384,9 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if !is_player(caster_oid) || !is_player(candidate) {
         let monster = npc_template(world, candidate).is_some_and(|t| t.is_monster());
         return !(is_player(caster_oid) && monster)
-            && !crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, candidate);
+            && !crate::game_loop::combat::target::attackable::is_auto_attackable(
+                world, caster_oid, candidate,
+            );
     }
     let (caster, target) = (caster_oid, candidate);
     if world.cfg.character.alt_command_channel_friends

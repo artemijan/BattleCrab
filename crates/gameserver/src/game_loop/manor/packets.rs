@@ -44,7 +44,7 @@ fn manor_setup_gate(world: &mut World, client_id: u32, manor_id: i32) -> Option<
             .objects
             .get_component::<LastFolkNpc>(&player_oid)
             .is_some_and(|&LastFolkNpc(npc)| {
-                crate::game_loop::combat::target::can_interact(world, player_oid, npc)
+                crate::game_loop::combat::target::attackable::can_interact(world, player_oid, npc)
             });
         owns && in_range
     };
@@ -197,7 +197,7 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
 fn manor_manager_castle(world: &World, player_oid: i32) -> Option<i32> {
     let &LastFolkNpc(npc) = world.objects.get_component::<LastFolkNpc>(&player_oid)?;
     if !crate::game_loop::commerce::shop::is_merchant(world, npc)
-        || !crate::game_loop::combat::target::can_interact(world, player_oid, npc)
+        || !crate::game_loop::combat::target::attackable::can_interact(world, player_oid, npc)
     {
         return None;
     }

@@ -379,7 +379,7 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
 /// case PER:  amount = Math.min((effected.getMaxCp() * basicAmount) / 100, Math.max(0, effected.getMaxRecoverableCp() - effected.getCurrentCp())); break;
 /// ```
 ///
-/// Two details this shares with its neighbour [`super::instant::cp_heal_percent`],
+/// Two details this shares with its neighbour [`super::instant::heal::cp_heal_percent`],
 /// and used not to. The headroom is **`getMaxRecoverableCp()`**, not `getMaxCp()`
 /// — `LimitCp`'s learnable carriers, Noblesse Harmony (1326) and Noblesse
 /// Symphony (1327), cap it at 60 %, so under either aura a CP potion has to stop
@@ -396,7 +396,7 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
 /// a loss (Touch of Death 342's `-90 PER`) is silent.
 pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64, percent: bool) {
     use server_packets::{SmParam, sm_ids};
-    if crate::game_loop::skills::instant::heal_refused(world, target_oid) {
+    if crate::game_loop::skills::instant::heal::heal_refused(world, target_oid) {
         return;
     }
     let Some(pv) = world
@@ -519,7 +519,7 @@ pub(crate) fn modify_vital(
         }
     }
     crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
-    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid, 0);
+    crate::game_loop::skills::instant::heal::broadcast_hp_bar(world, target_oid, 0);
     broadcast_vitals(world, target_oid);
 }
 
@@ -615,6 +615,6 @@ pub(crate) fn run_max_vital_heal(
         }
     }
     crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
-    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid, 0);
+    crate::game_loop::skills::instant::heal::broadcast_hp_bar(world, target_oid, 0);
     broadcast_vitals(world, target_oid);
 }

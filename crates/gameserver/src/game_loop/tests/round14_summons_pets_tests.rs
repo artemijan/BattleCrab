@@ -73,12 +73,21 @@ fn a_freya_beast_is_never_auto_attackable_and_never_talks() {
 
     for player in [3001, 3002] {
         assert!(
-            !crate::game_loop::combat::target::is_auto_attackable(&world, player, NPC_OID + 40),
+            !crate::game_loop::combat::target::attackable::is_auto_attackable(
+                &world,
+                player,
+                NPC_OID + 40
+            ),
             "nobody auto-attacks a Freya beast"
         );
     }
     drain(&mut rx);
-    crate::game_loop::combat::target::interact_with_npc(&mut world, 1, 3001, NPC_OID + 40);
+    crate::game_loop::combat::target::npc_chat::interact_with_npc(
+        &mut world,
+        1,
+        3001,
+        NPC_OID + 40,
+    );
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter()

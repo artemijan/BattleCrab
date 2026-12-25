@@ -131,7 +131,7 @@ fn a_trap_is_hidden_from_strangers() {
     assert!(trap::can_be_seen(&world, first, OWNER));
     assert!(!trap::can_be_seen(&world, first, STRANGER));
     assert!(
-        crate::game_loop::combat::target::is_auto_attackable(&world, STRANGER, first),
+        crate::game_loop::combat::target::attackable::is_auto_attackable(&world, STRANGER, first),
         "open to whoever cannot see it"
     );
 

@@ -457,7 +457,7 @@ fn run_skill_task(world: &mut World, task: ScheduledTask) {
             skills::effects::handle_get_momentum_tick(world, target, skill_id, skill_level, chain);
         }
         ScheduledTask::ResetCharges { player_oid, seq } => {
-            skills::effects::reset_charges(world, player_oid, seq);
+            skills::effects::charges::reset_charges(world, player_oid, seq);
         }
         ScheduledTask::ResetSouls { player_oid, seq } => {
             skills::effects::souls::reset_souls(world, player_oid, seq);

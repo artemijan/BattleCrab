@@ -551,7 +551,7 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
                     && crate::game_loop::space::zones::in_no_pvp(world, t))
                 && !helpers::is_alike_dead(world, t)
                 && !crate::game_loop::combat::damage_message::is_invul(world, t)
-                && crate::game_loop::combat::target::is_auto_attackable(world, npc, t)
+                && crate::game_loop::combat::target::attackable::is_auto_attackable(world, npc, t)
                 && crate::game_loop::space::position::maybe_position(world, t).is_some_and(|to| {
                     crate::game_loop::space::position::can_see_object(world, npc, &from, t, &to)
                 })

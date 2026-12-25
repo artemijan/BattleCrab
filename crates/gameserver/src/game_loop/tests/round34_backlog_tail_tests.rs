@@ -3,7 +3,7 @@
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;
-use crate::game_loop::combat::target::interact_with_npc;
+use crate::game_loop::combat::target::npc_chat::interact_with_npc;
 use data::model::components::combat::{Intent, QueuedAction};
 use data::model::components::space::{Following, PathWait, RegionCell};
 use network::server_packets::opcodes;

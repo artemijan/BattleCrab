@@ -250,7 +250,7 @@ fn clicking_your_servitor_opens_its_status_window() {
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     let _ = drain(&mut rx);
 
-    crate::game_loop::combat::target::interact_with_npc(&mut world, CID, OWNER, servitor);
+    crate::game_loop::combat::target::npc_chat::interact_with_npc(&mut world, CID, OWNER, servitor);
 
     let packets = drain(&mut rx);
     let show = status_show_of(&packets).expect("PetStatusShow");
@@ -282,7 +282,7 @@ fn clicking_your_pet_opens_its_status_window_within_150() {
         .unwrap()
         .x = 1000;
     let _ = drain(&mut rx);
-    crate::game_loop::combat::target::interact_with_npc(&mut world, CID, OWNER, pet_oid);
+    crate::game_loop::combat::target::npc_chat::interact_with_npc(&mut world, CID, OWNER, pet_oid);
     assert!(status_show_of(&drain(&mut rx)).is_none(), "too far yet");
     assert!(
         matches!(
@@ -307,7 +307,7 @@ fn clicking_your_pet_opens_its_status_window_within_150() {
         pos.x = 100;
         pos.y = 0;
     }
-    crate::game_loop::combat::target::interact_with_npc(&mut world, CID, OWNER, pet_oid);
+    crate::game_loop::combat::target::npc_chat::interact_with_npc(&mut world, CID, OWNER, pet_oid);
     let packets = drain(&mut rx);
     let show = status_show_of(&packets).expect("PetStatusShow");
     let summon_type = i32::from(crate::game_loop::servitor::summon_type(&world, pet_oid));

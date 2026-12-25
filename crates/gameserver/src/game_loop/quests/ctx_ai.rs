@@ -682,7 +682,7 @@ impl QuestCtx<'_> {
         if helpers::is_playable(self.world, oid) {
             crate::game_loop::skills::effects::broadcast_vitals(self.world, oid);
         } else {
-            crate::game_loop::skills::instant::broadcast_hp_bar(self.world, oid, 0);
+            crate::game_loop::skills::instant::heal::broadcast_hp_bar(self.world, oid, 0);
         }
     }
 
@@ -692,7 +692,7 @@ impl QuestCtx<'_> {
         if let Some(v) = self.world.objects.get_component_mut::<Vitals>(&npc) {
             v.cur_hp = f64::from(v.max_hp) * share;
         }
-        crate::game_loop::skills::instant::broadcast_hp_bar(self.world, npc, 0);
+        crate::game_loop::skills::instant::heal::broadcast_hp_bar(self.world, npc, 0);
     }
 
     /// `npc.doCast(skill)`: on the NPC itself for a `SELF` skill, else on

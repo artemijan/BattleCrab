@@ -6,7 +6,9 @@
 //! no roll and no wall clock is read.
 
 use super::*;
-use crate::game_loop::combat::target::{is_auto_attackable, npc_can_be_attacked};
+use crate::game_loop::combat::target::{
+    attackable::is_auto_attackable, attackable::npc_can_be_attacked,
+};
 
 const ME: i32 = 5001;
 const MOB_ID: i32 = 50_900;

@@ -247,12 +247,8 @@ fn the_match_starts() {
     assert_eq!(block_checker::relation_bits(&world, P[1]) & 0x800, 0x800);
     // A block is attackable only from inside the match.
     let block = arena(&world).blocks[0];
-    assert!(crate::game_loop::combat::target::is_auto_attackable(
-        &world, P[0], block
-    ));
-    assert!(!crate::game_loop::combat::target::is_auto_attackable(
-        &world, P[4], block
-    ));
+    assert!(crate::game_loop::combat::target::attackable::is_auto_attackable(&world, P[0], block));
+    assert!(!crate::game_loop::combat::target::attackable::is_auto_attackable(&world, P[4], block));
 }
 
 /// Flip Block turns an enemy block and scores; a block of one's own colour

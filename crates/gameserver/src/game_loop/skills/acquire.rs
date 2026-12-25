@@ -259,7 +259,7 @@ fn trainer(world: &World, oid: i32) -> Option<i32> {
     let &LastFolkNpc(npc) = world.objects.get_component::<LastFolkNpc>(&oid)?;
     let gm = player(world, oid).is_some_and(|p| p.is_gm(&world.data));
     (world.objects.has_component::<data::model::npc::Npc>(&npc)
-        && (crate::game_loop::combat::target::can_interact(world, oid, npc) || gm))
+        && (crate::game_loop::combat::target::attackable::can_interact(world, oid, npc) || gm))
         .then_some(npc)
 }
 

@@ -59,7 +59,7 @@ fn player(world: &World) -> &Player {
 #[test]
 fn who_may_attack_a_fake_player() {
     let (mut world, _rx) = fake_world();
-    use crate::game_loop::combat::target::is_auto_attackable;
+    use crate::game_loop::combat::target::attackable::is_auto_attackable;
     assert!(fake_player::is_fake(&world, FPC));
     assert!(
         !is_auto_attackable(&world, ME, FPC),
@@ -324,9 +324,7 @@ fn everything_is_inert_with_fake_players_off() {
     add_test_npc(&mut world, FPC, SIEGFIELD, "Monster", 94, 100, 0, 0);
     add_test_npc(&mut world, FPC2, SIEGFIELD, "Monster", 94, 0, 100, 0);
     assert!(!fake_player::is_fake(&world, FPC));
-    assert!(crate::game_loop::combat::target::is_auto_attackable(
-        &world, ME, FPC
-    ));
+    assert!(crate::game_loop::combat::target::attackable::is_auto_attackable(&world, ME, FPC));
     assert!(!fake_player::spares(&world, FPC, FPC2));
     fake_player::flag_striker(&mut world, ME, FPC);
     fake_player::flag_on_strike(&mut world, FPC, ME);

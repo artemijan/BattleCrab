@@ -44,7 +44,7 @@ pub(crate) fn start_casting(
     // so the spiritshot bonus applies to every cast.
     {
         let (physical, magic) = (
-            crate::game_loop::skills::effects::uses_soulshot(skill),
+            crate::game_loop::skills::effects::shots::uses_soulshot(skill),
             skill.magic_type == 1,
         );
         if physical || magic {

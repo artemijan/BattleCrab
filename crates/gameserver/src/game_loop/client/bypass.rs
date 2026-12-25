@@ -16,7 +16,7 @@
 //!   `item_`, menu/manor selects and the rest of the prefix zoo wait for
 //!   their systems).
 
-use crate::game_loop::combat::target::can_interact;
+use crate::game_loop::combat::target::attackable::can_interact;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::{augment, item_auction};
@@ -748,7 +748,7 @@ fn npc_bypass(
             {
                 return;
             }
-            crate::game_loop::combat::target::show_chat_window(
+            crate::game_loop::combat::target::npc_chat::show_chat_window(
                 world,
                 client_id,
                 npc_object_id,

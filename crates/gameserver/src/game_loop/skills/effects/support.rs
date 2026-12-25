@@ -1,5 +1,5 @@
-use super::arm_charge_decay;
 use super::caster_display_name;
+use super::charges::arm_charge_decay;
 use super::creature_level;
 use super::creature_name;
 use super::player_or_npc_level;

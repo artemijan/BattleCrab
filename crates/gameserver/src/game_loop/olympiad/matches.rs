@@ -765,7 +765,7 @@ fn clean_effects(world: &mut World, oid: i32) {
     }
     strip_effects(world, oid);
     crate::game_loop::skills::effects::souls::clear_souls(world, oid);
-    crate::game_loop::skills::effects::clear_charges(world, oid);
+    crate::game_loop::skills::effects::charges::clear_charges(world, oid);
     // `setAgathionId(0)`, with no packet.
     crate::game_loop::skills::cubic::clear_agathion(world, oid);
     for summon in servitor::summons_of(world, oid) {

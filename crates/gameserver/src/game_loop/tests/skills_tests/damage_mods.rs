@@ -96,7 +96,8 @@ fn physical_damage_abnormal_modifier_needs_the_listed_abnormal() {
 #[test]
 fn physical_damage_race_modifier_needs_a_listed_race() {
     let mut world = world_with_target();
-    let race = crate::game_loop::skills::conditions::race_of(&world, npc_oid()).expect("npc race");
+    let race =
+        crate::game_loop::skills::conditions::state::race_of(&world, npc_oid()).expect("npc race");
     let other_race = if race == data::enums::Race::Human {
         data::enums::Race::Elf
     } else {
