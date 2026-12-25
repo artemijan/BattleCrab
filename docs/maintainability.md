@@ -209,3 +209,18 @@ Phase 3 target (crate names chosen by the user, no prefix): `data` (enums, confi
 | Tests | 6772 passed; paths only |
 
 Left for M5: create the crates, widen `pub(crate)` where an item crosses a crate line, rename `models` → `entities`. A stray doc fragment ("The armor-conditioned passive buffs currently in effect...") sits on top of `compose_base_stats`; its function moved away long ago.
+
+### Round M5 (2026-12-25): crates created
+
+| Area | Result |
+|---|---|
+| Crates | `data` (root = the datapack loaders, plus `config`, `model`, `enums`, `store`), `geo`, `db`, `network` (+ `loginlink`); `gameserver` keeps events, scheduler, session, world, game_loop, scripts and the boot. `models` renamed `entities`. 445 files moved with `git mv`, ~11,200 paths rewritten, `lib.rs` re-exports nothing |
+| Graph | `commons`, `entities` → `data` → `geo`, `db` (+`entities`), `network` (+`entities`, for the IP-ban check; not `db`) → `gameserver`. `fake_client` now depends on `data` + `network` only |
+| Visibility | ~53 items widened `pub(crate)` → `pub`, all compiler-driven (mostly in `data`) |
+| Test fixtures | test-only helpers in `data`/`network` are `cfg(any(test, feature = "test-support"))`; the feature is enabled only from `[dev-dependencies]`, so the release graph has none (checked with `cargo tree -e normal,build,features`) |
+| Integration tests | `cipher_vectors`, `loginlink_packets`, `user_info_packet` → `crates/network/tests`; `config_boot_warnings` → `crates/data/tests` |
+| Dev profile | `[profile.dev.package.{data,geo,db,network}] opt-level = 2`, as the datapack parse had in the old crate |
+| Build (incremental, real edit) | quest edit `cargo check -p gameserver` 3.6 s → 1.9 s; packet edit `cargo check --workspace` 3.8 s → 2.1 s; `cargo build -p gameserver` after a quest edit 6.5 s → 4.0 s. The gameserver lib (41 s of a 78 s cold build) is still the biggest unit on the critical path: M6 splits it |
+| Tests | 6772 passed |
+
+Left: `cargo doc` broken intra-doc links in moved code (older than this round); the stray `compose_base_stats` doc fragment; M6 (`game_loop` / `scripts` split).
