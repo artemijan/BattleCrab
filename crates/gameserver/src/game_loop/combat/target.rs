@@ -143,6 +143,15 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return open;
     }
+    // `Monster.isAutoAttackable`'s second arm: with `GuardAttackAggroMob`
+    // (False on the dist) an aggressive monster is open to a town guard. The
+    // answer below is already open for any monster a guard asks about.
+    if world.cfg.npc.guard_attack_aggro_mob
+        && npc_template(world, target_oid).is_some_and(|t| t.is_monster() && t.is_aggressive)
+        && npc_template(world, attacker_oid).is_some_and(|t| t.is_guard())
+    {
+        return true;
+    }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
     // attacker.isFakePlayer();` — for a plain monster attacker that is
     // `false`; a fake player attacker falls through to the template's answer,

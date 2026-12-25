@@ -338,6 +338,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .is_some_and(|n| n.is_guard(world))
     {
         guard_aggro_scan(world, npc_oid, region);
+        // With `GuardAttackAggroMob`, the aggressive monsters around it too.
+        super::perception::guard_mob_scan(world, npc_oid, region);
         // The guard's scan takes fake players too, within its 500.
         game_loop::npc::fake_player::notice_fake_players(world, npc_oid, 500.0);
     }
@@ -410,6 +412,20 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
 
+    // `getTarget().isPlayer() && getTarget().asPlayer().isAlikeDead()`: the
+    // AI's target (`NpcAi.target`, which a kill leaves on the corpse) is a
+    // dead or feigning player. "Do not leave dead player": such a mob stays
+    // put — after the walk home below, which a corpse only stops with
+    // `AttackablesCampPlayerCorpses` (False on the dist) — and neither follows
+    // its leader nor wanders.
+    let target = world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .map_or(0, |ai| ai.target);
+    let dead_player_target = target != 0
+        && world.objects.has_component::<crate::model::Player>(&target)
+        && helpers::is_alike_dead(world, target);
+
     // A minion has no spawn of its own (`MinionList.initializeNpc` never sets
     // one), so it neither walks home nor wanders: it keeps to its leader while
     // the leader lives, and otherwise stands.
@@ -422,7 +438,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .get_component::<components::stats::Vitals>(&leader)
             .is_some_and(|v| !v.dead)
             && !helpers::is_alike_dead(world, leader);
-        if leader_alive {
+        if leader_alive && !dead_player_target {
             follow_leader(world, npc_oid, leader);
         }
         return;
@@ -470,7 +486,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
     let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
-    if dist_sq > max_drift * max_drift {
+    let camp = dead_player_target && world.cfg.npc.attackables_camp_player_corpses;
+    if dist_sq > max_drift * max_drift && !camp {
         // `!npc.isWalker()`: a route NPC's way home is its route. And
         // `onIntentionMoveTo` refuses a caster.
         if world
@@ -489,6 +506,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         super::set_walking(world, npc_oid);
         super::clear_aggro(world, npc_oid);
         super::set_move_to_intention(world, npc_oid, spawn.0, spawn.1, spawn.2);
+    } else if dead_player_target {
+        // "Do not leave dead player".
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
         // The random-walk roll first offers the mob its buffs; one that finds
         // a target ends the think.

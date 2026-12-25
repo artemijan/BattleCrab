@@ -51,12 +51,14 @@ pub(crate) fn flag_of(world: &World, oid: i32) -> u8 {
         .map_or(0, |s| s.flag)
 }
 
+/// `isInsideZone(PEACE) || isInsideZone(NO_PVP)`: a peace zone, or a
+/// `NoPvPZone` past its `onEnter` gates.
 fn in_peace(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(
         world,
         oid,
         crate::data::zone_data::ZoneKind::Peace,
-    )
+    ) || crate::game_loop::space::zones::in_no_pvp(world, oid)
 }
 
 /// In an `ArenaZone` (`ZoneId.PVP`): free-for-all, and hostile actions there
@@ -71,9 +73,13 @@ pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
 /// Java `isInsideZone(ZoneId.PVP)` in full: an arena, or a siege zone whose
 /// siege is running — `SiegeZone.onEnter` sets `ZoneId.PVP` next to
 /// `ZoneId.SIEGE`, and only when `isActiveSiege()`. This is what a death or a
-/// kill reads; [`in_pvp_zone`] alone is the arena half.
+/// kill reads; [`in_pvp_zone`] alone is the arena half. Either way
+/// `Creature.isInsideZone(PVP)` is `PVP > 0 && PEACE == 0 && NO_PVP == 0`, so
+/// a peace or `NoPvPZone` overlapping the running siege zone turns it off
+/// (the arena half reads the cached mask, which already folds both in).
 pub(crate) fn inside_pvp_zone(world: &World, oid: i32) -> bool {
-    in_pvp_zone(world, oid) || active_siege_residence(world, oid).is_some()
+    in_pvp_zone(world, oid)
+        || (active_siege_residence(world, oid).is_some() && !in_peace(world, oid))
 }
 
 /// The castle id of the active siege zone the creature stands in, if any. A
@@ -212,7 +218,7 @@ fn same_command_channel(world: &World, a_oid: i32, b_oid: i32) -> bool {
 /// 5. A party member: no.
 /// 6. A player in the Olympiad: only its opponent once the battle is on.
 /// 7. A player on an event: on a solo event yes, otherwise the other team.
-/// 8. A playable: no in a peace zone; no inside the same command channel
+/// 8. A playable: no in a peace or `NO_PVP` zone; no inside the same command channel
 ///    (`AltCommandChannelFriends`); the castle-siege sides (two defender
 ///    clans no, two attacker clans only after the first mid victory); the
 ///    clan war (MUTUAL, or a declaration whose declaring clan is this

@@ -249,6 +249,10 @@ pub struct ZoneFlags {
     /// The `eventId` of the `SwampZone` the player was last inside (0 for
     /// none), edge-triggering its `OnEventTrigger` on and off.
     pub swamp_event: i32,
+    /// Inside a `NoPvPZone` by geometry (its `_characterList`), edge-triggering
+    /// its `onEnter`/`onExit` `broadcastInfo`. `ZoneId.NO_PVP` itself is
+    /// [`in_no_pvp`](crate::game_loop::space::zones::in_no_pvp).
+    pub in_no_pvp_zone: bool,
 }
 
 impl Default for ZoneFlags {
@@ -272,6 +276,7 @@ impl Default for ZoneFlags {
             in_jail: false,
             mother_tree: None,
             swamp_event: 0,
+            in_no_pvp_zone: false,
         }
     }
 }

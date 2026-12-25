@@ -22,10 +22,8 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** NO_PVP tail: `Player.isAutoAttackable`'s playable leg (`pvp::is_player_auto_attackable`, `in_peace`) and the active-siege half of `isInsideZone(PVP)` (`pvp::inside_pvp_zone`) do not read `NO_PVP`; `NoPvPZone`'s enter/exit `broadcastInfo` is not sent. Inert on the dist (no `NoPvPZone` in the datapack); left out of `pvp.rs` while the faction work ran there — round46-backlog-ai §Left
 ## Network/packets
 
-- [ ] **M** Custom starting location: `StartingLocation.ini` (off on the dist) is not ported; new characters use the class template's points unless the faction system's `StartingLocation` applies — round46-backlog-faction §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
@@ -56,7 +54,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Olympiad: a defaulted match is dropped at once — 2026-12-22 §C (deliberate deviation F259)
 - [ ] **M** Resurrection on a siege field: the battleground scroll is let through — 2026-12-22 §A (deliberate)
 - [ ] **M** A bad chat type or empty text is dropped, not disconnected — 2026-12-22-round2 §Status (Chat 1.14) (deliberate deviation)
-- [ ] **M** Fake-player whisper branch — 2026-12-22-round2 §Chat, Not covered (fake players off)
 - [ ] **M** Siege maxConcurrent (5) — 2026-12-23-round3 §1.5 (never reached on this dist)
 - [ ] **M** OpFishingCast/OpFishingPumping/OpFishingReeling conditions and the fishing skills — round4-fishing §Not reached (no dist skill uses them)
 - [ ] **M** PlayerStat rod branch NPE for a rod with no `<rod>` row — round4-fishing §Not reached (unreachable)
@@ -70,9 +67,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** AttackTrait with an `<amount>` key: Java throws on load, the port merges a harmless NONE — round7-effects-damage §Not reached (no dist data uses it)
 - [ ] **M** MagicalDamageRange/FatalBlow `power` has no default — round7-effects-damage §Not reached (every dist skill sets it)
 - [ ] **M** EnergyDamage criticalChance read with getInt — round7-effects-damage §Not reached (every dist value is whole)
-- [ ] **M** ATTACKABLES_CAMP_PLAYER_CORPSES branch — round7-monster-ai §4.5 (config off)
 - [ ] **M** Npc.hasRandomAnimation tests MAX_NPC_ANIMATION for every NPC; the port uses the monster bound for attackables — round7-monster-ai §5.3 (both keys positive on the dist)
-- [ ] **M** Fake-player branches of AttackableAI/Creature — round7-monster-ai §Not reached (no fake players)
 - [ ] **M** A confused player may force-attack (gate missing) — round8-creature §5.16 (CONFUSED never set on the dist)
 - [ ] **M** Transformation's `;`-separated id-list form — round8-effects-control §Not reached (no dist skill uses it)
 - [ ] **M** Untargetable and BlockChat canStart do not mask the flag on non-players — round8-effects-control §Not reached (no dist skill aims them at one)
@@ -90,8 +85,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** A value Java fails to parse drops the item in Java; the port takes defaults — round8-templates §Not reached (every dist value parses)
 - [ ] **M** ClientHardwareInfoHolder fields not stored — round9-session §Not reached (only needed if HardwareInfo limits are enabled)
 - [ ] **M** Champion lottery's instance gate — round9-hp-npc §5.8 (ChampionEnable false)
-- [ ] **M** FakePlayerInfo has no writer — round9-info-packets §Not reached (fake players off)
-- [ ] **M** NOPVPZONE compass code — round9-info-packets §Not reached (no NoPvPZone in the datapack)
 - [ ] **M** Player.canLogout isSubclassLocked — round9-session §4.2 (a class change runs inside one packet)
 - [ ] **M** EnterWorld branches: PC café points, attendance, wedding, restart schedule, server news, screen welcome, delayed HWID checks, fake players, CnameTemplate, StartingLevel/SP — round9-session §Not reached (configs off or inert)
 - [ ] **M** EffectList is7Signs exemption from limit eviction — round9-skill-runtime §3.4 (no Seven Signs skill)
@@ -100,7 +93,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Npc talk blocking (notMoveUntil, NpcTalkBlockingTime, PLAYER_MOVEMENT_BLOCK_TIME) — round10-combat-packets §Not reached, round10-item-click-handlers §Not reached (inert at dist value 0)
 - [ ] **M** Airship helm click (ControllableAirShip) — round10-combat-packets §Not reached (no controllable airship spawns)
 - [ ] **M** MercTicket refusals send an extra ActionFailed — round10-item-click-handlers §3.3 (client-only, no state change)
-- [ ] **M** NpcClick fake-player follow — round10-item-click-handlers §Not reached (no fake players)
 - [ ] **M** useEquippableItem's abortAttack() — round10-player-a §1.5 (unreachable: a mid-swing equip is queued)
 - [ ] **M** DecayTaskManager player branch OfflinePlayLogoutOnDeath / DisconnectAfterDeath — round10-player-ai §Not reached (offline play off; DisconnectAfterDeath False)
 - [ ] **M** disarmWeapons combat-flag refusal and abortAttack() — round10-player-b §5.1 (unreachable)
@@ -145,7 +137,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** TrapRemove ON_TRAP_ACTION event — round12-summon-gather-aggro §4.8 (no script listens)
 - [ ] **M** DlgAnswer `.offlineplay` and wedding (USER_ENGAGE) branches — round13-net-b5 §2.4 (custom features, off)
 - [ ] **M** MerchantZeroSellPrice in ExBuySellList/RequestSellItem/RequestRefundItem — round13-net-b5 §6.3 (custom config off)
-- [ ] **M** Monster.isAutoAttackable GUARD_ATTACK_AGGRO_MOB and fake-player arms — round13-npc-world §2.9, round7-monster-ai §6.5 (config off, no fake players)
 - [ ] **M** Monster.setUseRaidCurse — round13-npc-world §2.10 (never called; default matches)
 - [ ] **M** Spawn getHighZ for a `zone=` spawn — round13-npc-world §4.3 (no dist spawn uses zone=)
 - [ ] **M** Script-set raid minion with no master counts for the CC loot claim — round13-npc-world §7.3 (not on the dist)

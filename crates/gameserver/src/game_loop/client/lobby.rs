@@ -196,12 +196,14 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
         return refuse(world, account, pkt.name);
     };
-    // `initNewChar`: with `EnableFactionSystem` (off on the dist) every new
-    // character starts at `StartingLocation`; otherwise
+    // `initNewChar`: with `StartingLocation.ini`'s `CustomStartingLocation`
+    // every new character starts at its point; else with
+    // `EnableFactionSystem` at `StartingLocation`; otherwise
     // `PlayerTemplate.getCreationPoint`, one of the template's points at
-    // random (five per starting class). (`StartingLocation.ini`'s custom
-    // point, which Java tests first, is not ported; it is off as well.)
-    let spawn = if world.cfg.custom_misc.faction_system_enabled {
+    // random (five per starting class). Both customs are off on the dist.
+    let spawn = if world.cfg.custom_misc.custom_starting_location_enabled {
+        world.cfg.custom_misc.custom_starting_location
+    } else if world.cfg.custom_misc.faction_system_enabled {
         world.cfg.custom_misc.faction_starting_location
     } else {
         template

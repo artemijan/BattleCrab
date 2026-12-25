@@ -157,7 +157,7 @@ By package (units / lines):
 | `gameserver/config/custom/ScreenWelcomeMessageConfig.java` | 46 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/SellBuffsConfig.java` | 52 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |
 | `gameserver/config/custom/ServerTimeConfig.java` | 42 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
-| `gameserver/config/custom/StartingLocationConfig.java` | 48 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
+| `gameserver/config/custom/StartingLocationConfig.java` | 48 | n/a | config/custom_misc.rs | Custom feature off on this dist; all four keys read, `CharacterCreate.initNewChar` uses them, round 47 (`parity-audit-2026-12-24-round47-backlog-tail.md`) |
 | `gameserver/config/custom/StartingTitleConfig.java` | 44 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/TransmogConfig.java` | 61 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/WalkerBotProtectionConfig.java` | 42 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |

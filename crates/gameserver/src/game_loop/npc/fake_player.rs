@@ -529,10 +529,23 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
     let Some(from) = crate::game_loop::space::position::maybe_position(world, npc) else {
         return;
     };
+    // `isAggressiveTowards`' `me.isMonster()` arm, for a target with no player
+    // behind it: without `AltMobAgroInPeaceZone` (True on the dist) a monster
+    // leaves alone a fake player standing in a peace zone that is also a
+    // `NO_PVP` one.
+    let peace_spared = !world.cfg.npc.alt_mob_agro_in_peace_zone
+        && super::npc_template(world, npc).is_some_and(|t| t.is_monster());
     let seen: Vec<i32> = live_creatures_in_range(world, npc, range)
         .into_iter()
         .filter(|&t| {
             is_fake(world, t)
+                && !(peace_spared
+                    && crate::game_loop::space::zones::in_zone(
+                        world,
+                        t,
+                        crate::data::zone_data::ZoneKind::Peace,
+                    )
+                    && crate::game_loop::space::zones::in_no_pvp(world, t))
                 && !helpers::is_alike_dead(world, t)
                 && !crate::game_loop::combat::damage_message::is_invul(world, t)
                 && crate::game_loop::combat::target::is_auto_attackable(world, npc, t)

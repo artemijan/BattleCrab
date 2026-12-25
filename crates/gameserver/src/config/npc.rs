@@ -159,22 +159,17 @@ pub struct NpcConfig {
     /// `CorpseConsumeSkillAllowedTimeBeforeDecay` (ms) — a corpse this close
     /// to decaying is too old to sweep or harvest.
     pub corpse_consume_skill_allowed_time_before_decay: i32,
-    // `AltAttackableNpcs` (second below) is wired — see its doc. The other
-    // three are **parsed and inert at the shipped values**, the same
-    // way `PvpConfig`'s anti-feed block is: each guards a Java branch that
-    // does nothing at the value this dist ships, so the port already agrees
-    // with it. They are carried so the values are visible and so a change of
-    // mind is an edit at one named place rather than a new concept.
+    // All four are wired; at the shipped values the other three (all but
+    // `AltAttackableNpcs`) leave their Java branches inert.
     //
     /// `AltMobAgroInPeaceZone` — **True**. `AttackableAI:169` reads
     /// `if (!ALT_MOB_AGRO_IN_PEACEZONE && target.isInsideZone(PEACE) &&
     /// target.isInsideZone(NO_PVP))`, so with it on the skip never fires and
-    /// mobs aggro everywhere. The port has no peace-zone aggro gate, which is
-    /// that same behaviour — and off it would change nothing either (compared
-    /// round 45): Java asks it only in `isAggressiveTowards`'s monster arm
-    /// for a target with no player behind it (a fake player), and only inside
-    /// a `NO_PVP` zone, which only a `NoPvPZone` sets — the datapack defines
-    /// none, so the port loads no such zone type.
+    /// mobs aggro everywhere. Java asks it only in `isAggressiveTowards`'s
+    /// monster arm for a target with no player behind it (a fake player), and
+    /// only inside a `NO_PVP` zone, which only a `NoPvPZone` sets — the
+    /// datapack defines none. Read by `fake_player::notice_fake_players`
+    /// (round 47).
     pub alt_mob_agro_in_peace_zone: bool,
     /// `AltAttackableNpcs` — **False** on this dist (Java/retail default
     /// `True`). It feeds `Npc.canBeAttacked()`, not
@@ -188,16 +183,15 @@ pub struct NpcConfig {
     /// `(target.isPlayer() && !ATTACKABLES_CAMP_PLAYER_CORPSES &&
     /// target.isAlikeDead())` into the drift-home test, so a mob that killed
     /// someone out past `MaxDriftRange` walks back instead of standing over
-    /// the body. The port lands there by a shorter route: `think_attack` drops
-    /// a dead target from the aggro list, so the very next think takes the
-    /// no-target branch and goes home. Wiring `True` would mean *keeping* a
-    /// corpse as a target, which is a real change to the attack loop for no
-    /// gain at this dist's value.
+    /// the body; with it on the mob stays by the corpse (the AI target a kill
+    /// leaves behind, `NpcAi.target`). Read by `npc::ai::think::think_active`.
     pub attackables_camp_player_corpses: bool,
-    /// `GuardAttackAggroMob` — **False**, and `Monster:74` reads
+    /// `GuardAttackAggroMob` — **False**. `Monster:79` reads
     /// `if (GUARD_ATTACK_AGGRO_MOB && getTemplate().isAggressive() &&
-    /// (attacker instanceof Guard))`, so the branch never runs: a guard
-    /// hitting an aggressive monster does not make it turn on the guard.
+    /// (attacker instanceof Guard))`, and `AttackableAI:412` has a guard's
+    /// scan hate the monsters that answer open to it. Read by
+    /// `combat::target::is_auto_attackable` and
+    /// `npc::ai::perception::guard_mob_scan`.
     pub guard_attack_aggro_mob: bool,
 }
 

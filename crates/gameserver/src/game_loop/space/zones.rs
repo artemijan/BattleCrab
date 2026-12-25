@@ -319,6 +319,32 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // active-siege state just refreshed above.
     update_danger_and_compass(world, object_id, new_mask, (pos.x, pos.y, pos.z));
 
+    // `NoPvPZone.onEnter/onExit`: "Send player info to nearby players"
+    // (`broadcastInfo`, the `CharInfo` and relations to each onlooker) — on
+    // entry unless the `PeaceZoneMode` 1 siege-participant return came first
+    // (mode 2 sets no flag but still sends), on exit unless mid-teleport.
+    let in_no_pvp_zone = world
+        .data
+        .zone_data
+        .zones_at(pos.x, pos.y, pos.z)
+        .any(|z| z.kind == ZoneKind::NoPvp);
+    if in_no_pvp_zone != flags.in_no_pvp_zone {
+        if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+            f.in_no_pvp_zone = in_no_pvp_zone;
+        }
+        let send = if in_no_pvp_zone {
+            !(world.cfg.general.peace_zone_mode == 1 && pvp::has_siege_state(world, object_id))
+        } else {
+            !world
+                .objects
+                .get_component::<crate::model::Player>(&object_id)
+                .is_some_and(|p| p.teleporting)
+        };
+        if send {
+            crate::game_loop::character::player_info::broadcast_char_info_now(world, object_id);
+        }
+    }
+
     // FishingZone.onEnter/onExit → the `ExAutoFishAvailable` poll (G32).
     let in_fishing = in_zone(world, object_id, ZoneKind::Fishing);
     if in_fishing != flags.in_fishing_zone {

@@ -21,6 +21,7 @@ pub const FAKE_PLAYERS_CONFIG_FILE: &str = "config/Custom/FakePlayers.ini";
 pub const PASSWORD_CHANGE_CONFIG_FILE: &str = "config/Custom/PasswordChange.ini";
 pub const PVP_ANNOUNCE_CONFIG_FILE: &str = "config/Custom/PvpAnnounce.ini";
 pub const FACTION_SYSTEM_CONFIG_FILE: &str = "config/Custom/FactionSystem.ini";
+pub const STARTING_LOCATION_CONFIG_FILE: &str = "config/Custom/StartingLocation.ini";
 
 /// `Custom/CustomMailManager.ini` — the inbound `custom_mail` table poll.
 #[derive(Debug, Clone)]
@@ -309,6 +310,13 @@ pub struct CustomMiscConfig {
     /// side with that many more players online than the other takes no one.
     pub faction_balance_online_players: bool,
     pub faction_balance_player_exceed_limit: i32,
+    /// `StartingLocation.ini`'s `CustomStartingLocation`
+    /// (`StartingLocationConfig.CUSTOM_STARTING_LOC`): every new character
+    /// starts at `CustomStartingLocX/Y/Z`, ahead of the faction system's
+    /// point. False on this dist.
+    pub custom_starting_location_enabled: bool,
+    /// `CustomStartingLocX/Y/Z` (50821, 186527, -3625, Giran Harbor).
+    pub custom_starting_location: (i32, i32, i32),
 }
 
 impl Default for CustomMiscConfig {
@@ -354,6 +362,8 @@ impl Default for CustomMiscConfig {
             faction_specific_chat: true,
             faction_balance_online_players: true,
             faction_balance_player_exceed_limit: 20,
+            custom_starting_location_enabled: false,
+            custom_starting_location: (50821, 186527, -3625),
         }
     }
 }
@@ -370,6 +380,7 @@ impl CustomMiscConfig {
         let password = PropertiesParser::load_rel(root, PASSWORD_CHANGE_CONFIG_FILE);
         let announce = PropertiesParser::load_rel(root, PVP_ANNOUNCE_CONFIG_FILE);
         let faction = PropertiesParser::load_rel(root, FACTION_SYSTEM_CONFIG_FILE);
+        let start = PropertiesParser::load_rel(root, STARTING_LOCATION_CONFIG_FILE);
         Self {
             online_command: online.get_bool("EnableOnlineCommand", d.online_command),
             shop_min_range_from_player: shop
@@ -448,6 +459,13 @@ impl CustomMiscConfig {
                 "BalancePlayerExceedLimit",
                 d.faction_balance_player_exceed_limit,
             ),
+            custom_starting_location_enabled: start
+                .get_bool("CustomStartingLocation", d.custom_starting_location_enabled),
+            custom_starting_location: (
+                start.get_int("CustomStartingLocX", d.custom_starting_location.0),
+                start.get_int("CustomStartingLocY", d.custom_starting_location.1),
+                start.get_int("CustomStartingLocZ", d.custom_starting_location.2),
+            ),
         }
     }
 }
@@ -525,6 +543,11 @@ mod tests {
         assert!(misc.faction_respawn_at_base && !misc.faction_auto_nobless);
         assert!(misc.faction_specific_chat && misc.faction_balance_online_players);
         assert_eq!(misc.faction_balance_player_exceed_limit, 20);
+        assert!(
+            !misc.custom_starting_location_enabled,
+            "CustomStartingLocation = False"
+        );
+        assert_eq!(misc.custom_starting_location, (50821, 186527, -3625));
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);
         assert_eq!(misc.buffer_max_schemes, 4, "BufferMaxSchemesPerChar = 4");
