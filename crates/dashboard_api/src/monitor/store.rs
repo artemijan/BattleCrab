@@ -74,6 +74,10 @@ pub const COLUMNS: &[Column] = &[
     col("tick_busy_micros_total", Agg::Sum, true),
     col("ticks", Agg::Sum, true),
     col("tick_overruns", Agg::Sum, true),
+    col("panics_contained", Agg::Sum, true),
+    col("db_writes_failed", Agg::Sum, true),
+    col("player_save_retries", Agg::Sum, true),
+    col("db_queue_depth", Agg::Max, true),
 ];
 
 pub fn column(name: &str) -> Option<&'static Column> {

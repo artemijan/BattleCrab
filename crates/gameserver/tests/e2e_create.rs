@@ -344,6 +344,7 @@ async fn start_game(
             cfg,
             security: security.clone(),
             install_scripts: gameserver::scripts::install,
+            heartbeat: Default::default(),
         },
     );
 

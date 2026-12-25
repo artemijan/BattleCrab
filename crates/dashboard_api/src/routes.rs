@@ -226,6 +226,7 @@ mod tests {
             smtp_password: String::new(),
             // Empty: captcha disabled, like SMTP — tests never touch the network.
             turnstile_secret: String::new(),
+            alert_webhook: String::new(),
         }
     }
 

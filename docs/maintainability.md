@@ -308,3 +308,12 @@ Watch: `conditions::eval` is at 298, so a new condition arm needs its own functi
 | Monster AI | `World::summon_regions`, a region index of summons only: `npc_ai_tick_400p_mixed` 13.7 ms → 6.4 ms. Make an NPC a summon only through `World::set_summon_owner`; debug and test builds check the index every tick |
 | CI | `Fmt & clippy` job (`-D warnings`, pinned toolchain); a deploy waits for it |
 | Tests | 6779 passed, 7 of them new |
+
+### Round M11 (2026-12-25): saves, alerts, frozen loop
+
+| Area | Result |
+|---|---|
+| Saves | A character save that meets a full or locked database is retried until it works (`store_player`); the commands behind it wait. A save the database rejects outright is still dropped, but counted. Series `db_writes_failed`, `player_save_retries`, `db_queue_depth`. Other writes are counted, not retried |
+| Alerts | `dashboard_api::alerts`: down, restarted, panic, lost write, save retry, failed backup, slow ticks, to the webhook in `DASHBOARD_ALERT_WEBHOOK`. See `docs/MONITORING.md` §11 |
+| Frozen loop | `game_loop/watchdog.rs`: 60 s without a beat ends the process for a restart. In the process and not systemd's `WatchdogSec`, so it can name the step that hangs and flush the database first |
+| Tests | 6789 passed, 10 of them new. Checked by hand: a server with an injected endless sleep exited with status 1 after 60 s, naming the step |

@@ -65,6 +65,7 @@ fn test_config() -> DashboardConfig {
         // Captcha stays disabled by default, same rationale as SMTP. Tests
         // that exercise the enabled path swap in `TurnstileVerifier::for_tests`.
         turnstile_secret: String::new(),
+        alert_webhook: String::new(),
     }
 }
 

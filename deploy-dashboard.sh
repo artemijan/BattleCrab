@@ -104,6 +104,7 @@ DASHBOARD_SMTP_PASSWORD="${DASHBOARD_SMTP_PASSWORD:-}"
 # secret. Leave empty to deploy with the captcha disabled (the API warns at
 # boot). The SITE key is public and is baked into the SPA bundle at build time.
 DASHBOARD_TURNSTILE_SECRET="${DASHBOARD_TURNSTILE_SECRET:-}"
+DASHBOARD_ALERT_WEBHOOK="${DASHBOARD_ALERT_WEBHOOK:-}"
 TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
 
 # --- Cloudflare Tunnel --------------------------------------------------------
@@ -294,6 +295,13 @@ else
     echo "    Registration, password-reset and throttled logins will not require a"
     echo "    Turnstile check. Set it (and TURNSTILE_SITE_KEY) in deploy.env."
     echo
+fi
+
+if [[ -n "$DASHBOARD_ALERT_WEBHOOK" ]]; then
+    echo "    alerts ENABLED"
+    env_line DASHBOARD_ALERT_WEBHOOK "$DASHBOARD_ALERT_WEBHOOK"
+else
+    echo "    NOTE: no alerts, DASHBOARD_ALERT_WEBHOOK is unset."
 fi
 
 if [[ -n "$DASHBOARD_SMTP_HOST" && -n "$DASHBOARD_SMTP_USERNAME" && -n "$DASHBOARD_SMTP_PASSWORD" ]]; then

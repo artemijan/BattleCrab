@@ -243,6 +243,7 @@ pub(crate) async fn store_ground_items(db: &DatabaseConnection, items: &[GroundI
         return;
     }
     let Ok(tx) = db.begin().await else {
+        crate::health::writes_failed().incr();
         warn!("store_ground_items: could not open a transaction");
         return;
     };

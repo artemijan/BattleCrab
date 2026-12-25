@@ -91,6 +91,11 @@ const DEFAULT_SMTP_FROM: &str = "BattleCrab <no-reply@battlecrab.com>";
 /// (`TURNSTILE_SITE_KEY` → `web/dashboard/build.ts`); the server never needs it.
 pub const TURNSTILE_SECRET_ENV: &str = "DASHBOARD_TURNSTILE_SECRET";
 
+/// Environment variable holding the webhook alerts go to (`alerts`): Discord,
+/// Slack or Telegram. Environment-only, because whoever has the address can
+/// post there. Unset means no alerts.
+pub const ALERT_WEBHOOK_ENV: &str = "DASHBOARD_ALERT_WEBHOOK";
+
 pub struct DashboardConfig {
     pub bind_address: String,
     pub port: u16,
@@ -216,6 +221,10 @@ pub struct DashboardConfig {
     /// From `DASHBOARD_TURNSTILE_SECRET` — never the config file. Empty
     /// disables the captcha entirely (see `turnstile`).
     pub turnstile_secret: String,
+
+    /// From `DASHBOARD_ALERT_WEBHOOK` — never the config file. Empty means no
+    /// alerts (see `alerts`).
+    pub alert_webhook: String,
 }
 
 impl DashboardConfig {
@@ -349,6 +358,7 @@ impl DashboardConfig {
 
             // Environment-only, like the session secret. Empty = disabled.
             turnstile_secret: std::env::var(TURNSTILE_SECRET_ENV).unwrap_or_default(),
+            alert_webhook: std::env::var(ALERT_WEBHOOK_ENV).unwrap_or_default(),
         }
     }
 }

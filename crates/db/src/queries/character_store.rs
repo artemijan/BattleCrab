@@ -5,6 +5,7 @@ use super::super::CreateResult;
 use super::super::NewCharacter;
 use super::super::PlayerSaveData;
 use super::{insert_or_warn, item_row_model, today};
+use crate::health::write_failed;
 use commons::util::now_millis;
 use entities::entity;
 
@@ -20,7 +21,6 @@ use entities::sea_orm::{
 };
 use tracing::error;
 use tracing::info;
-use tracing::warn;
 
 /// One `character_shortcuts` row upsert. A slot is keyed by (char, page, slot,
 /// class index), so re-saving the same slot overwrites what it holds rather
@@ -74,7 +74,7 @@ async fn upsert_shortcut(
         .exec(db)
         .await;
     if let Err(e) = res {
-        warn!("DB thread: upsert_shortcut failed: {e}");
+        write_failed("upsert_shortcut", &e);
     }
 }
 /// One `character_macroses` row upsert, keyed by (char, macro id) so re-saving
@@ -111,7 +111,7 @@ fn macro_upsert(
 async fn upsert_macro(db: &DatabaseConnection, char_id: i32, m: &data::model::shortcut::Macro) {
     let res = macro_upsert(char_id, m).exec(db).await;
     if let Err(e) = res {
-        warn!("DB thread: upsert_macro failed: {e}");
+        write_failed("upsert_macro", &e);
     }
 }
 /// Case-insensitive character-name existence check (`getIdByName`).
@@ -329,15 +329,36 @@ pub(crate) async fn create_character(
 /// shortcut/macro edits and quest progress made since the last flush. Child
 /// tables are rewritten wholesale (delete-this-owner + re-insert), which is
 /// atomic inside the transaction and doubles as the delete path — anything no
-/// longer in memory is gone from the DB after the flush. On any error the
-/// transaction is dropped (rolled back) and logged, leaving the last good save
-/// intact.
+/// longer in memory is gone from the DB after the flush.
+///
+/// An error drops (rolls back) the transaction, leaving the last good save. A
+/// temporary one (`commons::db::is_transient`: disk full, database locked) is
+/// tried again until it works, because after a logout this is the only copy of
+/// the character's last minutes. The DB thread waits meanwhile, on purpose:
+/// commands stay in order, so nobody can load the character as it was before.
 pub(crate) async fn store_player(db: &DatabaseConnection, s: &PlayerSaveData) {
-    if let Err(e) = store_player_tx(db, s).await {
-        error!(
-            "store_player: flush for char {} failed (rolled back): {e}",
-            s.base.object_id
-        );
+    let char_id = s.base.object_id;
+    let mut attempt = 0;
+    loop {
+        match store_player_tx(db, s).await {
+            Ok(()) => {
+                if attempt > 0 {
+                    info!("store_player: char {char_id} saved after {attempt} retries");
+                }
+                return;
+            }
+            Err(e) if commons::db::is_transient(&e) => {
+                crate::health::save_retries().incr();
+                error!("store_player: char {char_id} not saved yet, will retry: {e}");
+                tokio::time::sleep(crate::health::retry_delay(attempt)).await;
+                attempt = attempt.saturating_add(1);
+            }
+            Err(e) => {
+                crate::health::writes_failed().incr();
+                error!("store_player: flush for char {char_id} failed (rolled back): {e}");
+                return;
+            }
+        }
     }
 }
 async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<(), DbErr> {
@@ -895,7 +916,7 @@ async fn delete_char_social_and_book_rows(db: &DatabaseConnection, char_id: i32)
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_contacts failed: {e}");
+        write_failed("delete_char character_contacts", &e);
     }
     if let Err(e) = character_friends::Entity::delete_many()
         .filter(
@@ -906,42 +927,42 @@ async fn delete_char_social_and_book_rows(db: &DatabaseConnection, char_id: i32)
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_friends failed: {e}");
+        write_failed("delete_char character_friends", &e);
     }
     if let Err(e) = character_hennas::Entity::delete_many()
         .filter(character_hennas::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_hennas failed: {e}");
+        write_failed("delete_char character_hennas", &e);
     }
     if let Err(e) = character_macroses::Entity::delete_many()
         .filter(character_macroses::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_macroses failed: {e}");
+        write_failed("delete_char character_macroses", &e);
     }
     if let Err(e) = character_quests::Entity::delete_many()
         .filter(character_quests::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_quests failed: {e}");
+        write_failed("delete_char character_quests", &e);
     }
     if let Err(e) = character_tpbookmark::Entity::delete_many()
         .filter(character_tpbookmark::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_tpbookmark failed: {e}");
+        write_failed("delete_char character_tpbookmark", &e);
     }
     if let Err(e) = character_recipebook::Entity::delete_many()
         .filter(character_recipebook::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_recipebook failed: {e}");
+        write_failed("delete_char character_recipebook", &e);
     }
 }
 
@@ -954,42 +975,42 @@ async fn delete_char_skill_and_class_rows(db: &DatabaseConnection, char_id: i32)
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_shortcuts failed: {e}");
+        write_failed("delete_char character_shortcuts", &e);
     }
     if let Err(e) = character_skills::Entity::delete_many()
         .filter(character_skills::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_skills failed: {e}");
+        write_failed("delete_char character_skills", &e);
     }
     if let Err(e) = character_skills_save::Entity::delete_many()
         .filter(character_skills_save::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_skills_save failed: {e}");
+        write_failed("delete_char character_skills_save", &e);
     }
     if let Err(e) = character_subclasses::Entity::delete_many()
         .filter(character_subclasses::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_subclasses failed: {e}");
+        write_failed("delete_char character_subclasses", &e);
     }
     if let Err(e) = heroes::Entity::delete_many()
         .filter(heroes::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char heroes failed: {e}");
+        write_failed("delete_char heroes", &e);
     }
     if let Err(e) = olympiad_nobles::Entity::delete_many()
         .filter(olympiad_nobles::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char olympiad_nobles failed: {e}");
+        write_failed("delete_char olympiad_nobles", &e);
     }
 }
 
@@ -1013,35 +1034,35 @@ async fn delete_char_items(db: &DatabaseConnection, char_id: i32) {
             .exec(db)
             .await
         {
-            warn!("DB thread: delete_char pets failed: {e}");
+            write_failed("delete_char pets", &e);
         }
         if let Err(e) = item_variations::Entity::delete_many()
             .filter(item_variations::Column::ItemId.is_in(item_ids.clone()))
             .exec(db)
             .await
         {
-            warn!("DB thread: delete_char item_variations failed: {e}");
+            write_failed("delete_char item_variations", &e);
         }
         if let Err(e) = item_special_abilities::Entity::delete_many()
             .filter(item_special_abilities::Column::ObjectId.is_in(item_ids.clone()))
             .exec(db)
             .await
         {
-            warn!("DB thread: delete_char item_special_abilities failed: {e}");
+            write_failed("delete_char item_special_abilities", &e);
         }
         if let Err(e) = entity::item_elementals::Entity::delete_many()
             .filter(entity::item_elementals::Column::ItemId.is_in(item_ids.clone()))
             .exec(db)
             .await
         {
-            warn!("DB thread: delete_char item_elementals failed: {e}");
+            write_failed("delete_char item_elementals", &e);
         }
         if let Err(e) = item_variables::Entity::delete_many()
             .filter(item_variables::Column::Id.is_in(item_ids))
             .exec(db)
             .await
         {
-            warn!("DB thread: delete_char item_variables failed: {e}");
+            write_failed("delete_char item_variables", &e);
         }
     }
     if let Err(e) = items::Entity::delete_many()
@@ -1049,7 +1070,7 @@ async fn delete_char_items(db: &DatabaseConnection, char_id: i32) {
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char items failed: {e}");
+        write_failed("delete_char items", &e);
     }
 }
 
@@ -1062,38 +1083,38 @@ async fn delete_char_remaining_rows(db: &DatabaseConnection, char_id: i32) {
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char merchant_lease failed: {e}");
+        write_failed("delete_char merchant_lease", &e);
     }
     if let Err(e) = character_reco_bonus::Entity::delete_many()
         .filter(character_reco_bonus::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_reco_bonus failed: {e}");
+        write_failed("delete_char character_reco_bonus", &e);
     }
     if let Err(e) = character_instance_time::Entity::delete_many()
         .filter(character_instance_time::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_instance_time failed: {e}");
+        write_failed("delete_char character_instance_time", &e);
     }
     if let Err(e) = character_variables::Entity::delete_many()
         .filter(character_variables::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_variables failed: {e}");
+        write_failed("delete_char character_variables", &e);
     }
     if let Err(e) = character_daily_rewards::Entity::delete_many()
         .filter(character_daily_rewards::Column::CharId.eq(char_id))
         .exec(db)
         .await
     {
-        warn!("DB thread: delete_char character_daily_rewards failed: {e}");
+        write_failed("delete_char character_daily_rewards", &e);
     }
     if let Err(e) = characters::Entity::delete_by_id(char_id).exec(db).await {
-        warn!("DB thread: delete_char failed: {e}");
+        write_failed("delete_char", &e);
     }
 }
 

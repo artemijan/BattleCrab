@@ -39,6 +39,7 @@ pub const SECAUTH_VAR_WTE: &str = "secauth_wte";
 
 mod boot;
 mod commands;
+pub mod health;
 mod queries;
 mod types;
 

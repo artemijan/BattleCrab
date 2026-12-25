@@ -235,6 +235,11 @@ These are enforced by structure and checked in review.
    Unit tests do not contain: there the guard passes the panic on, so it stays
    a test failure (`PanicLog::contain_in_tests`).
 
+   A loop that *hangs* is caught too (`game_loop/watchdog.rs`): the loop beats
+   at every step and event, and after 60 s without a beat `main` logs which one
+   hangs, flushes the queued database writes and exits nonzero, so systemd
+   restarts the server. Play since the last save is lost.
+
    > This is why `panic = "abort"` is **not** set in the release profile. It
    > would turn a single bad packet into a process kill.
 

@@ -457,6 +457,52 @@ function ServiceCharts({ data, game }: { data: MonitorSeries; game: boolean }) {
           ]}
         />
       )}
+      {game && (
+        <LineChart
+          title="Database — waiting commands (peak)"
+          {...p}
+          format={formatCount}
+          lines={[
+            {
+              label: "Waiting",
+              values: col(data, "db_queue_depth"),
+              color: C1,
+              description:
+                "Loads and saves queued for the database thread. Near zero is normal; a line that keeps growing means the database is not keeping up.",
+            },
+          ]}
+        />
+      )}
+      {game && (
+        // Counts per bucket: all three belong at zero.
+        <LineChart
+          title="Failures"
+          {...p}
+          format={formatCount}
+          lines={[
+            {
+              label: "Lost writes",
+              values: col(data, "db_writes_failed"),
+              color: C1,
+              description: "Database writes that failed and were given up on.",
+            },
+            {
+              label: "Save retries",
+              values: col(data, "player_save_retries"),
+              color: C2,
+              description:
+                "Character saves tried again because the database took no writes (disk full, locked). Not lost yet.",
+            },
+            {
+              label: "Contained panics",
+              values: col(data, "panics_contained"),
+              color: C3,
+              description:
+                "Server code that panicked and lost only its own work. The log names it.",
+            },
+          ]}
+        />
+      )}
       {/* `audit_blocked` should be a flat zero: the audit sink never drops,
           so a full queue stalls the caller instead, and this is where that
           cost shows. */}

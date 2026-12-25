@@ -58,6 +58,7 @@ mod tasks;
 mod tests;
 pub(crate) mod time;
 pub(crate) mod upkeep;
+pub mod watchdog;
 pub mod world;
 
 use crate::game_loop::character::inventory;
@@ -80,6 +81,7 @@ use crate::game_loop::items::ground_items;
 use net::handle_game_event;
 use npc::{ai, walkers};
 use stats::regen::{REGEN_TICK_PERIOD, run_npc_regen_tick, run_regen_tick};
+use watchdog::Activity;
 
 /// Base tick period. Slower Java rates (1 s, 5 s…) become `world.tick % N == 0`
 /// systems on top of this.
@@ -196,6 +198,8 @@ pub struct GameThreadChannels {
     /// Puts the scripts in the new world (`scripts::install`), right after
     /// `World::new`. Passed in, so that `game_loop` does not name `scripts`.
     pub install_scripts: fn(&mut World),
+    /// What `main` watches to notice a loop that hangs.
+    pub heartbeat: watchdog::Heartbeat,
 }
 
 /// Spawn the game thread. Returns its join handle so `main` can wait for the
@@ -225,6 +229,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         cfg,
         security,
         install_scripts,
+        heartbeat,
     } = ch;
     let mut world = World::new(
         link_tx,
@@ -297,6 +302,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // that step this tick, not the server (`panic_guard`).
     macro_rules! timed {
         ($name:literal, $body:expr) => {{
+            heartbeat.beat(Activity::Step($name));
             let start = Instant::now();
             let ran = catch_unwind(AssertUnwindSafe(|| {
                 $body;
@@ -317,7 +323,8 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         //    the deadline, so a packet no longer waits out the remainder of
         //    the 100 ms (the added-latency cost THREADING_MODEL §5 used to
         //    carry).
-        let events = pump_events_until(&mut world, &events_rx, deadline);
+        heartbeat.beat(Activity::Step("events"));
+        let events = pump_events_until(&mut world, &events_rx, deadline, &heartbeat);
         let event_work = events.busy;
         timings.push(("events", event_work));
 
@@ -494,6 +501,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         }
     }
 
+    heartbeat.rest();
     info!("GameLoop: stopped after {} ticks.", world.tick);
     boot::shutdown_flush(&mut world);
 }
@@ -533,7 +541,7 @@ struct EventProfile {
 /// Enough of an event to name it in a log line, captured *before* the handler
 /// consumes it. Copy, and never holds the packet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum EventLabel {
+pub(crate) enum EventLabel {
     /// A connect/disconnect/protocol-version event — no opcode to name.
     Net(&'static str),
     /// An inbound packet, by opcode. `ex` is the `0xD0` sub-opcode, which is
@@ -666,6 +674,7 @@ fn pump_events_until(
     world: &mut World,
     events_rx: &GameEventRx,
     deadline: Instant,
+    heartbeat: &watchdog::Heartbeat,
 ) -> EventProfile {
     let mut profile = EventProfile::default();
     /// Handle one event, timed and labelled into the profile. A macro rather
@@ -674,6 +683,7 @@ fn pump_events_until(
         ($event:expr) => {{
             let event = $event;
             let label = EventLabel::of(&event);
+            heartbeat.beat(Activity::Event(label));
             let start = Instant::now();
             panic_guard::contain(
                 world,

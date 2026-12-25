@@ -13,6 +13,7 @@
 //! Depends on `commons` and `entities` only; it reads the game database and
 //! the servers' monitor channels, never the game server crates.
 
+pub mod alerts;
 pub mod auth;
 pub mod config;
 pub mod cors;

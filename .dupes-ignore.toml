@@ -2595,7 +2595,7 @@ fingerprint = "e113ded896ebe415"
 reason = "different buff searches (by abnormal type vs by skill id), each returning its own level"
 
 [[ignore]]
-fingerprint = "3fdcdfdef398e2be"
+fingerprint = "bd4a76fc7bd6b063"
 reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"
 
 [[ignore]]

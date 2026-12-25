@@ -22,8 +22,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use commons::logsearch::{SearchRequest, StreamInfo};
 use commons::monitor::clients::ClientRecord;
 
+use crate::alerts::{Rules, Webhook};
 use crate::config::DashboardConfig;
 use store::MetricsDb;
+use wire::WireSample;
 
 /// The servers' sample period (`Monitor.ini`'s `SampleSeconds` default). Query
 /// buckets are whole multiples of it, so a bucket never splits a sample.
@@ -120,6 +122,7 @@ pub struct Monitor {
     pub db: MetricsDb,
     targets: Vec<Target>,
     status: Mutex<BTreeMap<String, TargetStatus>>,
+    alerts: Option<(Webhook, Mutex<Rules>)>,
     pub poll_seconds: u64,
     pub retention_days: u64,
 }
@@ -148,8 +151,25 @@ impl Monitor {
             db,
             targets,
             status: Mutex::new(status),
+            alerts: None,
             poll_seconds: poll_seconds.max(1),
             retention_days,
+        }
+    }
+
+    /// Send alerts to `webhook`; `None` sends none.
+    pub fn with_alerts(mut self, webhook: Option<Webhook>) -> Self {
+        self.alerts = webhook.map(|w| (w, Mutex::new(Rules::default())));
+        self
+    }
+
+    /// Ask the alert rules about one poll, and send what they say.
+    fn alert(&self, ask: impl FnOnce(&mut Rules) -> Vec<String>) {
+        if let Some((webhook, rules)) = &self.alerts {
+            let messages = ask(&mut rules.lock().unwrap_or_else(|e| e.into_inner()));
+            for text in messages {
+                webhook.send(text);
+            }
         }
     }
 
@@ -177,17 +197,23 @@ impl Monitor {
     /// the outcome lands in the target's status instead.
     pub async fn poll(&self, target: &Target) {
         let outcome = self.poll_inner(target).await;
+        let now = commons::util::now_millis();
+        let service = target.service.as_str();
+        self.alert(|rules| match &outcome {
+            Ok(samples) => rules.poll_ok(service, now, samples),
+            Err(e) => rules.poll_failed(service, now, e).into_iter().collect(),
+        });
         let mut status = self.lock_status();
         let st = status.entry(target.service.clone()).or_default();
         let was_failing = st.last_error.is_some();
-        st.last_poll_ms = Some(commons::util::now_millis());
+        st.last_poll_ms = Some(now);
         match outcome {
-            Ok(newest) => {
+            Ok(samples) => {
                 st.up = true;
                 st.last_error = None;
-                if let Some((ts, started)) = newest {
-                    st.last_sample_ts = Some(ts);
-                    st.started_ms = Some(started);
+                if let Some(newest) = samples.iter().max_by_key(|s| s.ts) {
+                    st.last_sample_ts = Some(newest.ts);
+                    st.started_ms = Some(newest.started);
                 }
             }
             Err(e) => {
@@ -206,8 +232,8 @@ impl Monitor {
         }
     }
 
-    /// `Ok(Some((newest ts, started)))` when samples were stored.
-    async fn poll_inner(&self, target: &Target) -> Result<Option<(i64, i64)>, String> {
+    /// The samples stored, none when the server had nothing new.
+    async fn poll_inner(&self, target: &Target) -> Result<Vec<WireSample>, String> {
         let since = self
             .db
             .last_ts(&target.service)
@@ -240,11 +266,7 @@ impl Monitor {
             .insert_samples(&parsed.samples)
             .await
             .map_err(|e| format!("metrics db: {e}"))?;
-        Ok(parsed
-            .samples
-            .iter()
-            .max_by_key(|s| s.ts)
-            .map(|s| (s.ts, s.started)))
+        Ok(parsed.samples)
     }
 
     /// Asks every target at once. A target that can't answer is reported in
@@ -519,12 +541,14 @@ pub async fn start(config: &DashboardConfig) -> Option<Arc<Monitor>> {
             .collect::<Vec<_>>()
             .join(", ")
     );
-    let monitor = Arc::new(Monitor::new(
+    let monitor = Monitor::new(
         db,
         targets,
         config.metrics_poll_seconds,
         config.metrics_retention_days,
-    ));
+    )
+    .with_alerts(Webhook::start(&config.alert_webhook));
+    let monitor = Arc::new(monitor);
     tokio::spawn(monitor.clone().run());
     Some(monitor)
 }

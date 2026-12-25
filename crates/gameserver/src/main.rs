@@ -6,13 +6,13 @@
 //! then it waits for shutdown and joins the threads in turn.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use data::GameData;
 use data::config::Config;
 use db::DbCommand;
 use gameserver::game_loop::channel::{GameEvent, MonitorRequest};
-use gameserver::game_loop::{self, GameThreadChannels, Shutdown};
+use gameserver::game_loop::{self, GameThreadChannels, Shutdown, watchdog};
 use network::connection::{self, NetworkConfig};
 use network::loginlink::{self, LoginLinkConfig};
 use tokio::net::TcpListener;
@@ -50,6 +50,9 @@ fn heap_bytes() -> Option<u64> {
     Some(current_commit as u64)
 }
 
+/// How long the database gets to write what is queued when the game loop hangs.
+const HANG_FLUSH_TIMEOUT: Duration = Duration::from_secs(60);
+
 #[tokio::main]
 async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // Where the datapack lives, as a path *prefix*. The process deliberately
@@ -65,14 +68,14 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 
     // Held for the whole of `main`: dropping it stops the writer threads and
     // truncates the tail of the log.
-    let _log_guard = commons::logging::init(&datapack_root, "game_server");
+    let log_guard = commons::logging::init(&datapack_root, "game_server");
     commons::logging::install_panic_hook();
     root_source.report(&datapack_root);
 
     // Audit records travel their own never-dropped sink; the guard joins the
     // writer on shutdown so nothing queued is lost. Started after logging so
     // that any complaint from it is visible.
-    let _audit_guard = commons::audit::init(
+    let audit_guard = commons::audit::init(
         &datapack_root,
         &commons::audit::AuditConfig::load(&datapack_root),
     );
@@ -277,6 +280,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 
     // The game thread owns World; it runs until shutdown is requested.
     let shutdown = Shutdown::new();
+    let heartbeat = watchdog::Heartbeat::default();
     let game_thread = game_loop::spawn(
         shutdown.clone(),
         GameThreadChannels {
@@ -296,6 +300,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             starting_adena: config.character.starting_adena,
             cfg: config.combat(),
             install_scripts: gameserver::scripts::install,
+            heartbeat: heartbeat.clone(),
         },
     );
 
@@ -367,6 +372,25 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             game_join.await?
         }
         res = &mut game_join => res?,
+        doing = heartbeat.stalled(watchdog::STALL_SECS, Duration::from_secs(1)) => {
+            tracing::error!(
+                "GameServer: the game loop hangs in {doing}; flushing DB and exiting for restart."
+            );
+            // Neither the game thread nor, through it, the path worker can be
+            // joined. What is already queued for the database still can be
+            // written.
+            let _ = db_tx.send(DbCommand::Shutdown);
+            let flushed = tokio::task::spawn_blocking(move || db_thread.join());
+            if tokio::time::timeout(HANG_FLUSH_TIMEOUT, flushed).await.is_err() {
+                tracing::error!("GameServer: the DB flush did not finish either.");
+            }
+            // Returning would wait for the hanging thread's `spawn_blocking`.
+            // Dropped by hand, because `exit` runs no destructors and these
+            // guards write the tail of the logs.
+            drop(audit_guard);
+            drop(log_guard);
+            std::process::exit(1);
+        }
     };
     let crashed = game_result.is_err() || !shutdown.is_requested();
     if crashed {

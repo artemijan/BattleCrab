@@ -20,7 +20,6 @@ use entities::sea_orm::ActiveModelTrait;
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::DbErr;
-use tracing::warn;
 
 /// `characters.createDate` is a `date` column SQLite fills with `date('now')`;
 /// the entity carries it as text, so the value is formatted here.
@@ -34,7 +33,7 @@ pub(super) async fn insert_or_warn<A: ActiveModelTrait>(
     insert: entities::sea_orm::Insert<A>,
 ) {
     if let Err(e) = insert.exec(db).await {
-        warn!("DB thread: insert failed: {e}");
+        crate::health::write_failed("insert", &e);
     }
 }
 /// Logs a failed fire-and-forget write, the way the old `exec` helper did.
@@ -43,7 +42,7 @@ pub(super) async fn insert_or_warn<A: ActiveModelTrait>(
 /// already applied the change in memory and is not waiting for a reply.
 pub(crate) fn warn_err<T>(res: Result<T, DbErr>) {
     if let Err(e) = res {
-        warn!("DB thread: query failed: {e}");
+        crate::health::write_failed("query", &e);
     }
 }
 /// One `items` row as every container flush writes it (player inventory, clan

@@ -30,6 +30,12 @@ fn sessions_logged_in() -> &'static commons::metrics::Gauge {
     G.get_or_init(|| commons::metrics::gauge("sessions_logged_in"))
 }
 
+/// Database backups that did not work (`crate::backup`).
+pub fn backups_failed() -> &'static commons::metrics::Counter {
+    static C: std::sync::OnceLock<commons::metrics::Counter> = std::sync::OnceLock::new();
+    C.get_or_init(|| commons::metrics::counter("backups_failed"))
+}
+
 /// A connection's slot in the stage gauges above. Owned by the session, so
 /// the slot is given back when the connection task ends, however it ends.
 pub struct LoginStage {
@@ -74,6 +80,7 @@ pub fn note_connection_opened() -> commons::metrics::GaugeHold {
 /// instead of being *absent* until first traffic (same reasoning as
 /// `game_loop::net::register_metrics`).
 pub fn register_metrics() {
+    backups_failed();
     packets_in();
     bytes_in();
     packets_out();

@@ -125,6 +125,11 @@ The two servers keep these differently, because their stage changes happen in di
   a signal. It is packets rejected by the rate limiter or lost to a decode failure.
 - Game-thread pressure (`tick_busy_micros_total`, `ticks`, `tick_overruns`) and the process
   readings (CPU, RSS, heap) are described with the sampler in §4.
+- Failures, all of which belong at zero: `panics_contained` (game server, `game_loop::panic_guard`),
+  `db_writes_failed` (writes given up on), `player_save_retries` (character saves tried again
+  because the database took no writes; `db::health`) and `backups_failed` (login server).
+- `db_queue_depth` (game server): commands waiting for the DB thread. It shows how far the
+  database is behind the game.
 
 ## 3. Storage: `metrics.db`
 
@@ -510,6 +515,7 @@ with the datapack.
 | `LogSearchEnabled` | `True` | `False` makes `/admin/logs` answer 503. |
 | `LogSearchMaxBytes` | 256 MB | Bytes one search request may read. |
 | `LogSearchTimeoutMs` | `3000` | Time one search request may take. |
+| `$DASHBOARD_ALERT_WEBHOOK` | unset | Not an ini key: a secret, from the environment (§11). |
 | `LogSearchConcurrency` | `2` | Searches the dashboard runs at once; more get a 429. |
 
 - **The code defaults equal the values in the distributed ini.** `deploy-dashboard.sh` seeds
@@ -538,6 +544,7 @@ with the datapack.
 | Log scanner | `crates/commons/src/logsearch/` |
 | Poller, target state, channel requests | `crates/dashboard_api/src/monitor.rs` |
 | Sample store | `crates/dashboard_api/src/monitor/store.rs` |
+| Alert rules and delivery | `crates/dashboard_api/src/alerts.rs` |
 | Sample line parsing | `crates/dashboard_api/src/monitor/wire.rs` |
 | Dashboard's own log search | `crates/dashboard_api/src/logsearch.rs` |
 | HTTP routes | `crates/dashboard_api/src/routes/{monitor,logs,ip_bans}.rs` |
@@ -766,3 +773,27 @@ Admin-only, and every change is recorded in gmaudit with the acting admin.
 The address must parse as an IP and is stored normalized. A timed ban must end in the future, and
 the reason is capped at 255 characters. The page computes expiry times from the dashboard's clock
 (`nowMs`), because the login server compares against that clock and not the viewer's.
+
+## 11. Alerts
+
+The dashboard posts a message to a chat webhook when a server is in trouble. It does so because it
+already polls both servers and is a separate process. Set `DASHBOARD_ALERT_WEBHOOK` in `deploy.env`
+(or as a secret of the GitHub `production` environment) to one of:
+
+- Discord: `https://discord.com/api/webhooks/<id>/<token>`
+- Slack or compatible: `https://hooks.slack.com/services/…`
+- Telegram: `https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>`
+
+Unset, there are no alerts, and the boot log says so. The address is a credential and is never logged.
+
+| Message | When |
+|---|---|
+| 🔴 down | No answer for 90 s. A deploy restarts a server in less. 🟢 follows when it is back. |
+| 🟡 restarted | The server's start time changed. Expected after a deploy; otherwise it crashed and systemd restarted it. |
+| 🟠 trouble | Within a minute: a contained panic, a lost write, a save retry, a failed backup, 1000 commands waiting for the database, or 60 ticks over 50 ms. |
+
+Each 🟠 kind repeats at most every 15 minutes per server. A message is tried five times over about
+six minutes, then given up on with an error in the log.
+
+**What it cannot report:** the dashboard's own death, or the whole machine's. That needs a monitor
+on another machine, for example an uptime service polling `/api/v1/health`.

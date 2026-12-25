@@ -2630,3 +2630,89 @@ async fn the_coliseums_best_teams_persist() {
         .unwrap();
     test_db.remove().await;
 }
+
+/// A save that meets a locked database waits for it, and what was sent after
+/// the save waits behind it: nothing is lost and nothing is loaded early.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_save_waits_for_a_database_that_takes_no_writes() {
+    use entities::sea_orm::ConnectionTrait;
+    let test_db = commons::db::testing::TestDb::new("saveretry").await;
+    let url = test_db.url.clone();
+    if !url.contains("sqlite") {
+        return; // The lock below is SQLite's.
+    }
+    migrate(&url).await;
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (event_tx, event_rx) = std::sync::mpsc::channel();
+    // No busy timeout: the lock is reported at once, not after seconds.
+    let impatient = if url.contains("busy_timeout=") {
+        url.replace("busy_timeout=5000", "busy_timeout=0")
+    } else {
+        format!(
+            "{url}{}busy_timeout=0",
+            if url.contains('?') { '&' } else { '?' }
+        )
+    };
+    let handle = db::spawn(
+        impatient,
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        cmd_rx,
+        gameserver::game_loop::channel::db_event_tx(event_tx),
+    );
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Hero"),
+        })
+        .unwrap();
+    let mut save = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => save_from(&chars[0]),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    assert!(matches!(recv(&event_rx), DbEvent::CharacterCreated { .. }));
+
+    let retries = commons::metrics::counter("player_save_retries");
+    let before = retries.get();
+    let other = commons::db::connect(&url, 1).await.unwrap();
+    other.execute_unprepared("BEGIN IMMEDIATE").await.unwrap();
+    save.base.fame = 1500;
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while retries.get() == before {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the save never retried"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    other.execute_unprepared("COMMIT").await.unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => assert_eq!(chars[0].fame, 1500),
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    other.close().await.unwrap();
+    test_db.remove().await;
+}

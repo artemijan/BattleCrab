@@ -291,6 +291,45 @@ pub async fn init(jdbc_url: &str, max_connections: u32) -> Result<SqlitePool, Db
     Ok(pool)
 }
 
+/// Whether `error` is about the state of the database right now (locked, disk
+/// full, unreachable) and not about the statement: the same write can succeed
+/// later. Anything unknown is not, so nobody retries a bad statement forever.
+pub fn is_transient(error: &sea_orm::DbErr) -> bool {
+    use sea_orm::{DbErr, RuntimeErr};
+    match error {
+        DbErr::ConnectionAcquire(_) => true,
+        DbErr::Conn(RuntimeErr::SqlxError(e))
+        | DbErr::Exec(RuntimeErr::SqlxError(e))
+        | DbErr::Query(RuntimeErr::SqlxError(e)) => is_transient_sqlx(e),
+        _ => false,
+    }
+}
+
+fn is_transient_sqlx(error: &sqlx::Error) -> bool {
+    match error {
+        sqlx::Error::Io(_) | sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed => true,
+        sqlx::Error::Database(e) => {
+            let Some(code) = e.code() else {
+                return false;
+            };
+            if e.try_downcast_ref::<sqlx::sqlite::SqliteError>().is_some() {
+                // The low byte is the primary code: BUSY, LOCKED, READONLY,
+                // IOERR, FULL, CANTOPEN.
+                let primary = code.parse::<i32>().map_or(0, |c| c & 0xff);
+                matches!(primary, 5 | 6 | 8 | 10 | 13 | 14)
+            } else {
+                // PostgreSQL classes: connection exception, transaction
+                // rollback (deadlock), insufficient resources, operator
+                // intervention (a restart), system error.
+                ["08", "40", "53", "57", "58"]
+                    .iter()
+                    .any(|class| code.starts_with(class))
+            }
+        }
+        _ => false,
+    }
+}
+
 /// The file a SQLite URL names, and the URL's parameters.
 ///
 /// A relative path is resolved against the **executable's** directory, not

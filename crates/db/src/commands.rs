@@ -9,6 +9,7 @@ use super::boot;
 use super::clean_up_database;
 use super::create_character;
 use super::create_checks;
+use super::health;
 use super::load_next_id;
 use super::reload;
 use super::send_boot_events;
@@ -103,10 +104,20 @@ pub(crate) async fn run(
     send_boot_events(&db, &ground_items, &event_tx).await;
 
     while let Some(cmd) = cmd_rx.recv().await {
-        if handle(&db, &event_tx, &mut next_id, &ids, max_characters, cmd)
-            .await
-            .is_break()
-        {
+        let work = handle(&db, &event_tx, &mut next_id, &ids, max_characters, cmd);
+        let mut work = std::pin::pin!(work);
+        // A command that takes long, above all a save waiting for a full disk,
+        // still shows how much piles up behind it.
+        let flow = loop {
+            tokio::select! {
+                flow = &mut work => break flow,
+                () = tokio::time::sleep(std::time::Duration::from_secs(1)) => {
+                    health::queue_depth().set(cmd_rx.len() as u64);
+                }
+            }
+        };
+        health::queue_depth().set(cmd_rx.len() as u64);
+        if flow.is_break() {
             break;
         }
     }

@@ -133,4 +133,5 @@ pub fn register_metrics() {
     super::tick_overruns();
     super::panic_guard::panics_contained();
     network::register_metrics();
+    db::health::register_metrics();
 }

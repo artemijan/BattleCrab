@@ -48,6 +48,7 @@ pub async fn run(config: &LoginConfig) -> bool {
             true
         }
         Err(e) => {
+            crate::metrics::backups_failed().incr();
             warn!("Database backup failed: {e}");
             false
         }

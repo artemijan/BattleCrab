@@ -59,6 +59,7 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
         DbCommand::DeleteGlobalVariable { var } => delete_global_variable(db, var).await,
         DbCommand::StorePet { owner_id, row } => {
             if let Err(e) = crate::queries::character_store::upsert_pet(db, owner_id, &row).await {
+                crate::health::writes_failed().incr();
                 tracing::warn!("DB thread: store pet {} failed: {e}", row.collar_object_id);
             }
         }
