@@ -451,6 +451,11 @@ pub(crate) fn apply_skill_damage(
         world, caster_oid, target_oid, damage, is_dot,
     );
     record_overhit(world, caster_oid, target_oid, over_hit);
+    // `Creature.doAttack` opens with "Check if fake players should aggro each
+    // other": nothing below runs, the counter included.
+    if crate::game_loop::npc::fake_player::spares(world, caster_oid, target_oid) {
+        return;
+    }
     // `Formulas.calcCounterAttack`, which Java runs from `reduceCurrentHp`
     // *before* the damage lands ("Counterattacks happen before damage
     // received") whenever a skill is involved (G34 S4).
@@ -1270,6 +1275,10 @@ pub(crate) fn real_damage(
         && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
         && !npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
     {
+        return;
+    }
+    // "Check if fake players should aggro each other."
+    if crate::game_loop::npc::fake_player::spares(world, caster_oid, target_oid) {
         return;
     }
     let cur_hp = world

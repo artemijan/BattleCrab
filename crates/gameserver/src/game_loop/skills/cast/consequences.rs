@@ -165,6 +165,10 @@ pub(super) fn apply_cast_consequences(
             {
                 aggro.0.entry(player_object_id).or_default().hate += hate;
             }
+            // "Summoning a servitor should not renew your own PvP flag time."
+            // — a bad skill on a fake player flags the caster (a fake player
+            // is never the caster's servitor).
+            crate::game_loop::npc::fake_player::flag_striker(world, player_object_id, target_oid);
         }
     } else if target_oid != player_object_id {
         // Good/support skill (not self-cast): "supporting monsters or players
@@ -187,7 +191,22 @@ pub(super) fn apply_cast_consequences(
                     .get_component::<Player>(&owner)
                     .is_some_and(|p| p.reputation < 0)
         });
-        let flag_self = (skill.effect_point > 0 && target_is_monster) || target_is_flagged;
+        // "Consider fake player PvP status.": supporting a fake player flags
+        // only while it is flagged or red, and never with
+        // `FakePlayerAutoAttackable`.
+        let fake_ok = match world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&target_oid)
+            .filter(|_| crate::game_loop::npc::fake_player::is_fake(world, target_oid))
+        {
+            Some(n) => {
+                !world.cfg.custom_misc.fake_player_auto_attackable
+                    && (n.script_value != 0 || n.reputation < 0)
+            }
+            None => true,
+        };
+        let flag_self =
+            ((skill.effect_point > 0 && target_is_monster) || target_is_flagged) && fake_ok;
         if flag_self {
             crate::game_loop::combat::pvp::update_pvp_status(world, player_object_id);
         }

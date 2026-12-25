@@ -392,6 +392,14 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         apply_cast_consequences(world, player_object_id, target_oid, &skill);
     }
     world.skill_item_potion = false;
+    // `callSkill`'s `else if (caster.isFakePlayer() && !AUTO_ATTACKABLE)`:
+    // a fake player's skill aimed at a playable or a fake player puts it in
+    // combat.
+    crate::game_loop::npc::fake_player::flag_on_strike(
+        world,
+        player_object_id,
+        cast.target_object_id,
+    );
 
     // `Npc.onSkillSee` for each NPC that saw the cast, plus the support-aggro
     // rule that shares Java's scan.
@@ -424,7 +432,9 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             .objects
             .get_component::<crate::model::npc::NpcAi>(&witness)
             .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
-            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable());
+            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable())
+            // `npc.isAttackable() && !npc.isFakePlayer()`.
+            && !crate::game_loop::npc::fake_player::is_fake(world, witness);
         if skill.effect_point > 0 && fighting {
             let npc_target = world
                 .objects

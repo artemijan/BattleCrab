@@ -24,7 +24,7 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): data, look, chat and the name lookups are ported; left are the AI and combat (`AttackableAI`/`CreatureAI` fake arms, `Monster`/`Guard.isAutoAttackable`, `Summon`/`Player` PvP flagging, `RealDamage`, `PlayerStatus` CP, `Skill.checkCondition`), the kill rewards (`Npc.doDie` karma/PvP, `Player` fpc kill), shots, `NpcClick` follow, `WaterZone` re-send, bot report, `EventDropManager`, the `custom/FakePlayers` scripts and the AI keys of `FakePlayers.ini` — round42-backlog-fake §Left
+- [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): everything but their loot is ported; left are `Attackable.doItemDrop`'s fake-killer drops with `AttackableAI`'s pickup (`FakePlayerCanDropItems` / `FakePlayerCanPickup`, read but inert) and `WaterZone`'s info re-send on entering/leaving water (no NPC re-send is ported) — round43-backlog-fake §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
@@ -50,7 +50,6 @@ need an audit first. V items come first in each group.
 
 ## Won't fix (reason recorded)
 
-- [ ] **M** Fake players' shots — 2026-12-22 §Status (Monster shots) (fake players off)
 - [ ] **M** Monster shots almost never fire (796 templates at 30 % carry no count, 148 with a count have chance 0) — 2026-12-22 §Status (Monster shots) (datapack quirk kept as Java)
 - [ ] **M** Daily/weekly resets, Olympiad class week and windows, castle siege hours, clan hall auction dates run in UTC where Java uses server time — 2026-12-22 §Status (UTC), 2026-12-22-round2 §Clan halls 3.8, 2026-12-23-round3 §1.6 (hosts run in UTC)
 - [ ] **M** Olympiad: a defaulted match is dropped at once — 2026-12-22 §C (deliberate deviation F259)

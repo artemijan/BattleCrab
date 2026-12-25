@@ -227,9 +227,36 @@ pub struct CustomMiscConfig {
     /// `FakePlayers.ini`'s `FakePlayerChat` (`FAKE_PLAYER_CHAT`): a whisper
     /// to a talkable fake player is echoed and answered from
     /// `FakePlayerChatData.xml`; off, it is refused as message refusal. True
-    /// on this dist (behind `EnableFakePlayers`). The other `FakePlayers.ini`
-    /// keys steer the fake players' AI and kills, which are not ported.
+    /// on this dist (behind `EnableFakePlayers`).
     pub fake_player_chat: bool,
+    /// `FakePlayerUseShots` (`FAKE_PLAYER_USE_SHOTS`): a fake player charges
+    /// soulshots / spiritshots on every attack and cast (`Npc.rechargeShots`).
+    pub fake_player_use_shots: bool,
+    /// `FakePlayerKillsRewardPvP` (`FAKE_PLAYER_KILL_PVP`): killing a flagged
+    /// fake player counts a PvP kill (`Npc.doDie`).
+    pub fake_player_kill_pvp: bool,
+    /// `FakePlayerUnflaggedKillsKarma` (`FAKE_PLAYER_KILL_KARMA`): killing an
+    /// unflagged fake player costs karma and counts a PK (`Npc.doDie`), and a
+    /// fake player killing an unflagged player loses 150 reputation
+    /// (`Player.doDie`).
+    pub fake_player_kill_karma: bool,
+    /// `FakePlayerAutoAttackable` (`FAKE_PLAYER_AUTO_ATTACKABLE`): a fake
+    /// player can be attacked without a PvP flag, and attacking one flags no
+    /// one.
+    pub fake_player_auto_attackable: bool,
+    /// `FakePlayerAggroMonsters` / `FakePlayerAggroPlayers` /
+    /// `FakePlayerAggroFPC`: what an aggressive fake player picks a fight
+    /// with (`AttackableAI.thinkActive`); the last also lets fake players hurt
+    /// and hate each other.
+    pub fake_player_aggro_monsters: bool,
+    pub fake_player_aggro_players: bool,
+    pub fake_player_aggro_fpc: bool,
+    /// `FakePlayerCanDropItems` (`FAKE_PLAYER_CAN_DROP_ITEMS`): a monster a
+    /// fake player kills drops its loot (`Attackable.doItemDrop`).
+    pub fake_player_can_drop_items: bool,
+    /// `FakePlayerCanPickup` (`FAKE_PLAYER_CAN_PICKUP`): the fake player then
+    /// walks over and picks that loot up (`AttackableAI.thinkActive`).
+    pub fake_player_can_pickup: bool,
     /// `PasswordChange.ini`'s `AllowChangePassword` — `MasterHandler`
     /// registers the `.changepassword` voiced command. False on this dist.
     pub allow_change_password: bool,
@@ -249,6 +276,15 @@ impl Default for CustomMiscConfig {
             free_jumps_for_all: false,
             fake_players_enabled: false,
             fake_player_chat: false,
+            fake_player_use_shots: false,
+            fake_player_kill_pvp: false,
+            fake_player_kill_karma: false,
+            fake_player_auto_attackable: false,
+            fake_player_aggro_monsters: false,
+            fake_player_aggro_players: false,
+            fake_player_aggro_fpc: false,
+            fake_player_can_drop_items: false,
+            fake_player_can_pickup: false,
             allow_change_password: false,
         }
     }
@@ -279,6 +315,20 @@ impl CustomMiscConfig {
             free_jumps_for_all: sayune.get_bool("FreeJumpsForAll", d.free_jumps_for_all),
             fake_players_enabled: fake.get_bool("EnableFakePlayers", d.fake_players_enabled),
             fake_player_chat: fake.get_bool("FakePlayerChat", d.fake_player_chat),
+            fake_player_use_shots: fake.get_bool("FakePlayerUseShots", d.fake_player_use_shots),
+            fake_player_kill_pvp: fake.get_bool("FakePlayerKillsRewardPvP", d.fake_player_kill_pvp),
+            fake_player_kill_karma: fake
+                .get_bool("FakePlayerUnflaggedKillsKarma", d.fake_player_kill_karma),
+            fake_player_auto_attackable: fake
+                .get_bool("FakePlayerAutoAttackable", d.fake_player_auto_attackable),
+            fake_player_aggro_monsters: fake
+                .get_bool("FakePlayerAggroMonsters", d.fake_player_aggro_monsters),
+            fake_player_aggro_players: fake
+                .get_bool("FakePlayerAggroPlayers", d.fake_player_aggro_players),
+            fake_player_aggro_fpc: fake.get_bool("FakePlayerAggroFPC", d.fake_player_aggro_fpc),
+            fake_player_can_drop_items: fake
+                .get_bool("FakePlayerCanDropItems", d.fake_player_can_drop_items),
+            fake_player_can_pickup: fake.get_bool("FakePlayerCanPickup", d.fake_player_can_pickup),
             allow_change_password: password
                 .get_bool("AllowChangePassword", d.allow_change_password),
         }
@@ -311,6 +361,11 @@ mod tests {
         assert!(!misc.walker_protection, "L2WalkerProtection = False");
         assert!(!misc.fake_players_enabled, "EnableFakePlayers = False");
         assert!(misc.fake_player_chat, "FakePlayerChat = True");
+        assert!(misc.fake_player_use_shots && misc.fake_player_kill_pvp);
+        assert!(misc.fake_player_kill_karma && !misc.fake_player_auto_attackable);
+        assert!(misc.fake_player_aggro_monsters && !misc.fake_player_aggro_players);
+        assert!(!misc.fake_player_aggro_fpc);
+        assert!(misc.fake_player_can_drop_items && misc.fake_player_can_pickup);
         assert!(!misc.allow_change_password, "AllowChangePassword = False");
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);

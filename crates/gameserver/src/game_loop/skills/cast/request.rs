@@ -1004,9 +1004,11 @@ fn cast_skill(
         return None;
     };
     // "You should not heal/buff monsters without pressing the ctrl button."
+    // — `target.isMonster() && !target.isFakePlayer()`.
     if skill.effect_point > 0
         && !ctrl
         && crate::game_loop::npc::npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && !crate::game_loop::npc::fake_player::is_fake(world, target_oid)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return None;

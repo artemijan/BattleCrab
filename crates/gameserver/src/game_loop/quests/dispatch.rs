@@ -382,8 +382,10 @@ pub(crate) fn process_script_event(
     process_quest_event(world, client_id, player, npc, name, event);
 }
 
-/// `Quest.notifyEvent` → `onEvent`.
-fn process_quest_event(
+/// `Quest.notifyEvent` → `onEvent`. Also the engine's own notifications
+/// (`ScriptManager.getScript(name).notifyEvent(event, npc, null)`), with no
+/// client and no player.
+pub(crate) fn process_quest_event(
     world: &mut World,
     client_id: u32,
     player: i32,

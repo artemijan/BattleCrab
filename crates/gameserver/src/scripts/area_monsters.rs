@@ -393,11 +393,19 @@ impl QuestScript for AreaMonsters {
         }
     }
 
-    fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
-        if ctx.player == 0 {
+    fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
+        // `Wisp.onCreatureSee`: `creature.isPlayer() || creature.isFakePlayer()`;
+        // the others see players only.
+        let seen = if ctx.player != 0 {
+            ctx.player
+        } else if matches!(ctx.npc_id, WISP | LARGE_WISP)
+            && crate::game_loop::npc::fake_player::is_fake(ctx.world, creature)
+        {
+            creature
+        } else {
             return;
-        }
-        let (npc, player) = (ctx.npc, ctx.player);
+        };
+        let (npc, player) = (ctx.npc, seen);
         match ctx.npc_id {
             WISP | LARGE_WISP => {
                 let heal = if ctx.npc_id == WISP {

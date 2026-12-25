@@ -108,6 +108,12 @@ pub struct Npc {
     /// it live, which only differs if the flag changes inside the clone's
     /// 17 s. 0 for every other NPC.
     pub pvp_flag: u8,
+    /// `Creature._reputation` of an NPC: only a fake player's ever moves —
+    /// it loses 150 for killing an unflagged player
+    /// (`Player.doDie`, `FakePlayerUnflaggedKillsKarma`), which then makes it
+    /// a free kill (`Npc.doDie`) and is drawn by `FakePlayerInfo`. 0 on a
+    /// fresh instance (`Attackable.onSpawn`'s `setReputation(0)`).
+    pub reputation: i32,
     /// `Attackable._spoilerObjectId` — object id of the player who landed the
     /// Spoil skill on this mob (0 = not spoiled). Set by the `Spoil` effect,
     /// checked on death to roll the sweep list. A fresh instance on respawn
@@ -489,6 +495,7 @@ impl Npc {
             crest_clan_id: 0,
             clone_object_id: 0,
             pvp_flag: 0,
+            reputation: 0,
             sweep_items: None,
             plundered: false,
             seed_id: 0,

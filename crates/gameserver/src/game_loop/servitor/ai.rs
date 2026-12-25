@@ -290,6 +290,9 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
         l.following = false;
     }
     force_attack_target(world, summon_oid, target_oid);
+    // `if (target.isFakePlayer() && !FAKE_PLAYER_AUTO_ATTACKABLE)
+    // _owner.updatePvPStatus()`.
+    crate::game_loop::npc::fake_player::flag_striker(world, summon_oid, target_oid);
     true
 }
 

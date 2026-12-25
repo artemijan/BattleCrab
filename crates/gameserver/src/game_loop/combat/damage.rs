@@ -243,6 +243,11 @@ pub(crate) fn apply_attack_hit(
     damage: f64,
     hit: DamageHit,
 ) {
+    // "Check if fake players should aggro each other." — the whole
+    // `doAttack` is skipped.
+    if crate::game_loop::npc::fake_player::spares(world, attacker, target) {
+        return;
+    }
     let skill_magic = hit.skill.then_some(hit.magic);
     // `doAttack`: `target.getAI().clientStartAutoAttack()` — an attackable
     // NPC target draws (the player side is `player_receive_damage`'s).
@@ -287,8 +292,11 @@ fn absorb_damage_to_hp(
         return;
     }
     // `isPvP` here is Java's narrow one: a *playable* hitting a *playable*
-    // (a pet or servitor counts).
-    let is_pvp = helpers::is_playable(world, attacker) && helpers::is_playable(world, target);
+    // (a pet or servitor counts) or a fake player.
+    // `target.isFakePlayer()` counts as a playable target.
+    let is_pvp = helpers::is_playable(world, attacker)
+        && (helpers::is_playable(world, target)
+            || crate::game_loop::npc::fake_player::is_fake(world, target));
     if is_pvp && !world.cfg.character.vampiric_attack_affects_pvp {
         return;
     }
@@ -376,7 +384,9 @@ fn absorb_damage_to_mp(
     if skill_magic.is_none() && !world.cfg.character.mp_vampiric_attack_work_with_melee {
         return;
     }
-    let is_pvp = helpers::is_playable(world, attacker) && helpers::is_playable(world, target);
+    let is_pvp = helpers::is_playable(world, attacker)
+        && (helpers::is_playable(world, target)
+            || crate::game_loop::npc::fake_player::is_fake(world, target));
     if is_pvp && !world.cfg.character.mp_vampiric_attack_affects_pvp {
         return;
     }
@@ -716,20 +726,24 @@ pub(crate) fn npc_receive_damage(
     // two `addDamageHate` calls are refused: `addDamage` still notifies
     // ATTACKED, so the reflex (intention, run, stance) runs, and with no hate
     // the next think goes back to ACTIVE.
-    let refuse_fresh =
-        crate::game_loop::siege::defender_refuses_hate(world, npc_oid, attacker_oid, 0.0, 1.0);
+    // `Attackable.addDamageHate` also refuses a fake player's hate on a fake
+    // player without `FakePlayerAggroFPC`.
+    let spared = crate::game_loop::npc::fake_player::spares(world, npc_oid, attacker_oid);
+    let refuse_fresh = spared
+        || crate::game_loop::siege::defender_refuses_hate(world, npc_oid, attacker_oid, 0.0, 1.0);
     // `addDamage`: "If monster is on walk - stop it", before the AI hears of
     // the blow.
     if !folk && !attacker_ignored && attacker_oid != npc_oid {
         crate::game_loop::npc::walkers::stop_by_attack(world, npc_oid);
     }
-    let refuse_blow = crate::game_loop::siege::defender_refuses_hate(
-        world,
-        npc_oid,
-        attacker_oid,
-        damage.trunc(),
-        hate,
-    );
+    let refuse_blow = spared
+        || crate::game_loop::siege::defender_refuses_hate(
+            world,
+            npc_oid,
+            attacker_oid,
+            damage.trunc(),
+            hate,
+        );
     if !folk && !attacker_ignored && attacker_oid != npc_oid {
         let (mut aggro, mut ai, speeds) = world
             .objects
@@ -1397,7 +1411,9 @@ fn transfer_damage_to_player(
         })
         .count() as i32;
     let mut hp_damage = transfer;
-    if helpers::is_playable(world, attacker_oid)
+    // `(attacker.isPlayable() || attacker.isFakePlayer()) && caster.getCurrentCp() > 0`.
+    if (helpers::is_playable(world, attacker_oid)
+        || crate::game_loop::npc::fake_player::is_fake(world, attacker_oid))
         && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&caster)
         && pv.cur_cp > 0.0
     {
@@ -1508,8 +1524,10 @@ pub(crate) fn player_receive_damage_ex(
     {
         return;
     }
-    // `attacker.isPlayable()`: a summon's blow meets CP like its owner's.
-    let attacker_is_playable = helpers::is_playable(world, attacker_oid);
+    // `attacker.isPlayable() || attacker.isFakePlayer()`: a summon's blow
+    // meets CP like its owner's, and so does a fake player's.
+    let attacker_is_playable = helpers::is_playable(world, attacker_oid)
+        || crate::game_loop::npc::fake_player::is_fake(world, attacker_oid);
     // `PlayerStatus.reduceHp` wraps its whole attacker-aware block — the CP
     // absorb *and* the `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` line — in
     // `if ((attacker != null) && (attacker != getActiveChar()))`. Damage you
