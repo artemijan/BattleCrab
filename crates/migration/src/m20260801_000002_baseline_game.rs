@@ -2271,6 +2271,10 @@ async fn create_character_variables(manager: &SchemaManager<'_>) -> Result<(), D
 }
 
 /// `characters`
+#[expect(
+    clippy::too_many_lines,
+    reason = "the generated baseline schema of one table"
+)]
 async fn create_characters(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
