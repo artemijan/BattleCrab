@@ -393,7 +393,7 @@ pub struct Skill {
 /// Fear, Aerial Yoke, Silence. Everything else is `NONE`.
 ///
 /// Two independent mechanics read it, and conflating them is how the port
-/// missed both (see [`crate::game_loop::stats::basic_property`]):
+/// missed both (see `game_loop::stats::basic_property`):
 ///
 /// 1. `Formulas.getAbnormalResist` — a *stat* lookup
 ///    (`ABNORMAL_RESIST_PHYSICAL` / `_MAGICAL`), subtracted inside `baseMod`.

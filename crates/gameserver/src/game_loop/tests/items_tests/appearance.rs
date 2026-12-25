@@ -373,7 +373,7 @@ fn the_sweep_ends_a_spent_modification() {
 /// At load, a modification already past its time is dropped.
 #[test]
 fn restore_drops_a_spent_modification() {
-    let mut row = crate::db::ItemRow {
+    let mut row = crate::model::char_data::ItemRow {
         appearance: ItemAppearance {
             visual_id: DARK_LEGIONS_EDGE,
             stone_id: 0,

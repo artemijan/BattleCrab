@@ -88,7 +88,7 @@ pub struct Party {
     /// allocates the map lazily and treats "absent" and "empty" alike, so a
     /// plain map matches it; `BTreeMap` only fixes the iteration order its
     /// `ConcurrentHashMap` leaves open, which is what makes
-    /// [`crate::game_loop::party::apply_tactical_signs`] reproducible.
+    /// `game_loop::party::apply_tactical_signs` reproducible.
     pub tactical_signs: BTreeMap<i32, i32>,
 }
 

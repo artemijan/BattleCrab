@@ -257,7 +257,7 @@ fn siege_guards_and_fortress_officers_never_idle_animate() {
             .objects
             .get_component::<model::npc::Npc>(&oid)
             .unwrap()
-            .random_animation(&world);
+            .random_animation(&world.data);
         assert_eq!(animates, kind == "Folk", "{kind}");
     }
 }
@@ -292,8 +292,10 @@ fn an_upgraded_gate_comes_back_upgraded() {
     let (mut world, _tx, _db, _l) = test_world();
     insert_siege_zone(&mut world, CASTLE, 0, 1000, -1000, 1000);
     world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     treasury::set_door_upgrade(&mut world, 24190001, 2);
     world
         .objects

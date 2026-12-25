@@ -15,8 +15,9 @@ use crate::model::components::player::{
     ABILITY_POINTS_USED_DUAL_CLASS, ABILITY_POINTS_USED_MAIN_CLASS,
 };
 use crate::model::components::skills::{AbilityLearnRequest, SkillBook};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `RequestAcquireAbilityList.TREE_SIZE`.

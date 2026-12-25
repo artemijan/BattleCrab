@@ -1,10 +1,10 @@
 //! Clan, alliance, pledge and crest writes.
 
 use super::super::DbCommand;
-use super::super::ItemRow;
 use super::super::item_row_model;
 use super::super::warn_err;
 use super::{set_char_col, set_char_cols, set_clan_col, set_clan_cols};
+use crate::model::char_data::ItemRow;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::Condition;

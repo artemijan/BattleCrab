@@ -45,7 +45,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
             continue;
         };
-        if crate::world::regions_adjacent(region, vr.0)
+        if crate::model::region::regions_adjacent(region, vr.0)
             && !crate::game_loop::space::visibility::hidden_from(world, servitor_oid, viewer)
             && let Some(pkt) = summon_info_packet(world, servitor_oid, viewer, value, summoned)
         {
@@ -73,7 +73,7 @@ pub(crate) fn summon_info_packet(
     let t = world
         .objects
         .get_component::<crate::model::npc::Npc>(&servitor_oid)?
-        .template(world)?;
+        .template(&world.data)?;
     let pos = world
         .objects
         .get_component::<components::space::Position>(&servitor_oid)?;

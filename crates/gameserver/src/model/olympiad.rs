@@ -225,7 +225,7 @@ pub struct OlympiadState {
     /// what the Olympiad Manager's class leaderboard shows —
     /// `OlympiadShowMonthlyWinners = True` on this dist, so the board is the last
     /// completed cycle, not the live one. Refreshed at each round end.
-    pub eom_nobles: Vec<crate::db::OlympiadEomRow>,
+    pub eom_nobles: Vec<crate::model::rows::OlympiadEomRow>,
     /// The heroes crowned for the current cycle — `(char_id, hero_class_id)`
     /// (Java the `heroes` table). Recomputed at each olympiad end.
     pub heroes: Vec<(i32, i32)>,

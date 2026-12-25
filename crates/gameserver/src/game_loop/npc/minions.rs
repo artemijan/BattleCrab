@@ -26,7 +26,8 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
 use crate::model::components::stats::Vitals;
 use crate::model::npc;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::model::ticks::ms_to_ticks;
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `MinionList.initializeNpc`: minions land in a ring around the leader,
@@ -451,7 +452,7 @@ fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
     };
     // `minion.spawnMe(newX, newY, master.getZ())` pulls a point past a map
     // edge back inside.
-    let (x, y) = crate::world::pull_inside_world(x, y);
+    let (x, y) = crate::model::region::pull_inside_world(x, y);
     let Some(npc_id) = npc_id_of(world, minion_oid) else {
         return false;
     };
@@ -506,7 +507,7 @@ fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
             .objects
             .remove_component::<crate::model::components::space::InstanceId>(&minion_oid);
     }
-    let region = crate::world::region_of(x, y, z);
+    let region = crate::model::region::region_of(x, y, z);
     world.objects.add_components(
         &minion_oid,
         (

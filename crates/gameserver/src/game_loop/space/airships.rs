@@ -34,9 +34,11 @@ use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::model::Player;
 use crate::model::boat::InVehicle;
 use crate::model::components::space::{Position, RegionCell};
+use crate::model::region::{region_of, regions_adjacent};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self as sp, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
-use crate::world::{World, region_of, regions_adjacent};
+use crate::scheduler::ScheduledTask;
+use crate::world::World;
 use bevy_ecs::component::Component;
 
 /// `getNewAirShip`: `setMoveSpeed(280)`, `setRotationSpeed(2000)`.
@@ -493,7 +495,7 @@ pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
 }
 
 /// The airships a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKey) -> Vec<i32> {
     world
         .air_ships
         .iter()

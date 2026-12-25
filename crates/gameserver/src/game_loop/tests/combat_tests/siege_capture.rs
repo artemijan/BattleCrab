@@ -664,8 +664,10 @@ fn a_capture_clears_the_old_owners_castle() {
         siege.spawned_npcs.push(guard);
     }
     // An upgraded gate, an armed trap and a rented function.
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     crate::game_loop::siege::treasury::set_door_upgrade(&mut world, 24190001, 3);
     crate::game_loop::siege::treasury::set_trap_upgrade(&mut world, 3, 0, 2);
     world.castle_functions.insert(

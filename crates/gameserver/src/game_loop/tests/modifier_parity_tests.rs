@@ -192,7 +192,10 @@ fn world_with_two_actors() -> (World, i32, i32) {
     let target = 3002;
     for (oid, name) in [(attacker, "Attacker"), (target, "Target")] {
         let chr = dummy_char(oid, name);
-        Player::from_char(&world.data, &chr).spawn_into(&mut world);
+        crate::game_loop::client::lobby::spawn_into(
+            Player::from_char(&world.data, &chr),
+            &mut world,
+        );
     }
     (world, attacker, target)
 }
@@ -432,7 +435,7 @@ fn a_physical_skill_casts_at_the_weapons_attack_speed() {
 
     let oid = 3001;
     let chr = dummy_char(oid, "Swinger");
-    Player::from_char(&world.data, &chr).spawn_into(&mut world);
+    crate::game_loop::client::lobby::spawn_into(Player::from_char(&world.data, &chr), &mut world);
 
     let template_base = {
         let p = world.objects.get_component::<Player>(&oid).expect("player");
@@ -551,7 +554,10 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
     let (attacker, counterer) = (3001, 3002);
     for (oid, name) in [(attacker, "Attacker"), (counterer, "Counterer")] {
         let chr = dummy_char(oid, name);
-        Player::from_char(&world.data, &chr).spawn_into(&mut world);
+        crate::game_loop::client::lobby::spawn_into(
+            Player::from_char(&world.data, &chr),
+            &mut world,
+        );
     }
     for oid in [attacker, counterer] {
         let cs = world

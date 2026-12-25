@@ -346,7 +346,7 @@ pub struct AdminFlags {
     /// `social::chat::block_list::is_blocked`, never directly.
     pub message_refusal: bool,
     /// `isInDietMode` — weight overload is ignored. Set by `GMStartupDietMode`
-    /// and `//diet`; read by [`crate::game_loop::stats::weight`], which reports penalty
+    /// and `//diet`; read by `game_loop::stats::weight`, which reports penalty
     /// level 0 and "not overloaded" for a dieting GM no matter what they carry.
     pub diet: bool,
     /// `//para`'s `setBlockActions(true)` + `startParalyze()` — ORed into

@@ -80,7 +80,7 @@ pub(super) fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
         geo.doors
             .register(t.id, t.node_x, t.node_y, z_min, z_max, t.open_by_default);
     }
-    model::door::spawn_doors(&mut world);
+    crate::game_loop::npc::doors::spawn_doors(&mut world);
     let manager = spawn_npc_at(&mut world, 32503, CUBE.0, CUBE.1, CUBE.2, 0).unwrap();
     // On the hour: 27 minutes to the close, whatever the wall clock says (CI
     // once ran this seconds before :27 and the window shut under the test).

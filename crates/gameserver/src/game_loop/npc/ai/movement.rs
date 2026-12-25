@@ -55,7 +55,7 @@ fn leash_home_point(world: &World, npc_oid: i32) -> Option<(i32, i32, i32)> {
         .get_component::<crate::model::npc::Npc>(&npc_oid)?;
     let spawn = npc.spawn_loc;
     let chase_range = npc.chase_range;
-    let t = npc.template(world)?;
+    let t = npc.template(&world.data)?;
     if !t.is_monster() || t.type_name == "GrandBoss" {
         return None;
     }
@@ -472,7 +472,7 @@ fn begin_npc_move(
     speed: f64,
     floating: bool,
     pawn: Option<PawnRef>,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
 ) {
     let dx = (x - start.0) as f64;
     let dy = (y - start.1) as f64;
@@ -527,7 +527,7 @@ fn begin_npc_move(
 fn broadcast_move_to_pawn(
     world: &World,
     npc_oid: i32,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
     start: (i32, i32, i32),
     p: &PawnRef,
 ) {

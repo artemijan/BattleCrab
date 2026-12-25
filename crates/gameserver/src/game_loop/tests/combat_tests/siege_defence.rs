@@ -15,8 +15,10 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
     world.sieges.insert(3, siege_with_attacker(3));
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None)); // closed, hp 1000
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    ); // closed, hp 1000
     crate::game_loop::npc::doors::open_door(&mut world, door);
     assert!(world.geo.doors.is_open(24190001), "door starts open");
 
@@ -85,8 +87,10 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     world
         .objects
         .get_component_mut::<Door>(&door)
@@ -167,8 +171,10 @@ fn siege_door_out_of_reach_chases_and_breaches() {
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     world
         .objects
         .get_component_mut::<Door>(&door)
@@ -241,8 +247,10 @@ fn siege_door_second_action_click_starts_attack() {
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     world
         .objects
         .get_component_mut::<Door>(&door)
@@ -306,8 +314,10 @@ fn door_click_does_not_attack_outside_siege() {
     use model::door::Door;
     let (mut world, ..) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // zone present, but no active siege
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     world
         .objects
         .get_component_mut::<Door>(&door)
@@ -610,8 +620,10 @@ fn a_struck_door_calls_defenders_in_clan_help_range() {
     m.clan_help_range = 300;
     world.data.npc_data.insert_for_test(m);
     add_test_npc(&mut world, monster, 20001, "Monster", 75, 60, 0, -100);
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     let _rx = ingame_caster(&mut world, 1, 3001, 80, 0);
 
     crate::game_loop::combat::apply_door_damage(

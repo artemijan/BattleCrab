@@ -82,7 +82,7 @@ fn think_body(world: &mut World, npc_oid: i32) {
         return;
     }
     // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
-    if npc.friendly_ai(world) {
+    if npc.friendly_ai(&world.data) {
         if core_ai_off {
             return;
         }
@@ -103,8 +103,8 @@ fn think_body(world: &mut World, npc_oid: i32) {
         .objects
         .has_component::<components::summons::ServitorOf>(&npc_oid);
     if !summon
-        && !npc.attackable_ai(world)
-        && !(npc.is_defender(world)
+        && !npc.attackable_ai(&world.data)
+        && !(npc.is_defender(&world.data)
             && game_loop::siege::active_siege_guard_residence(world, npc_oid).is_some())
     {
         return;
@@ -259,7 +259,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         && world
             .objects
             .get_component::<npc::Npc>(&npc_oid)
-            .and_then(|n| n.template(world))
+            .and_then(|n| n.template(&world.data))
             .is_some_and(|t| t.is_monster() && t.is_aggressive)
         && !game_loop::skills::abnormal::is_pacified(world, npc_oid);
     // With a drop list (`FakePlayerCanPickup`) it goes after its loot instead.
@@ -337,7 +337,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         && world
             .objects
             .get_component::<npc::Npc>(&npc_oid)
-            .is_some_and(|n| n.is_guard(world))
+            .is_some_and(|n| n.is_guard(&world.data))
     {
         guard_aggro_scan(world, npc_oid, region);
         // With `GuardAttackAggroMob`, the aggressive monsters around it too.
@@ -459,7 +459,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .objects
             .get_component::<components::space::Position>(&npc_oid)
             .expect("caller checked");
-        let t = npc.template(world);
+        let t = npc.template(&world.data);
         let can_move = t.map(|t| t.can_move).unwrap_or(false);
         // Java `isRandomWalkingEnabled()`: the template flag (minions/walking-
         // route targets that clear it at runtime aren't in the monster slice).
@@ -769,7 +769,7 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             return;
         };
         let spawn = npc.spawn_loc;
-        let is_monster = npc.template(world).is_some_and(|t| t.is_monster());
+        let is_monster = npc.template(&world.data).is_some_and(|t| t.is_monster());
         // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
         // Being *attacked* re-arms the attack timeout, so at this point only
         // the mob's own recent swings can still hold the stance.
@@ -914,7 +914,7 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .objects
         .get_component::<npc::Npc>(&npc_oid)
         .expect("npc")
-        .template(world)
+        .template(&world.data)
         .map(|t| t.can_move)
         .unwrap_or(false);
     // Out of range: close, or — when the target has become unreachable — pick

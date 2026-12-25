@@ -10,9 +10,9 @@
 //!    [`ArmorSetData::is_armor_set_skill`](crate::data::armor_set_data::ArmorSetData::is_armor_set_skill) — see that module's header for why
 //!    the `SkillBook` is the right home and why the filter is unambiguous.
 //! 2. **Base stats.** `<stats>` adds flat STR/DEX/CON/INT/WIT/MEN, exactly as a
-//!    henna does, so [`set_stat_sums`](crate::model::armor_sets::set_stat_sums) joins the henna sums wherever `BaseStats`
-//!    is composed ([`crate::model::stat_finalize::compose_base_stats`]).
-//! 3. **The min-enchant byte** in `UserInfo`/`CharInfo` ([`max_set_enchant`](crate::model::armor_sets::max_set_enchant)),
+//!    henna does, so [`set_stat_sums`] joins the henna sums wherever `BaseStats`
+//!    is composed ([`crate::game_loop::stats::base_stats::compose_base_stats`]).
+//! 3. **The min-enchant byte** in `UserInfo`/`CharInfo` ([`max_set_enchant`]),
 //!    which is what makes a +6 set glow.
 //!
 //! ## Diff, not Java's remove-then-re-add
@@ -32,8 +32,9 @@
 //! is the behaviour Java's re-`applySkills` pass is groping toward. Re-check
 //! that intersection before putting a set skill into a skill tree.
 
+use crate::data::armor_set_data::ArmorSetStats;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::model::armor_sets::granted_skills_for;
+use crate::model::armor_sets::{granted_skills_for, max_set_enchant_for, set_stat_sums_for};
 use crate::model::components::skills::SkillBook;
 use crate::model::inventory::Inventory;
 use crate::world::World;
@@ -165,7 +166,7 @@ fn stamp_equip_reuse(world: &mut World, oid: i32, granted: &[(i32, i32)]) {
                 key,
                 crate::model::SkillReuse {
                     skill_level: level,
-                    until_tick: now + crate::scheduler::ms_to_ticks(delay_ms),
+                    until_tick: now + crate::model::ticks::ms_to_ticks(delay_ms),
                     total_ms: delay_ms,
                 },
             );
@@ -210,7 +211,7 @@ pub(crate) fn refresh_armor_sets(world: &mut World, oid: i32) {
 /// Returns whether the value actually moved, so the caller can skip a redundant
 /// stat recompute and `UserInfo`.
 fn refresh_set_base_stats(world: &mut World, oid: i32) -> bool {
-    let Some(new_base) = crate::model::stat_finalize::compose_base_stats(world, oid) else {
+    let Some(new_base) = crate::game_loop::stats::base_stats::compose_base_stats(world, oid) else {
         return false;
     };
     let changed = world
@@ -221,4 +222,27 @@ fn refresh_set_base_stats(world: &mut World, oid: i32) -> bool {
         world.objects.add_components(&oid, new_base);
     }
     changed
+}
+
+/// The flat base-stat bonus of every *complete* worn set (Java
+/// `PaperdollCache.getBaseStatValue`, which sums `getStatsBonus` over each
+/// applied set exactly once — the `appliedSets` guard).
+pub(crate) fn set_stat_sums(world: &World, oid: i32) -> ArmorSetStats {
+    let Some(inv) = world.objects.get_component::<Inventory>(&oid) else {
+        return ArmorSetStats::default();
+    };
+    set_stat_sums_for(&world.data.armor_sets, inv)
+}
+
+/// Java `Inventory.getArmorMinEnchant` → `PaperdollCache.getMaxSetEnchant`: the
+/// **highest** `getLowestSetEnchant` across every worn set.
+///
+/// The naming is worth reading twice — "armor *min* enchant" is a max over
+/// per-set minima, so a player wearing two sets gets the better one's floor.
+/// This is the byte `UserInfo`/`CharInfo` carry, and it drives the +6 set glow.
+pub(crate) fn max_set_enchant(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .map_or(0, |inv| max_set_enchant_for(&world.data.armor_sets, inv))
 }

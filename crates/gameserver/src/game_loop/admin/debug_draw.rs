@@ -481,7 +481,7 @@ pub(crate) fn move_tick(world: &mut World, object_id: i32) {
 // Java `World`'s array re-basing: the port keys regions by the raw shifted
 // coordinate, and the drawing rebuilds Java's array indices from
 // `world.rs`'s offsets.
-use crate::world::{
+use crate::model::region::{
     REGION_OFFSET_X, REGION_OFFSET_Y, REGIONS_X, REGIONS_Y, REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE,
 };
 /// `java.awt.Color.ORANGE`.
@@ -489,9 +489,9 @@ const ORANGE: u32 = 0xFFC800;
 
 /// Java `World.getRegion(object)`: the (x, y, z) cell in Java's array
 /// indices, or `None` off the grid. The z layer is the port's
-/// [`crate::world::region_z`] (z exactly `WORLD_Z_MAX` is the top layer).
+/// [`crate::model::region::region_z`] (z exactly `WORLD_Z_MAX` is the top layer).
 fn java_region(x: i32, y: i32, z: i32) -> Option<(i32, i32, i32)> {
-    let (x, y, rz) = crate::world::region_of(x, y, z);
+    let (x, y, rz) = crate::model::region::region_of(x, y, z);
     let rx = x + REGION_OFFSET_X;
     let ry = y + REGION_OFFSET_Y;
     ((0..=REGIONS_X).contains(&rx) && (0..=REGIONS_Y).contains(&ry)).then_some((rx, ry, rz))
@@ -537,10 +537,10 @@ pub(super) fn admin_regions(world: &mut World, client_id: u32, object_id: i32, c
     let mut lines = Vec::with_capacity(27 * 12);
     for wr in surrounding_regions(region) {
         let (rx, ry, rz) = wr;
-        let min_x = (rx - REGION_OFFSET_X) << crate::world::REGION_SHIFT;
-        let max_x = min_x + (1 << crate::world::REGION_SHIFT);
-        let min_y = (ry - REGION_OFFSET_Y) << crate::world::REGION_SHIFT;
-        let max_y = min_y + (1 << crate::world::REGION_SHIFT);
+        let min_x = (rx - REGION_OFFSET_X) << crate::model::region::REGION_SHIFT;
+        let max_x = min_x + (1 << crate::model::region::REGION_SHIFT);
+        let min_y = (ry - REGION_OFFSET_Y) << crate::model::region::REGION_SHIFT;
+        let max_y = min_y + (1 << crate::model::region::REGION_SHIFT);
         let min_z = WORLD_Z_MIN + rz * Z_REGION_SIZE;
         let max_z = min_z + Z_REGION_SIZE;
         let c = if wr == region { ORANGE } else { GREEN };

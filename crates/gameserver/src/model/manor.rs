@@ -8,7 +8,7 @@
 //! Loaded at boot from `castle_manor_production` / `castle_manor_procure`
 //! (`DbEvent::ManorLoaded`). The manor-period [`ManorMode`] (APPROVED /
 //! MODIFIABLE / MAINTENANCE) is driven by the wall-clock scheduler in
-//! [`crate::game_loop::manor`], which also runs the daily [`ManorState::roll_period`]
+//! `game_loop::manor`, which also runs the daily [`ManorState::roll_period`]
 //! production rollover and the economic settlement Java folds into it (crop
 //! payout to the clan warehouse, treasury refund/charge) — see
 //! `advance_manor_mode`.

@@ -19,9 +19,9 @@ use crate::game_loop::{helpers, skills};
 use crate::game_loop::space::instances;
 use crate::model::components::player::AdminFlags;
 use crate::model::components::space::{Movement, Position};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 pub(crate) const TEMPLATE_ID: i32 = 136;

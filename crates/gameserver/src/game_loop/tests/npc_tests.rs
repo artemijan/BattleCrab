@@ -422,7 +422,7 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
     assert_eq!(mp(&world), 0.0, "nothing at once");
 
-    let period = crate::scheduler::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
+    let period = crate::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
     advance_ticks(&mut world, period);
     assert!((mp(&world) - max_mp * 0.02).abs() < 1e-6, "one tick: 2%");
     advance_ticks(&mut world, period * 20);
@@ -1558,7 +1558,7 @@ fn action_refuses_bad_ids_and_other_instances() {
 fn spawns_real_dist_content() {
     use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn_all};
     use crate::model::npc::Npc;
-    use crate::world::region_of;
+    use crate::model::region::region_of;
 
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();

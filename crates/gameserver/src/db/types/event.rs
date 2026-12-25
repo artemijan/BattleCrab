@@ -1,16 +1,17 @@
 //! `DbEvent` — the DB→game half of the thread protocol. Drained by the game
 //! loop each tick, so a read's continuation runs the moment the row arrives.
 
-use super::super::CharData;
-use super::super::ItemRow;
 use super::super::NpcRespawnRow;
 use super::super::OfflineTraderRow;
 use super::CreateResult;
 use super::rows::{
     BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow, GroundItemRow,
-    HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow,
-    ResidenceFunctionRow, SiegeClanRow,
+    HeroRow, ManorProcureRow, ManorProductionRow, OlympiadNobleRow, ResidenceFunctionRow,
+    SiegeClanRow,
 };
+use crate::model::char_data::CharData;
+use crate::model::char_data::ItemRow;
+use crate::model::rows::OlympiadEomRow;
 
 /// DB thread → game thread (drained in tick step 2).
 pub enum DbEvent {

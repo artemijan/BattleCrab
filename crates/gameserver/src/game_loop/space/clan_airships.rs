@@ -32,8 +32,9 @@ use crate::game_loop::space::airships::{
 };
 use crate::model::Player;
 use crate::model::boat::InVehicle;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `ControllableAirShip`: `LOW_FUEL`, and `getNewAirShip`'s `setMaxFuel(600)`.

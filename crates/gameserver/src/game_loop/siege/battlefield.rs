@@ -201,7 +201,7 @@ pub(crate) fn siege_tower_can_be_attacked(world: &World, npc_oid: i32) -> bool {
 /// damage message included), as Java's order is (round 51).
 pub(crate) fn siege_flag_was_hit(world: &mut World, npc_oid: i32) {
     let now = world.tick;
-    let quiet = crate::scheduler::ms_to_ticks(20_000);
+    let quiet = crate::model::ticks::ms_to_ticks(20_000);
     let clan_id = world.sieges.values_mut().find_map(|s| {
         let clan_id = s.flags.iter().find(|&&(_, oid)| oid == npc_oid)?.0;
         if !s.in_progress || s.flag_quiet_until.get(&npc_oid).is_some_and(|&t| now < t) {
@@ -270,7 +270,7 @@ pub(crate) fn active_siege_guard_residence(world: &World, guard_oid: i32) -> Opt
     let is_guard = world
         .objects
         .get_component::<crate::model::npc::Npc>(&guard_oid)
-        .is_some_and(|n| n.is_defender(world));
+        .is_some_and(|n| n.is_defender(&world.data));
     if !is_guard {
         return None;
     }
@@ -318,13 +318,13 @@ pub(crate) fn defender_refuses_hate(
     else {
         return false;
     };
-    if !guard.is_defender(world) {
+    if !guard.is_defender(&world.data) {
         return false;
     }
     if world
         .objects
         .get_component::<crate::model::npc::Npc>(&attacker_oid)
-        .is_some_and(|n| n.is_defender(world))
+        .is_some_and(|n| n.is_defender(&world.data))
     {
         return true;
     }

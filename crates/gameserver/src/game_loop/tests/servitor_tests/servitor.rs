@@ -1099,7 +1099,7 @@ fn a_servitor_typed_summon_thinks_through_the_ai_pass() {
         world
             .objects
             .get_component::<crate::model::npc::Npc>(&s)
-            .and_then(|n| n.template(&world))
+            .and_then(|n| n.template(&world.data))
             .map(|t| t.type_name.clone())
             .as_deref(),
         Some("Servitor")

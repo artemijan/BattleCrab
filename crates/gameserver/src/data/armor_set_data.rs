@@ -20,7 +20,7 @@
 //!   CON −1, set 19 INT +4 / WIT −1.
 //! - `Visual_Sets.xml` adds 3 more (289-291). Their pieces are also the looks
 //!   of 16 FIXED appearance stones, so they are reached through an item's
-//!   visual id too — see [`crate::game_loop::items::armor_sets`].
+//!   visual id too — see `game_loop::items::armor_sets`.
 //!
 //! ## Why set skills ride the `SkillBook`
 //!

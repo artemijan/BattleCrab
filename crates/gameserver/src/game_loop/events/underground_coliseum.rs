@@ -38,8 +38,9 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::model::Player;
 use crate::model::event::{ColiseumEntry, ColiseumFighter, ColiseumState, ColiseumStep};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 const START_VAR: &str = "UC_START_TIME";

@@ -199,7 +199,7 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
         set_enchant(&mut world, id, 6);
     }
     assert_eq!(
-        crate::model::armor_sets::max_set_enchant(&world, PLAYER),
+        crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
         0,
         "an incomplete set reports 0 however enchanted its pieces are"
     );
@@ -207,7 +207,7 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
     equip(&mut world, &mut rx, GAITERS);
     set_enchant(&mut world, GAITERS, 4);
     assert_eq!(
-        crate::model::armor_sets::max_set_enchant(&world, PLAYER),
+        crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
         4,
         "a complete set reports its lowest piece"
     );
@@ -293,7 +293,7 @@ fn set_skills_never_reach_the_persisted_skill_book() {
 /// re-derives them.
 #[test]
 fn a_worn_set_survives_a_relog() {
-    use crate::db::ItemRow;
+    use crate::model::char_data::ItemRow;
     use crate::model::inventory::PaperdollSlot;
 
     let (world, _db, _l) = armor_set_world();

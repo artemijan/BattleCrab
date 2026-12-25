@@ -634,7 +634,7 @@ fn d_q457_gumiel_finds_the_exit_flat() {
     assert_eq!(quest_cond(&world, PLAYER, D_Q457), Some(1));
     crate::game_loop::npc::spawn_npc_at(&mut world, 32764, SPOT.0 + 50, SPOT.1, SPOT.2 + 1500, 0)
         .expect("spawned");
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(2_000));
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(2_000));
     assert!(quest_completed(&world, PLAYER, D_Q457));
     assert_eq!(item_count(&world, PLAYER, 15716), 1, "the Packaged Book");
 }

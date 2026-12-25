@@ -29,8 +29,9 @@ use crate::model::components;
 use crate::model::components::skills::HennaSlots;
 
 use crate::model::inventory::Inventory;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `Player.getHennaEmptySlots`: 2 slots at class level 1, 3 at level ≥ 2, 0 at
@@ -640,7 +641,7 @@ pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
     send(world, client_id, pkt);
 }
 
-/// Recompute `BaseStats` through [`crate::model::stat_finalize::compose_base_stats`],
+/// Recompute `BaseStats` through [`crate::game_loop::stats::base_stats::compose_base_stats`],
 /// re-run the finalizers + max-HP/MP, then push `UserInfo` + `HennaInfo` to the
 /// owner (Java `addHenna`/`removeHenna`'s `recalcHennaStats` +
 /// `broadcastUserInfo(BASE_STATS, …)`).
@@ -658,7 +659,7 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
         .unwrap_or_default();
     // Through the shared composition, so a worn armor set's flat bonus is not
     // dropped by a dye redraw (this path used to sum template + hennas only).
-    let composed = crate::model::stat_finalize::compose_base_stats(world, oid);
+    let composed = crate::game_loop::stats::base_stats::compose_base_stats(world, oid);
 
     if let Some((player, mut base, mods, inventory, mut vitals, mut speeds, mut combat)) =
         world.objects.get_many_mut::<(

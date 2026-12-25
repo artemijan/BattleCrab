@@ -61,7 +61,7 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     let (mut world, _db, _l) = combat_test_world();
     const GATEKEEPER_OUT: i32 = 32035;
     const OUTER_DOOR: i32 = 19_160_001;
-    model::door::spawn_door_for_test(
+    crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         crate::data::door_data::DoorTemplate {
             id: OUTER_DOOR,

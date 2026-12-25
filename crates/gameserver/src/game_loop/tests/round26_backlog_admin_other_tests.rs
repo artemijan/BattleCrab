@@ -40,7 +40,7 @@ fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
 }
 
 fn spawn_test_door(world: &mut World) -> i32 {
-    crate::model::door::spawn_door_for_test(
+    crate::game_loop::npc::doors::spawn_door_for_test(
         world,
         test_door(26_000_001, crate::data::door_data::DoorOpenMethod::None),
     )

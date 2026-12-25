@@ -32,7 +32,7 @@ fn besieged_gate(show_hp: bool, wall: bool) -> (World, i32, Rx) {
     let mut t = test_door(GATE, DoorOpenMethod::None);
     t.show_hp = show_hp;
     t.is_wall = wall;
-    let door = model::door::spawn_door_for_test(&mut world, t);
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, t);
     let rx = ingame_player(&mut world, 1, PLAYER, 50, 0, -100);
     crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);
     (world, door, rx)

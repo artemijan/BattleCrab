@@ -16,9 +16,9 @@ use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
 use crate::model::components::stats::Vitals;
 use crate::model::skill::Skill;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 /// One `SkillChannelizer.run()` tick: MP upkeep (starvation → SM 140 + abort),

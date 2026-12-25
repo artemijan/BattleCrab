@@ -27,7 +27,7 @@ fn enable_offline(world: &mut World) {
 }
 
 /// One inventory row: five D-grade crystals as object id 4242.
-fn crystal_row() -> crate::db::ItemRow {
+fn crystal_row() -> crate::model::char_data::ItemRow {
     item_row_at(4242, 1458, 5, "INVENTORY", 0)
 }
 

@@ -138,7 +138,7 @@ pub(crate) fn send_request(
     if alter_time > 0 {
         world.objects.add_components(&player, AlterSkillActive);
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(alter_time * 1000),
+            world.tick + crate::model::ticks::ms_to_ticks(alter_time * 1000),
             ScheduledTask::AlterSkillReset { player },
         );
     }

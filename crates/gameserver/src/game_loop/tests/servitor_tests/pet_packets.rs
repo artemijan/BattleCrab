@@ -57,7 +57,7 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
         .objects
         .get_component::<crate::model::npc::Npc>(&pet_oid)
         .unwrap();
-    let t = npc.template(&world).unwrap();
+    let t = npc.template(&world.data).unwrap();
     let pos = *world.objects.get_component::<Position>(&pet_oid).unwrap();
     let vitals = *world.objects.get_component::<Vitals>(&pet_oid).unwrap();
     let speeds = *world.objects.get_component::<Speeds>(&pet_oid).unwrap();

@@ -16,11 +16,11 @@ use crate::model::Player;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::model::formulas;
+use crate::model::region::regions_adjacent;
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
-use crate::world::regions_adjacent;
 
 use crate::network::server_packets::sm_ids::C1_DIED_AND_DROPPED_S3_S2_S;
 use crate::network::server_packets::sm_ids::YOU_HAVE_DROPPED_S1;
@@ -36,7 +36,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     else {
         return;
     };
-    let Some(t) = npc.template(world).cloned() else {
+    let Some(t) = npc.template(&world.data).cloned() else {
         return;
     };
     let Some(npc_region) = region_cell_of(world, npc_oid) else {

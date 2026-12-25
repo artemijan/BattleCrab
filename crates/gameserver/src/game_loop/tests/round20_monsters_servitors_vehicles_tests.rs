@@ -480,7 +480,7 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
     let dist = crate::geo::distance::dist3d_xyz(-149378, 252552, 198, -151202, 252556, 231);
     assert_eq!(
         flying.travel_ticks,
-        crate::scheduler::ms_to_ticks((dist / 350.0 * 1000.0) as u64).max(1),
+        crate::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as u64).max(1),
         "the leg takes distance / 350"
     );
 }

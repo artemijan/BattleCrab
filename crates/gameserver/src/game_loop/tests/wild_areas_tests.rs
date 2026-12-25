@@ -359,7 +359,7 @@ fn kaysen_is_let_out() {
     let (mut world, mut rx) = world_of(95);
     for door in [20_130_002, 20_130_004] {
         let template = world.data.door_data.get(door).unwrap().clone();
-        crate::model::door::spawn_door_for_test(&mut world, template);
+        crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     }
     crate::scripts::nerva_prison::spawn_at_boot(&mut world);
     let prisons = all(&world, &[19459]);

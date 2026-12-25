@@ -7,7 +7,7 @@
 //! by `Player::recalculate_stats`), plus the `<conditions>` blocks
 //! ([`crate::data::item_cond`]) that gate whether the item may be equipped or
 //! used at all — Java `ItemTemplate._preConditions`, evaluated by
-//! [`crate::game_loop::items::conditions`].
+//! `game_loop::items::conditions`.
 
 pub mod kinds;
 pub mod parse;

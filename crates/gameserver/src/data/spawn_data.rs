@@ -7,7 +7,7 @@
 //! points, 2 lines), `<minions>` (1 line) and `<parameters>` (on the template
 //! and on an `<npc>` line, read by scripts). Unused-by-data features are not
 //! ported: `zone=`/`respawnPattern` (0 occurrences each). `dbSave` raid persistence
-//! (`DBSpawnManager`) is ported — see [`crate::game_loop::npc::bosses::boss_respawn`].
+//! (`DBSpawnManager`) is ported — see `game_loop::npc::bosses::boss_respawn`.
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};

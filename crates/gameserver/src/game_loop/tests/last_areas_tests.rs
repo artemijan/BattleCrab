@@ -371,7 +371,7 @@ fn the_commanders_of_the_atelia_fortress() {
 
     for door in [18_190_002, 18_190_004] {
         let door = world.data.door_data.get(door).cloned().unwrap();
-        crate::model::door::spawn_door_for_test(&mut world, door);
+        crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
     }
     let open = |world: &World| world.geo.doors.is_open(18_190_002);
     for opens in [false, true] {

@@ -18,11 +18,11 @@ use crate::model::PlayerIntent;
 use crate::model::formulas;
 use crate::model::movement;
 use crate::model::movement::MoveData;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::client_packets as cp;
 use crate::network::server_packets;
 use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 /// Port of `clientpackets/AttackRequest` + `Player.onActionRequest` →
@@ -1151,14 +1151,14 @@ fn object_holders(world: &mut World, object_id: i32) -> Vec<i32> {
 pub(crate) fn players_forget_object(
     world: &mut World,
     object_id: i32,
-    view_region: crate::world::RegionKey,
+    view_region: crate::model::region::RegionKey,
 ) {
     // A ground item is a plain `WorldObject`: only its position is kept.
     let spot = combatant(world, object_id)
         .or_else(|| maybe_position(world, object_id).map(|p| stationary_pawn(&p)));
     for holder in object_holders(world, object_id) {
         let out_of_view = position::region_cell_of(world, holder)
-            .is_some_and(|r| !crate::world::regions_adjacent(view_region, r));
+            .is_some_and(|r| !crate::model::region::regions_adjacent(view_region, r));
         let attacks_dead = spot
             .as_ref()
             .is_some_and(|t| attacks_dead(world, holder, object_id, t));

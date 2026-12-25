@@ -135,7 +135,7 @@ pub(crate) fn use_equippable_item_now(
     // `ThreadPool.schedule(() -> sendPacket(new ExUserInfoEquipSlot(this)),
     // 100)`, after `broadcastUserInfo`, whatever the click changed.
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(100),
+        world.tick + crate::model::ticks::ms_to_ticks(100),
         crate::scheduler::ScheduledTask::EquipSlotResend { object_id },
     );
     // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`: an
@@ -189,7 +189,10 @@ pub(crate) fn use_equippable_item_now(
 /// `Inventory.restore`: a worn hero item of a character who is neither a GM
 /// nor a hero (`Hero.isHero`, known before the restore) is loaded into the
 /// bag instead (`setItemLocation(INVENTORY)`).
-pub(crate) fn unwear_hero_items_at_restore(world: &World, chr: &mut crate::db::CharData) {
+pub(crate) fn unwear_hero_items_at_restore(
+    world: &World,
+    chr: &mut crate::model::char_data::CharData,
+) {
     if world.data.admin.is_gm(chr.access_level) || world.olympiad.is_hero(chr.object_id) {
         return;
     }

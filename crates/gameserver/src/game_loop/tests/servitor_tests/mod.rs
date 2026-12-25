@@ -198,8 +198,14 @@ fn add_wolf_level_2(world: &mut World) {
     world.data.pet_data.insert_for_test(t);
 }
 
-fn saved_row(collar_oid: i32, level: i32, exp: i64, fed: i32, cur_hp: f64) -> db::PetRow {
-    db::PetRow {
+fn saved_row(
+    collar_oid: i32,
+    level: i32,
+    exp: i64,
+    fed: i32,
+    cur_hp: f64,
+) -> crate::model::rows::PetRow {
+    crate::model::rows::PetRow {
         collar_object_id: collar_oid,
         name: Some("Wolf".into()),
         level,
@@ -212,7 +218,7 @@ fn saved_row(collar_oid: i32, level: i32, exp: i64, fed: i32, cur_hp: f64) -> db
     }
 }
 
-fn put_saved(world: &mut World, row: db::PetRow) {
+fn put_saved(world: &mut World, row: crate::model::rows::PetRow) {
     world
         .objects
         .get_component_mut::<PlayerPets>(&OWNER)

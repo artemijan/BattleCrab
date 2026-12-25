@@ -24,8 +24,8 @@ use rustc_hash::FxHashMap;
 use crate::config::bot_report::BotReportConfig;
 use crate::game_loop::clans;
 use crate::model::Player;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{SmParam, sm_ids};
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 /// Java `BotReportTable`'s action-block ids. Negative by design: they share a

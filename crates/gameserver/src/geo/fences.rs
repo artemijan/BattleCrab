@@ -50,8 +50,8 @@ impl FenceGrid {
     pub fn check_between(&self, instance: i32, from: (i32, i32, i32), to: (i32, i32, i32)) -> bool {
         let region = |x: i32, y: i32| {
             (
-                x >> crate::world::REGION_SHIFT,
-                y >> crate::world::REGION_SHIFT,
+                x >> crate::model::region::REGION_SHIFT,
+                y >> crate::model::region::REGION_SHIFT,
             )
         };
         let start = region(from.0, from.1);

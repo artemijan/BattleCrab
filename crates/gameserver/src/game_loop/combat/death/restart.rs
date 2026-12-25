@@ -47,7 +47,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     let delay = world.data.siege_settings.attacker_respawn;
     if delay > 0 && attacks_castle_here(world, object_id) {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(delay as u64).max(1),
+            world.tick + crate::model::ticks::ms_to_ticks(delay as u64).max(1),
             crate::scheduler::ScheduledTask::AttackerRespawn {
                 client_id,
                 player_oid: object_id,
@@ -796,7 +796,7 @@ pub(crate) fn teleport_player_headed(
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
     // broadcasts for the region they left).
-    world.set_player_region(player_oid, crate::world::region_of(x, y, z));
+    world.set_player_region(player_oid, crate::model::region::region_of(x, y, z));
     // "Send teleport finished packet to player" (Java, right after `setXYZ`):
     // the client sits on the black loading screen until this arrives, then
     // loads the destination and answers with `Appearing`.
@@ -875,10 +875,10 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // `spawnMe(getX(), getY(), getZ())` pulls a teleport point past a map
     // edge back inside before the object is shown there.
     if let Some((x, y, z)) = crate::game_loop::space::position::pos_of(world, object_id) {
-        let (px, py) = crate::world::pull_inside_world(x, y);
+        let (px, py) = crate::model::region::pull_inside_world(x, y);
         if (px, py) != (x, y) {
             position::set_position(world, object_id, (px, py, z));
-            world.set_player_region(object_id, crate::world::region_of(px, py, z));
+            world.set_player_region(object_id, crate::model::region::region_of(px, py, z));
         }
     }
     // `spawnMe`-equivalent visibility exchange at the new position.

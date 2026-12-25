@@ -101,7 +101,7 @@ pub(crate) fn on_loaded(world: &mut World, rows: Vec<crate::db::CommissionItemRo
 }
 
 fn schedule_expiry(world: &mut World, commission_id: i64, delay_ms: i64) {
-    let fire_at = world.tick + crate::scheduler::ms_to_ticks(delay_ms);
+    let fire_at = world.tick + crate::model::ticks::ms_to_ticks(delay_ms);
     world.scheduler.schedule(
         fire_at,
         crate::scheduler::ScheduledTask::CommissionExpire { commission_id },

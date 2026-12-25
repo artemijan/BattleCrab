@@ -704,7 +704,7 @@ impl QuestScript for IceQueensCastleBattle {
                     ctx.add_timer("STAGE_2_FAILED", STAGE_2_LIMIT_MS, control, 0);
                     let limit = (STAGE_2_LIMIT_MS / 1000) as i32;
                     ctx.instance_countdown(world, limit, BATTLE_END_LIMIT_TIME);
-                    let end = ctx.world.tick + crate::scheduler::ms_to_ticks(STAGE_2_LIMIT_MS);
+                    let end = ctx.world.tick + crate::model::ticks::ms_to_ticks(STAGE_2_LIMIT_MS);
                     ctx.set_instance_param(world, STAGE_2_END, end as i64);
                 }
             }
@@ -726,7 +726,7 @@ impl QuestScript for IceQueensCastleBattle {
             "SHOW_GLAKIAS_TIMER" => {
                 let end = ctx.instance_param(world, STAGE_2_END);
                 let left = (end - ctx.world.tick as i64).max(0)
-                    / crate::scheduler::ms_to_ticks(1000) as i64;
+                    / crate::model::ticks::ms_to_ticks(1000) as i64;
                 ctx.instance_countdown(world, left as i32, BATTLE_END_LIMIT_TIME);
             }
             "STAGE_2_FAILED" => {

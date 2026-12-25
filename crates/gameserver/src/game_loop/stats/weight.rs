@@ -50,7 +50,7 @@ pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
         let Some(t) = world
             .objects
             .get_component::<crate::model::npc::Npc>(&object_id)
-            .and_then(|n| n.template(world))
+            .and_then(|n| n.template(&world.data))
         else {
             return 0;
         };

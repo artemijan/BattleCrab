@@ -55,7 +55,7 @@ pub(crate) fn stamp(
         .map_or(0, |t| t.shared_reuse_group);
     let entry = ItemReuse {
         item_id,
-        until_tick: world.tick + crate::scheduler::ms_to_ticks(remaining_ms),
+        until_tick: world.tick + crate::model::ticks::ms_to_ticks(remaining_ms),
         total_ms,
         group,
     };

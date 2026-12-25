@@ -233,7 +233,7 @@ pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis
 /// `startExpireTask(player, end - now)`. The task carries the expiry it is
 /// for, so re-arming needs no cancel: the stale one finds a different end.
 fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
-    let at = world.tick + crate::scheduler::ms_to_ticks((end - now).max(0));
+    let at = world.tick + crate::model::ticks::ms_to_ticks((end - now).max(0));
     world.scheduler.schedule(
         at,
         crate::scheduler::ScheduledTask::PremiumExpire { object_id, end },

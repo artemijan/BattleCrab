@@ -775,7 +775,7 @@ fn is_polling(world: &World, player: i32) -> bool {
         .objects
         .get_component::<ItemAuctionPolledAt>(&player)
         .is_some_and(|&ItemAuctionPolledAt(tick)| {
-            world.tick < tick + crate::scheduler::ms_to_ticks(POLLING_MILLIS)
+            world.tick < tick + crate::model::ticks::ms_to_ticks(POLLING_MILLIS)
         })
 }
 

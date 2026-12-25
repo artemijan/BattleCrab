@@ -8,7 +8,7 @@
 //!
 //! This module holds the move's data and the pure geometry; the per-tick
 //! sweep that advances every mover is
-//! [`crate::game_loop::space::movement::tick`].
+//! `game_loop::space::movement::tick`.
 
 /// The geodata route attached to a pathfound move — Java `MoveData.geoPath` +
 /// `onGeodataPathIndex`/`geoPathAccurateTx`/`geoPathAccurateTy`/`geoPathGtx`/
@@ -51,10 +51,10 @@ pub struct MoveData {
     pub start_tick: u64,
     /// Java's `ticksToMove`: ticks (100 ms each, `TICKS_PER_SECOND` = 10)
     /// the leg would take at the speed it started with. Only the
-    /// "longer than 3 s" check reads it; arrival is [`tick`](crate::game_loop::space::movement::tick)'s own
+    /// "longer than 3 s" check reads it; arrival is `game_loop::space::movement::tick`'s own
     /// per-tick fraction of what is left.
     pub total_ticks: u64,
-    /// The speed of the last update. [`tick`](crate::game_loop::space::movement::tick) reads the mover's live speed
+    /// The speed of the last update. `game_loop::space::movement::tick` reads the mover's live speed
     /// (`getMoveSpeed()`, as Java does every tick); this is the fallback for
     /// a mover without `Speeds`.
     pub speed: f64,

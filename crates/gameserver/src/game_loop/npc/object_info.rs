@@ -25,7 +25,7 @@ pub(crate) fn shown_as_server_object(world: &World, npc_oid: i32) -> bool {
 /// `new ServerObjectInfo(npc, viewer)`.
 pub(crate) fn server_object_info_for(world: &World, npc_oid: i32, viewer: i32) -> Option<Vec<u8>> {
     let v = crate::model::npc::NpcView::of(&world.objects, npc_oid)?;
-    let t = v.npc.template(world)?;
+    let t = v.npc.template(&world.data)?;
     let collision = world
         .objects
         .get_component::<Collision>(&npc_oid)

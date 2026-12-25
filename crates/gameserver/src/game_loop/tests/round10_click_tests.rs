@@ -19,8 +19,10 @@ fn a_clan_hall_owner_is_asked_to_open_the_gate_and_a_yes_opens_it() {
     if let Some(p) = world.objects.get_component_mut::<model::Player>(&PLAYER) {
         p.clan_id = 77;
     }
-    let door =
-        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9001, DoorOpenMethod::None),
+    );
     let mut h = hall(36, 77, (0, 0, 0));
     h.doors = vec![9001];
     world.clan_halls.insert(36, h);
@@ -63,8 +65,10 @@ fn an_outsider_gets_no_gate_question() {
     if let Some(p) = world.objects.get_component_mut::<model::Player>(&PLAYER) {
         p.clan_id = 78;
     }
-    let door =
-        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9001, DoorOpenMethod::None),
+    );
     let mut h = hall(36, 77, (0, 0, 0));
     h.doors = vec![9001];
     world.clan_halls.insert(36, h);

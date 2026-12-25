@@ -724,9 +724,9 @@ pub(crate) fn on_action(
         }
     } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&target) {
         // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
-        let targetable = npc.template(world).is_none_or(|t| t.targetable);
+        let targetable = npc.template(&world.data).is_none_or(|t| t.targetable);
         let effect_point = npc
-            .template(world)
+            .template(&world.data)
             .is_some_and(|t| t.type_name == "EffectPoint");
         if effect_point {
             // `EffectPoint.onAction`/`onActionShift`: a symbol totem answers
@@ -739,7 +739,7 @@ pub(crate) fn on_action(
             // the click (a decoy is a `Creature`, not an `Npc`).
             set_target(world, client_id, object_id, Some(target));
         } else if npc
-            .template(world)
+            .template(&world.data)
             .is_some_and(|t| matches!(t.type_name.as_str(), "TerrainObject" | "FlyTerrainObject"))
             && !(shift && helpers::is_gm(world, object_id))
         {
@@ -981,7 +981,9 @@ pub(crate) fn door_click_interact(
                     t.open_method == crate::data::door_data::DoorOpenMethod::BySkill
                 });
             Some(
-                owner == clan_id && by_skill && !crate::model::fort::is_under_siege(world, fort_id),
+                owner == clan_id
+                    && by_skill
+                    && !crate::game_loop::fort::is_under_siege(world, fort_id),
             )
         })()
         .unwrap_or(false);
@@ -1209,7 +1211,7 @@ fn target_info(
     let vitals = world
         .objects
         .get_component::<components::stats::Vitals>(&target_id)?;
-    let t = npc.template(world)?;
+    let t = npc.template(&world.data)?;
     Some(TargetInfo {
         z: pos.z,
         max_hp: vitals.max_hp,
@@ -1407,13 +1409,13 @@ pub(crate) fn release_target_holders(world: &mut World, object_id: i32) -> Vec<i
 pub(crate) fn release_target_holders_around(
     world: &mut World,
     object_id: i32,
-    view_region: crate::world::RegionKey,
+    view_region: crate::model::region::RegionKey,
 ) -> Vec<i32> {
     let mut holders = players_targeting(world, object_id);
     holders.retain(|&h| {
         h != object_id
             && crate::game_loop::space::position::region_cell_of(world, h)
-                .is_none_or(|r| crate::world::regions_adjacent(view_region, r))
+                .is_none_or(|r| crate::model::region::regions_adjacent(view_region, r))
     });
     for &holder_oid in &holders {
         drop_target_notify(world, holder_oid);
@@ -1540,7 +1542,7 @@ pub(crate) fn interact_with_npc(
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_object_id) else {
         return false;
     };
-    let Some(t) = npc.template(world) else {
+    let Some(t) = npc.template(&world.data) else {
         return false;
     };
     // `Block.onAction`: a block is only ever selected; the second click does
@@ -1772,7 +1774,7 @@ pub(crate) fn show_chat_window(
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_object_id) else {
         return false;
     };
-    let Some(t) = npc.template(world) else {
+    let Some(t) = npc.template(&world.data) else {
         return false;
     };
     let talkable = world
@@ -2015,7 +2017,7 @@ pub(crate) fn is_targetable(world: &World, object_id: i32) -> bool {
         && world
             .objects
             .get_component::<npc::Npc>(&object_id)
-            .is_some_and(|n| n.template(world).is_some_and(|t| !t.targetable));
+            .is_some_and(|n| n.template(&world.data).is_some_and(|t| !t.targetable));
     !flagged
         && !template_off
         && !crate::game_loop::skills::abnormal::is_untargetable(world, object_id)

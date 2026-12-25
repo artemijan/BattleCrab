@@ -131,7 +131,7 @@ pub(crate) fn prepare_ranged_shot(
     world.objects.add_components(
         &attacker_oid,
         crate::model::components::combat::RangedReload {
-            ready_at_tick: world.tick + crate::scheduler::ms_to_ticks(reuse_ms),
+            ready_at_tick: world.tick + crate::model::ticks::ms_to_ticks(reuse_ms),
         },
     );
     if !is_player {
@@ -213,7 +213,7 @@ pub(crate) fn report_refusal(world: &mut World, attacker_oid: i32, why: RangedRe
         world.objects.add_components(
             &attacker_oid,
             crate::model::components::combat::AttackThinkHold {
-                until_tick: world.tick + crate::scheduler::ms_to_ticks(hold_ms),
+                until_tick: world.tick + crate::model::ticks::ms_to_ticks(hold_ms),
             },
         );
     }

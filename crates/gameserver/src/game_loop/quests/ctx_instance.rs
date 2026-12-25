@@ -478,7 +478,7 @@ impl QuestCtx<'_> {
         self.world
             .objects
             .get_component::<crate::model::npc::Npc>(&npc)
-            .is_some_and(|n| n.friendly_ai(self.world))
+            .is_some_and(|n| n.friendly_ai(&self.world.data))
     }
 
     /// `npc instanceof Attackable`.

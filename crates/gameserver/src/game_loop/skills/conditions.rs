@@ -1052,8 +1052,9 @@ fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
         0 => u64::MAX,
         at => at.saturating_sub(world.tick),
     };
-    let min_ticks =
-        crate::scheduler::ms_to_ticks(world.cfg.npc.corpse_consume_skill_allowed_time_before_decay);
+    let min_ticks = crate::model::ticks::ms_to_ticks(
+        world.cfg.npc.corpse_consume_skill_allowed_time_before_decay,
+    );
     if ticks_left < min_ticks {
         return refuse(vec![RefusalLine::Sm(
             sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED,

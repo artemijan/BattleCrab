@@ -36,7 +36,7 @@ fn fixture() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
             .register(id, t.node_x, t.node_y, low, high, t.open_by_default);
         world.data.door_data.insert_for_test(t);
     }
-    crate::model::door::spawn_doors(&mut world);
+    crate::game_loop::npc::doors::spawn_doors(&mut world);
     let rider = ingame_caster(&mut world, 1, RIDER, CRUMA.0 - 200, CRUMA.1);
     place(&mut world, RIDER, (CRUMA.0 - 200, CRUMA.1, -3440));
     shuttles::spawn_all(&mut world);

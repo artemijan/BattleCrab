@@ -235,7 +235,7 @@ fn class_change_waits_half_a_second() {
 
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &change);
 
-    let due = world.tick + crate::scheduler::ms_to_ticks(500);
+    let due = world.tick + crate::model::ticks::ms_to_ticks(500);
     assert!(
         world
             .scheduler

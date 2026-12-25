@@ -254,7 +254,7 @@ fn apherus_prison() {
     let (mut world, mut rx) = ti_world(92);
     for id in DOOR..DOOR + 4 {
         let door = world.data.door_data.get(id).unwrap().clone();
-        crate::model::door::spawn_door_for_test(&mut world, door);
+        crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
     }
     let gate = npc_here(&mut world, 33134);
     let boss = npc_here(&mut world, APHERUS);

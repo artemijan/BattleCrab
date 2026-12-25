@@ -370,7 +370,7 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
-    let until_tick = world.tick + crate::scheduler::ms_to_ticks(300);
+    let until_tick = world.tick + crate::model::ticks::ms_to_ticks(300);
     world
         .objects
         .add_components(&oid, RewardRequest { until_tick });

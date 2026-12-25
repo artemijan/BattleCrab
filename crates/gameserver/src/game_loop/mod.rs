@@ -174,7 +174,7 @@ pub struct GameThreadChannels {
     /// `GeoEngine.ini`'s pathfinding tuning + geo-editor output dir, for the
     /// two admin commands that use them on the game thread (`//path_find`,
     /// `//geosave*`).
-    pub path_cfg: crate::geo::path::PathConfig,
+    pub path_cfg: crate::config::geoengine::PathConfig,
     pub geoedit_path: String,
     pub max_characters_per_account: i32,
     pub delete_days: i32,

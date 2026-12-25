@@ -88,7 +88,7 @@ impl<'w> QuestCtx<'w> {
         self.world
             .objects
             .get_component::<crate::model::npc::Npc>(&self.npc)
-            .and_then(|n| n.template(self.world))
+            .and_then(|n| n.template(&self.world.data))
             .and_then(|t| t.race)
     }
 

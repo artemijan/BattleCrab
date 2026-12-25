@@ -139,7 +139,7 @@ fn a_wall_refuses_a_player_without_a_message() {
     let (mut world, _tx, _db, _l) = test_world();
     let mut t = test_door(GATE, DoorOpenMethod::None);
     t.is_wall = true;
-    let door = model::door::spawn_door_for_test(&mut world, t);
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, t);
     let mut rx = ingame_player(&mut world, 1, ME, 50, 0, -100);
     drain(&mut rx);
     apply_door_damage(&mut world, ME, door, 300, DamageHit::default());
@@ -152,7 +152,10 @@ fn a_wall_refuses_a_player_without_a_message() {
 #[test]
 fn an_invul_door_keeps_its_hp() {
     let (mut world, _tx, _db, _l) = test_world();
-    let door = model::door::spawn_door_for_test(&mut world, test_door(GATE, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(GATE, DoorOpenMethod::None),
+    );
     world.objects.add_components(
         &door,
         AdminFlags {
@@ -172,7 +175,10 @@ fn an_invul_door_keeps_its_hp() {
 #[test]
 fn a_broken_script_door_stays_attackable_but_takes_no_swing() {
     let (mut world, _tx, _db, _l) = test_world();
-    let door = model::door::spawn_door_for_test(&mut world, test_door(GATE, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(GATE, DoorOpenMethod::None),
+    );
     world
         .objects
         .add_components(&door, crate::model::door::AttackableDoor);

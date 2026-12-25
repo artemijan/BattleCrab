@@ -11,9 +11,9 @@
 
 use std::net::SocketAddr;
 
-use crate::db::CharData;
 use crate::game_loop::client::flood::FloodProtectors;
 use crate::game_loop::client::probes::ProbeLog;
+use crate::model::char_data::CharData;
 use crate::network::OutboundTx;
 
 /// Java `LoginServerThread.SessionKey`: the two 2×int keys agreed with the login

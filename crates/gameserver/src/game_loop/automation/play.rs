@@ -25,7 +25,7 @@ use crate::game_loop::space::position::region_cell_of;
 
 /// Java's pool runs every 700 ms (`TASK_DELAY`); the loop ticks at 100 ms.
 pub(crate) fn tick_period() -> u64 {
-    crate::scheduler::ms_to_ticks(700u64)
+    crate::model::ticks::ms_to_ticks(700u64)
 }
 /// `AutoPlayTaskManager.IDLE_COUNT`'s threshold — passes doing nothing before
 /// the player is nudged to a fresh spot.
@@ -495,7 +495,7 @@ fn try_sweep(world: &mut World, player_oid: i32, target: i32) -> bool {
         return false;
     };
     let spoiler = npc.spoiler_object_id;
-    let monster = npc.template(world).is_some_and(|t| t.is_monster());
+    let monster = npc.template(&world.data).is_some_and(|t| t.is_monster());
     if !monster
         || !is_dead(world, target)
         || !super::use_items::settings(world, player_oid)

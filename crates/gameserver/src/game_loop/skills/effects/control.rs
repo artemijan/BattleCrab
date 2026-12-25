@@ -249,7 +249,7 @@ pub(crate) fn fear_can_start(world: &World, target_oid: i32) -> bool {
     else {
         return true;
     };
-    let Some(t) = npc.template(world) else {
+    let Some(t) = npc.template(&world.data) else {
         return false;
     };
     if t.is_raid() {
@@ -395,7 +395,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
                     && world
                         .objects
                         .get_component::<crate::model::npc::Npc>(&target_oid)
-                        .is_some_and(|n| n.attackable(world)) =>
+                        .is_some_and(|n| n.attackable(&world.data)) =>
             {
                 passive_start(world, target_oid);
             }
@@ -821,7 +821,7 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
                                 let left = buff
                                     .expires_at_tick
                                     .saturating_sub(now)
-                                    .div_ceil(crate::scheduler::ms_to_ticks(1000u64));
+                                    .div_ceil(crate::model::ticks::ms_to_ticks(1000u64));
                                 left <= skill.abnormal_time.max(0) as u64
                             }))
             })
@@ -952,7 +952,7 @@ pub(crate) fn knock_back(
         world.objects.add_components(
             &effected_oid,
             KnockbackLock {
-                until_tick: world.tick + crate::scheduler::ms_to_ticks(unlock_ms),
+                until_tick: world.tick + crate::model::ticks::ms_to_ticks(unlock_ms),
             },
         );
     }

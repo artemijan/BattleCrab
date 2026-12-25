@@ -37,13 +37,14 @@ use crate::geo::distance::{dist3d_xyz, distance_2d_xy};
 use crate::model::boat;
 
 use crate::model::components::space::{Position, RegionCell};
+use crate::model::region::region_of;
 use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
-use crate::world::{World, region_of};
+use crate::world::World;
 
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
-use crate::scheduler::ms_to_ticks;
+use crate::model::ticks::ms_to_ticks;
 
 fn vp(x: i32, y: i32, z: i32, move_speed: i32, rotation_speed: i32) -> boat::VehiclePathPoint {
     boat::VehiclePathPoint {
@@ -473,7 +474,7 @@ fn place_new_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 
 }
 
 /// The ferries a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKey) -> Vec<i32> {
     world
         .boats
         .iter()
@@ -482,7 +483,7 @@ pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Ve
             world
                 .objects
                 .get_component::<RegionCell>(oid)
-                .is_some_and(|c| crate::world::regions_adjacent(c.0, region))
+                .is_some_and(|c| crate::model::region::regions_adjacent(c.0, region))
         })
         .collect()
 }

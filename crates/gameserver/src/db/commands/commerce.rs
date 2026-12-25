@@ -4,12 +4,12 @@
 use super::super::DbCommand;
 use super::super::DbEvent;
 use super::super::EventTx;
-use super::super::ItemRow;
 use super::super::ManorProcureRow;
 use super::super::ManorProductionRow;
 use super::super::item_row_model;
 use super::super::item_row_upsert;
 use super::super::warn_err;
+use crate::model::char_data::ItemRow;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;

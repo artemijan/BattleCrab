@@ -1,6 +1,6 @@
 //! Mail, block lists and the moderation-row reads.
 
-use super::super::ItemRow;
+use crate::model::char_data::ItemRow;
 use commons::util::now_millis;
 use models::entity;
 

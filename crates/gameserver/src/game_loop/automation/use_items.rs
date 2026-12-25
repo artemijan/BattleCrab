@@ -38,7 +38,7 @@ const REUSE_MARGIN_SECS: u64 = 3;
 
 /// Java's pool runs every 300 ms (`TASK_DELAY`).
 pub(crate) fn tick_period() -> u64 {
-    crate::scheduler::ms_to_ticks(300u64)
+    crate::model::ticks::ms_to_ticks(300u64)
 }
 
 /// `AutoUseTaskManager.AutoUse.run` — one pass over every active player.

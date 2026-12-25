@@ -16,12 +16,14 @@
 
 use crate::config::OlympiadConfig;
 use crate::config::olympiad::OlympiadPeriod;
-use crate::db::{DbCommand, OlympiadEomRow, OlympiadNobleRow};
+use crate::db::{DbCommand, OlympiadNobleRow};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::model::olympiad::NobleStats;
+use crate::model::rows::OlympiadEomRow;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets as sp;
 use crate::network::server_packets::sm_ids;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 // --- the competition-period state machine (dist `config/Olympiad.ini`) ---

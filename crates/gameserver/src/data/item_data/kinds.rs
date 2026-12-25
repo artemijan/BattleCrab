@@ -294,10 +294,10 @@ pub enum ItemHandler {
     /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
     /// `handlers/items/Appearance` — opens the shape-shifting window for an
-    /// appearance stone ([`crate::game_loop::items::appearance`]).
+    /// appearance stone (`game_loop::items::appearance`).
     Appearance,
     /// `handlers/items/EnchantAttribute` — opens an attribute stone's window
-    /// ([`crate::game_loop::items::attributes::open_stone`]).
+    /// (`game_loop::items::attributes::open_stone`).
     EnchantAttribute,
     /// `handlers/items/ChangeAttributeCrystal` — lists the weapons whose
     /// attribute the crystal may change.

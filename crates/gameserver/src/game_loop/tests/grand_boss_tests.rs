@@ -144,7 +144,7 @@ fn the_respawn_spread_is_drawn_in_milliseconds() {
                 .then_some(at)
         })
         .expect("the unlock timer is armed");
-    assert_eq!(fire_at - start, crate::scheduler::ms_to_ticks(delay));
+    assert_eq!(fire_at - start, crate::model::ticks::ms_to_ticks(delay));
 }
 
 /// The timer firing brings the boss back, alive and in the world.
@@ -260,7 +260,7 @@ fn the_shipped_queen_ant_and_orfen_records_spawn_where_they_should() {
             .expect("has a region cell");
         assert_ne!(
             region,
-            crate::world::region_of(0, 0, 0),
+            crate::model::region::region_of(0, 0, 0),
             "boss {boss_id} is filed under its own region, not the (0,0) bucket \
              the visibility pass would never look in"
         );

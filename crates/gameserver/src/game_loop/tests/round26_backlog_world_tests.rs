@@ -13,7 +13,7 @@ use crate::game_loop::npc::minions;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
 use crate::model::components::stats::Vitals;
 use crate::model::npc::Npc;
-use crate::world::{region_of, region_z, regions_adjacent};
+use crate::model::region::{region_of, region_z, regions_adjacent};
 
 /// `World.calculateRegionZ`: 2000-unit layers from -16000, the ends clamped.
 /// z = 16000 is the top layer (J, fixed: Java indexes one past its array).

@@ -270,7 +270,7 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
     for member in super::tauti_tests::RAID {
         let at = (x - 1500, y, z);
         crate::game_loop::space::position::set_position(&mut world, member, at);
-        world.set_player_region(member, crate::world::region_of(at.0, at.1, at.2));
+        world.set_player_region(member, crate::model::region::region_of(at.0, at.1, at.2));
     }
     super::tauti_tests::strike(&mut world, boss, 0.9);
     // Each blow is a chance roll per skill timer: wait, second by second, for

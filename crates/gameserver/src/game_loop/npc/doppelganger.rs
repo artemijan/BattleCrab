@@ -40,7 +40,8 @@ use crate::model::Player;
 use crate::model::components::combat::{AttackState, PvpState};
 use crate::model::components::space::{InstanceId, Position};
 use crate::model::components::summons::{Doppelganger, SummonedNpcs, SummonerRef};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::model::ticks::ms_to_ticks;
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `startAttackTask`'s period.
@@ -319,7 +320,7 @@ fn hunt(world: &mut World, clone: i32, owner: i32, prey: i32) {
 /// `isInSurroundingRegion`: adjacent region cells, same instance.
 fn surrounding(world: &World, a: i32, b: i32) -> bool {
     let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
-    matches!((cell(a), cell(b)), (Some(x), Some(y)) if crate::world::regions_adjacent(x, y))
+    matches!((cell(a), cell(b)), (Some(x), Some(y)) if crate::model::region::regions_adjacent(x, y))
         && helpers::instance_of(world, a) == helpers::instance_of(world, b)
 }
 

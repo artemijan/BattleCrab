@@ -364,7 +364,7 @@ fn random_target(world: &mut World, valakas_oid: i32) -> i32 {
 /// or one next to it.
 fn in_surrounding_region(world: &World, valakas_oid: i32, oid: i32) -> bool {
     let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
-    matches!((cell(valakas_oid), cell(oid)), (Some(a), Some(b)) if crate::world::regions_adjacent(a, b))
+    matches!((cell(valakas_oid), cell(oid)), (Some(a), Some(b)) if crate::model::region::regions_adjacent(a, b))
 }
 
 /// How many players sit within `range` (2D) of Valakas.
@@ -468,7 +468,7 @@ pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
     );
     for (i, (delay_ms, _)) in CINEMATIC.iter().enumerate() {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(*delay_ms).max(1),
+            world.tick + crate::model::ticks::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasCinematic {
                 valakas_oid,
                 step: i as u8,
@@ -624,7 +624,7 @@ pub(crate) fn on_valakas_killed(world: &mut World, valakas_oid: i32) {
 
     for (i, (delay_ms, _)) in DEATH_CINEMATIC.iter().enumerate() {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(*delay_ms).max(1),
+            world.tick + crate::model::ticks::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasDeathCinematic {
                 valakas_oid,
                 step: i as u8,

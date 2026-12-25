@@ -13,8 +13,9 @@ use crate::game_loop::helpers;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
 use crate::model::components::space::{SayuneRequest, ZoneFlags};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `FlyMoveStartTask`'s re-arm period.

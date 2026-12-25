@@ -1262,7 +1262,7 @@ pub(super) fn admin_unspawnall(world: &mut World) {
 
 /// The delete sweep `//unspawnall` and `//respawnall` share.
 fn despawn_all_npcs(world: &mut World) {
-    let mut all: Vec<(i32, crate::world::RegionKey)> = Vec::new();
+    let mut all: Vec<(i32, crate::model::region::RegionKey)> = Vec::new();
     world
         .objects
         .for_each_mut::<(&Npc, &crate::model::components::space::RegionCell)>(|(n, r)| {

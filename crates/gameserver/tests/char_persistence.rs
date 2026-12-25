@@ -47,7 +47,7 @@ fn new_char(name: &str) -> NewCharacter {
 /// game thread's `build_save_data` gathers — the memory-first flush unit. Tests
 /// mutate the child vecs, then send one `StorePlayer` to exercise the DB
 /// thread's transactional reconcile (adds, in-place updates, and deletions).
-fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
+fn save_from(c: &gameserver::model::char_data::CharData) -> db::PlayerSaveData {
     db::PlayerSaveData {
         store_items: true,
         base: db::PlayerSnapshot {
@@ -1023,13 +1023,13 @@ async fn skill_reuse_cooldowns_persist() {
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
     save.skill_reuses = vec![
-        db::SkillReuseRow {
+        gameserver::model::rows::SkillReuseRow {
             reuse_key: 1177,
             skill_level: 3,
             reuse_delay: 300_000,
             systime_ms: now + 120_000,
         },
-        db::SkillReuseRow {
+        gameserver::model::rows::SkillReuseRow {
             reuse_key: 1178,
             skill_level: 1,
             reuse_delay: 10_000,
@@ -1132,7 +1132,7 @@ async fn item_reuse_stamps_persist() {
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
-    save.item_reuses = vec![db::ItemReuseRow {
+    save.item_reuses = vec![gameserver::model::rows::ItemReuseRow {
         item_id: 10166,
         item_object_id: 7_000_001,
         reuse_delay: 300_000,
@@ -1153,7 +1153,7 @@ async fn item_reuse_stamps_persist() {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert_eq!(
                 chars[0].item_reuses,
-                vec![db::ItemReuseRow {
+                vec![gameserver::model::rows::ItemReuseRow {
                     item_id: 10166,
                     item_object_id: 7_000_001,
                     reuse_delay: 300_000,
@@ -1234,17 +1234,17 @@ async fn active_buffs_persist_with_frozen_countdown() {
     let mut save = save_from(&loaded);
     // Wind Walk with 20 min left, Might with 5 s left, and an already-dead row.
     save.skill_buffs = vec![
-        db::SkillBuffRow {
+        gameserver::model::rows::SkillBuffRow {
             skill_id: 1204,
             skill_level: 2,
             remaining_time_secs: 1200,
         },
-        db::SkillBuffRow {
+        gameserver::model::rows::SkillBuffRow {
             skill_id: 1068,
             skill_level: 3,
             remaining_time_secs: 5,
         },
-        db::SkillBuffRow {
+        gameserver::model::rows::SkillBuffRow {
             skill_id: 1085,
             skill_level: 1,
             remaining_time_secs: 0,
@@ -1254,13 +1254,13 @@ async fn active_buffs_persist_with_frozen_countdown() {
     // Wind Walk's own cooldown still runs: buff and cooldown are one row, and a
     // second row for the skill used to fail the whole save.
     save.skill_reuses = vec![
-        db::SkillReuseRow {
+        gameserver::model::rows::SkillReuseRow {
             reuse_key: 1177,
             skill_level: 3,
             reuse_delay: 300_000,
             systime_ms: now + 120_000,
         },
-        db::SkillReuseRow {
+        gameserver::model::rows::SkillReuseRow {
             reuse_key: 1204,
             skill_level: 2,
             reuse_delay: 90_000,
@@ -1385,7 +1385,7 @@ async fn pets_persist() {
 
     // Summon + wound the pet, then flush the character.
     let mut save = save_from(&loaded);
-    save.pets = vec![db::PetRow {
+    save.pets = vec![gameserver::model::rows::PetRow {
         collar_object_id: collar_oid,
         name: Some("Wolf".into()),
         level: 5,
@@ -1400,7 +1400,7 @@ async fn pets_persist() {
     }];
     // A servitor row rides along: unlike a pet it has no collar, so it is
     // rebuilt from the summoning skill id on the next login.
-    save.summons = vec![db::SummonRow {
+    save.summons = vec![gameserver::model::rows::SummonRow {
         summon_skill_id: 1111,
         cur_hp: 320,
         cur_mp: 45,
@@ -1409,7 +1409,7 @@ async fn pets_persist() {
     // What the servitor and the pet were put away with (`SummonEffectTable`):
     // the servitor's keyed by class index and summoning skill, the pet's by
     // its collar.
-    let buff = |skill_id, remaining_time_secs| db::SkillBuffRow {
+    let buff = |skill_id, remaining_time_secs| gameserver::model::rows::SkillBuffRow {
         skill_id,
         skill_level: 1,
         remaining_time_secs,
@@ -1458,7 +1458,7 @@ async fn pets_persist() {
                 c.summons[0].remaining_secs, 900,
                 "its lifetime is not reset by a relog"
             );
-            let rows = |v: &[db::SkillBuffRow]| {
+            let rows = |v: &[gameserver::model::rows::SkillBuffRow]| {
                 v.iter()
                     .map(|b| (b.skill_id, b.remaining_time_secs))
                     .collect::<Vec<_>>()
@@ -2209,7 +2209,7 @@ async fn subclass_slots_persist() {
 fn boot_mail_and_listings(
     rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
 ) -> (
-    Vec<(i32, Vec<gameserver::db::ItemRow>)>,
+    Vec<(i32, Vec<gameserver::model::char_data::ItemRow>)>,
     Vec<gameserver::db::CommissionItemRow>,
 ) {
     let mut mail = None;

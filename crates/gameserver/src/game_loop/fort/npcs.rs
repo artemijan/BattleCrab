@@ -1,11 +1,11 @@
 //! Who stands in a fortress, its doors and the flag on its pole.
 
 use super::{FortTimer, announce, schedule};
+use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::object_name;
 use crate::game_loop::npc::{despawn_npc_by_oid, doors, introduce_npc, place_npc_at};
 use crate::game_loop::space::position::maybe_position;
 use crate::model::door::Door;
-use crate::model::fort::is_under_siege;
 use crate::model::fort::{FortNpc, FortRole, FortSpawns, STATE_UNDECIDED};
 use crate::model::siege::SiegeSpawn;
 use crate::model::static_object::StaticObj;
@@ -446,7 +446,7 @@ pub(crate) fn flagpole(world: &World, fort_id: i32) -> Option<i32> {
         .find(|o| o.kind == FLAGPOLE && o.name.starts_with(name.as_str()))?;
     world
         .static_regions
-        .get(&crate::world::region_of(pole.x, pole.y, pole.z))?
+        .get(&crate::model::region::region_of(pole.x, pole.y, pole.z))?
         .iter()
         .copied()
         .find(|oid| {

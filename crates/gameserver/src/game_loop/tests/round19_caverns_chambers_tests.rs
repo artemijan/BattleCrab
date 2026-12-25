@@ -176,14 +176,14 @@ fn spawn_overrides_touch_only_what_java_sets() {
         let walks = world
             .objects
             .get_component::<model::npc::Npc>(&npc)
-            .and_then(|n| n.template(&world))
+            .and_then(|n| n.template(&world.data))
             .unwrap()
             .random_walk;
         let animates = world
             .objects
             .get_component::<model::npc::Npc>(&npc)
             .unwrap()
-            .random_animation(&world);
+            .random_animation(&world.data);
         let activity = *world.objects.get_component::<SpawnActivity>(&npc).unwrap();
         let walk = if walk_off { false } else { walks };
         let animation = if animation_off { false } else { animates };

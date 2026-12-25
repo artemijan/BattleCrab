@@ -4,8 +4,8 @@
 use super::delete_message;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::model::inventory::Inventory;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::sm_ids;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 // ---------------------------------------------------------------------------
 // Expiry — Java `MessageDeletionTaskManager`

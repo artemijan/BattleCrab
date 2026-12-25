@@ -730,7 +730,7 @@ fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
         .objects
         .get_component_mut::<model::components::summons::PlayerSummons>(&OWNER)
         .unwrap()
-        .0 = vec![db::SummonRow {
+        .0 = vec![crate::model::rows::SummonRow {
         summon_skill_id: 1111,
         cur_hp: 100,
         cur_mp: 10,

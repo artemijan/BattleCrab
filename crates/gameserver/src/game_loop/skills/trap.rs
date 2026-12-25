@@ -14,11 +14,13 @@ use crate::model::Player;
 use crate::model::components::player::AdminFlags;
 use crate::model::components::space::{Position, RegionCell};
 use crate::model::components::summons::{SummonedNpcs, SummonerRef, Trap};
+use crate::model::region::regions_adjacent;
 use crate::model::skill::Skill;
 use crate::model::skill::target::{AffectObject, AffectScope};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
-use crate::world::{World, regions_adjacent};
+use crate::scheduler::ScheduledTask;
+use crate::world::World;
 
 /// `TrapTask.TICK`.
 const TICK_MS: i32 = 1000;

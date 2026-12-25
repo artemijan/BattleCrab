@@ -42,8 +42,10 @@ fn texts(out: &[Vec<u8>]) -> Vec<String> {
 #[test]
 fn a_second_gm_shift_click_on_a_door_revalidates_its_location() {
     let (mut world, mut rx) = gm_world();
-    let door =
-        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9001, DoorOpenMethod::None),
+    );
 
     let first = shift_click(&mut world, &mut rx, door);
     assert!(

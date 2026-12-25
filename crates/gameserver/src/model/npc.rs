@@ -4,8 +4,9 @@
 //! nothing can kill them until G9 brings `doDie` (the respawn delays are
 //! carried so G9's respawn scheduler has them).
 
+use crate::data::GameData;
 use crate::data::npc_data::NpcTemplate;
-use crate::world::{World, region_of};
+use crate::model::region::region_of;
 
 /// `AttackableAI`'s intention, narrowed to the states this port drives (IDLE
 /// folds into `Active` — there is no think-task registry to drop out of;
@@ -184,7 +185,7 @@ pub struct Npc {
     /// Java `Npc._soulshotamount` / `_spiritshotamount`: the shots left for
     /// this life, filled from the template's `<shots soul spirit/>` on spawn
     /// (`Npc.onSpawn`) and counted down by `Npc.rechargeShots`
-    /// ([`crate::game_loop::npc::shots`]).
+    /// (`game_loop::npc::shots`).
     pub soulshot_amount: i32,
     pub spiritshot_amount: i32,
     /// Java `Creature._transform` on an NPC (a `Transformation` or
@@ -234,7 +235,7 @@ pub struct NpcAi {
     pub last_social_tick: u64,
     /// Monotonic cast id, the NPC counterpart of `Player.cast_seq`: a scheduled
     /// launch/finish task carrying a stale seq is a cast that was aborted (or
-    /// superseded) and no-ops. See [`crate::game_loop::skills::cast::live_cast`].
+    /// superseded) and no-ops. See `game_loop::skills::cast::live_cast`.
     pub cast_seq: u64,
     /// `AttackableAI.chaostime`: thinks elapsed since the last raid/minion
     /// target shuffle. Only raids, grand bosses and minions ever tick it — see
@@ -386,8 +387,8 @@ pub type NpcExtra = (
 );
 
 impl Npc {
-    pub fn template<'a>(&self, world: &'a World) -> Option<&'a NpcTemplate> {
-        world.data.npc_data.get(self.npc_id)
+    pub fn template<'a>(&self, data: &'a GameData) -> Option<&'a NpcTemplate> {
+        data.npc_data.get(self.npc_id)
     }
 
     // Template-static AI facts. In production these read the spawn-time
@@ -399,9 +400,9 @@ impl Npc {
     // template must stay their source of truth.
 
     /// Runs the `AttackableAI` subtree: monster, town guard or `FriendlyMob`.
-    pub fn attackable_ai(&self, world: &World) -> bool {
+    pub fn attackable_ai(&self, data: &GameData) -> bool {
         if cfg!(test) {
-            self.template(world)
+            self.template(data)
                 .is_some_and(crate::data::npc_data::NpcTemplate::runs_attackable_ai)
         } else {
             self.attackable_ai
@@ -409,9 +410,9 @@ impl Npc {
     }
 
     /// A `FriendlyNpc` — `FriendlyNpcAI` instead of the monster AI.
-    pub fn friendly_ai(&self, world: &World) -> bool {
+    pub fn friendly_ai(&self, data: &GameData) -> bool {
         if cfg!(test) {
-            self.template(world)
+            self.template(data)
                 .is_some_and(|t| t.type_name == "FriendlyNpc")
         } else {
             self.friendly_ai
@@ -419,18 +420,18 @@ impl Npc {
     }
 
     /// Town `Guard` — the PK-hunting branch.
-    pub fn is_guard(&self, world: &World) -> bool {
+    pub fn is_guard(&self, data: &GameData) -> bool {
         if cfg!(test) {
-            self.template(world).is_some_and(|t| t.is_guard())
+            self.template(data).is_some_and(|t| t.is_guard())
         } else {
             self.is_guard
         }
     }
 
     /// Stationed siege guard.
-    pub fn is_defender(&self, world: &World) -> bool {
+    pub fn is_defender(&self, data: &GameData) -> bool {
         if cfg!(test) {
-            self.template(world)
+            self.template(data)
                 .is_some_and(|t| is_defender_type(&t.type_name))
         } else {
             self.is_defender
@@ -438,9 +439,9 @@ impl Npc {
     }
 
     /// Template `randomAnimation` flag (idle social animations).
-    pub fn random_animation(&self, world: &World) -> bool {
+    pub fn random_animation(&self, data: &GameData) -> bool {
         if cfg!(test) {
-            self.template(world)
+            self.template(data)
                 .is_some_and(|t| t.random_animation && !never_animates(&t.type_name))
         } else {
             self.random_animation
@@ -448,9 +449,9 @@ impl Npc {
     }
 
     /// Template `attackable` flag (picks the monster vs. NPC animation bounds).
-    pub fn attackable(&self, world: &World) -> bool {
+    pub fn attackable(&self, data: &GameData) -> bool {
         if cfg!(test) {
-            self.template(world).is_some_and(|t| t.attackable)
+            self.template(data).is_some_and(|t| t.attackable)
         } else {
             self.attackable
         }

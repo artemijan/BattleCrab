@@ -227,7 +227,7 @@ pub struct ItemTemplate {
     /// .getDuration()`), and `Item.isShadowItem()` is simply `mana >= 0`.
     /// 1353 items declare it on this dist, the `Shadow Item: …` weapons (90
     /// or 300 minutes) and the talismans among them. See
-    /// [`crate::game_loop::items::item_mana`].
+    /// `game_loop::items::item_mana`.
     pub duration: i32,
     /// `<set name="price">` — the reference price (sell value = half of it;
     /// the `CorrectPrices` buylist floor uses it too). 0 when undeclared.

@@ -734,7 +734,7 @@ fn a_delayed_call_skill_is_refused_while_disabled() {
     crate::game_loop::skills::cast::set_skill_reuse(&mut world, CASTER, &called);
 
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(500));
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(500));
     assert_eq!(level_of(&world, victim, 9418), None);
 }
 

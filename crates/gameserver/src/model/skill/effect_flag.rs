@@ -5,7 +5,7 @@
 //! **Deviation:** Java caches the mask on `EffectList` and recomputes it on
 //! every add/remove (`computeEffectFlags`). This port instead stamps each
 //! [`super::active_buff::ActiveBuff`] with the flags its skill contributes and ORs the live buff
-//! list on read ([`crate::game_loop::skills::abnormal::flags_of`]). Same answer, but
+//! list on read (`game_loop::skills::abnormal::flags_of`). Same answer, but
 //! there is no cached value to go stale across the several places buffs are
 //! added and removed.
 //!

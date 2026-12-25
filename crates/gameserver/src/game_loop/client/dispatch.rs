@@ -1832,7 +1832,7 @@ fn dispatch_clan_siege_ex_packet(world: &mut World, client_id: u32, sub: u16, ex
         exop::REQUEST_FORTRESS_SIEGE_INFO => {
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
                 for fort in world.forts.values() {
-                    if crate::model::fort::is_under_siege(world, fort.id) {
+                    if crate::game_loop::fort::is_under_siege(world, fort.id) {
                         cs.send(server_packets::ex_show_fortress_siege_info(world, fort));
                     }
                 }

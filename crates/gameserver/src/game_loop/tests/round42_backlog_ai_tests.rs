@@ -73,7 +73,7 @@ fn a_follow_given_up_past_3000_stops_the_walk() {
         .unwrap()
         .x = 6_000;
     // The next pass of the 1 s follow grid.
-    let period = crate::scheduler::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period = crate::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
     world.tick = (world.tick / period + 1) * period;
     combat::player_combat_tick(&mut world);
 
@@ -93,7 +93,7 @@ fn a_follow_whose_target_left_stops_the_walk() {
     assert!(crate::game_loop::space::position::is_moving(&world, CASTER));
 
     world.objects.remove_component::<Position>(&OTHER);
-    let period = crate::scheduler::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period = crate::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
     world.tick = (world.tick / period + 1) * period;
     combat::player_combat_tick(&mut world);
 

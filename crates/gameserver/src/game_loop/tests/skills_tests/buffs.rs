@@ -980,7 +980,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
         .skill_data
         .insert_for_test(synthetic_buff(9500, 1, "STALE", 1, 1));
     add_subclass(&mut world, 3001, 3).unwrap();
-    let stale = db::SkillBuffRow {
+    let stale = crate::model::rows::SkillBuffRow {
         skill_id: 9500,
         skill_level: 1,
         remaining_time_secs: 70,

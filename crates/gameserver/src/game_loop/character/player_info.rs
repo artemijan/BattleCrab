@@ -447,7 +447,7 @@ fn schedule_char_info(world: &mut World, object_id: i32) {
         p.char_info_pending = true;
     }
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(100),
+        world.tick + crate::model::ticks::ms_to_ticks(100),
         ScheduledTask::BroadcastCharInfo { object_id },
     );
 }
@@ -624,7 +624,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         clan_reputation: clan.map_or(0, |c| c.reputation_score),
         is_fishing: fishing.is_some_and(|f| f.is_fishing),
         fishing_bait: fishing.map_or((0, 0, 0), |f| (f.bait_x, f.bait_y, f.bait_z)),
-        armor_min_enchant: crate::model::armor_sets::max_set_enchant(world, object_id)
+        armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
         visual_ids: world
             .objects

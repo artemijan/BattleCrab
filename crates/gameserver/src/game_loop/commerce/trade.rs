@@ -60,7 +60,7 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
     // No target, one outside the surrounding regions or in another instance:
     // ignored without a message.
     let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
-    let surrounding = matches!((cell(me), cell(target)), (Some(a), Some(b)) if crate::world::regions_adjacent(a, b));
+    let surrounding = matches!((cell(me), cell(target)), (Some(a), Some(b)) if crate::model::region::regions_adjacent(a, b));
     if !surrounding || helpers::instance_of(world, me) != helpers::instance_of(world, target) {
         return;
     }

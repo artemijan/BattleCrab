@@ -106,7 +106,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         world
             .objects
             .get_component::<Npc>(&target)
-            .and_then(|n| n.template(world).map(|t| t.name.clone()))
+            .and_then(|n| n.template(&world.data).map(|t| t.name.clone()))
             .unwrap_or_default()
     };
     if world.objects.has_component::<Player>(&target) {

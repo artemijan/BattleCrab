@@ -444,7 +444,7 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
                 || !world
                     .objects
                     .get_component::<RegionCell>(&viewer)
-                    .is_some_and(|vr| crate::world::regions_adjacent(region, vr.0))
+                    .is_some_and(|vr| crate::model::region::regions_adjacent(region, vr.0))
             {
                 continue;
             }
@@ -477,7 +477,7 @@ fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -
     let display_id = world
         .objects
         .get_component::<crate::model::npc::Npc>(&summon_oid)?
-        .template(world)?
+        .template(&world.data)?
         .display_id;
     let v = world.objects.get_component::<Vitals>(&summon_oid)?;
     let summon_type = summon_type(world, summon_oid);
@@ -824,7 +824,7 @@ fn pet_status_view(
     let npc = world
         .objects
         .get_component::<crate::model::npc::Npc>(&servitor_oid)?;
-    let template = npc.template(world)?;
+    let template = npc.template(&world.data)?;
     let pos = world.objects.get_component::<Position>(&servitor_oid)?;
     let vitals = world.objects.get_component::<Vitals>(&servitor_oid)?;
     let servitor = world.objects.get_component::<ServitorOf>(&servitor_oid)?;
@@ -876,7 +876,7 @@ fn build_pet_info(
     let npc = world
         .objects
         .get_component::<crate::model::npc::Npc>(&servitor_oid)?;
-    let template = npc.template(world)?;
+    let template = npc.template(&world.data)?;
     let pos = world.objects.get_component::<Position>(&servitor_oid)?;
     let vitals = world.objects.get_component::<Vitals>(&servitor_oid)?;
     let cs = world.objects.get_component::<CombatStats>(&servitor_oid)?;

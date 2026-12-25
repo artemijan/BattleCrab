@@ -42,8 +42,9 @@ use crate::game_loop::helpers;
 use crate::model::Player;
 use crate::model::components::player::BlockCheckerPlayer;
 use crate::model::event::BlockCheckerArena;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// Entrance Manager, arena 1; the others follow.

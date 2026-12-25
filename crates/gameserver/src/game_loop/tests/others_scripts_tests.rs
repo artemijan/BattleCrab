@@ -383,7 +383,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
     for (door, x) in [(door1, -18481), (door2, -18219)] {
         let mut t = test_door(door, DoorOpenMethod::None);
         (t.x, t.y, t.z) = (x, 113_065, -2476);
-        model::door::spawn_door_for_test(&mut world, t);
+        crate::game_loop::npc::doors::spawn_door_for_test(&mut world, t);
     }
     {
         let mut t = crate::data::npc_data::default_template(GLUDIO_DOORMAN_OUTER);

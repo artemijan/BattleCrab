@@ -152,7 +152,7 @@ pub struct AddedSkill {
 /// Skills granted by currently-equipped items with `addSkill(skill, false)`
 /// (skill_id → level): the active skills of their **augment options**
 /// (`Options.apply`) and the passives of their **soul crystal options**
-/// (`Item.applySpecialAbilities`, [`crate::game_loop::items::ensoul`]).
+/// (`Item.applySpecialAbilities`, `game_loop::items::ensoul`).
 ///
 /// **Transient**, for the same reason [`ClanSkills`] is: Java's `store = false`
 /// never reaches `character_skills`, and this port persists the whole
@@ -294,7 +294,7 @@ impl HennaSlots {
 /// unified), keyed by `Skill::reuse_key()`. Checked lazily — no expiry tasks.
 /// Persisted across relog via `character_skills_save` (Java `storeEffect`/
 /// `restoreEffects`, reuse half; gated by `StoreSkillCooltime`) — see
-/// `db::SkillReuseRow` + `PlayerData::restore_reuses`. Buff restore (the
+/// `crate::model::rows::SkillReuseRow` + `PlayerData::restore_reuses`. Buff restore (the
 /// `restore_type = 0` half) is still deferred.
 #[derive(Component, Debug, Clone, Default)]
 pub struct Reuses(pub FxHashMap<i32, crate::model::SkillReuse>);
@@ -309,7 +309,13 @@ pub struct Reuses(pub FxHashMap<i32, crate::model::SkillReuse>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct ClassBank {
     /// `character_skills_save` per class index: `(buff rows, reuse rows)`.
-    pub effects: FxHashMap<i32, (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>)>,
+    pub effects: FxHashMap<
+        i32,
+        (
+            Vec<crate::model::rows::SkillBuffRow>,
+            Vec<crate::model::rows::SkillReuseRow>,
+        ),
+    >,
     /// The dwarven recipe book per class index (`type = 1` rows).
     pub dwarven_recipes: FxHashMap<i32, Vec<i32>>,
 }

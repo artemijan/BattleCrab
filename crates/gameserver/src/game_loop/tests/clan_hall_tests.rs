@@ -631,7 +631,10 @@ fn opening_a_halls_doors_toggles_them() {
     let (mut world, _db, _l) = combat_test_world();
     world.clan_halls = load_clan_halls(DIST);
     let door_id = 24190001;
-    model::door::spawn_door_for_test(&mut world, test_door(door_id, DoorOpenMethod::None));
+    crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(door_id, DoorOpenMethod::None),
+    );
     // Pretend Onyx Hall's door is this test door.
     world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
 
@@ -1037,7 +1040,7 @@ fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
         BuffCastOutcome::Cast
     );
     let hit_time = world.data.skill_data.get(4342, 2).unwrap().hit_time;
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(hit_time) + 10);
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(hit_time) + 10);
     assert!(
         player_has_buff(&world, player, 4342),
         "the player got the buff"
@@ -1718,7 +1721,10 @@ fn a_bare_door_request_closes_nothing() {
     use crate::data::door_data::DoorOpenMethod;
     let (mut world, _db, mut rx, npc) = manager_world(ONYX_DOORMAN);
     let door_id = 24190001;
-    model::door::spawn_door_for_test(&mut world, test_door(door_id, DoorOpenMethod::None));
+    crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(door_id, DoorOpenMethod::None),
+    );
     world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
     open_close_hall_doors(&mut world, ONYX, true);
     drain(&mut rx);

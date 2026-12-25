@@ -169,14 +169,15 @@ pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32
             else {
                 return false;
             };
-            let (Some(t), Some(g)) = (npc.template(world), maybe_position(world, guard)) else {
+            let (Some(t), Some(g)) = (npc.template(&world.data), maybe_position(world, guard))
+            else {
                 return false;
             };
             let range = f64::from(t.clan_help_range);
             let dist_sq = f64::from(g.x - door.x).powi(2)
                 + f64::from(g.y - door.y).powi(2)
                 + f64::from(g.z - door.z).powi(2);
-            npc.is_defender(world)
+            npc.is_defender(&world.data)
                 && crate::game_loop::helpers::instance_of(world, guard) == instance
                 && !crate::game_loop::helpers::is_dead(world, guard)
                 && dist_sq < range * range

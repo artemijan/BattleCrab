@@ -17,7 +17,7 @@
 
 use super::*;
 use crate::game_loop::npc::ai::refresh_active_regions;
-use crate::world::region_of;
+use crate::model::region::region_of;
 
 /// **The grid keys are hysteresis, and the port had none.**
 ///

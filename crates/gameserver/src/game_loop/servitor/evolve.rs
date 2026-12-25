@@ -414,7 +414,7 @@ fn summon_evolved(
     {
         pets.0.insert(
             collar_object_id,
-            crate::db::PetRow {
+            crate::model::rows::PetRow {
                 collar_object_id,
                 name,
                 level,
@@ -471,7 +471,7 @@ fn summon_evolved(
     send_sm_bare_to_player(world, player_oid, sm_ids::SUMMONING_YOUR_PET);
     // `ThreadPool.schedule(new EvolveFinalizer(player, petSummon), 900)`.
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(EVOLVE_FINALIZER_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(EVOLVE_FINALIZER_MS),
         crate::scheduler::ScheduledTask::PetEvolveFinalizer { player_oid },
     );
     true

@@ -113,7 +113,7 @@ const CHAR_SELECT_ENCHANT_ORDER: [PaperdollSlot; 5] = [
 /// The lobby slot to highlight when the caller gave none: Java's scan for the
 /// highest `lastAccess`, where the first of equal values wins and a list whose
 /// every `lastAccess` is 0 highlights nothing (-1).
-fn lobby_active_id(chars: &[crate::db::CharData]) -> i32 {
+fn lobby_active_id(chars: &[crate::model::char_data::CharData]) -> i32 {
     let mut last_access = 0;
     let mut active_id = -1;
     for (i, c) in chars.iter().enumerate() {
@@ -139,7 +139,7 @@ pub struct CharSelectCtx<'a> {
 }
 
 /// `AbstractVariables.getBoolean`: `Boolean.parseBoolean` of the stored value.
-fn variable_bool(c: &crate::db::CharData, key: &str, default: bool) -> bool {
+fn variable_bool(c: &crate::model::char_data::CharData, key: &str, default: bool) -> bool {
     c.variables
         .iter()
         .find(|(k, _)| k == key)
@@ -147,7 +147,7 @@ fn variable_bool(c: &crate::db::CharData, key: &str, default: bool) -> bool {
 }
 
 /// `AbstractVariables.getInt`.
-fn variable_int(c: &crate::db::CharData, key: &str, default: i32) -> i32 {
+fn variable_int(c: &crate::model::char_data::CharData, key: &str, default: i32) -> i32 {
     c.variables
         .iter()
         .find(|(k, _)| k == key)
@@ -159,7 +159,7 @@ fn variable_int(c: &crate::db::CharData, key: &str, default: i32) -> i32 {
 pub fn char_selection_info(
     login_name: &str,
     session_id: i32,
-    chars: &[crate::db::CharData],
+    chars: &[crate::model::char_data::CharData],
     active_id: i32,
     ctx: &CharSelectCtx<'_>,
 ) -> Vec<u8> {
@@ -502,7 +502,7 @@ pub fn net_ping(game_time: i32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::lobby_active_id;
-    use crate::db::CharData;
+    use crate::model::char_data::CharData;
 
     fn chr(last_access: i64, delete_time: i64) -> CharData {
         CharData {
@@ -606,7 +606,7 @@ mod tests {
     fn subclass_beauty_look_and_augmentation() {
         use commons::network::PacketReader;
 
-        let sword = crate::db::ItemRow {
+        let sword = crate::model::char_data::ItemRow {
             object_id: 900,
             item_id: 2369,
             count: 1,

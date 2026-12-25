@@ -554,7 +554,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                     r.reuse_key,
                     crate::model::SkillReuse {
                         skill_level: r.skill_level,
-                        until_tick: now_tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                        until_tick: now_tick + crate::model::ticks::ms_to_ticks(remaining_ms),
                         total_ms: r.reuse_delay,
                     },
                 );
@@ -621,8 +621,14 @@ fn swap_class_bank(
     player_oid: i32,
     cur_index: i32,
     class_index: i32,
-    outgoing_effects: (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>),
-) -> (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>) {
+    outgoing_effects: (
+        Vec<crate::model::rows::SkillBuffRow>,
+        Vec<crate::model::rows::SkillReuseRow>,
+    ),
+) -> (
+    Vec<crate::model::rows::SkillBuffRow>,
+    Vec<crate::model::rows::SkillReuseRow>,
+) {
     use crate::model::components::commerce::RecipeBook;
     use crate::model::components::skills::ClassBank;
     let outgoing_dwarven = world

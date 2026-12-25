@@ -12,9 +12,10 @@ use crate::model::components::space::{
     InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,
 };
 use crate::model::door::Door;
+use crate::model::region::region_of;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::world::{World, region_of};
+use crate::world::World;
 
 /// `InstanceManager.createInstance` from a template: allocate the instance and
 /// spawn its default groups into it. Returns the new instance id, or `None` if

@@ -12,7 +12,8 @@ use std::thread::JoinHandle;
 use tracing::info;
 
 use super::GeoEngine;
-use super::path::{PathConfig, find_path};
+use super::path::find_path;
+use crate::config::geoengine::PathConfig;
 
 /// One `findPath` call. `seq` pairs the reply with the newest request for an
 /// object — the game thread bumps it per request and drops stale replies

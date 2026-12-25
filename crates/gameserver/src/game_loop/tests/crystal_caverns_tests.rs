@@ -83,7 +83,7 @@ pub(super) fn enter(world: &mut World, cavern: i32) -> i32 {
 
 pub(super) fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
     set_position(world, player, at);
-    world.set_player_region(player, crate::world::region_of(at.0, at.1, at.2));
+    world.set_player_region(player, crate::model::region::region_of(at.0, at.1, at.2));
 }
 
 pub(super) fn step_to(world: &mut World, npc: i32) {

@@ -254,7 +254,7 @@ impl QuestScript for AshenShadowRevolutionaries {
             .world
             .objects
             .get_component::<crate::model::npc::Npc>(&npc)
-            .is_some_and(|n| n.random_animation(ctx.world));
+            .is_some_and(|n| n.random_animation(&ctx.world.data));
         let activity = SpawnActivity {
             random_walk: false,
             random_animation: random_animation_enabled(ctx.world, npc, animates),

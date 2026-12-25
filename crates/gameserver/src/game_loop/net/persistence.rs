@@ -424,7 +424,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
 pub(super) fn item_reuses_to_save(
     world: &World,
     reuses: Option<&crate::model::components::skills::ItemReuses>,
-) -> Vec<db::ItemReuseRow> {
+) -> Vec<crate::model::rows::ItemReuseRow> {
     let Some(reuses) = reuses else {
         return Vec::new();
     };
@@ -434,7 +434,7 @@ pub(super) fn item_reuses_to_save(
         .iter()
         .filter_map(|(&item_object_id, s)| {
             let remaining_ticks = s.until_tick.saturating_sub(world.tick);
-            (remaining_ticks > 0).then_some(db::ItemReuseRow {
+            (remaining_ticks > 0).then_some(crate::model::rows::ItemReuseRow {
                 item_id: s.item_id,
                 item_object_id,
                 reuse_delay: s.total_ms,
@@ -462,7 +462,7 @@ pub(super) fn henna_rows(henna: &crate::model::components::skills::HennaSlots) -
 pub(super) fn reuses_to_save(
     world: &World,
     reuses: Option<&crate::model::components::skills::Reuses>,
-) -> Vec<db::SkillReuseRow> {
+) -> Vec<crate::model::rows::SkillReuseRow> {
     let Some(reuses) = reuses.filter(|_| world.cfg.character.store_skill_cooltime) else {
         return Vec::new();
     };
@@ -473,7 +473,7 @@ pub(super) fn reuses_to_save(
         .iter()
         .filter_map(|(&reuse_key, sr)| {
             let remaining_ticks = sr.until_tick.saturating_sub(now_tick);
-            (remaining_ticks > 0).then_some(db::SkillReuseRow {
+            (remaining_ticks > 0).then_some(crate::model::rows::SkillReuseRow {
                 reuse_key,
                 skill_level: sr.skill_level,
                 reuse_delay: sr.total_ms,
@@ -513,7 +513,7 @@ pub(super) fn reuses_to_save(
 fn buffs_to_save(
     world: &World,
     buffs: Option<&crate::model::components::skills::Buffs>,
-) -> Vec<db::SkillBuffRow> {
+) -> Vec<crate::model::rows::SkillBuffRow> {
     use crate::model::skill::BuffSlot;
     let Some(buffs) = buffs.filter(|_| world.cfg.character.store_skill_cooltime) else {
         return Vec::new();
@@ -547,7 +547,7 @@ fn buffs_to_save(
             if remaining_time_secs == 0 || !seen.insert(b.skill_id) {
                 return None;
             }
-            Some(db::SkillBuffRow {
+            Some(crate::model::rows::SkillBuffRow {
                 skill_id: b.skill_id,
                 skill_level: b.skill_level,
                 remaining_time_secs,
@@ -582,7 +582,10 @@ pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
 pub(crate) fn store_player_for_class_switch(
     world: &mut World,
     player_object_id: i32,
-) -> (Vec<db::SkillBuffRow>, Vec<db::SkillReuseRow>) {
+) -> (
+    Vec<crate::model::rows::SkillBuffRow>,
+    Vec<crate::model::rows::SkillReuseRow>,
+) {
     crate::game_loop::servitor::sync_pet_row(world, player_object_id);
     let Some(mut save) = build_save_data(world, player_object_id) else {
         return (Vec::new(), Vec::new());

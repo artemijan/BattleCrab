@@ -673,7 +673,7 @@ fn a_timed_dye_comes_off_at_its_expiry() {
         .collect();
     assert_eq!(
         expiries,
-        vec![world.tick + crate::scheduler::ms_to_ticks(40_320i64 * 60_000)],
+        vec![world.tick + crate::model::ticks::ms_to_ticks(40_320i64 * 60_000)],
         "due in 28 days"
     );
     drain(&mut rx);

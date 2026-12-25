@@ -293,7 +293,7 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
     let mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().cur_mp;
 
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
-    let period = crate::scheduler::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
+    let period = crate::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
     advance_ticks(&mut world, period);
     assert_eq!(mp(&world), 5.0, "one tick: 53 / 10 = 5");
     advance_ticks(&mut world, period * 20);

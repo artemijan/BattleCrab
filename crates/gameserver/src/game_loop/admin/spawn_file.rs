@@ -19,8 +19,9 @@ use std::path::{Path, PathBuf};
 
 use tracing::{info, warn};
 
-use crate::geo::{TILE_X_MIN, TILE_Y_MIN};
-use crate::world::{WORLD_X_MIN, WORLD_Y_MIN, World};
+use crate::model::region::{TILE_X_MIN, TILE_Y_MIN};
+use crate::model::region::{WORLD_X_MIN, WORLD_Y_MIN};
+use crate::world::World;
 
 /// Java's `OTHER_XML_FOLDER`, under the datapack root.
 const OTHER_XML_FOLDER: &str = "data/spawns/Others";

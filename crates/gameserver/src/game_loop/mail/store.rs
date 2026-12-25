@@ -15,7 +15,7 @@ use crate::world::World;
 pub(crate) fn on_loaded(
     world: &mut World,
     messages: Vec<Message>,
-    attachments: Vec<(i32, Vec<crate::db::ItemRow>)>,
+    attachments: Vec<(i32, Vec<crate::model::char_data::ItemRow>)>,
     char_ids_by_name: Vec<(String, i32, i32)>,
     block_lists: Vec<(i32, rustc_hash::FxHashSet<i32>)>,
 ) {

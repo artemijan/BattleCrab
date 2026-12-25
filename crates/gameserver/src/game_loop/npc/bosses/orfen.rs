@@ -208,7 +208,7 @@ pub(crate) fn on_guard_killed(world: &mut World, guard_oid: i32) {
         return;
     };
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(GUARD_RESPAWN_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(GUARD_RESPAWN_MS),
         ScheduledTask::OrfenGuardRespawn { x, y, z },
     );
 }
@@ -227,7 +227,7 @@ pub(crate) fn handle_guard_respawn(world: &mut World, at: (i32, i32, i32)) {
 /// `onKill(ORFEN)`: the guards go 20 s later.
 pub(crate) fn on_orfen_killed(world: &mut World) {
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(GUARD_DESPAWN_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(GUARD_DESPAWN_MS),
         ScheduledTask::OrfenDespawnGuards,
     );
 }

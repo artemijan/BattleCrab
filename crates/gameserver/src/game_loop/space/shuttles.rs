@@ -28,9 +28,11 @@ use crate::game_loop::space::{airships, visibility, zones};
 use crate::geo::distance::dist3d_xyz;
 use crate::model::boat::InVehicle;
 use crate::model::components::space::{Movement, Position, RegionCell};
+use crate::model::region::{region_of, regions_adjacent};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets as sp;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
-use crate::world::{World, region_of, regions_adjacent};
+use crate::scheduler::ScheduledTask;
+use crate::world::World;
 use bevy_ecs::component::Component;
 
 /// `ShuttleEngine.DELAY`, and the second between the door and the start.
@@ -269,7 +271,7 @@ pub(crate) fn description(world: &World, shuttle: i32) -> Vec<Vec<u8>> {
 }
 
 /// The lifts a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKey) -> Vec<i32> {
     world
         .shuttles
         .iter()

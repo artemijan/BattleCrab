@@ -34,7 +34,7 @@ pub struct DoorShape {
 pub struct DoorGrid {
     doors: Vec<DoorShape>,
     by_id: FxHashMap<i32, u32>,
-    /// Visibility-region cell (`world::REGION_SHIFT`) → door indexes. Doors
+    /// Visibility-region cell (`model::region::REGION_SHIFT`) → door indexes. Doors
     /// register into their own cell *and* the 8 surrounding ones (Java
     /// `WorldRegion.addVisibleObject` pushes a door into every surrounding
     /// region's `_doors`), so a lookup at a segment's start cell finds every
@@ -81,8 +81,10 @@ impl DoorGrid {
         });
         self.by_id.insert(door_id, idx);
         let region = (
-            (self.doors[idx as usize].node_x.iter().sum::<i32>() / 4) >> crate::world::REGION_SHIFT,
-            (self.doors[idx as usize].node_y.iter().sum::<i32>() / 4) >> crate::world::REGION_SHIFT,
+            (self.doors[idx as usize].node_x.iter().sum::<i32>() / 4)
+                >> crate::model::region::REGION_SHIFT,
+            (self.doors[idx as usize].node_y.iter().sum::<i32>() / 4)
+                >> crate::model::region::REGION_SHIFT,
         );
         for dx in -1..=1 {
             for dy in -1..=1 {
@@ -189,8 +191,8 @@ impl DoorGrid {
             });
         }
         let region = (
-            x >> crate::world::REGION_SHIFT,
-            y >> crate::world::REGION_SHIFT,
+            x >> crate::model::region::REGION_SHIFT,
+            y >> crate::model::region::REGION_SHIFT,
         );
         let Some(nearby) = self.by_region.get(&region) else {
             return false;

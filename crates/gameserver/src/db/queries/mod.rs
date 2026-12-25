@@ -12,7 +12,7 @@ pub(super) mod residences;
 pub(super) mod social;
 pub(super) mod world;
 
-use super::ItemRow;
+use crate::model::char_data::ItemRow;
 use commons::util::now_millis;
 use models::entity;
 

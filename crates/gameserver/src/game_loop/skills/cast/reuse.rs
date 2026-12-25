@@ -4,8 +4,8 @@ use crate::game_loop::helpers::send_sm_and_action_failed;
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::model::skill::Skill;
 use crate::model::skill::target::OperateType;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 /// Java `Player.useMagic`'s `isSkillDisabled` branch, the reuse half: `true`
 /// means the skill is off cooldown. A cooling skill is refused with the

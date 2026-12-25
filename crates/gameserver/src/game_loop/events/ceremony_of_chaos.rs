@@ -41,8 +41,9 @@ use crate::model::components::social::PartyRef;
 use crate::model::components::space::InstanceId;
 use crate::model::components::stats::{PlayerVitals, Vitals};
 use crate::model::event::{CeremonyMatch, CeremonyPhase, CeremonyStep, Challenger};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, CuriousMember, SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 const TEMPLATES: [i32; 4] = [224, 225, 226, 227];

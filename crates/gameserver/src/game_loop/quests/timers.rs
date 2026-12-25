@@ -14,7 +14,8 @@
 
 use super::QuestCtx;
 use crate::game_loop::helpers;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::model::ticks::ms_to_ticks;
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 use rustc_hash::FxHashMap;
 

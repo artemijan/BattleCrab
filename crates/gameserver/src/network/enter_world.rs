@@ -1393,8 +1393,12 @@ mod tests {
         (1036, 2036),
     ];
 
-    fn paperdoll_row(paperdoll_slot: i32, object_id: i32, item_id: i32) -> crate::db::ItemRow {
-        crate::db::ItemRow {
+    fn paperdoll_row(
+        paperdoll_slot: i32,
+        object_id: i32,
+        item_id: i32,
+    ) -> crate::model::char_data::ItemRow {
+        crate::model::char_data::ItemRow {
             object_id,
             item_id,
             count: 1,

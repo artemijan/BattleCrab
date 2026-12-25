@@ -1,18 +1,18 @@
 //! Reading a character back out — the selection-screen list and the full
 //! per-character row set enter-world needs.
 
-use super::super::CharData;
 use super::super::DbEvent;
 use super::super::EventTx;
-use super::super::FriendInfo;
-use super::super::ItemRow;
-use super::super::PetRow;
-use super::super::SkillBuffRow;
-use super::super::SkillReuseRow;
-use super::super::SummonEffectRows;
-use super::super::SummonRow;
 use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
+use crate::model::char_data::CharData;
+use crate::model::char_data::FriendInfo;
+use crate::model::char_data::ItemRow;
+use crate::model::rows::PetRow;
+use crate::model::rows::SkillBuffRow;
+use crate::model::rows::SkillReuseRow;
+use crate::model::rows::SummonEffectRows;
+use crate::model::rows::SummonRow;
 use commons::util::now_millis;
 use models::entity;
 
@@ -479,14 +479,17 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
 }
 /// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
 /// query). Expired rows are dropped on restore, not here.
-async fn load_item_reuses(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::ItemReuseRow> {
+async fn load_item_reuses(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<crate::model::rows::ItemReuseRow> {
     entity::character_item_reuse_save::Entity::find()
         .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default()
         .into_iter()
-        .map(|row| crate::db::ItemReuseRow {
+        .map(|row| crate::model::rows::ItemReuseRow {
             item_id: row.item_id,
             item_object_id: row.item_obj_id,
             reuse_delay: row.reuse_delay,

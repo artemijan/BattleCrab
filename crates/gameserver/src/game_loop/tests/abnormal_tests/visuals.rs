@@ -143,7 +143,7 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
 
     let build = |world: &World| {
         let v = NpcView::of(&world.objects, NPC_OID).expect("a live mob");
-        let t = v.npc.template(world).expect("its template");
+        let t = v.npc.template(&world.data).expect("its template");
         server_packets::npc_info(
             &v,
             t,
@@ -217,7 +217,7 @@ fn npc_info_carries_the_team_and_display_effect() {
 
     let build = |world: &World| {
         let v = NpcView::of(&world.objects, NPC_OID).expect("a live mob");
-        let t = v.npc.template(world).expect("its template");
+        let t = v.npc.template(&world.data).expect("its template");
         server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &[], None)
     };
     let clean = build(&world);

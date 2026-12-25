@@ -22,11 +22,13 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
         },
         "NONE",
     ));
-    let pickable =
-        model::door::spawn_door_for_test(&mut world, test_door(9901, DoorOpenMethod::BySkill));
+    let pickable = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9901, DoorOpenMethod::BySkill),
+    );
     let mut plain = test_door(9902, DoorOpenMethod::ByClick);
     plain.x = 400;
-    let plain_oid = model::door::spawn_door_for_test(&mut world, plain);
+    let plain_oid = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, plain);
 
     // A `BY_CLICK` door: refused outright, with its own message, and the roll
     // is never reached.

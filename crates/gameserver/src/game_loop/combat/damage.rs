@@ -619,7 +619,7 @@ pub(crate) fn npc_receive_damage(
     let (level, folk) = world
         .objects
         .get_component::<Npc>(&npc_oid)?
-        .template(world)
+        .template(&world.data)
         .map_or((1, false), |t| (t.level, t.has_folk_status()));
     // `NpcStatus.reduceHp` / `SummonStatus.reduceHp`: a duellist who hits
     // something outside the duel has interrupted it. `FolkStatus` overrides
@@ -690,13 +690,13 @@ pub(crate) fn npc_receive_damage(
     let friendly_victim = world
         .objects
         .get_component::<Npc>(&npc_oid)
-        .is_some_and(|n| n.friendly_ai(world));
+        .is_some_and(|n| n.friendly_ai(&world.data));
     let attacker_ignored = friendly_victim
         && (helpers::is_playable(world, attacker_oid)
             || world
                 .objects
                 .get_component::<Npc>(&attacker_oid)
-                .is_some_and(|n| n.friendly_ai(world)));
+                .is_some_and(|n| n.friendly_ai(&world.data)));
     let trap_hit = crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid);
     // `addDamage` → `notifyAction(ATTACKED)` → `AttackableAI.onActionAttacked`'s
     // faction call, ahead of this blow's hate and of `NpcStatus` putting the
@@ -821,7 +821,7 @@ pub(crate) fn npc_receive_damage(
         && world
             .objects
             .get_component::<Npc>(&npc_oid)
-            .is_some_and(|n| n.is_guard(world))
+            .is_some_and(|n| n.is_guard(&world.data))
     {
         let mut guards = vec![npc_oid];
         if let (Some(region), Some(pos)) = (
@@ -850,7 +850,7 @@ pub(crate) fn npc_receive_damage(
         world
             .objects
             .get_component::<Npc>(&oid)
-            .is_some_and(|n| n.is_defender(world))
+            .is_some_and(|n| n.is_defender(&world.data))
     };
     if attacker_oid != npc_oid && is_defender(world, npc_oid) && !is_defender(world, attacker_oid) {
         let defenders = match (

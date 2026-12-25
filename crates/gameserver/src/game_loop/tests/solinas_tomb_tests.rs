@@ -144,7 +144,7 @@ fn elcadia_keeps_up_in_the_library() {
     assert!(spoke(&drain(&mut rx)), "after three seconds");
     let (x, y) = at(&world, PLAYER);
     game_loop::death::teleport_player(&mut world, PLAYER, x + 250, y, -1128);
-    advance_world(&mut world, crate::scheduler::ms_to_ticks(12_000u64));
+    advance_world(&mut world, crate::model::ticks::ms_to_ticks(12_000u64));
     assert!(spoke(&drain(&mut rx)), "and every ten");
     assert_ne!(at(&world, elcadia), (x, y), "she follows");
 
@@ -169,7 +169,7 @@ fn elcadia_keeps_up_in_the_library() {
     }
     assert!(walking(&world));
     press(&mut world, 32861, LIBRARY, "TELEPORT2");
-    advance_world(&mut world, crate::scheduler::ms_to_ticks(1_000u64));
+    advance_world(&mut world, crate::model::ticks::ms_to_ticks(1_000u64));
     let (x, y) = at(&world, elcadia);
     assert!(
         (x - 37355).abs() < 150 && (y + 50065).abs() < 150,
@@ -287,7 +287,7 @@ fn elcadia_in_the_monastery() {
     seconds(&mut world, 10);
     let out = drain(&mut rx);
     assert!(!(1029450..=1029552).any(|line| says(&out, line)), "nothing");
-    let until = world.tick + crate::scheduler::ms_to_ticks(15_000u64);
+    let until = world.tick + crate::model::ticks::ms_to_ticks(15_000u64);
     world
         .objects
         .get_component_mut::<crate::model::components::combat::AttackState>(&PLAYER)

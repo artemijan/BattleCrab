@@ -83,10 +83,13 @@ fn a_negative_withdrawal_moves_nothing() {
 fn the_chamberlain_moves_only_its_castles_doors() {
     let (mut world, _rx) = chamberlain_world();
     insert_siege_zone(&mut world, GLUDIO, -1000, 1000, -1000, 1000);
-    model::door::spawn_door_for_test(&mut world, test_door(9101, DoorOpenMethod::None));
+    crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9101, DoorOpenMethod::None),
+    );
     let mut far = test_door(9102, DoorOpenMethod::None);
     (far.x, far.y) = (5000, 5000);
-    model::door::spawn_door_for_test(&mut world, far);
+    crate::game_loop::npc::doors::spawn_door_for_test(&mut world, far);
 
     chamberlain(&mut world, "operate_door 1 9101 9102");
 

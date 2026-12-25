@@ -3,7 +3,7 @@
 //!
 //! Java drops a product whose item has no template. A product's `TradeItem`
 //! is built with count 0, which `RequestExPledgeItemBuy`'s weight and slot
-//! checks read (see [`crate::game_loop::clans::shop`]).
+//! checks read (see `game_loop::clans::shop`).
 
 use crate::data::ItemData;
 use crate::data::xml;

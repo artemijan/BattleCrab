@@ -3,13 +3,13 @@
 //! the enter/leave-world notifications. The block list lives in
 //! [`block_list`]; its detail and memo packets share this file's code.
 
-use crate::db::FriendInfo;
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers::{
     client_for_player, player_name_or_empty, send_message, send_sm_to_player, send_to_player,
 };
 use crate::game_loop::social::chat::block_list;
 use crate::model::Player;
+use crate::model::char_data::FriendInfo;
 use crate::model::components::social::{FriendMemos, Friends};
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, FriendEntry, SmParam, friend_status_mode, sm_ids};

@@ -522,7 +522,7 @@ fn drop_test_world() -> (World, i32) {
     world.cfg.premium.enabled = false;
     let killer = 3001;
     let chr = dummy_char(killer, "Killer");
-    Player::from_char(&world.data, &chr).spawn_into(&mut world);
+    crate::game_loop::client::lobby::spawn_into(Player::from_char(&world.data, &chr), &mut world);
     (world, killer)
 }
 

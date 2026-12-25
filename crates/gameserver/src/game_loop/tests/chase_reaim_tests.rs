@@ -21,7 +21,7 @@
 
 use super::*;
 use crate::model::components::space::{Following, Movement, Position};
-use crate::scheduler::ms_to_ticks;
+use crate::model::ticks::ms_to_ticks;
 
 const PLAYER_OID: i32 = 3001;
 

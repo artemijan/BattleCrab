@@ -868,7 +868,7 @@ pub(crate) fn apply_continuous_effects(
 pub(crate) fn restore_persisted_buffs(
     world: &mut World,
     object_id: i32,
-    rows: &[crate::db::SkillBuffRow],
+    rows: &[crate::model::rows::SkillBuffRow],
 ) {
     for row in rows {
         let Some(skill) = skills::skill_by_id(world, row.skill_id, row.skill_level) else {

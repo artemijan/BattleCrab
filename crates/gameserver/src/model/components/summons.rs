@@ -196,14 +196,14 @@ pub struct SummonRef {
 /// A row here is the pet's state *as last stored*; a live pet's state lives on
 /// [`PetOf`] and is flushed back into this map on unsummon and at save time.
 #[derive(Component, Debug, Clone, Default)]
-pub struct PlayerPets(pub FxHashMap<i32, crate::db::PetRow>);
+pub struct PlayerPets(pub FxHashMap<i32, crate::model::rows::PetRow>);
 
 /// The servitor this character had out at logout (`character_summons`).
 ///
 /// One row per servitor. Held on the owner because a servitor has no
 /// persistent identity of its own — it is rebuilt by re-casting the skill.
 #[derive(Component, Debug, Clone, Default)]
-pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
+pub struct PlayerSummons(pub Vec<crate::model::rows::SummonRow>);
 
 /// Java `SummonEffectTable`, one owner's share: the buffs each of their
 /// summons carried when it was last put away (`Summon.storeEffect`), handed
@@ -219,7 +219,7 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 /// `_servitorEffects[owner][classIndex][referenceSkill]`, pets by the collar's
 /// object id (`_petEffects[controlObjectId]`).
 #[derive(Component, Debug, Clone, Default)]
-pub struct StoredSummonEffects(pub crate::db::SummonEffectRows);
+pub struct StoredSummonEffects(pub crate::model::rows::SummonEffectRows);
 
 /// Java `Creature._summonedNpcs` — the NPCs *this* NPC has spawned through a
 /// script `addSpawn(summoner, …)`. Scripts read its size (`getSummonedNpcCount`)

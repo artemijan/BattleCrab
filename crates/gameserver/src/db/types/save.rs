@@ -1,8 +1,8 @@
 //! The write payloads a `DbCommand` carries: a new character and its
 //! starting rows, and the full player snapshot the autosave flushes.
 
-use super::super::ItemRow;
-use super::rows::{PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
+use crate::model::char_data::ItemRow;
+use crate::model::rows::{PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
 
 /// A starting item, already slot-resolved by the game thread (see
 /// `game_loop::handle_character_create`) so the DB thread just persists rows.
@@ -276,7 +276,7 @@ pub struct PlayerSaveData {
     pub skill_buffs: Vec<SkillBuffRow>,
     /// Live item stamps (`ItemReuses`) as `character_item_reuse_save` rows
     /// (Java `storeItemReuseDelay`, not gated by `StoreSkillCooltime`).
-    pub item_reuses: Vec<super::rows::ItemReuseRow>,
+    pub item_reuses: Vec<crate::model::rows::ItemReuseRow>,
     /// `character_variables` rows (`PlayerVariables` component) as `(var, val)`.
     pub variables: Vec<(String, String)>,
     /// Every `pets` row this character owns (`PlayerPets` component), including
@@ -292,5 +292,5 @@ pub struct PlayerSaveData {
     /// The `StoredSummonEffects` component: replaced as a set for this
     /// character's servitors (keyed by owner) and for each collar it has an
     /// entry or a `pets` row for (keyed by the collar).
-    pub summon_effects: crate::db::SummonEffectRows,
+    pub summon_effects: crate::model::rows::SummonEffectRows,
 }

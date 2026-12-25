@@ -660,7 +660,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     }
     // …and 5.5 s later, if still banned, the `NO_CHAT` visual over the head.
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(CHAT_BAN_VISUAL_DELAY_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(CHAT_BAN_VISUAL_DELAY_MS),
         ScheduledTask::ChatBanVisual { object_id },
     );
 }
@@ -724,7 +724,7 @@ pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32, was_inside
         return;
     }
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(RETURN_DELAY_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(RETURN_DELAY_MS),
         crate::scheduler::ScheduledTask::JailReturn {
             player_oid: object_id,
         },

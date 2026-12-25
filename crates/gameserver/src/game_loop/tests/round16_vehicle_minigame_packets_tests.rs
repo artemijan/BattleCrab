@@ -263,7 +263,7 @@ fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
             .register(id, t.node_x, t.node_y, low, high, t.open_by_default);
         world.data.door_data.insert_for_test(t);
     }
-    crate::model::door::spawn_doors(&mut world);
+    crate::game_loop::npc::doors::spawn_doors(&mut world);
     let mut rx = ingame_caster(&mut world, 1, LIFT_RIDER, CRUMA.0 - 200, CRUMA.1);
     crate::game_loop::space::position::set_position(
         &mut world,

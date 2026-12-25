@@ -1178,8 +1178,8 @@ const LOOT_RIGHTS_POLL_MS: u64 = 10_000;
 pub(crate) fn loot_rights_cc(world: &World, npc_oid: i32) -> Option<u32> {
     let r = world.objects.get_component::<RaidLootRights>(&npc_oid)?;
     let interval =
-        crate::scheduler::ms_to_ticks(world.cfg.character.raid_loot_rights_interval * 1000);
-    let poll = crate::scheduler::ms_to_ticks(LOOT_RIGHTS_POLL_MS).max(1);
+        crate::model::ticks::ms_to_ticks(world.cfg.character.raid_loot_rights_interval * 1000);
+    let poll = crate::model::ticks::ms_to_ticks(LOOT_RIGHTS_POLL_MS).max(1);
     // The first poll `claim + poll * n` (n >= 1) past `last + interval`.
     let n = (r.last_attack_tick + interval).saturating_sub(r.claim_tick) / poll + 1;
     let expires = r.claim_tick + poll * n;

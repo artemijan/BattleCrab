@@ -13,11 +13,11 @@ use crate::game_loop::space::position::{maybe_position, set_position};
 
 use crate::data::GameData;
 use crate::db;
-use crate::db::CharData;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::net::broadcast;
 use crate::loginlink::LoginLinkCommand;
 use crate::model::Player;
+use crate::model::char_data::CharData;
 use crate::model::components::space::Position;
 use crate::model::components::stats::PlayerVitals;
 use crate::model::npc::Npc;
@@ -48,8 +48,8 @@ pub fn dist_world(install_scripts: fn(&mut World)) -> BenchWorld {
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
     install_scripts(&mut world);
     crate::game_loop::npc::spawn_all(&mut world);
-    crate::model::door::spawn_doors(&mut world);
-    crate::model::static_object::spawn_static_objects(&mut world);
+    crate::game_loop::npc::doors::spawn_doors(&mut world);
+    crate::game_loop::space::static_objects::spawn_static_objects(&mut world);
     BenchWorld {
         world,
         client_rxs: Vec::new(),
@@ -75,7 +75,7 @@ impl BenchWorld {
             .into_lobby(vec![])
             .into_entering(bundle);
         let (session, bundle) = s.into_ingame();
-        bundle.spawn_into(&mut self.world);
+        crate::game_loop::client::lobby::spawn_into(bundle, &mut self.world);
         self.world
             .clients
             .insert(client_id, ClientSession::InGame(session));

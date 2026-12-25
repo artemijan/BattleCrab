@@ -29,7 +29,7 @@ pub struct GroundItem {
     /// Java `Item._dropTime`, wall-clock ms — **`-1` means protected**, i.e.
     /// never auto-destroyed (`item.setProtected(dropTime == -1)`).
     ///
-    /// Only [`game_loop::ground_items`](crate::game_loop::items::ground_items)'
+    /// Only `game_loop::items::ground_items`'
     /// persistence reads it: the decay itself is a scheduler entry, but a row
     /// reloaded from `itemsonground` has to know how much of its lifetime was
     /// already spent, and ticks do not survive a restart.
@@ -137,7 +137,7 @@ pub enum ActiveWarehouse {
 /// the client fills them via the Ex-packet handshake.
 /// Java `ShapeShiftingItemRequest` — the appearance-stone window is open.
 /// Added by the stone's item handler, removed on cancel or when the modify
-/// finishes; see [`crate::game_loop::items::appearance`].
+/// finishes; see `game_loop::items::appearance`.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct ShapeShiftRequest {
     /// The appearance stone's object id.
@@ -150,7 +150,7 @@ pub struct ShapeShiftRequest {
 /// Java `EnchantItemAttributeRequest` — an attribute stone's window is open.
 /// Added by the `EnchantAttribute` item handler, removed by
 /// `RequestExEnchantItemAttribute` whatever it decides; see
-/// [`crate::game_loop::items::attributes`].
+/// `game_loop::items::attributes`.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct EnchantItemAttributeRequest {
     /// The stone's object id.
@@ -161,7 +161,7 @@ pub struct EnchantItemAttributeRequest {
 
 /// Java `CompoundRequest`: the compound window's two slots, by object id (0
 /// for an empty one). An item request, so it shuts out the other item
-/// windows, and they it. See [`crate::game_loop::items::compound`].
+/// windows, and they it. See `game_loop::items::compound`.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct CompoundRequest {
     pub item_one: i32,

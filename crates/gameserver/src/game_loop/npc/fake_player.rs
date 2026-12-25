@@ -27,8 +27,9 @@ use crate::enums::ChatType;
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers;
 use crate::model::components::space::{Collision, Position};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `FakePlayerChatManager.MIN_DELAY` / `MAX_DELAY`.
@@ -857,7 +858,7 @@ pub(crate) fn info_bytes(world: &World, npc_oid: i32) -> Option<bytes::Bytes> {
     let fpc = info(world, npc_oid)?;
     let mut v = crate::model::npc::NpcView::of(&world.objects, npc_oid)?;
     v.in_water = crate::game_loop::space::visibility::in_water_zone(world, npc_oid);
-    let t = v.npc.template(world)?;
+    let t = v.npc.template(&world.data)?;
     let clan = world.clans.get(&fpc.clan_id);
     let collision = world
         .objects

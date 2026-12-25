@@ -649,7 +649,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     if let Some(pets) = world.objects.get_component_mut::<PlayerPets>(&OWNER) {
         pets.0.insert(
             collar,
-            db::PetRow {
+            crate::model::rows::PetRow {
                 collar_object_id: collar,
                 name: Some("Rex".into()),
                 level: EVOLVE_MIN_LEVEL,

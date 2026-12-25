@@ -176,7 +176,7 @@ fn an_instance_door_shuts_its_own_way_alone() {
         open_by_default: true,
         ..world.data.door_data.get(TEST_DOOR_ID).unwrap().clone()
     };
-    crate::model::door::spawn_door_for_test(&mut world, template);
+    crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     let mut instance = door_template_with_door(912);
     instance.doors[0].open_by_default = Some(false);
     world.data.instance_templates.insert_for_test(instance);

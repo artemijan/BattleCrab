@@ -187,7 +187,7 @@ pub(crate) fn on_core_killed(world: &mut World) {
     for (x, y, z) in CUBE_SPOTS {
         if let Some(cube) = crate::game_loop::npc::spawn_npc_at(world, TELEPORT_CUBE, x, y, z, 0) {
             world.scheduler.schedule(
-                world.tick + crate::scheduler::ms_to_ticks(CUBE_DESPAWN_MS),
+                world.tick + crate::model::ticks::ms_to_ticks(CUBE_DESPAWN_MS),
                 ScheduledTask::DespawnNpc { npc_oid: cube },
             );
         }

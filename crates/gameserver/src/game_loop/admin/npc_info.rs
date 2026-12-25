@@ -35,7 +35,9 @@ pub(crate) fn send_npc_info(
     let Some(npc) = world.objects.get_component::<Npc>(&npc_object_id) else {
         return;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(&world.data) else {
+        return;
+    };
     let (Some(vitals), Some(pos)) = (
         world.objects.get_component::<Vitals>(&npc_object_id),
         world.objects.get_component::<Position>(&npc_object_id),

@@ -7,6 +7,7 @@ pub mod attributes;
 pub mod boat;
 pub mod brooch_jewel;
 pub mod castle;
+pub mod char_data;
 pub mod clan;
 pub mod clan_entry;
 pub mod clan_hall;
@@ -36,11 +37,14 @@ pub mod party;
 pub mod petition;
 pub mod punishment;
 pub mod quest;
+pub mod region;
+pub mod rows;
 pub mod shortcut;
 pub mod siege;
 pub mod skill;
 pub mod static_object;
 pub mod stats;
+pub mod ticks;
 
 use crate::data::GameData;
 use crate::data::admin_data::AccessLevel;
@@ -985,16 +989,16 @@ pub struct PlayerData {
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and
     /// client packets), so enter-world takes these rows just before
-    /// [`PlayerData::spawn_into`] and hands them to
+    /// `game_loop::client::lobby::spawn_into` and hands them to
     /// `skills::effects::restore_persisted_buffs` once the entity exists.
-    pub pending_buffs: Vec<crate::db::SkillBuffRow>,
+    pub pending_buffs: Vec<crate::model::rows::SkillBuffRow>,
     /// `character_skills` rows this character was not entitled to — Java's
     /// `restoreSkills` skill check (`SkillCheckEnable`).
     ///
     /// Not a component: the finding belongs to the *load*, not to the
     /// character. `from_char` runs against `&GameData` alone and has no world
     /// to broadcast into and no audit sink, so it records what it found and the
-    /// login path ([`game_loop::client::lobby`](crate::game_loop::client::lobby)) reports it —
+    /// login path (`game_loop::client::lobby`) reports it —
     /// the same split `pending_buffs` above uses for the same reason.
     ///
     /// Whether the skills were also *removed* from [`Self::skills`] depends on
@@ -1046,7 +1050,7 @@ pub struct PlayerView<'a> {
     ///
     /// `false` from the entity-store-only [`Self::of`], which is why every
     /// packet builder must go through
-    /// [`player_view`](crate::game_loop::character::player_info::player_view).
+    /// `game_loop::character::player_info::player_view`.
     pub in_water: bool,
     /// The `character_variables` bag, for `isHairAccessoryEnabled()`; `None`
     /// when the entity has none yet.
@@ -1060,7 +1064,7 @@ pub struct PlayerView<'a> {
     /// Java `Player.getClanCrestLargeId()`: the clan's large crest, but only
     /// while the clan owns a castle or a clan hall — 0 otherwise. A clan
     /// question, so
-    /// [`player_view`](crate::game_loop::character::player_info::player_view)
+    /// `game_loop::character::player_info::player_view`
     /// fills it (0 from [`Self::of`]).
     pub clan_crest_large_id: i32,
 }

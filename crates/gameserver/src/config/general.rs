@@ -464,7 +464,7 @@ pub struct GeneralConfig {
     /// `GMItemRestriction` (dist **True**, Java default `false`) — whether a
     /// GM is put back under the item conditions `isGM()` otherwise bypasses.
     ///
-    /// Read by [`crate::game_loop::items::check_condition`], the first branch
+    /// Read by `game_loop::items::check_condition`, the first branch
     /// of `ItemTemplate.checkCondition`. This key is what *found* that
     /// function: it was carried here with no consumer, because the port did
     /// not evaluate item conditions at all, and the note explaining why became

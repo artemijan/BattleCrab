@@ -27,8 +27,9 @@ use crate::model::Player;
 use crate::model::components::social::DuelRef;
 use crate::model::components::space::Position;
 use crate::model::components::stats::{PlayerVitals, Vitals};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `Duel.PLAYER_DUEL_DURATION` — 120 s, in 100 ms ticks.

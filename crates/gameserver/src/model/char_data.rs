@@ -74,7 +74,7 @@ pub struct CharData {
     pub sp: i64,
     /// `characters.expBeforeDeath`, already converted to the delta the live
     /// side keeps (`Player::lost_exp_on_death`) — how much exp a resurrection
-    /// can still hand back. See [`crate::db::types::PlayerSnapshot`].
+    /// can still hand back. See `db::types::PlayerSnapshot`.
     pub lost_exp_on_death: i64,
     /// `characters.onlinetime`: seconds played before this session.
     pub online_time: i64,
@@ -162,12 +162,12 @@ pub struct CharData {
     pub daily_missions: Vec<(i32, i32, i32, i64)>,
     /// `pets` rows owned by this character — the `PlayerPets` store, keyed by
     /// collar object id.
-    pub pets: Vec<crate::db::PetRow>,
+    pub pets: Vec<crate::model::rows::PetRow>,
     /// `character_summons` rows — the servitor that was out at logout.
-    pub summons: Vec<crate::db::SummonRow>,
+    pub summons: Vec<crate::model::rows::SummonRow>,
     /// `character_summon_skills_save` (every class index) and
     /// `character_pet_skills_save` (this character's collars).
-    pub summon_effects: crate::db::SummonEffectRows,
+    pub summon_effects: crate::model::rows::SummonEffectRows,
     /// `character_shortcuts` rows (class_index 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.
@@ -194,19 +194,24 @@ pub struct CharData {
     pub quests: rustc_hash::FxHashMap<String, crate::model::quest::QuestState>,
     /// `character_skills_save` reuse rows (Java `restoreEffects`, skill-reuse
     /// half). Non-expired only; converted to live `Reuses` at enter-world.
-    pub skill_reuses: Vec<crate::db::SkillReuseRow>,
+    pub skill_reuses: Vec<crate::model::rows::SkillReuseRow>,
     /// `character_skills_save` buff rows (Java `restoreEffects`, buff half).
     /// Re-applied as live `Buffs` once the character has spawned at
     /// enter-world, each with its stored remaining time.
-    pub skill_buffs: Vec<crate::db::SkillBuffRow>,
+    pub skill_buffs: Vec<crate::model::rows::SkillBuffRow>,
     /// `character_item_reuse_save` rows still running (Java
     /// `restoreItemReuse`); re-armed by `PlayerData::restore_item_reuses`.
-    pub item_reuses: Vec<crate::db::ItemReuseRow>,
+    pub item_reuses: Vec<crate::model::rows::ItemReuseRow>,
     /// The `character_skills_save` rows of every class index **but** the
     /// active one, as `(buff rows, reuse rows)`: what Java's `restoreEffects`
     /// reads when `setActiveClass` switches to that index.
-    pub effects_by_index:
-        rustc_hash::FxHashMap<i32, (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>)>,
+    pub effects_by_index: rustc_hash::FxHashMap<
+        i32,
+        (
+            Vec<crate::model::rows::SkillBuffRow>,
+            Vec<crate::model::rows::SkillReuseRow>,
+        ),
+    >,
     /// The dwarven `character_recipebook` rows of every class index but the
     /// active one (Java `restoreRecipeBook(false)` on a class switch).
     pub dwarven_recipes_by_index: rustc_hash::FxHashMap<i32, Vec<i32>>,

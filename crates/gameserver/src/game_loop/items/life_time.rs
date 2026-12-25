@@ -26,8 +26,9 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items;
 use crate::model::inventory::{Inventory, PetInventory, Warehouse};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// The longest wait between two looks: Java's manager runs every second.

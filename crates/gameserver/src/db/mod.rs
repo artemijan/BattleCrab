@@ -10,8 +10,6 @@
 //! - `types` — the [`DbCommand`] / [`DbEvent`] protocol between the two
 //!   threads, plus the payloads each half carries and the plain row structs
 //!   the queries return.
-//! - `character` — the character-load bundle ([`CharData`] and the rows it
-//!   carries), restored for the selection screen and enter-world.
 //! - `boot` — the schema check and the unprompted boot loads (`ClansLoaded`
 //!   must be sent last; the game loop releases the login link on it).
 //! - `commands` — the thread's main loop: receive a [`DbCommand`], run it,
@@ -37,14 +35,12 @@ pub const SECAUTH_VAR_PWD: &str = "secauth_pwd";
 pub const SECAUTH_VAR_WTE: &str = "secauth_wte";
 
 mod boot;
-mod character;
 mod commands;
 mod queries;
 mod types;
 
 pub use boot::GroundItemBootConfig;
 pub(crate) use boot::{clean_up_database, send_boot_events, verify_schema};
-pub use character::{CharData, FriendInfo, ItemRow};
 pub(crate) use commands::run;
 pub(crate) use queries::account::{load_buffer_schemes, load_favorites, load_premium};
 pub(crate) use queries::character_load::{load_char_ids_by_name, reload};
@@ -81,9 +77,8 @@ pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
     BirthdayDay, BirthdayMatch, CharDetailRow, ClanHallBidRow, ClanHallRow, CommissionItemRow,
-    CursedWeaponRow, CustomMailRow, FortRow, GroundItemRow, HeroRow, ItemReuseRow, MailRow,
-    ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow,
-    ResidenceFunctionRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SummonEffectRows, SummonRow,
+    CursedWeaponRow, CustomMailRow, FortRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
+    ManorProductionRow, OlympiadNobleRow, ResidenceFunctionRow, SiegeClanRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

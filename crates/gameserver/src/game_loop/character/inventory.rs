@@ -883,7 +883,7 @@ pub(crate) fn destroy_item_by_item_id(
 pub(crate) fn block_inventory(world: &mut World, object_id: i32) {
     world.inventory_blocked.insert(object_id);
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(1500),
+        world.tick + crate::model::ticks::ms_to_ticks(1500),
         crate::scheduler::ScheduledTask::InventoryEnable { object_id },
     );
 }

@@ -283,7 +283,7 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     // The second stage has a 100 ms `hitTime`: `CallSkill` plays it and
     // lands it once that has run out.
     assert!(!has(&world, 9461), "not before its hit time");
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(100));
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(100));
     assert!(
         has(&world, 9461),
         "and its expiry fired the second — the half Anchor was missing"

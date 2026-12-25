@@ -107,7 +107,7 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
     ));
     assert!(pkts.iter().any(|p| is_ex(p, EX_USE_SHARED_GROUP_ITEM)));
 
-    world.tick += crate::scheduler::ms_to_ticks(300_000);
+    world.tick += crate::model::ticks::ms_to_ticks(300_000);
     use_item(&mut world, 60_001);
     assert_eq!(count(&world, POTION), 3, "usable again");
 }
@@ -200,7 +200,7 @@ fn stored_stamps_re_arm_on_restore() {
     supply_box(&mut world);
     let now = 1_000_000_000;
     let mut c = dummy_char(PLAYER, "Restorer");
-    let row = |object_id, item_id, loc: &str| crate::db::ItemRow {
+    let row = |object_id, item_id, loc: &str| crate::model::char_data::ItemRow {
         object_id,
         item_id,
         count: 1,
@@ -224,7 +224,7 @@ fn stored_stamps_re_arm_on_restore() {
         row(60_003, BOX, "WAREHOUSE"),
         row(60_002, POTION_MATE, "INVENTORY"),
     ];
-    let stored = |item_id, item_object_id, left| crate::db::ItemReuseRow {
+    let stored = |item_id, item_object_id, left| crate::model::rows::ItemReuseRow {
         item_id,
         item_object_id,
         reuse_delay: 300_000,

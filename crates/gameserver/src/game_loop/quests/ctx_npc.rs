@@ -12,9 +12,9 @@ use crate::game_loop::space::position::pos_of;
 use crate::model::components::social::Quests;
 use crate::model::inventory::Inventory;
 use crate::model::quest::state;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 impl<'w> QuestCtx<'w> {

@@ -241,7 +241,7 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     if let Some(p) = world.objects.get_component_mut::<Position>(&PLAYER) {
         p.x = 40_000;
     }
-    world.set_player_region(PLAYER, crate::world::region_of(40_000, 0, 0));
+    world.set_player_region(PLAYER, crate::model::region::region_of(40_000, 0, 0));
 
     advance_world(&mut world, 10);
     assert_eq!(

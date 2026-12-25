@@ -1112,7 +1112,7 @@ pub(crate) fn on_freight_preview(
 pub(crate) fn on_freight_refused(
     world: &mut World,
     sender_id: i32,
-    items: Vec<crate::db::ItemRow>,
+    items: Vec<crate::model::char_data::ItemRow>,
     fee: i64,
 ) {
     if world.objects.has_component::<Inventory>(&sender_id) {

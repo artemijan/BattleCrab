@@ -6,12 +6,11 @@
 //! Pure functions of the inventory and the datapack, so the login path
 //! (`Player::from_char`) and the packet builders can use them without a
 //! world. Applying the result — the skill diff, the stat recompute, the
-//! client refresh — is [`crate::game_loop::items::armor_sets`]'s.
+//! client refresh — is `game_loop::items::armor_sets`'s.
 
 use crate::data::appearance_data::{AppearanceData, AppearanceType};
 use crate::data::armor_set_data::{ArmorSetData, ArmorSetStats};
 use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
-use crate::world::World;
 
 /// Java `ArmorSet.ARMORSET_SLOTS` — the five slots `getLowestSetEnchant` walks.
 /// Deliberately *not* every paperdoll slot: the shield is an optional item and
@@ -154,18 +153,9 @@ pub(crate) fn granted_skills_for(
     best.into_iter().collect()
 }
 
-/// The flat base-stat bonus of every *complete* worn set (Java
-/// `PaperdollCache.getBaseStatValue`, which sums `getStatsBonus` over each
-/// applied set exactly once — the `appliedSets` guard).
-pub(crate) fn set_stat_sums(world: &World, oid: i32) -> ArmorSetStats {
-    let Some(inv) = world.objects.get_component::<Inventory>(&oid) else {
-        return ArmorSetStats::default();
-    };
-    set_stat_sums_for(&world.data.armor_sets, inv)
-}
-
-/// [`set_stat_sums`] against borrowed data — for the login path, where neither
-/// the `Inventory` nor a `World` is available yet.
+/// `game_loop::items::armor_sets::set_stat_sums` against borrowed data — for
+/// the login path, where neither the `Inventory` nor a `World` is available
+/// yet.
 pub(crate) fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSetStats {
     let mut total = ArmorSetStats::default();
     let mut applied = std::collections::BTreeSet::new();
@@ -188,21 +178,8 @@ pub(crate) fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSe
     total
 }
 
-/// Java `Inventory.getArmorMinEnchant` → `PaperdollCache.getMaxSetEnchant`: the
-/// **highest** `getLowestSetEnchant` across every worn set.
-///
-/// The naming is worth reading twice — "armor *min* enchant" is a max over
-/// per-set minima, so a player wearing two sets gets the better one's floor.
-/// This is the byte `UserInfo`/`CharInfo` carry, and it drives the +6 set glow.
-pub(crate) fn max_set_enchant(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map_or(0, |inv| max_set_enchant_for(&world.data.armor_sets, inv))
-}
-
-/// [`max_set_enchant`] against borrowed data (packet builders hold an
-/// `Inventory` and a `GameData`, but no `World`).
+/// `game_loop::items::armor_sets::max_set_enchant` against borrowed data
+/// (packet builders hold an `Inventory` and a `GameData`, but no `World`).
 pub(crate) fn max_set_enchant_for(data: &ArmorSetData, inv: &Inventory) -> i32 {
     let mut best = 0;
     let mut seen = std::collections::BTreeSet::new();

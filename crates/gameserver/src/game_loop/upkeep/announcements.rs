@@ -11,8 +11,9 @@ use std::collections::BTreeMap;
 use crate::db::DbCommand;
 use crate::enums::ChatType;
 use crate::game_loop::helpers::send_to_client;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `AnnouncementType`, by its ordinal (the `type` column).

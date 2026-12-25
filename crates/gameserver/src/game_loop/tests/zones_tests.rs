@@ -337,7 +337,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
         .get_component_mut::<Position>(&3002)
         .unwrap()
         .x = 5500;
-    world.set_player_region(3002, crate::world::region_of(5500, 0, 0));
+    world.set_player_region(3002, crate::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
     // (auto-attackable, relation bits) for the RelationChanged about `about`:
@@ -416,7 +416,7 @@ fn siege_relation_carries_clan_leader_crown_bit() {
         .get_component_mut::<Position>(&3002)
         .unwrap()
         .x = 5500;
-    world.set_player_region(3002, crate::world::region_of(5500, 0, 0));
+    world.set_player_region(3002, crate::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
     let leader_crown_rc = drain(&mut b_rx).iter().any(|p| {
@@ -538,14 +538,14 @@ fn zone_revalidation_distance_filter() {
 #[test]
 fn enter_world_sends_door_info_for_nearby_doors() {
     let (mut world, ..) = test_world();
-    model::door::spawn_door_for_test(
+    crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(9001, crate::data::door_data::DoorOpenMethod::None),
     );
     let mut far = test_door(9002, crate::data::door_data::DoorOpenMethod::None);
     far.x = 50_000;
     far.node_x = [49_998, 50_002, 50_002, 49_998];
-    model::door::spawn_door_for_test(&mut world, far);
+    crate::game_loop::npc::doors::spawn_door_for_test(&mut world, far);
 
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     visibility::on_enter_world(&world, 1, 3001);
@@ -564,7 +564,7 @@ fn enter_world_sends_door_info_for_nearby_doors() {
 #[test]
 fn closed_door_blocks_cast_los_until_opened() {
     let (mut world, ..) = cast_test_world();
-    let door_oid = model::door::spawn_door_for_test(
+    let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(9001, crate::data::door_data::DoorOpenMethod::None),
     );
@@ -602,7 +602,7 @@ fn closed_door_blocks_cast_los_until_opened() {
 #[test]
 fn opened_door_auto_closes_after_close_time() {
     let (mut world, ..) = test_world();
-    let door_oid = model::door::spawn_door_for_test(
+    let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(9001, crate::data::door_data::DoorOpenMethod::None),
     );
@@ -633,7 +633,7 @@ fn opened_door_auto_closes_after_close_time() {
 #[test]
 fn by_time_door_cycles() {
     let (mut world, ..) = test_world();
-    model::door::spawn_door_for_test(
+    crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(9001, crate::data::door_data::DoorOpenMethod::ByTime),
     );
@@ -680,7 +680,7 @@ fn enter_world_sends_static_object_info_nearby() {
             z: 0,
         },
     );
-    model::static_object::spawn_static_objects(&mut world);
+    crate::game_loop::space::static_objects::spawn_static_objects(&mut world);
 
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     visibility::on_enter_world(&world, 1, 3001);
@@ -767,7 +767,7 @@ fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
     let (mut world, ..) = test_world();
     let mut template = test_door(9001, crate::data::door_data::DoorOpenMethod::None);
     template.show_hp = true;
-    let door_oid = model::door::spawn_door_for_test(&mut world, template);
+    let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     world
         .objects
         .get_component_mut::<model::door::Door>(&door_oid)

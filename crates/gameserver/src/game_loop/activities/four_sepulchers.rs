@@ -295,11 +295,11 @@ pub(crate) fn try_enter(
     // party still had a chest on the hour.
     let chest_ms = ((60 - minute) * 60_000) as u64;
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(chest_ms),
+        world.tick + crate::model::ticks::ms_to_ticks(chest_ms),
         ScheduledTask::FsMysteriousChest { sepulcher },
     );
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(EVENT_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(EVENT_MS),
         ScheduledTask::FsOust { sepulcher },
     );
     EnterOutcome::Ok
@@ -526,7 +526,7 @@ pub(crate) fn handle_oust(world: &mut World, sepulcher: i32) {
 /// Despawn a hall's run content: monsters, plus the service NPCs
 /// (mysterious/key chests and the exit teleporter).
 fn clear_hall(world: &mut World, zone_id: i32) {
-    let mut goners: Vec<(i32, crate::world::RegionKey)> = Vec::new();
+    let mut goners: Vec<(i32, crate::model::region::RegionKey)> = Vec::new();
     {
         let World { objects, data, .. } = world;
         objects.for_each_mut::<(&crate::model::npc::Npc, &Position, &RegionCell)>(|(n, pos, r)| {

@@ -297,7 +297,7 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
         return;
     };
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(500),
+        world.tick + crate::model::ticks::ms_to_ticks(500),
         crate::scheduler::ScheduledTask::NpcTraceMarker { object_id, x, y, z },
     );
 }

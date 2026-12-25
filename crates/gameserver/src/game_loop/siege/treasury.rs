@@ -314,7 +314,7 @@ pub(crate) fn arm_castle_function_renewals(world: &mut World) {
     funcs.sort_by_key(|(k, _)| *k);
     for ((castle_id, func_type), func) in funcs {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks((func.end_time - now).max(0)) + 1,
+            world.tick + crate::model::ticks::ms_to_ticks((func.end_time - now).max(0)) + 1,
             ScheduledTask::CastleFunctionRenew {
                 castle_id,
                 func_type,
@@ -427,7 +427,7 @@ pub(crate) fn handle_function_renew(
     };
     put_castle_function(world, castle_id, func_type, renewed);
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(rate),
+        world.tick + crate::model::ticks::ms_to_ticks(rate),
         ScheduledTask::CastleFunctionRenew {
             castle_id,
             func_type,

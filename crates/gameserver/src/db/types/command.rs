@@ -1,12 +1,12 @@
 //! `DbCommand` — the game→DB half of the thread protocol. One variant per
 //! write the game thread asks for; `db::commands` has the arm that runs it.
 
-use super::super::ItemRow;
 use super::rows::{
     BirthdayDay, FortRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
     OlympiadNobleRow,
 };
 use super::save::{NewCharacter, PlayerSaveData};
+use crate::model::char_data::ItemRow;
 
 /// Game thread → DB thread.
 pub enum DbCommand {
@@ -53,7 +53,7 @@ pub enum DbCommand {
     /// Java `Pet.storeMe` for one pet, now (the rename path).
     StorePet {
         owner_id: i32,
-        row: crate::db::PetRow,
+        row: crate::model::rows::PetRow,
     },
     /// Java `PetNameTable.doesPetNameExist`: is `name` taken by a pet whose
     /// collar is `pet_item_id`? Answered with `DbEvent::PetNameChecked`.
@@ -373,7 +373,7 @@ pub enum DbCommand {
     },
     AddFreightItems {
         owner_id: i32,
-        items: Vec<crate::db::ItemRow>,
+        items: Vec<crate::model::char_data::ItemRow>,
         /// The item ids among `items` that stack.
         stackable: Vec<i32>,
         /// `ALT_FREIGHT_SLOTS`.

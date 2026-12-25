@@ -21,11 +21,11 @@ use crate::model::formulas;
 use crate::model::inventory::PaperdollSlot;
 use crate::model::movement;
 use crate::model::movement::get_position;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 /// Port of `Creature.doAutoAttack` + `generateAttackTargetData`/`generateHit`

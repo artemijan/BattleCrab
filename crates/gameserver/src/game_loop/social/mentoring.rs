@@ -698,7 +698,7 @@ fn on_mentor_offline(world: &mut World, mentor: i32) {
     let seq = world.mentoring.next_timer_seq;
     world.mentoring.next_timer_seq += 1;
     world.mentoring.removal_timers.insert(mentor, seq);
-    let fire_at = world.tick + crate::scheduler::ms_to_ticks(REMOVE_BUFFS_DELAY_MS);
+    let fire_at = world.tick + crate::model::ticks::ms_to_ticks(REMOVE_BUFFS_DELAY_MS);
     world.scheduler.schedule(
         fire_at,
         crate::scheduler::ScheduledTask::MentorBuffsRemoval { mentor, seq },

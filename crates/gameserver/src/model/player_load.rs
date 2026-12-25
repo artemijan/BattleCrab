@@ -1,13 +1,13 @@
-//! Building a `PlayerData` from the DB row and putting it into the world —
-//! `Player::from_char` and the restore steps that feed it.
+//! Building a `PlayerData` from the DB row — `Player::from_char` and the
+//! restore steps that feed it. Putting it into the world is
+//! `game_loop::client::lobby::spawn_into`.
 
 use crate::data::GameData;
-use crate::db::{CharData, ItemRow};
+use crate::model::char_data::{CharData, ItemRow};
 
-use super::components::combat::{AttackState, TargetRef};
 use super::components::player::{Macros, Shortcuts};
 use super::components::skills::{Buffs, Reuses, SkillBook};
-use super::components::space::{ClientPos, Collision, Position, RegionCell};
+use super::components::space::{Collision, Position, RegionCell};
 use super::components::stats::{CombatStats, PlayerVitals, Speeds, StatModifiers, Vitals};
 use super::equip_conditions::conditioned_passive_buffs;
 use super::inventory::{self, Inventory};
@@ -131,7 +131,7 @@ impl PlayerData {
                 r.reuse_key,
                 SkillReuse {
                     skill_level: r.skill_level,
-                    until_tick: now_tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                    until_tick: now_tick + crate::model::ticks::ms_to_ticks(remaining_ms),
                     total_ms: r.reuse_delay,
                 },
             );
@@ -177,7 +177,7 @@ impl PlayerData {
                 item.object_id,
                 components::skills::ItemReuse {
                     item_id: item.item_id,
-                    until_tick: now_tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                    until_tick: now_tick + crate::model::ticks::ms_to_ticks(remaining_ms),
                     total_ms: r.reuse_delay,
                     group: t.shared_reuse_group,
                 },
@@ -193,67 +193,6 @@ impl PlayerData {
     pub fn restore_buffs(&mut self, c: &CharData) {
         self.pending_buffs = c.skill_buffs.clone();
     }
-
-    /// Spawn into the world registry (Java `World.addObject` at EnterWorld).
-    ///
-    /// Takes the whole `World`, not just the store, so the new player lands in
-    /// `World.player_regions` in the same step it lands in the ECS — an entity
-    /// spawned without its index entry is invisible to every broadcast.
-    pub fn spawn_into(self, world: &mut crate::world::World) {
-        let object_id = self.player.object_id;
-        let region = self.region.0;
-        world.objects.spawn(
-            self.player.object_id,
-            (
-                self.player,
-                (
-                    self.position,
-                    self.region,
-                    self.vitals,
-                    self.player_vitals,
-                    self.base_stats,
-                    self.speeds,
-                    self.collision,
-                    self.combat,
-                ),
-                (
-                    self.inventory,
-                    self.skills,
-                    self.shortcuts,
-                    self.macros,
-                    self.friends,
-                    self.quests,
-                    AttackState::default(),
-                    TargetRef::default(),
-                    ClientPos::default(),
-                    self.buffs,
-                    self.stat_modifiers,
-                    (self.reuses, self.item_reuses),
-                    components::space::ZoneFlags::default(),
-                    (self.expertise_penalty, self.weight_penalty),
-                    components::combat::PvpState::default(),
-                ),
-                (
-                    self.warehouse,
-                    self.freight,
-                    components::skills::ClanSkills::default(),
-                    components::skills::OptionSkills::default(),
-                    components::skills::OptionTriggers::default(),
-                    self.skill_enchants,
-                    self.henna,
-                    (self.recipe_book, self.class_bank),
-                    self.variables,
-                    self.daily_missions,
-                    self.account_variables,
-                    (self.friend_memos, self.contacts, self.premium_items),
-                    self.pets,
-                    self.pet_inventory,
-                    (self.summons, self.summon_effects),
-                ),
-            ),
-        );
-        world.index_player(object_id, region);
-    }
 }
 
 impl Player {
@@ -264,7 +203,7 @@ impl Player {
     pub fn from_char(data: &GameData, c: &CharData) -> PlayerData {
         // `setXYZInvisible(x, y, z)` pulls a stored point past a map edge back
         // inside; `setLastServerPosition(x, y, z)` keeps the stored one.
-        let (x, y) = crate::world::pull_inside_world(c.x, c.y);
+        let (x, y) = crate::model::region::pull_inside_world(c.x, c.y);
         // Java `Player.setAccessLevel`, called from `restore`: `DefaultAccessLevel`
         // promotes a level-0 character. 0 on this dist, so it is the identity —
         // but every access-level read below has to see the promoted value, not
@@ -727,7 +666,7 @@ impl Player {
                 z: c.z,
                 heading: c.heading,
             },
-            region: RegionCell(crate::world::region_of(x, y, c.z)),
+            region: RegionCell(crate::model::region::region_of(x, y, c.z)),
             vitals,
             player_vitals,
             base_stats,

@@ -1126,14 +1126,16 @@ fn static_object_scope_sweeps_doors_only() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let (_a, _b, _far) = spawn_cluster(&mut world);
-    let near =
-        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
+    let near = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9001, DoorOpenMethod::None),
+    );
     let mut away = test_door(9002, DoorOpenMethod::None);
     away.x = 900;
-    let _away = crate::model::door::spawn_door_for_test(&mut world, away);
+    let _away = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, away);
     let mut breached = test_door(9003, DoorOpenMethod::None);
     breached.y = 50;
-    let breached = crate::model::door::spawn_door_for_test(&mut world, breached);
+    let breached = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, breached);
     world
         .objects
         .get_component_mut::<crate::model::door::Door>(&breached)

@@ -25,7 +25,7 @@ const Q10569: &str = "Q10569_DeclarationOfWar";
 fn put(world: &mut World, members: &[i32], at: (i32, i32, i32)) {
     for &member in members {
         set_position(world, member, at);
-        world.set_player_region(member, crate::world::region_of(at.0, at.1, at.2));
+        world.set_player_region(member, crate::model::region::region_of(at.0, at.1, at.2));
     }
 }
 
@@ -100,7 +100,7 @@ fn the_queen_changes_twice_and_falls() {
     let (mut world, _rx, controller) = room();
     give_quest(&mut world, PLAYER, Q10858, "1");
     let door = test_door(DOOR, crate::data::door_data::DoorOpenMethod::ByItem);
-    model::door::spawn_door_for_test(&mut world, door);
+    crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
     world.geo.doors.set_open(DOOR, true);
     let first = to_queen(&mut world, controller);
     assert!(!world.geo.doors.is_open(DOOR), "the door shuts");

@@ -82,7 +82,7 @@ const SOCIAL_THROTTLE_TICKS: u64 = 60;
 /// answer everywhere a player is what keeps a region interesting.
 pub(crate) fn refresh_active_regions(
     world: &mut World,
-) -> rustc_hash::FxHashSet<crate::world::RegionKey> {
+) -> rustc_hash::FxHashSet<crate::model::region::RegionKey> {
     let cfg = &world.cfg.general;
     if cfg.grids_always_on {
         return world.npc_regions.keys().collect();
@@ -93,7 +93,8 @@ pub(crate) fn refresh_active_regions(
 
     // Refresh: a player's own cell is awake now, its neighbours after the
     // turn-on delay. Both keep their liveness for `turn_off` past this tick.
-    let player_cells: Vec<crate::world::RegionKey> = world.occupied_player_cells().collect();
+    let player_cells: Vec<crate::model::region::RegionKey> =
+        world.occupied_player_cells().collect();
     for cell in player_cells {
         // The 3×3×3×3 surrounding block (`WorldRegion._surroundingRegions`,
         // ±1 on x, y and the z layer), kept inside the 16 z layers as Java's
@@ -102,7 +103,7 @@ pub(crate) fn refresh_active_regions(
             for dy in -1..=1 {
                 for dz in -1..=1 {
                     let z = cell.2 + dz;
-                    if !(0..crate::world::REGIONS_Z).contains(&z) {
+                    if !(0..crate::model::region::REGIONS_Z).contains(&z) {
                         continue;
                     }
                     let key = (cell.0 + dx, cell.1 + dy, z);
@@ -127,7 +128,7 @@ pub(crate) fn refresh_active_regions(
     }
     // Expire, so the map tracks the live set rather than every cell ever
     // visited. A cell that was awake and expires is `setActive(false)`.
-    let gone_dark: Vec<crate::world::RegionKey> = world
+    let gone_dark: Vec<crate::model::region::RegionKey> = world
         .region_activation
         .iter()
         .filter(|(_, a)| a.active_until < now && a.activate_at <= a.active_until)
@@ -150,14 +151,14 @@ pub(crate) fn refresh_active_regions(
 /// back on its spawn when it drifted past `MaxDriftRange`, and goes idle with
 /// its attack aborted. Without it a mob left behind kept its hate, its
 /// debuffs and its spot until a player came back.
-fn switch_ai_off(world: &mut World, cell: crate::world::RegionKey) {
+fn switch_ai_off(world: &mut World, cell: crate::model::region::RegionKey) {
     let npcs: Vec<i32> = world.npc_regions.get(&cell).cloned().unwrap_or_default();
     let drift = f64::from(world.cfg.npc.max_drift_range);
     for npc_oid in npcs {
         let Some((spawn, attackable)) = world
             .objects
             .get_component::<crate::model::npc::Npc>(&npc_oid)
-            .map(|n| (n.spawn_loc, n.attackable_ai(world)))
+            .map(|n| (n.spawn_loc, n.attackable_ai(&world.data)))
         else {
             continue;
         };
@@ -249,7 +250,7 @@ pub(crate) fn animate_on_talk(world: &mut World, npc_oid: i32) {
     let Some(flag) = world
         .objects
         .get_component::<crate::model::npc::Npc>(&npc_oid)
-        .map(|npc| npc.random_animation(world))
+        .map(|npc| npc.random_animation(&world.data))
     else {
         return;
     };
@@ -277,9 +278,9 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
         return;
     };
     // Both flags are memoized on the core at spawn — no template lookup here.
-    let attackable = npc.attackable(world);
+    let attackable = npc.attackable(&world.data);
     let enabled =
-        spawn_scripts::random_animation_enabled(world, npc_oid, npc.random_animation(world));
+        spawn_scripts::random_animation_enabled(world, npc_oid, npc.random_animation(&world.data));
     let (min_s, max_s) = if attackable {
         (
             world.cfg.npc.min_monster_animation,

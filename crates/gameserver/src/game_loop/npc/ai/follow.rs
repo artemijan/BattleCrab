@@ -16,7 +16,8 @@ use crate::world::World;
 /// schedule after `tick`: every follower is re-aimed on the same grid, not a
 /// second after its own follow started.
 fn next_follow_tick(tick: u64) -> u64 {
-    let period = crate::scheduler::ms_to_ticks(crate::game_loop::combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period =
+        crate::model::ticks::ms_to_ticks(crate::game_loop::combat::NORMAL_FOLLOW_PERIOD_MS);
     (tick / period + 1) * period
 }
 

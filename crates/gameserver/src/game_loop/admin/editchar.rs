@@ -998,7 +998,7 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
         .objects
         .get_component::<crate::model::npc::Npc>(&summon_oid);
     let (name, npc_level, race) = npc
-        .and_then(|n| n.template(world))
+        .and_then(|n| n.template(&world.data))
         .map(|t| (t.name.clone(), t.level, super::npc_info::race_name(t)))
         .unwrap_or(("".into(), 0, "null"));
     let pet = world

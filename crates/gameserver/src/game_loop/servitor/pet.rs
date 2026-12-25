@@ -105,7 +105,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .unwrap_or((0.0, 0.0));
     // Java stores `getName()`: NULL until the owner names the pet.
     let name = pet_name(world, owner_oid, pet.collar_object_id);
-    let row = crate::db::PetRow {
+    let row = crate::model::rows::PetRow {
         collar_object_id: pet.collar_object_id,
         name,
         level: pet.level,

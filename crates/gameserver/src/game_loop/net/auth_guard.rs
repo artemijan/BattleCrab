@@ -19,7 +19,8 @@ use std::net::IpAddr;
 use tracing::{info, warn};
 
 use crate::db::DbCommand;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::model::ticks::ms_to_ticks;
+use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
 

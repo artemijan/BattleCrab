@@ -273,7 +273,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
             .get_component::<crate::model::components::space::RegionCell>(&9506)
             .unwrap()
             .0,
-        crate::world::region_of(px, 1000, pz),
+        crate::model::region::region_of(px, 1000, pz),
         "the rider's region went with the ship"
     );
 }

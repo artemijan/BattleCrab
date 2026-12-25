@@ -16,8 +16,9 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::geo::fences::FenceShape;
 use crate::model::components::space::{InstanceId, Position, RegionCell};
+use crate::model::region::region_of;
 use crate::network::server_packets as sp;
-use crate::world::{World, region_of};
+use crate::world::World;
 use bevy_ecs::component::Component;
 
 #[derive(Debug, Clone, Component)]

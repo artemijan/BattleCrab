@@ -129,12 +129,12 @@ fn entering_lights_the_jump_button_for_the_awakened_only() {
     walk_to(&mut world, (0, 0, 0));
     assert!(sayune::in_sayune_zone(&world, PLAYER));
     assert!(drain(&mut rx).contains(&notify));
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(1000));
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(1000));
     assert!(drain(&mut rx).contains(&notify), "re-sent a second later");
 
     walk_to(&mut world, (5000, 5000, 0));
     assert!(!sayune::in_sayune_zone(&world, PLAYER), "onExit clears it");
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(2000));
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(2000));
     assert!(!drain(&mut rx).contains(&notify), "and the task stops");
 
     let (mut world, mut rx) = sayune_world(12, 0);

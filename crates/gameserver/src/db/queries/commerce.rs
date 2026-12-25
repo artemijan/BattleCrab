@@ -1,7 +1,7 @@
 //! Offline traders, buy-list stock and item auctions.
 
-use super::super::CharData;
 use super::character_load::load_character;
+use crate::model::char_data::CharData;
 use models::entity;
 
 use models::sea_orm::DatabaseConnection;
@@ -136,7 +136,7 @@ pub(crate) async fn load_commission_items(
         .iter()
         .map(|r| (r.object_id, r.owner_id.unwrap_or(0)))
         .collect();
-    let mut by_object: rustc_hash::FxHashMap<i32, super::super::ItemRow> =
+    let mut by_object: rustc_hash::FxHashMap<i32, crate::model::char_data::ItemRow> =
         super::character_load::with_extras(db, items)
             .await
             .into_iter()

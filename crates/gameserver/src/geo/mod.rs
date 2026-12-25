@@ -25,6 +25,8 @@ use line::{GridLineIterator2D, GridLineIterator3D};
 use region::{REGION_CELLS_X, REGION_CELLS_Y, Region};
 use tracing::{info, warn};
 
+use crate::model::region::{TILE_X_MAX, TILE_X_MIN, TILE_Y_MAX, TILE_Y_MIN};
+
 /// `geodata/Cell` NSWE bits.
 pub const NSWE_EAST: u8 = 1 << 0;
 pub const NSWE_WEST: u8 = 1 << 1;
@@ -47,13 +49,6 @@ pub const WORLD_MIN_Y: i32 = -589824;
 const GEO_REGIONS_X: i32 = 32;
 const GEO_REGIONS_Y: i32 = 32;
 const GEO_REGIONS: usize = (GEO_REGIONS_X * GEO_REGIONS_Y) as usize;
-
-/// `World.TILE_X_MIN..TILE_X_MAX` / `TILE_Y_MIN..TILE_Y_MAX` — the region
-/// filename ranges scanned at load.
-pub const TILE_X_MIN: i32 = 11;
-pub const TILE_X_MAX: i32 = 28;
-pub const TILE_Y_MIN: i32 = 10;
-pub const TILE_Y_MAX: i32 = 26;
 
 /// `GeoEngine`'s LOS tuning constants.
 const ELEVATED_SEE_OVER_DISTANCE: i32 = 2;

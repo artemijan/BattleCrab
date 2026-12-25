@@ -142,7 +142,7 @@ fn swap(world: &mut World, object_id: i32, known: (i32, i32), added: (i32, i32))
     super::remove_player_skill(world, object_id, known.0);
     crate::game_loop::admin::refresh_skill_list(world, object_id);
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(1100),
+        world.tick + crate::model::ticks::ms_to_ticks(1100),
         crate::scheduler::ScheduledTask::ShortcutInit { player: object_id },
     );
 }

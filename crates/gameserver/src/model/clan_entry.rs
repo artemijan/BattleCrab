@@ -1,7 +1,7 @@
 //! Port of `instancemanager/ClanEntryManager` — the clan recruitment
 //! registry (G18 slice 8): a global "looking for a clan" waiting list, the
 //! per-clan "recruiting" board entries, and each clan's applicant queue. Held
-//! on [`crate::world::World`] (`recruit_waiting`/`recruit_clans`/
+//! on `world::World` (`recruit_waiting`/`recruit_clans`/
 //! `recruit_applicants`), loaded once at boot, mutated by
 //! `game_loop/clans.rs`.
 

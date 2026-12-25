@@ -72,7 +72,7 @@ pub(crate) fn sync_summon_row(world: &mut World, owner_oid: i32) {
     if !world.cfg.character.restore_servitor_on_reconnect {
         return;
     }
-    let rows: Vec<crate::db::SummonRow> = servitors_of(world, owner_oid)
+    let rows: Vec<crate::model::rows::SummonRow> = servitors_of(world, owner_oid)
         .into_iter()
         .filter(|&oid| !crate::game_loop::helpers::is_dead(world, oid))
         .filter_map(|oid| summon_row(world, oid))
@@ -96,7 +96,7 @@ pub(crate) fn sync_summon_row(world: &mut World, owner_oid: i32) {
 }
 
 /// One servitor's `character_summons` row.
-fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::db::SummonRow> {
+fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::model::rows::SummonRow> {
     let link = world
         .objects
         .get_component::<ServitorOf>(&servitor_oid)
@@ -117,7 +117,7 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::db::SummonRow> 
         .get_component::<Vitals>(&servitor_oid)
         .map(|v| (v.cur_hp as i32, v.cur_mp as i32))
         .unwrap_or((0, 0));
-    Some(crate::db::SummonRow {
+    Some(crate::model::rows::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
         cur_mp,
@@ -167,7 +167,7 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
 
 /// Stamp a saved row back over the servitor its recast produced — the first
 /// whose reference skill matches, as Java's loop finds it.
-fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &crate::db::SummonRow) {
+fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &crate::model::rows::SummonRow) {
     let Some(servitor_oid) = servitors_of(world, owner_oid).into_iter().find(|oid| {
         world
             .objects
@@ -295,7 +295,7 @@ pub(crate) fn restore_effects(world: &mut World, summon_oid: i32) {
 /// (`LIFE_FORCE_OTHERS`), a toggle that is not a necessary one, a dance
 /// without `AltStoreDances`, and a second row for the same skill. Only the
 /// effect list's actives are walked — never a passive.
-fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::db::SkillBuffRow> {
+fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::model::rows::SkillBuffRow> {
     let now = world.tick;
     let mut seen = rustc_hash::FxHashSet::default();
     world
@@ -323,7 +323,7 @@ fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::db::SkillBuffRow
                         })
                 })
                 .filter(|buf| seen.insert(buf.skill_id))
-                .map(|buf| crate::db::SkillBuffRow {
+                .map(|buf| crate::model::rows::SkillBuffRow {
                     skill_id: buf.skill_id,
                     skill_level: buf.skill_level,
                     remaining_time_secs: ((buf.expires_at_tick - now) / TICKS_PER_SECOND) as i32,

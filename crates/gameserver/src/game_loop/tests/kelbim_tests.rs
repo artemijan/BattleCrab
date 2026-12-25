@@ -37,7 +37,7 @@ fn fortress() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     );
     world.cfg.grand_boss.kelbim_min_players = 14;
     let door = test_door(DOOR, crate::data::door_data::DoorOpenMethod::None);
-    model::door::spawn_door_for_test(&mut world, door);
+    crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
     let device = npc_here(&mut world, DEVICE);
     (world, rx, device)
 }

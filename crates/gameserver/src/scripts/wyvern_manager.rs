@@ -270,7 +270,7 @@ fn hall_id_of_npc(ctx: &QuestCtx) -> Option<i32> {
 fn manager_in_siege(ctx: &QuestCtx) -> bool {
     if manager_type(ctx.npc_id) == ManagerType::Fort {
         return super::fortress_services::fort_id(ctx)
-            .is_some_and(|id| crate::model::fort::is_under_siege(ctx.world, id));
+            .is_some_and(|id| crate::game_loop::fort::is_under_siege(ctx.world, id));
     }
     manager_castle_id(ctx.npc_id).is_some_and(|castle_id| {
         ctx.world

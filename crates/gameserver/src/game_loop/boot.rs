@@ -25,9 +25,9 @@ pub(super) fn boot(world: &mut World) {
     crate::game_loop::npc::spawn_all(world);
     // DoorData's boot spawn (entities + BY_TIME cycles; the collision grid
     // was registered into the GeoEngine in main.rs, before it was shared).
-    crate::model::door::spawn_doors(world);
+    crate::game_loop::npc::doors::spawn_doors(world);
     doors::start_time_cycles(world);
-    crate::model::static_object::spawn_static_objects(world);
+    crate::game_loop::space::static_objects::spawn_static_objects(world);
     // Java `DailyResetManager`: the daily 06:30 reset (recommends + vitality
     // refill). Scheduled once here; the task reschedules itself every 24 h.
     daily_tasks::schedule_initial_daily_reset(world);

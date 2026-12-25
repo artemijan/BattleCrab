@@ -474,7 +474,7 @@ pub(crate) fn arm_lease_check(world: &mut World, hall_id: i32) {
 /// Queue a hall's lease check `delay_ms` from now (at once if not positive).
 fn schedule_lease_check(world: &mut World, hall_id: i32, delay_ms: i64) {
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(delay_ms),
+        world.tick + crate::model::ticks::ms_to_ticks(delay_ms),
         ScheduledTask::ClanHallLeaseCheck { hall_id },
     );
 }
@@ -634,7 +634,7 @@ pub(crate) fn schedule_weekly_close(world: &mut World) {
 fn arm_auction_end(world: &mut World) {
     let now = world.now_millis();
     let end = crate::game_loop::siege::next_siege_millis(now, AUCTION_WEEKDAY, AUCTION_END_HOUR);
-    world.auction_end_tick = world.tick + crate::scheduler::ms_to_ticks(end - now);
+    world.auction_end_tick = world.tick + crate::model::ticks::ms_to_ticks(end - now);
     world
         .scheduler
         .schedule(world.auction_end_tick, ScheduledTask::ClanHallAuctionEnd);
@@ -646,7 +646,7 @@ fn arm_auction_start(world: &mut World) {
     let start =
         crate::game_loop::siege::next_siege_millis(now, AUCTION_WEEKDAY, AUCTION_START_HOUR);
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(start - now),
+        world.tick + crate::model::ticks::ms_to_ticks(start - now),
         ScheduledTask::ClanHallAuctionStart,
     );
 }

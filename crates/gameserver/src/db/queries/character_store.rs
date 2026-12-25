@@ -734,7 +734,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     // A buff whose own cooldown still runs is one row that carries both, as Java
     // writes it: the table's key is the skill, whichever half it belongs to, so
     // a second row would fail the whole flush.
-    let reuse_of = |b: &crate::db::SkillBuffRow| {
+    let reuse_of = |b: &crate::model::rows::SkillBuffRow| {
         s.skill_reuses
             .iter()
             .find(|r| (r.reuse_key, r.skill_level) == (b.skill_id, b.skill_level))
@@ -1069,7 +1069,7 @@ async fn delete_char_remaining_rows(db: &DatabaseConnection, char_id: i32) {
 pub(crate) async fn upsert_pet<C: models::sea_orm::ConnectionTrait>(
     c: &C,
     char_id: i32,
-    pet: &crate::db::PetRow,
+    pet: &crate::model::rows::PetRow,
 ) -> Result<(), DbErr> {
     use models::sea_orm::sea_query::OnConflict;
     entity::pets::Entity::insert(entity::pets::ActiveModel {

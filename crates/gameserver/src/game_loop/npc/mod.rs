@@ -18,9 +18,10 @@ use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
 use crate::model::components::stats::Vitals;
 use crate::model::npc::{AggroList, Npc, NpcAi};
+use crate::model::region::region_of;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::world::{World, region_of};
+use crate::world::World;
 
 pub(crate) mod ai;
 pub(crate) mod area;
@@ -517,7 +518,7 @@ fn spawn_npc_entity(
     }
     // `npc.spawnMe(newlocx, newlocy, newlocz)`: a point past a map edge is
     // pulled back inside, after the geodata snap.
-    let (x, y) = crate::world::pull_inside_world(x, y);
+    let (x, y) = crate::model::region::pull_inside_world(x, y);
     let heading = if heading < 0 {
         world.draw(RANDOM_HEADING_BOUND)
     } else {
@@ -1396,7 +1397,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     if let Some(spawn) = runtime_spawn.filter(|s| s.respawn_secs > 0) {
         let (delay, _) = respawn_window_secs(spawn.respawn_secs, 0);
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(delay as u64 * 1000),
+            world.tick + crate::model::ticks::ms_to_ticks(delay as u64 * 1000),
             ScheduledTask::RuntimeSpawnRespawn {
                 spawn,
                 object_id: npc_oid,
@@ -1466,7 +1467,11 @@ pub(crate) fn schedule_line_respawn(
 /// so the selection ring clears — our client keeps a deleted target locked
 /// otherwise; one out of view keeps it, as in Java). Shared by corpse decay
 /// and the admin `//delete` path.
-pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
+pub(crate) fn despawn_npc(
+    world: &mut World,
+    npc_oid: i32,
+    region: crate::model::region::RegionKey,
+) {
     withdraw_npc(world, npc_oid, region);
     world.objects.despawn(&npc_oid);
 }
@@ -1477,7 +1482,11 @@ pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: crate::world:
 /// The caller either despawns the entity next, or keeps it outside the
 /// world as Java keeps a decayed minion for its `MinionRespawnTask`; such an
 /// entity has no `RegionCell`, which is the port's `!isSpawned()`.
-pub(crate) fn withdraw_npc(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
+pub(crate) fn withdraw_npc(
+    world: &mut World,
+    npc_oid: i32,
+    region: crate::model::region::RegionKey,
+) {
     // Read the instance while the `InstanceId` component is there, or the
     // DeleteObject would fall back to the overworld and never reach the
     // instanced players who can see the NPC (G27).
@@ -1593,7 +1602,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     };
     // `onTeleported` → `spawnMe(getX(), getY(), getZ())`: a point past a map
     // edge is pulled back inside (the geodata z was read at the asked point).
-    let (x, y) = crate::world::pull_inside_world(x, y);
+    let (x, y) = crate::model::region::pull_inside_world(x, y);
     let new_region = region_of(x, y, z);
     // `stopMove(null)`, or it would walk on from where it was.
     crate::game_loop::space::position::stop_movement(world, npc_oid);
@@ -1698,7 +1707,7 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };
-    let Some(t) = v.npc.template(world) else {
+    let Some(t) = v.npc.template(&world.data) else {
         return;
     };
     let visuals = abnormal::visual_effects(world, object_id);
@@ -1736,7 +1745,7 @@ pub(crate) fn npc_template(world: &World, object_id: i32) -> Option<&NpcTemplate
     world
         .objects
         .get_component::<Npc>(&object_id)
-        .and_then(|n| n.template(world))
+        .and_then(|n| n.template(&world.data))
 }
 
 /// Java `Creature.isFlying()` for an NPC: the template's flag (`setFlying`
@@ -1748,7 +1757,7 @@ pub(crate) fn npc_is_flying(world: &World, object_id: i32) -> bool {
     world
         .objects
         .get_component::<Npc>(&object_id)
-        .is_some_and(|n| n.transform_flying || n.template(world).is_some_and(|t| t.flying))
+        .is_some_and(|n| n.transform_flying || n.template(&world.data).is_some_and(|t| t.flying))
 }
 
 /// Java `Creature.isRaid()` — true only for a `RaidBoss`/`GrandBoss` NPC. A

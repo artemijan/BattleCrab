@@ -46,7 +46,7 @@ fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: bytes:
 /// (G27). `broadcast_near_region` is this with the overworld (instance 0).
 pub(crate) fn broadcast_near_region_in(
     world: &World,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
     instance: i32,
     packet: &[u8],
 ) {
@@ -65,7 +65,11 @@ pub(crate) fn broadcast_near_region_in(
 /// [`broadcast_near_region_in`] fixed to the overworld (instance 0) — the shape
 /// for NPC packets that only ever originate in the open world (boats, fishing,
 /// cursed weapons, town social actions, …).
-pub(crate) fn broadcast_near_region(world: &World, region: crate::world::RegionKey, packet: &[u8]) {
+pub(crate) fn broadcast_near_region(
+    world: &World,
+    region: crate::model::region::RegionKey,
+    packet: &[u8],
+) {
     broadcast_near_region_in(world, region, 0, packet);
 }
 

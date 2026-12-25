@@ -5,7 +5,7 @@
 
 use crate::data::item_data::kinds::{EtcItemType, WeaponType};
 use crate::data::item_data::{self, ItemData};
-use crate::db::ItemRow;
+use crate::model::char_data::ItemRow;
 
 /// Port of the `Inventory.PAPERDOLL_*` constants — the 37 equipment-slot
 /// indices of the paperdoll array. The numeric values are storage/DB indices
@@ -191,7 +191,7 @@ pub struct PaperdollEvent {
 /// id it is drawn as, 0 for its own look), `visualAppearanceStoneId` (the
 /// FIXED stone that set it) and `visualAppearanceLifetime` (epoch ms the
 /// modification ends, 0 for permanent). See
-/// [`crate::game_loop::items::appearance`].
+/// `game_loop::items::appearance`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ItemAppearance {
     pub visual_id: i32,
@@ -221,7 +221,7 @@ pub struct ItemInstance {
     /// Soul crystal options (Java `Item._ensoulOptions[2]` and
     /// `_ensoulSpecialOptions[1]`), by slot: the option id, `0` when the slot
     /// is empty. The skills they grant apply while the item is worn — see
-    /// [`crate::game_loop::items::ensoul`].
+    /// `game_loop::items::ensoul`.
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
     /// The appearance-stone modification, if any.
@@ -418,7 +418,7 @@ pub struct Inventory {
     /// or the owning player. Rather than route all ~43 callers of
     /// [`Self::remove_item`] through a `World`-aware helper (borrow surgery at
     /// every site, for an audit feature), the removal is *noted* here and
-    /// [`crate::game_loop::character::inventory::drain_item_audit`] turns it
+    /// `game_loop::character::inventory::drain_item_audit` turns it
     /// into a record on the next tick, where the context exists.
     ///
     /// Only ever appended by the removal methods and drained by that function,
@@ -729,7 +729,7 @@ impl Inventory {
 
     /// Write back a shadow item's remaining mana (Java `Item._mana` after
     /// `decreaseMana`). No-op if the object id is gone. See
-    /// [`crate::game_loop::items::item_mana`].
+    /// `game_loop::items::item_mana`.
     pub fn set_mana_left(&mut self, object_id: i32, mana_left: i32) {
         if let Some(it) = self.items.iter_mut().find(|i| i.object_id == object_id) {
             it.mana_left = mana_left;
@@ -1001,7 +1001,7 @@ impl Inventory {
     }
 
     /// Takes the noted losses, leaving the buffer empty. Called by
-    /// [`crate::game_loop::character::inventory::drain_item_audit`] — see
+    /// `game_loop::character::inventory::drain_item_audit` — see
     /// [`Self::pending_audit`].
     pub fn take_pending_audit(&mut self) -> Vec<(i32, i64)> {
         std::mem::take(&mut self.pending_audit)

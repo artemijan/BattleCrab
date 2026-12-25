@@ -2,7 +2,7 @@
 //! Java `World.addVisibleObject` / `switchRegion` / `removeVisibleObject` plus
 //! `WorldObject.updateWorldRegion`. Two players see each other exactly while
 //! their region cells are within each other's 3×3×3 surrounding block
-//! (`world::regions_adjacent`); entering that block exchanges `CharInfo`,
+//! (`model::region::regions_adjacent`); entering that block exchanges `CharInfo`,
 //! leaving it exchanges `DeleteObject`, and every broadcast helper is scoped
 //! by the same rule (`helpers::broadcast_to_others`).
 
@@ -10,9 +10,10 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::space::{Movement, Position, RegionCell};
+use crate::model::region::{region_of, regions_adjacent};
 use crate::network::server_packets;
 use crate::session::ClientSession;
-use crate::world::{World, region_of, regions_adjacent};
+use crate::world::World;
 
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::items::ground_items;
@@ -308,7 +309,7 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
     }
     let mut v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
     v.in_water = in_water_zone(world, npc_id);
-    let t = v.npc.template(world)?;
+    let t = v.npc.template(&world.data)?;
     let visuals = crate::game_loop::skills::abnormal::visual_effects(world, npc_id);
     let clan = npc_clan_block(world, npc_id);
     Some(bytes::Bytes::from(server_packets::npc_info(
@@ -347,7 +348,7 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
     if npc.crest_clan_id == 0 {
         return None;
     }
-    let t = npc.template(world)?;
+    let t = npc.template(&world.data)?;
     // `Doppelganger` wears its summoner's clan anywhere (Java asks it to be
     // targetable and show its name); any other NPC only as a non-monster in a
     // peace zone.
@@ -382,7 +383,7 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
 }
 
 /// The region cell a player is registered in (`None` once they're gone).
-fn player_region(world: &World, object_id: i32) -> Option<crate::world::RegionKey> {
+fn player_region(world: &World, object_id: i32) -> Option<crate::model::region::RegionKey> {
     region_cell_of(world, object_id)
 }
 
@@ -626,7 +627,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    if !crate::world::on_region_grid(pos.x, pos.y) {
+    if !crate::model::region::on_region_grid(pos.x, pos.y) {
         dispose_out_of_bounds(world, object_id);
         return;
     }
@@ -954,7 +955,7 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
 }
 
 /// Java `World.disposeOutOfBoundsObject`, which `getRegion` runs when the
-/// position falls off the region grid (`world::on_region_grid`):
+/// position falls off the region grid (`model::region::on_region_grid`):
 /// - a player is stopped back at its last server position
 ///   (`stopMove(getLastServerPosition())`);
 /// - a summon is unsummoned;
@@ -972,7 +973,7 @@ pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
         .get_component::<crate::model::Player>(&object_id)
         .map(|p| p.last_server_position)
     {
-        let back = crate::world::on_region_grid(last.0, last.1).then_some(last);
+        let back = crate::model::region::on_region_grid(last.0, last.1).then_some(last);
         crate::game_loop::space::position::stop_move_at(world, object_id, back);
         return;
     }
@@ -1015,7 +1016,7 @@ pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
 /// dangling targets, as the player-side path does).
 pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     if let Some(pos) = maybe_position(world, npc_object_id)
-        && !crate::world::on_region_grid(pos.x, pos.y)
+        && !crate::model::region::on_region_grid(pos.x, pos.y)
     {
         dispose_out_of_bounds(world, npc_object_id);
         return;
@@ -1381,7 +1382,10 @@ pub(crate) fn visible_creatures(world: &mut World, origin_object_id: i32) -> Vec
 pub(crate) fn vehicle_changed_region(
     world: &World,
     vehicle: i32,
-    (old, new): (crate::world::RegionKey, crate::world::RegionKey),
+    (old, new): (
+        crate::model::region::RegionKey,
+        crate::model::region::RegionKey,
+    ),
     aboard: &[i32],
     packets: &[Vec<u8>],
 ) {
@@ -1432,7 +1436,7 @@ fn send_vehicle_info(world: &World, session: &ClientSession, ship: i32, packets:
 /// airships, ferries and lifts alike.
 fn vehicles_visible_from(
     world: &World,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
 ) -> Vec<(i32, Vec<Vec<u8>>)> {
     use crate::game_loop::space::{airships, boats, shuttles};
     airships::visible_from(world, region)

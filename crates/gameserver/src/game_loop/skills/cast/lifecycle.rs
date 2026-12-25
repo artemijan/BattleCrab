@@ -21,9 +21,9 @@ use crate::model::components::combat::Casting;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::model::skill::Skill;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 
 /// A cast task's `CastState` if it's still the live one (seq matches);

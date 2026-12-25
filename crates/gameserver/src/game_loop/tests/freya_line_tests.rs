@@ -34,7 +34,7 @@ pub(super) fn stand_by(world: &mut World, npc: i32) {
 }
 
 pub(super) fn seconds(world: &mut World, s: u64) {
-    advance_ticks(world, crate::scheduler::ms_to_ticks(s * 1000));
+    advance_ticks(world, crate::model::ticks::ms_to_ticks(s * 1000));
 }
 
 /// The player's instance, 0 outside.
@@ -304,7 +304,7 @@ fn q10285_meeting_sirra() {
     let mut heard = false;
     let mut movie = false;
     for _ in 0..230 {
-        advance_world(&mut world, crate::scheduler::ms_to_ticks(1000));
+        advance_world(&mut world, crate::model::ticks::ms_to_ticks(1000));
         heard |= says(&drain(&mut rx), 1801125);
         movie |= world.objects.has_component::<InMovie>(&PLAYER);
         assert!(inside(&world) != 0 || movie, "still in the castle");
@@ -501,7 +501,7 @@ fn at_the_castle(world: &mut World, oid: i32) {
 /// Runs `s` seconds with everyone kept alive.
 fn fight_on(world: &mut World, s: u64) {
     for _ in 0..s {
-        advance_world(world, crate::scheduler::ms_to_ticks(1000));
+        advance_world(world, crate::model::ticks::ms_to_ticks(1000));
         for i in 0..14 {
             game_loop::helpers::restore_hp_mp(world, PLAYER + i);
         }

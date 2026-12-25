@@ -82,7 +82,7 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
                 .objects
                 .get_component::<crate::model::npc::Npc>(&oid)?;
             let v = world.objects.get_component::<Vitals>(&oid)?;
-            let template = npc.template(world);
+            let template = npc.template(&world.data);
             // `getName()`: a pet's own name (empty until named), a servitor's
             // template name (the summon effects `setName(template.getName())`).
             let name = crate::game_loop::servitor::pet::summon_display_name(

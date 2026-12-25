@@ -47,8 +47,10 @@ fn leftover_tokens(html: &str) -> Vec<&str> {
 #[test]
 fn gm_shift_click_on_a_door_opens_the_door_info_window() {
     let (mut world, mut rx) = gm_world();
-    let door =
-        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9001, DoorOpenMethod::None),
+    );
 
     let out = shift_click(&mut world, &mut rx, door);
 
@@ -89,8 +91,10 @@ fn a_players_shift_click_on_a_door_only_selects_it() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, GM, 0);
-    let door =
-        crate::model::door::spawn_door_for_test(&mut world, test_door(9001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9001, DoorOpenMethod::None),
+    );
 
     let out = shift_click(&mut world, &mut rx, door);
 

@@ -1,7 +1,7 @@
 //! The auction house (Java `ItemCommissionManager`, R9): every item up for
 //! sale, by commission id. World state, since a seller need not be online for
 //! a sale or an expiry. The flows live in
-//! [`crate::game_loop::commerce::commission`].
+//! `game_loop::commerce::commission`.
 
 use std::collections::BTreeMap;
 

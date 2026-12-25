@@ -643,7 +643,7 @@ const MANAGE_SKILLS_DELAY_MS: u64 = 1_000;
 /// been pulled out of the lair he is put back on his spot.
 pub(crate) fn on_spell_finished(world: &mut World, baium_oid: i32) {
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(MANAGE_SKILLS_DELAY_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(MANAGE_SKILLS_DELAY_MS),
         ScheduledTask::BaiumManageSkills { baium_oid },
     );
     if !crate::game_loop::helpers::is_dead(world, baium_oid) && !inside_baium_zone(world, baium_oid)

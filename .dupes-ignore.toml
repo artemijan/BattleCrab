@@ -39,7 +39,7 @@ fingerprint = "6c51b62961b8c852"
 reason = "different audiences"
 
 [[ignore]]
-fingerprint = "939c50578d8b9750"
+fingerprint = "e7ce0a370c531c42"
 reason = "different vehicle sets"
 
 [[ignore]]
@@ -2143,7 +2143,7 @@ fingerprint = "ee465cd53d99cb9f"
 reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
-fingerprint = "b070cb9d72351c42"
+fingerprint = "d472af5af0ae3371"
 reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]

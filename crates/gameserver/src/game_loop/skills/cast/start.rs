@@ -17,9 +17,9 @@ use crate::model::components::stats::Vitals;
 use crate::model::formulas;
 use crate::model::skill::Skill;
 use crate::model::skill::target::OperateType;
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
-use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 /// Summon Pet, the skill every pet collar casts (`SkillCaster.startCasting`'s
 /// `_skill.getId() != 2046`).

@@ -540,7 +540,7 @@ pub(crate) fn max_vital_heal(world: &mut World, target_oid: i32, skill: &Skill) 
         return;
     }
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(100),
+        world.tick + crate::model::ticks::ms_to_ticks(100),
         crate::scheduler::ScheduledTask::MaxVitalHeal {
             object_id: target_oid,
             skill_id: skill.id,

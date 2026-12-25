@@ -97,7 +97,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
     chr.skills = vec![(163, 1, 0), (249, 2, 0)];
     let bundle = Player::from_char(&world.data, &chr);
     let m_atk_with_mastery = bundle.combat.m_atk;
-    bundle.spawn_into(&mut world);
+    crate::game_loop::client::lobby::spawn_into(bundle, &mut world);
 
     // Level-down check downgrades Weapon Mastery (4 < 14 − 9) and re-folds
     // the stats.
@@ -180,7 +180,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
         let (link_out, _r) = tokio::sync::mpsc::unbounded_channel();
         let s = get_test_session(1, link_out, bundle);
         let (_session, bundle) = s.into_ingame();
-        bundle.spawn_into(world);
+        crate::game_loop::client::lobby::spawn_into(bundle, world);
     };
 
     // Flag ON: the class skill (id 91 @ level 1, the max reachable at char
@@ -426,7 +426,7 @@ fn delevel_downgrades_then_removes_skills() {
         let (link_out, _r) = tokio::sync::mpsc::unbounded_channel();
         let s = get_test_session(1, link_out, bundle);
         let (_session, bundle) = s.into_ingame();
-        bundle.spawn_into(&mut world);
+        crate::game_loop::client::lobby::spawn_into(bundle, &mut world);
 
         world
             .objects

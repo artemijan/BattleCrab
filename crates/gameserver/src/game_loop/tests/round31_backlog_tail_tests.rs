@@ -180,7 +180,10 @@ fn stopping_a_chase_zeroes_its_offset() {
 
 /// A level-1 character (no Expertise) entering the world as client 1 with
 /// `items`; the packets of `EnterWorld`.
-pub(super) fn log_in(world: &mut World, items: Vec<crate::db::ItemRow>) -> Vec<Vec<u8>> {
+pub(super) fn log_in(
+    world: &mut World,
+    items: Vec<crate::model::char_data::ItemRow>,
+) -> Vec<Vec<u8>> {
     let mut chr = dummy_char(ME, "Me");
     chr.items = items;
     let bundle = crate::model::Player::from_char(&world.data, &chr);

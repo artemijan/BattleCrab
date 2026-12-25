@@ -51,7 +51,7 @@ pub struct InstanceSpawn {
 /// coordinates. Separate from `Position` because it changes on a different
 /// cadence (cell crossings) and has different readers (visibility, not math).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RegionCell(pub crate::world::RegionKey);
+pub struct RegionCell(pub crate::model::region::RegionKey);
 
 /// Java `Creature._seenCreatures` — the fire-once set behind
 /// `addCreatureSeeId`: creature object ids this watcher NPC has already
@@ -134,7 +134,7 @@ pub struct Following {
 
 /// An NPC in `CreatureFollowTaskManager`'s normal-follow map
 /// (`getAI().startFollow(target)` with no range). `seq` keys the 1 s
-/// [`ScheduledTask::NpcFollow`](crate::scheduler::ScheduledTask) chain, so a
+/// `scheduler::ScheduledTask` chain, so a
 /// stopped or restarted follow leaves the old chain inert.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NpcFollow {
@@ -251,7 +251,7 @@ pub struct ZoneFlags {
     pub swamp_event: i32,
     /// Inside a `NoPvPZone` by geometry (its `_characterList`), edge-triggering
     /// its `onEnter`/`onExit` `broadcastInfo`. `ZoneId.NO_PVP` itself is
-    /// [`in_no_pvp`](crate::game_loop::space::zones::in_no_pvp).
+    /// `game_loop::space::zones::in_no_pvp`.
     pub in_no_pvp_zone: bool,
 }
 
@@ -300,7 +300,7 @@ pub struct NpcZoneCheck {
 /// `Player.isInWater()` is true. Java holds a `ScheduledFuture` whose initial
 /// delay is the breath gauge and whose period is 1 s; the port keeps the tick
 /// the next damage beat is due on and lets
-/// [`game_loop::space::water`](crate::game_loop::space::water) sweep it, so "cancel the
+/// `game_loop::space::water` sweep it, so "cancel the
 /// task" is just removing the component.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct WaterTask {
@@ -315,7 +315,7 @@ pub struct WaterTask {
 /// `ScheduledFuture` off the player, cancelling and re-scheduling it on every
 /// further report so the clock only starts once the player stops falling. The
 /// port keeps the same shape as a component swept by
-/// [`game_loop::space::falling`](crate::game_loop::space::falling): "cancel and reschedule"
+/// `game_loop::space::falling`: "cancel and reschedule"
 /// is writing [`Self::due_tick`], and the task firing removes the component.
 ///
 /// Same trick as [`WaterTask`], and for the same reason: the scheduler has no

@@ -44,7 +44,10 @@ fn round12_a_not_friend_sweep_hits_a_siege_gate() {
     let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 50, 0, 0);
-    let gate = model::door::spawn_door_for_test(&mut world, test_door(9101, DoorOpenMethod::None));
+    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9101, DoorOpenMethod::None),
+    );
     let range = sweep(AffectScope::Range, AffectObject::NotFriend, 300);
     let point_blank = sweep(AffectScope::PointBlank, AffectObject::NotFriend, 300);
 
@@ -69,7 +72,10 @@ fn round12_a_monsters_not_friend_sweep_spares_the_gate() {
     let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 50, 0, 0);
-    let gate = model::door::spawn_door_for_test(&mut world, test_door(9101, DoorOpenMethod::None));
+    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9101, DoorOpenMethod::None),
+    );
     siege_on(&mut world);
 
     let point_blank = sweep(AffectScope::PointBlank, AffectObject::NotFriend, 300);
@@ -91,10 +97,13 @@ fn round12_a_monsters_not_friend_sweep_spares_the_gate() {
 fn round12_a_friend_sweep_takes_a_standing_door() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
-    let door = model::door::spawn_door_for_test(&mut world, test_door(9101, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9101, DoorOpenMethod::None),
+    );
     let mut breached = test_door(9102, DoorOpenMethod::None);
     breached.y = 50;
-    let breached = model::door::spawn_door_for_test(&mut world, breached);
+    let breached = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, breached);
     world
         .objects
         .get_component_mut::<model::door::Door>(&breached)
@@ -117,7 +126,10 @@ fn round12_range_sort_by_hp_reads_a_doors_hp() {
     let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 50, 0, 0);
-    let gate = model::door::spawn_door_for_test(&mut world, test_door(9101, DoorOpenMethod::None));
+    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(9101, DoorOpenMethod::None),
+    );
     world
         .objects
         .get_component_mut::<model::door::Door>(&gate)

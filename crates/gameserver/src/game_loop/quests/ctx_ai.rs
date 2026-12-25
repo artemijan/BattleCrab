@@ -271,7 +271,7 @@ impl QuestCtx<'_> {
             self.world
                 .objects
                 .get_component::<Npc>(&oid)
-                .is_some_and(|n| n.friendly_ai(self.world))
+                .is_some_and(|n| n.friendly_ai(&self.world.data))
         };
         if friendly(npc) && (helpers::is_playable(self.world, attacker) || friendly(attacker)) {
             return;
@@ -577,7 +577,7 @@ impl QuestCtx<'_> {
             .world
             .objects
             .get_component::<Npc>(&npc)
-            .is_some_and(|n| n.random_animation(self.world));
+            .is_some_and(|n| n.random_animation(&self.world.data));
         crate::game_loop::npc::spawn_scripts::random_animation_enabled(
             self.world,
             npc,

@@ -168,15 +168,15 @@ pub(crate) fn enter_party(world: &mut World, leader_oid: i32, statue_oid: i32) {
         seq,
     };
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(FIRST_WAVE_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(FIRST_WAVE_MS),
         ScheduledTask::SailrenBeginFight,
     );
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(MAX_FIGHT_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(MAX_FIGHT_MS),
         ScheduledTask::SailrenTimeOut { seq },
     );
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(CHECK_ATTACK_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(CHECK_ATTACK_MS),
         ScheduledTask::SailrenCheckAttack { seq },
     );
 }
@@ -203,14 +203,14 @@ pub(crate) fn handle_check_attack(world: &mut World, seq: u32) {
         return;
     }
     if world.tick.saturating_sub(world.sailren.last_attack_tick)
-        > crate::scheduler::ms_to_ticks(INACTIVITY_LIMIT_MS)
+        > crate::model::ticks::ms_to_ticks(INACTIVITY_LIMIT_MS)
     {
         world.sailren.seq = seq.wrapping_add(1);
         time_out(world);
         return;
     }
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(CHECK_ATTACK_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(CHECK_ATTACK_MS),
         ScheduledTask::SailrenCheckAttack { seq },
     );
 }
@@ -268,7 +268,7 @@ pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
         // The Tyrannosaurus falling arms Sailren's entrance, 3 minutes out.
         TREX => {
             world.scheduler.schedule(
-                world.tick + crate::scheduler::ms_to_ticks(SAILREN_DELAY_MS),
+                world.tick + crate::model::ticks::ms_to_ticks(SAILREN_DELAY_MS),
                 ScheduledTask::SailrenSpawn,
             );
         }
@@ -287,14 +287,14 @@ pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
                 0,
             ) {
                 world.scheduler.schedule(
-                    world.tick + crate::scheduler::ms_to_ticks(CUBE_LIFETIME_MS),
+                    world.tick + crate::model::ticks::ms_to_ticks(CUBE_LIFETIME_MS),
                     ScheduledTask::DespawnNpc { npc_oid: cube },
                 );
             }
             let seq = world.sailren.seq.wrapping_add(1);
             world.sailren.seq = seq;
             world.scheduler.schedule(
-                world.tick + crate::scheduler::ms_to_ticks(CUBE_LIFETIME_MS),
+                world.tick + crate::model::ticks::ms_to_ticks(CUBE_LIFETIME_MS),
                 ScheduledTask::SailrenTimeOut { seq },
             );
         }
@@ -342,7 +342,7 @@ pub(crate) fn handle_spawn_sailren(world: &mut World) {
         return;
     };
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(MOVIE_LIFETIME_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(MOVIE_LIFETIME_MS),
         ScheduledTask::DespawnNpc { npc_oid: movie },
     );
     let next = intro_shot(world, movie, 0);
@@ -363,7 +363,7 @@ pub(crate) fn handle_spawn_sailren(world: &mut World) {
 
 fn arm_attack(world: &mut World, sailren: i32) {
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(ATTACK_ENABLE_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(ATTACK_ENABLE_MS),
         ScheduledTask::SailrenAttackEnable {
             sailren_oid: sailren,
         },

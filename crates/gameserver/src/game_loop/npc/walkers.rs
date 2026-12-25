@@ -118,7 +118,7 @@ fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
         .is_some_and(|ai| ai.intention != NpcIntention::Active)
     {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(WALK_CHECK_MS),
+            world.tick + crate::model::ticks::ms_to_ticks(WALK_CHECK_MS),
             crate::scheduler::ScheduledTask::WalkerStart { npc_oid, route_idx },
         );
         return;
@@ -286,7 +286,7 @@ pub(crate) fn walker_tick(world: &mut World) {
                 });
             if !at_node {
                 if world.objects.has_component::<WalkState>(&oid) {
-                    state.resume_at = world.tick + crate::scheduler::ms_to_ticks(WALK_CHECK_MS);
+                    state.resume_at = world.tick + crate::model::ticks::ms_to_ticks(WALK_CHECK_MS);
                     world.objects.add_components(&oid, state);
                 }
                 continue;

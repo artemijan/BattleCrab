@@ -72,7 +72,7 @@ fn to_generators(world: &mut World, kato: i32) -> Vec<i32> {
 
 fn put(world: &mut World, member: i32, (x, y, z): (i32, i32, i32)) {
     set_position(world, member, (x, y, z));
-    world.set_player_region(member, crate::world::region_of(x, y, z));
+    world.set_player_region(member, crate::model::region::region_of(x, y, z));
 }
 
 fn activate(world: &mut World, generators: &[i32]) {

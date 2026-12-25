@@ -5,7 +5,7 @@
 //! (G21); this slice backs the read-only `//grandboss` admin panel.
 
 /// One `grandboss_data` row (Java `_storedInfo` StatSet + the `_bossStatus`
-/// entry). Keyed by `boss_id` in [`crate::world::World::grand_bosses`].
+/// entry). Keyed by `boss_id` in `world::World::grand_bosses`.
 #[derive(Debug, Clone)]
 pub struct GrandBoss {
     pub boss_id: i32,

@@ -1018,7 +1018,7 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::ClassChange { index } => {
                 if world.objects.has_component::<crate::model::Player>(&target_oid) {
                     world.scheduler.schedule(
-                        world.tick + crate::scheduler::ms_to_ticks(500),
+                        world.tick + crate::model::ticks::ms_to_ticks(500),
                         crate::scheduler::ScheduledTask::ClassChange {
                             object_id: target_oid,
                             index: *index,

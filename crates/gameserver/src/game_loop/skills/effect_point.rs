@@ -11,7 +11,7 @@ use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 use crate::game_loop::npc::{cast, npc_template, set_npc_title};
-use crate::scheduler::ms_to_ticks;
+use crate::model::ticks::ms_to_ticks;
 
 /// The `SummonNpc` effect's `EffectPoint` branch: spawn the totem at the
 /// point, link it to its owner, title it with the owner's name, and arm the

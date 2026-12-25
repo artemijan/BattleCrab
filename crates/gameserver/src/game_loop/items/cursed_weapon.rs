@@ -170,7 +170,7 @@ pub(crate) fn try_pickup(
     client_id: u32,
     player_oid: i32,
     item_oid: i32,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
     item_id: i32,
     pos: Position,
 ) {

@@ -9,6 +9,9 @@ use tracing::info;
 
 use crate::db::{self, NewCharacter};
 use crate::loginlink::LoginLinkCommand;
+use crate::model::PlayerData;
+use crate::model::components::combat::{AttackState, TargetRef};
+use crate::model::components::space::ClientPos;
 use crate::network::client_packets as cp;
 use crate::network::client_packets::session::{AuthLogin, CharacterCreate};
 use crate::network::server_packets;
@@ -733,7 +736,7 @@ pub(crate) fn drop_invalid_quest_states(
 /// 3080–3259 are kept, per Java `removeSkill`). Both the skill list and the
 /// shortcut edits are persisted; the caller then builds the `Player` from the
 /// corrected `chr`.
-fn filter_skills_on_select(world: &World, chr: &mut crate::db::CharData) {
+fn filter_skills_on_select(world: &World, chr: &mut crate::model::char_data::CharData) {
     use crate::model::shortcut::ShortcutType;
     // `onPlayerEnter`'s `if (!isGM() && DecreaseSkillOnDelevel)`.
     if world.data.admin.is_gm(chr.access_level) {
@@ -908,7 +911,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // The player enters the store ahead of the burst, but its session joins
     // `world.clients` only after it: like Java's `Player` before
     // `setClient`, whatever the restore below sends goes nowhere.
-    bundle.spawn_into(world);
+    spawn_into(bundle, world);
     restore_char_data(world, object_id);
 
     let Some(view) = crate::model::PlayerView::of(&world.objects, object_id) else {
@@ -1489,6 +1492,67 @@ fn show_server_news(world: &World, client_id: u32, object_id: i32) {
 
 /// `Player.restore`: `z = GeoEngine.getHeight(x, y, rset.getInt("z"))`, the
 /// stored height put on the geodata before the character is placed.
-pub(crate) fn snap_restored_z(world: &World, chr: &mut crate::db::CharData) {
+pub(crate) fn snap_restored_z(world: &World, chr: &mut crate::model::char_data::CharData) {
     chr.z = world.geo.get_height(chr.x, chr.y, chr.z);
+}
+
+/// Spawn into the world registry (Java `World.addObject` at EnterWorld).
+///
+/// Takes the whole `World`, not just the store, so the new player lands in
+/// `World.player_regions` in the same step it lands in the ECS — an entity
+/// spawned without its index entry is invisible to every broadcast.
+pub(crate) fn spawn_into(bundle: PlayerData, world: &mut World) {
+    let object_id = bundle.player.object_id;
+    let region = bundle.region.0;
+    world.objects.spawn(
+        bundle.player.object_id,
+        (
+            bundle.player,
+            (
+                bundle.position,
+                bundle.region,
+                bundle.vitals,
+                bundle.player_vitals,
+                bundle.base_stats,
+                bundle.speeds,
+                bundle.collision,
+                bundle.combat,
+            ),
+            (
+                bundle.inventory,
+                bundle.skills,
+                bundle.shortcuts,
+                bundle.macros,
+                bundle.friends,
+                bundle.quests,
+                AttackState::default(),
+                TargetRef::default(),
+                ClientPos::default(),
+                bundle.buffs,
+                bundle.stat_modifiers,
+                (bundle.reuses, bundle.item_reuses),
+                crate::model::components::space::ZoneFlags::default(),
+                (bundle.expertise_penalty, bundle.weight_penalty),
+                crate::model::components::combat::PvpState::default(),
+            ),
+            (
+                bundle.warehouse,
+                bundle.freight,
+                crate::model::components::skills::ClanSkills::default(),
+                crate::model::components::skills::OptionSkills::default(),
+                crate::model::components::skills::OptionTriggers::default(),
+                bundle.skill_enchants,
+                bundle.henna,
+                (bundle.recipe_book, bundle.class_bank),
+                bundle.variables,
+                bundle.daily_missions,
+                bundle.account_variables,
+                (bundle.friend_memos, bundle.contacts, bundle.premium_items),
+                bundle.pets,
+                bundle.pet_inventory,
+                (bundle.summons, bundle.summon_effects),
+            ),
+        ),
+    );
+    world.index_player(object_id, region);
 }

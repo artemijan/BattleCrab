@@ -229,7 +229,7 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     }
 
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(respawn_millis),
+        world.tick + crate::model::ticks::ms_to_ticks(respawn_millis),
         ScheduledTask::GrandBossRespawn { boss_id },
     );
 }
@@ -297,7 +297,7 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                     // `//respawnall` runs this again: one timer, not two.
                     cancel_respawn_timer(world, boss_id);
                     world.scheduler.schedule(
-                        world.tick + crate::scheduler::ms_to_ticks(remaining).max(1),
+                        world.tick + crate::model::ticks::ms_to_ticks(remaining).max(1),
                         ScheduledTask::GrandBossRespawn { boss_id },
                     );
                 } else {

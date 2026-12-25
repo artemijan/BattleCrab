@@ -27,7 +27,7 @@ use crate::world::World;
 
 use crate::game_loop::helpers::{client_for_player, send_sm_bare_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
-use crate::scheduler::ms_to_ticks;
+use crate::model::ticks::ms_to_ticks;
 
 // FishingEndReason (Java `getReason()` values).
 const REASON_LOSE: u8 = 0;

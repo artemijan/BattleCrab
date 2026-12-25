@@ -45,7 +45,7 @@ fn at_the_wormhole() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     world.cfg.grand_boss.beleth_min_players = 14;
     for door in DOORS {
         let template = world.data.door_data.get(door).unwrap().clone();
-        model::door::spawn_door_for_test(&mut world, template);
+        crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     }
     reset(&mut world);
     let wormhole = npc_here(&mut world, WORMHOLE);

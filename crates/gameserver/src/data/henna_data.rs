@@ -48,7 +48,7 @@ pub struct Henna {
     /// `<skill id level>`s granted while worn (`addSkill(skill, false)`).
     /// Java files `SkillData.getSkill`, which is `null` for an unknown skill
     /// and then ignored by `addSkill`; here such a pair is still listed and
-    /// [`crate::game_loop::character::henna`] skips it.
+    /// `game_loop::character::henna` skips it.
     #[serde(default)]
     pub skills: Vec<(i32, i32)>,
 }

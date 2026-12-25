@@ -397,7 +397,7 @@ fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
 /// exact requested destination on the far side of the wall.
 #[test]
 fn path_worker_round_trip_walks_around_wall() {
-    use crate::geo::path::PathConfig;
+    use crate::config::geoengine::PathConfig;
     use crate::geo::{synthetic_region, wall_column_with_gap};
     use crate::model::components::space::PathWait;
 

@@ -10,9 +10,9 @@ use crate::model::components::space::RegionCell;
 use crate::model::components::stats::Vitals;
 use crate::model::npc::AggroList;
 use crate::model::npc::NpcAi;
+use crate::model::region::regions_adjacent;
 use crate::network::server_packets;
 use crate::world::World;
-use crate::world::regions_adjacent;
 /// Stop a mob dead (remove its move, broadcast `StopMove`) — the NPC half of
 /// `AbstractAI.clientStopMoving(null)`.
 pub(crate) fn stop_npc(world: &mut World, npc_oid: i32) {
@@ -328,8 +328,8 @@ pub(crate) fn release_npc_target_holders(world: &mut World, object_id: i32) -> V
 pub(crate) fn npcs_forget_object(
     world: &mut World,
     object_id: i32,
-    view_region: crate::world::RegionKey,
-    still_seen_from: Option<crate::world::RegionKey>,
+    view_region: crate::model::region::RegionKey,
+    still_seen_from: Option<crate::model::region::RegionKey>,
 ) {
     let parties = forget_parties(world, object_id, view_region, still_seen_from);
     for npc in parties.cast_aimers {
@@ -398,8 +398,8 @@ struct ForgetParties {
 fn forget_parties(
     world: &World,
     object_id: i32,
-    region: crate::world::RegionKey,
-    except_around: Option<crate::world::RegionKey>,
+    region: crate::model::region::RegionKey,
+    except_around: Option<crate::model::region::RegionKey>,
 ) -> ForgetParties {
     let mut parties = ForgetParties {
         cast_aimers: Vec::new(),

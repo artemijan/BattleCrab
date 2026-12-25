@@ -21,10 +21,11 @@ use crate::game_loop::{items, quests};
 use crate::model::components::commerce::GroundItem;
 use crate::model::components::space::{InstanceId, Position, RegionCell};
 use crate::model::inventory::Inventory;
+use crate::model::region::region_of;
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, GroundItemView};
 use crate::scheduler::ScheduledTask;
-use crate::world::{World, region_of};
+use crate::world::World;
 
 /// `ItemTemplate.TYPE2_QUEST` — the `type2` value quest-typed templates carry.
 const TYPE2_QUEST: i32 = 3;
@@ -490,7 +491,7 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 pub(crate) fn despawn_ground_item(
     world: &mut World,
     item_oid: i32,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
 ) {
     let instance = instance_of(world, item_oid);
     // `removeVisibleObject(this, oldRegion)`: a player around the region
@@ -1355,7 +1356,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
             let elapsed_ms = (now - drop_time_ms).max(0);
             let remaining_ms = (delay_secs as i64 * 1000 - elapsed_ms).max(0);
             world.scheduler.schedule(
-                autodestroy_sweep_tick(world.tick + crate::scheduler::ms_to_ticks(remaining_ms)),
+                autodestroy_sweep_tick(world.tick + crate::model::ticks::ms_to_ticks(remaining_ms)),
                 ScheduledTask::GroundItemDecay {
                     item_object_id: object_id,
                 },

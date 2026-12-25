@@ -12,9 +12,6 @@
 
 use bevy_ecs::component::Component;
 
-use crate::model::components::space::{Position, RegionCell};
-use crate::world::{World, region_of};
-
 /// The door residual core: identity + task bookkeeping. Open state is *not*
 /// here — the `geo::doors::DoorGrid` atomic is the single source of truth
 /// (the geo queries on the path worker read it too).
@@ -35,78 +32,3 @@ pub struct Door {
 /// none.
 #[derive(Debug, Clone, Copy, Component)]
 pub struct AttackableDoor;
-
-/// Spawn every loaded door template as a world entity (Java `DoorData`'s
-/// `spawnDoor` pass at boot) and index them by region for visibility. The
-/// collision grid (`world.geo.doors`) was populated at boot in `main.rs`;
-/// tests that skip that just get non-blocking doors.
-pub fn spawn_doors(world: &mut World) -> usize {
-    let mut placed = 0;
-    for i in 0..world.data.door_data.doors.len() {
-        spawn_door_at(world, i);
-        placed += 1;
-    }
-    if placed > 0 {
-        tracing::info!("DoorData: Spawned {placed} doors.");
-    }
-    placed
-}
-
-/// Test hook: spawn one synthetic door (template + entity + collision shape).
-#[doc(hidden)]
-pub fn spawn_door_for_test(
-    world: &mut World,
-    template: crate::data::door_data::DoorTemplate,
-) -> i32 {
-    // Collision registration needs a uniquely-held engine (tests only).
-    if let Some(geo) = std::sync::Arc::get_mut(&mut world.geo) {
-        geo.doors.register(
-            template.id,
-            template.node_x,
-            template.node_y,
-            template.z_min(),
-            template.z_max(),
-            template.open_by_default,
-        );
-        if !template.check_collision {
-            geo.doors.ignore_collision(template.id);
-        }
-    }
-    world.data.door_data.insert_for_test(template);
-    spawn_door_at(world, world.data.door_data.doors.len() - 1)
-}
-
-/// Spawn the loaded template at `index` as a world entity and index it by
-/// region — the body [`spawn_doors`] runs per template, and the one
-/// [`spawn_door_for_test`] runs for the template it just appended. Returns the
-/// new object id.
-///
-/// Takes an index rather than a `&DoorTemplate` because the spawn needs `world`
-/// mutably while the template lives inside `world.data`.
-fn spawn_door_at(world: &mut World, index: usize) -> i32 {
-    let t = &world.data.door_data.doors[index];
-    let (door_id, x, y, z, hp) = (t.id, t.x, t.y, t.z, t.hp_max);
-    let object_id = world.next_npc_object_id;
-    world.next_npc_object_id += 1;
-    let region = region_of(x, y, z);
-    world.objects.spawn(
-        object_id,
-        (
-            Door {
-                object_id,
-                door_id,
-                auto_close_seq: 0,
-                current_hp: hp,
-            },
-            Position {
-                x,
-                y,
-                z,
-                heading: 0,
-            },
-            RegionCell(region),
-        ),
-    );
-    world.door_regions.insert(region, object_id);
-    object_id
-}

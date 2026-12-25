@@ -2,10 +2,10 @@
 
 use super::super::DbEvent;
 use super::super::HeroRow;
-use super::super::OlympiadEomRow;
 use super::super::OlympiadNobleRow;
 use super::character_load::characters_by_id;
 use crate::model::olympiad::FightRecord;
+use crate::model::rows::OlympiadEomRow;
 use models::entity;
 
 use models::sea_orm::DatabaseConnection;

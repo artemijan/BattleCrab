@@ -891,7 +891,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
     let mut watchers: Vec<(
         i32,
         i32,
-        crate::world::RegionKey,
+        crate::model::region::RegionKey,
         crate::model::components::space::Position,
     )> = Vec::new();
     world.objects.for_each_mut::<(

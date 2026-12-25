@@ -1154,7 +1154,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
 
     if clear_blink {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(100),
+            world.tick + crate::model::ticks::ms_to_ticks(100),
             crate::scheduler::ScheduledTask::ClearBlink { object_id },
         );
     }
@@ -1512,9 +1512,12 @@ pub(crate) fn client_stopped_moving(world: &mut World, object_id: i32) {
 /// The key for [`broadcast_near_region`] and the visibility grids — almost
 /// every caller feeds the answer straight to one of those.
 ///
-/// Distinct from [`crate::world::region_of`], which derives a region from raw
+/// Distinct from [`crate::model::region::region_of`], which derives a region from raw
 /// coordinates; this reads the cell the object is actually registered in.
-pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<crate::world::RegionKey> {
+pub(crate) fn region_cell_of(
+    world: &World,
+    object_id: i32,
+) -> Option<crate::model::region::RegionKey> {
     world
         .objects
         .get_component::<components::space::RegionCell>(&object_id)

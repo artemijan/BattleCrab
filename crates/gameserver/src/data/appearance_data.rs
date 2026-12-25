@@ -1,6 +1,6 @@
 //! Port of `data/xml/AppearanceItemData` (`data/AppearanceStones.xml`) and
 //! `model/item/appearance/*`: the appearance stones that change how an item
-//! looks. The runtime is [`crate::game_loop::items::appearance`].
+//! looks. The runtime is `game_loop::items::appearance`.
 
 use rustc_hash::FxHashMap;
 

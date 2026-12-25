@@ -85,7 +85,7 @@ fn offer(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32)> {
 }
 
 fn advance(world: &mut World, ms: i32) {
-    for _ in 0..crate::scheduler::ms_to_ticks(ms) {
+    for _ in 0..crate::model::ticks::ms_to_ticks(ms) {
         world.tick += 1;
         apply_due_tasks(world);
     }

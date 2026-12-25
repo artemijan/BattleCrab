@@ -26,7 +26,7 @@
 //! attribute is dropped, an element with nothing left is [`None`], and the
 //! evaluator skips a `<conditions>` block that parsed to nothing.
 //!
-//! See [`crate::game_loop::items::conditions`] for the evaluator.
+//! See `game_loop::items::conditions` for the evaluator.
 
 use serde::{Deserialize, Serialize};
 

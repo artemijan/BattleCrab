@@ -135,7 +135,7 @@ pub struct Clan {
     pub ally_penalty_expiry_time: i64,
     pub ally_penalty_type: i32,
     /// Java `_crestId`/`_crestLargeId`/`_allyCrestId` — ids into
-    /// [`crate::world::World::crests`]; 0 = none.
+    /// `world::World::crests`; 0 = none.
     pub crest_id: i32,
     pub crest_large_id: i32,
     pub ally_crest_id: i32,
@@ -246,7 +246,7 @@ impl Clan {
     /// The roster entry for `name`, matched **case-insensitively** — Java
     /// `Clan.getClanMember(String)`.
     ///
-    /// The case-folding is the same rule [`crate::game_loop::clans::by_name`]
+    /// The case-folding is the same rule `game_loop::clans::by_name`
     /// applies to clan names, and for the same reason: every caller is a chat
     /// command or a pledge-window bypass carrying a name the player typed, and
     /// an exact match would refuse an ordinary mis-capitalisation as "not in

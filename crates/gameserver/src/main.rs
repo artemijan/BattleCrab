@@ -186,7 +186,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // Door collision polygons register before the engine is shared — the
     // path worker sees closed doors through the same queries (Java
     // `checkIfDoorsBetween` inside canSeeTarget/canMoveToTarget). The door
-    // *entities* spawn on the game thread (`model::door::spawn_doors`).
+    // *entities* spawn on the game thread (`game_loop::npc::doors::spawn_doors`).
     for t in &data.door_data.doors {
         geo_engine.doors.register(
             t.id,

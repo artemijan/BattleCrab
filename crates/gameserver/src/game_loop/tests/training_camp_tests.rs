@@ -208,7 +208,7 @@ fn the_time_running_out_ends_it_whatever_the_checks_say() {
     event(&mut world, npc, "enter");
     let _o = ingame_player(&mut world, 2, OTHER, SPOT.0, SPOT.1, SPOT.2);
     make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
-    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(61_000u64));
+    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(61_000u64));
     assert_eq!(pos(&world), AT_SPOT);
     assert!(!holder(&world).unwrap().is_training());
 }

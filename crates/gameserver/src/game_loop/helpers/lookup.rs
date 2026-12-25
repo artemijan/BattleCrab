@@ -271,7 +271,7 @@ pub(crate) fn player_or_npc_name(world: &World, object_id: i32) -> Option<String
         return Some(p.name.clone());
     }
     let npc = world.objects.get_component::<Npc>(&object_id)?;
-    Some(npc.template(world)?.name.clone())
+    Some(npc.template(&world.data)?.name.clone())
 }
 
 /// Java `Player.isTeleporting()`.

@@ -768,12 +768,12 @@ pub(crate) fn top_threat_slot(t: &super::boss_threat::BossThreat) -> usize {
 pub(crate) fn on_spell_finished(world: &mut World, antharas_oid: i32, skill_id: i32) {
     if skill_id == ANTH_FEAR || skill_id == ANTH_FEAR_SHORT {
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(FEAR_USED_DELAY_MS),
+            world.tick + crate::model::ticks::ms_to_ticks(FEAR_USED_DELAY_MS),
             ScheduledTask::AntharasUsedFear { antharas_oid },
         );
     }
     world.scheduler.schedule(
-        world.tick + crate::scheduler::ms_to_ticks(MANAGE_SKILL_DELAY_MS),
+        world.tick + crate::model::ticks::ms_to_ticks(MANAGE_SKILL_DELAY_MS),
         ScheduledTask::AntharasManageSkill { antharas_oid },
     );
 }
@@ -1074,9 +1074,10 @@ fn sandstorm(world: &World, antharas_oid: i32) -> Sandstorm {
 }
 
 fn after_ms(world: &mut World, delay_ms: u64, task: ScheduledTask) {
-    world
-        .scheduler
-        .schedule(world.tick + crate::scheduler::ms_to_ticks(delay_ms), task);
+    world.scheduler.schedule(
+        world.tick + crate::model::ticks::ms_to_ticks(delay_ms),
+        task,
+    );
 }
 
 /// `TID_USED_FEAR`: unless a sandstorm is already under way, Antharas lets go

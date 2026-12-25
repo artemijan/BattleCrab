@@ -60,7 +60,7 @@ pub struct PendingPartnerRequest(pub PendingRequest);
 /// Java pulls from `CharInfoTable`), loaded with the character. Online
 /// status is always read live from `World`, never from here.
 #[derive(Component, Debug, Clone, Default)]
-pub struct Friends(pub Vec<crate::db::FriendInfo>);
+pub struct Friends(pub Vec<crate::model::char_data::FriendInfo>);
 
 /// Java `Player._whisperers`: the ids of everyone who has whispered to this
 /// player this session. `ChatWhisper` lets a character below

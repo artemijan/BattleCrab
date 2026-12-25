@@ -43,7 +43,9 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     else {
         return;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(&world.data) else {
+        return;
+    };
     let (Some(vitals), Some(speeds), Some(stats)) = (
         world.objects.get_component::<Vitals>(&npc_object_id),
         world.objects.get_component::<Speeds>(&npc_object_id),
@@ -177,7 +179,9 @@ fn send_npc_skill_view(world: &World, client_id: u32, npc_object_id: i32) {
     else {
         return;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(&world.data) else {
+        return;
+    };
 
     let mut rows = String::new();
     for &(skill_id, level) in &t.skill_list {
@@ -213,7 +217,9 @@ fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
     else {
         return;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(&world.data) else {
+        return;
+    };
 
     let mut rows = String::new();
     if t.is_attackable_class()
@@ -307,7 +313,9 @@ fn send_npc_drop_list(
     else {
         return;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(&world.data) else {
+        return;
+    };
     let Some(player) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };

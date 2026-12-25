@@ -196,7 +196,7 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
 pub(super) fn players_in_range_los(
     world: &World,
     npc_oid: i32,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
     nx: i32,
     ny: i32,
     nz: i32,
@@ -240,7 +240,7 @@ pub(super) fn players_in_range_los(
 pub(super) fn summons_in_range_los(
     world: &World,
     npc_oid: i32,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
     (nx, ny, nz): (i32, i32, i32),
     range: i32,
 ) -> Vec<i32> {
@@ -296,7 +296,11 @@ pub(super) fn set_hate_for(world: &mut World, npc_oid: i32, in_range: Vec<i32>) 
         }
     }
 }
-pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
+pub(super) fn guard_aggro_scan(
+    world: &mut World,
+    npc_oid: i32,
+    region: crate::model::region::RegionKey,
+) {
     let (nx, ny, nz) = {
         let Some(pos) = maybe_position(world, npc_oid) else {
             return;
@@ -381,7 +385,11 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::w
 /// ([`target::is_auto_attackable`]). A fake player goes the scan's
 /// fake leg instead. The `ON_NPC_HATE` hook Java fires here carries no player
 /// for a monster; no script of the port listens for that.
-pub(super) fn guard_mob_scan(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
+pub(super) fn guard_mob_scan(
+    world: &mut World,
+    npc_oid: i32,
+    region: crate::model::region::RegionKey,
+) {
     if !world.cfg.npc.guard_attack_aggro_mob {
         return;
     }
@@ -389,8 +397,8 @@ pub(super) fn guard_mob_scan(world: &mut World, npc_oid: i32, region: crate::wor
         return;
     };
     let at = (from.x, from.y, from.z);
-    let monster = |n: &crate::model::npc::Npc, world: &World| {
-        n.template(world).is_some_and(|t| t.is_monster())
+    let monster = |n: &crate::model::npc::Npc, data: &crate::data::GameData| {
+        n.template(data).is_some_and(|t| t.is_monster())
     };
     let mobs: Vec<i32> = guards_in_range(world, npc_oid, region, at, monster)
         .into_iter()
@@ -444,9 +452,9 @@ fn guard_assist(world: &mut World, npc_oid: i32, guards: &[i32], player_oid: i32
 pub(crate) fn guards_in_range(
     world: &World,
     npc_oid: i32,
-    region: crate::world::RegionKey,
+    region: crate::model::region::RegionKey,
     (nx, ny, nz): (i32, i32, i32),
-    kind: fn(&crate::model::npc::Npc, &World) -> bool,
+    kind: fn(&crate::model::npc::Npc, &crate::data::GameData) -> bool,
 ) -> Vec<i32> {
     world
         .npcs_visible_from(region)
@@ -457,7 +465,7 @@ pub(crate) fn guards_in_range(
                 && world
                     .objects
                     .get_component::<crate::model::npc::Npc>(&other)
-                    .is_some_and(|n| kind(n, world))
+                    .is_some_and(|n| kind(n, &world.data))
                 && world
                     .objects
                     .get_component::<Position>(&other)

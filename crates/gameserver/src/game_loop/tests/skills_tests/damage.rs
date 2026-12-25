@@ -55,8 +55,10 @@ fn cast_nuke_damages_siege_door() {
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
-    let door =
-        model::door::spawn_door_for_test(&mut world, test_door(24190001, DoorOpenMethod::None));
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, DoorOpenMethod::None),
+    );
     world
         .objects
         .get_component_mut::<Door>(&door)

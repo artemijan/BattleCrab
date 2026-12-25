@@ -23,7 +23,7 @@ use crate::game_loop::helpers::spend_mp;
 use crate::game_loop::helpers::stat_add;
 use crate::model::components::space::{Position, ZoneFlags};
 use crate::model::components::stats::Vitals;
-use crate::scheduler::ms_to_ticks;
+use crate::model::ticks::ms_to_ticks;
 use crate::world::World;
 
 /// How often the sweep runs (10 × 100 ms). Individual zones still fire at their

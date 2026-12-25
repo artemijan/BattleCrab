@@ -151,7 +151,7 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32, now: i64) {
     // Java `ScheduleEndSiegeTask`, first run one second in. The end date is
     // kept as the tick it falls on, so the countdown runs on the loop's clock.
     let length_ms = i64::from(world.data.siege_settings.siege_length) * 60 * 1000;
-    let end_tick = world.tick + crate::scheduler::ms_to_ticks(length_ms);
+    let end_tick = world.tick + crate::model::ticks::ms_to_ticks(length_ms);
     if let Some(siege) = world.sieges.get_mut(&castle_id) {
         siege.siege_end_tick = end_tick;
     }

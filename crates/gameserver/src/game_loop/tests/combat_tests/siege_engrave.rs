@@ -234,10 +234,16 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
         t.show_hp = show_hp;
         t
     };
-    let gate = crate::model::door::spawn_door_for_test(&mut world, gate_template(9001, 0, true));
-    let plain = crate::model::door::spawn_door_for_test(&mut world, gate_template(9002, 50, false));
-    let breached =
-        crate::model::door::spawn_door_for_test(&mut world, gate_template(9003, 100, true));
+    let gate =
+        crate::game_loop::npc::doors::spawn_door_for_test(&mut world, gate_template(9001, 0, true));
+    let plain = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        gate_template(9002, 50, false),
+    );
+    let breached = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        gate_template(9003, 100, true),
+    );
     world
         .objects
         .get_component_mut::<crate::model::door::Door>(&breached)
@@ -245,7 +251,7 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
         .current_hp = 0;
     let mut outside = gate_template(9004, 0, true);
     outside.x = 5000;
-    let outside = crate::model::door::spawn_door_for_test(&mut world, outside);
+    let outside = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, outside);
 
     let fits = |world: &World, caster: i32, target: i32| {
         selection_fits(world, caster, target, TargetType::Artillery)

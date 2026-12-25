@@ -17,10 +17,11 @@ use crate::db::{DbCommand, FortRow};
 use crate::game_loop::clans::online_members;
 use crate::game_loop::helpers::{is_gm, send_sm_to_player};
 use crate::game_loop::siege;
-use crate::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED, is_under_siege};
+use crate::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED};
 use crate::model::siege::{Siege, SiegeClanType};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 pub(crate) use npcs::{
@@ -445,4 +446,10 @@ fn leave_side(world: &mut World, fort_id: i32, clan_id: i32) {
         crate::game_loop::character::player_info::broadcast_user_info(world, member);
         crate::game_loop::combat::pvp::broadcast_siege_relation(world, member);
     }
+}
+
+/// `FortSiege.isInProgress()`: the fort's entry in the shared siege map
+/// (`World::sieges`, keyed by residence id) is running.
+pub(crate) fn is_under_siege(world: &World, fort_id: i32) -> bool {
+    world.sieges.get(&fort_id).is_some_and(|s| s.in_progress)
 }

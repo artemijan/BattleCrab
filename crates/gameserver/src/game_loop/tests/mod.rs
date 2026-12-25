@@ -12,9 +12,7 @@ use super::skills::*;
 use super::space::position::*;
 use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
 use crate::data::{GameData, MultisellData};
-use crate::db::CharData;
 use crate::db::DbEvent;
-use crate::db::FriendInfo;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::death::handle_request_restart_point;
 use crate::game_loop::npc::ai;
@@ -25,6 +23,8 @@ use crate::game_loop::tasks::apply_due_tasks;
 use crate::game_loop::{combat, items};
 use crate::geo::worker::PathRequest;
 use crate::loginlink::LoginLinkCommand;
+use crate::model::char_data::CharData;
+use crate::model::char_data::FriendInfo;
 use crate::model::clan::Clan;
 use crate::model::components::combat::{Casting, Intent, TargetRef};
 use crate::model::components::player::{AdminFlags, LastFolkNpc};
@@ -873,8 +873,8 @@ fn item_row_at(
     count: i64,
     loc: &str,
     loc_data: i32,
-) -> crate::db::ItemRow {
-    crate::db::ItemRow {
+) -> crate::model::char_data::ItemRow {
+    crate::model::char_data::ItemRow {
         object_id,
         item_id,
         count,
@@ -897,7 +897,7 @@ fn item_row_at(
 
 /// [`item_row_at`] worn in a paperdoll slot named by its raw index, for the
 /// fixtures that spell the slot as a number rather than a [`PaperdollSlot`].
-fn paperdoll_row(object_id: i32, item_id: i32, slot: i32) -> crate::db::ItemRow {
+fn paperdoll_row(object_id: i32, item_id: i32, slot: i32) -> crate::model::char_data::ItemRow {
     item_row_at(object_id, item_id, 1, "PAPERDOLL", slot)
 }
 
@@ -905,7 +905,7 @@ fn paperdoll_row(object_id: i32, item_id: i32, slot: i32) -> crate::db::ItemRow 
 /// so a test can build a bag through the real add/equip logic and then load a
 /// character from it. Worn items land in "PAPERDOLL" at their slot, the rest in
 /// "INVENTORY".
-fn inventory_rows(inv: &Inventory) -> Vec<crate::db::ItemRow> {
+fn inventory_rows(inv: &Inventory) -> Vec<crate::model::char_data::ItemRow> {
     inv.items()
         .iter()
         .map(|it| {
@@ -931,7 +931,7 @@ fn item_row(
     item_id: i32,
     count: i64,
     slot: model::inventory::PaperdollSlot,
-) -> crate::db::ItemRow {
+) -> crate::model::char_data::ItemRow {
     item_row_at(object_id, item_id, count, "PAPERDOLL", slot as i32)
 }
 
@@ -1834,7 +1834,7 @@ fn ingame_bundle(
 ) -> UnboundedReceiver<bytes::Bytes> {
     let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
     let (session, spawn) = entering_session(client_id, out_tx, chars, bundle).into_ingame();
-    spawn.spawn_into(world);
+    crate::game_loop::client::lobby::spawn_into(spawn, world);
     world
         .clients
         .insert(client_id, ClientSession::InGame(session));
@@ -4238,6 +4238,9 @@ fn hit(world: &mut World, player: i32, npc: i32) {
 /// The player steps to `spot`, as a walk would end.
 fn step(world: &mut World, player: i32, spot: (i32, i32, i32)) {
     set_position(world, player, spot);
-    world.set_player_region(player, crate::world::region_of(spot.0, spot.1, spot.2));
+    world.set_player_region(
+        player,
+        crate::model::region::region_of(spot.0, spot.1, spot.2),
+    );
     game_loop::space::zones::revalidate_zone(world, player, true);
 }

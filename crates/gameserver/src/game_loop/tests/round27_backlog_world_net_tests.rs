@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
+use crate::model::region::{WORLD_X_MAX, WORLD_X_MIN, WORLD_Y_MAX, WORLD_Y_MIN};
 use crate::model::skill::effects::SkillEffect;
-use crate::world::{WORLD_X_MAX, WORLD_X_MIN, WORLD_Y_MAX, WORLD_Y_MIN};
 
 /// Java's region array spans `(x >> 11) + OFFSET_X` in `0..=REGIONS_X`, so the
 /// last 2048-unit column past `WORLD_X_MAX` is still on the grid; the spawn
@@ -16,18 +16,21 @@ fn the_region_grid_ends_at_the_map_edges() {
         (WORLD_X_MIN, WORLD_X_MAX, WORLD_Y_MIN, WORLD_Y_MAX),
         (-294_912, 294_912, -262_144, 294_912)
     );
-    assert!(crate::world::on_region_grid(WORLD_X_MIN, WORLD_Y_MIN));
-    assert!(crate::world::on_region_grid(296_959, 296_959));
-    assert!(!crate::world::on_region_grid(296_960, 0));
-    assert!(!crate::world::on_region_grid(WORLD_X_MIN - 1, 0));
-    assert!(!crate::world::on_region_grid(0, WORLD_Y_MIN - 1));
+    assert!(crate::model::region::on_region_grid(
+        WORLD_X_MIN,
+        WORLD_Y_MIN
+    ));
+    assert!(crate::model::region::on_region_grid(296_959, 296_959));
+    assert!(!crate::model::region::on_region_grid(296_960, 0));
+    assert!(!crate::model::region::on_region_grid(WORLD_X_MIN - 1, 0));
+    assert!(!crate::model::region::on_region_grid(0, WORLD_Y_MIN - 1));
 
     assert_eq!(
-        crate::world::pull_inside_world(WORLD_X_MAX + 1, WORLD_Y_MIN - 1),
+        crate::model::region::pull_inside_world(WORLD_X_MAX + 1, WORLD_Y_MIN - 1),
         (WORLD_X_MAX - 5000, WORLD_Y_MIN + 5000)
     );
     assert_eq!(
-        crate::world::pull_inside_world(WORLD_X_MAX, WORLD_Y_MIN),
+        crate::model::region::pull_inside_world(WORLD_X_MAX, WORLD_Y_MIN),
         (WORLD_X_MAX, WORLD_Y_MIN),
         "the edge itself stays"
     );
@@ -46,7 +49,7 @@ fn a_player_off_the_grid_goes_back_to_the_last_server_position() {
     assert_eq!(pos_of(&world, 3001), Some((WORLD_X_MAX, 0, 0)));
     assert_eq!(
         region_cell_of(&world, 3001),
-        Some(crate::world::region_of(WORLD_X_MAX, 0, 0))
+        Some(crate::model::region::region_of(WORLD_X_MAX, 0, 0))
     );
 }
 
@@ -60,7 +63,7 @@ fn an_npc_off_the_grid_is_deleted() {
     assert_eq!(region_cell_of(&world, NPC_OID), None);
     assert!(
         !world
-            .npcs_visible_from(crate::world::region_of(WORLD_X_MAX, 0, 0))
+            .npcs_visible_from(crate::model::region::region_of(WORLD_X_MAX, 0, 0))
             .contains(&NPC_OID)
     );
 }
@@ -118,7 +121,7 @@ fn a_gm_gets_the_targetable_door_info() {
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
     let mut gm = ingame_player_access(&mut world, 1, 8901, 100);
     let mut pl = ingame_player_access(&mut world, 2, 8902, 0);
-    let door = crate::model::door::spawn_door_for_test(
+    let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(27_000_001, crate::data::door_data::DoorOpenMethod::None),
     );

@@ -266,7 +266,7 @@ fn the_fortress_door_is_broken_down() {
     // The grid learns of doors at boot, which a test world has not had, so
     // the instance's closed copy (registered at creation, before the grid knew
     // the door) is registered again here.
-    model::door::spawn_door_for_test(&mut world, template);
+    crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     world.geo.doors.set_open_in(id, FORTRESS_DOOR, false);
     assert!(!shut(&world, 0), "it stands open in the world");
     assert!(shut(&world, id));

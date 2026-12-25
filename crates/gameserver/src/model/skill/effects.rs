@@ -283,7 +283,7 @@ pub enum SkillEffect {
     },
     /// `Crystallize` (248) — sets `Player._crystallizeGrade` on start and
     /// clears it on exit. Its one reader is `UserInfo`'s "can crystallize"
-    /// byte, which [`crate::network::user_info`] answers from the known
+    /// byte, which `network::user_info` answers from the known
     /// passive carrying this effect.
     Crystallize {
         grade: crate::data::item_data::kinds::CrystalType,
@@ -1656,15 +1656,15 @@ pub enum SkillEffect {
         index: i32,
     },
     /// `handlers/skill/effects/TrackLimitedSkill.java` — on the invincibility
-    /// buffs: see [`crate::game_loop::skills::limits`].
+    /// buffs: see `game_loop::skills::limits`.
     TrackLimitedSkill,
     /// `handlers/skill/effects/LimitSkill.java` — on the Limit debuffs: see
-    /// [`crate::game_loop::skills::limits`].
+    /// `game_loop::skills::limits`.
     LimitSkill,
     /// `handlers/skill/effects/AddSkillBySkill.java` — while a player knows
     /// `existing_id` at exactly `existing_level`, the carrier passive gives
     /// it `added_id` at `added_level`, unsaved (see
-    /// [`crate::game_loop::skills::added`]).
+    /// `game_loop::skills::added`).
     AddSkillBySkill {
         existing_id: i32,
         existing_level: i32,
@@ -1973,15 +1973,15 @@ pub enum SkillEffect {
     /// Apostle, Unicorn, Doom Wraith, …). Self-target, `abnormalType
     /// TRANSFORM`, always `<targetType>SELF</targetType>`. Reuses the
     /// `//transform` admin runtime's state mutation
-    /// ([`crate::game_loop::admin::transforms::apply_transform_state`]) —
+    /// (`game_loop::admin::transforms::apply_transform_state`) —
     /// display id, collision, granted transform skills, recomputed speed —
     /// but not its broadcast, since the buff-landing path in
     /// `apply_continuous_effects` already sends `UserInfo`/`CharInfo`; only
     /// the transform-specific self packets (`ExUserInfoAbnormalVisualEffect`
     /// carrying the display id + refreshed `SkillList`) are added on top via
-    /// [`crate::game_loop::admin::transforms::refresh_transform_visuals`].
+    /// `game_loop::admin::transforms::refresh_transform_visuals`.
     /// Reverts on `BuffExpire`/dispel/death like any other timed buff, via
-    /// [`crate::game_loop::admin::transforms::remove_transform_state`].
+    /// `game_loop::admin::transforms::remove_transform_state`.
     ///
     /// Java's `ConditionPlayerCanTransform` gates the *cast* (refused while
     /// already transformed, sitting, in water, mounted, alike-dead or

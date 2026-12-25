@@ -1137,7 +1137,7 @@ pub(super) fn call_skill(
             crate::game_loop::net::broadcast::broadcast_including_self(world, effector, &pkt);
         }
         world.scheduler.schedule(
-            world.tick + crate::scheduler::ms_to_ticks(called.hit_time),
+            world.tick + crate::model::ticks::ms_to_ticks(called.hit_time),
             crate::scheduler::ScheduledTask::CallSkillCast {
                 caster: effector,
                 target: effected,

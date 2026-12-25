@@ -506,7 +506,7 @@ fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     hit(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "still disabled");
 
-    world.tick += crate::scheduler::ms_to_ticks(10_000) + 1;
+    world.tick += crate::model::ticks::ms_to_ticks(10_000) + 1;
     hit(&mut world, 1, false);
     assert!(triggered(&world, PLAYER), "fires again once the lock lifts");
 }

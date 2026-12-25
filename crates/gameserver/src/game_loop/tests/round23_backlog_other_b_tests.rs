@@ -33,10 +33,10 @@ fn polygon_edges_follow_java_awt() {
 #[test]
 fn path_buffers_keep_file_order_and_a_bad_entry_drops_them_all() {
     assert_eq!(
-        crate::geo::path::parse_buffer_sizes("256x4;100x6;128x6;"),
+        crate::config::geoengine::parse_buffer_sizes("256x4;100x6;128x6;"),
         vec![256, 100, 128]
     );
-    assert!(crate::geo::path::parse_buffer_sizes("100x6;oops;128x6").is_empty());
+    assert!(crate::config::geoengine::parse_buffer_sizes("100x6;oops;128x6").is_empty());
 }
 
 /// The drop search prints amounts as Java's `Double.toString`.

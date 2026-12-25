@@ -159,7 +159,7 @@ fn cancel_respawns(world: &mut World, groups: &[(usize, usize)]) {
 
 /// The standing half of [`despawn_group`].
 fn despawn_group_npcs(world: &mut World, spawn_idx: usize, group_idx: usize) {
-    let mut victims: Vec<(i32, crate::world::RegionKey)> = Vec::new();
+    let mut victims: Vec<(i32, crate::model::region::RegionKey)> = Vec::new();
     world
         .objects
         .for_each_mut::<(&Npc, &crate::model::components::space::RegionCell)>(|(npc, region)| {

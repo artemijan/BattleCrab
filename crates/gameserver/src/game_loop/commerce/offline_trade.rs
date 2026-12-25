@@ -579,7 +579,7 @@ fn restore_one(
     crate::game_loop::stats::weight::apply_at_load(world, &mut bundle);
     expertise::apply_at_load(world, &mut bundle);
     let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
-    bundle.spawn_into(world);
+    crate::game_loop::client::lobby::spawn_into(bundle, world);
 
     // The same post-spawn wiring enter-world does, minus everything that talks
     // to a client: `Player.load` runs the whole `Player.restore` (item,

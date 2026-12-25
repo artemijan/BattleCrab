@@ -18,7 +18,8 @@
 use crate::game_loop::helpers;
 use crate::model::components::space::{InstanceId, Position};
 use crate::model::components::summons::Decoy;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::model::ticks::ms_to_ticks;
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `HateSpam`'s skill.

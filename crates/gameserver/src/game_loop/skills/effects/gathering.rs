@@ -357,7 +357,7 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
         .get_component::<Npc>(&target_oid)
         .and_then(|npc| {
             let state = (npc.seed_id, npc.seeder_object_id, npc.seeded);
-            npc.template(world).map(|t| {
+            npc.template(&world.data).map(|t| {
                 (
                     state.0,
                     state.1,
@@ -521,7 +521,8 @@ pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i
         .get_component::<Npc>(&target_oid)
         .and_then(|npc| {
             let state = (npc.seeder_object_id, npc.seeded);
-            npc.template(world).map(|t| (state.0, state.1, t.level))
+            npc.template(&world.data)
+                .map(|t| (state.0, state.1, t.level))
         })
     else {
         return;

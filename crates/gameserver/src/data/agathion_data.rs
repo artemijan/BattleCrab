@@ -4,7 +4,7 @@
 //! `<agathion id enchant mainSkill subSkill/>` — `mainSkill` and `subSkill` are
 //! `id,level;id,level…` lists. The main skills come only from the first
 //! agathion slot; the sub skills from any of the five (see
-//! [`crate::game_loop::items::agathion`]).
+//! `game_loop::items::agathion`).
 
 use rustc_hash::FxHashMap;
 

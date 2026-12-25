@@ -10,7 +10,8 @@ use crate::game_loop::party;
 use crate::game_loop::servitor;
 use crate::game_loop::skills::effects::damage::broadcast_vitals;
 use crate::model::components::stats::Vitals;
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::model::ticks::ms_to_ticks;
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 /// `Npc.doDie`'s "Apply Mp Rewards": start a drip for the killing player,

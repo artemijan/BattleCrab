@@ -34,8 +34,9 @@ use crate::game_loop::npc::{self, bosses::grand_boss::find_spawned};
 use crate::game_loop::space::position::pos_of;
 use crate::model::Player;
 use crate::model::event::{KrateisArenaState, KrateisClock, KrateisStep};
+use crate::model::ticks::ms_to_ticks;
 use crate::network::server_packets::{self, SmParam, sm_ids};
-use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
 const ENTRANCE_MANAGER: i32 = 32503;

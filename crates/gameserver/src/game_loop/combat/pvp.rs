@@ -10,9 +10,10 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::model::Player;
 use crate::model::components::combat::PvpState;
+use crate::model::region::regions_adjacent;
 use crate::network::server_packets;
 use crate::session::ClientSession;
-use crate::world::{World, regions_adjacent};
+use crate::world::World;
 
 use crate::game_loop::character::{good_evil, player_info};
 use crate::game_loop::helpers::{client_for_player, send_sm_to_player, send_to_client};
