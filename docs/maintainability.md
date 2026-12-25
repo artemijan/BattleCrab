@@ -126,3 +126,18 @@ commit. To find the maximum, set both thresholds to 1 for one run of
 | Largest function (lines / cognitive complexity) | 951 / 222, `db/commands/mod.rs` |
 
 ## Rounds
+
+### Round M1 (2026-12-25)
+
+| Area | Result |
+|---|---|
+| Tooling | CI job "Dupes & shear" runs `cargo dupes check` and `cargo shear`, and blocks a deploy on failure; clippy ratchets `too_many_lines` 951 and `cognitive_complexity` 222 in `clippy.toml`; `num-bigint-dig` moved to loginserver dev-dependencies |
+| True copies | 31 quest families and 3 non-script groups collapsed: new `scripts/quest_kinds/` (faction_daily, embryo_avengers, residence_dungeon, exalted, istina, balthus_awakening, kills, talk); one copy kept for 7 more; `semicolon_list` and `instance_id_set` in `data/skill_data/build`; net −299 lines; 20 stale ignore entries removed, 2 added |
+| Lower layers → `game_loop` | 0 (was 36 sites in 13 files). Moved down: `Faction` → `enums`, NPC base stats → `model/npc_stats`, armor-set sums → `model/armor_sets`, `game_time` → `model`, equipment gates → `model/equip_conditions`, `total_load`, `is_under_siege`, `Castle::tax_percent`, henna slot restore, `DUAL_CLASS_SKILLS`. Moved up: the movement tick → `game_loop/space/movement`, `player_view`, `read_htm_for*` → `game_loop/helpers/html` |
+| `game_loop` → `scripts` | 0 (was 96 sites in 27 files). `game_loop/script_hooks.rs` (`ScriptHooks`, plain `fn` pointers), filled by `scripts/hooks.rs`, installed in `World::new`; grand-boss ids and lair zones moved into `npc/bosses/grand_boss.rs`; `AdminGraciaSeeds` moved into `scripts/energy_seeds.rs` |
+| Tests | 6772 passed; only import paths changed |
+
+Left for M2:
+- `world.rs` (9 fields typed with script structs, the hooks/registry install), `scheduler.rs` and `session.rs` still name `game_loop`/`scripts`: they are top-level files below `game_loop` in the layering.
+- Re-exports in `game_loop/mod.rs` (`abnormal`, the boss modules) and the `pub(crate) use sub::*` globs in `helpers/mod.rs`.
+- Review `.dupes-ignore.toml` (852 entries). Do not use `cargo dupes cleanup` as-is: it drops ~190 unrelated entries in this repo.
