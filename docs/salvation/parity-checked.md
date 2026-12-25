@@ -667,3 +667,14 @@ Audit: `parity-audit-2026-12-24-round38-backlog-tail.md`.
 | Gone target | a walk in progress runs to its end, then `doCast` fails with ActionFailed and IDLE |
 | Merge | the NextAction tests load the real skill table (15484 is not in the test set) |
 
+## Round 39 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round39-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Toggles | after the switch-off/group step a toggle goes Java's route: fake death, target handler, `checkCondition`, the queue (held mid-swing/cast), `setIntention` → `doCast` → `castSkill` (MP/HP/mute/weapon/reagent/fame/event); no ActionFailed after a toggle goes on; J, fixed: a toggle ends its cast (good toggle keeps the interrupted intention, offensive or walk-to-cast goes IDLE) |
+| Gone target | the walk to a creature follows it (`startFollow` sets the AI target), so its leaving the world ends the cast at once through `onActionForgetObject` |
+| NextAction | the recast uses the finished cast's sub-level |
+| Events | `isOnEvent` refuses teleport and escape skills (cast and timed item skill) |
+
