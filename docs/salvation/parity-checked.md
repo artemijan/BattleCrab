@@ -708,3 +708,14 @@ Audits: `parity-audit-2026-12-24-round42-backlog-*` (two slices).
 | Secondary auth | a `CharacterSelect` before the PIN rows load opens the window once they arrive |
 | Merge | `config_census` limit lowered by one (`FakePlayerChat`); the fake tests use the admin world for `//fakechat` |
 
+## Round 43 (2026-12-25)
+
+Audits: `parity-audit-2026-12-24-round43-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| Despawn | every holder kind (attack, interact, follow, pick-up, cast) out of the object's surrounding regions keeps it and walks to its last spot; arrival refuses as Java's handlers do (J, fixed: no chat window of a despawned NPC; a running cast at a gone target stops, SM 748 out of range); an attack on a dead NPC still forgets at once |
+| Move click | `onIntentionMoveTo`: stunned/asleep/paralysed/skill-blocked saves the move with ActionFailed, rooted changes to MOVE_TO with ActionFailed, no StopMove; the stun end drops the saved move; a despawned walking NPC stands at its last spot (compared, matches) |
+| Fake players | behind `EnableFakePlayers` (off on the dist): the nine AI keys, NPC reputation, auto-attack/peace/guard arms, PvP flagging both ways with `PvpFlaggingStopTask`, `RecieveAdventurerBuffs`, AggroFPC sparing, CP and Transfer Pain, kill rewards and the fpcKill reputation, shots, aggressive target pick, running, NpcClick follow, bot report, Wisp; loot and the water re-send left |
+| Merge | the round 36 despawn test puts the player in the NPC's region |
+

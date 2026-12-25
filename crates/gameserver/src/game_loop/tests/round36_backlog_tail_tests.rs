@@ -130,6 +130,8 @@ fn a_despawned_attack_target_is_forgotten() {
     let _rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     add_test_npc(&mut world, FOLK, FOLK_ID, "Folk", 900, 900, 0, 0);
     world.objects.add_components(&FOLK, RegionCell((0, 0, 0)));
+    // In view: since round 43 only the NPC's surrounding regions forget it.
+    world.objects.add_components(&ME, RegionCell((0, 0, 0)));
     world.objects.add_components(
         &ME,
         Intent(PlayerIntent::Attack {

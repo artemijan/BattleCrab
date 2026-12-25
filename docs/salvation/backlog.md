@@ -22,6 +22,8 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** Despawn/stun tail: selections are released for every player on a despawn (Java clears `setTarget` only in the surrounding regions); respawn object-id reuse not checked; a held-back move replayed while still skill-disabled goes back without Java's ActionFailed; `AttackFinish` still fires after a stun aborts the swing (a queued skill enters `useMagic` during the stun); fear, pull and `//walk` skip `onIntentionMoveTo`'s rest/busy branches — round43-backlog-ai §Left
+- [ ] **M** NPC tail found with fake players: a monster never sees a guard as auto-attackable; `CreatureAI.onActionDeath` does not set a dying NPC to walking; `callSkill`'s per-target consequences run for NPC casters (Java: player casters only); `AnnouncePkPvP` (off on the dist) not ported; `Guard.onAction`'s fake first-click attack intention — round43-backlog-fake §Left
 ## Network/packets
 
 - [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): everything but their loot is ported; left are `Attackable.doItemDrop`'s fake-killer drops with `AttackableAI`'s pickup (`FakePlayerCanDropItems` / `FakePlayerCanPickup`, read but inert) and `WaterZone`'s info re-send on entering/leaving water (no NPC re-send is ported) — round43-backlog-fake §Left
