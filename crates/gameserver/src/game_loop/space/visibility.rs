@@ -911,8 +911,9 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     let Some(region) = player_region(world, object_id) else {
         return;
     };
-    // A CAST aimed at the leaver keeps it at its last spot, in view or not.
-    crate::game_loop::combat::keep_leaving_cast_target_spot(world, object_id);
+    // Every intention or running cast aimed at the leaver keeps its last
+    // spot, in view or not; the forget below ends the in-view ones.
+    crate::game_loop::combat::keep_leaving_target_spot(world, object_id);
     let mut observers: Vec<(u32, i32)> = Vec::new();
     for (&cid, cs) in &world.clients {
         if let ClientSession::InGame(s) = cs {

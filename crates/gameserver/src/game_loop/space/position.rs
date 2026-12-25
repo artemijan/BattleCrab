@@ -24,8 +24,8 @@ use crate::model;
 /// (Java runs `CellPathFinding.findPath` synchronously at this point).
 /// Door-crossing is skipped as out of scope; the GM teleport-mode switch is
 /// ported (see [`take_admin_tele_mode`]). Java's "remove queued skill upon move request" is
-/// covered by the busy branch overwriting the `QueuedAction` slot — outside
-/// a cast/swing the slot is always empty, so there is nothing to clear.
+/// covered by the one `QueuedAction` slot: a held-back click overwrites it,
+/// any other clears it ([`on_intention_move_to`]).
 /// `Player.updateNotMoveUntil`: `now + NpcTalkBlockingTime`.
 pub(crate) fn update_not_move_until(world: &mut World, object_id: i32) {
     let until =
@@ -196,42 +196,48 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     // nothing below depends on the order of the two.
     crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
 
-    // Stunned/asleep/paralyzed or rooted players can't move either — the rest
-    // of `isMovementDisabled`'s effect-driven terms.
-    if crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::stop_move(object_id, cur.x, cur.y, cur.z, cur.heading),
-        );
+    on_intention_move_to(
+        world,
+        client_id,
+        object_id,
+        (pkt.target_x, pkt.target_y, target_z),
+    );
+}
+
+/// `setIntention(MOVE_TO, loc)` for a player: `AbstractAI.setIntention`'s
+/// `stopFollow()`, then `PlayerAI.onIntentionMoveTo` — the move click, and
+/// the held-back move's replay (`onActionReadyToAct` / the cast's finish).
+///
+/// - REST: `ActionFailed`, nothing else (a seated player stays seated, through
+///   the sit and stand-up animations).
+/// - `isAllSkillsDisabled() || isCastingNow() || isAttackingNow()` (stunned,
+///   asleep, paralysed or skill-blocked; mid-cast; mid-swing):
+///   `ActionFailed` and `saveNextIntention(MOVE_TO)`, the standing intention
+///   left as it is. Mid-swing the `Intent` stays (an attack's loop waits for
+///   the replay); mid-cast the intention is CAST and the `Intent` the port
+///   keeps is the one the cast would resume, Java's `_nextIntention`, which
+///   the saved move overwrites. The cast or swing is not aborted. A stun's
+///   end (`BlockActions.onExit` → ACTIVE) forgets the saved move.
+/// - Otherwise `changeIntention(MOVE_TO)` replaces the intention and forgets
+///   a saved move, `abortAttack()` finds no swing (the branch above took it),
+///   and `moveTo` walks or, movement-disabled (rooted, overloaded,
+///   fishing, in a movie), answers `ActionFailed` alone
+///   ([`intention_move_to`]). No `StopMove` in any branch.
+///
+/// A dead player is answered `ActionFailed` (`moveTo`'s `isAlikeDead`).
+pub(crate) fn on_intention_move_to(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target: (i32, i32, i32),
+) {
+    crate::game_loop::combat::stop_follow(world, object_id);
+    if crate::game_loop::character::sit_stand::is_resting(world, object_id)
+        || helpers::is_dead(world, object_id)
+    {
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // `PlayerAI.onIntentionMoveTo`'s first branch: `if (getIntention() ==
-    // AI_INTENTION_REST) { clientActionFailed(); return; }` — a seated player
-    // stays put, and stays seated: Java neither stands them up nor moves them,
-    // it just drops the click. The refusal outlives the 2.5 s sit animation and
-    // covers the 2.5 s stand-up animation too, since REST is only released by
-    // `StandUpTask` (which clears the seated flag in the same breath).
-    if crate::game_loop::character::sit_stand::is_resting(world, object_id) {
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
-    // Dead players can't move at all (`isMovementDisabled`).
-    if helpers::is_dead(world, object_id) {
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
-    // Java `PlayerAI.onIntentionMoveTo`: a move request while busy (mid-cast
-    // or mid-swing, `isCastingNow || isAttackingNow`) is rejected with
-    // ActionFailed (the cast/swing is NOT aborted) but saved as the next
-    // intention (`saveNextIntention`), replayed when the cast stops
-    // (`stop_casting`) or the swing ends (`AttackFinish` / the think's
-    // `onActionReadyToAct`), which then sets MOVE_TO. `setIntention` stops a
-    // running follow first. The standing intention is left as it is: mid-swing
-    // the `Intent` stays (an attack's loop waits for the replay); mid-cast the
-    // intention is CAST and the `Intent` the port keeps is the one the cast
-    // would resume, Java's `_nextIntention`, which the saved move overwrites.
     let mid_swing = world
         .objects
         .get_component::<components::combat::AttackState>(&object_id)
@@ -239,8 +245,7 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     let casting = world
         .objects
         .has_component::<components::combat::Casting>(&object_id);
-    if mid_swing || casting {
-        crate::game_loop::combat::stop_follow(world, object_id);
+    if crate::game_loop::abnormal::all_skills_disabled(world, object_id) || mid_swing || casting {
         if casting {
             world
                 .objects
@@ -249,31 +254,26 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         world.objects.add_components(
             &object_id,
             components::combat::QueuedAction::Move {
-                x: pkt.target_x,
-                y: pkt.target_y,
-                z: target_z,
+                x: target.0,
+                y: target.1,
+                z: target.2,
             },
         );
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // A manual move click replaces an attack loop (MOVE_TO intention).
-    if world
+    // `changeIntention(MOVE_TO)` forgets `_nextIntention`; `MoveToLocation`
+    // then drops `_queuedSkill` (one slot here; a replay found it empty).
+    world
         .objects
-        .has_component::<components::combat::Intent>(&object_id)
-    {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
-    }
-
-    intention_move_to(
-        world,
-        client_id,
-        object_id,
-        cur,
-        (pkt.target_x, pkt.target_y, target_z),
-    );
+        .remove_component::<components::combat::Intent>(&object_id);
+    world
+        .objects
+        .remove_component::<components::combat::QueuedAction>(&object_id);
+    let Some(cur) = maybe_position(world, object_id) else {
+        return;
+    };
+    intention_move_to(world, client_id, object_id, cur, target);
 }
 
 /// The GM click-to-move latch (`Player.getTeleMode()`) armed from the
@@ -588,6 +588,13 @@ pub(crate) fn intention_move_to(
         .add_components(&object_id, components::combat::MoveToIntent);
     crate::game_loop::social::couple_action::on_intention(world, object_id, false);
     crate::game_loop::character::sit_stand::on_move_intention(world, object_id);
+    // `AbstractAI.moveTo`: `if (!_actor.isMovementDisabled())` walks, else
+    // `clientActionFailed()` — a rooted player keeps the MOVE_TO intention and
+    // gets no `StopMove`.
+    if crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     // `AbstractAI.moveTo`: `_clientMovingToPawnOffset = 0` (the pawn kept).
     if let Some(s) = world
         .objects

@@ -684,10 +684,13 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
         return;
     }
+    // A target that left the world out of this player's view: Java's AI
+    // still holds it, alive, at its last spot (`players_forget_object`).
+    let gone = gone_target_spot(world, object_id, target_object_id);
     // Target gone or dead → Java `checkTargetLostOrDead` → `setIntention(ACTIVE)`,
     // IDLE for a player: the chase (follow and walk) stops too. A breached
     // siege gate counts as dead.
-    if target_is_dead(world, target_object_id) {
+    if gone.is_none() && target_is_dead(world, target_object_id) {
         set_player_idle_intention(world, object_id);
         // "Notify the target": `setTarget(null)`.
         world
@@ -740,7 +743,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     let Some(attacker) = combatant(world, object_id) else {
         return;
     };
-    let Some(target) = combatant(world, target_object_id) else {
+    let Some(target) = combatant(world, target_object_id).or(gone) else {
         return;
     };
     // `maybeMoveToPawn(target, getPhysicalAttackRange())` — the weapon's range,
@@ -756,6 +759,15 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     }
     // In reach: stop the chase and swing.
     position::stop_movement(world, object_id);
+    // `doAutoAttack` on a target out of the world: `!isInSurroundingRegion(
+    // target)` (its region is gone) → `setIntention(ACTIVE)` + `ActionFailed`.
+    if left_world(world, target_object_id) {
+        set_player_idle_intention(world, object_id);
+        if let Some(cid) = helpers::client_for_player(world, object_id) {
+            helpers::send_action_failed(world, cid);
+        }
+        return;
+    }
     // A siege door takes damage through the gate path (no miss/crit/shield/AI);
     // everything else goes through the shared creature swing.
     if world
@@ -955,16 +967,7 @@ pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id
         )
         && let Some(target) = combatant(world, object_id)
     {
-        world.objects.add_components(
-            &player_oid,
-            components::combat::CastTargetLastSeen {
-                target_object_id: object_id,
-                x: target.x,
-                y: target.y,
-                z: target.z,
-                collision_radius: target.collision_radius,
-            },
-        );
+        keep_last_seen(world, player_oid, object_id, &target);
     }
     if ai_aim != Some(object_id) {
         return;
@@ -979,92 +982,87 @@ pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id
     }
 }
 
-/// A player leaving the world (`decayMe`) while CAST intentions aim at it:
-/// Java's `removeVisibleObject` notifies only the creatures in the
-/// surrounding regions, so a caster out of view keeps the object in its
-/// `_castTarget`, standing where it logged out, and once free walks there
-/// (the follow, with its 3000 give-up) and has `doCast` refuse it. Every
-/// such holder gets that last spot as its
-/// [`components::combat::CastTargetLastSeen`]; the ones in view then run
-/// their forget, which re-writes it or ends the CAST.
-pub(crate) fn keep_leaving_cast_target_spot(world: &mut World, object_id: i32) {
+/// Write `target`'s spot as `holder`'s
+/// [`components::combat::CastTargetLastSeen`] for `object_id`: Java's AI
+/// keeps the object itself, frozen where it left the world; the port keeps
+/// its coordinates and collision radius, which is all `maybeMoveToPawn`, the
+/// follow task and `launchSkill`'s range check read of it.
+fn keep_last_seen(world: &mut World, holder: i32, object_id: i32, target: &Combatant) {
+    world.objects.add_components(
+        &holder,
+        components::combat::CastTargetLastSeen {
+            target_object_id: object_id,
+            x: target.x,
+            y: target.y,
+            z: target.z,
+            collision_radius: target.collision_radius,
+        },
+    );
+}
+
+/// Whether `holder`'s intention (attack, interact, follow, pick-up, cast) or
+/// its running cast aims at `object_id`: the AI references that walk to or
+/// act on the object, and so read its last spot once it has left the world.
+fn intends_object(world: &World, holder: i32, object_id: i32) -> bool {
+    let intended = world
+        .objects
+        .get_component::<components::combat::Intent>(&holder)
+        .is_some_and(|i| match i.0 {
+            PlayerIntent::Attack { target_object_id }
+            | PlayerIntent::Interact { target_object_id }
+            | PlayerIntent::Follow { target_object_id }
+            | PlayerIntent::Cast {
+                target_object_id, ..
+            } => target_object_id == object_id,
+            PlayerIntent::PickUp { item_object_id } => item_object_id == object_id,
+        });
+    intended
+        || world
+            .objects
+            .get_component::<components::combat::Casting>(&holder)
+            .is_some_and(|c| c.0.target_object_id == object_id)
+}
+
+/// An ATTACK intention aimed at a dead `object_id`: Java's next `thinkAttack`
+/// drops it (`checkTargetLostOrDead`: `setIntention(ACTIVE)`,
+/// `setTarget(null)`), which is where the forget ends too, so such a holder
+/// forgets at once wherever it stands.
+fn attacks_dead(world: &World, holder: i32, object_id: i32, target: &Combatant) -> bool {
+    target.dead
+        && matches!(
+            world.objects.get_component::<components::combat::Intent>(&holder),
+            Some(components::combat::Intent(PlayerIntent::Attack { target_object_id }))
+                if *target_object_id == object_id
+        )
+}
+
+/// A player leaving the world (`decayMe`) while intentions or running casts
+/// aim at it: Java's `removeVisibleObject` notifies only the creatures in the
+/// surrounding regions, so a holder out of view keeps the object in its AI,
+/// standing where it logged out: the walk goes on there (the follow, with its
+/// 3000 give-up), and the arrival refuses it (`doAutoAttack`'s
+/// `isInSurroundingRegion`, `doCast`; the interact refusal is a J fix, see
+/// [`player_interact_think`]), or a FOLLOW stands there. Every such holder
+/// gets that last spot as its [`components::combat::CastTargetLastSeen`];
+/// the ones in view then run their forget, which ends the intention or
+/// re-writes the spot. An attack on a dead leaver is dropped by the next
+/// think (`checkTargetLostOrDead`), which needs no spot.
+pub(crate) fn keep_leaving_target_spot(world: &mut World, object_id: i32) {
     let Some(target) = combatant(world, object_id) else {
         return;
     };
-    let mut holders: Vec<i32> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, i)| {
-            if matches!(i.0, PlayerIntent::Cast { target_object_id, .. } if target_object_id == object_id)
-                && p.object_id != object_id
-            {
-                holders.push(p.object_id);
-            }
-        });
+    let mut holders = object_holders(world, object_id);
+    holders.retain(|&holder| {
+        intends_object(world, holder, object_id) && !attacks_dead(world, holder, object_id, &target)
+    });
     for holder in holders {
-        world.objects.add_components(
-            &holder,
-            components::combat::CastTargetLastSeen {
-                target_object_id: object_id,
-                x: target.x,
-                y: target.y,
-                z: target.z,
-                collision_radius: target.collision_radius,
-            },
-        );
+        keep_last_seen(world, holder, object_id, &target);
     }
 }
 
-/// [`player_forget_object`] for every player whose AI holds `object_id`,
-/// whose running cast aims at it, or whose CAST intention does, for an
-/// object leaving the world (despawn, decay, a ground item taken, a
-/// teleport's `decayMe`).
-///
-/// `cast_view_region` is the region an NPC leaves from. Java's
-/// `removeVisibleObject` notifies only the creatures in its surrounding
-/// regions, so a CAST intention aimed at the NPC from out of view keeps it in
-/// `_castTarget`, standing at its last spot: that holder gets the spot as its
-/// [`components::combat::CastTargetLastSeen`] and no forget, and its walk
-/// goes on there (the follow, with its 3000 give-up), where `doCast` refuses
-/// the gone target. Other holders forget wherever they are.
-pub(crate) fn players_forget_object(
-    world: &mut World,
-    object_id: i32,
-    cast_view_region: Option<crate::world::RegionKey>,
-) {
-    let mut kept: Vec<i32> = Vec::new();
-    if let Some(region) = cast_view_region
-        && let Some(target) = combatant(world, object_id)
-    {
-        world
-            .objects
-            .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, i)| {
-                if matches!(i.0, PlayerIntent::Cast { target_object_id, .. } if target_object_id == object_id)
-                {
-                    kept.push(p.object_id);
-                }
-            });
-        kept.retain(|&holder| {
-            position::region_cell_of(world, holder)
-                .is_some_and(|r| !crate::world::regions_adjacent(region, r))
-                && !world
-                    .objects
-                    .get_component::<components::combat::Casting>(&holder)
-                    .is_some_and(|c| c.0.target_object_id == object_id)
-        });
-        for &holder in &kept {
-            world.objects.add_components(
-                &holder,
-                components::combat::CastTargetLastSeen {
-                    target_object_id: object_id,
-                    x: target.x,
-                    y: target.y,
-                    z: target.z,
-                    collision_radius: target.collision_radius,
-                },
-            );
-        }
-    }
+/// The players other than `object_id` whose intention, AI target or running
+/// cast is `object_id`.
+fn object_holders(world: &mut World, object_id: i32) -> Vec<i32> {
     let mut holders: Vec<i32> = Vec::new();
     world
         .objects
@@ -1096,10 +1094,53 @@ pub(crate) fn players_forget_object(
                 holders.push(p.object_id);
             }
         });
-    for holder in holders {
-        if holder != object_id && !kept.contains(&holder) {
-            player_forget_object(world, holder, object_id);
+    holders.retain(|&h| h != object_id);
+    holders
+}
+
+/// `World.removeVisibleObject(object, oldRegion)` at the players' AIs, for an
+/// object leaving the world (an NPC's despawn or decay, a ground item taken
+/// or decayed, an NPC teleport's `decayMe`) from `view_region`:
+/// [`player_forget_object`] for every player whose AI holds `object_id`,
+/// whose running cast aims at it, or whose intention does, **in view** —
+/// standing in a region around `view_region` (any instance: the region sets
+/// are shared).
+///
+/// A holder out of view is not notified, so its AI keeps the object, frozen
+/// at its last spot: the holder gets the spot as its
+/// [`components::combat::CastTargetLastSeen`], its walk goes on there (the
+/// follow, with its 3000 give-up), and the arrival refuses the gone object
+/// (`doAutoAttack`'s `isInSurroundingRegion`, `doCast`, `doPickupItem`'s
+/// `isSpawned`; the interact refusal is a J fix, see
+/// [`player_interact_think`]), a FOLLOW stands there, and a running cast
+/// goes on to its launch, which refuses it ([`gone_target_spot`]). An AI
+/// target an ended intention left behind stays as it is. The exception is an
+/// ATTACK on a dead NPC, which Java's next think drops: it forgets now. An
+/// NPC teleport keeps the live object for such a holder (Java's AI holds the
+/// same object), and the spot is not read while the object has a position.
+pub(crate) fn players_forget_object(
+    world: &mut World,
+    object_id: i32,
+    view_region: crate::world::RegionKey,
+) {
+    // A ground item is a plain `WorldObject`: only its position is kept.
+    let spot = combatant(world, object_id)
+        .or_else(|| maybe_position(world, object_id).map(|p| stationary_pawn(&p)));
+    for holder in object_holders(world, object_id) {
+        let out_of_view = position::region_cell_of(world, holder)
+            .is_some_and(|r| !crate::world::regions_adjacent(view_region, r));
+        let attacks_dead = spot
+            .as_ref()
+            .is_some_and(|t| attacks_dead(world, holder, object_id, t));
+        if out_of_view && !attacks_dead {
+            if let Some(target) = spot.as_ref()
+                && intends_object(world, holder, object_id)
+            {
+                keep_last_seen(world, holder, object_id, target);
+            }
+            continue;
         }
+        player_forget_object(world, holder, object_id);
     }
 }
 
@@ -1206,11 +1247,11 @@ fn maybe_move_to_pawn(
     // `target.isCreature() && !target.isDoor()` — only a creature is
     // followed. A siege gate or a ground item is walked to with a plain
     // `moveToPawn`, so it never enters the follow registry and therefore never
-    // earns the hysteresis below (`isFollowing()` is false for it). A cast
-    // target that has left the world is still the creature Java's
-    // `_castTarget` holds, standing at its last spot
-    // ([`components::combat::CastTargetLastSeen`]): it is followed too, with
-    // the 3000 give-up and the +100 band.
+    // earns the hysteresis below (`isFollowing()` is false for it). A
+    // creature that has left the world is still the object Java's AI holds,
+    // standing at its last spot ([`gone_target_spot`]): it is followed too,
+    // with the 3000 give-up and the +100 band. A gone ground item (the
+    // pick-up's) is still not a creature.
     let followable = if maybe_position(world, target_object_id).is_some() {
         world
             .objects
@@ -1219,7 +1260,13 @@ fn maybe_move_to_pawn(
                 .objects
                 .has_component::<crate::model::door::Door>(&target_object_id)
     } else {
-        cast_target_last_seen(world, object_id, target_object_id).is_some()
+        gone_target_spot(world, object_id, target_object_id).is_some()
+            && !matches!(
+                world
+                    .objects
+                    .get_component::<components::combat::Intent>(&object_id),
+                Some(components::combat::Intent(PlayerIntent::PickUp { .. }))
+            )
     };
 
     let following = world
@@ -1395,17 +1442,21 @@ fn follow_step(
     chase_pawn(world, object_id, target_object_id, target, follow_range);
 }
 
-/// The gone cast target `target_object_id` as `maybeMoveToPawn` and the
-/// follow task read it: standing at its last spot, with its collision radius
-/// ([`components::combat::CastTargetLastSeen`]).
-fn cast_target_last_seen(
+/// A target `target_object_id` that has left the world, as `holder`'s AI
+/// still reads it: standing at its last spot, with its collision radius
+/// ([`components::combat::CastTargetLastSeen`]). `None` while the object has
+/// a position (it is read live then) or when no spot was kept for it.
+pub(crate) fn gone_target_spot(
     world: &World,
-    object_id: i32,
+    holder: i32,
     target_object_id: i32,
 ) -> Option<Combatant> {
+    if maybe_position(world, target_object_id).is_some() {
+        return None;
+    }
     let seen = world
         .objects
-        .get_component::<components::combat::CastTargetLastSeen>(&object_id)
+        .get_component::<components::combat::CastTargetLastSeen>(&holder)
         .copied()
         .filter(|s| s.target_object_id == target_object_id)?;
     Some(Combatant {
@@ -1417,6 +1468,17 @@ fn cast_target_last_seen(
             heading: 0,
         })
     })
+}
+
+/// Java's `!isSpawned()` for an AI's target: the object has no position
+/// any more (despawned, logged out), or it is an NPC kept outside the world
+/// (`withdraw_npc`: no `RegionCell`, a decayed minion waiting to respawn).
+fn left_world(world: &World, object_id: i32) -> bool {
+    maybe_position(world, object_id).is_none()
+        || (world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&object_id)
+            && position::region_cell_of(world, object_id).is_none())
 }
 
 /// [`maybe_move_to_pawn`] with the pawn resolved from the store — the shape
@@ -1687,10 +1749,10 @@ pub(crate) fn take_chase_path_reply(
         return true;
     };
     // A ground item is a plain `WorldObject`: only its position is read. A
-    // cast target gone from the world is walked to at its last spot.
+    // target gone from the world is walked to at its last spot.
     let Some(target) = combatant(world, state.target_object_id)
         .or_else(|| maybe_position(world, state.target_object_id).map(|p| stationary_pawn(&p)))
-        .or_else(|| cast_target_last_seen(world, object_id, state.target_object_id))
+        .or_else(|| gone_target_spot(world, object_id, state.target_object_id))
     else {
         return true;
     };
@@ -1891,17 +1953,18 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     // one `in_cast_range` applies, so arriving here means `castSkill`'s range
     // test passes too.
     //
-    // A cast target that has left the world: a walk that followed it (or
-    // walked to it) made it the AI target, so the forget ended the CAST
-    // ([`player_forget_object`]). One that did not — the caster was rooted,
-    // or in a non-combat form — still holds the CAST, and Java's
+    // A cast target that has left the world: in view, a walk that followed
+    // it (or walked to it) made it the AI target, so the forget ended the
+    // CAST ([`player_forget_object`]). One that did not — the caster was
+    // rooted, or in a non-combat form — or one out of view
+    // ([`players_forget_object`]) still holds the CAST, and Java's
     // `_castTarget` still holds the object at its last coordinates: once
     // free the caster walks there, and the arrival's `doCast` refuses it
     // (`ActionFailed`, IDLE). With no last spot kept (it left before this
     // CAST was set), a running walk is walked out and `doCast` refuses.
     let walking = if maybe_position(world, target_object_id).is_some() {
         maybe_move_to_pawn_oid(world, object_id, target_object_id, skill.cast_range)
-    } else if let Some(pawn) = cast_target_last_seen(world, object_id, target_object_id) {
+    } else if let Some(pawn) = gone_target_spot(world, object_id, target_object_id) {
         maybe_move_to_pawn(world, object_id, target_object_id, &pawn, skill.cast_range)
     } else {
         position::is_moving(world, object_id)
@@ -2035,11 +2098,14 @@ fn player_follow_think(world: &mut World, object_id: i32) {
 /// `CreatureFollowTaskManager.follow(player, -1)`: a fresh `Rnd.get(50, 100)`
 /// range measured centre to centre in 3D; outside it, `moveToPawn` back to
 /// that range; the target gone or more than 3000 away sets IDLE
-/// (`setIntention(IDLE)`: the walk stops with the intention).
+/// (`setIntention(IDLE)`: the walk stops with the intention). A target that
+/// left the world out of view is still the AI's, standing at its last spot
+/// ([`gone_target_spot`]): the follow walks there and stands.
 fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) {
     let (Some(actor), Some(target)) = (
         combatant(world, object_id),
-        combatant(world, target_object_id),
+        combatant(world, target_object_id)
+            .or_else(|| gone_target_spot(world, object_id, target_object_id)),
     ) else {
         set_player_idle_intention(world, object_id);
         return;
@@ -2086,7 +2152,11 @@ fn player_interact_think(world: &mut World, object_id: i32) {
         return;
     }
     // Target gone → Java `checkTargetLost` → `setIntention(ACTIVE)`: IDLE.
-    let Some(target) = combatant(world, target_object_id) else {
+    // One that left the world out of view is still the AI's, at its last
+    // spot ([`gone_target_spot`]), and is walked to.
+    let Some(target) = combatant(world, target_object_id)
+        .or_else(|| gone_target_spot(world, object_id, target_object_id))
+    else {
         set_player_idle_intention(world, object_id);
         return;
     };
@@ -2098,6 +2168,19 @@ fn player_interact_think(world: &mut World, object_id: i32) {
         &target,
         INTERACT_APPROACH_RANGE,
     ) {
+        return;
+    }
+    // Arrived at a target out of the world. Java's `doInteract` runs
+    // `target.onAction(player)` on it all the same: `NpcClick` opens the
+    // chat window of the despawned NPC (a logged-out player's store list),
+    // then `WorldObject.onAction`'s `ActionFailed` and `setIntention(IDLE)`.
+    // J, fixed: a gone target is not talked to; the `ActionFailed` and IDLE
+    // stay.
+    if left_world(world, target_object_id) {
+        if let Some(cid) = helpers::client_for_player(world, object_id) {
+            helpers::send_action_failed(world, cid);
+        }
+        set_player_idle_intention(world, object_id);
         return;
     }
     // Arrived: stop the chase leg and re-run the interact click.
@@ -2201,22 +2284,30 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    // `checkTargetLost` — someone else got there first, or it decayed:
-    // `setIntention(ACTIVE)`, IDLE for a player.
-    let (Some(item_pos), true) = (
+    // `checkTargetLost` — someone else got there first, or it decayed, in
+    // view of this player: the forget set it IDLE. Out of view the AI still
+    // holds the item at its last spot ([`gone_target_spot`]) and walks there.
+    let gone = gone_target_spot(world, object_id, item_object_id);
+    let item_gone = gone.is_some();
+    let item = match (
         maybe_position(world, item_object_id),
         world
             .objects
             .has_component::<components::commerce::GroundItem>(&item_object_id),
-    ) else {
-        set_player_idle_intention(world, object_id);
-        return;
+    ) {
+        // The item is a plain `WorldObject`, so `maybeMoveToPawn` adds only
+        // the picker's collision radius to the 36-unit offset — and never
+        // follows it, which is why a pick-up gets none of the moving-target
+        // slack a creature chase does.
+        (Some(item_pos), true) => stationary_pawn(&item_pos),
+        _ => {
+            let Some(spot) = gone else {
+                set_player_idle_intention(world, object_id);
+                return;
+            };
+            spot
+        }
     };
-    // The item is a plain `WorldObject`, so `maybeMoveToPawn` adds only the
-    // picker's collision radius to the 36-unit offset — and never follows it,
-    // which is why a pick-up gets none of the moving-target slack a creature
-    // chase does.
-    let item = stationary_pawn(&item_pos);
     if maybe_move_to_pawn(
         world,
         object_id,
@@ -2235,12 +2326,45 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
+    if item_gone {
+        gone_pickup_refused(world, client_id, object_id);
+        return;
+    }
     crate::game_loop::items::ground_items::pickup_ground_item(
         world,
         client_id,
         object_id,
         item_object_id,
     );
+}
+
+/// `Player.doPickupItem` on an item that left the world out of the picker's
+/// view: past the trade gate (`YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING`
+/// and `ActionFailed`), `ActionFailed`, `StopMove` to the picker, then the
+/// `!target.isSpawned()` refusal's own `ActionFailed`.
+fn gone_pickup_refused(world: &mut World, client_id: u32, object_id: i32) {
+    set_player_idle_intention(world, object_id);
+    if world
+        .objects
+        .has_component::<components::commerce::Trade>(&object_id)
+    {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_PICK_UP_OR_USE_ITEMS_WHILE_TRADING,
+            &[],
+        );
+        return;
+    }
+    helpers::send_action_failed(world, client_id);
+    if let Some(pos) = maybe_position(world, object_id) {
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::stop_move(object_id, pos.x, pos.y, pos.z, pos.heading),
+        );
+    }
+    helpers::send_action_failed(world, client_id);
 }
 
 // ---------------------------------------------------------------------------
@@ -2295,17 +2419,20 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
     };
     match action {
         QueuedAction::Move { x, y, z } => {
-            let Some(cur) = maybe_position(world, object_id) else {
+            // Still skill-disabled (stunned, asleep, paralysed, skill-blocked),
+            // `onIntentionMoveTo` saves the move again with an `ActionFailed`.
+            // The port's think asks every tick where Java waits for the next
+            // `READY_TO_ACT`, so the move goes back to the slot without the
+            // packet; a stun's end (`BlockActions.onExit` → ACTIVE) forgets
+            // it.
+            if crate::game_loop::abnormal::all_skills_disabled(world, object_id) {
+                world.objects.add_components(&object_id, action);
                 return;
-            };
-            // `setIntention(MOVE_TO)`: `stopFollow()`, then
-            // `changeIntention(MOVE_TO)` replaces the intention a mid-swing
+            }
+            // `setIntention(MOVE_TO)`: `stopFollow()`, then `onIntentionMoveTo`
+            // — `changeIntention(MOVE_TO)` replaces the intention a mid-swing
             // click left standing.
-            stop_follow(world, object_id);
-            world
-                .objects
-                .remove_component::<components::combat::Intent>(&object_id);
-            position::intention_move_to(world, client_id, object_id, cur, (x, y, z));
+            position::on_intention_move_to(world, client_id, object_id, (x, y, z));
         }
         QueuedAction::Skill {
             skill_id,

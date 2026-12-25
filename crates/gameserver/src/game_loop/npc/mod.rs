@@ -1526,9 +1526,9 @@ pub(crate) fn withdraw_npc(world: &mut World, npc_oid: i32, region: crate::world
     }
     world.npc_regions.remove(&region, npc_oid);
     // `removeVisibleObject`: `notifyAction(FORGET_OBJECT)` at every onlooker's
-    // AI, then `setTarget(null)`. A CAST aimed at it from out of view keeps
-    // its last spot instead.
-    crate::game_loop::combat::players_forget_object(world, npc_oid, Some(region));
+    // AI, then `setTarget(null)`. A holder out of view keeps its last spot
+    // instead.
+    crate::game_loop::combat::players_forget_object(world, npc_oid, region);
     target::release_target_holders(world, npc_oid);
     broadcast::broadcast_near_region_in(
         world,
@@ -1640,7 +1640,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     // the players around its old position. NPCs hold no `TargetRef` here (an
     // NPC's "target" is its aggro list), so only players need the packet.
     // A player AI holding it forgets it first (`FORGET_OBJECT`).
-    crate::game_loop::combat::players_forget_object(world, npc_oid, Some(old_region));
+    crate::game_loop::combat::players_forget_object(world, npc_oid, old_region);
     target::release_target_holders(world, npc_oid);
     broadcast::broadcast_near_region_in(
         world,

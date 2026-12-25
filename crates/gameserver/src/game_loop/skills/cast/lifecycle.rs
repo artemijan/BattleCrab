@@ -67,8 +67,34 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
     };
 
     // Target gone (logged off / decayed) → quiet stop, like Java's dead-ref
-    // return.
+    // return. A target that left out of the caster's view is still the
+    // caster's (`removeVisibleObject` did not abort the cast), frozen at its
+    // last spot: Java's `effectRange` check still runs on it (SM 748 + the
+    // stop), and in range the skill lands on the gone object. J, fixed: in
+    // range it stops quietly.
     if target_state(world, cast.target_object_id).is_none() {
+        if skill.effect_range > 0
+            && let Some(spot) = crate::game_loop::combat::gone_target_spot(
+                world,
+                player_object_id,
+                cast.target_object_id,
+            )
+            && let Some(caster_pos) = maybe_position(world, player_object_id)
+        {
+            let caster_radius = world
+                .objects
+                .get_component::<crate::model::components::space::Collision>(&player_object_id)
+                .map_or(0.0, |c| c.radius);
+            let (dx, dy, dz) = (
+                f64::from(spot.x - caster_pos.x),
+                f64::from(spot.y - caster_pos.y),
+                f64::from(spot.z - caster_pos.z),
+            );
+            let reach = f64::from(skill.effect_range) + caster_radius + spot.collision_radius;
+            if dx * dx + dy * dy + dz * dz > reach * reach {
+                maybe_distance_too_far(world, player_object_id);
+            }
+        }
         stop_casting(world, player_object_id);
         return;
     }

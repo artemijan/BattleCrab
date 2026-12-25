@@ -65,8 +65,9 @@ fn flags_clear_when_the_buff_ends() {
 // The gates
 // ---------------------------------------------------------------------------
 
-/// A stunned player's move request is refused (and answered with a StopMove so
-/// the client snaps back), while an unstunned one moves.
+/// A stunned player's move request is refused, while an unstunned one moves.
+/// `PlayerAI.onIntentionMoveTo`'s `isAllSkillsDisabled()` branch answers
+/// `ActionFailed` alone (no `StopMove`) and saves the move.
 #[test]
 fn stun_blocks_movement_requests() {
     let (mut world, _db, _l) = cc_world();
@@ -99,9 +100,14 @@ fn stun_blocks_movement_requests() {
     );
     let pkts = drain(&mut vout);
     assert!(
-        pkts.iter()
+        !pkts
+            .iter()
             .any(|p| p[0] == server_packets::opcodes::STOP_MOVE),
-        "the refusal is answered with StopMove"
+        "no StopMove"
+    );
+    assert!(
+        pkts.iter().any(|p| p == &server_packets::action_failed()),
+        "the refusal is answered with ActionFailed"
     );
 }
 

@@ -1362,9 +1362,10 @@ fn handle_buff_expire_inner(
             .objects
             .has_component::<crate::model::Player>(&player_object_id)
     {
-        world
-            .objects
-            .remove_component::<crate::model::components::combat::Intent>(&player_object_id);
+        // `setIntention(ACTIVE)` → a player's IDLE: the intention goes, and
+        // with it a move clicked during the stun (`changeIntention` forgets
+        // `_nextIntention`).
+        crate::game_loop::combat::set_player_idle_intention(world, player_object_id);
     }
     // `ServitorShare.onExit`: the servitors give the share back.
     if shares_with_servitors {

@@ -491,11 +491,13 @@ pub(crate) fn despawn_ground_item(
     region: crate::world::RegionKey,
 ) {
     let instance = instance_of(world, item_oid);
+    // `removeVisibleObject(this, oldRegion)`: a player around the region
+    // walking to pick it up forgets it (`FORGET_OBJECT` → IDLE) before its
+    // selection is released; one out of view walks on to its last spot, read
+    // here while the item is still there.
+    crate::game_loop::combat::players_forget_object(world, item_oid, region);
     world.objects.despawn(&item_oid);
     world.ground_item_regions.remove(&region, item_oid);
-    // `removeVisibleObject`: a player walking to pick it up forgets it
-    // (`FORGET_OBJECT` → IDLE) before its selection is released.
-    crate::game_loop::combat::players_forget_object(world, item_oid, None);
     crate::game_loop::combat::target::release_target_holders(world, item_oid);
     broadcast::broadcast_near_region_in(
         world,
