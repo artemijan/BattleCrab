@@ -687,3 +687,13 @@ Audit: `parity-audit-2026-12-24-round40-backlog-tail.md`.
 | AI target | `AiTarget` mirrors `AbstractAI._target`: set by the attack/interact/follow/pick-up intentions, `startFollow` and `moveToPawn`; cleared on forget, sit, fake death, death, a dead attack target and the cast's `checkTargetLost`; survives IDLE |
 | Casts | a toggle's reuse is the raw delay with no time stamp (`triggerCast`); `CastTask` defers a CAST intention set mid-swing to the swing's end; a rooted caster walks to a gone target's last spot (`CastTargetLastSeen`) once free, then `doCast` refuses |
 
+## Round 41 (2026-12-25)
+
+Audits: `parity-audit-2026-12-24-round41-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| AI | the walk to a gone cast target is Java's follow (latch, grid passes, +100 band, 3000 give-up goes IDLE, path replies walked); a leaving player hands every caster aiming at it its last spot; `MoveToIntent` is the MOVE_TO state (click, held-back move, `//move_to`, fear, pull, auto-play); toggles go through `triggerCast` whole |
+| Create/inventory/admin/login | `EnableFakePlayers`: fake-player names refused at create and name check; `Item._locData` kept and `RequestSaveInventoryOrder` sets each slot (T1 carries it; Java's container is unordered, so no client check needed); `//quest_info` in Java's registration order (generated table); `.changepassword` behind `AllowChangePassword` with the LS reply; secondary auth (PIN) ported whole, off on the dist |
+| Merge | `config_census`' unread-key limit lowered by the two keys that gained readers |
+

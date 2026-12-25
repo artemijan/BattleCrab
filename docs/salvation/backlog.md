@@ -22,8 +22,11 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** Follow tail: a despawned NPC cast target is forgotten by every holder (Java: only those in view, an out-of-view follower keeps walking); `player_follow_pass` gives up past 3000 without stopping the walk; `//editchar`'s intention name treats "moving" as MOVE_TO; a move click mid-swing/cast drops the standing `Intent` (Java leaves it) — round41-backlog-ai §Left
 ## Network/packets
 
+- [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): only the CharacterCreate/name-creatable refusal is ported; look, AI, chat and the other name lookups (whisper, block, party, trade, duel, post, vote, `//fakechat`) are not; a fake template loads as a plain NPC — round41-backlog-misc §Left
+- [ ] **M** Secondary auth: a `CharacterSelect` sent before the PIN state has loaded is held without opening the window — round41-backlog-misc §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
