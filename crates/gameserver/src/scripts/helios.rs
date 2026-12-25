@@ -19,14 +19,13 @@
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::boss_threat;
+use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
 use crate::model::components::combat::Casting;
 use crate::network::server_packets as sp;
 use crate::world::World;
 
-/// The last of his forms, the one whose death counts.
-pub const HELIOS: i32 = 29305;
 const FIRST_FORM: i32 = 29303;
 const SECOND_FORM: i32 = 29304;
 const LEOPOLD: i32 = 29306;
@@ -64,8 +63,6 @@ const COURT: [i32; 14] = [
     MIMILLUS,
 ];
 
-/// `Helios_Zone`.
-pub const THRONE: i32 = 210_109;
 const HELIOS_PLACE: (i32, i32, i32, i32) = (92_771, 161_909, 3494, 38_329);
 const BLUE_LIGHTNING_PLACE: (i32, i32, i32, i32) = (93_208, 161_269, 3489, 0);
 const RED_LIGHTNING_PLACE: (i32, i32, i32, i32) = (92_348, 162_558, 3489, 0);
@@ -185,7 +182,7 @@ pub struct Fight {
 
 /// Everybody at the throne.
 fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, THRONE);
+    let mut players = players_in_zone(world, HELIOS_THRONE);
     players.retain(|&p| instance_of(world, p) == 0);
     players
 }
@@ -195,7 +192,7 @@ fn message(id: i32) -> Vec<u8> {
 }
 
 fn announce(ctx: &QuestCtx, id: i32) {
-    broadcast_to_zone(ctx.world, THRONE, &message(id));
+    broadcast_to_zone(ctx.world, HELIOS_THRONE, &message(id));
 }
 
 /// The raid is on the Superion: he shows himself in a while.

@@ -7,10 +7,10 @@ use super::*;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE as THRONE};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::player::AdminFlags;
-use crate::scripts::helios::{HELIOS, THRONE};
 
 const KEKROPUS: i32 = 34222;
 const FIRST: i32 = 29303;

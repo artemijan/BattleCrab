@@ -18,6 +18,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::servitor::servitors_of;
+use crate::game_loop::upkeep::daily_tasks::GIVE_DANDI_SCROLL;
 use crate::model::components::skills::Buffs;
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
@@ -635,8 +636,6 @@ fn the_power_of_love(ctx: &mut QuestCtx, event: &str) -> Option<String> {
 
 /// Dandy's Dragon Weapons. His 120 PC Café points nobody has.
 pub struct DandysDragonWeapons;
-
-pub const GIVE_DANDI_SCROLL: &str = "GIVE_DANDI_SCROLL";
 
 impl QuestScript for DandysDragonWeapons {
     fn id(&self) -> i32 {

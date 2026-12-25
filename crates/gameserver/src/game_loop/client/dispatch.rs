@@ -1060,7 +1060,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         }
         // `RequestSeedPhase`.
         exop::REQUEST_SEED_PHASE => {
-            let state = crate::scripts::energy_seeds::sod_state(world);
+            let state = (world.script_hooks.sod_state)(world);
             let packet = crate::network::server_packets::ex_show_seed_map_info(state);
             crate::game_loop::helpers::send_to_client(world, client_id, packet);
         }

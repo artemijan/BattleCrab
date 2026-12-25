@@ -44,6 +44,7 @@ pub mod npc;
 pub(crate) mod olympiad;
 pub(crate) mod party;
 pub mod quests;
+pub(crate) mod script_hooks;
 pub(crate) mod servitor;
 pub(crate) mod siege;
 pub(crate) mod skills;

@@ -23,7 +23,7 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 
     // `SinEater`'s `ON_CREATURE_DEATH` bark: on every death, a duel or an
     // arena one included (round 20: it sat inside the penalty gate below).
-    crate::scripts::sin_eater::on_death(world, pet_oid);
+    (world.script_hooks.on_pet_death)(world, pet_oid);
 
     // `if (owner != null && !owner.isInDuel() && (!isInsideZone(PVP) || isInsideZone(SIEGE)))`
     // — no exp is lost to a duel or an arena death.

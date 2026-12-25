@@ -187,13 +187,16 @@ fn reset_world_chat_points(world: &mut World) {
     }
 }
 
+/// The Adventure Guildsman's "used his PC Café lottery ticket" character
+/// variable.
+pub(crate) const USED_PC_LOTTERY_TICKET: &str = "USED_PC_LOTTERY_TICKET";
+/// Dandy's "gave his free scroll" character variable.
+pub(crate) const GIVE_DANDI_SCROLL: &str = "GIVE_DANDI_SCROLL";
+
 /// F141: the Adventure Guildsman's PC Café lottery ticket is one a day, as
 /// its page says; Java never clears the flag.
 fn reset_pc_lottery_ticket(world: &mut World) {
-    forget_everywhere(
-        world,
-        crate::scripts::adventure_guildsman::USED_PC_LOTTERY_TICKET,
-    );
+    forget_everywhere(world, USED_PC_LOTTERY_TICKET);
 }
 
 /// `DandysDragonWeapons.onDailyReset`: his free scroll is one a day.
@@ -202,7 +205,7 @@ fn reset_dandys_scroll(world: &mut World) {
         .long_time_events
         .is_event_period("DandysDragonWeapons")
     {
-        forget_everywhere(world, crate::scripts::seasonal_events::GIVE_DANDI_SCROLL);
+        forget_everywhere(world, GIVE_DANDI_SCROLL);
     }
 }
 

@@ -6,12 +6,12 @@ use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{in_zone, is_dead};
+use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR as LAIR};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::player::AdminFlags;
 use crate::model::components::stats::Vitals;
-use crate::scripts::lindvior::{LAIR, LINDVIOR};
 
 const SCRIPT: &str = "Lindvior";
 const KATO: i32 = 33881;

@@ -16,6 +16,7 @@
 use crate::data::htm_cache::read_htm_for;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player, update_admin_flags};
+use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
@@ -27,7 +28,6 @@ use crate::model::skill::effects::SkillEffect;
 use crate::network::server_packets as sp;
 use crate::world::World;
 
-pub const BELETH: i32 = 29118;
 const LIKENESS: i32 = 29119;
 const STONE_COFFIN: i32 = 32470;
 const PRIESTESS: i32 = 29128;
@@ -43,7 +43,6 @@ const FIGHT: [i32; 7] = [
     BELETH, LIKENESS, WHIRLPOOL, CAMERA_1, CAMERA_2, CAMERA_3, CAMERA_4,
 ];
 
-pub const CHAMBER: i32 = 60022;
 const ENTRY_DOOR: i32 = 20_240_001;
 /// Both stand between the hall and the coffin. The first shuts itself again,
 /// the second is open by its data.
@@ -211,7 +210,7 @@ fn step(number: i32) -> (&'static [Shot], u64) {
 }
 
 fn inside(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, CHAMBER);
+    let mut players = players_in_zone(world, BELETH_CHAMBER);
     players.retain(|&p| instance_of(world, p) == 0);
     players
 }
@@ -634,7 +633,7 @@ impl QuestScript for Beleth {
         &[BELETH, LIKENESS]
     }
     fn enter_zone_ids(&self) -> &[i32] {
-        &[CHAMBER]
+        &[BELETH_CHAMBER]
     }
 
     /// The priestess has no page of her own.

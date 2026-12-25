@@ -181,7 +181,7 @@ pub(crate) fn respawn_is_in_phase(world: &World, spawn_idx: usize, group_idx: us
         return true;
     };
     if template.ai.as_deref() != Some(DAY_NIGHT_AI) {
-        return crate::scripts::enchanted_megaliths::may_stand(world, template.name.as_deref());
+        return (world.script_hooks.may_stand)(world, template.name.as_deref());
     }
     let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
     match template

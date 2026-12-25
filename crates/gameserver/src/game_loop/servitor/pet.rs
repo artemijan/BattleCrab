@@ -345,11 +345,8 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Summoned);
     broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);
-    // `ai/others/Servitors/SinEater.onSummonSpawn` — the one pet with a voice.
-    crate::scripts::sin_eater::on_spawn(world, pet_oid);
-    // `ai/areas/BeastFarm/BabyPets.onSummonSpawn` — the three baby pets heal
-    // their owner on a 5 s timer. A no-op for every other species.
-    crate::scripts::baby_pets::on_summon_spawn(world, pet_oid);
+    // `SinEater.onSummonSpawn` and `BabyPets.onSummonSpawn`.
+    (world.script_hooks.on_pet_summoned)(world, pet_oid);
     if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, pet_oid) {
         crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, pet_oid, npc_id);
     }

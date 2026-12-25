@@ -168,7 +168,7 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32, now: i64) {
     broadcast_sm(world, sm_ids::THE_S1_SIEGE_HAS_STARTED, castle_id);
     // `ON_CASTLE_SIEGE_START`: the siege daily mission.
     crate::game_loop::clans::mission::on_siege_start(world, castle_id);
-    crate::scripts::venom::on_siege_start(world, castle_id);
+    (world.script_hooks.on_siege_start)(world, castle_id);
 
     // The control-tower consequences are both live now: the guardian-tower
     // resurrection refusal (`death::revive_request`) and the mass
@@ -636,7 +636,7 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
     // whoever is still inside (the owning clan) is told they left a combat
     // zone, and — unlike walking out of a live one — is not flagged for it.
     super::space::zones::deactivate_siege_zone_for_all(world);
-    crate::scripts::venom::on_siege_finish(world, castle_id);
+    (world.script_hooks.on_siege_finish)(world, castle_id);
 }
 
 /// The clan id owning `castle_id` (0 = NPC/none).

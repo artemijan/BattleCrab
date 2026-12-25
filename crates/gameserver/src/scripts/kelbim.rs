@@ -15,13 +15,13 @@
 
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::players_in_zone;
 use crate::network::server_packets as sp;
 use crate::world::World;
 
-pub const KELBIM: i32 = 26124;
 const SINISTRA: i32 = 26126;
 const DESTRA: i32 = 26127;
 const GUARD: i32 = 26129;
@@ -32,8 +32,6 @@ const EXIT_DEVICE: i32 = 34053;
 /// Everything the fight brings: what its end takes away.
 const COURT: [i32; 6] = [KELBIM, SINISTRA, DESTRA, GUARD, SHOUT, EXIT_DEVICE];
 
-/// `Kelbim Zone`.
-pub const CASTLE: i32 = 60023;
 const DOORS: [i32; 2] = [18_190_002, 18_190_004];
 const ENTRANCE: (i32, i32, i32) = (-55_386, 58_939, -274);
 const PLACE: (i32, i32, i32, i32) = (-56_340, 60_801, -269, 54_262);
@@ -79,7 +77,7 @@ pub struct Fight {
 }
 
 fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, CASTLE);
+    let mut players = players_in_zone(world, KELBIM_CASTLE);
     players.retain(|&p| instance_of(world, p) == 0);
     players
 }

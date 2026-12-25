@@ -12,6 +12,7 @@
 
 use crate::game_loop::character::pc_cafe;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::upkeep::daily_tasks::USED_PC_LOTTERY_TICKET;
 
 const ADVENTURE_GUILDSMAN: i32 = 33946;
 
@@ -97,8 +98,6 @@ const TALISMAN_BANDS: [(&str, i32); 4] = [
     ("give_talismanR95_by_class", 751),
     ("give_talismanR99_by_class", 759),
 ];
-
-pub(crate) const USED_PC_LOTTERY_TICKET: &str = "USED_PC_LOTTERY_TICKET";
 
 const PAGES: [&str; 22] = [
     "pccafe_help_inzone001.htm",

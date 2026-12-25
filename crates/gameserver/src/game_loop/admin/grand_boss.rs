@@ -13,7 +13,7 @@
 //! answered "Wrong ID!".
 
 use super::send_message;
-use crate::game_loop::npc::bosses::{antharas, baium};
+use crate::game_loop::npc::bosses::{antharas, baium, grand_boss};
 use crate::world::World;
 
 // Boss NPC ids and zones (Java `AdminGrandBoss` constants).
@@ -23,12 +23,12 @@ const ANTHARAS_ZONE: i32 = 70050;
 const BAIUM: i32 = baium::BAIUM;
 /// `AdminGrandBoss.BAIUM_ZONE`.
 const BAIUM_ZONE: i32 = 70051;
-const BELETH: i32 = crate::scripts::beleth::BELETH;
+const BELETH: i32 = grand_boss::BELETH;
 const CORE: i32 = 29006;
 const CORE_ZONE: i32 = 12007;
-const HELIOS: i32 = crate::scripts::helios::HELIOS;
-const KELBIM: i32 = crate::scripts::kelbim::KELBIM;
-const LINDVIOR: i32 = crate::scripts::lindvior::LINDVIOR;
+const HELIOS: i32 = grand_boss::HELIOS;
+const KELBIM: i32 = grand_boss::KELBIM;
+const LINDVIOR: i32 = grand_boss::LINDVIOR;
 /// The Orfen of `grandboss_data` and the Orfen script.
 const ORFEN: i32 = 29014;
 /// J, fixed: Java's `ORFEN` is 29325, which the menu's button sends but no
@@ -37,7 +37,7 @@ const ORFEN_PANEL: i32 = 29325;
 const ORFEN_ZONE: i32 = 12013;
 const QUEENANT: i32 = 29001;
 const QUEENANT_ZONE: i32 = 12012;
-const TRASKEN: i32 = crate::scripts::trasken::TRASKEN;
+const TRASKEN: i32 = grand_boss::TRASKEN;
 const VALAKAS: i32 = 29028;
 const VALAKAS_ZONE: i32 = 12010;
 
@@ -168,14 +168,14 @@ fn boss_zone_id(boss_id: i32) -> i32 {
     match boss_id {
         ANTHARAS => ANTHARAS_ZONE,
         BAIUM => BAIUM_ZONE,
-        BELETH => crate::scripts::beleth::CHAMBER,
+        BELETH => grand_boss::BELETH_CHAMBER,
         CORE => CORE_ZONE,
-        HELIOS => crate::scripts::helios::THRONE,
-        KELBIM => crate::scripts::kelbim::CASTLE,
-        LINDVIOR => crate::scripts::lindvior::LAIR,
+        HELIOS => grand_boss::HELIOS_THRONE,
+        KELBIM => grand_boss::KELBIM_CASTLE,
+        LINDVIOR => grand_boss::LINDVIOR_LAIR,
         ORFEN => ORFEN_ZONE,
         QUEENANT => QUEENANT_ZONE,
-        TRASKEN => crate::scripts::trasken::LAIR,
+        TRASKEN => grand_boss::TRASKEN_LAIR,
         _ => VALAKAS_ZONE,
     }
 }
@@ -205,14 +205,14 @@ pub(super) fn admin_grandboss_action(
         ("admin_grandboss_respawn", ANTHARAS) => Some(Some(antharas::admin_respawn(world))),
         ("admin_grandboss_respawn", BAIUM) => Some(baium::admin_respawn(world)),
         ("admin_grandboss_respawn", TRASKEN) => {
-            Some(Some(crate::scripts::trasken::admin_respawn(world)))
+            Some(Some((world.script_hooks.trasken_admin_respawn)(world)))
         }
         ("admin_grandboss_minions", ANTHARAS) => Some(Some(antharas::admin_despawn_minions(world))),
         ("admin_grandboss_minions", BAIUM) => Some(Some(baium::admin_despawn_minions(world))),
         ("admin_grandboss_abort", ANTHARAS) => Some(Some(antharas::admin_abort(world))),
         ("admin_grandboss_abort", BAIUM) => Some(Some(baium::admin_abort(world))),
         ("admin_grandboss_abort", TRASKEN) => {
-            Some(Some(crate::scripts::trasken::admin_abort(world)))
+            Some(Some((world.script_hooks.trasken_admin_abort)(world)))
         }
         _ => None,
     };
@@ -231,7 +231,7 @@ pub(super) fn admin_grandboss_action(
 /// `AdminCommandHandler`'s `catch (RuntimeException)` message (Java prints
 /// `"Exception during execution of  '<full>': " + e` — note the two spaces
 /// after "of") for an `Integer.parseInt` `NumberFormatException`.
-pub(super) fn exec_exception_nfe(
+pub(crate) fn exec_exception_nfe(
     world: &World,
     client_id: u32,
     command: &str,

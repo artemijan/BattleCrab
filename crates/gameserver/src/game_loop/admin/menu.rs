@@ -38,7 +38,7 @@ pub(super) fn show_admin_html(world: &World, client_id: u32, path: &str) {
 
 /// As [`show_admin_html`] but substitutes `%token%` placeholders first (Java
 /// `NpcHtmlMessage.replace`). Each `(token, value)` replaces every `%token%`.
-pub(super) fn show_admin_html_replace(
+pub(crate) fn show_admin_html_replace(
     world: &World,
     client_id: u32,
     path: &str,

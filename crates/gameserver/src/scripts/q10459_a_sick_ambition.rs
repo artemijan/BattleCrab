@@ -5,8 +5,8 @@
 //! Leona who pays (33899) stands nowhere; the one in the camp pays too. And
 //! only the killer's party counted, though Beleth takes 49 players.
 
+use crate::game_loop::npc::bosses::grand_boss::BELETH;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::beleth::BELETH;
 use crate::scripts::q10455_elikias_letter;
 
 const LEONA_BLACKBIRD: i32 = 31595;

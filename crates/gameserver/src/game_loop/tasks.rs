@@ -372,7 +372,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 crate::game_loop::skills::alter::reset(world, player);
             }
             ScheduledTask::SinEaterTalk { pet_oid } => {
-                crate::scripts::sin_eater::handle_talk_beat(world, pet_oid);
+                (world.script_hooks.sin_eater_talk_beat)(world, pet_oid);
             }
             ScheduledTask::GuardRandomWalk { npc_oid } => {
                 area::handle_guard_random_walk(world, npc_oid);
@@ -404,13 +404,13 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     );
             }
             ScheduledTask::SprigantTrap { npc_oid } => {
-                crate::scripts::primeval_isle::handle_sprigant_trap(world, npc_oid);
+                (world.script_hooks.sprigant_trap)(world, npc_oid);
             }
             ScheduledTask::TrexAttack {
                 trex_oid,
                 player_oid,
             } => {
-                crate::scripts::primeval_isle::handle_trex_attack(world, trex_oid, player_oid);
+                (world.script_hooks.trex_attack)(world, trex_oid, player_oid);
             }
             ScheduledTask::FsMysteriousChest { sepulcher } => {
                 four_sepulchers::handle_mysterious_chest(world, sepulcher);
@@ -420,10 +420,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::FsOust { sepulcher } => four_sepulchers::handle_oust(world, sepulcher),
             ScheduledTask::FsVictimFlee { npc_oid } => {
-                crate::scripts::four_sepulchers::handle_victim_flee(world, npc_oid);
+                (world.script_hooks.four_sepulchers_victim_flee)(world, npc_oid);
             }
             ScheduledTask::FsRemovePetrify { npc_oid } => {
-                crate::scripts::four_sepulchers::handle_remove_petrify(world, npc_oid);
+                (world.script_hooks.four_sepulchers_remove_petrify)(world, npc_oid);
             }
             ScheduledTask::QueenAntDistanceCheck { queen_oid } => {
                 queen_ant::handle_distance_check(world, queen_oid);
@@ -683,7 +683,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 servitor::handle_feed_tick(world, pet_oid);
             }
             ScheduledTask::BabyPetHealTick { pet_oid } => {
-                crate::scripts::baby_pets::handle_heal_tick(world, pet_oid);
+                (world.script_hooks.baby_pet_heal_tick)(world, pet_oid);
             }
             ScheduledTask::DamOverTimeTick {
                 caster,
