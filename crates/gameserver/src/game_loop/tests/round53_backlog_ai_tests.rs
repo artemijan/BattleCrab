@@ -93,7 +93,8 @@ fn q10791_kain_takes_the_captains_blow_and_goes_for_it() {
     assert!(!on_captain(&world), "not before his first think");
     let mut went = false;
     for _ in 0..20 {
-        advance_ticks(&mut world, 10);
+        // The whole tick: `advance_ticks` runs only due tasks, not the AI.
+        advance_world(&mut world, 10);
         if on_captain(&world) {
             went = true;
             break;

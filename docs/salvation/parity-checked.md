@@ -830,3 +830,16 @@ Audit: `parity-audit-2026-12-24-round52-backlog-ai.md`.
 | `//kill` | 3-argument call, overload set |
 | Merge | clean |
 
+## Round 53 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round53-backlog-ai.md`.
+
+| What | Result |
+|---|---|
+| Script blows (visible) | Q10709 (a 1-point blow each way), Q10791 (Kain takes the captain's blow; engages after FriendlyNpcAI's −10 global aggro runs down), Freya stage 4 support (two 1-point blows per friend), Istina `REWARD_DAMAGE` (summed dealer damage as the finishing blow; F229's fallback kept) now call `reduceCurrentHp` as Java does |
+| Q753 | the vaccine checks the caster's current target |
+| `//kill` | clears and restores an NPC's `AdminFlags.invul` around the blow (J, fixed: Java's `isInvul()` test made teleporting/spawn-protected targets invulnerable for good) |
+| `//kill_menu` | Java's `AdminMenu.handleKill`: no effect strip, no invul clear |
+| Kept | YeSagiraGuards (F254) |
+| Merge | the Kain test advances the whole world tick (`advance_ticks` runs only due tasks, not the AI) |
+
