@@ -818,3 +818,15 @@ Audit: `parity-audit-2026-12-24-round51-backlog-ai.md` (every `instance/*.java` 
 | SiegeFlag | J, kept: Java's warning sits on the 3-argument overload no fight calls; the port warns on every hit, now after the damage message, and on script hits |
 | Merge | clean |
 
+## Round 52 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round52-backlog-ai.md`.
+
+| What | Result |
+|---|---|
+| Script `reduceCurrentHp(amount, attacker, null)` (visible) | runs the 3-argument path: attacker damage message (Olympiad tally), Summon/Doppelganger received-damage line, siege-flag warning once |
+| Script skill context | `quest_attack_skill` cleared for the call (Java passes `null`); fixes Faeron's recursive Ratel halving |
+| Pailaka keg | `npc_reduce_current_hp_by_skill` passes skill 5714 |
+| `//kill` | 3-argument call, overload set |
+| Merge | clean |
+
