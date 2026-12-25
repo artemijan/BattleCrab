@@ -386,6 +386,13 @@ fn kill_sweep(world: &World, center: i32, gm_oid: i32, radius: i32, players: boo
 pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
     use crate::game_loop::combat::{DamageHit, apply_physical_damage};
 
+    // The three-argument call: a summon or clone that outlives the blow (an
+    // undying floor) tells its owner what it took.
+    let overload = DamageHit {
+        overload: true,
+        ..DamageHit::default()
+    };
+
     if world.objects.has_component::<Player>(&target) {
         // `if (!target.isGM()) target.stopAllEffects();` — the invincibility
         // *buff* (not the GM flag) is the one Java names, and stripping it is
@@ -409,7 +416,7 @@ pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
             .get_component::<PlayerVitals>(&target)
             .map_or(0, |v| v.max_cp);
         let lethal = f64::from(max_hp) + f64::from(max_cp) + 1.0;
-        apply_physical_damage(world, killer_oid, target, lethal, DamageHit::default());
+        apply_physical_damage(world, killer_oid, target, lethal, overload);
     } else if world.objects.has_component::<Npc>(&target) {
         let Some(max_hp) = world
             .objects
@@ -428,6 +435,6 @@ pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
         } else {
             f64::from(max_hp) + 1.0
         };
-        apply_physical_damage(world, killer_oid, target, lethal, DamageHit::default());
+        apply_physical_damage(world, killer_oid, target, lethal, overload);
     }
 }

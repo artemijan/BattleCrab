@@ -4,7 +4,7 @@
 //! the NPC, and a player's movie.
 
 use super::QuestCtx;
-use crate::game_loop::combat::{DamageHit, npc_receive_damage};
+use crate::game_loop::combat::{DamageHit, apply_physical_damage};
 use crate::game_loop::helpers;
 use crate::game_loop::npc::ai;
 use crate::game_loop::space::position::region_cell_of;
@@ -287,15 +287,63 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.reduceCurrentHp(amount, attacker, null)`.
+    /// `npc.reduceCurrentHp(amount, attacker, null)`: the three-argument call,
+    /// so the whole `Creature.reduceCurrentHp` (`apply_physical_damage`) —
+    /// the hit, the attacker's `sendDamageMessage` (its Olympiad tally
+    /// included), the `SiegeFlag` warning — and the `Summon`/`Doppelganger`
+    /// received-damage line (`overload`).
     pub fn npc_reduce_current_hp(&mut self, npc: i32, amount: f64, attacker: i32) {
+        self.reduce_current_hp(npc, amount, attacker, None);
+    }
+
+    /// `npc.reduceCurrentHp(amount, attacker, skill)` with a skill: the same
+    /// call, the skill riding along to the damage events and the `onAttack`
+    /// it queues.
+    pub fn npc_reduce_current_hp_by_skill(
+        &mut self,
+        npc: i32,
+        amount: f64,
+        attacker: i32,
+        skill: (i32, i32),
+    ) {
+        self.reduce_current_hp(npc, amount, attacker, Some(skill));
+    }
+
+    fn reduce_current_hp(
+        &mut self,
+        npc: i32,
+        amount: f64,
+        attacker: i32,
+        skill: Option<(i32, i32)>,
+    ) {
         if self.simulated {
             return;
         }
-        npc_receive_damage(self.world, npc, attacker, amount, DamageHit::default());
-        // `SiegeFlag.reduceCurrentHp(damage, attacker, skill)`'s warning, after
-        // `super`.
-        crate::game_loop::siege::siege_flag_was_hit(self.world, npc);
+        let hit = match skill {
+            None => DamageHit {
+                overload: true,
+                ..DamageHit::default()
+            },
+            Some((id, level)) => DamageHit {
+                magic: self
+                    .world
+                    .data
+                    .skill_data
+                    .get(id, level)
+                    .is_some_and(|s| s.magic_type == 1),
+                skill_id: id,
+                overload: true,
+                ..DamageHit::SKILL
+            },
+        };
+        // The `onAttack` this hit queues sees this call's skill, not that of
+        // a hit the script is answering (Java threads `skill` straight
+        // through): a script that halves an NPC on a skill hit, as
+        // `FaeronTrainingGrounds` does, would otherwise hear its own null-skill
+        // blow as another skill hit and strike again.
+        let outer = std::mem::replace(&mut self.world.quest_attack_skill, skill.map(|s| s.0));
+        apply_physical_damage(self.world, attacker, npc, amount, hit);
+        self.world.quest_attack_skill = outer;
     }
 
     /// `npc.doDie(killer)`.

@@ -64,7 +64,8 @@ fn blow_up(ctx: &mut QuestCtx) {
         let damage = f64::from(500 + ctx.roll(201));
         let left = ctx.hp_fraction_of(monster) * ctx.npc_max_hp(monster);
         let by = if left <= damage { ctx.player } else { keg };
-        ctx.npc_reduce_current_hp(monster, damage, by);
+        // `monster.reduceCurrentHp(500 + getRandom(0, 200), npc, BOOM.getSkill())`.
+        ctx.npc_reduce_current_hp_by_skill(monster, damage, by, BOOM_UP);
     }
     ctx.npc_do_cast(keg, keg, BOOM_UP);
 }
