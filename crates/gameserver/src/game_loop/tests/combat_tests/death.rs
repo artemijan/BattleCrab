@@ -525,10 +525,11 @@ fn dead_monster_decays_and_respawns() {
             .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT)
     );
 
-    // Respawn at +3 s more: a fresh NPC on the same spawn line, announced.
+    // Respawn at +3 s more on the same spawn line, announced. Java's
+    // `Spawn.respawnNpc(oldNpc)` brings back the same object (round 44).
     advance_world(&mut world, 31);
     let respawned_oid = *npcs_of(&mut world, 40001).first().expect("respawned");
-    assert_ne!(respawned_oid, npc_oid, "transient ids are not reused");
+    assert_eq!(respawned_oid, npc_oid, "the respawn keeps the object id");
     let rpos = world
         .objects
         .get_component::<Position>(&respawned_oid)

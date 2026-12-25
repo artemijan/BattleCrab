@@ -719,3 +719,14 @@ Audits: `parity-audit-2026-12-24-round43-backlog-*` (two slices).
 | Fake players | behind `EnableFakePlayers` (off on the dist): the nine AI keys, NPC reputation, auto-attack/peace/guard arms, PvP flagging both ways with `PvpFlaggingStopTask`, `RecieveAdventurerBuffs`, AggroFPC sparing, CP and Transfer Pain, kill rewards and the fpcKill reputation, shots, aggressive target pick, running, NpcClick follow, bot report, Wisp; loot and the water re-send left |
 | Merge | the round 36 despawn test puts the player in the NPC's region |
 
+## Round 44 (2026-12-25)
+
+Audits: `parity-audit-2026-12-24-round44-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| Despawn/stun | selections released only around the despawn; a spawn-line or GM-spawn respawn keeps its object id (`respawnNpc(oldNpc)`), a leader takes back its live minions; a saved move replays through `onIntentionMoveTo` (dropped at swing end, kept after a cast, waits while action-blocked); a stale `AttackFinish` is dropped after an aborted swing; fear, pull and `//walk` go through `onIntentionMoveTo` |
+| NPCs (visible on the dist) | a monster finds a town guard auto-attackable (fights back, its offensive skills hit guards); a dying NPC is set to walking; `callSkill`'s per-target consequences run only for player casters (damage-free NPC skills no longer add hate, wake, faction-call or send defending servitors) |
+| Off on the dist | `AnnouncePkPvP` (J, fixed: both lines name the player); `Guard.onAction`'s fake arm; fake-player drops and pickup; the water re-send was already ported (round 24) |
+| Merge | the decay test expects the respawn to keep its object id |
+
