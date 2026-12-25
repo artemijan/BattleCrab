@@ -84,7 +84,7 @@ impl Lobby {
             return Err(format!("protocol {PROTOCOL} refused: {kp:02x?}"));
         }
         // The KeyPacket says whether the server encrypts at all; the dist ships
-        // `PacketEncryption = False`. Each direction rolls its own key, so the
+        // `PacketEncryption = True` (retail). Each direction rolls its own key, so the
         // two halves keep a cipher each.
         let cipher = || {
             (kp[10..14] != [0, 0, 0, 0]).then(|| {
