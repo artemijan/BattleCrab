@@ -49,7 +49,10 @@ impl Q10791TheManOfMystery {
             // `kain.setRunning()`.
             ctx.npc_set_running(kain);
             ctx.npc_set_invul(kain, true);
-            ctx.npc_attack_desire(kain, captain);
+            // `kain.reduceCurrentHp(1, monster, null)`: the captain's point of
+            // damage (blocked by the invul) leaves its hate on Kain, who goes
+            // for it on his next think.
+            ctx.npc_reduce_current_hp(kain, 1.0, captain);
         }
         ctx.npc_attack_player_desire(captain, player);
     }

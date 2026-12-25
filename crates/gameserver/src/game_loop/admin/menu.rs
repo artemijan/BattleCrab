@@ -420,7 +420,7 @@ pub(super) fn admin_kill_menu(world: &mut World, client_id: u32, object_id: i32,
         if world.objects.has_component::<crate::model::Player>(&target) {
             file = "charmanage.htm";
         }
-        super::vitals::kill_creature(world, target, object_id);
+        super::vitals::kill_creature(world, target, object_id, false);
     } else {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,

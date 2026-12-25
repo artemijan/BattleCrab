@@ -499,9 +499,12 @@ fn spawn_support(ctx: &mut QuestCtx, world: i32) {
         if let Some(friend) = ctx.spawn_in_instance(world, id, loc) {
             ctx.npc_set_running(friend);
             ctx.npc_set_invul(friend, true);
-            ctx.npc_add_damage_hate(friend, freya, 0.0, 999.0);
-            ctx.npc_add_damage_hate(freya, friend, 0.0, 1.0);
-            ctx.npc_attack_desire(friend, freya);
+            // `friend.reduceCurrentHp(1, freya, null); freya.reduceCurrentHp(1,
+            // friend, null)`: a point of damage each way. The friend's is
+            // blocked by its invul but leaves Freya's hate on it, so it goes
+            // for her on its next think; Freya turns on it.
+            ctx.npc_reduce_current_hp(friend, 1.0, freya);
+            ctx.npc_reduce_current_hp(freya, 1.0, friend);
         }
     }
     let control = controller(ctx, world);

@@ -293,7 +293,7 @@ pub(super) fn admin_kill(
                     return;
                 };
                 for oid in kill_sweep(world, named, object_id, radius, true) {
-                    kill_creature(world, oid, object_id);
+                    kill_creature(world, oid, object_id, true);
                 }
                 send_message(
                     world,
@@ -302,7 +302,7 @@ pub(super) fn admin_kill(
                 );
                 return;
             }
-            kill_creature(world, named, object_id);
+            kill_creature(world, named, object_id, true);
             return;
         }
         let Some(radius) = arg.parse::<i32>().ok() else {
@@ -318,7 +318,7 @@ pub(super) fn admin_kill(
             return;
         };
         for oid in kill_sweep(world, object_id, object_id, radius, !monster) {
-            kill_creature(world, oid, object_id);
+            kill_creature(world, oid, object_id, true);
         }
         send_message(
             world,
@@ -335,7 +335,7 @@ pub(super) fn admin_kill(
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
     }
-    kill_creature(world, target, object_id);
+    kill_creature(world, target, object_id, true);
 }
 
 /// The creatures a `//kill` radius reaches around `center`: Java's
@@ -377,13 +377,21 @@ fn kill_sweep(world: &World, center: i32, gm_oid: i32, radius: i32, players: boo
 /// with a full drop table came up empty, which is exactly the case a GM runs
 /// `//kill` to check. Found by driving the real server (`e2e_create::drop_check`).
 ///
-/// Two of Java's clauses have no counterpart here and are left out rather than
-/// faked: NPCs carry no invulnerability flag in this port (`AdminFlags` is a
-/// player component), so there is nothing to clear and restore around the blow;
-/// and a player's own `//invul` **is** honoured by the damage path, which is
-/// what Java does too — its `reduceCurrentHp` refuses on `isInvul` and only the
-/// non-player branch clears the flag first.
-pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
+/// A non-champion NPC's invul flag (`npc.setInvul`, kept on its `AdminFlags`)
+/// is cleared for the blow and put back after it, as Java's last branch does.
+/// Java tests `isInvul()`, which a teleport in progress (or, for a summon, its
+/// owner's spawn protection) also sets, and then restores with
+/// `setInvul(true)`, so such a target came out of `//kill` invulnerable for
+/// good; the port clears and restores the flag alone (J, fixed). A champion
+/// keeps its flag, as in Java. A player's own `//invul` **is** honoured by the
+/// damage path, which is what Java does too — its `reduceCurrentHp` refuses on
+/// `isInvul` and only the non-player branch clears the flag first.
+///
+/// `admin_kill` is `AdminKill`'s copy. `AdminMenu.handleKill` (`//kill_menu`)
+/// has the same three blows without either strip: no `stopAllEffects` on a
+/// player and no invul clear on an NPC, so an invulnerable NPC is floored at
+/// 1 HP there.
+pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32, admin_kill: bool) {
     use crate::game_loop::combat::{DamageHit, apply_physical_damage};
 
     // The three-argument call: a summon or clone that outlives the blow (an
@@ -401,7 +409,7 @@ pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
             .objects
             .get_component::<Player>(&target)
             .is_some_and(|p| p.is_gm(&world.data));
-        if !target_is_gm {
+        if admin_kill && !target_is_gm {
             crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
         }
         let Some(max_hp) = world
@@ -430,11 +438,22 @@ pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
                 .objects
                 .get_component::<Npc>(&target)
                 .is_some_and(|n| n.champion);
-        let lethal = if champion {
-            f64::from(max_hp) * f64::from(world.cfg.champion.hp) + 1.0
-        } else {
-            f64::from(max_hp) + 1.0
-        };
-        apply_physical_damage(world, killer_oid, target, lethal, overload);
+        if champion {
+            let lethal = f64::from(max_hp) * f64::from(world.cfg.champion.hp) + 1.0;
+            apply_physical_damage(world, killer_oid, target, lethal, overload);
+            return;
+        }
+        let was_invul = admin_kill
+            && world
+                .objects
+                .get_component::<crate::model::components::player::AdminFlags>(&target)
+                .is_some_and(|f| f.invul);
+        if was_invul {
+            crate::game_loop::npc::set_invul(world, target, false);
+        }
+        apply_physical_damage(world, killer_oid, target, f64::from(max_hp) + 1.0, overload);
+        if was_invul {
+            crate::game_loop::npc::set_invul(world, target, true);
+        }
     }
 }

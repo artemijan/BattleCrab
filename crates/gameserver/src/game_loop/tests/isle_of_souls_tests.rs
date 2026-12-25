@@ -206,16 +206,25 @@ fn q753_reacting_to_a_crisis() {
     assert_eq!(item_count(&world, PLAYER, 36065), 1);
 
     let hp = |world: &World| game_loop::helpers::hp_fraction(world, generator).unwrap();
-    let vaccinate = |world: &mut World, targets: &[i32]| {
+    // Java asks for the caster's target, not the skill's.
+    let vaccinate = |world: &mut World, target: i32| {
+        game_loop::combat::target::set_target(world, 1, PLAYER, Some(target));
         game_loop::quests::notify_skill_see(
-            world, PLAYER, generator, 19296, 9584, 1, targets, false,
+            world,
+            PLAYER,
+            generator,
+            19296,
+            9584,
+            1,
+            &[target],
+            false,
         );
     };
-    vaccinate(&mut world, &[verna]);
+    vaccinate(&mut world, verna);
     assert!(hp(&world) > 0.99);
-    vaccinate(&mut world, &[generator]);
+    vaccinate(&mut world, generator);
     assert!((hp(&world) - 0.5).abs() < 0.01, "{}", hp(&world));
-    vaccinate(&mut world, &[generator]);
+    vaccinate(&mut world, generator);
     assert!(
         world
             .objects

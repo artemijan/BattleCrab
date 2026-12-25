@@ -455,9 +455,11 @@ impl QuestScript for Q00753ReactingToACrisis {
         daily_talk(self, ctx, pages, Some("33796-00.htm"))
     }
 
-    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, targets: &[i32]) {
+    fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
         let (npc, player) = (ctx.npc, ctx.player);
-        if skill_id == VACCINE && targets.contains(&npc) && !ctx.is_oid_dead(npc) {
+        // Java asks whether the generator is the caster's target now
+        // (`player.getTarget() == npc`), not whether the skill struck it.
+        if skill_id == VACCINE && ctx.player_target() == Some(npc) && !ctx.is_oid_dead(npc) {
             let half = ctx.npc_max_hp(npc) * 0.5;
             ctx.npc_reduce_current_hp(npc, half, player);
         }

@@ -109,6 +109,7 @@ const HALF_SECOND: &str = "HALF_SECOND";
 // On the instance.
 const SCORE: &str = "SCORE_VAL";
 const KILLER: &str = "REWARD_PLAYER";
+const REWARD_DAMAGE: &str = "REWARD_DAMAGE";
 
 // The instance's status.
 const FIGHT: i32 = 1;
@@ -384,9 +385,7 @@ fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     // so its per-player sum is the entry's own damage; a strict `>` keeps the
     // first of equal dealers. The map has no order of its own, so the walk
     // goes by object id to be the same every time. Java's `REWARD_DAMAGE`
-    // (their summed damage) is only the size of the final blow, which always
-    // exceeds her last 0.01%; the port kills her outright (F229), so it is
-    // not kept.
+    // (their summed damage) is the size of the final blow.
     let mut dealers: Vec<(i32, f64)> = haters(ctx)
         .into_iter()
         .filter(|&(o, _, damage)| {
@@ -397,13 +396,16 @@ fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     dealers.sort_unstable_by_key(|&(o, _)| o);
     let mut killer = 0;
     let mut most = 0.0;
+    let mut total = 0.0;
     for (o, damage) in dealers {
         if damage > most {
             killer = o;
             most = damage;
         }
+        total += damage;
     }
     ctx.set_instance_param(world, KILLER, i64::from(killer));
+    ctx.set_instance_param(world, REWARD_DAMAGE, total as i64);
     for timer in FIGHT_TIMERS {
         ctx.cancel_timer(timer, istina, 0);
     }
@@ -648,7 +650,19 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
                 if ctx.instance_status(world) == KILLED {
                     ctx.npc_teleport(istina, BOUND);
                     ctx.npc_set_undying(istina, false);
-                    ctx.npc_do_die(istina, killer);
+                    // `istina.reduceCurrentHp(REWARD_DAMAGE, REWARD_PLAYER,
+                    // null)`: the summed damage lands on her as the top
+                    // dealer's blow (his damage message, his share of the
+                    // reward). F229: should it leave her standing (the
+                    // dealers were out of range, so the sum is small), she
+                    // dies all the same.
+                    let damage = ctx.instance_param(world, REWARD_DAMAGE) as f64;
+                    if killer != 0 {
+                        ctx.npc_reduce_current_hp(istina, damage, killer);
+                    }
+                    if !ctx.is_oid_dead(istina) {
+                        ctx.npc_do_die(istina, killer);
+                    }
                 } else {
                     ctx.delete_npc_of(istina);
                 }

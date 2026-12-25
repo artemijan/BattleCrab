@@ -84,9 +84,10 @@ impl QuestScript for Q10709TheStolenSeed {
             ctx.npc_say_of(akum, ARGH_WHO_IS_HIDING_THERE);
             let embryo = ctx.add_spawn(REMEMBERED_EMBRYO, (x + 200, y + 200, z, 0), false, 0, 0)?;
             ctx.npc_say_of(embryo, THE_KARTIA_S_SEED_IS_OURS);
-            // Java starts the fight with a point of damage each way.
-            ctx.npc_add_damage_hate(akum, embryo, 1.0, 1.0);
-            ctx.npc_add_damage_hate(embryo, akum, 1.0, 1.0);
+            // Java starts the fight with a point of damage each way (the
+            // three-argument `reduceCurrentHp`), ahead of the invul flags.
+            ctx.npc_reduce_current_hp(akum, 1.0, embryo);
+            ctx.npc_reduce_current_hp(embryo, 1.0, akum);
             ctx.npc_set_invul(embryo, true);
             ctx.npc_set_invul(akum, true);
             ctx.set_npc_var_int_of(embryo, AKUM_VAR, akum);

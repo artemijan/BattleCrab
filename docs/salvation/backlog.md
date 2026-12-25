@@ -22,7 +22,6 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Script HP-hit tail: six scripts call `reduceCurrentHp` in Java but do something else in the port — Q10709 (add_damage_hate), Q10791 (attack desire only), IceQueensCastleBattle, YeSagiraGuards, IstinaCavern `REWARD_DAMAGE` (F229's direct kill), Q00753 Golem Generator; `//kill`'s invul clear/restore around the blow not re-compared (`AdminFlags` can sit on an NPC) — round52-backlog-ai §Left
 ## Network/packets
 
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
