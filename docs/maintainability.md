@@ -171,3 +171,17 @@ Phases 0–2 of the plan are done. What remains from the investigation:
 - `world.rs`, `scheduler.rs` and `session.rs` hold `game_loop` types: this is the `World` split, decided with phase 3 (crate split).
 - The clippy line ratchet (869) is held by `scripts::build_registry`, an ordered list; an `#[expect(clippy::too_many_lines)]` there would let it drop to 793 (user decision).
 - Phase 4: group `scripts/` (752 flat files) like the Java tree, `foo.rs` + `foo/` instead of `mod.rs`, `pub` only as crate API after the split.
+
+### Round M4 (2026-12-25): phase 3 preparation
+
+Phase 3 target (crate names chosen by the user, no prefix): `data` (enums, config, data, model, store), `geo`, `db`, `network` (+ loginlink), with `gameserver` keeping events, scheduler, session, world, game_loop, scripts and the boot. The existing `models` crate becomes `entities`. M4 made the low modules name nothing above them, inside the one crate, so M5 is file moves and path rewrites.
+
+| Area | Result |
+|---|---|
+| Moved down | `scheduler::{Millis, ms_to_ticks}` → `model/ticks.rs`; the region math from `world.rs` (and geo's `TILE_*` bounds) → `model/region.rs`; `geo::path::{PathConfig, parse_buffer_sizes}` → `config::geoengine`; `db/character.rs` → `model/char_data.rs`; the row types model holds (`SkillBuffRow`, `PetRow`, `SummonRow`, ...) → `model/rows.rs`; `session::SessionKey` → `loginlink` |
+| Moved up (they take `World`) | `model::fort::is_under_siege`, `armor_sets::{set_stat_sums, max_set_enchant}`, `compose_base_stats` (→ `game_loop/stats/base_stats.rs`), door and static-object spawning, `PlayerData::spawn_into` (→ `game_loop::client::lobby::spawn_into`), `geo/distance.rs` (→ `game_loop/space/distance.rs`), the castle/fortress/hall info packets (→ `game_loop/siege/residence_info.rs`, `clans/hall_function.rs`), the clan roster packets (→ `game_loop/clans/roster.rs`) |
+| Signature | `Npc::{template, attackable_ai, friendly_ai, is_guard, ...}` take `&GameData` instead of `&World` (they only read `world.data`) |
+| Event channel | still one channel (order and wake-up unchanged); geo/db/network/loginlink each hold a sender of their own event type, built over it by `events::{net,login,db,path}_event_tx` (one indirect call per service event) |
+| Tests | 6772 passed; paths only |
+
+Left for M5: create the crates, widen `pub(crate)` where an item crosses a crate line, rename `models` → `entities`. A stray doc fragment ("The armor-conditioned passive buffs currently in effect...") sits on top of `compose_base_stats`; its function moved away long ago.
