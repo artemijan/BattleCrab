@@ -89,8 +89,8 @@ fn a_fortress_respawn_keeps_the_object_id() {
         },
     );
     let s = spot();
-    let oid =
-        game_loop::npc::spawn_npc_at(&mut world, FOLK, s.x, s.y, s.z, s.heading).expect("spawned");
+    let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, FOLK, s.x, s.y, s.z, s.heading)
+        .expect("spawned");
     world.objects.add_components(
         &oid,
         FortNpc {
@@ -108,7 +108,7 @@ fn a_fortress_respawn_keeps_the_object_id() {
         .npcs
         .push((oid, FortRole::Resident));
 
-    game_loop::npc::on_decay(&mut world, oid);
+    game_loop::npc::death::on_decay(&mut world, oid);
     assert!(!world.objects.contains_id(&oid));
     let next_before = world.next_npc_object_id;
     advance_ticks(&mut world, 601);
@@ -135,8 +135,8 @@ fn a_siege_guard_respawn_keeps_the_object_id() {
     let (mut world, ..) = test_world();
     register_npc_kind(&mut world, FOLK, "Folk");
     let s = spot();
-    let oid =
-        game_loop::npc::spawn_npc_at(&mut world, FOLK, s.x, s.y, s.z, s.heading).expect("spawned");
+    let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, FOLK, s.x, s.y, s.z, s.heading)
+        .expect("spawned");
     let mut siege = Siege::new(CASTLE);
     siege.guards.push(GuardSlot {
         spawn: s,
@@ -148,7 +148,7 @@ fn a_siege_guard_respawn_keeps_the_object_id() {
     siege.spawned_npcs.push(oid);
     world.sieges.insert(CASTLE, siege);
 
-    game_loop::npc::on_decay(&mut world, oid);
+    game_loop::npc::death::on_decay(&mut world, oid);
     assert!(!world.objects.contains_id(&oid));
     let armed = world
         .scheduler

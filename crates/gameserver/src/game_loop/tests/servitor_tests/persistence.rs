@@ -274,7 +274,7 @@ fn a_dead_pet_does_not_regenerate() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
     crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
     let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
@@ -683,7 +683,7 @@ fn a_servitor_that_died_comes_back_bare() {
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     assert!(all_buff_ids(&world, servitor).contains(&1144));
 
-    crate::game_loop::npc::npc_do_die(&mut world, servitor, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, servitor, OWNER);
     assert!(
         !all_buff_ids(&world, servitor).contains(&1144),
         "the death stopped its buffs"

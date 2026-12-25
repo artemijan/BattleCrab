@@ -42,7 +42,7 @@ pub(super) fn announce(
         };
         let say = server_packets::creature_say(0, chat, "", &text, None);
         world.broadcast_to_all_online(&say);
-        crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
+        crate::game_loop::social::chat::snoop::mirror_say_to_all_online(world, &say);
     }
     show_admin_html(world, client_id, "gm_menu.htm");
 }

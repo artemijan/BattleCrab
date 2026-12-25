@@ -100,7 +100,7 @@ pub(crate) fn calc_fall_dam(world: &World, object_id: i32, fall_height: i32) -> 
 
 /// Java `Player.isFalling(int z)` — **true means "swallow this position
 /// report"**, not "is airborne". Called from
-/// [`handle_validate_position`](crate::game_loop::space::position::handle_validate_position)
+/// [`handle_validate_position`](crate::game_loop::space::position::requests::handle_validate_position)
 /// before any reconciliation.
 ///
 /// Returns `true` only on the branch where a fall is already in progress and

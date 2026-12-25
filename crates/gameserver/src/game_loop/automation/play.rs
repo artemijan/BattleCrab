@@ -291,7 +291,7 @@ pub(crate) fn on_login(world: &mut World, client_id: u32, player_oid: i32) {
         );
         send_to_client(world, client_id, packet.clone());
         if let Some(oid) = world.player_oid(client_id) {
-            crate::game_loop::social::chat::mirror_say(world, oid, &packet);
+            crate::game_loop::social::chat::snoop::mirror_say(world, oid, &packet);
         }
     }
     let actions = int_list(world, player_oid, VAR_ACTIONS);
@@ -659,7 +659,9 @@ fn move_to(world: &mut World, player_oid: i32, from: Position, dest: (i32, i32, 
         world
             .objects
             .add_components(&player_oid, data::model::components::combat::MoveToIntent);
-        crate::game_loop::space::position::start_move(world, cid, player_oid, from, dest, None);
+        crate::game_loop::space::position::move_to::start_move(
+            world, cid, player_oid, from, dest, None,
+        );
     }
 }
 

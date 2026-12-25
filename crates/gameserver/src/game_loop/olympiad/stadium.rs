@@ -175,7 +175,7 @@ pub(super) fn delete_buffers(world: &mut World, stadium: usize) {
         .filter(|&oid| crate::game_loop::npc::npc_id_of(world, oid) == Some(OLYMPIAD_BUFFER))
         .collect();
     for oid in buffers {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
     }
 }
 

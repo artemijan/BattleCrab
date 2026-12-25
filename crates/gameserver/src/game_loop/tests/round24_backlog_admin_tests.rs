@@ -175,7 +175,8 @@ fn an_npc_creature_say_reaches_the_snooper() {
 fn gmspeed_on_an_npc_survives_a_recompute() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     register_npc_vitals(&mut world, MOB_ID, "Monster", 1, 100.0, 50.0);
-    let npc = crate::game_loop::npc::spawn_npc_at(&mut world, MOB_ID, 1200, 1000, 0, 0).unwrap();
+    let npc =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, MOB_ID, 1200, 1000, 0, 0).unwrap();
     let base = world.data.npc_data.get(MOB_ID).unwrap().base_run_spd;
     let run = |world: &World| world.objects.get_component::<Speeds>(&npc).unwrap().run_spd;
     aim(&mut world, npc);
@@ -204,7 +205,7 @@ fn a_permanent_admin_spawn_respawns() {
             .respawn_secs,
         5
     );
-    crate::game_loop::npc::on_decay(&mut world, first[0]);
+    crate::game_loop::npc::death::on_decay(&mut world, first[0]);
     assert!(world.npcs_with_id(MOB_ID).is_empty());
     advance_ticks(&mut world, 49);
     assert!(world.npcs_with_id(MOB_ID).is_empty(), "not before 5 s");
@@ -214,7 +215,7 @@ fn a_permanent_admin_spawn_respawns() {
     let pos = position::pos_of(&world, again[0]).unwrap();
     assert_eq!((pos.0, pos.1), (1000, 1000), "on the spawn's point");
 
-    crate::game_loop::npc::on_decay(&mut world, again[0]);
+    crate::game_loop::npc::death::on_decay(&mut world, again[0]);
     gm_cmd(&mut world, &format!("spawn_once {MOB_ID}"));
     let once = world.npcs_with_id(MOB_ID).to_vec();
     // The first spawn's next respawn is still pending; take the one-off.
@@ -311,7 +312,7 @@ fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
 #[test]
 fn res_revives_a_dead_pet() {
     let (mut world, pet, _rx) = gm_with_pet();
-    crate::game_loop::npc::npc_do_die(&mut world, pet, super::servitor_tests::OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet, super::servitor_tests::OWNER);
     assert!(world.objects.get_component::<Vitals>(&pet).unwrap().dead);
     gm_cmd(&mut world, "res");
     let v = world.objects.get_component::<Vitals>(&pet).unwrap();

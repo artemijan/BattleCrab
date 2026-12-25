@@ -172,8 +172,9 @@ fn a_q00371_low_level_refusal_opens() {
 fn a_q00386_the_killer_far_off_still_gets_the_ore() {
     let (mut world, _rx) = ti_world(60);
     give_quest(&mut world, PLAYER, Q386, "1");
-    let prefect = game_loop::npc::spawn_npc_at(&mut world, 21116, SPOT.0 + 5000, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let prefect =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 21116, SPOT.0 + 5000, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     world.force_rolls([0, 0, 0, 0]); // the killer, then the 487 ‰ ore roll
     crate::game_loop::quests::dispatch::notify_kill(&mut world, PLAYER, prefect, 21116, false);
     assert!(

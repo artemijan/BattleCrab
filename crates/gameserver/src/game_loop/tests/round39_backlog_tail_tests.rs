@@ -159,7 +159,7 @@ fn a_followed_cast_target_leaving_the_world_ends_the_cast_at_once() {
     );
     drain(&mut rx);
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     assert!(!world.objects.has_component::<Intent>(&CASTER));
     assert!(!crate::game_loop::space::position::is_moving(

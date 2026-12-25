@@ -280,7 +280,8 @@ fn spawn_servitor(
     let (x, y, z) = world
         .geo_of(owner_oid)
         .get_valid_location(pos.x, pos.y, pos.z, tx, ty, pos.z);
-    let servitor_oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, pos.heading)?;
+    let servitor_oid =
+        crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, pos.heading)?;
 
     // `lifeTime <= 0` → Java's `Integer.MAX_VALUE` ("Classic hack. Resummon
     // upon entering game."), i.e. no expiry while the session lasts.
@@ -581,7 +582,7 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
         .objects
         .get_component::<data::model::components::space::RegionCell>(&summon_oid)?
         .0;
-    crate::game_loop::npc::despawn_npc(world, summon_oid, region);
+    crate::game_loop::npc::death::despawn_npc(world, summon_oid, region);
     // `if (owner != null)`: the owner's Beast shots stop auto-using.
     shots::disable_beast_auto_shots(world, owner_oid);
     Some(summon_oid)

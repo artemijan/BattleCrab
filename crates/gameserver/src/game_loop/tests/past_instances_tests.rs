@@ -6,7 +6,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::{despawn_npc_by_oid, npc_do_die};
+use crate::game_loop::npc::{death::despawn_npc_by_oid, death::npc_do_die};
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 use data::model::components::combat::TargetRef;
@@ -160,7 +160,8 @@ fn the_red_thread_of_fate() {
     // Shilen's altar calls the messenger, and again if he is gone.
     let altar_at = (28_800, 11_027, -4232);
     step(&mut world, PLAYER, altar_at);
-    let altar = game_loop::npc::spawn_npc_at(&mut world, 33785, 28_850, 11_027, -4232, 0).unwrap();
+    let altar =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 33785, 28_850, 11_027, -4232, 0).unwrap();
     use_on(&mut world, 36068, altar);
     assert_eq!(
         (

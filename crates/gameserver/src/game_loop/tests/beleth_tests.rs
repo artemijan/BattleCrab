@@ -7,7 +7,7 @@ use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBER};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::scripts::ai::bosses::beleth::reset;
@@ -242,7 +242,7 @@ fn beleth_and_the_coffin() {
 
     // F270: a restart before anybody takes it keeps the ring in its coffin.
     let gone = living(&world, COFFIN)[0];
-    game_loop::npc::on_decay(&mut world, gone);
+    game_loop::npc::death::on_decay(&mut world, gone);
     world.beleth.heir = 0;
     crate::scripts::ai::bosses::beleth::restore_coffin(&mut world);
     assert_eq!(world.beleth.heir, PLAYER);
@@ -281,7 +281,7 @@ fn beleth_goes_after_who_is_out_of_reach() {
     enter(&mut world, wormhole);
     // No scene, only him.
     world.script_timers = Default::default();
-    let beleth = game_loop::npc::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
+    let beleth = game_loop::npc::spawn::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
     let beleth = beleth.unwrap();
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, 16_323, 211_000, -9357);
@@ -313,7 +313,7 @@ fn beleth_times_his_chase_with_his_live_speed() {
     let (mut world, _rx, wormhole) = at_the_wormhole();
     enter(&mut world, wormhole);
     world.script_timers = Default::default();
-    let beleth = game_loop::npc::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
+    let beleth = game_loop::npc::spawn::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
     let beleth = beleth.unwrap();
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, 16_323, 211_000, -9357);
@@ -363,7 +363,7 @@ fn beleth_measures_his_reach_on_the_map() {
     let (mut world, _rx, wormhole) = at_the_wormhole();
     enter(&mut world, wormhole);
     world.script_timers = Default::default();
-    let beleth = game_loop::npc::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
+    let beleth = game_loop::npc::spawn::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
     let beleth = beleth.unwrap();
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, 16_323, 211_000, -9357);

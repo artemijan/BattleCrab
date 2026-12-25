@@ -420,7 +420,7 @@ fn ragna_commander_picks_named_escort_groups() {
             .insert_for_test(data::npc_data::default_template(id));
     }
 
-    game_loop::npc::spawn_npc_at(&mut world, COMMANDER, 0, 0, 0, 0);
+    game_loop::npc::spawn::spawn_npc_at(&mut world, COMMANDER, 0, 0, 0, 0);
     let p1 = npc_count(&mut world, 22695);
     let extra = npc_count(&mut world, 22693) + npc_count(&mut world, 22697);
     assert_eq!(p1, 1, "Privates1 always comes out");

@@ -21,7 +21,7 @@ fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
         "exactly at the threshold"
     );
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
     // (20000 - 5000) × (6.5 - 0.07 × 2) % = 954.
     assert_eq!(pet.exp, 4_046);
@@ -42,7 +42,7 @@ fn a_partial_resurrection_restores_part_of_the_loss() {
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     let before_death = pet_exp(&world, pet_oid);
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     let after_death = pet_exp(&world, pet_oid);
     let lost = before_death - after_death;
 
@@ -92,7 +92,7 @@ fn a_pet_at_the_cap_loses_its_share_on_death() {
     assert_eq!(pet.level, 3, "at the cap");
     assert_eq!(pet.exp, 79_999, "one short of the MAX_PET_LEVEL row");
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     assert_eq!(pet_exp(&world, pet_oid), 79_999 - 3_774);
 }
 
@@ -108,7 +108,7 @@ fn reviving_a_pet_asks_its_owner() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
     let reviver = OWNER + 5;
     let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
@@ -130,7 +130,7 @@ fn declining_leaves_the_pet_dead() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
     let reviver = OWNER + 5;
     let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
@@ -185,7 +185,7 @@ fn a_pet_revival_does_not_revive_the_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     // Kill the owner too, so "did the wrong one revive?" is answerable.
     world
         .objects
@@ -238,8 +238,8 @@ fn a_decayed_pet_corpse_destroys_the_collar_and_the_row() {
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
     assert_eq!(owner_has(&world, WOLF_COLLAR), 1);
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
-    crate::game_loop::npc::handle_npc_decay(&mut world, pet_oid);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     assert_eq!(owner_has(&world, WOLF_COLLAR), 0, "the collar was consumed");
     assert!(
@@ -272,8 +272,8 @@ fn a_decayed_pet_hands_its_inventory_back() {
         "the food is in the pet's bag, not the owner's"
     );
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
-    crate::game_loop::npc::handle_npc_decay(&mut world, pet_oid);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     assert_eq!(
         owner_has(&world, WOLF_FOOD),
@@ -303,7 +303,7 @@ fn resurrecting_before_decay_saves_the_pet() {
     wolf_with_exp_curve(&mut world);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
     let reviver = OWNER + 5;
     let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
@@ -311,7 +311,7 @@ fn resurrecting_before_decay_saves_the_pet() {
     crate::game_loop::death::handle_revive_answer(&mut world, OWNER, true);
 
     // The decay task fires regardless; it must be a no-op now.
-    crate::game_loop::npc::handle_npc_decay(&mut world, pet_oid);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     assert_eq!(owner_has(&world, WOLF_COLLAR), 1, "the collar survived");
     assert!(pet_of(&world, OWNER).is_some(), "and so did the pet");
@@ -326,8 +326,8 @@ fn a_decayed_servitor_does_not_take_the_pet_path() {
     let collar = give_collar(&mut world);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
 
-    crate::game_loop::npc::npc_do_die(&mut world, servitor, OWNER);
-    crate::game_loop::npc::handle_npc_decay(&mut world, servitor);
+    crate::game_loop::npc::death::npc_do_die(&mut world, servitor, OWNER);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, servitor);
 
     assert_eq!(
         owner_has(&world, WOLF_COLLAR),
@@ -444,9 +444,9 @@ fn a_decayed_pet_hands_back_enchanted_items_and_announces_the_collar() {
         bag.set_item_enchant(oid, 4);
     }
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     drain(&mut rx);
-    crate::game_loop::npc::handle_npc_decay(&mut world, pet_oid);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     let back = world
         .objects

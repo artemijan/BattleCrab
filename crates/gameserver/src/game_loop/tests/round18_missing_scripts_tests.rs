@@ -6,7 +6,7 @@ use super::crystal_caverns_tests::stand;
 use super::talking_island_tests::{PLAYER, SPOT, ti_world};
 
 use super::*;
-use crate::game_loop::npc::spawn_npc_at;
+use crate::game_loop::npc::spawn::spawn_npc_at;
 use crate::game_loop::space::position::pos_of;
 use data::zone_data::ZoneKind;
 
@@ -66,7 +66,7 @@ fn the_wastelands_commanders_shout_carries_a_thousand() {
     pass(&mut world, 14);
     assert!(!shouted(&drain(&mut rx)), "1100 away is out of earshot");
 
-    game_loop::npc::despawn_npc_by_oid(&mut world, far);
+    game_loop::npc::death::despawn_npc_by_oid(&mut world, far);
     spawn_npc_at(&mut world, 33434, SPOT.0 + 900, SPOT.1, SPOT.2, 0).unwrap();
     drain(&mut rx);
     pass(&mut world, 14);

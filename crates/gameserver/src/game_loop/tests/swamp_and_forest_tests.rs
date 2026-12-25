@@ -218,7 +218,7 @@ fn q10789_to_q10791_the_marauder_in_the_swamp() {
         "five stakatos, once, and the captain's own three"
     );
 
-    game_loop::npc::npc_do_die(&mut world, captain, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, captain, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10791), Some(3));
     kill(&mut world, 27538);
     assert_eq!(

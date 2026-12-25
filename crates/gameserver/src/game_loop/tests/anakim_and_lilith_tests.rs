@@ -6,7 +6,7 @@ use super::*;
 use crate::game_loop::helpers::{is_dead, update_admin_flags};
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::scripts::ai::bosses::anakim_and_lilith::returns_in;
 use data::model::components::combat::Casting;

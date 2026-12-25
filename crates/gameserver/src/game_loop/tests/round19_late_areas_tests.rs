@@ -51,9 +51,10 @@ fn the_sepulchers_let_people_in_at_five_to_the_hour() {
         .data
         .npc_data
         .insert_for_test(data::npc_data::default_template(31925));
-    let keeper =
-        crate::game_loop::npc::spawn_npc_at(&mut world, 31925, FS_HALL.0, FS_HALL.1, -7218, 0)
-            .unwrap();
+    let keeper = crate::game_loop::npc::spawn::spawn_npc_at(
+        &mut world, 31925, FS_HALL.0, FS_HALL.1, -7218, 0,
+    )
+    .unwrap();
     world
         .objects
         .get_component_mut::<data::model::npc::Npc>(&keeper)

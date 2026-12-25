@@ -93,7 +93,7 @@ fn q193_dying_message() {
     event(&mut world, cain, Q193, "fight");
     let monster = npcs_of(&mut world, 27343)[0];
     stand_at(&mut world, monster);
-    game_loop::npc::npc_do_die(&mut world, monster, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, monster, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q193), Some(5));
     assert_eq!(item_count(&world, PLAYER, 14353), 1);
     stand_at(&mut world, cain);
@@ -267,7 +267,7 @@ fn q197_the_sacred_book_of_seal() {
     assert_eq!(npc_count(&mut world, 27396), 1, "F203: one fight at a time");
     let monster = npcs_of(&mut world, 27396)[0];
     stand_at(&mut world, monster);
-    game_loop::npc::npc_do_die(&mut world, monster, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, monster, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q197), Some(4));
     stand_at(&mut world, lawrence);
     event(&mut world, lawrence, Q197, "32595-09.html");

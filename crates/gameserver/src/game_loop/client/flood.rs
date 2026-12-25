@@ -431,7 +431,7 @@ const UNMAPPED_ACTIONS: [FloodAction; 8] = [
     FloodAction::GlobalChat,
     // Salvation still loads `SubclassFloodProtector`, but nothing calls
     // `canChangeSubclass` any more. `ChatHeroVoice` is handler-driven, not
-    // packet-driven (`game_loop::social::chat::hero_voice` calls `gate` directly).
+    // packet-driven (`game_loop::social::chat::channels::hero_voice` calls `gate` directly).
     FloodAction::Subclass,
     FloodAction::HeroVoice,
     // `RequestSendPost` asks `canSendMail` only after all its other checks,

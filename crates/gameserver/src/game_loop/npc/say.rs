@@ -99,7 +99,7 @@ pub(crate) fn npc_creature_say(
         }
         if let Some(cs) = world.clients.session_of_player(player) {
             cs.send(shared.clone());
-            crate::game_loop::social::chat::mirror_say(world, player, &pkt);
+            crate::game_loop::social::chat::snoop::mirror_say(world, player, &pkt);
         }
     }
 }

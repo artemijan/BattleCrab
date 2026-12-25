@@ -10,7 +10,7 @@
 //! they are still gated correctly by the access table and reach the "not
 //! implemented" path rather than crashing.
 
-use crate::game_loop::helpers::{maybe_object_name, send_message, send_to_client};
+use crate::game_loop::helpers::{send_message, send_to_client};
 use commons::audit;
 use serde_json::json;
 use tracing::warn;
@@ -37,12 +37,14 @@ mod fight_calculator;
 pub(crate) mod flags;
 mod fort_siege;
 mod geo_editor;
+pub(crate) mod gm_panel;
 pub(crate) mod gm_util;
 pub(crate) mod grand_boss;
 mod guard;
 pub(crate) mod hero;
 mod instance;
 mod items;
+mod lookup;
 pub(crate) mod menu;
 pub(crate) mod missing_htmls;
 pub(crate) mod moderation;
@@ -69,6 +71,7 @@ use castle::*;
 use character::*;
 use cursed_weapons::*;
 use editchar::*;
+use editchar::{find::*, quests::*, summons::*};
 use effects::*;
 use flags::*;
 use gm_util::*;
@@ -77,7 +80,7 @@ use hero::*;
 use menu::*;
 
 // The enter-world GM startup block (`EnterWorld.runImpl`) is driven from
-// `lobby::handle_enter_world`, so re-export it out of the admin module.
+// `lobby::enter_world::handle_enter_world`, so re-export it out of the admin module.
 pub(crate) use flags::apply_gm_startup;
 // `SkillList` resends aren't admin-only either: the cursed-weapon login restore
 // (`game_loop::items::cursed_weapon`) grants a skill outside any GM command.
@@ -86,12 +89,14 @@ pub(crate) use world_cmds::{begin_shutdown, server_shutdown_tick};
 
 use instance::*;
 use items::*;
+use lookup::target_display_name;
 use moderation::*;
 use mounts::*;
 use pledge::*;
 use points::*;
 use premium::*;
 use skills::*;
+use skills::{buffs::*, cast::*, menu::*};
 use spawn::*;
 use teleport::*;
 use transforms::*;
@@ -103,7 +108,6 @@ use world_cmds::*;
 // here keeps every `super::helpers::…` / `super::death::…` call in the bodies
 // resolving (a child's `super` now points at this module).
 use crate::game_loop::combat::{death, target};
-use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::space::visibility;
 use crate::game_loop::{clans, helpers, party};
 /// Java `AdminCommandHandler.useAdminCommand`. `full` is the whole command
@@ -1187,411 +1191,4 @@ fn show_effects_main_page(world: &mut World, client_id: u32, command: &str) {
         "effects_menu.htm"
     };
     show_admin_html(world, client_id, file);
-}
-
-/// EditChar target = the current target if it's a player, else the GM.
-pub(super) fn target_player(world: &World, object_id: i32) -> i32 {
-    target::current_player(world, object_id).unwrap_or(object_id)
-}
-
-// ---------------------------------------------------------------------------
-// Quick box
-//
-// `data/html/admin/main_menu.htm` carries one text field, `qbox`, and its
-// buttons paste it straight into the bypass (`admin_list_spawns $qbox`). An
-// empty box therefore reaches a handler as no argument at all, which Java
-// answers with a usage line. This port's convention instead reads the GM's
-// current target as the missing argument: with something selected, a menu
-// button pressed on an empty box means *that* object. The resolvers below are
-// the one place that convention lives, so every admin command taking an npc or
-// a character name behaves the same way.
-// ---------------------------------------------------------------------------
-
-/// Resolve an admin "Id/Name" token to an npc id. All-digit tokens are npc ids
-/// (Java `monsterId.matches("[0-9]*")`); anything else is a name — `_` maps to
-/// a space and lookup is case-insensitive (Java `getTemplateByName`). Returns
-/// `None` when the id/name is unknown (Java's null-template → `spawns.htm`).
-pub(super) fn resolve_npc_id(world: &World, token: &str) -> Option<i32> {
-    if !token.is_empty() && token.bytes().all(|b| b.is_ascii_digit()) {
-        let id = token.parse::<i32>().ok()?;
-        return world.data.npc_data.get(id).map(|_| id);
-    }
-    world
-        .data
-        .npc_data
-        .get_by_name(&token.replace('_', " "))
-        .map(|t| t.id)
-}
-
-/// The npc a quick-box command acts on: the `<npcId|name>` the GM typed, or —
-/// when they left the box empty — the npc they have targeted. An id or name no
-/// template matches falls back the same way, so a typo with a target selected
-/// still does something useful rather than nothing.
-///
-/// `words` is the id/name part of the command only — callers strip the trailing
-/// count/tele-index arguments first.
-pub(super) fn quick_box_npc_id(world: &World, object_id: i32, words: &[&str]) -> Option<i32> {
-    let typed = words.join(" ");
-    let typed = typed.trim();
-    if !typed.is_empty()
-        && let Some(id) = resolve_npc_id(world, typed)
-    {
-        return Some(id);
-    }
-    let target = target::current_npc(world, object_id)?;
-    world
-        .objects
-        .get_component::<data::model::npc::Npc>(&target)
-        .map(|npc| npc.npc_id)
-}
-
-/// The character a quick-box command acts on: the name the GM typed, or — when
-/// they left the box empty — the name of the player they have targeted.
-/// Lowercased, since every caller matches case-insensitively.
-pub(super) fn quick_box_player_name(
-    world: &World,
-    object_id: i32,
-    words: &[&str],
-) -> Option<String> {
-    let typed = words.join(" ");
-    let typed = typed.trim();
-    if !typed.is_empty() {
-        return Some(typed.to_lowercase());
-    }
-    let target = target::current_player(world, object_id)?;
-    world
-        .objects
-        .get_component::<Player>(&target)
-        .map(|p| p.name.to_lowercase())
-}
-
-/// Java `target.getName()` for the GM-audit record, with Java's `"no-target"`
-/// sentinel when nothing is selected. Players answer with their character name;
-/// NPCs resolve through the template, since the object itself only carries the
-/// template id.
-fn target_display_name(world: &World, gm_object_id: i32) -> String {
-    let Some(target_id) = target::current(world, gm_object_id) else {
-        return "no-target".to_string();
-    };
-    maybe_object_name(world, target_id).unwrap_or(format!("object:{target_id}"))
-}
-
-/// `World.getPlayer(name)` — case-insensitive scan over in-game players.
-pub(super) fn find_online_player(world: &World, name: &str) -> Option<i32> {
-    world.clients.values().find_map(|cs| match cs {
-        ClientSession::InGame(s) => {
-            let oid = s.player_object_id();
-            world
-                .objects
-                .get_component::<Player>(&oid)
-                .filter(|p| p.name.eq_ignore_ascii_case(name))
-                .map(|_| oid)
-        }
-        _ => None,
-    })
-}
-
-/// Java `World.forEachVisibleObjectInRange(center, …, radius, …)`, narrowed to
-/// the creature kinds the admin radius commands touch. Returns the object ids of
-/// visible players and/or NPCs within `radius` (2D) of `center_oid`, excluding
-/// `center_oid` itself. Visibility follows the knownlist (adjacent regions),
-/// matching Java's iteration over the object's visible set.
-pub(super) fn creatures_in_range(
-    world: &World,
-    center_oid: i32,
-    radius: i32,
-    include_players: bool,
-    include_npcs: bool,
-) -> Vec<i32> {
-    use data::model::components::space::Position;
-    let Some(&center) = world.objects.get_component::<Position>(&center_oid) else {
-        return Vec::new();
-    };
-    let r = radius as f64;
-    let mut out = Vec::new();
-    if include_players {
-        for cs in world.clients.values() {
-            if let ClientSession::InGame(s) = cs {
-                let oid = s.player_object_id();
-                if oid == center_oid {
-                    continue;
-                }
-                if world
-                    .objects
-                    .get_component::<Position>(&oid)
-                    .is_some_and(|p| p.distance_2d(&center) <= r)
-                {
-                    out.push(oid);
-                }
-            }
-        }
-    }
-    if include_npcs && let Some(region) = region_cell_of(world, center_oid) {
-        for oid in world.npcs_visible_from(region) {
-            if world
-                .objects
-                .get_component::<Position>(&oid)
-                .is_some_and(|p| p.distance_2d(&center) <= r)
-            {
-                out.push(oid);
-            }
-        }
-    }
-    out
-}
-
-/// `RequestGMCommand` (0x7E) — the GM client's "view player" panes, reached
-/// from the shift-click menu rather than a `//command`.
-///
-/// Java gates it on `isGM() && getAccessLevel().allowAltG()`. On this dist the
-/// second half never decides anything: only levels 70 and 100 are `isGM`, and
-/// **both** also carry `allowAltg="true"` — the seven other `allowAltg` levels
-/// are not GMs and fail the first half. The conjunction is kept because it is
-/// Java's and because a datapack edit could separate them.
-///
-/// Command 6 (warehouse) is the only one that accepts a *clan* name as well as
-/// a player name — Java's null check reads
-/// `(player == null) && ((clan == null) || (_command != 6))`.
-pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(gm_oid) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(gm) = world.objects.get_component::<Player>(&gm_oid) else {
-        return;
-    };
-    if !gm.is_gm(&world.data) || !world.data.admin.access_level(gm.access_level).allow_alt_g {
-        return;
-    }
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(target_name) = r.read_string() else {
-        return;
-    };
-    let Some(command) = r.read_i32() else { return };
-
-    let target = find_online_player(world, &target_name);
-    let clan_id = world
-        .clans
-        .values()
-        .find(|c| c.name.eq_ignore_ascii_case(&target_name))
-        .map(|c| c.id);
-    if target.is_none() && (clan_id.is_none() || command != 6) {
-        return;
-    }
-    // Every pane names the player as `player.getName()`, not as the GM typed
-    // it (the lookup ignores case).
-    let target_name = target.map_or(target_name, |t| helpers::player_name_or_empty(world, t));
-
-    match command {
-        // Player status — the character sheet, plus the dye panel beside it.
-        1 => {
-            let Some(t) = target else { return };
-            send_character_info(world, client_id, t);
-            send_henna_info(world, client_id, t);
-        }
-        // Player clan.
-        2 => {
-            let Some(t) = target else { return };
-            let Some(cid) = clans::clan_of(world, t) else {
-                return;
-            };
-            let Some(clan) = world.clans.get(&cid) else {
-                return;
-            };
-            let pkt = server_packets::gm_view_pledge_info(
-                clan,
-                crate::game_loop::clans::pledge_standing(world, clan.id),
-                &target_name,
-                &world.objects,
-            );
-            send_to_client(world, client_id, pkt);
-        }
-        // Player skills.
-        3 => {
-            let Some(t) = target else { return };
-            send_skill_info(world, client_id, t, &target_name);
-        }
-        // Player quests.
-        4 => {
-            let Some(t) = target else { return };
-            send_quest_info(world, client_id, t, &target_name);
-        }
-        // Player inventory — reuses the `//show_pet_inv` packet, which is the
-        // same `GMViewItemList` Java sends here.
-        5 => {
-            let Some(t) = target else { return };
-            let limit = crate::game_loop::stats::weight::inventory_limit(world, t);
-            let Some(inv) = world
-                .objects
-                .get_component::<data::model::inventory::Inventory>(&t)
-            else {
-                return;
-            };
-            // `ItemInfo(Item)`'s available byte: the item's conditions on
-            // its owner.
-            let unavailable =
-                crate::game_loop::items::conditions::owner_rows(world, t, inv.items());
-            for send_type in [1, 2] {
-                let pkt = network::enter_world::gm_view_item_list(
-                    send_type,
-                    &target_name,
-                    inv,
-                    &world.data,
-                    limit,
-                    &unavailable,
-                );
-                send_to_client(world, client_id, pkt);
-            }
-            send_henna_info(world, client_id, t);
-        }
-        // Player (or clan) warehouse.
-        6 => send_warehouse(world, client_id, target, clan_id, &target_name),
-        _ => {}
-    }
-}
-
-fn send_character_info(world: &mut World, client_id: u32, target: i32) {
-    let Some(view) = crate::game_loop::character::player_info::player_view(world, target) else {
-        return;
-    };
-    // Java's "High Five exp %": how far into the level the character is.
-    let level = view.p.level;
-    let (this_level, next_level) = (
-        world.data.experience.exp_for_level(level),
-        world.data.experience.exp_for_level(level + 1),
-    );
-    let span = next_level - this_level;
-    // `(float) (exp - this) / (next - this)`: a float division, widened to
-    // the double the packet writes.
-    let exp_percent = if span > 0 {
-        f64::from((view.p.exp - this_level) as f32 / span as f32)
-    } else {
-        0.0
-    };
-    let is_gm = view.p.is_gm(&world.data);
-    let load = (
-        data::model::inventory::total_load(view.inventory, &world.data),
-        crate::game_loop::stats::weight::max_load(world, target),
-    );
-    let slots = (
-        crate::game_loop::items::open_slots(world, target).talisman,
-        crate::game_loop::skills::effects::triggers::listeners::can_equip_cloak(world, target),
-    );
-    let pkt = server_packets::gm_view_character_info(&view, exp_percent, load, is_gm, slots);
-    send_to_client(world, client_id, pkt);
-}
-
-fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
-    let Some(slots) = world
-        .objects
-        .get_component::<data::model::components::skills::HennaSlots>(&target)
-        .cloned()
-    else {
-        return;
-    };
-    let sums = world.data.hennas.stat_sums(&slots.0);
-    let dyes: Vec<i32> = slots.dye_ids().collect();
-    let class_id = world
-        .objects
-        .get_component::<data::model::Player>(&target)
-        .map_or(0, |p| p.class_id);
-    let premium = slots.premium().map(|id| {
-        let h = world.data.hennas.get(id);
-        (
-            id,
-            h.map_or(-1, |h| h.duration),
-            h.is_some_and(|h| h.is_allowed_class(class_id)),
-        )
-    });
-    let pkt = server_packets::gm_henna_info(
-        server_packets::HENNA_STAT_ORDER.map(|s| sums.get(s) as i16),
-        &dyes,
-        premium,
-    );
-    send_to_client(world, client_id, pkt);
-}
-
-fn send_skill_info(world: &mut World, client_id: u32, target: i32, name: &str) {
-    let Some(rows) = helpers::skill_list_rows(world, target) else {
-        return;
-    };
-    let pkt = server_packets::gm_view_skill_info(name, &rows);
-    send_to_client(world, client_id, pkt);
-}
-
-fn send_quest_info(world: &mut World, client_id: u32, target: i32, name: &str) {
-    let Some(quests) = world
-        .objects
-        .get_component::<data::model::components::social::Quests>(&target)
-        .cloned()
-    else {
-        return;
-    };
-    // `getAllActiveQuests`: the started quests whose id is above 1.
-    let registry = world.quests.clone();
-    let mut rows: Vec<(i32, i32)> = quests
-        .0
-        .iter()
-        .filter(|(_, state)| state.is_started())
-        .filter_map(|(qname, state)| {
-            registry
-                .by_name(qname)
-                .map(|s| (s.id(), state.cond()))
-                .filter(|&(id, _)| id > 1)
-        })
-        .collect();
-    rows.sort_unstable();
-    let pkt = server_packets::gm_view_quest_info(name, &rows);
-    send_to_client(world, client_id, pkt);
-}
-
-fn send_warehouse(
-    world: &mut World,
-    client_id: u32,
-    target: Option<i32>,
-    clan_id: Option<i32>,
-    name: &str,
-) {
-    // A player's warehouse is named after the player and its rows test the
-    // owner's conditions; a clan's is named after the clan leader
-    // (`clan.getLeaderName()`).
-    let (name, adena, items, unavailable) = match target {
-        Some(t) => {
-            let Some(wh) = world
-                .objects
-                .get_component::<data::model::inventory::Warehouse>(&t)
-            else {
-                return;
-            };
-            let unavailable =
-                crate::game_loop::items::conditions::owner_rows(world, t, wh.0.items());
-            (
-                name.to_string(),
-                wh.0.adena(),
-                wh.0.items().to_vec(),
-                unavailable,
-            )
-        }
-        None => {
-            let Some(clan) = clan_id.and_then(|id| world.clans.get(&id)) else {
-                return;
-            };
-            (
-                clan.leader_name().to_string(),
-                clan.warehouse.0.adena(),
-                clan.warehouse.0.items().to_vec(),
-                network::enter_world::OwnerRows::default(),
-            )
-        }
-    };
-    for send_type in [1, 2] {
-        let pkt = server_packets::gm_view_warehouse_withdraw_list(
-            send_type,
-            &name,
-            adena,
-            &items,
-            &world.data,
-            &unavailable,
-        );
-        send_to_client(world, client_id, pkt);
-    }
 }

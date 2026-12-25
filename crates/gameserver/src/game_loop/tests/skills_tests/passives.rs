@@ -77,7 +77,7 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
-    crate::game_loop::client::lobby::spawn_into(b, &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(b, &mut world);
     expertise::refresh_expertise_penalty(&mut world, 4212);
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
     assert_eq!(
@@ -131,7 +131,7 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
         bundle.combat.p_atk_spd, 392,
         "Magician's Movement stays inert in a robe"
     );
-    crate::game_loop::client::lobby::spawn_into(bundle, &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut world);
 
     // Take the robe legs off: a robe chest over bare legs reads as NONE, so
     // `refresh_conditioned_passives` swaps Spellcraft's bonus for its penalty.
@@ -244,7 +244,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
         b.combat.m_atk_spd, 599,
         "cast speed after from_char (Spellcraft ×1.5 in a robe)"
     );
-    crate::game_loop::client::lobby::spawn_into(b, &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(b, &mut world);
 
     // 3. Enter-world refresh tail, in `handle_enter_world` order.
     expertise::refresh_expertise_penalty(&mut world, 4213);
@@ -286,7 +286,7 @@ fn shield_mastery_passive_raises_shield_block_stats() {
     let mut bare = dummy_char(5201, "Bare");
     bare.items = vec![paperdoll_row(1, 628, 7)];
     let bare_bundle = Player::from_char(&world.data, &bare);
-    crate::game_loop::client::lobby::spawn_into(bare_bundle, &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(bare_bundle, &mut world);
     let bare_shield = combat::combatant(&world, 5201).expect("bare combatant");
     assert_eq!(
         bare_shield.shield_def, 128.0,
@@ -297,7 +297,7 @@ fn shield_mastery_passive_raises_shield_block_stats() {
     masted.items = vec![paperdoll_row(2, 628, 7)];
     masted.skills = vec![(153, 4, 0)];
     let masted_bundle = Player::from_char(&world.data, &masted);
-    crate::game_loop::client::lobby::spawn_into(masted_bundle, &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(masted_bundle, &mut world);
     let masted_shield = combat::combatant(&world, 5202).expect("masted combatant");
     assert_eq!(
         masted_shield.shield_def,

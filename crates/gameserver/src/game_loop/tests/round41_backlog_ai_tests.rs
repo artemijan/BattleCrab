@@ -38,7 +38,7 @@ fn freed_cast_at_gone_target(
     spawn_targeted_monster(world, rx, npc_oid, 700);
     world.objects.add_components(&CASTER, Immobilized);
     handle_request_magic_skill_use(world, 1, &magic_skill_use_body(1177, false));
-    crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     assert!(
         world
             .objects
@@ -196,10 +196,16 @@ fn an_ordered_walk_survives_the_ai_target_s_forget() {
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 200);
     world.objects.add_components(&CASTER, AiTarget(npc_oid));
     let cur = *world.objects.get_component::<Position>(&CASTER).unwrap();
-    crate::game_loop::space::position::intention_move_to(&mut world, 1, CASTER, cur, (-500, 0, 0));
+    crate::game_loop::space::position::move_to::intention_move_to(
+        &mut world,
+        1,
+        CASTER,
+        cur,
+        (-500, 0, 0),
+    );
     assert!(world.objects.has_component::<MoveToIntent>(&CASTER));
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     assert!(crate::game_loop::space::position::is_moving(&world, CASTER));
     assert!(world.objects.has_component::<MoveToIntent>(&CASTER));
@@ -216,10 +222,17 @@ fn a_walk_under_idle_is_stopped_by_the_ai_target_s_forget() {
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 200);
     world.objects.add_components(&CASTER, AiTarget(npc_oid));
     let cur = *world.objects.get_component::<Position>(&CASTER).unwrap();
-    crate::game_loop::space::position::start_move(&mut world, 1, CASTER, cur, (-500, 0, 0), None);
+    crate::game_loop::space::position::move_to::start_move(
+        &mut world,
+        1,
+        CASTER,
+        cur,
+        (-500, 0, 0),
+        None,
+    );
     assert!(crate::game_loop::space::position::is_moving(&world, CASTER));
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     assert!(!crate::game_loop::space::position::is_moving(
         &world, CASTER
@@ -236,18 +249,20 @@ fn another_intention_ends_move_to() {
     let npc_oid = NPC_OID + 4_106;
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 600);
     let cur = *world.objects.get_component::<Position>(&CASTER).unwrap();
-    crate::game_loop::space::position::intention_move_to(&mut world, 1, CASTER, cur, (-500, 0, 0));
-    assert!(crate::game_loop::space::position::is_move_to_intention(
-        &world, CASTER
-    ));
+    crate::game_loop::space::position::move_to::intention_move_to(
+        &mut world,
+        1,
+        CASTER,
+        cur,
+        (-500, 0, 0),
+    );
+    assert!(crate::game_loop::space::position::move_to::is_move_to_intention(&world, CASTER));
 
     combat::resume_attack_intent(&mut world, CASTER, npc_oid);
     assert!(!world.objects.has_component::<MoveToIntent>(&CASTER));
     world.objects.remove_component::<Intent>(&CASTER);
 
-    assert!(!crate::game_loop::space::position::is_move_to_intention(
-        &world, CASTER
-    ));
+    assert!(!crate::game_loop::space::position::move_to::is_move_to_intention(&world, CASTER));
 }
 
 /// A toggle goes through `triggerCast` whole: `activateSkill`'s tail spends

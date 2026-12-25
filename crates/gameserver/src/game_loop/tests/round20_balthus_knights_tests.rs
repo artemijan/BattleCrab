@@ -6,7 +6,7 @@ use super::crystal_caverns_tests::pass;
 use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::alive;
 use super::*;
-use crate::game_loop::npc::{npc_do_die, npc_id_of};
+use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests::QuestCtx;
 use data::model::components::combat::Casting;
 use data::model::components::social::Quests;

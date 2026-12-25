@@ -1235,7 +1235,7 @@ pub mod sm_ids {
     pub const YOU_CANNOT_CHAT_WHILE_PARTICIPATING_IN_THE_OLYMPIAD: i16 = 4172;
     // World chat (`handlers/chathandlers/ChatWorld`). The quota line's text
     // names 18:30 while this server resets at 06:30 UTC — that string is the
-    // client's, not a claim the port makes; see `game_loop::social::chat::world_chat`.
+    // client's, not a claim the port makes; see `game_loop::social::chat::channels::world_chat`.
     pub const YOU_HAVE_SPENT_YOUR_WORLD_CHAT_QUOTA_FOR_THE_DAY_THE_WORLD_CHAT_QUOTA_RESETS_AT_7AM_EVERYDAY: i16 = 4239;
     pub const YOU_CAN_USE_WORLD_CHAT_FROM_LV_S1: i16 = 4240;
     pub const YOU_HAVE_S1_SEC_UNTIL_YOU_ARE_ABLE_TO_USE_WORLD_CHAT: i16 = 4241;

@@ -5,7 +5,7 @@ use super::ai_others_tests::first_talk;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 
 use super::*;
-use crate::game_loop::npc::{npc_do_die, npc_id_of, spawn_npc_at, spawn_scripts};
+use crate::game_loop::npc::{death::npc_do_die, npc_id_of, spawn::spawn_npc_at, spawn_scripts};
 use crate::game_loop::space::position::pos_of;
 use data::model::components::stats::Vitals;
 use data::model::npc::Npc;
@@ -72,7 +72,7 @@ fn each_of_the_folk_has_its_own_lines() {
                 "{npc}: {line}"
             );
         }
-        game_loop::npc::despawn_npc_by_oid(&mut world, oid);
+        game_loop::npc::death::despawn_npc_by_oid(&mut world, oid);
     }
     assert!(
         !says(&listen(&mut world, &mut rx, 30), 1_811_308),
@@ -127,7 +127,7 @@ fn the_soldiers_train_and_the_guards_hunt() {
             .objects
             .has_component::<data::model::components::combat::Immobilized>(&golem)
     );
-    game_loop::npc::despawn_npc_by_oid(&mut world, golem);
+    game_loop::npc::death::despawn_npc_by_oid(&mut world, golem);
     // The Training Dummy is a `Folk`, whose `FolkStatus.reduceHp` does
     // nothing: the soldier's drill shows as it attacking a dummy, not as HP.
     let mut struck = (false, false);

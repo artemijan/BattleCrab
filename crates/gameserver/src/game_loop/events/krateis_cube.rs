@@ -348,7 +348,7 @@ fn turn_watchers(world: &mut World, i: usize) {
     let npc_id = WATCHERS[usize::from(a.watcher_flip)];
     a.watcher_flip = !a.watcher_flip;
     for (x, y, z) in template(world, i).watchers.clone() {
-        let Some(npc) = npc::spawn_npc_at(world, npc_id, x, y, z, 0) else {
+        let Some(npc) = npc::spawn::spawn_npc_at(world, npc_id, x, y, z, 0) else {
             continue;
         };
         world.objects.add_components(
@@ -366,7 +366,7 @@ fn turn_watchers(world: &mut World, i: usize) {
 
 fn remove_watchers(world: &mut World, i: usize) {
     for npc in std::mem::take(&mut state(world, i).watchers) {
-        npc::despawn_npc_by_oid(world, npc);
+        npc::death::despawn_npc_by_oid(world, npc);
     }
 }
 

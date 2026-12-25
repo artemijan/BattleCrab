@@ -7,8 +7,8 @@ use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE as CASTLE};
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::npc::minions::is_raid_minion;
-use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 
 const DEVICE: i32 = 34052;

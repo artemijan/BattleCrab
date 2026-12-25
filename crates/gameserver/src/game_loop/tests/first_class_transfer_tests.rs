@@ -43,7 +43,7 @@ fn talk(world: &mut World, npc: i32) {
 }
 
 fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn_npc_at(world, npc_id, OUTSIDE.0 + 50, OUTSIDE.1, OUTSIDE.2, 0)
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, OUTSIDE.0 + 50, OUTSIDE.1, OUTSIDE.2, 0)
         .expect("spawned")
 }
 
@@ -156,7 +156,7 @@ fn room_one_clears_when_every_operative_falls() {
     assert_eq!(operatives.len(), 6);
 
     for &op in &operatives {
-        game_loop::npc::npc_do_die(&mut world, op, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, op, PLAYER);
     }
     assert_eq!(status(&world, id), 2);
     advance_ticks(&mut world, 5);
@@ -234,7 +234,7 @@ fn room_three_ends_after_six_waves() {
     advance_ticks(&mut world, 200);
     assert_eq!(world.instances.get_var(id, "counter"), 6, "no seventh wave");
 
-    game_loop::npc::npc_do_die(&mut world, attackers[0], PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, attackers[0], PLAYER);
     advance_ticks(&mut world, 20);
     assert_eq!(status(&world, id), 7);
     assert!(in_world(&world, id, GENERATOR).is_empty());
@@ -261,7 +261,7 @@ fn nemertess_falls_and_the_quest_moves_on() {
     advance_ticks(&mut world, 1);
     let nemertess = in_world(&world, id, NEMERTESS)[0];
 
-    game_loop::npc::npc_do_die(&mut world, nemertess, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, nemertess, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10331), Some(2));
     assert_eq!(
         world
@@ -286,7 +286,7 @@ fn nemertess_falls_and_the_quest_moves_on() {
 fn the_officers_death_fails_the_labyrinth() {
     let (mut world, _rx, id, officer) = in_labyrinth();
     let operative = in_world(&world, id, 22997)[0];
-    game_loop::npc::npc_do_die(&mut world, officer, operative);
+    game_loop::npc::death::npc_do_die(&mut world, officer, operative);
     assert_eq!(status(&world, id), -1);
 }
 

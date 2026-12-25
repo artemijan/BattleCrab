@@ -226,8 +226,15 @@ fn alexandria_draws_by_the_listed_chances() {
 fn the_spirits_lament_within_a_thousand() {
     let heard = |distance: i32| {
         let (mut world, mut rx) = world_of(90);
-        game_loop::npc::spawn_npc_at(&mut world, 33682, SPOT.0 + distance, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
+        game_loop::npc::spawn::spawn_npc_at(
+            &mut world,
+            33682,
+            SPOT.0 + distance,
+            SPOT.1,
+            SPOT.2,
+            0,
+        )
+        .expect("spawned");
         drain(&mut rx);
         pass(&mut world, 51);
         let out = drain(&mut rx);

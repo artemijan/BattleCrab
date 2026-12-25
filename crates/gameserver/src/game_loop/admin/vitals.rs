@@ -2,7 +2,7 @@
 //! `//set_cp` EditChar vitals, and `AdminKill`. All operate on the current
 //! target (or the GM) and push the resulting `StatusUpdate`.
 
-use crate::game_loop::admin::find_online_player;
+use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
@@ -26,7 +26,7 @@ pub(super) fn admin_heal(world: &mut World, client_id: u32, object_id: i32, args
         } else if let Ok(radius) = arg.parse::<i32>() {
             // Java walks `forEachVisibleObject` and never reads the radius it
             // reports (J, fixed): the port heals within the radius it names.
-            for oid in super::creatures_in_range(world, object_id, radius, true, true) {
+            for oid in super::lookup::creatures_in_range(world, object_id, radius, true, true) {
                 heal_creature(world, oid);
             }
             send_message(
@@ -96,7 +96,7 @@ pub(super) fn admin_res(world: &mut World, client_id: u32, object_id: i32, args:
             send_message(world, client_id, "Enter a valid player name or radius.");
             return;
         };
-        for oid in super::creatures_in_range(world, object_id, radius, true, false) {
+        for oid in super::lookup::creatures_in_range(world, object_id, radius, true, false) {
             res_creature(world, oid);
         }
         send_message(
@@ -122,7 +122,7 @@ pub(super) fn admin_res_monster(world: &mut World, client_id: u32, object_id: i3
             send_message(world, client_id, "Enter a valid radius.");
             return;
         };
-        for oid in super::creatures_in_range(world, object_id, radius, false, true) {
+        for oid in super::lookup::creatures_in_range(world, object_id, radius, false, true) {
             res_creature(world, oid);
         }
         send_message(
@@ -342,7 +342,7 @@ pub(super) fn admin_kill(
 /// `forEachVisibleObjectInRange` (never the centre itself) minus the GM and
 /// any `FriendlyNpc`.
 fn kill_sweep(world: &World, center: i32, gm_oid: i32, radius: i32, players: bool) -> Vec<i32> {
-    super::creatures_in_range(world, center, radius, players, true)
+    super::lookup::creatures_in_range(world, center, radius, players, true)
         .into_iter()
         .filter(|&oid| oid != gm_oid)
         .filter(|&oid| {

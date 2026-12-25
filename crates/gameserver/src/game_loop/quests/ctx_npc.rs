@@ -48,7 +48,7 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return;
         }
-        crate::game_loop::npc::delete_me(self.world, npc);
+        crate::game_loop::npc::death::delete_me(self.world, npc);
     }
 
     /// `addSpawn(npcId, npc, randomOffset, 0, …)` followed by
@@ -407,7 +407,7 @@ impl<'w> QuestCtx<'w> {
         // `pos.getHeading()`: the newcomer faces the way the NPC does.
         let heading = self.npc_heading(self.npc);
         if random_offset {
-            let (dx, dy) = crate::game_loop::npc::random_spawn_offset(self.world);
+            let (dx, dy) = crate::game_loop::npc::spawn::random_spawn_offset(self.world);
             (x, y) = (x + dx, y + dy);
         }
         let spawned = spawn_world_npc(self.world, npc_id, x, y, z, heading)?;
@@ -431,7 +431,7 @@ impl<'w> QuestCtx<'w> {
             return None;
         }
         if random_offset {
-            let (dx, dy) = crate::game_loop::npc::random_spawn_offset(self.world);
+            let (dx, dy) = crate::game_loop::npc::spawn::random_spawn_offset(self.world);
             (x, y) = (x + dx, y + dy);
         }
         let spawned = if instance_id > 0 {
@@ -1098,7 +1098,7 @@ fn spawn_world_npc(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
+    let oid = crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, heading)?;
     crate::game_loop::npc::introduce_npc(world, oid);
     crate::game_loop::walkers::on_npc_spawn(world, oid, npc_id);
     crate::game_loop::npc::minions::spawn_minions(world, oid);

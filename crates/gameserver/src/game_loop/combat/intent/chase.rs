@@ -528,7 +528,7 @@ fn chase_geodata(
     let in_vehicle = world
         .objects
         .has_component::<data::model::boat::InVehicle>(&object_id);
-    if flying || position::is_in_water(world, object_id) || in_vehicle {
+    if flying || position::move_to::is_in_water(world, object_id) || in_vehicle {
         return Some(dest);
     }
     let (mut x, mut y, mut z) = dest;

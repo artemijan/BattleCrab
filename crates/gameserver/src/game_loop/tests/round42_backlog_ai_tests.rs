@@ -37,7 +37,7 @@ fn a_despawned_npc_is_forgotten_only_by_casters_in_view() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     // Out of view: the CAST stands, with the last spot.
     assert!(cast_intent_at(&world, CASTER, npc_oid));

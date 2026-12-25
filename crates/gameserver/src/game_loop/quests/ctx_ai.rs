@@ -351,7 +351,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return;
         }
-        crate::game_loop::npc::npc_do_die(self.world, npc, killer);
+        crate::game_loop::npc::death::npc_do_die(self.world, npc, killer);
     }
 
     /// `npc.setDisplayEffect(state)`.
@@ -441,7 +441,7 @@ impl QuestCtx<'_> {
             return;
         }
         if let Some(n) = self.world.objects.get_component_mut::<Npc>(&npc) {
-            n.decay_at_tick = crate::game_loop::npc::NO_DECAY;
+            n.decay_at_tick = crate::game_loop::npc::death::NO_DECAY;
         }
     }
 

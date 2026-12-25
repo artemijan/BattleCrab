@@ -993,7 +993,7 @@ pub struct PlayerData {
     /// this is *not* a component: a buff can only be applied to a character
     /// that is already in the world (it drives stats, the expiry scheduler and
     /// client packets), so enter-world takes these rows just before
-    /// `game_loop::client::lobby::spawn_into` and hands them to
+    /// `game_loop::client::lobby::enter_world::spawn_into` and hands them to
     /// `skills::effects::restore_persisted_buffs` once the entity exists.
     pub pending_buffs: Vec<crate::model::rows::SkillBuffRow>,
     /// `character_skills` rows this character was not entitled to — Java's

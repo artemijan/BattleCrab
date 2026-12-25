@@ -79,7 +79,7 @@ pub(crate) fn on_queen_spawned(world: &mut World, queen_oid: i32) {
 
     let heading = world.roll(360);
     if let Some(larva) =
-        crate::game_loop::npc::spawn_npc_at(world, LARVA, LARVA_X, LARVA_Y, LARVA_Z, heading)
+        crate::game_loop::npc::spawn::spawn_npc_at(world, LARVA, LARVA_X, LARVA_Y, LARVA_Z, heading)
     {
         // Java `onSpawn(LARVA)`: `setImmobilized(true)`, `setUndying(false)` —
         // the larva cannot move, and it can be killed.
@@ -203,7 +203,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
 /// mistress (the shared respawn timer is armed by `grand_boss`).
 pub(crate) fn on_queen_killed(world: &mut World) {
     if let Some(larva) = crate::game_loop::npc::bosses::grand_boss::find_alive(world, LARVA) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, larva);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, larva);
     }
 }
 

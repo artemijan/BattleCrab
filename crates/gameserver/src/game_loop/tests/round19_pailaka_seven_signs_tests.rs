@@ -70,7 +70,7 @@ fn set_quest(world: &mut World, quest: &str, cond: i32) {
 
 fn spawn_by(world: &mut World, npc_id: i32) -> i32 {
     let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
-    game_loop::npc::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
 fn click(world: &mut World, npc: i32, script: &str, what: &str) {
@@ -181,7 +181,7 @@ fn nemertess_falls_the_same_without_the_quest() {
     advance_ticks(&mut world, 500);
     let nemertess = in_world(&world, id, NEMERTESS)[0];
 
-    game_loop::npc::npc_do_die(&mut world, nemertess, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, nemertess, PLAYER);
     assert!(in_world(&world, id, NEMERTESS).is_empty(), "deleteMe");
     assert_eq!(
         world

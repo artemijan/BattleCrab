@@ -141,7 +141,7 @@ pub(crate) fn show(world: &World, client_id: u32, player_oid: i32) {
             let say = server_packets::creature_say(0, kind.chat(), &name, &a.content, None);
             send_to_client(world, client_id, say.clone());
             if let Some(oid) = world.player_oid(client_id) {
-                crate::game_loop::social::chat::mirror_say(world, oid, &say);
+                crate::game_loop::social::chat::snoop::mirror_say(world, oid, &say);
             }
         }
     }
@@ -230,7 +230,7 @@ pub(crate) fn handle_auto(world: &mut World, id: i32, run: u32) {
     for line in content.split('\n') {
         let say = server_packets::creature_say(0, kind.chat(), "", line, None);
         world.broadcast_to_all_online(&say);
-        crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
+        crate::game_loop::social::chat::snoop::mirror_say_to_all_online(world, &say);
     }
     let at = world.tick + ms_to_ticks(delay.max(0));
     world

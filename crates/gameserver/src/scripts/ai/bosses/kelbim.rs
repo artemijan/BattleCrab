@@ -93,7 +93,7 @@ fn end(world: &mut World) {
     for npc_id in COURT {
         for oid in world.npcs_with_id(npc_id).to_vec() {
             if instance_of(world, oid) == 0 {
-                crate::game_loop::npc::delete_me(world, oid);
+                crate::game_loop::npc::death::delete_me(world, oid);
             }
         }
     }

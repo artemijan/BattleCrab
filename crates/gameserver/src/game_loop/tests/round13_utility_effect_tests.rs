@@ -131,7 +131,8 @@ fn teleport_to_npc_hops_inside_900_and_teleports_at_900() {
         // Power of Sayha (9373) and its T-shirt Portal (13354).
         let sayha = dist::skills().get(9373, 1).unwrap().clone();
         let portal =
-            crate::game_loop::npc::spawn_npc_at(&mut world, 13354, distance, 0, 0, 0).unwrap();
+            crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 13354, distance, 0, 0, 0)
+                .unwrap();
         world.objects.add_components(&portal, SummonerRef(PLAYER));
         drain(&mut rx);
         effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);

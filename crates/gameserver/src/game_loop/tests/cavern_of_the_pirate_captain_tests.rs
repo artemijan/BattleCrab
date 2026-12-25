@@ -5,7 +5,7 @@ use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{RAID, appear, raid};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 
 const SCRIPT: &str = "CavernOfThePirateCaptain";

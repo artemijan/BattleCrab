@@ -6,9 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rustc_hash::FxHashMap;
 
-use super::{
-    LeveledValues, ParsedCondition, ParsedEffect, ParsedSkills, RangedRow, build_skill, value_at,
-};
+use super::build::build_skill;
+use super::{LeveledValues, ParsedCondition, ParsedEffect, ParsedSkills, RangedRow, value_at};
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_skill(

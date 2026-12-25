@@ -8,7 +8,7 @@
 //! `AdminCommands.xml`, reaching the "not implemented" path). `//playmovie`
 //! carries the full `MovieHolder` bookkeeping (see [`admin_playmovie`]).
 
-use crate::game_loop::admin::find_online_player;
+use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, object_name};
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_to_client};
@@ -625,7 +625,7 @@ pub(crate) fn play_movie_group(world: &mut World, players: &[i32], movie_id: i32
             continue;
         }
         crate::game_loop::combat::abort_attack(world, object_id);
-        crate::game_loop::space::position::handle_request_stop_move(world, client_id);
+        crate::game_loop::space::position::requests::handle_request_stop_move(world, client_id);
         world.objects.add_components(
             &object_id,
             InMovie {

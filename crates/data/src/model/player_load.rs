@@ -1,6 +1,6 @@
 //! Building a `PlayerData` from the DB row — `Player::from_char` and the
 //! restore steps that feed it. Putting it into the world is
-//! `game_loop::client::lobby::spawn_into`.
+//! `game_loop::client::lobby::enter_world::spawn_into`.
 
 use crate::GameData;
 use crate::model::char_data::{CharData, ItemRow};

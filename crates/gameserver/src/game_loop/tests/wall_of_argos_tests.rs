@@ -213,7 +213,7 @@ fn q485_drop_takes_no_champion_bonus() {
         .champion = true;
     // Every roll of the kill hits, the quest's included.
     world.force_rolls([0; 1000]);
-    game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
     world.clear_forced_rolls();
     assert_eq!(item_count(&world, PLAYER, 19497), 1);
 }

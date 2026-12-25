@@ -136,7 +136,7 @@ fn an_instance_spawn_line_respawns_into_its_world() {
         .get_component_mut::<Vitals>(&victim)
         .unwrap()
         .dead = true;
-    crate::game_loop::npc::handle_npc_decay(&mut world, victim);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, victim);
     assert_eq!(handymen(&world).len(), 3);
     advance_ticks(&mut world, 150);
     let after = handymen(&world);

@@ -178,7 +178,7 @@ fn reset_world_chat_points(world: &mut World) {
             data::model::components::player::WORLD_CHAT_USED,
             0,
         );
-        let left = crate::game_loop::social::chat::world_chat_points_left(world, oid);
+        let left = crate::game_loop::social::chat::channels::world_chat_points_left(world, oid);
         crate::game_loop::helpers::send_to_player(
             world,
             oid,

@@ -72,7 +72,7 @@ fn soul_cloak_fragments_ignore_height() {
     set_position(&mut world, PLAYER, (SPOT.0 - 1_500, SPOT.1, SPOT.2));
     world.force_rolls([0; 1000]);
     let zaken = npc_here(&mut world, B_ZAKEN);
-    crate::game_loop::npc::npc_do_die(&mut world, zaken, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, zaken, PLAYER);
     world.clear_forced_rolls();
     assert_eq!(
         item_count(&world, PLAYER, B_ZAKENS_SOUL_FRAGMENT),
@@ -84,7 +84,7 @@ fn soul_cloak_fragments_ignore_height() {
     set_position(&mut world, PLAYER, (SPOT.0, SPOT.1, SPOT.2 + 2_000));
     world.force_rolls([0; 1000]);
     let zaken = npc_here(&mut world, B_ZAKEN);
-    crate::game_loop::npc::npc_do_die(&mut world, zaken, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, zaken, PLAYER);
     world.clear_forced_rolls();
     assert!(
         item_count(&world, PLAYER, B_ZAKENS_SOUL_FRAGMENT) > 0,
@@ -133,7 +133,7 @@ fn q10371_count_sound_goes_to_the_killer() {
     drain(&mut rx);
     drain(&mut rx2);
     // The killer holds no quest: the member is the only candidate.
-    crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(quest_var_int(&world, MEMBER, C_Q10371, "23181"), 1);
     assert!(
         sound_names(&drain(&mut rx))
@@ -160,7 +160,7 @@ fn q901_last_fragment_closes_the_count() {
     give_item(&mut world, PLAYER, 0x0901_0003, 21911, 10); // body
     give_item(&mut world, PLAYER, 0x0901_0004, 21912, 9); // horn
     let mob = npc_here(&mut world, 18802); // Lavasaurus Elderly
-    crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(item_count(&world, PLAYER, 21912), 10);
     assert_eq!(quest_cond(&world, PLAYER, C_Q901), Some(2));
 }

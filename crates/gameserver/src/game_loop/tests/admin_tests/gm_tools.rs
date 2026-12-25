@@ -213,7 +213,7 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
     let start = *world.objects.get_component::<Position>(&9610).unwrap();
 
     for i in 0..12 {
-        crate::game_loop::space::position::handle_move_to_location(
+        crate::game_loop::space::position::requests::handle_move_to_location(
             &mut world,
             1,
             &move_body((100 * i, 50, 0), (0, 0, 0), 1),

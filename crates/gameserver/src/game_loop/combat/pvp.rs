@@ -1198,7 +1198,7 @@ pub(crate) fn announce_pk_pvp(world: &World, killer_name: &str, target_name: &st
         let say =
             server_packets::creature_say(0, data::enums::ChatType::Announcement, "", &msg, None);
         world.broadcast_to_all_online(&say);
-        crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
+        crate::game_loop::social::chat::snoop::mirror_say_to_all_online(world, &say);
     }
 }
 

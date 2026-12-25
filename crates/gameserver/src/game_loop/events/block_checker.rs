@@ -544,7 +544,8 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
     let c = COORDS[i];
     for n in 0..count {
         let (x, y) = (c[4] + world.roll(801) - 400, c[5] + world.roll(801) - 400);
-        let Some(oid) = crate::game_loop::npc::spawn_minion_npc_at(world, BLOCK, x, y, Z, 1, None)
+        let Some(oid) =
+            crate::game_loop::npc::spawn::spawn_minion_npc_at(world, BLOCK, x, y, Z, 1, None)
         else {
             continue;
         };
@@ -593,7 +594,8 @@ pub(crate) fn spawn_girl(world: &mut World, x: i32, y: i32, leaves_tick: u64) {
     if world.tick >= leaves_tick {
         return;
     }
-    let Some(girl) = crate::game_loop::npc::spawn_minion_npc_at(world, GIRL, x, y, Z, 1, None)
+    let Some(girl) =
+        crate::game_loop::npc::spawn::spawn_minion_npc_at(world, GIRL, x, y, Z, 1, None)
     else {
         return;
     };
@@ -634,7 +636,7 @@ pub(crate) fn on_girl_death(world: &mut World, npc_oid: i32) {
 /// a killed one's corpse is left to its decay.
 pub(crate) fn girl_leaves(world: &mut World, npc_oid: i32) {
     if !helpers::is_dead(world, npc_oid) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     }
 }
 
@@ -883,7 +885,7 @@ fn clear(world: &mut World, i: usize) {
     let blocks = std::mem::take(&mut a.blocks);
     let drops = std::mem::take(&mut a.drops);
     for block in blocks {
-        crate::game_loop::npc::despawn_npc_by_oid(world, block);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, block);
     }
     // A drop someone picked up is theirs to keep until they leave.
     for drop in drops {

@@ -277,9 +277,15 @@ fn a_spectator_comes_by_the_manager_and_stays_between_bouts() {
     olympiad::change_arena(&mut world, 3, GUEST, 0);
     assert!(!olympiad::is_observing(&world, GUEST), "no manager near");
 
-    let manager =
-        crate::game_loop::npc::spawn_npc_at(&mut world, 31688, HOME.0 + 50, HOME.1, HOME.2, 0)
-            .unwrap();
+    let manager = crate::game_loop::npc::spawn::spawn_npc_at(
+        &mut world,
+        31688,
+        HOME.0 + 50,
+        HOME.1,
+        HOME.2,
+        0,
+    )
+    .unwrap();
     world.objects.add_components(&GUEST, LastFolkNpc(manager));
     world.olympiad.non_class_registers.insert(GUEST);
     olympiad::change_arena(&mut world, 3, GUEST, 0);

@@ -13,7 +13,7 @@
 //!
 //! Note the two unrelated meanings of "in water" in Java: `Player.isInWater()`
 //! is *this* task being active, while `Creature.moveToLocation`'s `isInWater`
-//! local is the zone predicate (see [`crate::game_loop::space::position::is_in_water`]).
+//! local is the zone predicate (see [`crate::game_loop::space::position::move_to::is_in_water`]).
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;

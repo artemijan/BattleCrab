@@ -163,7 +163,7 @@ fn change_hands(world: &mut World, id: RoomId, demonic: bool) {
     });
     for oid in left {
         if room_of(world, oid) == Some(id) {
-            crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+            crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
         }
     }
     world.harnak_rooms.0.entry(id).or_default().demonic = demonic;

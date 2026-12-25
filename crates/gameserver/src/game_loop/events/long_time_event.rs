@@ -415,7 +415,7 @@ pub(crate) fn start_event(world: &mut World, idx: usize, now: i64) {
     let enter = ev.on_enter_msg.clone();
     for s in spawns {
         let Some(oid) =
-            crate::game_loop::npc::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
+            crate::game_loop::npc::spawn::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
         else {
             continue;
         };
@@ -493,7 +493,7 @@ pub(crate) fn greet(world: &World, client_id: u32, name: &str) {
             );
             send_to_client(world, client_id, line.clone());
             if let Some(oid) = world.player_oid(client_id) {
-                crate::game_loop::social::chat::mirror_say(world, oid, &line);
+                crate::game_loop::social::chat::snoop::mirror_say(world, oid, &line);
             }
         }
     }

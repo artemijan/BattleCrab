@@ -18,7 +18,7 @@ const PARTNER: i32 = 0x4783_9100;
 
 fn kill_one(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
-    crate::game_loop::npc::npc_do_die(world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(world, mob, PLAYER);
 }
 
 fn log_lists(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {

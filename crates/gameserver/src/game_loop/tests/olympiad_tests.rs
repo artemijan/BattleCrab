@@ -1710,7 +1710,7 @@ fn a_raid_kill_reaches_a_nobles_hero_diary() {
             .damage = 500.0;
         drain_db(&mut db_rx);
 
-        crate::game_loop::npc::npc_do_die(&mut world, boss, oid);
+        crate::game_loop::npc::death::npc_do_die(&mut world, boss, oid);
 
         let rows: Vec<(i32, i32)> = drain_db(&mut db_rx)
             .into_iter()

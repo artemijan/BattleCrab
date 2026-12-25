@@ -782,7 +782,7 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
             // the move again: after a cast (`onActionFinishCasting`) the saved move
             // stays; at a swing's end `onActionReadyToAct` sets
             // `_nextIntention = null` right after, so it is gone.
-            position::on_intention_move_to(world, client_id, object_id, (x, y, z));
+            position::requests::on_intention_move_to(world, client_id, object_id, (x, y, z));
             if !after_cast {
                 world.objects.remove_component::<QueuedAction>(&object_id);
             }

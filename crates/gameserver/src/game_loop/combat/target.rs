@@ -317,8 +317,10 @@ pub(crate) fn on_action(
         } else if already_targeted
             && target != object_id
             && !shift
-            && (crate::game_loop::commerce::private_store::is_store_owner(world, target)
-                || crate::game_loop::commerce::private_store::is_buy_store_owner(world, target)
+            && (crate::game_loop::commerce::private_store::sell::is_store_owner(world, target)
+                || crate::game_loop::commerce::private_store::buy::is_buy_store_owner(
+                    world, target,
+                )
                 || crate::game_loop::commerce::crafting::is_manufacture_owner(world, target))
         {
             // `PlayerClick`: `if (targetPlayer.isInStoreMode())

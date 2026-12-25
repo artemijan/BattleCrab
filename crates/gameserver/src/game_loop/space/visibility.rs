@@ -1004,7 +1004,7 @@ pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
         let (sx, sy, sz) = npc.spawn_loc;
         tracing::warn!("Spawn location X:{sx} Y:{sy} Z:{sz}");
     }
-    crate::game_loop::npc::delete_me(world, object_id);
+    crate::game_loop::npc::death::delete_me(world, object_id);
 }
 
 /// Java `updateWorldRegion`/`switchRegion` for a *moving NPC* (G9): re-derive
@@ -1222,7 +1222,7 @@ pub(crate) fn movement_tick(world: &mut World) {
             // player, which also forgets a move held back for later. A walk
             // no intention ordered (a knock-back, a charge) arrives under
             // IDLE and runs no `setIntention`.
-            if crate::game_loop::space::position::is_move_to_intention(world, *id) {
+            if crate::game_loop::space::position::move_to::is_move_to_intention(world, *id) {
                 crate::game_loop::combat::set_player_idle_intention(world, *id);
             }
         }

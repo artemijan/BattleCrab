@@ -107,7 +107,7 @@ pub(crate) fn set_ai_target(world: &mut World, object_id: i32, target_object_id:
 /// left behind (an attack's, under a CAST that waits rooted or a cast in
 /// flight), so this can end a CAST, drop the action a good-skill cast saved
 /// and clear a held-back move. MOVE_TO is the ordered walk
-/// ([`position::is_move_to_intention`]); a move no intention ordered goes
+/// ([`position::move_to::is_move_to_intention`]); a move no intention ordered goes
 /// IDLE like any other. The handler opens with its `abortCast` of a cast aimed at the
 /// object. Call it before the caller's own `setTarget(null)`, as Java's
 /// notify comes first.
@@ -137,7 +137,7 @@ pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id
     world
         .objects
         .remove_component::<components::combat::AiTarget>(&player_oid);
-    if position::is_move_to_intention(world, player_oid) {
+    if position::move_to::is_move_to_intention(world, player_oid) {
         stop_follow(world, player_oid);
     } else {
         set_player_idle_intention(world, player_oid);

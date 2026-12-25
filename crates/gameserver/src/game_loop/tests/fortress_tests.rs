@@ -3,7 +3,7 @@
 use super::*;
 use crate::game_loop::fort::{self, FortTimer, Registration};
 use crate::game_loop::items::ground_items;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use data::model::castle::CastleFunc;
 use data::model::fort::{COMBAT_FLAG, Fort, FortGuard, FortRole};
 use data::model::siege::SiegeSpawn;

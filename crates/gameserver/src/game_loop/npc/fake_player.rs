@@ -693,7 +693,7 @@ pub(crate) fn send_chat(world: &World, player: i32, fpc_name: &str, message: &st
     let say = sp::creature_say(npc, ChatType::Whisper, fpc_name, message, Some((0, level)));
     helpers::send_to_player(world, player, say.clone());
     // `CreatureSay.runImpl`: the receiver's snoopers see it too.
-    crate::game_loop::social::chat::mirror_say(world, player, &say);
+    crate::game_loop::social::chat::snoop::mirror_say(world, player, &say);
 }
 
 /// `FakePlayerChatManager.manageChat(player, fpcName, message)`: the answer
@@ -840,7 +840,7 @@ pub(crate) fn whisper(
         Some((mask, level)),
     );
     helpers::send_to_client(world, client_id, echo.clone());
-    crate::game_loop::social::chat::ChatLine {
+    crate::game_loop::social::chat::snoop::ChatLine {
         packet: &echo,
         chat_type: ChatType::Whisper,
         name: &echo_name,

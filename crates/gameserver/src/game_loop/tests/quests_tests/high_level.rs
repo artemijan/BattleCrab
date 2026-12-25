@@ -578,7 +578,7 @@ fn quest_q00641_attack_sailren() {
     for _ in 0..30 {
         mob += 1;
         add_test_npc(&mut world, mob, RAPTOR, "Monster", 78, 110, 200, 0);
-        npc::npc_do_die(&mut world, mob, 3001);
+        npc::death::npc_do_die(&mut world, mob, 3001);
     }
     assert_eq!(item_count(&world, 3001, GAZKH_FRAGMENT), 30, "30 fragments");
     assert_eq!(
@@ -677,7 +677,7 @@ fn quest_q00620_four_goblets() {
         0,
     );
     world.force_roll(0); // roll(100) < 15 → Sealed Box
-    npc::npc_do_die(&mut world, NPC_OID + 20, 3001);
+    npc::death::npc_do_die(&mut world, NPC_OID + 20, 3001);
     assert_eq!(item_count(&world, 3001, RELIC), 1, "Relic dropped");
     assert_eq!(
         item_count(&world, 3001, GRAVE_PASS),
@@ -695,7 +695,7 @@ fn quest_q00620_four_goblets() {
     for (i, &boss) in BOSSES.iter().enumerate() {
         boss_oid += 1;
         add_test_npc(&mut world, boss_oid, boss, "Monster", 78, 110, 200, 0);
-        npc::npc_do_die(&mut world, boss_oid, 3001);
+        npc::death::npc_do_die(&mut world, boss_oid, 3001);
         assert_eq!(
             item_count(&world, 3001, GOBLETS[i]),
             1,
@@ -868,7 +868,7 @@ fn q00620_goblet_to_party_member_and_no_free_box() {
 
     add_test_npc(&mut world, NPC_OID + 40, 25339, "Monster", 78, 30, 0, 0);
     world.force_rolls([0, 0]);
-    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 40, 3001);
     assert_eq!(item_count(&world, 3005, GOBLET_1), 1, "the member's goblet");
 
     // Player 2 at the Chamberlain with no Sealed Box: nothing is paid out

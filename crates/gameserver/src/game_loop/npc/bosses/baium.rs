@@ -112,7 +112,7 @@ const ARCHANGEL_LOC: [(i32, i32, i32, i32); 5] = [
 /// places them, so nothing else would.
 pub(crate) fn spawn_archangels(world: &mut World) {
     for (x, y, z, heading) in ARCHANGEL_LOC {
-        crate::game_loop::npc::spawn_npc_at(world, ARCHANGEL, x, y, z, heading);
+        crate::game_loop::npc::spawn::spawn_npc_at(world, ARCHANGEL, x, y, z, heading);
     }
     world.scheduler.schedule(
         world.tick + SELECT_TARGET_TICKS,
@@ -135,7 +135,7 @@ pub(crate) fn spawn_archangels(world: &mut World) {
 ///   already circling.
 pub(crate) fn spawn_from_record(world: &mut World, boss: &GrandBoss) {
     if boss.status == IN_FIGHT {
-        let Some(oid) = crate::game_loop::npc::spawn_npc_at(
+        let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(
             world,
             BAIUM,
             boss.loc_x,
@@ -161,7 +161,7 @@ pub(crate) fn spawn_from_record(world: &mut World, boss: &GrandBoss) {
     if boss.status == WAITING {
         crate::game_loop::npc::bosses::grand_boss::set_status(world, BAIUM, ALIVE);
     }
-    crate::game_loop::npc::spawn_npc_at(
+    crate::game_loop::npc::spawn::spawn_npc_at(
         world,
         BAIUM_STONE,
         BAIUM_LOC.0,
@@ -192,7 +192,7 @@ pub(crate) fn wake_up(world: &mut World, stone_oid: i32, waker_oid: i32) -> Opti
 
     despawn(world, stone_oid);
 
-    let oid = crate::game_loop::npc::spawn_npc_at(
+    let oid = crate::game_loop::npc::spawn::spawn_npc_at(
         world,
         BAIUM,
         BAIUM_LOC.0,
@@ -539,7 +539,7 @@ fn archangels(world: &World) -> Vec<i32> {
 }
 
 fn despawn(world: &mut World, oid: i32) {
-    crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
 }
 
 /// A living player inside the boss zone.
@@ -823,7 +823,7 @@ pub(crate) fn random_exit(world: &mut World) -> (i32, i32, i32) {
 /// find it and roar. The generic `on_grand_boss_killed` has already flipped the
 /// status to DEAD and armed the respawn; this is only the Baium-specific part.
 pub(crate) fn on_baium_killed(world: &mut World) {
-    crate::game_loop::npc::spawn_npc_at(
+    crate::game_loop::npc::spawn::spawn_npc_at(
         world,
         TELE_CUBE,
         TELEPORT_CUBIC_LOC.0,
@@ -883,7 +883,7 @@ pub(crate) fn handle_check_attack(world: &mut World, baium_oid: i32) {
 fn back_to_sleep(world: &mut World) {
     clear_zone(world);
     crate::game_loop::npc::bosses::grand_boss::set_status(world, BAIUM, ALIVE);
-    crate::game_loop::npc::spawn_npc_at(
+    crate::game_loop::npc::spawn::spawn_npc_at(
         world,
         BAIUM_STONE,
         BAIUM_LOC.0,

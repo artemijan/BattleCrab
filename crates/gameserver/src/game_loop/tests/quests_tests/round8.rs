@@ -65,7 +65,7 @@ fn b_q10709_akum_kill_goes_through_cond_zero() {
     let (mut world, _rx) = ti_world(58);
     give_quest(&mut world, PLAYER, B_Q10709, "2");
     let akum = npc_here(&mut world, 27520); // Cursed Giant Akum
-    crate::game_loop::npc::npc_do_die(&mut world, akum, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, akum, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, B_Q10709), Some(3));
     assert_eq!(
         quest_var_int(&world, PLAYER, B_Q10709, B_FLAGS),

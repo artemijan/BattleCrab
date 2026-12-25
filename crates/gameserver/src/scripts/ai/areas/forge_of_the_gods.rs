@@ -206,7 +206,7 @@ const ROONEY_WELCOME: i32 = 1800886;
 /// false, 0)` once at boot.
 pub(crate) fn spawn_rooney(world: &mut crate::game_loop::world::World) {
     let (x, y, z) = ROONEY_LOCATIONS[world.roll(ROONEY_LOCATIONS.len() as i32) as usize];
-    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, ROONEY, x, y, z, 0) {
+    if let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(world, ROONEY, x, y, z, 0) {
         crate::game_loop::npc::introduce_npc(world, oid);
     }
 }

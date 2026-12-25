@@ -7,7 +7,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::strike;
 use super::*;
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::npc::{npc_do_die, npc_id_of};
+use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;

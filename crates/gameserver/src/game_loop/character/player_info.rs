@@ -139,7 +139,7 @@ pub(crate) fn player_view(world: &World, object_id: i32) -> Option<data::model::
             .map(|c| c.level() as u8)
             .unwrap_or(0);
     }
-    v.in_water = crate::game_loop::space::position::is_in_water(world, object_id);
+    v.in_water = crate::game_loop::space::position::move_to::is_in_water(world, object_id);
     v.clan_crest_large_id = clan_crest_large_id(world, v.p.clan_id);
     Some(v)
 }

@@ -296,7 +296,7 @@ pub(crate) fn send_active_petition_message(world: &mut World, speaker: i32, text
         p.log.push(cs.clone());
         (p.petitioner, p.responder)
     };
-    let line = crate::game_loop::social::chat::ChatLine {
+    let line = crate::game_loop::social::chat::snoop::ChatLine {
         packet: &cs,
         chat_type,
         name: &name,

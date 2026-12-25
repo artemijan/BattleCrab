@@ -15,9 +15,6 @@ use data::model::skill::effect_flag::BLOCK_RESURRECTION;
 use data::zone_data::ZoneKind;
 use network::server_packets::sm_ids;
 
-/// `CanTransformSkillCondition`, in Java's own order. Each leg has its own
-/// message; the generic refusal follows it, which is the behaviour change from
-/// the inline block this replaces (that one sent only the specific message).
 /// `OpSweeperSkillCondition.canUse`. Java walks `getTargetsAffected`; the one
 /// carrier (Sweeper 42) is `SINGLE`, so that is the cast target. A live or
 /// non-monster target leaves the answer false with no line of its own. On a
@@ -77,6 +74,9 @@ pub(super) fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), 
     Ok(())
 }
 
+/// `CanTransformSkillCondition`, in Java's own order. Each leg has its own
+/// message; the generic refusal follows it, which is the behaviour change from
+/// the inline block this replaces (that one sent only the specific message).
 pub(super) fn can_transform(world: &World, caster: i32, transform_id: i32) -> Result<(), Refusal> {
     let Some(p) = helpers::player(world, caster) else {
         return Err(Refusal(None));

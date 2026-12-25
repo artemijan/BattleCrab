@@ -156,7 +156,7 @@ fn bombs_pawn_and_spezion() {
         assert_eq!(doors(&world), open);
     }
     let pawn = here(&world, 22985)[0];
-    game_loop::npc::npc_do_die(&mut world, pawn, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, pawn, PLAYER);
     assert_eq!(doors(&world), [false, false, false, true]);
 
     let lattice = at(&mut world, 32955);
@@ -178,7 +178,7 @@ fn bombs_pawn_and_spezion() {
     advance_world(&mut world, 360);
     let spezion = here(&world, 25779);
     assert_eq!(spezion.len(), 1);
-    game_loop::npc::npc_do_die(&mut world, spezion[0], PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, spezion[0], PLAYER);
     let now = world.now_millis();
     assert!(world.instances.instance_time(PLAYER, 159, now).0.is_some());
     drain(&mut rx);
@@ -252,7 +252,8 @@ fn the_cannons_light() {
     assert!(use_ball(&mut world).contains("do not have"));
     give_item(&mut world, PLAYER, 991_060, CANNONBALL, 2);
     for (dx, id) in [(100, 22965), (200, 22966), (5000, 22967)] {
-        game_loop::npc::spawn_npc_at(&mut world, id, light.0 + dx, light.1, light.2, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, id, light.0 + dx, light.1, light.2, 0)
+            .unwrap();
     }
     use_ball(&mut world);
     assert!(use_ball(&mut world).contains("Preparing"));
@@ -274,7 +275,7 @@ fn the_cannons_light() {
         count
     };
     let escort = npcs_of(&mut world, 22979)[0];
-    game_loop::npc::npc_do_die(&mut world, escort, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, escort, PLAYER);
     assert_eq!(
         (ground(&mut world, FRAGMENT), ground(&mut world, 17613)),
         (1, 1)

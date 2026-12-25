@@ -459,7 +459,7 @@ pub(super) fn admin_delete_quest_item(
         _ => (None, None),
     };
     let target = match name_arg {
-        Some(name) => match super::find_online_player(world, name) {
+        Some(name) => match super::lookup::find_online_player(world, name) {
             Some(oid) => oid,
             None => {
                 send_message(world, client_id, &format!("Player '{name}' is not online."));

@@ -160,7 +160,7 @@ pub(crate) fn handle_wave(world: &mut World, antharas_oid: i32) {
     let pos = maybe_position(world, antharas_oid);
     if let Some(p) = pos {
         for npc_id in &spawned {
-            crate::game_loop::npc::spawn_npc_at(world, *npc_id, p.x, p.y, p.z, p.heading);
+            crate::game_loop::npc::spawn::spawn_npc_at(world, *npc_id, p.x, p.y, p.z, p.heading);
         }
     }
 
@@ -928,7 +928,7 @@ fn reset_fight(world: &mut World, antharas_oid: i32, spare_gms: bool) {
     // sandstorm's callers.
     for oid in super::common::npcs_in_zone(world, LAIR_ZONE_ID) {
         if oid != antharas_oid {
-            crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+            crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
         }
     }
     for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {
@@ -983,7 +983,7 @@ pub(crate) fn admin_despawn_minions(world: &mut World) -> &'static str {
         s.count = 0;
     }
     for oid in lair_minions(world) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
     }
     "Antharas: All minions have been deleted!"
 }
@@ -1200,9 +1200,9 @@ fn raise_sandstorm(world: &mut World) {
             continue;
         };
         for (to_x, to_y) in targets {
-            let (dx, dy) = crate::game_loop::npc::random_spawn_offset(world);
+            let (dx, dy) = crate::game_loop::npc::spawn::random_spawn_offset(world);
             let Some(bomber) =
-                crate::game_loop::npc::spawn_npc_at(world, BOMBER, x + dx, y + dy, z, 0)
+                crate::game_loop::npc::spawn::spawn_npc_at(world, BOMBER, x + dx, y + dy, z, 0)
             else {
                 continue;
             };
@@ -1225,7 +1225,7 @@ pub(crate) fn bomber_explode(world: &mut World, bomber_oid: i32, killer_oid: i32
         return;
     }
     crate::game_loop::npc::cast::cast_skill(world, bomber_oid, bomber_oid, BOMBER_DISPEL, 1);
-    crate::game_loop::npc::npc_do_die(world, bomber_oid, killer_oid);
+    crate::game_loop::npc::death::npc_do_die(world, bomber_oid, killer_oid);
 }
 
 /// `onAttack(BOMBER)`: struck from closer than 230, it goes off on the striker.
@@ -1347,7 +1347,7 @@ const CLEAR_ZONE_SECS: u64 = 900;
 pub(crate) fn on_antharas_killed(world: &mut World, antharas_oid: i32) {
     // `DESPAWN_MINIONS`: delete every Behemoth/Terasque left in the lair.
     for oid in lair_minions(world) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
     }
 
     // Death cinematic + sound, to the lair.
@@ -1369,7 +1369,14 @@ pub(crate) fn on_antharas_killed(world: &mut World, antharas_oid: i32) {
     broadcast_to_lair(world, &network::server_packets::play_sound("BS01_D"));
 
     // The exit cube — `AntharasHeart` already routes its `teleportOut` talk.
-    crate::game_loop::npc::spawn_npc_at(world, CUBE, DEATH_CUBE.0, DEATH_CUBE.1, DEATH_CUBE.2, 0);
+    crate::game_loop::npc::spawn::spawn_npc_at(
+        world,
+        CUBE,
+        DEATH_CUBE.0,
+        DEATH_CUBE.1,
+        DEATH_CUBE.2,
+        0,
+    );
 
     world.scheduler.schedule(
         world.tick + CLEAR_ZONE_SECS * TICKS_PER_SECOND,
@@ -1459,7 +1466,7 @@ pub(crate) fn handle_clear_zone(world: &mut World) {
         teleport_out(world, player_oid);
     }
     for oid in super::common::npcs_in_zone(world, LAIR_ZONE_ID) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
     }
 }
 

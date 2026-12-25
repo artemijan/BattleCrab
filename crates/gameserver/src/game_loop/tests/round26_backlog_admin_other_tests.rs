@@ -189,7 +189,8 @@ fn fight_calculator_takes_a_door() {
 fn venom_start_removes_the_gatekeeper_when_venom_is_dead() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     register_npc_vitals(&mut world, 35506, "Npc", 85, 1000.0, 100.0);
-    let keeper = crate::game_loop::npc::spawn_npc_at(&mut world, 35506, 300, 0, -100, 0).unwrap();
+    let keeper =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35506, 300, 0, -100, 0).unwrap();
     crate::game_loop::upkeep::global_vars::set(&mut world, "VenomStatus", 1);
     crate::scripts::ai::areas::rune::rune_castle::venom::start(&mut world);
     assert!(

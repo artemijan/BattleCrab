@@ -3,7 +3,7 @@
 //! `//sendhome`, `//walk`, `//teleport_character`, `//recall_npc`, and the
 //! teleport HTML menus).
 
-use crate::game_loop::admin::find_online_player;
+use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{instance_of, nth_arg, send_message, send_sm_bare_to_client};
@@ -357,7 +357,7 @@ pub(super) fn admin_teleportto(world: &mut World, client_id: u32, object_id: i32
 /// `AdminTeleport`'s click-to-move latches — the "Move:" row of
 /// `html/admin/move.htm` ("Additional Movement Options"). Java arms
 /// `Player.setTeleMode(...)` and the next `MoveToLocation` consumes it
-/// (see [`position::handle_move_to_location`]):
+/// (see [`position::requests::handle_move_to_location`]):
 ///
 /// * `//instant_move` → `DEMONIC` ("Demonic mode")
 /// * `//teleto sayune` → `SAYUNE`
@@ -431,7 +431,7 @@ pub(super) fn admin_go(
 /// `move.htm`. Java sets `AI_INTENTION_MOVE_TO`, i.e. the GM *walks* there
 /// under the ordinary movement pipeline (geodata clamp, pathfinder, arrival
 /// events) rather than teleporting; the pair only makes sense as a pair, so
-/// this routes to the same [`on_intention_move_to`](position::on_intention_move_to)
+/// this routes to the same [`on_intention_move_to`](position::requests::on_intention_move_to)
 /// the move packet uses (`setIntention(MOVE_TO)`: sitting or busy, the GM gets
 /// `ActionFailed`). A malformed coordinate is swallowed silently, as in Java
 /// (`catch (Exception e) {}` with an empty body).
@@ -443,7 +443,7 @@ pub(super) fn admin_walk(world: &mut World, client_id: u32, object_id: i32, args
     ) else {
         return;
     };
-    position::on_intention_move_to(world, client_id, object_id, (x, y, z));
+    position::requests::on_intention_move_to(world, client_id, object_id, (x, y, z));
 }
 
 /// `AdminTeleport`'s `//sendhome [name]` (confirm dialog) — the named player
@@ -594,7 +594,7 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
                 .map_or(0, |n| n.respawn_secs),
         };
         super::spawn::delete_spawn_line(world, target);
-        npc::despawn_npc_by_oid(world, target);
+        npc::death::despawn_npc_by_oid(world, target);
         super::spawn::recall_runtime_npc(
             world,
             object_id,
@@ -607,7 +607,7 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
         send_message(world, client_id, &format!("Created {name} on {target}."));
         return;
     }
-    npc::despawn_npc_by_oid(world, target);
+    npc::death::despawn_npc_by_oid(world, target);
     let spawned = super::spawn::place_npc(
         world,
         object_id,
@@ -855,7 +855,7 @@ pub(super) fn admin_goto(world: &mut World, client_id: u32, object_id: i32, args
         send_message(world, client_id, "You have been teleported.");
         return;
     }
-    if let Some(found) = super::find_online_player(world, &compact)
+    if let Some(found) = super::lookup::find_online_player(world, &compact)
         && found != object_id
     {
         if let Some((x, y, z)) = crate::game_loop::space::position::pos_of(world, found) {

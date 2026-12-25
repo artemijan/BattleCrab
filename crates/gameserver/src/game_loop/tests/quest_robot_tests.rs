@@ -365,7 +365,7 @@ impl Robot {
                 script.on_ceremony_match_result(&mut at(world, 0, script.clone()));
             }
         }
-        game_loop::npc::despawn_npc_by_oid(world, raid);
+        game_loop::npc::death::despawn_npc_by_oid(world, raid);
         match self.script.id() {
             // The last of the errands for the Blackbirds says so.
             10836 => {
@@ -401,7 +401,7 @@ impl Robot {
                         player.unwrap().base_class_id = 148;
                     }
                     let lets = self.script.start_condition_html(&mut ctx).is_none();
-                    game_loop::npc::despawn_npc_by_oid(&mut self.world, oid);
+                    game_loop::npc::death::despawn_npc_by_oid(&mut self.world, oid);
                     if lets {
                         let exp = self.world.data.experience.exp_for_level(level);
                         self.world
@@ -523,7 +523,7 @@ impl Robot {
                 crate::game_loop::quests::handle_creature_see_sweep(&mut self.world);
             }
             if self.world.objects.has_component::<model::npc::Npc>(&npc) {
-                game_loop::npc::despawn_npc_by_oid(&mut self.world, npc);
+                game_loop::npc::death::despawn_npc_by_oid(&mut self.world, npc);
             }
             if begun && !self.started() {
                 return;
@@ -543,7 +543,7 @@ impl Robot {
             for _ in 0..1200 {
                 set_position(&mut self.world, PLAYER, SPOT);
                 let npc = npc_here(&mut self.world, mob);
-                game_loop::npc::npc_do_die(&mut self.world, npc, PLAYER);
+                game_loop::npc::death::npc_do_die(&mut self.world, npc, PLAYER);
                 let now = self.snapshot();
                 idle = if now == last { idle + 1 } else { 0 };
                 last = now;

@@ -614,9 +614,15 @@ fn d_q452_search_only_at_a_corpse() {
 fn d_q455_party_range_is_flat() {
     let (mut world, _rx) = ti_world(85);
     give_quest(&mut world, PLAYER, D_Q455, "1");
-    let dragon =
-        crate::game_loop::npc::spawn_npc_at(&mut world, 25718, SPOT.0, SPOT.1, SPOT.2 + 5000, 0)
-            .expect("spawned");
+    let dragon = crate::game_loop::npc::spawn::spawn_npc_at(
+        &mut world,
+        25718,
+        SPOT.0,
+        SPOT.1,
+        SPOT.2 + 5000,
+        0,
+    )
+    .expect("spawned");
     world.force_rolls([0]);
     crate::game_loop::quests::dispatch::notify_kill(&mut world, PLAYER, dragon, 25718, false);
     assert_eq!(item_count(&world, PLAYER, 17250), 1);
@@ -632,8 +638,15 @@ fn d_q457_gumiel_finds_the_exit_flat() {
     talk(&mut world, gumiel, D_Q457);
     event(&mut world, gumiel, D_Q457, "32759-06.html");
     assert_eq!(quest_cond(&world, PLAYER, D_Q457), Some(1));
-    crate::game_loop::npc::spawn_npc_at(&mut world, 32764, SPOT.0 + 50, SPOT.1, SPOT.2 + 1500, 0)
-        .expect("spawned");
+    crate::game_loop::npc::spawn::spawn_npc_at(
+        &mut world,
+        32764,
+        SPOT.0 + 50,
+        SPOT.1,
+        SPOT.2 + 1500,
+        0,
+    )
+    .expect("spawned");
     advance_ticks(&mut world, data::model::ticks::ms_to_ticks(2_000));
     assert!(quest_completed(&world, PLAYER, D_Q457));
     assert_eq!(item_count(&world, PLAYER, 15716), 1, "the Packaged Book");

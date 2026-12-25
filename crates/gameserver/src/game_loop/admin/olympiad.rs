@@ -96,7 +96,7 @@ fn olympiad_game(world: &mut World, client_id: u32, object_id: i32, args: &[&str
         send_message(world, client_id, "Syntax: //olympiad_game <player name>");
         return;
     };
-    let Some(player) = super::find_online_player(world, name) else {
+    let Some(player) = super::lookup::find_online_player(world, name) else {
         send_sm_bare_to_client(world, client_id, sm_ids::YOUR_TARGET_CANNOT_BE_FOUND);
         return;
     };

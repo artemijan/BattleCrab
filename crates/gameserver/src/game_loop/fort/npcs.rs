@@ -3,7 +3,7 @@
 use super::{FortTimer, announce, schedule};
 use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::object_name;
-use crate::game_loop::npc::{despawn_npc_by_oid, doors, introduce_npc, place_npc_at};
+use crate::game_loop::npc::{death::despawn_npc_by_oid, doors, introduce_npc, spawn::place_npc_at};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::door::Door;
@@ -201,7 +201,7 @@ pub(super) fn kill_guards(world: &mut World, fort_id: i32) {
         .map(|f| f.standing(|r| r == FortRole::Guard))
         .unwrap_or_default();
     for guard in guards {
-        crate::game_loop::npc::npc_do_die(world, guard, guard);
+        crate::game_loop::npc::death::npc_do_die(world, guard, guard);
     }
 }
 

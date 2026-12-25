@@ -72,7 +72,7 @@ fn an_out_of_view_attacker_walks_to_a_deleted_npc_and_is_refused_there() {
         npc_oid,
     );
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     assert!(world.objects.has_component::<Intent>(&ME));
     assert!(world.objects.has_component::<AiTarget>(&ME));
@@ -107,7 +107,7 @@ fn an_out_of_view_attacker_of_a_dead_npc_forgets_it() {
         .unwrap()
         .dead = true;
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     assert!(!world.objects.has_component::<Intent>(&ME));
     assert!(!world.objects.has_component::<AiTarget>(&ME));
@@ -124,7 +124,7 @@ fn an_out_of_view_follower_walks_on_to_the_last_spot() {
     combat::start_follow_intent(&mut world, ME, npc_oid);
     assert!(crate::game_loop::space::position::is_moving(&world, ME));
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
     assert!(kept_at(&world, npc_oid, NPC_X));
 
     crate::game_loop::space::position::stop_movement(&mut world, ME);
@@ -154,7 +154,7 @@ fn an_out_of_view_interact_is_refused_at_the_last_spot() {
         npc_oid,
     );
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
     assert!(kept_at(&world, npc_oid, NPC_X));
     combat::player_combat_tick(&mut world);
     assert!(crate::game_loop::space::position::is_moving(&world, ME));
@@ -223,7 +223,7 @@ fn an_out_of_view_running_cast_is_stopped_by_its_launch() {
         .seq;
     set_x(&mut world, ME, HOLDER_X);
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
     assert!(world.objects.has_component::<Casting>(&ME));
     assert!(kept_at(&world, npc_oid, NPC_X));
 

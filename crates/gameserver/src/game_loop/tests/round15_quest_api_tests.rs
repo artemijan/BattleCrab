@@ -292,7 +292,7 @@ fn random_party_member_on_cond_filters_before_picking() {
     add_test_npc(&mut world, mob, MOB, "Monster", 11, 30, 0, 0);
     // Index 0 of the candidates: the near member, the only one left.
     world.force_rolls([0]);
-    npc::npc_do_die(&mut world, mob, PLAYER);
+    npc::death::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(item_count(&world, 3003, TOKEN), 1, "the near cond-1 member");
     assert_eq!(item_count(&world, 3002, TOKEN), 0);
 
@@ -303,7 +303,7 @@ fn random_party_member_on_cond_filters_before_picking() {
     move_to(&mut world, 3004, 50_000);
     let mob2 = mob + 1;
     add_test_npc(&mut world, mob2, MOB, "Monster", 11, 30, 0, 0);
-    npc::npc_do_die(&mut world, mob2, 3004);
+    npc::death::npc_do_die(&mut world, mob2, 3004);
     assert_eq!(item_count(&world, 3004, TOKEN), 1, "solo: no range check");
 }
 

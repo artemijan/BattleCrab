@@ -212,7 +212,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/bosses/Freya/Jinia/Jinia.java` | 105 | audited | scripts/ai/bosses/freya/jinia.rs | R5-B §7 | F207 F208 |
 | `ai/bosses/Freya/Sirra/Sirra.java` | 65 | audited | scripts/ai/bosses/freya/sirra.rs | R5-B §7 | F207 |
 | `ai/bosses/Frintezza/LastImperialTomb.java` | 1061 | audited | scripts/ai/bosses/frintezza/last_imperial_tomb.rs, game_loop/npc/bosses/frintezza.rs | R5-A §8 + R6 (branch adb8076); song roll and suicidal soldier: R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §8 |  |
-| `ai/bosses/Frintezza/ScarletVanHalisha.java` | 275 | audited | game_loop/npc/bosses/frintezza.rs | R5-A §8.7 (Scarlet AI, R6 branch adb8076) |  |
+| `ai/bosses/Frintezza/ScarletVanHalisha.java` | 275 | audited | game_loop/npc/bosses/frintezza/scarlet_ai.rs | R5-A §8.7 (Scarlet AI, R6 branch adb8076) |  |
 | Helios forms, 3 files in `ai/bosses/Helios/`: Helios1.java (187), Helios2.java (187), Helios3.java (192) | 566 | audited | scripts/ai/bosses/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 (with Helios.java) | F240 |
 | `ai/bosses/Helios/RoyalArchmageMinion.java` | 182 | audited | scripts/ai/bosses/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 | F240 |
 | `ai/bosses/Istina/IstinaCavern.java` | 711 | audited | scripts/ai/bosses/istina/istina_cavern.rs | R5-B §5 | F229 |

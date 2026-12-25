@@ -64,7 +64,7 @@ pub(super) fn begin(world: &mut World, script: &'static str) -> usize {
 /// An NPC beside the player, who last spoke to it.
 pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = game_loop::space::position::pos_of(world, ME).unwrap();
-    let oid = game_loop::npc::spawn_npc_at(world, npc_id, x + 40, y, z, 0).unwrap();
+    let oid = game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 40, y, z, 0).unwrap();
     world.objects.add_components(&ME, LastFolkNpc(oid));
     oid
 }

@@ -26,7 +26,7 @@ const HUMAN: i32 = 0;
 
 fn kill(world: &mut World, npc_id: i32) -> i32 {
     let mob = npc_here(world, npc_id);
-    game_loop::npc::npc_do_die(world, mob, PLAYER);
+    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
     mob
 }
 
@@ -188,7 +188,7 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
             .champion = true;
         // Every roll of the kill hits, the quest's included.
         world.force_rolls([0; 1000]);
-        game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
         world.clear_forced_rolls();
         assert_eq!(item_count(&world, PLAYER, item), 1, "{quest}");
     }
@@ -240,7 +240,7 @@ fn q10756_to_q10758_windy_hill() {
     event(&mut world, pio, Q10758, "SPAWN");
     let windimas = world.npcs_by_id.get(&27522).cloned().unwrap_or_default();
     assert_eq!(windimas.len(), before + 1, "F167: one at a time");
-    game_loop::npc::npc_do_die(&mut world, *windimas.last().unwrap(), PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, *windimas.last().unwrap(), PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10758), Some(2));
     event(&mut world, pio, Q10758, "33963-06.html");
     assert!(quest_completed(&world, PLAYER, Q10758));
@@ -490,7 +490,7 @@ fn q10774_to_q10777_the_giants() {
     let master = live(&world, 27534);
     assert_eq!(master.len(), 1, "the enraged Narsides");
     assert!(live(&world, 33992).is_empty());
-    game_loop::npc::npc_do_die(&mut world, master[0], PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, master[0], PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(4));
     assert_eq!(
         world

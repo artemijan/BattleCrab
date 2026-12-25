@@ -202,7 +202,7 @@ pub(super) fn admin_char_manage(world: &World, client_id: u32) {
 pub(super) fn admin_teleport_character_to_menu(world: &mut World, client_id: u32, full: &str) {
     let data: Vec<&str> = full.split(' ').collect();
     if data.len() == 5 {
-        let player = super::find_online_player(world, data[1]);
+        let player = super::lookup::find_online_player(world, data[1]);
         let (Ok(x), Ok(y), Ok(z)) = (data[2].parse(), data[3].parse(), data[4].parse()) else {
             return;
         };
@@ -230,7 +230,7 @@ pub(super) fn admin_recall_char_menu(
     let Some(name) = full.get(23..) else {
         return;
     };
-    let player = super::find_online_player(world, name);
+    let player = super::lookup::find_online_player(world, name);
     let Some(spot) = gm_spot(world, object_id) else {
         return;
     };
@@ -253,7 +253,7 @@ pub(super) fn admin_recall_party_menu(
     }
     let Some(player) = full
         .get(24..)
-        .and_then(|name| super::find_online_player(world, name))
+        .and_then(|name| super::lookup::find_online_player(world, name))
     else {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -319,7 +319,7 @@ pub(super) fn admin_recall_clan_menu(
     }
     let Some(player) = full
         .get(23..)
-        .and_then(|name| super::find_online_player(world, name))
+        .and_then(|name| super::lookup::find_online_player(world, name))
     else {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -375,7 +375,7 @@ pub(super) fn admin_goto_char_menu(world: &mut World, client_id: u32, object_id:
     let Some(name) = full.get(21..) else {
         return;
     };
-    let Some(player) = super::find_online_player(world, name) else {
+    let Some(player) = super::lookup::find_online_player(world, name) else {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
@@ -435,7 +435,7 @@ pub(super) fn admin_kill_menu(world: &mut World, client_id: u32, object_id: i32,
 /// and put the panel back up.
 pub(super) fn admin_kick_menu(world: &mut World, client_id: u32, args: &[&str]) {
     if let Some(name) = args.first() {
-        let text = match super::find_online_player(world, name) {
+        let text = match super::lookup::find_online_player(world, name) {
             Some(player) => {
                 let shown = crate::game_loop::helpers::player_name_or_empty(world, player);
                 crate::game_loop::helpers::disconnect_player(world, player);

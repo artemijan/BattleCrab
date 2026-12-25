@@ -68,7 +68,7 @@ fn ruine_teleports() {
     assert_eq!(at(&world), (-119304, -182456));
     set_level(&mut world, PLAYER, 100);
     let ruine =
-        game_loop::npc::spawn_npc_at(&mut world, RUINE, -119304, -182456, -6752, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, RUINE, -119304, -182456, -6752, 0).unwrap();
     event(&mut world, ruine, "Ruine", "rift_teleport");
     assert_eq!(at(&world), (140629, 79672));
 }

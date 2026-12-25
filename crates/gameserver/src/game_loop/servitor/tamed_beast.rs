@@ -15,7 +15,7 @@
 
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
-use crate::game_loop::npc::despawn_npc_by_oid;
+use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -44,7 +44,7 @@ pub(crate) fn spawn_tamed_beast(
     y: i32,
     z: i32,
 ) -> Option<i32> {
-    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0)?;
+    let oid = crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, 0)?;
     let owner_name = world
         .objects
         .get_component::<data::model::Player>(&owner)

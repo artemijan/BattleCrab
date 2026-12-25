@@ -291,7 +291,7 @@ fn tell_gms(world: &World, text: &str) {
         .collect();
     for gm in gms {
         helpers::send_to_player(world, gm, say.clone());
-        crate::game_loop::social::chat::mirror_say(world, gm, &say);
+        crate::game_loop::social::chat::snoop::mirror_say(world, gm, &say);
     }
 }
 

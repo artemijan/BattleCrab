@@ -163,7 +163,7 @@ fn a_repeating_timer_fires_at_its_period_until_cancelled() {
 fn an_npc_despawn_stops_its_timers_but_keeps_the_holder() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
     event(&mut world, "repeat");
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, NPC);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, NPC);
     advance_ticks(&mut world, 10);
     assert!(take(&log).is_empty());
     assert_eq!(world.script_timers.len(), 1);
@@ -206,7 +206,7 @@ fn zone_enter_and_exit_fire_on_the_edges() {
 fn creature_death_fires_for_an_npc_killer() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
     add_test_npc(&mut world, NPC + 1, 20001, "Monster", 5, 50, 0, 0);
-    crate::game_loop::npc::npc_do_die(&mut world, NPC, NPC + 1);
+    crate::game_loop::npc::death::npc_do_die(&mut world, NPC, NPC + 1);
     assert_eq!(take(&log), [format!("death {NPC} killer={}", NPC + 1)]);
 }
 

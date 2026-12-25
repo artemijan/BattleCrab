@@ -5,7 +5,7 @@ use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{RAID, alive, appear, give_quest, raid};
 use super::*;
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
@@ -229,7 +229,7 @@ fn the_guards_salute_without_the_third_eye() {
     let guards = alive(&world, id, GUARD);
     assert!(!guards.is_empty());
     for third in alive(&world, id, 29109) {
-        game_loop::npc::despawn_npc_by_oid(&mut world, third);
+        game_loop::npc::death::despawn_npc_by_oid(&mut world, third);
     }
     drain(&mut rx);
     game_loop::quests::timers::add(&mut world, SCRIPT, "START_SCENE_14", 100, eye, 0, false);

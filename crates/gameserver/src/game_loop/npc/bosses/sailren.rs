@@ -232,7 +232,7 @@ fn time_out(world: &mut World) {
         crate::game_loop::death::teleport_to_town(world, player, 0);
     }
     for npc in super::common::npcs_in_zone(world, ZONE) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, npc);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc);
     }
 }
 
@@ -280,7 +280,7 @@ pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
             world.sailren.in_fight = false;
             let respawn = commons::util::now_millis() + RESPAWN_DELAY_MS;
             crate::game_loop::upkeep::global_vars::set(world, RESPAWN_VAR, respawn);
-            if let Some(cube) = crate::game_loop::npc::spawn_npc_at(
+            if let Some(cube) = crate::game_loop::npc::spawn::spawn_npc_at(
                 world,
                 CUBIC,
                 CUBIC_POS.0,
@@ -309,7 +309,7 @@ pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
 /// pivot (32110) 30 above him: an opening shot, then `CAMERA_1` .. `CAMERA_6`,
 /// while the pivot casts 5090 every 2 s until it goes after 26 s.
 pub(crate) fn handle_spawn_sailren(world: &mut World) {
-    let Some(sailren) = crate::game_loop::npc::spawn_npc_at(
+    let Some(sailren) = crate::game_loop::npc::spawn::spawn_npc_at(
         world,
         SAILREN,
         SAILREN_POS.0,
@@ -330,7 +330,7 @@ pub(crate) fn handle_spawn_sailren(world: &mut World) {
             Immobilized,
         ),
     );
-    let Some(movie) = crate::game_loop::npc::spawn_npc_at(
+    let Some(movie) = crate::game_loop::npc::spawn::spawn_npc_at(
         world,
         MOVIE_NPC,
         SAILREN_POS.0,
@@ -409,7 +409,7 @@ pub(crate) fn handle_attack_enable(world: &mut World, sailren_oid: i32) {
 
 /// Spawn a wave mob and tag it into this fight.
 fn spawn_wave_mob(world: &mut World, npc_id: i32, x: i32, y: i32, z: i32) -> i32 {
-    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0).unwrap_or(0);
+    let oid = crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, 0).unwrap_or(0);
     if oid != 0 {
         world.objects.add_components(&oid, SailrenWaveMob);
     }

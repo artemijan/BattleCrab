@@ -193,7 +193,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestExitPartyMatchingWaitingRoom` | 43 | audited | game_loop/party/rooms.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
 | `clientpackets/RequestFortressMapInfo` | 58 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §2 |
 | `clientpackets/RequestFortressSiegeInfo` | 51 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §2 |
-| `clientpackets/RequestGMCommand` | 121 | audited | game_loop/admin.rs, network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
+| `clientpackets/RequestGMCommand` | 121 | audited | game_loop/admin/gm_panel.rs, network/server_packets/gm_view.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §5 |
 | `clientpackets/RequestGetBossRecord` | 47 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §9 (logs only) |
 | `clientpackets/RequestGetItemFromPet` | 93 | audited | game_loop/servitor/death.rs, game_loop/servitor/feeding.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
 | `clientpackets/RequestGetOffVehicle` | 68 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.1, §2.4 (F) |
@@ -579,7 +579,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `loginserverpackets/game/AuthRequest` | 98 | partial | config/ipconfig.rs, loginlink.rs (+1) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
 | `loginserverpackets/game/BlowFishKey` | 94 | partial | loginlink.rs, loginlink/packets.rs (+1) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
 | `loginserverpackets/game/ChangeAccessLevel` | 63 | ported, not audited | loginlink/packets.rs, loginserver/src/gs_link/connection.rs (+1) |  |
-| `loginserverpackets/game/ChangePassword` | 70 | ported, not audited | game_loop/social/chat.rs, loginserver/src/controller.rs (+1) |  |
+| `loginserverpackets/game/ChangePassword` | 70 | ported, not audited | game_loop/social/chat/voiced.rs, loginserver/src/controller.rs (+1) |  |
 | `loginserverpackets/game/PlayerAuthRequest` | 67 | ported, not audited | game_loop/client/lobby.rs, loginserver/src/network/client_connection.rs (+5) |  |
 | `loginserverpackets/game/PlayerInGame` | 78 | partial | game_loop/net/session.rs, loginlink.rs (+3) | protocol.md §4 ("GS↔LS link: same wire"); Java-vs-Java diff only |
 | `loginserverpackets/game/PlayerLogout` | 58 | ported, not audited | game_loop/commerce/offline_trade.rs, game_loop/net/session.rs (+4) |  |

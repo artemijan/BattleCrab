@@ -679,7 +679,7 @@ fn quest_kill_credit_reaches_a_party_member() {
     let mob = NPC_OID + 40;
     add_test_npc(&mut world, mob, 20361, "Monster", 11, 30, 0, 0);
     world.force_rolls([0, 0]);
-    npc::npc_do_die(&mut world, mob, 3001);
+    npc::death::npc_do_die(&mut world, mob, 3001);
     assert_eq!(
         item_count(&world, 3005, 963),
         1,
@@ -695,7 +695,7 @@ fn quest_kill_credit_reaches_a_party_member() {
         .x = 99_999;
     add_test_npc(&mut world, mob + 1, 20361, "Monster", 11, 30, 0, 0);
     world.force_rolls([0, 0]);
-    npc::npc_do_die(&mut world, mob + 1, 3001);
+    npc::death::npc_do_die(&mut world, mob + 1, 3001);
     assert_eq!(
         item_count(&world, 3005, 963),
         1,

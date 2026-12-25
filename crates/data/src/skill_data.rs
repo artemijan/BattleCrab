@@ -44,12 +44,8 @@ mod finalize;
 pub(crate) mod parse;
 mod registry;
 
-pub(crate) use build::build_skill;
-
-pub(crate) use parse::parse_str;
-
-// `build` used to define these; the submodules still reach them by this path.
-pub(crate) use crate::xml::attr_i32;
+use crate::xml::attr_i32;
+use parse::parse_str;
 
 pub const SKILLS_DIR: &str = "data/stats/skills";
 

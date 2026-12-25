@@ -32,7 +32,8 @@ fn hardin_world(class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let rx = ingame_bundle(&mut world, 1, vec![], bundle);
     set_level_race_class(&mut world, PLAYER, 90, HUMAN, class);
     let hardin =
-        game_loop::npc::spawn_npc_at(&mut world, HARDIN, SPOT.0 + 50, SPOT.1, SPOT.2, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, HARDIN, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+            .unwrap();
     world.objects.add_components(&PLAYER, LastFolkNpc(hardin));
     (world, rx, hardin)
 }

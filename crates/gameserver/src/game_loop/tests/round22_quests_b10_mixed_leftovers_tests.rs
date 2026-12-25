@@ -112,8 +112,9 @@ fn q144_finished_page_and_spent_officer() {
 fn q645_kill_far_from_the_monster_does_not_count() {
     let (mut world, _rx) = dist_world(80);
     give_quest(&mut world, PLAYER, Q645, "1");
-    let far = game_loop::npc::spawn_npc_at(&mut world, 22703, SPOT.0 + 4000, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let far =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 22703, SPOT.0 + 4000, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     world.force_rolls([0]);
     crate::game_loop::quests::notify_kill(&mut world, PLAYER, far, 22703, false);
     world.clear_forced_rolls();
@@ -132,9 +133,15 @@ fn q645_kill_far_from_the_monster_does_not_count() {
 fn q902_range_leaves_the_height_out() {
     let (mut world, _rx) = dist_world(80);
     give_quest(&mut world, PLAYER, Q902, "2");
-    let hero =
-        game_loop::npc::spawn_npc_at(&mut world, 25309, SPOT.0 + 50, SPOT.1, SPOT.2 + 3000, 0)
-            .expect("spawned");
+    let hero = game_loop::npc::spawn::spawn_npc_at(
+        &mut world,
+        25309,
+        SPOT.0 + 50,
+        SPOT.1,
+        SPOT.2 + 3000,
+        0,
+    )
+    .expect("spawned");
     crate::game_loop::quests::notify_kill(&mut world, PLAYER, hero, 25309, false);
     assert_eq!(item_count(&world, PLAYER, 21997), 1, "Shattered Bones");
     assert_eq!(quest_cond(&world, PLAYER, Q902), Some(5));

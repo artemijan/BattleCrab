@@ -53,7 +53,7 @@ fn a_stale_ai_target_leaving_the_world_ends_a_waiting_cast() {
         Some(old_oid)
     );
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, old_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, old_oid);
 
     assert!(!world.objects.has_component::<Intent>(&CASTER));
     assert!(!world.objects.has_component::<AiTarget>(&CASTER));
@@ -71,7 +71,7 @@ fn a_rooted_cast_s_gone_target_is_walked_to_once_free_then_refused() {
     let npc_oid = NPC_OID + 4_003;
     rooted_cast_at(&mut world, &mut rx, npc_oid);
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     // The CAST stands, with the target's last spot.
     assert!(matches!(

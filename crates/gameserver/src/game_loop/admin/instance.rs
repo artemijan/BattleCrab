@@ -286,7 +286,7 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
 /// target at all the GM's own.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
-        Some(name) => match super::find_online_player(world, name) {
+        Some(name) => match super::lookup::find_online_player(world, name) {
             Some(oid) => oid,
             None => {
                 send_message(
@@ -344,7 +344,7 @@ pub(super) fn admin_instancezone_clear(
         fail(world, format!("For input string: \"{id_token}\""));
         return;
     };
-    let Some(target) = super::find_online_player(world, name) else {
+    let Some(target) = super::lookup::find_online_player(world, name) else {
         fail(world, format!("The player {name} is not online"));
         return;
     };

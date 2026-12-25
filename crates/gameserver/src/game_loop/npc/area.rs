@@ -5,7 +5,7 @@
 //! The **Mammons** (`ai/others/Mammons`) move between towns on such a beat.
 
 use crate::game_loop::helpers::announce_to_all_online;
-use crate::game_loop::npc::despawn_npc_by_oid;
+use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::session::ClientSession;
@@ -115,7 +115,9 @@ pub(crate) fn respawn_mammons(world: &mut World) {
     let mut blacksmith = None;
     for (npc_id, locs) in MAMMONS {
         let (x, y, z, heading) = locs[town];
-        if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading) {
+        if let Some(oid) =
+            crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, heading)
+        {
             world.mammon_spawns.push(oid);
             if npc_id == BLACKSMITH_OF_MAMMON {
                 blacksmith = Some((oid, x, y, z));
@@ -296,7 +298,7 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
         }
         Some((_, true)) => {}
         _ if night => {
-            crate::game_loop::npc::spawn_npc_at(
+            crate::game_loop::npc::spawn::spawn_npc_at(
                 world,
                 EILHALDER,
                 EILHALDER_SPAWN.0,

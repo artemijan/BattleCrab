@@ -3,7 +3,7 @@
 //! integer fields, appearance, and equipment enchant levels.
 
 use super::guard::{self, Guard, OrReject};
-use crate::game_loop::admin::target_player;
+use crate::game_loop::admin::lookup::target_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
@@ -127,7 +127,10 @@ fn add_exp_sp_menu(world: &mut World, client_id: u32, object_id: i32) -> Guard<(
         ("level", p.level.to_string()),
         ("xp", p.exp.to_string()),
         ("sp", p.sp.to_string()),
-        ("class", super::editchar::class_name(world, p.class_id)),
+        (
+            "class",
+            super::editchar::find::class_name(world, p.class_id),
+        ),
     ];
     super::menu::show_admin_html_replace(world, client_id, "expsp.htm", &r);
     Ok(())

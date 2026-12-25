@@ -62,7 +62,7 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
     }
     // `player.isInWater()`, and the predicate matters: Java's `Player`
     // method is `_taskWater != null` — the **drowning task is running** —
-    // not "standing in a WATER zone". `position::is_in_water` is the zone
+    // not "standing in a WATER zone". `position::move_to::is_in_water` is the zone
     // test (used for swim speed and geodata) and says so in its own doc;
     // using it here would refuse the transform for anyone in a castle moat
     // or wading where no breath timer ever started.

@@ -559,7 +559,7 @@ fn restore_one(
     // every child collection, and the store byte rides `Player.store_type`.
     crate::game_loop::character::subclass::clamp_restored(world, &mut row.char.subclasses);
     crate::game_loop::items::unwear_hero_items_at_restore(world, &mut row.char);
-    crate::game_loop::client::lobby::snap_restored_z(world, &mut row.char);
+    crate::game_loop::client::lobby::select::snap_restored_z(world, &mut row.char);
     let mut bundle = Player::from_char(&world.data, &row.char);
     bundle.restore_reuses(&row.char, world.tick, commons::util::now_millis());
     bundle.restore_item_reuses(
@@ -578,13 +578,13 @@ fn restore_one(
     crate::game_loop::stats::weight::apply_at_load(world, &mut bundle);
     expertise::apply_at_load(world, &mut bundle);
     let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
-    crate::game_loop::client::lobby::spawn_into(bundle, world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(bundle, world);
 
     // The same post-spawn wiring enter-world does, minus everything that talks
     // to a client: `Player.load` runs the whole `Player.restore` (item,
     // option, agathion, dye and dual-class skills, then the stat pumps, or
     // the shop stands with raw base stats), and `restoreEffects` follows.
-    crate::game_loop::client::lobby::restore_char_data(world, object_id);
+    crate::game_loop::client::lobby::enter_world::restore_char_data(world, object_id);
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
 

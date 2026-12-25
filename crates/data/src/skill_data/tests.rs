@@ -1,6 +1,6 @@
 use super::ParsedSkills;
 use super::SkillData;
-use super::parse_str;
+use super::parse::parse_str;
 use crate::dist;
 use crate::model::skill;
 

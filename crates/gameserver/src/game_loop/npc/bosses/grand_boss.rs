@@ -475,9 +475,9 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
         (world.script_hooks.beleth_reset)(world);
         return;
     }
-    let Some(oid) =
-        crate::game_loop::npc::spawn_npc_at(world, boss_id, b.loc_x, b.loc_y, b.loc_z, b.heading)
-    else {
+    let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(
+        world, boss_id, b.loc_x, b.loc_y, b.loc_z, b.heading,
+    ) else {
         return;
     };
     // The stock spawn roar, common to the four simple scripts' `spawnBoss`.

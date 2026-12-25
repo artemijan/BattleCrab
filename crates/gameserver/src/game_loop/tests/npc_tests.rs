@@ -1189,7 +1189,8 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
 
     // Config off → the template value, verbatim.
     world.cfg.npc.enable_random_enchant_effect = false;
-    let plain = game_loop::npc::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
+    let plain =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
     assert_eq!(
         world
             .objects
@@ -1204,7 +1205,8 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     world.cfg.npc.enable_random_enchant_effect = true;
     let mut seen = rustc_hash::FxHashSet::default();
     for _ in 0..60 {
-        let oid = game_loop::npc::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
+        let oid =
+            game_loop::npc::spawn::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
         let e = world
             .objects
             .get_component::<model::npc::Npc>(&oid)
@@ -1277,7 +1279,7 @@ fn a_chance_location_line_spawns_where_its_roll_lands() {
     world.data.spawn_data.spawns.push(spawn_line_template(def));
     let idx = world.data.spawn_data.spawns.len() - 1;
     for _ in 0..5 {
-        let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+        let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
         let pos = world.objects.get_component::<Position>(&oid).unwrap();
         assert_eq!(pos.x, 2000);
     }
@@ -1307,7 +1309,7 @@ fn a_territory_spawn_avoids_its_banned_territory() {
     let idx = world.data.spawn_data.spawns.len() - 1;
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     for _ in 0..20 {
-        let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+        let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
         let pos = world.objects.get_component::<Position>(&oid).unwrap();
         // `Rectangle.contains`: the banned square's far edge (x = 500) is
         // outside it, so 500 itself is a legal point (the old `> 500` failed
@@ -1326,7 +1328,7 @@ fn a_territory_spawn_avoids_its_banned_territory() {
 fn an_npc_spawns_at_its_whole_maximum() {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
-    let mob = game_loop::npc::spawn_npc_at(&mut world, 20003, 0, 0, 0, 0).expect("spawned");
+    let mob = game_loop::npc::spawn::spawn_npc_at(&mut world, 20003, 0, 0, 0, 0).expect("spawned");
     let v = world.objects.get_component::<Vitals>(&mob).unwrap();
     assert_eq!(
         (v.cur_hp, v.cur_mp),
@@ -1556,7 +1558,7 @@ fn action_refuses_bad_ids_and_other_instances() {
 /// region index stays consistent with the NPC registry.
 #[test]
 fn spawns_real_dist_content() {
-    use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn_all};
+    use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn::spawn_all};
     use data::model::npc::Npc;
     use data::model::region::region_of;
 

@@ -134,7 +134,7 @@ fn a_deleted_leader_takes_its_escort_but_a_corpse_does_not() {
     let escort = minions_of(&mut world, LEADER_OID);
     assert_eq!(escort.len(), 2);
 
-    crate::game_loop::npc::delete_me(&mut world, LEADER_OID);
+    crate::game_loop::npc::death::delete_me(&mut world, LEADER_OID);
 
     for m in escort {
         assert!(
@@ -147,7 +147,7 @@ fn a_deleted_leader_takes_its_escort_but_a_corpse_does_not() {
     let (mut world, _db, _l) = npc_world();
     place_leader(&mut world, LEADER_ID);
     let escort = minions_of(&mut world, LEADER_OID);
-    crate::game_loop::npc::on_decay(&mut world, LEADER_OID);
+    crate::game_loop::npc::death::on_decay(&mut world, LEADER_OID);
     for m in escort {
         assert!(
             world.objects.has_component::<Npc>(&m),
@@ -171,7 +171,7 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
         v.dead = true;
     }
     minions::on_minion_die(&mut world, gone);
-    crate::game_loop::npc::on_decay(&mut world, gone);
+    crate::game_loop::npc::death::on_decay(&mut world, gone);
     world
         .objects
         .get_component_mut::<AggroList>(&LEADER_OID)
@@ -222,7 +222,7 @@ fn a_chest_never_moves() {
         .data
         .npc_data
         .insert_for_test(template(CHEST_ID, "Chest"));
-    let oid = crate::game_loop::npc::spawn_npc_at(&mut world, CHEST_ID, 0, 0, 0, 0).unwrap();
+    let oid = crate::game_loop::npc::spawn::spawn_npc_at(&mut world, CHEST_ID, 0, 0, 0, 0).unwrap();
     assert!(crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, oid
     ));
@@ -251,7 +251,7 @@ fn a_raid_boss_spawns_to_its_music() {
     world.data.npc_data.insert_for_test(t);
     drain(&mut out);
 
-    crate::game_loop::npc::spawn_npc_at(&mut world, MINION_ID, 100, 0, 0, 0).unwrap();
+    crate::game_loop::npc::spawn::spawn_npc_at(&mut world, MINION_ID, 100, 0, 0, 0).unwrap();
     assert!(
         !drain(&mut out)
             .iter()
@@ -259,14 +259,15 @@ fn a_raid_boss_spawns_to_its_music() {
         "a monster spawns silently"
     );
 
-    crate::game_loop::npc::spawn_npc_at(&mut world, RAID_LEADER_ID, 100, 0, 0, 0).unwrap();
+    crate::game_loop::npc::spawn::spawn_npc_at(&mut world, RAID_LEADER_ID, 100, 0, 0, 0).unwrap();
     assert!(heard(&drain(&mut out), "Rm02_A"), "the raid's own track");
 
     world
         .data
         .npc_data
         .insert_for_test(template(RAID_LEADER_ID + 10, "RaidBoss"));
-    crate::game_loop::npc::spawn_npc_at(&mut world, RAID_LEADER_ID + 10, 100, 0, 0, 0).unwrap();
+    crate::game_loop::npc::spawn::spawn_npc_at(&mut world, RAID_LEADER_ID + 10, 100, 0, 0, 0)
+        .unwrap();
     assert!(heard(&drain(&mut out), "Rm01_A"), "the default track");
 }
 

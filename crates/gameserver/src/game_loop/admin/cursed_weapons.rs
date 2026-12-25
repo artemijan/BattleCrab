@@ -548,8 +548,9 @@ pub(crate) fn curse_granted_skill_ids(world: &World, idx: usize, item_id: i32) -
 /// Send `pkt` to the subject's own client plus every player in visibility range
 /// (Java `broadcastPacket`).
 fn broadcast_to_visible(world: &World, subject: i32, pkt: &[u8]) {
-    let targets = std::iter::once(subject)
-        .chain(super::creatures_in_range(world, subject, 1400, true, false));
+    let targets = std::iter::once(subject).chain(super::lookup::creatures_in_range(
+        world, subject, 1400, true, false,
+    ));
     for oid in targets {
         super::helpers::send_to_player(world, oid, pkt.to_vec());
     }

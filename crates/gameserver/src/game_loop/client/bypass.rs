@@ -409,7 +409,7 @@ fn voice_command(world: &mut World, client_id: u32, object_id: i32, command: &st
     }
     // Straight to the handler with Java's own split: `voice .play ` runs
     // `.play` with "" (re-joined into a chat line it would name no command).
-    crate::game_loop::social::chat::run_voiced(world, client_id, object_id, vc, params);
+    crate::game_loop::social::chat::voiced::run_voiced(world, client_id, object_id, vc, params);
 }
 
 /// The `Link.java` whitelist: only these files may be served through the

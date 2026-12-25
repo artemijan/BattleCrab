@@ -450,7 +450,7 @@ fn run_help_quest(p: HelpQuest) {
     for _ in 0..30 {
         mob_oid += 1;
         add_test_npc(&mut world, mob_oid, p.mob, "Monster", 30, 110, 200, 0);
-        npc::npc_do_die(&mut world, mob_oid, 3001);
+        npc::death::npc_do_die(&mut world, mob_oid, 3001);
     }
     assert_eq!(item_count(&world, 3001, p.piece), 30, "{q}: 30 pieces");
     assert_eq!(
@@ -461,7 +461,7 @@ fn run_help_quest(p: HelpQuest) {
     // A 31st kill drops nothing more (only counts while on cond 2).
     mob_oid += 1;
     add_test_npc(&mut world, mob_oid, p.mob, "Monster", 30, 110, 200, 0);
-    npc::npc_do_die(&mut world, mob_oid, 3001);
+    npc::death::npc_do_die(&mut world, mob_oid, 3001);
     assert_eq!(
         item_count(&world, 3001, p.piece),
         30,
@@ -918,7 +918,7 @@ fn in_search_of_cloth_credits_the_member_picked() {
         0,
     );
     world.force_rolls([0, 0]);
-    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 40, 3001);
     assert_eq!(item_count(&world, 3005, SPINNERET), 1, "the member's");
     assert_eq!(item_count(&world, 3001, SPINNERET), 0, "not the killer's");
 }
@@ -955,7 +955,7 @@ fn name_of_evil_1_credits_the_member_picked() {
         0,
     );
     world.force_rolls([0, 0]);
-    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 40, 3001);
     assert_eq!(item_count(&world, 3005, CLAW), 1, "the member's");
     assert_eq!(item_count(&world, 3001, CLAW), 0, "not the killer's");
 }

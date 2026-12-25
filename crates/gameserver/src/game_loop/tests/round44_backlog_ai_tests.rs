@@ -87,7 +87,7 @@ fn a_despawn_releases_only_the_selections_around_it() {
     assert_eq!(target_of(&world, ME), Some(npc_oid));
     drain(&mut near_rx);
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
     assert_eq!(target_of(&world, ME), Some(npc_oid), "out of view: kept");
     assert_eq!(target_of(&world, NEAR), None, "around: released");
@@ -113,9 +113,9 @@ fn a_respawn_keeps_the_object_id() {
         .spawns
         .push(super::npc_tests::spawn_line_template(def));
     let idx = world.data.spawn_data.spawns.len() - 1;
-    let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
+    let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
 
-    game_loop::npc::on_decay(&mut world, oid);
+    game_loop::npc::death::on_decay(&mut world, oid);
     assert!(!world.objects.contains_id(&oid));
     let armed = world
         .scheduler
@@ -128,7 +128,7 @@ fn a_respawn_keeps_the_object_id() {
     assert_eq!(armed, Some(Some(oid)));
 
     let next_before = world.next_npc_object_id;
-    game_loop::npc::handle_npc_respawn(&mut world, idx, 0, 0, Some(oid));
+    game_loop::npc::death::handle_npc_respawn(&mut world, idx, 0, 0, Some(oid));
     assert!(world.objects.contains_id(&oid), "back under its own id");
     assert_eq!(world.next_npc_object_id, next_before, "no new id drawn");
     assert_eq!(

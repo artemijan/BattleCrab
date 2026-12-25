@@ -312,7 +312,7 @@ fn remove_flags(world: &mut World, castle_id: i32) {
         .map(|s| std::mem::take(&mut s.flags))
         .unwrap_or_default();
     for (_, oid) in flags {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
         if let Some(siege) = world.sieges.get_mut(&castle_id) {
             siege.spawned_npcs.retain(|&o| o != oid);
             siege.flag_quiet_until.remove(&oid);

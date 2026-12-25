@@ -103,7 +103,7 @@ fn npc_say_known_reaches_past_1250() {
     register_npc_kind(&mut world, 30001, "Folk");
     let mut near = ingame_player(&mut world, CID, PLAYER, SPOT.0 + 1000, SPOT.1, SPOT.2);
     let mut far = ingame_player(&mut world, 2, PLAYER + 1, SPOT.0 + 1800, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
+    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
         .expect("spawned");
     drain(&mut near);
     drain(&mut far);
@@ -124,7 +124,7 @@ fn npc_status_update_sends_mp_only_when_changed() {
     use server_packets::status_update_type::{CUR_HP, CUR_MP, MAX_HP};
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, "Folk");
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
+    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
         .expect("spawned");
     let kinds = |u: &[(u8, i32)]| u.iter().map(|(k, _)| *k).collect::<Vec<_>>();
 

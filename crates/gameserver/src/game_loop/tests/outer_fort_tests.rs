@@ -6,7 +6,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::npc::{npc_do_die, npc_id_of};
+use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::{instances, sayune};

@@ -523,7 +523,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // skills (the Death Bombs of the Imperial Tomb's suicidal soldiers and
     // their kind).
     if skill.is_suicide_attack && crate::game_loop::combat::is_npc_oid(player_object_id) {
-        npc::npc_do_die(world, player_object_id, player_object_id);
+        npc::death::npc_do_die(world, player_object_id, player_object_id);
     }
 
     // Start attack stance (`finishSkill`, right after `callSkill`): a bad skill

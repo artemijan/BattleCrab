@@ -94,7 +94,7 @@ fn a_dying_npc_walks_unless_a_fake_player() {
     let (mut world, mut rx) = npc_world();
     set_running(&mut world, MOB);
     set_running(&mut world, FPC);
-    game_loop::npc::npc_do_die(&mut world, MOB, ME);
+    game_loop::npc::death::npc_do_die(&mut world, MOB, ME);
     assert!(!running(&world, MOB), "the corpse walks");
     assert!(
         drain(&mut rx)
@@ -102,7 +102,7 @@ fn a_dying_npc_walks_unless_a_fake_player() {
             .any(|p| p.as_slice() == server_packets::change_move_type(MOB, false).as_slice()),
         "ChangeMoveType to the viewer"
     );
-    game_loop::npc::npc_do_die(&mut world, FPC, ME);
+    game_loop::npc::death::npc_do_die(&mut world, FPC, ME);
     assert!(running(&world, FPC), "a fake player's corpse keeps running");
 }
 
@@ -249,7 +249,7 @@ fn kill_mob_by_fake(world: &mut World) {
         .or_default()
         .damage = 50.0;
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
-    game_loop::npc::npc_do_die(world, MOB, FPC);
+    game_loop::npc::death::npc_do_die(world, MOB, FPC);
 }
 
 fn ground_loot(world: &mut World) -> Vec<i32> {

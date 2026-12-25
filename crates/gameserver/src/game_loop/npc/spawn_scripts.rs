@@ -117,7 +117,7 @@ pub(crate) fn spawn_group(world: &mut World, spawn_idx: usize, group_idx: usize)
         let count = world.data.spawn_data.spawns[spawn_idx].groups[group_idx].npcs[npc_idx].count;
         for _ in 0..count {
             if let Some(oid) =
-                crate::game_loop::npc::spawn_one(world, spawn_idx, group_idx, npc_idx)
+                crate::game_loop::npc::spawn::spawn_one(world, spawn_idx, group_idx, npc_idx)
             {
                 placed.push(oid);
             }
@@ -168,7 +168,7 @@ fn despawn_group_npcs(world: &mut World, spawn_idx: usize, group_idx: usize) {
             }
         });
     for (oid, region) in victims {
-        crate::game_loop::npc::despawn_npc(world, oid, region);
+        crate::game_loop::npc::death::despawn_npc(world, oid, region);
     }
 }
 

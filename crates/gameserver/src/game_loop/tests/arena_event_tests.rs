@@ -5,7 +5,7 @@ use crate::game_loop::combat::death::{die_options, player_do_die};
 use crate::game_loop::combat::target::attackable::is_auto_attackable;
 use crate::game_loop::events::{self, ceremony_of_chaos, krateis_cube, underground_coliseum};
 use crate::game_loop::helpers::{is_dead, player_var_int};
-use crate::game_loop::npc::{npc_do_die, spawn_npc_at};
+use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use data::model::components::player::LastFolkNpc;

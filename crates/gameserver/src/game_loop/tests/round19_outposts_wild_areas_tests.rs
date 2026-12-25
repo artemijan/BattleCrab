@@ -6,7 +6,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::strike;
 use super::*;
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
@@ -50,8 +50,9 @@ fn isabella_calls_her_guard_three_times() {
     // In her hall, where the guard comes.
     let lair = (-50_592, 83_219, -5129);
     stand(&mut world, PLAYER, (lair.0 + 100, lair.1, lair.2));
-    let isabella = game_loop::npc::spawn_npc_at(&mut world, 26131, lair.0, lair.1, lair.2, 0)
-        .expect("spawned");
+    let isabella =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 26131, lair.0, lair.1, lair.2, 0)
+            .expect("spawned");
     let croamis = living(&world, &[23563]);
     assert_eq!(croamis.len(), 1, "Croamis at the door");
     let at = pos_of(&world, croamis[0]).unwrap();

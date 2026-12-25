@@ -294,7 +294,8 @@ fn power_of_sayha_goes_to_the_summoned_portal() {
         let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
         (p.x, p.y)
     };
-    let strangers = crate::game_loop::npc::spawn_npc_at(&mut world, 13354, 300, 0, 0, 0).unwrap();
+    let strangers =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 13354, 300, 0, 0, 0).unwrap();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
     assert_eq!(at(&world), (0, 0), "not theirs");
     world
@@ -302,7 +303,7 @@ fn power_of_sayha_goes_to_the_summoned_portal() {
         .add_components(&strangers, SummonerRef(PLAYER));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
     assert_eq!(at(&world), (300, 0), "a hop");
-    let far = crate::game_loop::npc::spawn_npc_at(&mut world, 13354, 5000, 0, 0, 0).unwrap();
+    let far = crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 13354, 5000, 0, 0, 0).unwrap();
     world.objects.add_components(&far, SummonerRef(PLAYER));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
     assert_eq!(at(&world), (5000, 0), "a teleport");

@@ -122,7 +122,7 @@ pub(crate) fn remove_attacker(world: &mut World, fort_id: i32, clan_id: i32) {
             .map(|&(_, oid)| oid)
             .collect();
         for camp in camps {
-            crate::game_loop::npc::despawn_npc_by_oid(world, camp);
+            crate::game_loop::npc::death::despawn_npc_by_oid(world, camp);
             if let Some(siege) = world.sieges.get_mut(&fort_id) {
                 siege.remove_flag(camp);
             }

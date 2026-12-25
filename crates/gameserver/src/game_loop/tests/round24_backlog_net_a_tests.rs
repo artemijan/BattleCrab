@@ -112,7 +112,7 @@ fn a_bad_race_waits_for_the_count_and_name_checks() {
     let mut body = character_create_body("Forged", 0);
     let at = ("Forged".len() + 1) * 2;
     body[at..at + 4].copy_from_slice(&7i32.to_le_bytes());
-    crate::game_loop::client::lobby::handle_character_create(&mut world, 9, &body);
+    crate::game_loop::client::lobby::create::handle_character_create(&mut world, 9, &body);
     assert!(drain(&mut rx).is_empty(), "no answer from the game thread");
     let refusal = std::iter::from_fn(|| db.try_recv().ok()).find_map(|cmd| match cmd {
         db::DbCommand::RefuseCharacterCreate { account, name, .. } => Some((account, name)),
@@ -131,7 +131,7 @@ fn a_walk_keeps_the_clicked_z_and_announces_its_arrival() {
     let _me = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     let mut other = ingame_player(&mut world, 2, OTHER, 1200, 1000, 0);
     drain(&mut other);
-    crate::game_loop::space::position::handle_move_to_location(
+    crate::game_loop::space::position::requests::handle_move_to_location(
         &mut world,
         1,
         &move_body((1100, 1000, 0), (1000, 1000, 0), 1),
@@ -169,7 +169,7 @@ fn a_snap_inside_one_zone_cell_does_not_revalidate_zones() {
         .objects
         .get_component::<ZoneFlags>(&ME)
         .map(|f| f.last_validate);
-    crate::game_loop::space::position::handle_validate_position(
+    crate::game_loop::space::position::requests::handle_validate_position(
         &mut world,
         1,
         &validate_position_body(1400, 1000, 0, 0),

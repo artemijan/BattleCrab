@@ -27,7 +27,8 @@ pub(crate) fn spawn_at_boot(world: &mut crate::game_loop::world::World) {
         return;
     }
     let (x, y, z, heading) = world.cfg.custom_misc.faction_manager_location;
-    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, MANAGER, x, y, z, heading) {
+    if let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(world, MANAGER, x, y, z, heading)
+    {
         crate::game_loop::npc::introduce_npc(world, oid);
     }
 }

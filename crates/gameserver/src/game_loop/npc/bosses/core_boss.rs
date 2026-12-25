@@ -174,7 +174,7 @@ pub(crate) fn handle_minion_respawn(world: &mut World, npc_id: i32, (x, y, z): (
 
 /// `spawnMinion`: a raid minion of Core's.
 fn spawn_minion(world: &mut World, npc_id: i32, (x, y, z): (i32, i32, i32)) {
-    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0) {
+    if let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, 0) {
         world
             .objects
             .add_components(&oid, crate::game_loop::npc::minions::RaidMinion);
@@ -185,7 +185,9 @@ fn spawn_minion(world: &mut World, npc_id: i32, (x, y, z): (i32, i32, i32)) {
 /// and set out the two exit cubes for 15 minutes.
 pub(crate) fn on_core_killed(world: &mut World) {
     for (x, y, z) in CUBE_SPOTS {
-        if let Some(cube) = crate::game_loop::npc::spawn_npc_at(world, TELEPORT_CUBE, x, y, z, 0) {
+        if let Some(cube) =
+            crate::game_loop::npc::spawn::spawn_npc_at(world, TELEPORT_CUBE, x, y, z, 0)
+        {
             world.scheduler.schedule(
                 world.tick + data::model::ticks::ms_to_ticks(CUBE_DESPAWN_MS),
                 ScheduledTask::DespawnNpc { npc_oid: cube },
@@ -213,7 +215,7 @@ pub(crate) fn handle_despawn_minions(world: &mut World) {
         .flat_map(|(id, ..)| world.npcs_with_id(*id).iter().copied())
         .collect();
     for oid in doomed {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
     }
 }
 

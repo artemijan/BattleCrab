@@ -12,7 +12,7 @@
 
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::npc::{introduce_npc, relocate_npc, spawn_npc_at};
+use crate::game_loop::npc::{introduce_npc, relocate_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::effective_siege_millis;
 use crate::game_loop::space::position::pos_of;
@@ -174,7 +174,7 @@ fn restore_keepers(world: &mut World) {
         }
     }
     for (s, g, n) in lines {
-        if let Some(oid) = crate::game_loop::npc::spawn_one(world, s, g, n) {
+        if let Some(oid) = crate::game_loop::npc::spawn::spawn_one(world, s, g, n) {
             introduce_npc(world, oid);
         }
     }

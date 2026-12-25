@@ -242,7 +242,7 @@ fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
     else {
         return;
     };
-    crate::game_loop::npc::despawn_npc_by_oid(ctx.world, old);
+    crate::game_loop::npc::death::despawn_npc_by_oid(ctx.world, old);
 
     let player = ctx.player;
     if TAMED_BEASTS.contains(&next_id) {
@@ -258,9 +258,14 @@ fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
         );
         return;
     }
-    let Some(next) =
-        crate::game_loop::npc::spawn_npc_at(ctx.world, next_id, pos.x, pos.y, pos.z, pos.heading)
-    else {
+    let Some(next) = crate::game_loop::npc::spawn::spawn_npc_at(
+        ctx.world,
+        next_id,
+        pos.x,
+        pos.y,
+        pos.z,
+        pos.heading,
+    ) else {
         return;
     };
     crate::game_loop::npc::introduce_npc(ctx.world, next);

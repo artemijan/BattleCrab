@@ -1100,7 +1100,7 @@ pub fn ex_user_info_inven_weight(
 /// passives (Expand Inventory/Warehouse/Trade/Common/Dwarven Craft) show.
 /// The numbers reported here are enforced at their use sites: the warehouse
 /// deposit's over-limit reject (`warehouse::handle_deposit`) and both
-/// private-store slot caps (`private_store::handle_set_list`/
+/// private-store slot caps (`private_store::sell::handle_set_list`/
 /// `handle_set_list_buy`).
 ///
 /// The field order is Salvation's: `_inventoryExtraSlots` before

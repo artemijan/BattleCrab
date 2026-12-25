@@ -7,7 +7,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::strike;
 use super::*;
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::npc::{minions, npc_do_die, npc_id_of, spawn_npc_at};
+use crate::game_loop::npc::{death::npc_do_die, minions, npc_id_of, spawn::spawn_npc_at};
 use crate::game_loop::quests::dispatch::notify_enter_zone;
 use crate::game_loop::quests::{self, timers};
 use crate::game_loop::skills::abnormal::has_buff;

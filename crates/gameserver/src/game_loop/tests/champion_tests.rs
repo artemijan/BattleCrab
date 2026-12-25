@@ -8,7 +8,7 @@
 use super::*;
 
 use crate::game_loop;
-use crate::game_loop::npc::roll_champion;
+use crate::game_loop::npc::spawn::roll_champion;
 use data::config::ChampionConfig;
 use data::model::npc::Npc;
 use data::npc_data::default_template;
@@ -646,7 +646,7 @@ fn a_champion_multiplies_the_quest_item_payout() {
             .unwrap()
             .champion = champion;
         world.force_roll(0); // give_item_randomly roll_f64 → hit
-        crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+        crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
         item_count(&world, PLAYER, BUFFALO_MEAT)
     };
 
@@ -702,7 +702,7 @@ fn the_quest_item_multiplier_respects_the_master_gate() {
         .unwrap()
         .champion = true;
     world.force_roll(0);
-    crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(
         item_count(&world, PLAYER, BUFFALO_MEAT),
         1,
@@ -729,8 +729,8 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
     t.base_p_atk = 100.0;
     world.data.npc_data.insert_for_test(t.clone());
 
-    let oid =
-        game_loop::npc::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0).expect("the mob spawned");
+    let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0)
+        .expect("the mob spawned");
     assert!(
         world
             .objects
@@ -761,7 +761,7 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
     // …and a zero frequency leaves the same spawn plain, so the assertion above
     // is reading the roll rather than an unconditional flag.
     world.cfg.champion.frequency = 0;
-    let plain_oid = game_loop::npc::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0)
+    let plain_oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0)
         .expect("the second mob spawned");
     assert!(
         !world

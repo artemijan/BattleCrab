@@ -85,7 +85,7 @@ fn admin_mounted_blocks_horse_and_transform() {
 
 /// `//transform` refuses **in water** (Java `player.isInWater()` → SM 2060).
 ///
-/// The gate had no reader until `position::is_in_water` landed with the
+/// The gate had no reader until `position::move_to::is_in_water` landed with the
 /// water/swim work; the marker outlived its own blocker.
 #[test]
 fn admin_transform_refused_in_water() {
@@ -340,7 +340,10 @@ fn transform_skills_never_persist() {
     // skills survive.
     let mut chr = dummy_char(8946, "Poisoned");
     chr.skills = vec![(839, 1, 0), (5437, 2, 0), (1177, 1, 0)];
-    crate::game_loop::client::lobby::spawn_into(Player::from_char(&world.data, &chr), &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(
+        Player::from_char(&world.data, &chr),
+        &mut world,
+    );
     let book = world.objects.get_component::<SkillBook>(&8946).unwrap();
     assert!(
         !book.0.contains_key(&839),
@@ -454,7 +457,10 @@ fn login_drops_only_transform_only_rows() {
     world.data.transforms = transforms.into();
     let mut chr = dummy_char(8948, "Knight");
     chr.skills = vec![(28, 30, 0), (5437, 2, 0)];
-    crate::game_loop::client::lobby::spawn_into(Player::from_char(&world.data, &chr), &mut world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(
+        Player::from_char(&world.data, &chr),
+        &mut world,
+    );
     let book = world.objects.get_component::<SkillBook>(&8948).unwrap();
     assert_eq!(book.0.get(&28), Some(&30));
     assert!(!book.0.contains_key(&5437));

@@ -8,7 +8,7 @@ use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
 use super::tauti_tests::{alive, give_quest};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::pos_of;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InstanceDoorOpen;

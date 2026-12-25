@@ -8,7 +8,7 @@
 
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::doors::{close_door, door_open_state, open_door};
-use crate::game_loop::npc::{introduce_npc, spawn_npc_at};
+use crate::game_loop::npc::{introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::world::World;
 use data::model::door::Door;

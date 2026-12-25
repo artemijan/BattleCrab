@@ -387,7 +387,7 @@ fn siege_control_tower_destruction_decrements_the_count() {
     );
 
     // Destroy it → the count drops.
-    npc::npc_do_die(&mut world, tower, 0);
+    npc::death::npc_do_die(&mut world, tower, 0);
     assert_eq!(
         world.sieges[&3].control_tower_count, 0,
         "destruction decremented the count"
@@ -491,7 +491,7 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     );
 
     // A defender destroys the flag → it stops being a respawn point.
-    npc::npc_do_die(&mut world, flag, 0);
+    npc::death::npc_do_die(&mut world, flag, 0);
     assert_eq!(world.sieges[&3].flag_of(700), None, "killed flag removed");
     assert!(!crate::game_loop::siege::attackable_siege_flag(
         &world, flag
@@ -809,7 +809,7 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
     );
 
     // Killed and decayed: back after its 60 s.
-    npc::on_decay(&mut world, guard);
+    npc::death::on_decay(&mut world, guard);
     assert_eq!(world.sieges[&3].guards[0].oid, 0);
     advance_ticks(&mut world, 599);
     assert_eq!(world.sieges[&3].guards[0].oid, 0, "not before its delay");
@@ -821,8 +821,8 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
     );
 
     // The tower falls: the next death is final.
-    npc::npc_do_die(&mut world, tower, 0);
-    npc::on_decay(&mut world, back);
+    npc::death::npc_do_die(&mut world, tower, 0);
+    npc::death::on_decay(&mut world, back);
     advance_ticks(&mut world, 700);
     assert_eq!(
         world.sieges[&3].guards[0].oid, 0,
@@ -908,7 +908,7 @@ fn a_bought_trap_arms_with_its_flame_tower() {
     assert_eq!(armed(&world), vec![70_001, 70_002], "level 1 arms two");
 
     let tower = *world.sieges[&3].spawned_npcs.first().expect("the tower");
-    npc::npc_do_die(&mut world, tower, 0);
+    npc::death::npc_do_die(&mut world, tower, 0);
     assert!(armed(&world).is_empty(), "its fall disarms them");
 }
 

@@ -56,7 +56,7 @@ fn step_context(world: &crate::game_loop::world::World, id: i32) -> StepContext 
         || crate::game_loop::npc::npc_template(world, id).is_some_and(|t| t.flying);
     StepContext {
         collision,
-        floating: flying || crate::game_loop::space::position::is_in_water(world, id),
+        floating: flying || crate::game_loop::space::position::move_to::is_in_water(world, id),
     }
 }
 
@@ -246,7 +246,7 @@ fn layer_jump_guard(
         };
         if !t.is_attackable_class()
             || t.flying
-            || crate::game_loop::space::position::is_in_water(world, id)
+            || crate::game_loop::space::position::move_to::is_in_water(world, id)
         {
             continue;
         }
