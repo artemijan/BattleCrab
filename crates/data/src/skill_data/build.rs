@@ -54,45 +54,7 @@ pub(crate) fn build_skill(
         };
         // `SkillOperateType.isSelfContinuous()` — A3 and nothing else.
         let self_continuous = value_at(values, "operateType", level) == Some("A3");
-        let operate_type = match value_at(values, "operateType", level) {
-            // `SkillOperateType.isActive()` minus the channeling and fly
-            // families. A1..A6 differ in continuity, which is read off the
-            // `operateType` string into `is_continuous` rather than from this
-            // enum, so they collapse here.
-            //
-            // A3 additionally sets `isSelfContinuous()`, which
-            // `BuffInfo.isDisplayedForEffected` reads — see
-            // `ActiveBuff::displayed`. It is carried on the skill separately
-            // (`self_continuous`) rather than through this enum, because the
-            // enum is about *castability* and A3 is an ordinary active here.
-            //
-            // Falling to `Other` is not a cosmetic gap: `use_magic_on` bails
-            // outright on anything that is neither `Active` nor `Channeling`,
-            // so an unmapped active operate type means the skill **cannot be
-            // cast at all**. A3 (Blinding Blow 321, Vengeance 368, Evade Shot
-            // 369, Critical Blow 409, Aura Flare 1231) and CA5 (Battle Stance
-            // 426, Spell Stance 427) were seven learnable skills in exactly
-            // that state.
-            //
-            // The DA family casts through the same pipeline. What sets it
-            // apart is `isFlyType()`, carried separately as `fly` below. (Java's
-            // `isActive()` leaves DA3 out, but nothing on the cast path asks
-            // it — only item-skill reuse and `calcMagicAffected` do.)
-            Some(
-                "A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "DA1" | "DA2" | "DA3" | "DA4" | "DA5",
-            ) => skill::target::OperateType::Active,
-            Some("P") => skill::target::OperateType::Passive,
-            // `SkillOperateType.isToggle()`: T, TG, AU.
-            Some("T" | "TG" | "AU") => skill::target::OperateType::Toggle,
-            // `SkillOperateType.isChanneling()`: CA1, CA2, CA5.
-            Some("CA1" | "CA2" | "CA5") => skill::target::OperateType::Channeling,
-            other => {
-                if let Some(raw) = other {
-                    SkillGaps::record(&mut gaps.borrow_mut().operate_types, raw, id);
-                }
-                skill::target::OperateType::Other
-            }
-        };
+        let operate_type = operate_type_of(values, level, id, gaps);
         let synergy = value_at(values, "operateType", level) == Some("A6");
         // `SkillOperateType.isNotBroadcastable()`.
         let not_broadcastable = matches!(
@@ -153,55 +115,8 @@ pub(crate) fn build_skill(
         let trait_type = value_at(values, "trait", level)
             .map(crate::model::skill::traits::TraitType::from_xml)
             .unwrap_or_default();
-        // `affectScope` defaults to SINGLE when absent (Java's Skill ctor).
-        let affect_scope = match value_at(values, "affectScope", level) {
-            Some("RANGE") => skill::target::AffectScope::Range,
-            Some("POINT_BLANK") => skill::target::AffectScope::PointBlank,
-            Some("PARTY") => skill::target::AffectScope::Party,
-            Some("PLEDGE") => skill::target::AffectScope::Pledge,
-            Some("DEAD_PLEDGE") => skill::target::AffectScope::DeadPledge,
-            Some("DEAD_PARTY") => skill::target::AffectScope::DeadParty,
-            Some("DEAD_UNION") => skill::target::AffectScope::DeadUnion,
-            Some("FAN") => skill::target::AffectScope::Fan,
-            Some("FAN_PB") => skill::target::AffectScope::FanPointBlank,
-            Some("SQUARE") => skill::target::AffectScope::Square,
-            Some("SQUARE_PB") => skill::target::AffectScope::SquarePointBlank,
-            Some("RING_RANGE") => skill::target::AffectScope::RingRange,
-            Some("PARTY_PLEDGE") => skill::target::AffectScope::PartyPledge,
-            Some("DEAD_PARTY_PLEDGE") => skill::target::AffectScope::DeadPartyPledge,
-            Some("RANGE_SORT_BY_HP") => skill::target::AffectScope::RangeSortByHp,
-            Some("SUMMON_EXCEPT_MASTER") => skill::target::AffectScope::SummonExceptMaster,
-            Some("STATIC_OBJECT_SCOPE") => skill::target::AffectScope::StaticObject,
-            Some("VALAKAS_SCOPE") => skill::target::AffectScope::Valakas,
-            Some("WYVERN_SCOPE") => skill::target::AffectScope::Wyvern,
-            Some("SINGLE") | Some("NONE") | None => skill::target::AffectScope::Single,
-            other => {
-                if let Some(raw) = other {
-                    SkillGaps::record(&mut gaps.borrow_mut().affect_scopes, raw, id);
-                }
-                skill::target::AffectScope::Other
-            }
-        };
-        // `affectObject` defaults to ALL.
-        let affect_object = match value_at(values, "affectObject", level) {
-            Some("NOT_FRIEND") => skill::target::AffectObject::NotFriend,
-            Some("NOT_FRIEND_PC") => skill::target::AffectObject::NotFriendPc,
-            Some("FRIEND") => skill::target::AffectObject::Friend,
-            Some("FRIEND_PC") => skill::target::AffectObject::FriendPc,
-            Some("CLAN") => skill::target::AffectObject::Clan,
-            Some("UNDEAD_REAL_ENEMY") => skill::target::AffectObject::UndeadRealEnemy,
-            Some("INVISIBLE") => skill::target::AffectObject::Invisible,
-            Some("OBJECT_DEAD_NPC_BODY") => skill::target::AffectObject::DeadNpcBody,
-            Some("HIDDEN_PLACE") => skill::target::AffectObject::HiddenPlace,
-            Some("WYVERN_OBJECT") => skill::target::AffectObject::WyvernObject,
-            Some("ALL") | None => skill::target::AffectObject::All,
-            other => {
-                if let Some(raw) = other {
-                    SkillGaps::record(&mut gaps.borrow_mut().affect_objects, raw, id);
-                }
-                skill::target::AffectObject::Other
-            }
-        };
+        let affect_scope = affect_scope_of(values, level, id, gaps);
+        let affect_object = affect_object_of(values, level, id, gaps);
         let affect_range = get_i("affectRange", 0);
         // `<affectLimit>min-max</affectLimit>`; a bare value sets min only.
         let affect_limit = value_at(values, "affectLimit", level)
@@ -448,6 +363,120 @@ pub(crate) fn build_skill(
             attribute_type: value_at(values, "attributeType", level)
                 .and_then(crate::model::stats::Element::from_xml),
             attribute_value: get_i("attributeValue", 0),
+        }
+    }
+}
+
+/// The `<operateType>` as an `OperateType`; an unmapped name is recorded as a gap.
+fn operate_type_of(
+    values: &LeveledValues,
+    level: i32,
+    id: i32,
+    gaps: &RefCell<SkillGaps>,
+) -> skill::target::OperateType {
+    match value_at(values, "operateType", level) {
+        // `SkillOperateType.isActive()` minus the channeling and fly
+        // families. A1..A6 differ in continuity, which is read off the
+        // `operateType` string into `is_continuous` rather than from this
+        // enum, so they collapse here.
+        //
+        // A3 additionally sets `isSelfContinuous()`, which
+        // `BuffInfo.isDisplayedForEffected` reads — see
+        // `ActiveBuff::displayed`. It is carried on the skill separately
+        // (`self_continuous`) rather than through this enum, because the
+        // enum is about *castability* and A3 is an ordinary active here.
+        //
+        // Falling to `Other` is not a cosmetic gap: `use_magic_on` bails
+        // outright on anything that is neither `Active` nor `Channeling`,
+        // so an unmapped active operate type means the skill **cannot be
+        // cast at all**. A3 (Blinding Blow 321, Vengeance 368, Evade Shot
+        // 369, Critical Blow 409, Aura Flare 1231) and CA5 (Battle Stance
+        // 426, Spell Stance 427) were seven learnable skills in exactly
+        // that state.
+        //
+        // The DA family casts through the same pipeline. What sets it
+        // apart is `isFlyType()`, carried separately as `fly` in
+        // `build_skill`. (Java's `isActive()` leaves DA3 out, but nothing on the cast path asks
+        // it — only item-skill reuse and `calcMagicAffected` do.)
+        Some("A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "DA1" | "DA2" | "DA3" | "DA4" | "DA5") => {
+            skill::target::OperateType::Active
+        }
+        Some("P") => skill::target::OperateType::Passive,
+        // `SkillOperateType.isToggle()`: T, TG, AU.
+        Some("T" | "TG" | "AU") => skill::target::OperateType::Toggle,
+        // `SkillOperateType.isChanneling()`: CA1, CA2, CA5.
+        Some("CA1" | "CA2" | "CA5") => skill::target::OperateType::Channeling,
+        other => {
+            if let Some(raw) = other {
+                SkillGaps::record(&mut gaps.borrow_mut().operate_types, raw, id);
+            }
+            skill::target::OperateType::Other
+        }
+    }
+}
+
+/// `affectScope` defaults to SINGLE when absent (Java's Skill ctor). An
+/// unmapped name is recorded as a gap.
+fn affect_scope_of(
+    values: &LeveledValues,
+    level: i32,
+    id: i32,
+    gaps: &RefCell<SkillGaps>,
+) -> skill::target::AffectScope {
+    match value_at(values, "affectScope", level) {
+        Some("RANGE") => skill::target::AffectScope::Range,
+        Some("POINT_BLANK") => skill::target::AffectScope::PointBlank,
+        Some("PARTY") => skill::target::AffectScope::Party,
+        Some("PLEDGE") => skill::target::AffectScope::Pledge,
+        Some("DEAD_PLEDGE") => skill::target::AffectScope::DeadPledge,
+        Some("DEAD_PARTY") => skill::target::AffectScope::DeadParty,
+        Some("DEAD_UNION") => skill::target::AffectScope::DeadUnion,
+        Some("FAN") => skill::target::AffectScope::Fan,
+        Some("FAN_PB") => skill::target::AffectScope::FanPointBlank,
+        Some("SQUARE") => skill::target::AffectScope::Square,
+        Some("SQUARE_PB") => skill::target::AffectScope::SquarePointBlank,
+        Some("RING_RANGE") => skill::target::AffectScope::RingRange,
+        Some("PARTY_PLEDGE") => skill::target::AffectScope::PartyPledge,
+        Some("DEAD_PARTY_PLEDGE") => skill::target::AffectScope::DeadPartyPledge,
+        Some("RANGE_SORT_BY_HP") => skill::target::AffectScope::RangeSortByHp,
+        Some("SUMMON_EXCEPT_MASTER") => skill::target::AffectScope::SummonExceptMaster,
+        Some("STATIC_OBJECT_SCOPE") => skill::target::AffectScope::StaticObject,
+        Some("VALAKAS_SCOPE") => skill::target::AffectScope::Valakas,
+        Some("WYVERN_SCOPE") => skill::target::AffectScope::Wyvern,
+        Some("SINGLE") | Some("NONE") | None => skill::target::AffectScope::Single,
+        other => {
+            if let Some(raw) = other {
+                SkillGaps::record(&mut gaps.borrow_mut().affect_scopes, raw, id);
+            }
+            skill::target::AffectScope::Other
+        }
+    }
+}
+
+/// `affectObject` defaults to ALL. An unmapped name is recorded as a gap.
+fn affect_object_of(
+    values: &LeveledValues,
+    level: i32,
+    id: i32,
+    gaps: &RefCell<SkillGaps>,
+) -> skill::target::AffectObject {
+    match value_at(values, "affectObject", level) {
+        Some("NOT_FRIEND") => skill::target::AffectObject::NotFriend,
+        Some("NOT_FRIEND_PC") => skill::target::AffectObject::NotFriendPc,
+        Some("FRIEND") => skill::target::AffectObject::Friend,
+        Some("FRIEND_PC") => skill::target::AffectObject::FriendPc,
+        Some("CLAN") => skill::target::AffectObject::Clan,
+        Some("UNDEAD_REAL_ENEMY") => skill::target::AffectObject::UndeadRealEnemy,
+        Some("INVISIBLE") => skill::target::AffectObject::Invisible,
+        Some("OBJECT_DEAD_NPC_BODY") => skill::target::AffectObject::DeadNpcBody,
+        Some("HIDDEN_PLACE") => skill::target::AffectObject::HiddenPlace,
+        Some("WYVERN_OBJECT") => skill::target::AffectObject::WyvernObject,
+        Some("ALL") | None => skill::target::AffectObject::All,
+        other => {
+            if let Some(raw) = other {
+                SkillGaps::record(&mut gaps.borrow_mut().affect_objects, raw, id);
+            }
+            skill::target::AffectObject::Other
         }
     }
 }

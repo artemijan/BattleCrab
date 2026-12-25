@@ -11,6 +11,7 @@ use entities::entity;
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::ActiveValue::Unchanged;
 use entities::sea_orm::DatabaseConnection;
+use entities::sea_orm::DatabaseTransaction;
 use entities::sea_orm::DbErr;
 use entities::sea_orm::sea_query::OnConflict;
 use entities::sea_orm::sea_query::{Expr, ExprTrait, Func};
@@ -340,75 +341,10 @@ pub(crate) async fn store_player(db: &DatabaseConnection, s: &PlayerSaveData) {
     }
 }
 async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<(), DbErr> {
-    let b = &s.base;
-    let char_id = b.object_id;
+    let char_id = s.base.object_id;
     let tx = db.begin().await?;
 
-    // characters row (Java storeCharBase). Columns left `NotSet` keep their
-    // stored values, which is what the old UPDATE's column list did.
-    entity::characters::ActiveModel {
-        char_id: Unchanged(char_id),
-        level: Set(Some(b.level)),
-        max_hp: Set(Some(b.max_hp)),
-        cur_hp: Set(Some(b.cur_hp.into())),
-        max_cp: Set(Some(b.max_cp)),
-        cur_cp: Set(Some(b.cur_cp.into())),
-        max_mp: Set(Some(b.max_mp)),
-        cur_mp: Set(Some(b.cur_mp.into())),
-        face: Set(Some(b.face)),
-        hair_style: Set(Some(b.hair_style)),
-        hair_color: Set(Some(b.hair_color)),
-        sex: Set(Some(b.sex)),
-        heading: Set(Some(b.heading)),
-        x: Set(Some(b.x)),
-        y: Set(Some(b.y)),
-        z: Set(Some(b.z)),
-        exp: Set(Some(b.exp)),
-        sp: Set(b.sp),
-        reputation: Set(Some(b.reputation)),
-        pvpkills: Set(Some(b.pvp_kills)),
-        pkkills: Set(Some(b.pk_kills)),
-        raidboss_points: Set(b.raidboss_points),
-        race: Set(Some(b.race)),
-        classid: Set(Some(b.class_id)),
-        base_class: Set(b.base_class_id),
-        vitality_points: Set(b.vitality_points),
-        pccafe_points: Set(b.pccafe_points),
-        fame: Set(b.fame),
-        bookmarkslot: Set(b.bookmark_slot),
-        title: Set(Some(b.title.clone())),
-        title_color: Set(b.title_color),
-        char_name: Set(b.name.clone()),
-        faction: Set(b.faction),
-        exp_before_death: Set(Some(b.exp_before_death)),
-        nobless: Set(i32::from(b.noble) + i32::from(b.exalted)),
-        online: Set(Some(b.online)),
-        onlinetime: Set(Some(i32::try_from(b.online_time).unwrap_or(i32::MAX))),
-        last_access: Set(now_millis()),
-        ..Default::default()
-    }
-    .update(&tx)
-    .await?;
-
-    // character_reco_bonus (Java `Player.storeRecommendations`). `time_left` is
-    // always 0, as `ExVoteSystemInfo` sends no bonus time either.
-    entity::character_reco_bonus::Entity::insert(entity::character_reco_bonus::ActiveModel {
-        char_id: Set(char_id),
-        rec_have: Set(b.rec_have),
-        rec_left: Set(b.rec_left),
-        time_left: Set(0),
-    })
-    .on_conflict(
-        OnConflict::column(entity::character_reco_bonus::Column::CharId)
-            .update_columns([
-                entity::character_reco_bonus::Column::RecHave,
-                entity::character_reco_bonus::Column::RecLeft,
-                entity::character_reco_bonus::Column::TimeLeft,
-            ])
-            .to_owned(),
-    )
-    .exec(&tx)
-    .await?;
+    store_char_base(&tx, s).await?;
 
     // items (inventory + equipped): `Inventory::to_rows` is the whole owned set.
     // Skipped wholesale under `UpdateItemsOnCharStore = False`, which is Java's
@@ -429,100 +365,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
 
     super::store_item_extras(&tx, &s.items).await?;
 
-    entity::character_skills::Entity::delete_many()
-        .filter(entity::character_skills::Column::CharId.eq(char_id))
-        .exec(&tx)
-        .await?;
-
-    entity::character_hennas::Entity::delete_many()
-        .filter(entity::character_hennas::Column::CharId.eq(char_id))
-        .exec(&tx)
-        .await?;
-    let mut henna_idx: Vec<(i32, &Vec<(i32, i32)>)> =
-        s.hennas_by_index.iter().map(|(i, v)| (*i, v)).collect();
-    henna_idx.push((s.class_index, &s.hennas));
-    for (class_index, hennas) in henna_idx {
-        for (slot, symbol_id) in hennas {
-            entity::character_hennas::Entity::insert(entity::character_hennas::ActiveModel {
-                char_id: Set(char_id),
-                symbol_id: Set(Some(*symbol_id)),
-                slot: Set(*slot),
-                class_index: Set(class_index),
-            })
-            .on_conflict(
-                OnConflict::columns([
-                    entity::character_hennas::Column::CharId,
-                    entity::character_hennas::Column::Slot,
-                    entity::character_hennas::Column::ClassIndex,
-                ])
-                .update_column(entity::character_hennas::Column::SymbolId)
-                .to_owned(),
-            )
-            .exec(&tx)
-            .await?;
-        }
-    }
-    // Java `storeCharSub`: `UPDATE character_subclasses SET exp, sp, level,
-    // vitality_points, class_id, dual_class WHERE charId AND class_index`.
-    for sub in &s.subclasses {
-        entity::character_subclasses::Entity::update_many()
-            .col_expr(
-                entity::character_subclasses::Column::Exp,
-                Expr::value(sub.exp),
-            )
-            .col_expr(
-                entity::character_subclasses::Column::Sp,
-                Expr::value(sub.sp),
-            )
-            .col_expr(
-                entity::character_subclasses::Column::Level,
-                Expr::value(sub.level),
-            )
-            .col_expr(
-                entity::character_subclasses::Column::VitalityPoints,
-                Expr::value(sub.vitality_points),
-            )
-            .col_expr(
-                entity::character_subclasses::Column::ClassId,
-                Expr::value(sub.class_id),
-            )
-            .col_expr(
-                entity::character_subclasses::Column::DualClass,
-                Expr::value(i32::from(sub.dual)),
-            )
-            .filter(entity::character_subclasses::Column::CharId.eq(char_id))
-            .filter(entity::character_subclasses::Column::ClassIndex.eq(sub.class_index))
-            .exec(&tx)
-            .await?;
-    }
-    let mut per_index: Vec<(i32, &Vec<(i32, i32, i32)>)> =
-        s.skills_by_index.iter().map(|(i, v)| (*i, v)).collect();
-    per_index.push((s.class_index, &s.skills));
-    for (class_index, skills) in per_index {
-        for (skill_id, level, sub_level) in skills {
-            entity::character_skills::Entity::insert(entity::character_skills::ActiveModel {
-                char_id: Set(char_id),
-                skill_id: Set(*skill_id),
-                skill_level: Set(*level),
-                skill_sub_level: Set(*sub_level),
-                class_index: Set(class_index),
-            })
-            .on_conflict(
-                OnConflict::columns([
-                    entity::character_skills::Column::CharId,
-                    entity::character_skills::Column::SkillId,
-                    entity::character_skills::Column::ClassIndex,
-                ])
-                .update_columns([
-                    entity::character_skills::Column::SkillLevel,
-                    entity::character_skills::Column::SkillSubLevel,
-                ])
-                .to_owned(),
-            )
-            .exec(&tx)
-            .await?;
-        }
-    }
+    store_skills_and_hennas(&tx, s).await?;
 
     // Java `insertNewRecipeData`: a common recipe is the character's
     // (`classIndex = 0`, `type = 0`), a dwarven one belongs to the class index
@@ -569,82 +412,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         upsert_pet(&tx, char_id, pet).await?;
     }
 
-    // Summons are best-effort, as they were before: a servitor that fails to
-    // persist costs a resummon, and must not roll back the character save.
-    let _ = entity::character_summons::Entity::delete_many()
-        .filter(entity::character_summons::Column::OwnerId.eq(char_id))
-        .exec(&tx)
-        .await;
-    // `summonId` is part of the key and Java stores the servitor's object
-    // id; the port rebuilds servitors by recasting, so the row's index keeps
-    // two servitors of one skill apart.
-    for (index, summon) in s.summons.iter().enumerate() {
-        let _ = entity::character_summons::Entity::insert(entity::character_summons::ActiveModel {
-            owner_id: Set(char_id),
-            summon_id: Set(index as i32),
-            summon_skill_id: Set(summon.summon_skill_id),
-            cur_hp: Set(Some(summon.cur_hp)),
-            cur_mp: Set(Some(summon.cur_mp)),
-            time: Set(summon.remaining_secs),
-        })
-        .exec(&tx)
-        .await;
-    }
-
-    // `Summon.storeEffect`: what the summons were put away with, best-effort
-    // like the rows above. The servitor rows belong to the owner and are
-    // replaced as a set; a pet's belong to its collar, so only the collars
-    // this character holds a `pets` row or an entry for are rewritten.
-    let _ = entity::character_summon_skills_save::Entity::delete_many()
-        .filter(entity::character_summon_skills_save::Column::OwnerId.eq(char_id))
-        .exec(&tx)
-        .await;
-    for (&(class_index, summon_skill_id), buffs) in &s.summon_effects.servitors {
-        for (i, buff) in buffs.iter().enumerate() {
-            let _ = entity::character_summon_skills_save::Entity::insert(
-                entity::character_summon_skills_save::ActiveModel {
-                    owner_id: Set(char_id),
-                    owner_class_index: Set(class_index),
-                    summon_skill_id: Set(summon_skill_id),
-                    skill_id: Set(buff.skill_id),
-                    skill_level: Set(buff.skill_level),
-                    skill_sub_level: Set(0),
-                    remaining_time: Set(buff.remaining_time_secs),
-                    buff_index: Set(i as i32 + 1),
-                },
-            )
-            .exec(&tx)
-            .await;
-        }
-    }
-    let collars: Vec<i32> = s
-        .pets
-        .iter()
-        .map(|p| p.collar_object_id)
-        .chain(s.summon_effects.pets.keys().copied())
-        .collect();
-    if !collars.is_empty() {
-        let _ = entity::character_pet_skills_save::Entity::delete_many()
-            .filter(entity::character_pet_skills_save::Column::PetObjItemId.is_in(collars))
-            .exec(&tx)
-            .await;
-    }
-    for (&collar, buffs) in &s.summon_effects.pets {
-        for (i, buff) in buffs.iter().enumerate() {
-            let _ = entity::character_pet_skills_save::Entity::insert(
-                entity::character_pet_skills_save::ActiveModel {
-                    pet_obj_item_id: Set(collar),
-                    skill_id: Set(buff.skill_id),
-                    skill_level: Set(buff.skill_level),
-                    skill_sub_level: Set(0),
-                    remaining_time: Set(buff.remaining_time_secs),
-                    buff_index: Set(i as i32 + 1),
-                },
-            )
-            .exec(&tx)
-            .await;
-        }
-    }
+    store_summons(&tx, s).await;
 
     entity::character_shortcuts::Entity::delete_many()
         .filter(entity::character_shortcuts::Column::CharId.eq(char_id))
@@ -726,10 +494,276 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         }
     }
 
+    store_skill_reuses(&tx, s).await?;
+
+    tx.commit().await?;
+    Ok(())
+}
+/// The `characters` row and its `character_reco_bonus` row.
+async fn store_char_base(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
+    let b = &s.base;
+    let char_id = s.base.object_id;
+    // characters row (Java storeCharBase). Columns left `NotSet` keep their
+    // stored values, which is what the old UPDATE's column list did.
+    entity::characters::ActiveModel {
+        char_id: Unchanged(char_id),
+        level: Set(Some(b.level)),
+        max_hp: Set(Some(b.max_hp)),
+        cur_hp: Set(Some(b.cur_hp.into())),
+        max_cp: Set(Some(b.max_cp)),
+        cur_cp: Set(Some(b.cur_cp.into())),
+        max_mp: Set(Some(b.max_mp)),
+        cur_mp: Set(Some(b.cur_mp.into())),
+        face: Set(Some(b.face)),
+        hair_style: Set(Some(b.hair_style)),
+        hair_color: Set(Some(b.hair_color)),
+        sex: Set(Some(b.sex)),
+        heading: Set(Some(b.heading)),
+        x: Set(Some(b.x)),
+        y: Set(Some(b.y)),
+        z: Set(Some(b.z)),
+        exp: Set(Some(b.exp)),
+        sp: Set(b.sp),
+        reputation: Set(Some(b.reputation)),
+        pvpkills: Set(Some(b.pvp_kills)),
+        pkkills: Set(Some(b.pk_kills)),
+        raidboss_points: Set(b.raidboss_points),
+        race: Set(Some(b.race)),
+        classid: Set(Some(b.class_id)),
+        base_class: Set(b.base_class_id),
+        vitality_points: Set(b.vitality_points),
+        pccafe_points: Set(b.pccafe_points),
+        fame: Set(b.fame),
+        bookmarkslot: Set(b.bookmark_slot),
+        title: Set(Some(b.title.clone())),
+        title_color: Set(b.title_color),
+        char_name: Set(b.name.clone()),
+        faction: Set(b.faction),
+        exp_before_death: Set(Some(b.exp_before_death)),
+        nobless: Set(i32::from(b.noble) + i32::from(b.exalted)),
+        online: Set(Some(b.online)),
+        onlinetime: Set(Some(i32::try_from(b.online_time).unwrap_or(i32::MAX))),
+        last_access: Set(now_millis()),
+        ..Default::default()
+    }
+    .update(tx)
+    .await?;
+
+    // character_reco_bonus (Java `Player.storeRecommendations`). `time_left` is
+    // always 0, as `ExVoteSystemInfo` sends no bonus time either.
+    entity::character_reco_bonus::Entity::insert(entity::character_reco_bonus::ActiveModel {
+        char_id: Set(char_id),
+        rec_have: Set(b.rec_have),
+        rec_left: Set(b.rec_left),
+        time_left: Set(0),
+    })
+    .on_conflict(
+        OnConflict::column(entity::character_reco_bonus::Column::CharId)
+            .update_columns([
+                entity::character_reco_bonus::Column::RecHave,
+                entity::character_reco_bonus::Column::RecLeft,
+                entity::character_reco_bonus::Column::TimeLeft,
+            ])
+            .to_owned(),
+    )
+    .exec(tx)
+    .await?;
+    Ok(())
+}
+
+/// `character_skills` and `character_hennas` for every class index, and the
+/// `character_subclasses` progress columns.
+async fn store_skills_and_hennas(
+    tx: &DatabaseTransaction,
+    s: &PlayerSaveData,
+) -> Result<(), DbErr> {
+    let char_id = s.base.object_id;
+    entity::character_skills::Entity::delete_many()
+        .filter(entity::character_skills::Column::CharId.eq(char_id))
+        .exec(tx)
+        .await?;
+
+    entity::character_hennas::Entity::delete_many()
+        .filter(entity::character_hennas::Column::CharId.eq(char_id))
+        .exec(tx)
+        .await?;
+    let mut henna_idx: Vec<(i32, &Vec<(i32, i32)>)> =
+        s.hennas_by_index.iter().map(|(i, v)| (*i, v)).collect();
+    henna_idx.push((s.class_index, &s.hennas));
+    for (class_index, hennas) in henna_idx {
+        for (slot, symbol_id) in hennas {
+            entity::character_hennas::Entity::insert(entity::character_hennas::ActiveModel {
+                char_id: Set(char_id),
+                symbol_id: Set(Some(*symbol_id)),
+                slot: Set(*slot),
+                class_index: Set(class_index),
+            })
+            .on_conflict(
+                OnConflict::columns([
+                    entity::character_hennas::Column::CharId,
+                    entity::character_hennas::Column::Slot,
+                    entity::character_hennas::Column::ClassIndex,
+                ])
+                .update_column(entity::character_hennas::Column::SymbolId)
+                .to_owned(),
+            )
+            .exec(tx)
+            .await?;
+        }
+    }
+    // Java `storeCharSub`: `UPDATE character_subclasses SET exp, sp, level,
+    // vitality_points, class_id, dual_class WHERE charId AND class_index`.
+    for sub in &s.subclasses {
+        entity::character_subclasses::Entity::update_many()
+            .col_expr(
+                entity::character_subclasses::Column::Exp,
+                Expr::value(sub.exp),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::Sp,
+                Expr::value(sub.sp),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::Level,
+                Expr::value(sub.level),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::VitalityPoints,
+                Expr::value(sub.vitality_points),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::ClassId,
+                Expr::value(sub.class_id),
+            )
+            .col_expr(
+                entity::character_subclasses::Column::DualClass,
+                Expr::value(i32::from(sub.dual)),
+            )
+            .filter(entity::character_subclasses::Column::CharId.eq(char_id))
+            .filter(entity::character_subclasses::Column::ClassIndex.eq(sub.class_index))
+            .exec(tx)
+            .await?;
+    }
+    let mut per_index: Vec<(i32, &Vec<(i32, i32, i32)>)> =
+        s.skills_by_index.iter().map(|(i, v)| (*i, v)).collect();
+    per_index.push((s.class_index, &s.skills));
+    for (class_index, skills) in per_index {
+        for (skill_id, level, sub_level) in skills {
+            entity::character_skills::Entity::insert(entity::character_skills::ActiveModel {
+                char_id: Set(char_id),
+                skill_id: Set(*skill_id),
+                skill_level: Set(*level),
+                skill_sub_level: Set(*sub_level),
+                class_index: Set(class_index),
+            })
+            .on_conflict(
+                OnConflict::columns([
+                    entity::character_skills::Column::CharId,
+                    entity::character_skills::Column::SkillId,
+                    entity::character_skills::Column::ClassIndex,
+                ])
+                .update_columns([
+                    entity::character_skills::Column::SkillLevel,
+                    entity::character_skills::Column::SkillSubLevel,
+                ])
+                .to_owned(),
+            )
+            .exec(tx)
+            .await?;
+        }
+    }
+    Ok(())
+}
+
+/// The servitor rows and the summons' saved effects — all best-effort.
+async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
+    let char_id = s.base.object_id;
+    // Summons are best-effort, as they were before: a servitor that fails to
+    // persist costs a resummon, and must not roll back the character save.
+    let _ = entity::character_summons::Entity::delete_many()
+        .filter(entity::character_summons::Column::OwnerId.eq(char_id))
+        .exec(tx)
+        .await;
+    // `summonId` is part of the key and Java stores the servitor's object
+    // id; the port rebuilds servitors by recasting, so the row's index keeps
+    // two servitors of one skill apart.
+    for (index, summon) in s.summons.iter().enumerate() {
+        let _ = entity::character_summons::Entity::insert(entity::character_summons::ActiveModel {
+            owner_id: Set(char_id),
+            summon_id: Set(index as i32),
+            summon_skill_id: Set(summon.summon_skill_id),
+            cur_hp: Set(Some(summon.cur_hp)),
+            cur_mp: Set(Some(summon.cur_mp)),
+            time: Set(summon.remaining_secs),
+        })
+        .exec(tx)
+        .await;
+    }
+
+    // `Summon.storeEffect`: what the summons were put away with, best-effort
+    // like the rows above. The servitor rows belong to the owner and are
+    // replaced as a set; a pet's belong to its collar, so only the collars
+    // this character holds a `pets` row or an entry for are rewritten.
+    let _ = entity::character_summon_skills_save::Entity::delete_many()
+        .filter(entity::character_summon_skills_save::Column::OwnerId.eq(char_id))
+        .exec(tx)
+        .await;
+    for (&(class_index, summon_skill_id), buffs) in &s.summon_effects.servitors {
+        for (i, buff) in buffs.iter().enumerate() {
+            let _ = entity::character_summon_skills_save::Entity::insert(
+                entity::character_summon_skills_save::ActiveModel {
+                    owner_id: Set(char_id),
+                    owner_class_index: Set(class_index),
+                    summon_skill_id: Set(summon_skill_id),
+                    skill_id: Set(buff.skill_id),
+                    skill_level: Set(buff.skill_level),
+                    skill_sub_level: Set(0),
+                    remaining_time: Set(buff.remaining_time_secs),
+                    buff_index: Set(i as i32 + 1),
+                },
+            )
+            .exec(tx)
+            .await;
+        }
+    }
+    let collars: Vec<i32> = s
+        .pets
+        .iter()
+        .map(|p| p.collar_object_id)
+        .chain(s.summon_effects.pets.keys().copied())
+        .collect();
+    if !collars.is_empty() {
+        let _ = entity::character_pet_skills_save::Entity::delete_many()
+            .filter(entity::character_pet_skills_save::Column::PetObjItemId.is_in(collars))
+            .exec(tx)
+            .await;
+    }
+    for (&collar, buffs) in &s.summon_effects.pets {
+        for (i, buff) in buffs.iter().enumerate() {
+            let _ = entity::character_pet_skills_save::Entity::insert(
+                entity::character_pet_skills_save::ActiveModel {
+                    pet_obj_item_id: Set(collar),
+                    skill_id: Set(buff.skill_id),
+                    skill_level: Set(buff.skill_level),
+                    skill_sub_level: Set(0),
+                    remaining_time: Set(buff.remaining_time_secs),
+                    buff_index: Set(i as i32 + 1),
+                },
+            )
+            .exec(tx)
+            .await;
+        }
+    }
+}
+
+/// `character_skills_save` (buffs and skill reuses) and
+/// `character_item_reuse_save`.
+async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
+    let char_id = s.base.object_id;
     entity::character_skills_save::Entity::delete_many()
         .filter(entity::character_skills_save::Column::CharId.eq(char_id))
         .filter(entity::character_skills_save::Column::ClassIndex.eq(s.class_index))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     // A buff whose own cooldown still runs is one row that carries both, as Java
     // writes it: the table's key is the skill, whichever half it belongs to, so
@@ -753,7 +787,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             class_index: Set(s.class_index),
             buff_index: Set(i as i32 + 1),
         })
-        .exec(&tx)
+        .exec(tx)
         .await?;
     }
     let buff_rows = s.skill_buffs.len() as i32;
@@ -775,14 +809,14 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             class_index: Set(s.class_index),
             buff_index: Set(buff_rows + i as i32 + 1),
         })
-        .exec(&tx)
+        .exec(tx)
         .await?;
     }
 
     // `storeItemReuseDelay`: replace the character's rows.
     entity::character_item_reuse_save::Entity::delete_many()
         .filter(entity::character_item_reuse_save::Column::CharId.eq(char_id))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     for r in &s.item_reuses {
         entity::character_item_reuse_save::Entity::insert(
@@ -794,11 +828,9 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
                 systime: Set(r.systime_ms),
             },
         )
-        .exec(&tx)
+        .exec(tx)
         .await?;
     }
-
-    tx.commit().await?;
     Ok(())
 }
 /// Character count + pending-deletion timestamps for the login server's

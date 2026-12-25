@@ -904,14 +904,6 @@ fn parse_file(
     // under `<stats><attribute>` (elemental values, skipped) — track the
     // `<attribute>` scope to tell them apart.
     let mut in_attribute = false;
-    // `<dropLists>` scope: which list `<item>` lines belong to.
-    #[derive(PartialEq)]
-    enum DropScope {
-        None,
-        Death,
-        Lucky,
-        Spoil,
-    }
     let mut drop_scope = DropScope::None;
     let mut cur_group: Option<DropGroup> = None;
     // `<corpseTime>` carries its value as element text.
@@ -1020,20 +1012,8 @@ fn parse_file(
             // templates here list one twice (18799–18803 carry 4410 at 10 and
             // at 8), and both copies used to apply their passive stats.
             "skill" if in_skill_list => {
-                if let (Some(t), Some(id)) = (cur.as_mut(), attr_i32(&e, "id")) {
-                    let level = attr_i32(&e, "level").unwrap_or(1);
-                    if skills.is_some_and(|sd| sd.get(id, level).is_none()) {
-                        warn!(
-                            "[{}] skill not found. NPC ID: {} Skill ID: {id} Skill Level: {level}",
-                            path.file_name().and_then(|n| n.to_str()).unwrap_or(""),
-                            t.id
-                        );
-                        continue;
-                    }
-                    match t.skill_list.iter_mut().find(|(known, _)| *known == id) {
-                        Some(entry) => entry.1 = level,
-                        None => t.skill_list.push((id, level)),
-                    }
+                if let Some(t) = cur.as_mut() {
+                    add_list_skill(t, &e, path, skills);
                 }
             }
             // `<ai><skill minChance maxChance primaryId …/>`: only the two
@@ -1080,27 +1060,9 @@ fn parse_file(
                 continue;
             }
             "npc" => {
-                let Some(id) = attr_i32(&e, "id") else {
+                let Some(t) = new_template(&e) else {
                     continue;
                 };
-                let mut t = default_template(id);
-                if let Some(v) = attr_i32(&e, "displayId") {
-                    t.display_id = v;
-                }
-                if let Some(v) = attr_i32(&e, "level") {
-                    t.level = v;
-                }
-                if let Some(v) = attr_str(&e, "type") {
-                    t.type_name = v;
-                }
-                t.name = attr_str(&e, "name").unwrap_or_default();
-                t.title = attr_str(&e, "title").unwrap_or_default();
-                // NpcTemplate.set: randomWalk defaults to `!type.equals("Guard")`,
-                // undying to "not a Monster, RaidBoss or GrandBoss".
-                t.random_walk = t.type_name != "Guard";
-                t.undying = !matches!(t.type_name.as_str(), "Monster" | "RaidBoss" | "GrandBoss");
-                t.server_side_name = attr_bool(&e, "usingServerSideName").unwrap_or(false);
-                t.server_side_title = attr_bool(&e, "usingServerSideTitle").unwrap_or(false);
                 cur = Some(t);
             }
             "attribute" => in_attribute = true,
@@ -1110,12 +1072,7 @@ fn parse_file(
             // managers) rely on it.
             "stats" => {
                 if let Some(t) = cur.as_mut() {
-                    t.base_str = attr_i32(&e, "str").unwrap_or(0);
-                    t.base_int = attr_i32(&e, "int").unwrap_or(0);
-                    t.base_dex = attr_i32(&e, "dex").unwrap_or(0);
-                    t.base_wit = attr_i32(&e, "wit").unwrap_or(0);
-                    t.base_con = attr_i32(&e, "con").unwrap_or(0);
-                    t.base_men = attr_i32(&e, "men").unwrap_or(0);
+                    read_base_stats(t, &e);
                 }
             }
             "vitals" => {
@@ -1130,14 +1087,7 @@ fn parse_file(
             // defence bases (PLAN_G19_ATTRIBUTES.md).
             "defence" if in_attribute => {
                 if let Some(t) = cur.as_mut() {
-                    for (i, key) in ["fire" as &str, "water", "wind", "earth", "holy", "dark"]
-                        .iter()
-                        .enumerate()
-                    {
-                        if let Some(v) = attr_f64(&e, key) {
-                            t.base_element_res[i] = v as i32;
-                        }
-                    }
+                    read_element_defence(t, &e);
                 }
             }
             // `<attribute><attack type value/>` — the attack element.
@@ -1153,16 +1103,7 @@ fn parse_file(
             }
             "attack" if !in_attribute => {
                 if let Some(t) = cur.as_mut() {
-                    set_f64(&e, "physical", &mut t.base_p_atk);
-                    set_f64(&e, "magical", &mut t.base_m_atk);
-                    set_f64(&e, "attackSpeed", &mut t.base_p_atk_spd);
-                    if let Some(kind) = attr_str(&e, "type") {
-                        t.base_attack_type = kind;
-                    }
-                    set_i32(&e, "range", &mut t.base_atk_range);
-                    set_i32(&e, "width", &mut t.base_attack_angle);
-                    set_i32(&e, "random", &mut t.base_rnd_dam);
-                    set_f64(&e, "critical", &mut t.base_crit_rate);
+                    read_base_attack(t, &e);
                 }
             }
             "defence" if !in_attribute => {
@@ -1190,12 +1131,7 @@ fn parse_file(
             }
             "mpreward" => {
                 if let Some(t) = cur.as_mut() {
-                    t.mp_reward = Some(MpReward {
-                        value: attr_f64(&e, "value").unwrap_or(0.0) as i32,
-                        percent: attr_str(&e, "type").as_deref() == Some("PER"),
-                        ticks: attr_f64(&e, "ticks").unwrap_or(0.0) as i32,
-                        party: attr_str(&e, "affects").as_deref() == Some("PARTY"),
-                    });
+                    read_mp_reward(t, &e);
                 }
             }
             "acquire" => {
@@ -1214,23 +1150,7 @@ fn parse_file(
             }
             "status" => {
                 if let Some(t) = cur.as_mut() {
-                    t.attackable = attr_bool(&e, "attackable").unwrap_or(true);
-                    t.targetable = attr_bool(&e, "targetable").unwrap_or(true);
-                    t.talkable = attr_bool(&e, "talkable").unwrap_or(true);
-                    t.show_name = attr_bool(&e, "showName").unwrap_or(true);
-                    t.can_move = attr_bool(&e, "canMove").unwrap_or(true);
-                    t.can_be_sown = attr_bool(&e, "canBeSown").unwrap_or(false);
-                    if let Some(v) = attr_bool(&e, "undying") {
-                        t.undying = v;
-                    }
-                    t.flying = attr_bool(&e, "flying").unwrap_or(false);
-                    t.death_penalty = attr_bool(&e, "isDeathPenalty").unwrap_or(false);
-                    if let Some(v) = attr_bool(&e, "randomWalk") {
-                        t.random_walk = v;
-                    }
-                    if let Some(v) = attr_bool(&e, "randomAnimation") {
-                        t.random_animation = v;
-                    }
+                    read_status(t, &e);
                 }
             }
             "ai" => {
@@ -1304,24 +1224,7 @@ fn parse_file(
                 });
             }
             "item" if drop_scope != DropScope::None || cur_group.is_some() => {
-                let holder = DropHolder {
-                    item_id: attr_i32(&e, "id").unwrap_or(0),
-                    min: attr_i32(&e, "min").unwrap_or(1) as i64,
-                    max: attr_i32(&e, "max").unwrap_or(1) as i64,
-                    chance: attr_f64(&e, "chance").unwrap_or(0.0),
-                    lucky: drop_scope == DropScope::Lucky,
-                };
-                if let Some(g) = cur_group.as_mut() {
-                    g.items.push(holder);
-                } else if matches!(drop_scope, DropScope::Death | DropScope::Lucky) {
-                    if let Some(t) = cur.as_mut() {
-                        t.drop_list_death.push(holder);
-                    }
-                } else if drop_scope == DropScope::Spoil
-                    && let Some(t) = cur.as_mut()
-                {
-                    t.drop_list_spoil.push(holder);
-                }
+                add_drop_item(&e, &drop_scope, &mut cur_group, &mut cur);
             }
             "radius" => {
                 if let Some(t) = cur.as_mut() {
@@ -1344,6 +1247,161 @@ fn parse_file(
         {
             finish_template(t, out);
         }
+    }
+}
+
+/// `<dropLists>` scope: which list `<item>` lines belong to.
+#[derive(PartialEq)]
+enum DropScope {
+    None,
+    Death,
+    Lucky,
+    Spoil,
+}
+
+/// `<skillList><skill id level/>` — a template skill; an id the skill data
+/// does not know is warned about and skipped.
+fn add_list_skill(
+    t: &mut NpcTemplate,
+    e: &quick_xml::events::BytesStart,
+    path: &std::path::Path,
+    skills: Option<&crate::SkillData>,
+) {
+    let Some(id) = attr_i32(e, "id") else {
+        return;
+    };
+    let level = attr_i32(e, "level").unwrap_or(1);
+    if skills.is_some_and(|sd| sd.get(id, level).is_none()) {
+        warn!(
+            "[{}] skill not found. NPC ID: {} Skill ID: {id} Skill Level: {level}",
+            path.file_name().and_then(|n| n.to_str()).unwrap_or(""),
+            t.id
+        );
+        return;
+    }
+    match t.skill_list.iter_mut().find(|(known, _)| *known == id) {
+        Some(entry) => entry.1 = level,
+        None => t.skill_list.push((id, level)),
+    }
+}
+
+/// A template's `<npc>` start tag: the attributes over [`default_template`];
+/// `None` when it has no `id`.
+fn new_template(e: &quick_xml::events::BytesStart) -> Option<NpcTemplate> {
+    let id = attr_i32(e, "id")?;
+    let mut t = default_template(id);
+    if let Some(v) = attr_i32(e, "displayId") {
+        t.display_id = v;
+    }
+    if let Some(v) = attr_i32(e, "level") {
+        t.level = v;
+    }
+    if let Some(v) = attr_str(e, "type") {
+        t.type_name = v;
+    }
+    t.name = attr_str(e, "name").unwrap_or_default();
+    t.title = attr_str(e, "title").unwrap_or_default();
+    // NpcTemplate.set: randomWalk defaults to `!type.equals("Guard")`,
+    // undying to "not a Monster, RaidBoss or GrandBoss".
+    t.random_walk = t.type_name != "Guard";
+    t.undying = !matches!(t.type_name.as_str(), "Monster" | "RaidBoss" | "GrandBoss");
+    t.server_side_name = attr_bool(e, "usingServerSideName").unwrap_or(false);
+    t.server_side_title = attr_bool(e, "usingServerSideTitle").unwrap_or(false);
+    Some(t)
+}
+
+/// `<stats str int dex wit con men>`, each absent one 0.
+fn read_base_stats(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
+    t.base_str = attr_i32(e, "str").unwrap_or(0);
+    t.base_int = attr_i32(e, "int").unwrap_or(0);
+    t.base_dex = attr_i32(e, "dex").unwrap_or(0);
+    t.base_wit = attr_i32(e, "wit").unwrap_or(0);
+    t.base_con = attr_i32(e, "con").unwrap_or(0);
+    t.base_men = attr_i32(e, "men").unwrap_or(0);
+}
+
+/// `<attribute><defence fire=… dark=…/>`: the six element defence bases.
+fn read_element_defence(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
+    for (i, key) in ["fire" as &str, "water", "wind", "earth", "holy", "dark"]
+        .iter()
+        .enumerate()
+    {
+        if let Some(v) = attr_f64(e, key) {
+            t.base_element_res[i] = v as i32;
+        }
+    }
+}
+
+/// `<stats><attack …/>`: the physical attack bases.
+fn read_base_attack(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
+    set_f64(e, "physical", &mut t.base_p_atk);
+    set_f64(e, "magical", &mut t.base_m_atk);
+    set_f64(e, "attackSpeed", &mut t.base_p_atk_spd);
+    if let Some(kind) = attr_str(e, "type") {
+        t.base_attack_type = kind;
+    }
+    set_i32(e, "range", &mut t.base_atk_range);
+    set_i32(e, "width", &mut t.base_attack_angle);
+    set_i32(e, "random", &mut t.base_rnd_dam);
+    set_f64(e, "critical", &mut t.base_crit_rate);
+}
+
+/// `<mpReward value type ticks affects/>`.
+fn read_mp_reward(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
+    t.mp_reward = Some(MpReward {
+        value: attr_f64(e, "value").unwrap_or(0.0) as i32,
+        percent: attr_str(e, "type").as_deref() == Some("PER"),
+        ticks: attr_f64(e, "ticks").unwrap_or(0.0) as i32,
+        party: attr_str(e, "affects").as_deref() == Some("PARTY"),
+    });
+}
+
+/// `<status …/>`: the behaviour flags.
+fn read_status(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
+    t.attackable = attr_bool(e, "attackable").unwrap_or(true);
+    t.targetable = attr_bool(e, "targetable").unwrap_or(true);
+    t.talkable = attr_bool(e, "talkable").unwrap_or(true);
+    t.show_name = attr_bool(e, "showName").unwrap_or(true);
+    t.can_move = attr_bool(e, "canMove").unwrap_or(true);
+    t.can_be_sown = attr_bool(e, "canBeSown").unwrap_or(false);
+    if let Some(v) = attr_bool(e, "undying") {
+        t.undying = v;
+    }
+    t.flying = attr_bool(e, "flying").unwrap_or(false);
+    t.death_penalty = attr_bool(e, "isDeathPenalty").unwrap_or(false);
+    if let Some(v) = attr_bool(e, "randomWalk") {
+        t.random_walk = v;
+    }
+    if let Some(v) = attr_bool(e, "randomAnimation") {
+        t.random_animation = v;
+    }
+}
+
+/// A `<dropLists>` `<item>` line: into the open `<group>`, else the death or
+/// spoil list the scope names.
+fn add_drop_item(
+    e: &quick_xml::events::BytesStart,
+    drop_scope: &DropScope,
+    cur_group: &mut Option<DropGroup>,
+    cur: &mut Option<NpcTemplate>,
+) {
+    let holder = DropHolder {
+        item_id: attr_i32(e, "id").unwrap_or(0),
+        min: attr_i32(e, "min").unwrap_or(1) as i64,
+        max: attr_i32(e, "max").unwrap_or(1) as i64,
+        chance: attr_f64(e, "chance").unwrap_or(0.0),
+        lucky: *drop_scope == DropScope::Lucky,
+    };
+    if let Some(g) = cur_group.as_mut() {
+        g.items.push(holder);
+    } else if matches!(drop_scope, DropScope::Death | DropScope::Lucky) {
+        if let Some(t) = cur.as_mut() {
+            t.drop_list_death.push(holder);
+        }
+    } else if *drop_scope == DropScope::Spoil
+        && let Some(t) = cur.as_mut()
+    {
+        t.drop_list_spoil.push(holder);
     }
 }
 

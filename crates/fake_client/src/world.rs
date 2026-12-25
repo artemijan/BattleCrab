@@ -285,21 +285,7 @@ impl World {
                 self.statics.insert(oid, id);
             }
             0x0C => self.npc_info(r)?,
-            0x11 => {
-                // Type 1 opens the window and carries no items; type 2 has them.
-                let kind = r.read_u8()?;
-                r.read_i32()?;
-                let n = r.read_i32()?;
-                if kind == 2 {
-                    // `ExQuestItemList` follows with the quest items.
-                    self.items.clear();
-                    for _ in 0..n {
-                        let (oid, i) = item(r)?;
-                        self.items.insert(oid, i);
-                    }
-                }
-                inventory_block(r)?;
-            }
+            0x11 => self.item_list(r)?,
             0x21 => {
                 skip(r, 5)?;
                 let n = r.read_i32()?;
@@ -313,32 +299,7 @@ impl World {
                     }
                 }
             }
-            0x18 => {
-                let oid = r.read_i32()?;
-                skip(r, 5)?;
-                let n = r.read_u8()?;
-                for _ in 0..n {
-                    let (kind, v) = (r.read_u8()?, r.read_i32()?);
-                    if oid == self.oid {
-                        match kind {
-                            0x01 => self.level = v,
-                            0x09 => self.hp = v,
-                            0x0A => self.max_hp = v,
-                            0x0B => self.mp = v,
-                            0x0C => self.max_mp = v,
-                            0x21 => self.cp = v,
-                            0x22 => self.max_cp = v,
-                            _ => {}
-                        }
-                    } else if let Some(n) = self.npcs.get_mut(&oid) {
-                        match kind {
-                            0x09 => n.hp = v,
-                            0x0A => n.max_hp = v,
-                            _ => {}
-                        }
-                    }
-                }
-            }
+            0x18 => self.status_update(r)?,
             0x19 => {
                 let npc = r.read_i32()?;
                 let html = r.read_string()?;
@@ -452,24 +413,7 @@ impl World {
                 self.push(Event::Say(from, text));
                 return Some(false);
             }
-            0x4E => {
-                r.read_i32()?;
-                r.read_u8()?;
-                let n = r.read_u8()?;
-                self.party.clear();
-                for _ in 0..n {
-                    let oid = r.read_i32()?;
-                    let name = r.read_string()?;
-                    skip(r, 7 * 4 + 1 + 2 + 1 + 2)?;
-                    let summons = r.read_i32()?;
-                    for _ in 0..summons {
-                        skip(r, 9)?;
-                        r.read_string()?;
-                        skip(r, 17)?;
-                    }
-                    self.party.insert(oid, name);
-                }
-            }
+            0x4E => self.party_small_window_all(r)?,
             0x50 => self.party.clear(),
             0x4F => {
                 skip(r, 8)?;
@@ -558,6 +502,74 @@ impl World {
             _ => return Some(false),
         }
         Some(true)
+    }
+
+    /// `ItemList`: the inventory (and quest items) window.
+    fn item_list(&mut self, r: R) -> Option<()> {
+        // Type 1 opens the window and carries no items; type 2 has them.
+        let kind = r.read_u8()?;
+        r.read_i32()?;
+        let n = r.read_i32()?;
+        if kind == 2 {
+            // `ExQuestItemList` follows with the quest items.
+            self.items.clear();
+            for _ in 0..n {
+                let (oid, i) = item(r)?;
+                self.items.insert(oid, i);
+            }
+        }
+        inventory_block(r)?;
+        Some(())
+    }
+
+    /// `StatusUpdate`: our own vitals and level, or a known NPC's HP.
+    fn status_update(&mut self, r: R) -> Option<()> {
+        let oid = r.read_i32()?;
+        skip(r, 5)?;
+        let n = r.read_u8()?;
+        for _ in 0..n {
+            let (kind, v) = (r.read_u8()?, r.read_i32()?);
+            if oid == self.oid {
+                match kind {
+                    0x01 => self.level = v,
+                    0x09 => self.hp = v,
+                    0x0A => self.max_hp = v,
+                    0x0B => self.mp = v,
+                    0x0C => self.max_mp = v,
+                    0x21 => self.cp = v,
+                    0x22 => self.max_cp = v,
+                    _ => {}
+                }
+            } else if let Some(n) = self.npcs.get_mut(&oid) {
+                match kind {
+                    0x09 => n.hp = v,
+                    0x0A => n.max_hp = v,
+                    _ => {}
+                }
+            }
+        }
+        Some(())
+    }
+
+    /// `PartySmallWindowAll`: the whole party, replacing what we had.
+    fn party_small_window_all(&mut self, r: R) -> Option<()> {
+        r.read_i32()?;
+        r.read_u8()?;
+        let n = r.read_u8()?;
+        self.party.clear();
+        for _ in 0..n {
+            let oid = r.read_i32()?;
+            let name = r.read_string()?;
+            skip(r, 7 * 4 + 1 + 2 + 1 + 2)?;
+            let summons = r.read_i32()?;
+            for _ in 0..summons {
+                skip(r, 9)?;
+                r.read_string()?;
+                skip(r, 17)?;
+            }
+            self.party.insert(oid, name);
+        }
+        Some(())
     }
 
     fn decode_ex(&mut self, r: R) -> Option<bool> {

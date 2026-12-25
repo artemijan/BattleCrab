@@ -324,6 +324,189 @@ impl Player {
             .unwrap_or(&t);
         let (radius, height) = base_template.collision(c.sex != 0);
         let collision = Collision { radius, height };
+        let p = Self::player_from_char(data, c, access_level, active, level, original_class_id);
+        // Filled in by `recalculate_stats` (incl. atk_range/random_dmg, which it
+        // sets from the equipped weapon or the class template).
+        let mut combat = CombatStats::default();
+        let mut mods = StatModifiers {
+            item_elements: crate::model::attributes::ItemElementBase::of(data, &inventory),
+            ..StatModifiers::default()
+        };
+        let mut buffs = Buffs::default();
+        p.recalculate_stats(
+            data,
+            &base_stats,
+            &mods,
+            &inventory,
+            &mut speeds,
+            &mut combat,
+        );
+        let (skills, illegal_skills) = Self::restored_skills(data, c, &inventory);
+
+        // The enchant sub-levels ride the same rows (PLAN_G19_SKILL_ENCHANT.md).
+        let skill_enchants = components::skills::SkillEnchants(
+            c.skills
+                .iter()
+                .filter(|&&(_, _, sub)| sub > 0)
+                .map(|&(id, _, sub)| (id, sub))
+                .collect(),
+        );
+        // Java `restoreRecipeBook`: classify each stored recipe-list id into the
+        // dwarven/common book by its `RecipeList.isDwarvenRecipe()`; ids with no
+        // matching recipe are dropped (Java's `recipe == null` continue).
+        let mut recipe_book = components::commerce::RecipeBook::default();
+        for &list_id in &c.recipe_book {
+            if let Some(r) = data.recipes.get(list_id) {
+                recipe_book.register(list_id, r.is_dwarven());
+            }
+        }
+        // The HP-conditioned passives (Final Frenzy 290, Final Fortress 291)
+        // are evaluated against the *stored* HP, so a character who logs out
+        // below 30 % logs back in with the bonus already up — which is what
+        // Java's first `recalculateStats` after `restore` does.
+        for buff in conditioned_passive_buffs(
+            data,
+            &skills,
+            // The option and clan grants are empty until enter-world grants
+            // them (`ensoul::apply_equipped`, `apply_clan_skills_to_member`).
+            &[],
+            &inventory,
+            hp_percent_of(vitals.cur_hp, vitals.max_hp),
+            crate::model::game_time::is_night_at(commons::util::now_millis()),
+            // No world yet: the equipment conditions only. Enter-world's
+            // `refresh_conditioned_passives` runs the full gate.
+            |skill| {
+                super::equip_conditions::passive_equipment_gate(skill, &inventory, &data.item_data)
+            },
+        ) {
+            p.apply_buff(
+                data,
+                &mut base_stats,
+                &mut mods,
+                &inventory,
+                &mut buffs,
+                &mut speeds,
+                &mut combat,
+                buff,
+            );
+        }
+        // Those passive skills can carry MaxHp/MaxMp/MaxCp modifiers (e.g. a
+        // mystic's MP passives, which drive most of an Archmage's MP pool). They
+        // land in `mods` above, but the vitals were computed before the passive
+        // pass — recompute them now so the enter-world `UserInfo` carries the
+        // boosted maxima. Java's Max{Hp,Mp,Cp}Finalizer run inside the same
+        // `recalculateStats`; keep current values (clamp only on shrink).
+        vitals.max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
+        vitals.max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
+        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, level, &mods) as i32;
+        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
+        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+        player_vitals.cur_cp = player_vitals.cur_cp.min(player_vitals.max_cp as f64);
+
+        let shortcuts = Self::restored_shortcuts(data, c);
+
+        PlayerData {
+            player: p,
+            position: Position {
+                x,
+                y,
+                z: c.z,
+                heading: c.heading,
+            },
+            region: RegionCell(crate::model::region::region_of(x, y, c.z)),
+            vitals,
+            player_vitals,
+            base_stats,
+            speeds,
+            collision,
+            combat,
+            buffs,
+            stat_modifiers: mods,
+            inventory,
+            warehouse,
+            freight,
+            skills,
+            skill_enchants,
+            henna,
+            recipe_book,
+            class_bank: components::skills::ClassBank {
+                effects: c.effects_by_index.clone(),
+                dwarven_recipes: c.dwarven_recipes_by_index.clone(),
+            },
+            variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
+            account_variables: components::player::AccountVariables(
+                c.account_vars.iter().cloned().collect(),
+            ),
+            daily_missions: components::player::DailyMissionEntries(
+                c.daily_missions
+                    .iter()
+                    .map(|&(id, status, progress, last_completed)| {
+                        (
+                            id,
+                            components::player::MissionEntry {
+                                status: components::player::MissionStatus::from_client_id(status),
+                                progress,
+                                last_completed,
+                                recently_completed: false,
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
+            pets: components::summons::PlayerPets(
+                c.pets
+                    .iter()
+                    .map(|p| (p.collar_object_id, p.clone()))
+                    .collect(),
+            ),
+            summons: components::summons::PlayerSummons(c.summons.clone()),
+            summon_effects: components::summons::StoredSummonEffects(c.summon_effects.clone()),
+            pet_inventory,
+            shortcuts: Shortcuts::from_list(shortcuts),
+            macros: Macros::from_list(c.macros.clone()),
+            friends: components::social::Friends(c.friends.clone()),
+            friend_memos: components::social::FriendMemos(c.friend_memos.iter().cloned().collect()),
+            premium_items: components::social::PremiumItems(
+                c.premium_items
+                    .iter()
+                    .map(|(num, item_id, count, sender)| {
+                        (
+                            *num,
+                            components::social::PremiumItem {
+                                item_id: *item_id,
+                                count: *count,
+                                sender: sender.clone(),
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
+            contacts: components::social::Contacts(c.contacts.clone()),
+            quests: components::social::Quests(c.quests.clone()),
+            // Filled by the select path via `restore_reuses` (needs the game
+            // tick); empty here keeps the many test callers unchanged.
+            reuses: Reuses::default(),
+            item_reuses: Default::default(),
+            // Likewise filled by the select path, via `restore_buffs`.
+            pending_buffs: Vec::new(),
+            illegal_skills,
+            // Set by the load-time penalty refreshes (`apply_at_load`), which
+            // need the config.
+            expertise_penalty: Default::default(),
+            weight_penalty: Default::default(),
+        }
+    }
+
+    /// The `Player` half of [`Self::from_char`]: the row's own columns plus
+    /// the access-level colors, with every session-only field at its start value.
+    fn player_from_char(
+        data: &GameData,
+        c: &CharData,
+        access_level: i32,
+        active: Option<&super::SubClass>,
+        level: i32,
+        original_class_id: Option<i32>,
+    ) -> Player {
         // Java `setAccessLevel` folds the tier's name/title color into the
         // appearance; a level-0 player keeps the client defaults (see
         // `Player::name_color`). The tier is the one `setAccessLevel` settled
@@ -338,7 +521,7 @@ impl Player {
         // GM_HERO_AURA)`. `isHero()` is set by the olympiad's crowning (G25)
         // and by `//sethero`; either recomputes this.
         let hero_aura = access.is_gm && data.gm.hero_aura;
-        let p = Player {
+        Player {
             object_id: c.object_id,
             name: c.name.clone(),
             account: c.account_name.clone(),
@@ -477,23 +660,17 @@ impl Player {
             store_type: 0,
             spawn_protect_end_tick: 0,
             teleport_protect_end_tick: 0,
-        };
-        // Filled in by `recalculate_stats` (incl. atk_range/random_dmg, which it
-        // sets from the equipped weapon or the class template).
-        let mut combat = CombatStats::default();
-        let mut mods = StatModifiers {
-            item_elements: crate::model::attributes::ItemElementBase::of(data, &inventory),
-            ..StatModifiers::default()
-        };
-        let mut buffs = Buffs::default();
-        p.recalculate_stats(
-            data,
-            &base_stats,
-            &mods,
-            &inventory,
-            &mut speeds,
-            &mut combat,
-        );
+        }
+    }
+
+    /// The skill book [`Self::from_char`] restores: the stored rows minus the
+    /// session-only grants, run through the skill check, then the armor-set
+    /// and noble grants re-derived; plus the rows the check failed.
+    fn restored_skills(
+        data: &GameData,
+        c: &CharData,
+        inventory: &Inventory,
+    ) -> (SkillBook, Vec<(i32, i32)>) {
         // Java `restoreCharData` → `addSkill`: fold the character's known
         // armor-conditioned passives (Spellcraft/Magician's Movement) into the
         // stat maps now, so the enter-world `UserInfo` burst already carries them
@@ -536,7 +713,7 @@ impl Player {
         let mut skills = skills;
         for (id, level) in crate::model::armor_sets::granted_skills_for(
             &data.armor_sets,
-            &inventory,
+            inventory,
             &data.appearance,
             c.race,
         ) {
@@ -565,67 +742,11 @@ impl Player {
                 skills.0.insert(id, level);
             }
         }
+        (skills, illegal_skills)
+    }
 
-        // The enchant sub-levels ride the same rows (PLAN_G19_SKILL_ENCHANT.md).
-        let skill_enchants = components::skills::SkillEnchants(
-            c.skills
-                .iter()
-                .filter(|&&(_, _, sub)| sub > 0)
-                .map(|&(id, _, sub)| (id, sub))
-                .collect(),
-        );
-        // Java `restoreRecipeBook`: classify each stored recipe-list id into the
-        // dwarven/common book by its `RecipeList.isDwarvenRecipe()`; ids with no
-        // matching recipe are dropped (Java's `recipe == null` continue).
-        let mut recipe_book = components::commerce::RecipeBook::default();
-        for &list_id in &c.recipe_book {
-            if let Some(r) = data.recipes.get(list_id) {
-                recipe_book.register(list_id, r.is_dwarven());
-            }
-        }
-        // The HP-conditioned passives (Final Frenzy 290, Final Fortress 291)
-        // are evaluated against the *stored* HP, so a character who logs out
-        // below 30 % logs back in with the bonus already up — which is what
-        // Java's first `recalculateStats` after `restore` does.
-        for buff in conditioned_passive_buffs(
-            data,
-            &skills,
-            // The option and clan grants are empty until enter-world grants
-            // them (`ensoul::apply_equipped`, `apply_clan_skills_to_member`).
-            &[],
-            &inventory,
-            hp_percent_of(vitals.cur_hp, vitals.max_hp),
-            crate::model::game_time::is_night_at(commons::util::now_millis()),
-            // No world yet: the equipment conditions only. Enter-world's
-            // `refresh_conditioned_passives` runs the full gate.
-            |skill| {
-                super::equip_conditions::passive_equipment_gate(skill, &inventory, &data.item_data)
-            },
-        ) {
-            p.apply_buff(
-                data,
-                &mut base_stats,
-                &mut mods,
-                &inventory,
-                &mut buffs,
-                &mut speeds,
-                &mut combat,
-                buff,
-            );
-        }
-        // Those passive skills can carry MaxHp/MaxMp/MaxCp modifiers (e.g. a
-        // mystic's MP passives, which drive most of an Archmage's MP pool). They
-        // land in `mods` above, but the vitals were computed before the passive
-        // pass — recompute them now so the enter-world `UserInfo` carries the
-        // boosted maxima. Java's Max{Hp,Mp,Cp}Finalizer run inside the same
-        // `recalculateStats`; keep current values (clamp only on shrink).
-        vitals.max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
-        vitals.max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
-        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, level, &mods) as i32;
-        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
-        player_vitals.cur_cp = player_vitals.cur_cp.min(player_vitals.max_cp as f64);
-
+    /// The shortcuts [`Self::from_char`] keeps.
+    fn restored_shortcuts(data: &GameData, c: &CharData) -> Vec<shortcut::Shortcut> {
         // `ShortCuts.restoreMe`'s verification tail: ITEM shortcuts whose
         // object id left the inventory are dropped here, so they never reach the
         // bundle and the next persistence flush's reconcile removes their rows
@@ -633,8 +754,7 @@ impl Player {
         // `stale_item_shortcuts`). Surviving *EtcItem* shortcuts pick up the
         // template's shared reuse group (weapons/armor keep -1 on restore — a
         // Java quirk kept as-is).
-        let shortcuts = c
-            .shortcuts
+        c.shortcuts
             .iter()
             .filter(|sc| {
                 sc.kind != shortcut::ShortcutType::Item
@@ -656,98 +776,7 @@ impl Player {
                 }
                 sc
             })
-            .collect();
-
-        PlayerData {
-            player: p,
-            position: Position {
-                x,
-                y,
-                z: c.z,
-                heading: c.heading,
-            },
-            region: RegionCell(crate::model::region::region_of(x, y, c.z)),
-            vitals,
-            player_vitals,
-            base_stats,
-            speeds,
-            collision,
-            combat,
-            buffs,
-            stat_modifiers: mods,
-            inventory,
-            warehouse,
-            freight,
-            skills,
-            skill_enchants,
-            henna,
-            recipe_book,
-            class_bank: components::skills::ClassBank {
-                effects: c.effects_by_index.clone(),
-                dwarven_recipes: c.dwarven_recipes_by_index.clone(),
-            },
-            variables: components::player::PlayerVariables(c.variables.iter().cloned().collect()),
-            account_variables: components::player::AccountVariables(
-                c.account_vars.iter().cloned().collect(),
-            ),
-            daily_missions: components::player::DailyMissionEntries(
-                c.daily_missions
-                    .iter()
-                    .map(|&(id, status, progress, last_completed)| {
-                        (
-                            id,
-                            components::player::MissionEntry {
-                                status: components::player::MissionStatus::from_client_id(status),
-                                progress,
-                                last_completed,
-                                recently_completed: false,
-                            },
-                        )
-                    })
-                    .collect(),
-            ),
-            pets: components::summons::PlayerPets(
-                c.pets
-                    .iter()
-                    .map(|p| (p.collar_object_id, p.clone()))
-                    .collect(),
-            ),
-            summons: components::summons::PlayerSummons(c.summons.clone()),
-            summon_effects: components::summons::StoredSummonEffects(c.summon_effects.clone()),
-            pet_inventory,
-            shortcuts: Shortcuts::from_list(shortcuts),
-            macros: Macros::from_list(c.macros.clone()),
-            friends: components::social::Friends(c.friends.clone()),
-            friend_memos: components::social::FriendMemos(c.friend_memos.iter().cloned().collect()),
-            premium_items: components::social::PremiumItems(
-                c.premium_items
-                    .iter()
-                    .map(|(num, item_id, count, sender)| {
-                        (
-                            *num,
-                            components::social::PremiumItem {
-                                item_id: *item_id,
-                                count: *count,
-                                sender: sender.clone(),
-                            },
-                        )
-                    })
-                    .collect(),
-            ),
-            contacts: components::social::Contacts(c.contacts.clone()),
-            quests: components::social::Quests(c.quests.clone()),
-            // Filled by the select path via `restore_reuses` (needs the game
-            // tick); empty here keeps the many test callers unchanged.
-            reuses: Reuses::default(),
-            item_reuses: Default::default(),
-            // Likewise filled by the select path, via `restore_buffs`.
-            pending_buffs: Vec::new(),
-            illegal_skills,
-            // Set by the load-time penalty refreshes (`apply_at_load`), which
-            // need the config.
-            expertise_penalty: Default::default(),
-            weight_penalty: Default::default(),
-        }
+            .collect()
     }
 
     /// The ITEM shortcuts `from_char` will prune (object id no longer in the

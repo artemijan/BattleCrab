@@ -1017,7 +1017,7 @@ impl CharacterConfig {
         let p = PropertiesParser::load_rel(root, CHARACTER_CONFIG_FILE);
         let general = PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE);
         let d = Self::default();
-        Self {
+        let head = Self {
             delete_days: p.get_int("DeleteCharAfterDays", 1),
             // Java multiplies in `int` and wraps from 25 days up (F105).
             mentor_penalty_for_mentee_complete: i64::from(
@@ -1156,6 +1156,15 @@ impl CharacterConfig {
                 .get_int("CharacterDataStoreInterval", 15)
                 .max(1) as u64
                 * 600,
+            ..Self::default()
+        };
+        Self::load_from_rest(root, &p, &d, head)
+    }
+
+    /// The rest of [`Self::load_from`]'s keys, from `RunSpeedBoost` on, laid
+    /// over `head` (the keys before it).
+    fn load_from_rest(root: &str, p: &PropertiesParser, d: &Self, head: Self) -> Self {
+        Self {
             run_spd_boost: p.get_float("RunSpeedBoost", 35.0) as f64,
             max_p_atk: p.get_float("MaxPAtk", 999_999.0) as f64,
             max_m_atk: p.get_float("MaxMAtk", 999_999.0) as f64,
@@ -1385,6 +1394,7 @@ impl CharacterConfig {
             } else {
                 FxHashMap::default()
             },
+            ..head
         }
     }
 }

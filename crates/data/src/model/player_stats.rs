@@ -625,31 +625,46 @@ impl Player {
         // and the weapon enchant and the brooch jewel are the whole of it.
         combat.shots_bonus_add = eq.shots_bonus - 1.0;
 
-        // SpeedFinalizer: every player speed stat gets `Config.RUN_SPD_BOOST`
-        // added in `getBaseSpeed` (35 on this dist — see `CombatCaps`).
-        // Buffs (Speed effect) apply through the add/mul maps like the combat
-        // stats above; stored as f64 (Speeds is shared with NPCs, whose
-        // templates don't take the player boost). The `as i16` in `user_info`
-        // truncates for display, matching Java's `(int)` getter.
-        // `SpeedFinalizer.getBaseSpeed`, in Java's order:
-        //
-        // 1. `calcWeaponPlusBaseValue` — the class template's speed, or a
-        //    non-stance transform's `<moving>` value in its place;
-        // 2. a mounted player's base speeds are the mount's `speed_on_ride` row
-        //    (looked up at the *mount's* level), halved when the mount is 10+
-        //    levels above the rider — the step-1 value only stands in when the
-        //    species has no row (Java gets null back);
-        // 3. `+ RUN_SPD_BOOST` for every player, a transformed one included;
-        // 4. `× SwampZone.getMoveBonus()` inside a swamp.
-        //
-        // `calc` then adds the R-grade boots bonus, and only after all of that
-        // do the buff mul/add apply — so a swamp slows the base, not the buffs.
-        //
-        // Java halves again on `player.isHungry()`, which is **inert** for a
-        // rider — the predicate requires `hasPet()` and `mount()` unsummons the
-        // pet a line after starting the feed, so it can never be true. See
-        // `game_loop::admin::mounts::is_hungry`; omitted here deliberately
-        // rather than "not ported".
+        self.recalculate_speeds(data, base, mods, &t, &eq, speeds);
+    }
+
+    /// The speed half of [`Self::recalculate_stats`].
+    ///
+    /// SpeedFinalizer: every player speed stat gets `Config.RUN_SPD_BOOST`
+    /// added in `getBaseSpeed` (35 on this dist — see `CombatCaps`).
+    /// Buffs (Speed effect) apply through the add/mul maps like the combat
+    /// stats above; stored as f64 (Speeds is shared with NPCs, whose
+    /// templates don't take the player boost). The `as i16` in `user_info`
+    /// truncates for display, matching Java's `(int)` getter.
+    /// `SpeedFinalizer.getBaseSpeed`, in Java's order:
+    ///
+    /// 1. `calcWeaponPlusBaseValue` — the class template's speed, or a
+    ///    non-stance transform's `<moving>` value in its place;
+    /// 2. a mounted player's base speeds are the mount's `speed_on_ride` row
+    ///    (looked up at the *mount's* level), halved when the mount is 10+
+    ///    levels above the rider — the step-1 value only stands in when the
+    ///    species has no row (Java gets null back);
+    /// 3. `+ RUN_SPD_BOOST` for every player, a transformed one included;
+    /// 4. `× SwampZone.getMoveBonus()` inside a swamp.
+    ///
+    /// `calc` then adds the R-grade boots bonus, and only after all of that
+    /// do the buff mul/add apply — so a swamp slows the base, not the buffs.
+    ///
+    /// Java halves again on `player.isHungry()`, which is **inert** for a
+    /// rider — the predicate requires `hasPet()` and `mount()` unsummons the
+    /// pet a line after starting the feed, so it can never be true. See
+    /// `game_loop::admin::mounts::is_hungry`; omitted here deliberately
+    /// rather than "not ported".
+    fn recalculate_speeds(
+        &self,
+        data: &GameData,
+        base: &BaseStats,
+        mods: &StatModifiers,
+        t: &PlayerTemplate,
+        eq: &EquippedBonuses,
+        speeds: &mut Speeds,
+    ) {
+        let caps = &data.combat_caps;
         let ride = if self.is_mounted() {
             data.pet_data
                 .get(self.mount_npc_id)
