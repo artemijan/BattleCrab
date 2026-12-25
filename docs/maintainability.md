@@ -140,4 +140,20 @@ commit. To find the maximum, set both thresholds to 1 for one run of
 Left for M2:
 - `world.rs` (9 fields typed with script structs, the hooks/registry install), `scheduler.rs` and `session.rs` still name `game_loop`/`scripts`: they are top-level files below `game_loop` in the layering.
 - Re-exports in `game_loop/mod.rs` (`abnormal`, the boss modules) and the `pub(crate) use sub::*` globs in `helpers/mod.rs`.
-- Review `.dupes-ignore.toml` (852 entries). Do not use `cargo dupes cleanup` as-is: it drops ~190 unrelated entries in this repo.
+- Review `.dupes-ignore.toml` (852 entries). (Done in M2. The ~190 entries `cargo dupes cleanup` dropped were really stale; `cleanup` is safe to use.)
+
+### Round M2 (2026-12-25)
+
+| Area | Result |
+|---|---|
+| `world.rs` → `scripts` | 0 in code. The nine script state types moved to `game_loop/npc/bosses/fight_state.rs` (`TraskenFight`, `LindviorFight`, `HeliosFight`, `RamonaFight`, `KelbimFight`, `NecropolisRaid`, `BelethChamber`), `game_loop/npc/harnak_rooms.rs` and `game_loop/events/saving_santa.rs`. `World::new` starts with an empty registry and `ScriptHooks::NONE`; `scripts::install(&mut World)` sets the real ones, called from the boot (`GameThreadChannels::install_scripts`), `bench_api::dist_world` and the test fixture `game_loop::tests::new_world` |
+| Biggest functions | `db::commands::run` (951 / 222) → `handle` + one `handle` per table family; `tasks::apply_due_tasks` (929) → 15 `run_*_task`; `client::dispatch` (854, 512) → 25 `dispatch_*`; `db_events::handle_db_event`, `character_store::delete_char`, the skill-data loader test split too. `scripts::build_registry` (869, an ordered list) left whole |
+| Clippy ratchets | `too-many-lines-threshold` 951 → 869; `cognitive-complexity-threshold` 222 → 99 |
+| Ignore list | 852 → 655 entries: 189 stale removed, 10 groups of real copies removed (buff level, known skill level, `item_is_equipped`, `in_store_mode`, `is_teleporting`, `player_or_npc_name`, `play_voice`, `rnd::get_bound`, `note_inbound_frame` into `commons`, ...); 14 shared reason texts. Write-up: `docs/dupes-ignore-review.md` |
+| Tests | 6772 passed; only import paths and two renamed methods changed |
+
+Left for M3:
+- Re-exports: `game_loop/mod.rs` (`abnormal`, the boss modules) and the `pub(crate) use sub::*` globs in `helpers/mod.rs` (callers import the owning submodule).
+- Two copies left across M2 slices: `combat/spawn_protection.rs` `in_peace` = `mail::in_peace_zone` (home: `space/zones.rs`); `scripts/helios.rs` and `scripts/ramona.rs` `on_damage_received`.
+- A decision for the user: `#[expect(clippy::too_many_lines)]` on `scripts::build_registry` would let the line ratchet drop to 793.
+- Still naming `game_loop` from below: `world.rs` (game_loop state types), `scheduler.rs`, `session.rs` — the phase 3 World decision.
