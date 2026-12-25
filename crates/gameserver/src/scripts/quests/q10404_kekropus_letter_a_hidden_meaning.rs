@@ -1,10 +1,8 @@
 //! Kekropus' Letter: A Hidden Meaning (10404) — port of
 //! `dist/game/data/scripts/quests/Q10404_KekropusLetterAHiddenMeaning/`,
-//! a [`LetterQuest`] for the other races at 61–64: Kekropus's letter sends
+//! a `LetterQuest` for the other races at 61–64: Kekropus's letter sends
 //! the player to Paterson in Aden, who sends them on to Shuvann in the
 //! Fields of Massacre.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

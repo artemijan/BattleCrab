@@ -354,7 +354,7 @@ impl ControllerHandle {
     }
 
     /// Every registered game server's live state, for the internal status
-    /// channel. Unlike [`Controller::server_list_data`] this applies no client
+    /// channel. Unlike `Controller::server_list_data` this applies no client
     /// visibility rules.
     pub async fn status_snapshot(&self) -> Vec<GameServerStatus> {
         let (reply, rx) = oneshot::channel();

@@ -7,12 +7,6 @@ use data::model::components;
 use data::model::components::stats::{BaseStats, StatModifiers};
 use data::model::stat_finalize::compose_base_stats_from;
 
-/// The armor-conditioned passive buffs currently in effect for a player: for
-/// every known passive skill carrying stat effects, the subset whose
-/// `<armorType>` condition passes against the worn gear, as a hidden permanent
-/// `ActiveBuff` (Java's `Player.addSkill` passive effects, re-evaluated at pump
-/// time). Skills whose effects are all gated out contribute nothing. Shared by
-/// `from_char` (enter-world) and `game_loop::stats::passive_skills` (equip changes).
 /// `BaseStats` = the class template's eight values **plus every flat bonus that
 /// stacks onto them**: worn hennas (Java `recalcHennaStats`) and complete armor
 /// sets (`BaseStatFinalizer`'s `getBaseStatValue`).

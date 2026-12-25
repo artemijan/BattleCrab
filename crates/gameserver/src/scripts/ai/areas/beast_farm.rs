@@ -1,7 +1,7 @@
 //! `ai/areas/BeastFarm/BeastFarm.java` — the Beast Farm's alpine animals.
 //! Sprinkle a spice on a Baby Alpine Kookaburra, Cougar, Buffalo or Grendel
 //! and it may grow; at the third stage it can become a tamed beast that
-//! follows its feeder ([`crate::game_loop::servitor::tamed_beast`]). A grown
+//! follows its feeder (`game_loop::servitor::tamed_beast`). A grown
 //! animal that is not tamed turns on the feeder.
 //!
 //! Java's `_feedInfo` (npc → feeder) is the `feeder` npc variable here: it

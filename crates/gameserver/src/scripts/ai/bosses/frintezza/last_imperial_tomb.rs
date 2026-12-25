@@ -1,6 +1,6 @@
 //! The Frintezza instance's player-facing hooks — the Guide (32011) who lets a
 //! command channel in and the Teleport Cube (29061) that sends winners out —
-//! plus the crawl kill notifications, all wired to [`frintezza`].
+//! plus the crawl kill notifications, all wired to `frintezza`.
 //! Port of `ai/bosses/Frintezza/LastImperialTomb`'s `onTalk`/`onKill`.
 
 use crate::game_loop::npc::bosses::frintezza::{

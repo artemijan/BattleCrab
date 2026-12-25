@@ -6,7 +6,7 @@
 //! Karla gives Navari's Mark and the machine fragment; Siegmund, Lombert,
 //! the Mysterious Wizard, the tombstone and Von Hellman's ghost lead to the
 //! Broken Bookshelf, whose page enters Fortress of the Dead
-//! ([`crate::scripts::instances::fortress_of_the_dead`]). The fortress's end sets cond 9 and
+//! (`super::fortress_of_the_dead`). The fortress's end sets cond 9 and
 //! gives Kain's fragment; Karla's `checkClass` then sends the player to
 //! Ayanthe (Stratomancer) or Katalin (Ripper).
 //!

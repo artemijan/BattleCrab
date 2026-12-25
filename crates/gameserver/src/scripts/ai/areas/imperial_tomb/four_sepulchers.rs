@@ -1,5 +1,5 @@
 //! `ai/areas/ImperialTomb/FourSepulchers` — the chat/kill/spawn hooks; the
-//! run machinery lives in [`crate::game_loop::activities::four_sepulchers`].
+//! run machinery lives in `crate::game_loop::activities::four_sepulchers`.
 
 use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::items::ground_items::lock_npc_drop;

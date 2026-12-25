@@ -289,7 +289,7 @@ impl MapRegionData {
 
     /// `getTeleToLocation(creature, TeleportWhereType.TOWN)` narrowed to its
     /// last step, `getNearestTownRespawn`: an ordinary spawn point of the
-    /// region [`Self::respawn_region`] resolves.
+    /// region `Self::respawn_region` resolves.
     ///
     /// `pick` indexes into the chosen region's ordinary spawn points
     /// (`RandomRespawnInTownEnabled` — the caller rolls).

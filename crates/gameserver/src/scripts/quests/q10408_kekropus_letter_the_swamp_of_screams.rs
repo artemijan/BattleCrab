@@ -1,10 +1,8 @@
 //! Kekropus' Letter: The Swamp of Screams (10408) — port of
 //! `dist/game/data/scripts/quests/Q10408_KekropusLetterTheSwampOfScreams/`,
-//! a [`LetterQuest`] for fighters of the other races at 65–69: Kekropus's letter sends
+//! a `LetterQuest` for fighters of the other races at 65–69: Kekropus's letter sends
 //! the player to Mathias in Rune, who sends them on to Dokara in the
 //! Swamp of Screams. Only fighters get it; mages get 10411.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

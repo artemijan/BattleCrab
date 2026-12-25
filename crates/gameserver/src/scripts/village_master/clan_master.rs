@@ -7,7 +7,7 @@
 //! bypass router (`create_clan` in `game_loop/clans.rs`; the rest are
 //! unported and log-drop). The Clan Advent listeners (login, logout,
 //! profession change, clan join and leave) live in
-//! [`crate::game_loop::clans::clan_skills`] and `membership`.
+//! `crate::game_loop::clans::clan_skills` and `membership`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

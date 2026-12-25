@@ -1,7 +1,7 @@
 //! The Secret Ingredients (10745) — port of
 //! `dist/game/data/scripts/quests/Q10745_TheSecretIngredients/`: Dolkin
 //! sends the player into the Karaphon Habitat
-//! ([`crate::scripts::instances::karaphon_habitat`]) for the Karaphon's secret ingredients;
+//! (`super::karaphon_habitat`) for the Karaphon's secret ingredients;
 //! after three kills there Dolkin's double appears to lead them out; his
 //! report goes to Karla.
 //!

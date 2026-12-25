@@ -3,7 +3,7 @@
 //! 82, asks for a Jewel of Innocence; taming a Beast Farm animal on the
 //! quest has a 5% chance to give one
 //! ([`check_jewel_of_innocence`], called by
-//! [`crate::scripts::ai::areas::beast_farm`]), and Tunatun trades it for a Water Crystal.
+//! `super::beast_farm`), and Tunatun trades it for a Water Crystal.
 //! F176: the start button checked nothing; the port checks level and state.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};

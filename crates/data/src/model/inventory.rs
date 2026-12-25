@@ -957,7 +957,7 @@ impl Inventory {
     }
 
     /// The `(object id, item id)` pairs that left the bag whole since the
-    /// last call, leaving the list empty — see [`Self::removed_objects`].
+    /// last call, leaving the list empty — see `Self::removed_objects`.
     pub fn take_removed_objects(&mut self) -> Vec<(i32, i32)> {
         std::mem::take(&mut self.removed_objects)
     }
@@ -1002,7 +1002,7 @@ impl Inventory {
 
     /// Takes the noted losses, leaving the buffer empty. Called by
     /// `game_loop::character::inventory::drain_item_audit` — see
-    /// [`Self::pending_audit`].
+    /// `Self::pending_audit`.
     pub fn take_pending_audit(&mut self) -> Vec<(i32, i64)> {
         std::mem::take(&mut self.pending_audit)
     }
@@ -1992,7 +1992,7 @@ mod tests {
 /// Port of the player's personal `Warehouse` (an `ItemContainer` at
 /// `ItemLocation.WAREHOUSE`). A flat item list — no paperdoll — so it reuses
 /// [`Inventory`]'s stacking add / remove / lookup logic. Persisted alongside the
-/// inventory (its rows carry `loc="WAREHOUSE"`), loaded by [`from_rows`].
+/// inventory (its rows carry `loc="WAREHOUSE"`), loaded by [`Warehouse::from_rows`].
 #[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
 pub struct Warehouse(pub Inventory);
 

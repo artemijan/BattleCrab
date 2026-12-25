@@ -188,6 +188,8 @@ type_complexity = "allow"
 # `..Default::default()` reads worse there, because the point is *which* fields
 # the case changes.
 field_reassign_with_default = "allow"
+# Module files are `foo.rs` next to a `foo/` folder, never `foo/mod.rs` (round M7).
+mod_module_files = "warn"
 # Ratchets on function size. The thresholds are in clippy.toml: lower them
 # as big functions get split, never raise them (docs/maintainability.md).
 too_many_lines = "warn"

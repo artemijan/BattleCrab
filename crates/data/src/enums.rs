@@ -1,4 +1,5 @@
-//! Small ports of `gameserver/enums` needed so far.
+//! Ports of the `gameserver/enums` the model and the wire need (`Race`,
+//! `InventorySlot`, …); ordinals that go on the wire are kept as Java's.
 
 use crate::model::inventory::PaperdollSlot;
 use enum_ordinalize::Ordinalize;
@@ -387,7 +388,7 @@ pub enum ChatType {
     /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
     Boat = 11,
     /// `ChatType.BATTLEFIELD` — server-sent only here: `EnterWorld`'s
-    /// "[SERVER] Next restart is scheduled at …" line.
+    /// "\[SERVER\] Next restart is scheduled at …" line.
     Battlefield = 20,
     /// `ChatType.NPC_GENERAL` — server-sent only: `//targetsay` on an NPC.
     NpcGeneral = 22,

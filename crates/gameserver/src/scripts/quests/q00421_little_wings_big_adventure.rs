@@ -10,19 +10,17 @@
 //! bit in `memoState`. All four bits (`memoState == 15`) → cond 3; Mimyu then
 //! trades the flute for the matching **Dragon Bugle** (the strider whistle).
 //!
-//! Pet infrastructure this exercises (all from G29): [`QuestCtx::
-//! pet_control_object_id`] (Java `getPet().getControlObjectId()`, the
-//! flute-identity link), [`QuestCtx::attack_is_summon`] (the drink must come
-//! from the pet), [`QuestCtx::item_enchant_level`] / [`QuestCtx::item_object_id`]
-//! (the flute gates), and the new [`QuestCtx::schedule_despawn`] for the
+//! Pet infrastructure this exercises (all from G29):
+//! `QuestCtx::pet_control_object_id` (Java `getPet().getControlObjectId()`, the
+//! flute-identity link), `QuestCtx::attack_is_summon` (the drink must come
+//! from the pet), `QuestCtx::item_enchant_level` / `QuestCtx::item_object_id`
+//! (the flute gates), and the new `QuestCtx::schedule_despawn` for the
 //! kill-a-tree Guardian ambush.
 //!
 //! F70: Java's `onKill` spawns the 20 Soul of Tree Guardians but then orders
 //! the dead tree, not the guardians, to attack the killer
 //! (`npc.getAI().setIntention(ATTACK, killer)`), so the ambush stands idle.
 //! Here each guardian attacks the killer.
-//!
-//! [`QuestCtx::attack_is_summon`]: QuestCtx::attack_is_summon
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;

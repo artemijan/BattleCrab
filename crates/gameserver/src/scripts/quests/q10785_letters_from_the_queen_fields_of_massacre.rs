@@ -1,9 +1,7 @@
 //! Letters from the Queen: Fields of Massacre (10785) — port of
 //! `dist/game/data/scripts/quests/Q10785_LettersFromTheQueenFieldsOfMassacre/`,
-//! the Ertheia [`LetterQuest`] at 61–64: Navari's letter sends the player
+//! the Ertheia `LetterQuest` at 61–64: Navari's letter sends the player
 //! to Orven in Aden, who sends them on to Shuvann in the Fields of Massacre.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

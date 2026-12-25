@@ -1,10 +1,8 @@
 //! Kekropus' Letter: Decoding the Badge (10401) — port of
 //! `dist/game/data/scripts/quests/Q10401_KekropusLetterDecodingTheBadge/`,
-//! a [`LetterQuest`] for the other races at 56–60: Kekropus's letter sends
+//! a `LetterQuest` for the other races at 56–60: Kekropus's letter sends
 //! the player to Paterson in Aden, who sends them on to Eblune in the
 //! Forsaken Plains.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

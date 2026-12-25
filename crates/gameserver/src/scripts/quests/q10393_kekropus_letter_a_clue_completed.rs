@@ -1,10 +1,8 @@
 //! Kekropus' Letter: A Clue Completed (10393) — port of
 //! `dist/game/data/scripts/quests/Q10393_KekropusLetterAClueCompleted/`, a
-//! [`LetterQuest`] for the other races at 46–51: Kekropus's letter sends
+//! `LetterQuest` for the other races at 46–51: Kekropus's letter sends
 //! the player to Fluter in Oren, who sends them on to Kelios in the Outlaw
 //! Forest.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

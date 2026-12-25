@@ -309,11 +309,11 @@ pub struct World {
     player_regions: RegionIndex,
     /// `dbSave` spawn definitions the static spawn pass deliberately left
     /// unplaced, awaiting their `npc_respawns` rows — see
-    /// [`crate::game_loop::npc::bosses::boss_respawn`]. Drained once at boot.
+    /// `crate::game_loop::npc::bosses::boss_respawn`. Drained once at boot.
     /// Running tally of minions placed by the current spawn pass, so
     /// `spawn_all`'s reported count matches the world's NPC population.
     /// Per-effect-zone next-fire tick, keyed by index into
-    /// `data.zone_data.zones` — see [`crate::game_loop::space::effect_zones`].
+    /// `data.zone_data.zones` — see `crate::game_loop::space::effect_zones`.
     pub effect_zone_next_tick: FxHashMap<usize, u64>,
     /// The shadow items with a mana beat already in flight, keyed by object id
     /// and valued with the tick that beat is due to fire — Java's per-`Item`
@@ -321,7 +321,7 @@ pub struct World {
     /// item never queues twice. The due tick is the staleness check a bare set
     /// cannot give us: Java's flag dies with the `Item` instance at logout, so
     /// a beat left in flight by a previous session must not be mistaken for
-    /// this one's. See [`crate::game_loop::items::item_mana`].
+    /// this one's. See `crate::game_loop::items::item_mana`.
     pub item_mana_consuming: FxHashMap<i32, u64>,
     /// Player → the tick their armed `ItemLifeTimeCheck` is due
     /// (`game_loop::items::life_time`).
@@ -332,7 +332,7 @@ pub struct World {
     /// it answers a reader's click on the link. Held world-side (not on the
     /// item) because it is session state, not saved item state; the publisher
     /// id lets it die with that player's logout, as Java's flag does with the
-    /// `Item` instance. See [`crate::game_loop::social::chat`].
+    /// `Item` instance. See `crate::game_loop::social::chat`.
     pub published_items: FxHashMap<i32, i32>,
     /// World-chat reuse: speaker object id → the unix-millis instant at which
     /// their next line is allowed (Java `ChatWorld`'s static `REUSE` map).
@@ -629,7 +629,7 @@ pub struct World {
     /// **Sparse — an absent key means full stock.** Java pre-fills every
     /// product at construction, but "unseen" and "untouched since the last
     /// restock" are the same state, so there is nothing to pre-fill; see
-    /// [`crate::game_loop::commerce::shop`].
+    /// `crate::game_loop::commerce::shop`.
     pub buy_list_stock: FxHashMap<(i32, i32), crate::game_loop::commerce::shop::ProductStock>,
 
     /// Per-castle **hired** mercenaries — the same table's `isHired = 1` rows,
@@ -767,7 +767,7 @@ pub struct World {
     ///
     /// A flat string map on purpose: Java's is the same, and its keys are
     /// composed at the call site (`"FourSepulchers" + npcId`). Read through
-    /// [`crate::game_loop::upkeep::global_vars`], which owns the typed accessors and
+    /// `crate::game_loop::upkeep::global_vars`, which owns the typed accessors and
     /// the write-through to the DB.
     pub global_vars: FxHashMap<String, String>,
     /// Java `AnnouncementsTable`.

@@ -1,10 +1,8 @@
 //! Letters from the Queen: Swamp of Screams (10789) — port of
 //! `dist/game/data/scripts/quests/Q10789_LettersFromTheQueenSwampOfScreams/`,
-//! the Ertheia [`LetterQuest`] for fighters at 65–69: Navari's letter sends
+//! the Ertheia `LetterQuest` for fighters at 65–69: Navari's letter sends
 //! the player to Innocentin in Rune, who sends them on to Dokara in the
 //! Swamp of Screams. Mages get 10792.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

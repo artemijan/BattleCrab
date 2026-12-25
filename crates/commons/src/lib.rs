@@ -1,5 +1,10 @@
-//! Port of `org.l2jmobius.commons` — shared infrastructure for the login and
-//! game servers.
+//! Port of `org.l2jmobius.commons` — shared infrastructure for the login
+//! server, the game server crates and the dashboard: config files, logging and
+//! audit, crypto, packet framing, metrics and the monitor, the system-message
+//! table, shutdown and small utilities.
+//!
+//! The bottom of the workspace: depends on external crates only, never on
+//! another workspace crate (docs/maintainability.md).
 
 pub mod audit;
 pub mod config;

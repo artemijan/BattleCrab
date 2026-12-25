@@ -7,7 +7,7 @@
 //! it started with. The Quartermaster sends the player to collect the race's
 //! tag from the four fallen Vanguards (cond 2 → 3), takes them back (4), and
 //! the Vanguard Member sends the player into the Evil Incubator
-//! ([`crate::scripts::instances::evil_incubator`]), which drives cond 5–13. Back at the master,
+//! (`super::evil_incubator`), which drives cond 5–13. Back at the master,
 //! `classTransfer` moves the player to the class's single next class.
 //!
 //! Java's six subclasses differ only in the master, the race and the quest

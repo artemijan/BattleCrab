@@ -1,3 +1,7 @@
+//! `dashboard_api` binary — boots logging, audit and config from
+//! `dist/game/`, then serves the REST API and the built SPA from the library
+//! crate (`dashboard_api::state::App`).
+
 use std::net::SocketAddr;
 use std::sync::Arc;
 

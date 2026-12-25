@@ -1,3 +1,11 @@
+//! NPCs in the world: spawning from the datapack's spawn lists and
+//! territories (champion roll included), stat recompute, death, decay and
+//! respawn. The submodules hold the monster AI (`ai`), raid and grand bosses
+//! (`bosses`), minions, walkers, doors, teleporters and the NPC packets.
+//!
+//! Engine code: uses the rest of `game_loop` and the lower crates; never
+//! names `crate::scripts`.
+
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
 use crate::game_loop::helpers::instance_of;

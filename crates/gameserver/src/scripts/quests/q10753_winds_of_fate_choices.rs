@@ -7,7 +7,7 @@
 //! brewed at the alchemist's urn; Hardin and Icarus lead to Athrea, whose
 //! 180-second treasure hunt among sixteen boxes must turn up four of her
 //! belongings. Icarus then sends the player back to the side's master,
-//! Gereth into the Chamber of Prophecies ([`crate::scripts::instances::chamber_of_prophecies`],
+//! Gereth into the Chamber of Prophecies (`super::chamber_of_prophecies`,
 //! cond 16 → 17), and Queen Navari offers Eviscerator or Sayha's Seer.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};

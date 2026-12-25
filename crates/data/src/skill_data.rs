@@ -327,7 +327,7 @@ pub type GapMap = BTreeMap<String, BTreeSet<i32>>;
 /// **The G34 coverage harness** (PLAN_G34_SKILL_PARITY.md §S0).
 ///
 /// The skill parser is *fail-open* by design: an `<effect name>` it doesn't
-/// recognise yields no [`SkillEffect`], an effect list that ends up empty is
+/// recognise yields no [`SkillEffect`](crate::model::skill::effects::SkillEffect), an effect list that ends up empty is
 /// then dropped by `apply_skill_effects`' empty-effects guard, and a
 /// `<condition>` it doesn't recognise is simply not enforced. The skill still
 /// loads, still casts, still burns MP and reuse — and does nothing, or fires
@@ -346,7 +346,7 @@ pub type GapMap = BTreeMap<String, BTreeSet<i32>>;
 #[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SkillGaps {
     /// `<effect name>`s that matched neither a handler arm nor
-    /// [`EFFECT_REGISTRY`], in a scope this port builds. Includes names that
+    /// `EFFECT_REGISTRY`, in a scope this port builds. Includes names that
     /// are handled *conditionally* and fell through the condition — e.g.
     /// `Escape` with a non-`TOWN` `escapeType` — which is correct: those are
     /// genuinely unported.
@@ -361,11 +361,11 @@ pub struct SkillGaps {
     /// `<passiveConditions>`, keyed `"<block>/<name>"`. Everything except
     /// `conditions/OpExistNpc` is unenforced today.
     pub conditions: GapMap,
-    /// `<targetType>` values that fell to [`TargetType::Other`].
+    /// `<targetType>` values that fell to [`TargetType::Other`](crate::model::skill::target::TargetType::Other).
     pub target_types: GapMap,
-    /// `<affectScope>` values that fell to [`AffectScope::Other`].
+    /// `<affectScope>` values that fell to [`AffectScope::Other`](crate::model::skill::target::AffectScope::Other).
     pub affect_scopes: GapMap,
-    /// `<affectObject>` values that fell to [`AffectObject::Other`].
+    /// `<affectObject>` values that fell to [`AffectObject::Other`](crate::model::skill::target::AffectObject::Other).
     pub affect_objects: GapMap,
     /// `<operateType>` values that fell to [`crate::model::skill::target::OperateType::Other`].
     pub operate_types: GapMap,

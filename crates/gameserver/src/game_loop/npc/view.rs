@@ -3,11 +3,11 @@
 //! through `Action` case 1 → `Npc.onActionShift` → `NpcActionShift`, whose
 //! `ALT_GAME_VIEWNPC` branch calls `NpcViewMod.sendNpcView`; the info window's
 //! "Show Drop" button then bypasses back here (`bypass NpcViewMod dropList
-//! DROP <objId> [page]`). Entry points: [`send_npc_view`] (the window) and
-//! [`handle_npc_view_bypass`] (the button router).
+//! DROP <objId> [page]`). Entry points: `send_npc_view` (the window) and
+//! `handle_npc_view_bypass` (the button router).
 //!
 //! The **GM** branch of `NpcActionShift` (the admin `npcinfo.htm` window) is
-//! the sibling [`admin::npc_info`](npc_info); `handle_action`
+//! the sibling `admin::npc_info`; `handle_action`
 //! picks between the two exactly like Java's `isGM()` test.
 //!
 //! All four verbs are handled: `view` (Info.htm), `skills` (Skills.htm),

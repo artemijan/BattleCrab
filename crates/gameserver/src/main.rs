@@ -1,8 +1,9 @@
 //! Port of `org.l2jmobius.gameserver.GameServer` — bootstrap in the same order
 //! (GUI dropped by decision #10; ThreadPool replaced by the game thread + tokio
-//! runtime per THREADING_MODEL). G0 boots config, DB, and the idle game loop;
-//! network/login-link/data subsystems slot into the same order in later
-//! milestones.
+//! runtime per THREADING_MODEL): logging and the monitor, config, the
+//! datapack, geodata and its pathfinding worker, the DB thread, the game
+//! thread (handed `scripts::install`), the login link and the client listener;
+//! then it waits for shutdown and joins the threads in turn.
 
 use std::sync::Arc;
 use std::time::Instant;

@@ -27,7 +27,7 @@ const MIN_LEVEL: i32 = 82;
 
 /// The step of the hideout talk.
 const STEP: &str = "ex";
-/// [`STEP`] while Sirra waits to be spoken to.
+/// `STEP` while Sirra waits to be spoken to.
 pub const SIRRA_WAITS: i32 = 1;
 
 const YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO: i32 = 528651;

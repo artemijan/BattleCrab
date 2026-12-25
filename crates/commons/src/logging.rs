@@ -5,7 +5,7 @@
 //! Two properties matter more here than they did in Java:
 //!
 //! * **The game thread must never pay for a log line.** The file layers write
-//!   through [`tracing_appender::non_blocking`]: the line is still *formatted*
+//!   through [`tracing_appender::non_blocking()`]: the line is still *formatted*
 //!   on the calling thread, but the finished bytes go to a bounded channel
 //!   drained by a dedicated writer thread, so no `write(2)` and no shared
 //!   writer lock land on the tick. In lossy mode a full channel **drops** the

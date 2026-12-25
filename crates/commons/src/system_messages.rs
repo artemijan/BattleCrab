@@ -26,6 +26,9 @@
 //! next. `S` positions therefore take a [`SmValue`], and only `C` positions —
 //! which really are always names — are narrowed to [`Subject`].
 
+// Hidden from rustdoc: about 110 of the generated names are longer than the
+// 255-byte file-name limit for their doc page, and rustdoc aborts on them.
+#[doc(hidden)]
 pub mod generated;
 
 /// One parameter of a system message, as the packet carries it.

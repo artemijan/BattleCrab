@@ -8,7 +8,7 @@
 //! `npc_data` unescapes XML entities (`normalized_value`) and `route_data`
 //! matches attribute names case-insensitively. Those differences decide what a
 //! datapack file means, so each keeps its own reader. Trim-vs-not is a
-//! difference too, but it is an *argument* — [`attr_i32_trimmed`] — not a
+//! difference too, but it is an *argument* — `attr_i32_trimmed` — not a
 //! separate reader. (Strict-vs-lossy UTF-8 used to be one as well; since
 //! quick-xml 0.38 every value is already `str`, so there is nothing to decode.)
 //!

@@ -1,10 +1,8 @@
 //! Kekropus' Letter: The Forest of the Dead (10411) — port of
 //! `dist/game/data/scripts/quests/Q10411_KekropusLetterTheForestOfTheDead/`,
-//! a [`LetterQuest`] for mages of the other races at 65–69: Kekropus's letter sends
+//! a `LetterQuest` for mages of the other races at 65–69: Kekropus's letter sends
 //! the player to Mathias in Rune, who sends them on to Hatuba in the
 //! Forest of the Dead. Only mages get it; fighters get 10408.
-//!
-//! [`LetterQuest`]: crate::scripts::quests::letter_quest
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::letter_quest::{Letter, Mark};

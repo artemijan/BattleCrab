@@ -1,17 +1,17 @@
 //! The quest engine — the Rust counterpart of Java's script framework
 //! (`Quest`/`AbstractScript` dispatch, the `QuestLink` bypass handler,
 //! `QuestManager`). Scripts are compiled-in trait objects (see
-//! `crate::scripts`) registered once at boot in a [`QuestRegistry`]; the
+//! `crate::scripts`) registered once at boot in a `QuestRegistry`; the
 //! per-player progress they mutate is the `Quests` component
 //! (`model/quest.rs`), mirrored row-per-var to `character_quests`.
 //!
 //! Borrow shape: the registry lives behind `World.quests: Arc<…>` (the
 //! `World.geo` pattern) — entry points clone the script handle out of it,
-//! then build a [`QuestCtx`] around `&mut World` and hand that to the
+//! then build a `QuestCtx` around `&mut World` and hand that to the
 //! script. Scripts are stateless; all state flows through the ctx.
 
 /// One compiled-in script (Java: a `Quest` subclass). Implementations are
-/// stateless — everything they touch goes through the [`QuestCtx`]. `id() >
+/// stateless — everything they touch goes through the `QuestCtx`. `id() >
 /// 0` = a real quest (QuestList/quest window/DB rows); `id() <= 0` = a
 /// utility script (dialog-only, e.g. `ClanMaster`).
 /// Java `DamageReturn`, as an `ON_CREATURE_DAMAGE_RECEIVED` listener answers
@@ -146,7 +146,7 @@ pub trait QuestScript: Send + Sync {
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
         let _ = (ctx, name);
     }
-    /// `onTimerEvent(event, params, npc, player)` — a [`timers`] holder
+    /// `onTimerEvent(event, params, npc, player)` — a `timers` holder
     /// fired. `ctx.npc` / `ctx.player` are the holder's, either may be 0.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         let _ = (ctx, event);

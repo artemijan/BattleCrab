@@ -18,6 +18,9 @@
 //! mix game structs with a Java-parity contract, so they stay in the crate that
 //! owns those structs and are written against these entities. This crate must
 //! never learn what a `Player` is.
+//!
+//! Depends on SeaORM only, never on another workspace crate; `data` and
+//! everything above it build on this one.
 
 pub mod entity;
 pub mod repo;

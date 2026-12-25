@@ -1,6 +1,6 @@
 //! Mentor Guide AI: the NPC half of `ai/others/MentorGuide`. The Mentor Guide
 //! (33587) explains mentoring and trades a Mentee Certificate for 40 Diplomas.
-//! The script's listeners live in [`crate::game_loop::social::mentoring`].
+//! The script's listeners live in `crate::game_loop::social::mentoring`.
 //!
 //! Java's `onEvent` also runs `REMOVE_BUFFS <mentorId>`, the timer fired when
 //! a mentor logs out. Here that timer is its own task, and the bypass does not

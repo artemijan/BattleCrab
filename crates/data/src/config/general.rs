@@ -550,7 +550,7 @@ pub struct GeneralConfig {
     /// shutdown — exactly Java's two branches in `CastleManorManager.load` and
     /// `Shutdown`.
     ///
-    /// [`alt_manor_save_period_rate`]: General::alt_manor_save_period_rate
+    /// [`alt_manor_save_period_rate`]: GeneralConfig::alt_manor_save_period_rate
     pub alt_manor_save_all_actions: bool,
     /// `AltManorSavePeriodRate` (hours, dist 2) — the autosave interval used
     /// when `AltManorSaveAllActions` is off. Java schedules it at that rate

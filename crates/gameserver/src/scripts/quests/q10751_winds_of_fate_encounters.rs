@@ -6,11 +6,11 @@
 //! send the player on to Raymond in Gludio. After five skeletons fall,
 //! Telesha appears beside the last one; her `SPAWN_WIZZARD` replaces her with
 //! the Mysterious Wizard, whose page (served by
-//! [`crate::scripts::ai::others::mysterious_wizard`]) gives the second relic. Raymond then sends
+//! `super::mysterious_wizard`) gives the second relic. Raymond then sends
 //! the player back to Katalin (Marauder) or Ayanthe (Cloud Breaker).
 //!
 //! From level 38 the login and the level-up show question mark 10751; its
-//! popup's `Q10751_teleport` link goes through [`tutorial_teleport`], which
+//! popup's `Q10751_teleport` link goes through `tutorial_teleport`, which
 //! Q10752 and Q10753 share.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
