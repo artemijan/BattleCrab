@@ -216,6 +216,7 @@ fn release_account(world: &mut World, client_id: u32) {
     world.hwids.remove(&client_id);
     world.client_tracerts.remove(&client_id);
     world.secondary_auth.remove(&client_id);
+    world.secondary_auth_waiting.remove(&client_id);
     let account = world
         .login
         .accounts_in_gameserver

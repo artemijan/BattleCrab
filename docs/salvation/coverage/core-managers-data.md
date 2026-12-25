@@ -60,7 +60,7 @@ By package (cells: units (lines)):
 | DatabaseIdManager.java | 294 | audited | `db/commands/mod.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: cleanup order, offline-play tables, the reference resets, `cleanTimestamps`; Left: wedding rows, id reuse) |
 | DatabaseSpawnManager.java | 656 | audited | `game_loop/npc/bosses/boss_respawn.rs` | round11 world-data §2 (respawn from death, decay skip, window floor); admin add/delete spawn not reached |
 | DuelManager.java | 246 | audited | `game_loop/combat/duel.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §11: ExDuelUpdateUserInfo on status updates fixed; Left: MP-only updates also sent) |
-| FakePlayerChatManager.java | 205 | n/a | — | fake players off (`FakePlayers.ini`); SCOPE.md |
+| FakePlayerChatManager.java | 205 | n/a | game_loop/npc/fake_player.rs, data/fake_player_data.rs | fake players off (`FakePlayers.ini`); ported behind `EnableFakePlayers`, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | FortManager.java | 176 | audited | `model/fort.rs`, `world.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §1: matching) |
 | FortSiegeManager.java | 363 | audited | `data/fort_data.rs`, `game_loop/fort/` | parity-audit-2026-12-23-round3.md (sieges) — fortress registration, combat flags; F260 |
 | GlobalVariablesManager.java | 136 | audited | `game_loop/upkeep/global_vars.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §10: matching) |
@@ -135,7 +135,7 @@ By package (cells: units (lines)):
 | CrystallizationDataHolder.java | 47 | audited | `data/item_crystallization.rs` | round2 crystallize (`ItemCrystallizationData` template scaling) |
 | ElementalItemHolder.java | 63 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes |
 | EnchantSkillHolder.java | 87 | audited | `game_loop/skills/enchant.rs` | round2 (skill learning/enchant) §2 |
-| FakePlayerChatHolder.java | 64 | n/a | — | fake players off |
+| FakePlayerChatHolder.java | 64 | n/a | data/fake_player_data.rs | fake players off; ported, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | InstanceReenterTimeHolder.java | 64 | audited | `data/instance_data.rs` | round1 C "Instances" (re-entry lockout) |
 | LuckyGameDataHolder.java | 104 | n/a | — | Lucky Game off by config (SCOPE.md) |
 | MonsterBookCardHolder.java | 69 | audited | `data/monster_book.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §10: matching) |
@@ -206,7 +206,7 @@ By package (cells: units (lines)):
 | EnsoulData.java | 241 | audited | `data/ensoul_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | ExperienceData.java | 160 | audited, round 8 | `data/experience.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ExperienceLossData.java | 96 | audited, round 8 | `data/experience_loss_data.rs` | parity-audit-2026-12-23-round8-templates.md |
-| FakePlayerData.java | 125 | n/a | data/npc_data.rs | fake players off; the name map (`getProperName`) and its `CharacterCreate` / `RequestCharacterNameCreatable` refusals ported with `EnableFakePlayers`, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`) |
+| FakePlayerData.java | 125 | n/a | data/fake_player_data.rs, data/npc_data.rs | fake players off; the name map and its `CharacterCreate` / `RequestCharacterNameCreatable` refusals ported with `EnableFakePlayers`, round 41 (`parity-audit-2026-12-24-round41-backlog-misc.md`); ids, talkable set and every other name lookup, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
 | FenceData.java | 317 | audited | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267; round11 world-data (matching) |
 | FishingData.java | 249 | audited | `data/fishing_data.rs` | round4 fishing "Compared and found matching": Fishing.xml parsing |
 | HennaData.java | 191 | audited | `data/henna_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §2) |

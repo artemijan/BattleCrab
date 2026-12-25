@@ -24,8 +24,7 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): only the CharacterCreate/name-creatable refusal is ported; look, AI, chat and the other name lookups (whisper, block, party, trade, duel, post, vote, `//fakechat`) are not; a fake template loads as a plain NPC — round41-backlog-misc §Left
-- [ ] **M** Secondary auth: a `CharacterSelect` sent before the PIN state has loaded is held without opening the window — round41-backlog-misc §Left
+- [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): data, look, chat and the name lookups are ported; left are the AI and combat (`AttackableAI`/`CreatureAI` fake arms, `Monster`/`Guard.isAutoAttackable`, `Summon`/`Player` PvP flagging, `RealDamage`, `PlayerStatus` CP, `Skill.checkCondition`), the kill rewards (`Npc.doDie` karma/PvP, `Player` fpc kill), shots, `NpcClick` follow, `WaterZone` re-send, bot report, `EventDropManager`, the `custom/FakePlayers` scripts and the AI keys of `FakePlayers.ini` — round42-backlog-fake §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 

@@ -65,9 +65,13 @@ fn start_request_clock(world: &mut World, oid: i32) {
     }
 }
 
-/// Java `Player.onTransactionRequest(partner)`. (Java's `blockRequest`, the
-/// same clock with no partner, only serves the fake-player branches, which
-/// are not ported.)
+/// Java `Player.blockRequest()`: the request clock alone, no partner — the
+/// fake-player branches, which have none.
+pub(crate) fn block_request(world: &mut World, oid: i32) {
+    start_request_clock(world, oid);
+}
+
+/// Java `Player.onTransactionRequest(partner)`.
 pub(crate) fn on_transaction_request(world: &mut World, requester: i32, partner: i32) {
     start_request_clock(world, requester);
     set_active_requester(world, partner, Some(requester));

@@ -334,6 +334,12 @@ pub struct World {
     /// with [`World::hwids`].
     pub(crate) secondary_auth:
         FxHashMap<u32, crate::game_loop::client::secondary_auth::SecondaryAuth>,
+    /// Clients whose PIN window was asked for (`CharacterSelect`,
+    /// `RequestEx2ndPasswordCheck`) before their [`World::secondary_auth`]
+    /// rows came back from the DB: the window opens as the rows arrive (Java
+    /// reads them synchronously, so it opens at once). Cleared with
+    /// [`World::hwids`].
+    pub(crate) secondary_auth_waiting: rustc_hash::FxHashSet<u32>,
     /// Players whose inventory refreshes are suppressed (Java
     /// `Player._inventoryDisable`), by object id.
     ///
@@ -952,6 +958,7 @@ impl World {
             protocol_versions: FxHashMap::default(),
             client_tracerts: FxHashMap::default(),
             secondary_auth: FxHashMap::default(),
+            secondary_auth_waiting: rustc_hash::FxHashSet::default(),
             inventory_blocked: rustc_hash::FxHashSet::default(),
             siege_fame_armed: rustc_hash::FxHashMap::default(),
             offline_traders: FxHashMap::default(),

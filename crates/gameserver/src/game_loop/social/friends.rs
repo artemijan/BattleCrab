@@ -159,8 +159,28 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     };
 
-    // Java's fake-player branch is skipped: fake players are a disabled
-    // custom feature here.
+    // `FakePlayerData.isTalkable(_name)`: the request is shown sent (with
+    // the name as typed) and fails ten seconds later.
+    if crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some() {
+        use crate::game_loop::npc::fake_player;
+        if requests::is_processing_request(world, player) {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+                &[SmParam::Text(name.clone())],
+            );
+        } else {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::YOU_VE_REQUESTED_C1_TO_BE_ON_YOUR_FRIENDS_LIST,
+                &[SmParam::Text(name.clone())],
+            );
+            fake_player::schedule_deny(world, player, fake_player::DenyKind::Friend, &name);
+        }
+        return;
+    }
     let hidden = |oid| {
         world
             .objects

@@ -3457,3 +3457,7 @@ reason = "Two different server packets (Ex2ndPasswordAck, ExCallToChangeClass) w
 [[ignore]]
 fingerprint = "4e4370c141845236"
 reason = "Two different login-link packets (SendMail, ReplyCharacters): opcode, string, count, list"
+
+[[ignore]]
+fingerprint = "913dfed9b56d797b"
+reason = "Default impls of unrelated config types"

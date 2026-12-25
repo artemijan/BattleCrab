@@ -64,11 +64,17 @@ pub(crate) fn broadcast_server_object_info(world: &World, npc_oid: i32) {
 }
 
 /// `Npc.updateAbnormalVisualEffects`: the NPC's visual set changed, so every
-/// viewer gets `NpcInfoAbnormalVisualEffect` (or `ServerObjectInfo` for a
-/// run speed of 0). An NPC carries no visual transformation in the port, so
-/// the display id is 0.
+/// viewer gets `NpcInfoAbnormalVisualEffect` (or `FakePlayerInfo` for a fake
+/// player, `ServerObjectInfo` for a run speed of 0). An NPC carries no visual
+/// transformation in the port, so the display id is 0.
 pub(crate) fn update_abnormal_visual_effects(world: &World, npc_oid: i32) {
     if crate::game_loop::servitor::owner_of(world, npc_oid).is_some() {
+        return;
+    }
+    if let Some(packet) = super::fake_player::info_bytes(world, npc_oid) {
+        for viewer in viewers(world, npc_oid) {
+            helpers::send_to_player(world, viewer, packet.to_vec());
+        }
         return;
     }
     if shown_as_server_object(world, npc_oid) {

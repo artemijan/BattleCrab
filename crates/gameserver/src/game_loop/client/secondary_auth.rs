@@ -71,6 +71,10 @@ pub(crate) fn on_loaded(
             authed: false,
         },
     );
+    // A window asked for before the rows were in opens now.
+    if world.secondary_auth_waiting.remove(&client_id) {
+        open_dialog(world, client_id);
+    }
 }
 
 /// `cryptPassword`: Base64 of the SHA-1 of the UTF-8 bytes.
@@ -129,14 +133,20 @@ pub(crate) fn gate_character_select(world: &mut World, client_id: u32) -> bool {
             true
         }
         // Not loaded yet (the DB answers ahead of the character list, so
-        // only a client racing its own lobby gets here): not authed.
-        None => true,
+        // only a client racing its own lobby gets here): not authed, and the
+        // window opens once the rows are in.
+        None => {
+            open_dialog(world, client_id);
+            true
+        }
     }
 }
 
-/// `openDialog`.
-fn open_dialog(world: &World, client_id: u32) {
+/// `openDialog`. Java has read the rows in `setAccountName`; while the DB
+/// has not answered here, the window waits for [`on_loaded`].
+fn open_dialog(world: &mut World, client_id: u32) {
     let Some(state) = world.secondary_auth.get(&client_id) else {
+        world.secondary_auth_waiting.insert(client_id);
         return;
     };
     let window = if state.password.is_some() {

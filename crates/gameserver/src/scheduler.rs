@@ -140,6 +140,23 @@ pub enum ScheduledTask {
     EquipSlotResend {
         object_id: i32,
     },
+    /// `FakePlayerChatManager.manageChat`'s `ThreadPool.schedule(() ->
+    /// manageResponce(player, fpcName, message), Rnd.get(min, max))`: a
+    /// fake player answers the whisper.
+    FakePlayerChat {
+        object_id: i32,
+        fpc_name: String,
+        message: String,
+    },
+    /// The fake-player branches' 10 s `scheduleDeny` of `RequestJoinParty`,
+    /// `TradeRequest`, `RequestDuelStart`, `RequestJoinPledge`,
+    /// `RequestFriendInvite` and `SocialAction`'s couple action: the request
+    /// is refused and the requester's request clock stops.
+    FakePlayerDeny {
+        object_id: i32,
+        kind: crate::game_loop::npc::fake_player::DenyKind,
+        name: String,
+    },
     /// `ValidatePosition`'s `ThreadPool.schedule(() ->
     /// player.setBlinkActive(false), 100)`: the out-of-sync report that met
     /// an active blink clears it 100 ms later, not at once.

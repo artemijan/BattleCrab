@@ -222,9 +222,14 @@ pub struct CustomMiscConfig {
     /// `FakePlayers.ini`'s `EnableFakePlayers` (`FakePlayersConfig.
     /// FAKE_PLAYERS_ENABLED`) — whether `NpcData` keeps the `<fakePlayer>`
     /// templates (and so `FakePlayerData` learns their names). False on this
-    /// dist. Only this key is read: the rest of the fake-player subsystem
-    /// (look, AI, chat) is not ported.
+    /// dist.
     pub fake_players_enabled: bool,
+    /// `FakePlayers.ini`'s `FakePlayerChat` (`FAKE_PLAYER_CHAT`): a whisper
+    /// to a talkable fake player is echoed and answered from
+    /// `FakePlayerChatData.xml`; off, it is refused as message refusal. True
+    /// on this dist (behind `EnableFakePlayers`). The other `FakePlayers.ini`
+    /// keys steer the fake players' AI and kills, which are not ported.
+    pub fake_player_chat: bool,
     /// `PasswordChange.ini`'s `AllowChangePassword` — `MasterHandler`
     /// registers the `.changepassword` voiced command. False on this dist.
     pub allow_change_password: bool,
@@ -243,6 +248,7 @@ impl Default for CustomMiscConfig {
             buffer_static_cost_per_buff: -1,
             free_jumps_for_all: false,
             fake_players_enabled: false,
+            fake_player_chat: false,
             allow_change_password: false,
         }
     }
@@ -272,6 +278,7 @@ impl CustomMiscConfig {
                 .get_int("BufferStaticCostPerBuff", d.buffer_static_cost_per_buff),
             free_jumps_for_all: sayune.get_bool("FreeJumpsForAll", d.free_jumps_for_all),
             fake_players_enabled: fake.get_bool("EnableFakePlayers", d.fake_players_enabled),
+            fake_player_chat: fake.get_bool("FakePlayerChat", d.fake_player_chat),
             allow_change_password: password
                 .get_bool("AllowChangePassword", d.allow_change_password),
         }
@@ -303,6 +310,7 @@ mod tests {
         assert!(!misc.online_command, "EnableOnlineCommand = False");
         assert!(!misc.walker_protection, "L2WalkerProtection = False");
         assert!(!misc.fake_players_enabled, "EnableFakePlayers = False");
+        assert!(misc.fake_player_chat, "FakePlayerChat = True");
         assert!(!misc.allow_change_password, "AllowChangePassword = False");
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);

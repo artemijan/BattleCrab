@@ -291,6 +291,10 @@ pub struct NpcTemplate {
     pub spirit_shot: i32,
     pub soul_shot_chance: i32,
     pub spirit_shot_chance: i32,
+    /// `NpcTemplate._fakePlayerInfo` (`isFakePlayer()` when present): the
+    /// `<fakePlayer>` holder, kept only with `EnableFakePlayers` on.
+    #[serde(default)]
+    pub fake_player: Option<Box<crate::data::fake_player_data::FakePlayerInfo>>,
 }
 
 impl NpcTemplate {
@@ -476,11 +480,12 @@ pub struct NpcData {
     /// than trust bytes that were written before an `insert_for_test`.
     #[serde(skip)]
     drop_index: OnceLock<FxHashMap<i32, Vec<CbDrop>>>,
-    /// `FakePlayerData._fakePlayerNames`: each kept `<fakePlayer>` template's
-    /// name, lowercased → as written (`FakePlayerHolder`'s constructor fills
-    /// it). Empty unless `EnableFakePlayers` is on, as in Java, where the
-    /// templates are never built with the system off.
-    fake_player_names: FxHashMap<String, String>,
+    /// `FakePlayerData` (each kept `<fakePlayer>` template's name, id and
+    /// talkable flag, as `FakePlayerHolder`'s constructor registers them) and
+    /// `FakePlayerChatManager`'s messages. Empty unless `EnableFakePlayers`
+    /// is on, as in Java, where the templates are never built with the system
+    /// off.
+    fake_players: crate::data::fake_player_data::FakePlayerData,
     /// The `EnableFakePlayers` this catalogue was parsed under, so `//reload
     /// npc` parses the same way.
     fake_players_enabled: bool,
@@ -495,7 +500,7 @@ impl Clone for NpcData {
         Self {
             by_id: self.by_id.clone(),
             drop_index: OnceLock::new(),
-            fake_player_names: self.fake_player_names.clone(),
+            fake_players: self.fake_players.clone(),
             fake_players_enabled: self.fake_players_enabled,
         }
     }
@@ -551,7 +556,7 @@ impl NpcData {
         fake_players: bool,
     ) -> Self {
         let mut by_id = FxHashMap::default();
-        let mut fake_player_names = FxHashMap::default();
+        let mut fake_player_data = crate::data::fake_player_data::FakePlayerData::default();
         let dir = format!("{file_path}{NPCS_DIR}");
         {
             let mut parse = |path: &std::path::Path| {
@@ -559,7 +564,7 @@ impl NpcData {
                     path,
                     &mut by_id,
                     skills,
-                    fake_players.then_some(&mut fake_player_names),
+                    fake_players.then_some(&mut fake_player_data),
                 );
             };
             for path in xml::xml_files_in(&dir) {
@@ -572,10 +577,19 @@ impl NpcData {
             }
         }
         info!("NpcData: Loaded {} NPCs.", by_id.len());
+        if fake_players {
+            // `FakePlayerChatManager.load()`: `FakePlayerData.report()`, then
+            // the chat table.
+            info!(
+                "FakePlayerData: Loaded {} templates.",
+                fake_player_data.len()
+            );
+            fake_player_data.load_chat(file_path);
+        }
         Self {
             by_id,
             drop_index: OnceLock::new(),
-            fake_player_names,
+            fake_players: fake_player_data,
             fake_players_enabled: fake_players,
         }
     }
@@ -584,9 +598,20 @@ impl NpcData {
     /// written, for a case-insensitive match; `None` when no kept
     /// `<fakePlayer>` template carries it (always, with the system off).
     pub fn fake_player_proper_name(&self, name: &str) -> Option<&str> {
-        self.fake_player_names
-            .get(&name.to_lowercase())
-            .map(String::as_str)
+        self.fake_players.proper_name(name)
+    }
+
+    /// `FakePlayerData` and `FakePlayerChatManager`'s messages.
+    pub fn fake_players(&self) -> &crate::data::fake_player_data::FakePlayerData {
+        &self.fake_players
+    }
+
+    /// `//reload fakeplayerchat`: `FakePlayerChatManager.load()`, which
+    /// re-reads the table only with the system on.
+    pub fn reload_fake_player_chat(&mut self, root: &str) {
+        if self.fake_players_enabled {
+            self.fake_players.load_chat(root);
+        }
     }
 
     /// The `EnableFakePlayers` this catalogue was parsed under.
@@ -655,7 +680,7 @@ impl NpcData {
         Self {
             by_id: FxHashMap::default(),
             drop_index: OnceLock::new(),
-            fake_player_names: FxHashMap::default(),
+            fake_players: Default::default(),
             fake_players_enabled: false,
         }
     }
@@ -666,7 +691,7 @@ impl NpcData {
         Self {
             by_id: templates.into_iter().map(|t| (t.id, t)).collect(),
             drop_index: OnceLock::new(),
-            fake_player_names: FxHashMap::default(),
+            fake_players: Default::default(),
             fake_players_enabled: false,
         }
     }
@@ -745,8 +770,36 @@ impl NpcData {
     /// (`FakePlayerHolder` → `FakePlayerData.addFakePlayerName`).
     #[doc(hidden)]
     pub fn insert_fake_player_name_for_test(&mut self, name: &str) {
-        self.fake_player_names
-            .insert(name.to_lowercase(), name.to_string());
+        self.fake_players.register(name, 0, true);
+    }
+
+    /// The shipped `<fakePlayer>` template `npc_id` (`custom/fpc_*.xml`),
+    /// parsed as `EnableFakePlayers` on would keep it.
+    #[cfg(test)]
+    pub fn shipped_fake_template_for_test(npc_id: i32) -> NpcTemplate {
+        let mut by_id = FxHashMap::default();
+        let mut registry = crate::data::fake_player_data::FakePlayerData::default();
+        for file in ["fpc_passive.xml", "fpc_combat.xml"] {
+            let path = std::path::PathBuf::from(format!(
+                "{}{NPCS_DIR}/custom/{file}",
+                crate::data::DIST_GAME
+            ));
+            parse_file(&path, &mut by_id, None, Some(&mut registry));
+        }
+        by_id.remove(&npc_id).expect("a shipped fake player")
+    }
+
+    /// Insert a `<fakePlayer>` template and register it with `FakePlayerData`
+    /// as a kept one would be (`EnableFakePlayers` on), its chat table read.
+    #[cfg(test)]
+    pub fn insert_fake_player_for_test(&mut self, t: NpcTemplate) {
+        let talkable = t.fake_player.as_ref().is_none_or(|f| f.talkable);
+        self.fake_players.register(&t.name, t.id, talkable);
+        if self.fake_players.chat().is_empty() {
+            self.fake_players.load_chat(crate::data::DIST_GAME);
+        }
+        self.fake_players_enabled = true;
+        self.by_id.insert(t.id, t);
     }
 }
 
@@ -834,6 +887,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         spirit_shot: 0,
         soul_shot_chance: 0,
         spirit_shot_chance: 0,
+        fake_player: None,
     }
 }
 
@@ -841,7 +895,7 @@ fn parse_file(
     path: &std::path::Path,
     out: &mut FxHashMap<i32, NpcTemplate>,
     skills: Option<&crate::data::SkillData>,
-    mut fake_player_names: Option<&mut FxHashMap<String, String>>,
+    mut fake_players: Option<&mut crate::data::fake_player_data::FakePlayerData>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
@@ -1205,12 +1259,15 @@ fn parse_file(
             // `FakePlayerHolder` registers the name with `FakePlayerData`
             // (`addFakePlayerName(name.toLowerCase(), name)`), which
             // `CharacterCreate` and `RequestCharacterNameCreatable` refuse.
-            // The fake player's look and AI are not ported, so such a
-            // template stands as a plain NPC of its type.
-            "fakeplayer" => match fake_player_names.as_deref_mut() {
-                Some(names) => {
-                    if let Some(t) = cur.as_ref() {
-                        names.insert(t.name.to_lowercase(), t.name.clone());
+            // The template keeps the holder (`NpcTemplate._fakePlayerInfo`):
+            // its look is `FakePlayerInfo`, and the name lookups read the
+            // registration.
+            "fakeplayer" => match fake_players.as_deref_mut() {
+                Some(registry) => {
+                    if let Some(t) = cur.as_mut() {
+                        let info = crate::data::fake_player_data::FakePlayerInfo::parse(&e);
+                        registry.register(&t.name, t.id, info.talkable);
+                        t.fake_player = Some(Box::new(info));
                     }
                 }
                 None => cur = None,
@@ -1761,17 +1818,27 @@ mod fake_player_tests {
             crate::data::DIST_GAME
         ));
         let mut by_id = FxHashMap::default();
-        let mut names = FxHashMap::default();
-        parse_file(&path, &mut by_id, None, Some(&mut names));
+        let mut registry = crate::data::fake_player_data::FakePlayerData::default();
+        parse_file(&path, &mut by_id, None, Some(&mut registry));
         assert!(by_id.contains_key(&80_000), "kept with the system on");
+        let evi = by_id[&80_000].fake_player.clone().expect("the holder");
+        assert_eq!(evi.class_id, 188);
+        assert_eq!((evi.hair, evi.hair_color, evi.face), (1, 1, 0));
+        assert_eq!(evi.equip_rhand, 17294);
+        assert_eq!(evi.equip_cloak, 40200);
+        assert_eq!(evi.name_color, 0xFFFFFF);
+        assert_eq!(evi.title_color, 0xECF9A2);
+        assert!(evi.talkable);
         let data = NpcData {
             by_id,
             drop_index: OnceLock::new(),
-            fake_player_names: names,
+            fake_players: registry,
             fake_players_enabled: true,
         };
         assert_eq!(data.fake_player_proper_name("eVI"), Some("Evi"));
         assert_eq!(data.fake_player_proper_name("Evil"), None);
+        assert_eq!(data.fake_players().npc_id_by_name("Evi"), Some(80_000));
+        assert!(data.fake_players().is_talkable("evi"));
 
         let mut by_id = FxHashMap::default();
         parse_file(&path, &mut by_id, None, None);
