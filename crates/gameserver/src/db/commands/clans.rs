@@ -1,5 +1,6 @@
 //! Clan, alliance, pledge and crest writes.
 
+use super::super::DbCommand;
 use super::super::ItemRow;
 use super::super::item_row_model;
 use super::super::warn_err;
@@ -10,6 +11,243 @@ use models::sea_orm::Condition;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
+    match cmd {
+        DbCommand::InsertClan {
+            clan_id,
+            name,
+            leader_id,
+        } => insert_clan(db, clan_id, name, leader_id).await,
+        DbCommand::UpdateCharClan {
+            char_id,
+            clan_id,
+            clan_privs,
+        } => update_char_clan(db, char_id, clan_id, clan_privs).await,
+        DbCommand::SaveClanSkill {
+            clan_id,
+            skill_id,
+            skill_level,
+            skill_name,
+        } => save_clan_skill(db, clan_id, skill_id, skill_level, skill_name).await,
+        DbCommand::DeleteClanSkill { clan_id, skill_id } => {
+            delete_clan_skill(db, clan_id, skill_id).await
+        }
+        DbCommand::SaveClanVariable { clan_id, var, val } => {
+            save_clan_variable(db, clan_id, var, val).await
+        }
+        DbCommand::DeleteClanVariable { clan_id, var } => {
+            delete_clan_variable(db, clan_id, &var).await
+        }
+        DbCommand::SaveClanNotice {
+            clan_id,
+            enabled,
+            notice,
+        } => save_clan_notice(db, clan_id, enabled, notice).await,
+        DbCommand::UpdateClanLeader { clan_id, leader_id } => {
+            update_clan_leader(db, clan_id, leader_id).await
+        }
+        DbCommand::UpdateClanCastle { clan_id, castle_id } => {
+            update_clan_castle(db, clan_id, castle_id).await
+        }
+        DbCommand::UpdateClanBloodAlliance { clan_id, count } => {
+            update_clan_blood_alliance(db, clan_id, count).await
+        }
+        DbCommand::UpdateClanBloodOath { clan_id, count } => {
+            update_clan_blood_oath(db, clan_id, count).await
+        }
+        DbCommand::UpdateClanLevel { clan_id, level } => {
+            update_clan_level(db, clan_id, level).await
+        }
+        DbCommand::UpdateClanReputation {
+            clan_id,
+            reputation,
+        } => update_clan_reputation(db, clan_id, reputation).await,
+        DbCommand::UpdateClanPenalties {
+            clan_id,
+            char_penalty_expiry_time,
+            dissolving_expiry_time,
+        } => {
+            update_clan_penalties(
+                db,
+                clan_id,
+                char_penalty_expiry_time,
+                dissolving_expiry_time,
+            )
+            .await
+        }
+        DbCommand::RemoveClanMember {
+            char_id,
+            clan_join_expiry,
+            clan_create_expiry,
+        } => remove_clan_member(db, char_id, clan_join_expiry, clan_create_expiry).await,
+        DbCommand::SaveClanRankPrivs {
+            clan_id,
+            rank,
+            privs,
+        } => save_clan_rank_privs(db, clan_id, rank, privs).await,
+        DbCommand::UpdateCharPowerGrade {
+            char_id,
+            power_grade,
+        } => update_char_power_grade(db, char_id, power_grade).await,
+        DbCommand::UpdateClanAlly {
+            clan_id,
+            ally_id,
+            ally_name,
+            penalty_expiry,
+            penalty_type,
+        } => {
+            update_clan_ally(
+                db,
+                clan_id,
+                ally_id,
+                ally_name,
+                penalty_expiry,
+                penalty_type,
+            )
+            .await
+        }
+        DbCommand::InsertSubPledge {
+            clan_id,
+            pledge_type,
+            name,
+            leader_id,
+        } => insert_sub_pledge(db, clan_id, pledge_type, name, leader_id).await,
+        DbCommand::UpdateSubPledge {
+            clan_id,
+            pledge_type,
+            name,
+            leader_id,
+        } => update_sub_pledge(db, clan_id, pledge_type, name, leader_id).await,
+        DbCommand::UpdateCharAcademyLevel {
+            char_id,
+            lvl_joined_academy,
+        } => update_char_academy_level(db, char_id, lvl_joined_academy).await,
+        DbCommand::UpdateCharApprenticeSponsor {
+            char_id,
+            apprentice,
+            sponsor,
+        } => update_char_apprentice_sponsor(db, char_id, apprentice, sponsor).await,
+        DbCommand::UpdateCharPledgeType {
+            char_id,
+            pledge_type,
+        } => update_char_pledge_type(db, char_id, pledge_type).await,
+        DbCommand::InsertCrest { id, data, kind } => insert_crest(db, id, data, kind).await,
+        DbCommand::DeleteCrest { id } => delete_crest(db, id).await,
+        DbCommand::UpdateClanCrest { clan_id, crest_id } => {
+            update_clan_crest(db, clan_id, crest_id).await
+        }
+        DbCommand::UpdateClanCrestLarge {
+            clan_id,
+            crest_large_id,
+        } => update_clan_crest_large(db, clan_id, crest_large_id).await,
+        DbCommand::UpdateClanAllyCrestSelf {
+            clan_id,
+            ally_crest_id,
+        } => update_clan_ally_crest_self(db, clan_id, ally_crest_id).await,
+        DbCommand::UpdateAllyCrestForAlliance {
+            ally_id,
+            ally_crest_id,
+        } => update_ally_crest_for_alliance(db, ally_id, ally_crest_id).await,
+        DbCommand::UpsertPledgeApplicant {
+            player_id,
+            clan_id,
+            karma,
+            message,
+        } => upsert_pledge_applicant(db, player_id, clan_id, karma, message).await,
+        DbCommand::DeletePledgeApplicant { player_id, clan_id } => {
+            delete_pledge_applicant(db, player_id, clan_id).await
+        }
+        DbCommand::InsertPledgeWaiting { player_id, karma } => {
+            insert_pledge_waiting(db, player_id, karma).await
+        }
+        DbCommand::DeletePledgeWaiting { player_id } => delete_pledge_waiting(db, player_id).await,
+        DbCommand::InsertPledgeRecruit {
+            clan_id,
+            karma,
+            information,
+            detailed_information,
+            application_type,
+            recruit_type,
+        } => {
+            insert_pledge_recruit(
+                db,
+                clan_id,
+                karma,
+                information,
+                detailed_information,
+                application_type,
+                recruit_type,
+            )
+            .await
+        }
+        DbCommand::UpdatePledgeRecruit {
+            clan_id,
+            karma,
+            information,
+            detailed_information,
+            application_type,
+            recruit_type,
+        } => {
+            update_pledge_recruit(
+                db,
+                clan_id,
+                karma,
+                information,
+                detailed_information,
+                application_type,
+                recruit_type,
+            )
+            .await
+        }
+        DbCommand::DeletePledgeRecruit { clan_id } => delete_pledge_recruit(db, clan_id).await,
+        DbCommand::SaveClanWar {
+            attacker,
+            attacked,
+            attacker_kills,
+            attacked_kills,
+            winner,
+            start_time,
+            end_time,
+            state,
+        } => {
+            save_clan_war(
+                db,
+                attacker,
+                attacked,
+                attacker_kills,
+                attacked_kills,
+                winner,
+                start_time,
+                end_time,
+                state,
+            )
+            .await
+        }
+        DbCommand::DeleteClanWar { clan1, clan2 } => delete_clan_war(db, clan1, clan2).await,
+        DbCommand::UpdateClanNewLeader {
+            clan_id,
+            new_leader_id,
+        } => update_clan_new_leader(db, clan_id, new_leader_id).await,
+        DbCommand::UpdateCharClanJoinExpiry { char_id, expiry } => {
+            update_char_clan_join_expiry(db, char_id, expiry).await
+        }
+        DbCommand::UpdateCharClanCreateExpiry { char_id, expiry } => {
+            update_char_clan_create_expiry(db, char_id, expiry).await
+        }
+        DbCommand::DestroyClan {
+            clan_id,
+            leader_id,
+            leader_expiry,
+        } => destroy_clan(db, clan_id, leader_id, leader_expiry).await,
+        DbCommand::StoreClanWarehouse { clan_id, items } => {
+            store_clan_warehouse(db, clan_id, items).await
+        }
+        _ => unreachable!("`db::commands::handle` routed a non-clans command here"),
+    }
+}
 
 pub(super) async fn insert_clan(
     db: &DatabaseConnection,

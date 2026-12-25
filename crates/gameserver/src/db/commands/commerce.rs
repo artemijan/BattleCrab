@@ -1,6 +1,7 @@
 //! Trading rows: offline traders, freight, buy-list stock, the manor and
 //! item auctions.
 
+use super::super::DbCommand;
 use super::super::DbEvent;
 use super::super::EventTx;
 use super::super::ItemRow;
@@ -14,6 +15,99 @@ use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
+    match cmd {
+        DbCommand::InsertCommissionItem { row } => insert_commission_item(db, row).await,
+        DbCommand::DeleteCommissionItem {
+            commission_id,
+            object_id,
+        } => delete_commission_item(db, commission_id, object_id).await,
+        DbCommand::SaveBuyListStock {
+            list_id,
+            item_id,
+            count,
+            next_restock_time,
+        } => save_buy_list_stock(db, list_id, item_id, count, next_restock_time).await,
+        DbCommand::AddFreightItems {
+            owner_id,
+            items,
+            stackable,
+            max_slots,
+            sender_id,
+            fee,
+        } => {
+            add_freight_items(
+                db, event_tx, owner_id, items, stackable, max_slots, sender_id, fee,
+            )
+            .await
+        }
+        DbCommand::StoreOfflineTrader {
+            char_id,
+            time,
+            store_type,
+            title,
+            items,
+        } => store_offline_trader(db, char_id, time, store_type, title, items).await,
+        DbCommand::ClearOfflineTrader { char_id } => clear_offline_trader(db, char_id).await,
+        DbCommand::StoreManor {
+            castle_id,
+            production,
+            procure,
+        } => store_manor(db, castle_id, production, procure).await,
+        DbCommand::LoadFreightPreview { client_id, char_id } => {
+            load_freight_preview(db, event_tx, client_id, char_id).await
+        }
+        DbCommand::StoreOfflineItems {
+            owner_id,
+            loc,
+            items,
+        } => store_offline_items(db, owner_id, loc, items).await,
+        DbCommand::DeleteItemsByItemId { item_id } => delete_items_by_item_id(db, item_id).await,
+        DbCommand::DeleteOwnerItemsByItemId { owner_id, item_id } => {
+            delete_owner_items_by_item_id(db, owner_id, item_id).await
+        }
+        DbCommand::StoreItemAuction {
+            auction_id,
+            instance_id,
+            auction_item_id,
+            starting_time,
+            ending_time,
+            state_id,
+        } => {
+            store_item_auction(
+                db,
+                auction_id,
+                instance_id,
+                auction_item_id,
+                starting_time,
+                ending_time,
+                state_id,
+            )
+            .await
+        }
+        DbCommand::StoreItemAuctionBid {
+            auction_id,
+            player_obj_id,
+            bid,
+        } => store_item_auction_bid(db, auction_id, player_obj_id, bid).await,
+        DbCommand::DeleteItemAuctionBid {
+            auction_id,
+            player_obj_id,
+        } => delete_item_auction_bid(db, auction_id, player_obj_id).await,
+        DbCommand::DeleteItemAuction { auction_id } => delete_item_auction(db, auction_id).await,
+        DbCommand::StoreOfflineWarehouseItem {
+            owner_id,
+            object_id,
+            item_id,
+            count,
+            enchant,
+        } => store_offline_warehouse_item(db, owner_id, object_id, item_id, count, enchant).await,
+        _ => unreachable!("`db::commands::handle` routed a non-commerce command here"),
+    }
+}
 
 pub(super) async fn save_buy_list_stock(
     db: &DatabaseConnection,

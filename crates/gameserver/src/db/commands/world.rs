@@ -1,12 +1,72 @@
 //! World-state rows: grand bosses, NPC respawns, ground items and the
 //! global variable table.
 
+use super::super::DbCommand;
+use super::super::clear_ground_items;
+use super::super::store_ground_items;
 use super::super::warn_err;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
+    match cmd {
+        DbCommand::StoreGrandBoss { boss } => store_grand_boss(db, boss).await,
+        DbCommand::DeletePetRow { collar_object_id } => delete_pet_row(db, collar_object_id).await,
+        DbCommand::StoreGroundItems { items } => store_ground_items(db, &items).await,
+        DbCommand::ClearGroundItems => clear_ground_items(db).await,
+        DbCommand::StoreNpcRespawn {
+            npc_id,
+            x,
+            y,
+            z,
+            heading,
+            respawn_time,
+            cur_hp,
+            cur_mp,
+        } => store_npc_respawn(db, npc_id, x, y, z, heading, respawn_time, cur_hp, cur_mp).await,
+        DbCommand::DeleteNpcRespawn { npc_id } => delete_npc_respawn(db, npc_id).await,
+        DbCommand::InsertInstanceTime {
+            char_id,
+            instance_id,
+            time,
+        } => insert_instance_time(db, char_id, instance_id, time).await,
+        DbCommand::DeleteInstanceTime {
+            char_id,
+            instance_id,
+        } => delete_instance_time(db, char_id, instance_id).await,
+        DbCommand::SaveAirShip { owner_id, fuel } => save_air_ship(db, owner_id, fuel).await,
+        DbCommand::SaveGlobalVariable { var, value } => save_global_variable(db, var, value).await,
+        DbCommand::SaveUndergroundColiseum {
+            arena_id,
+            leader,
+            wins,
+        } => save_underground_coliseum(db, arena_id, leader, wins).await,
+        DbCommand::SaveAnnouncement {
+            id,
+            kind,
+            initial,
+            delay,
+            repeat,
+            author,
+            content,
+        } => save_announcement(db, id, kind, initial, delay, repeat, author, content).await,
+        DbCommand::DeleteAnnouncement { id } => delete_announcement(db, id).await,
+        DbCommand::DeleteGlobalVariable { var } => delete_global_variable(db, var).await,
+        DbCommand::StorePet { owner_id, row } => {
+            if let Err(e) =
+                crate::db::queries::character_store::upsert_pet(db, owner_id, &row).await
+            {
+                tracing::warn!("DB thread: store pet {} failed: {e}", row.collar_object_id);
+            }
+        }
+        _ => unreachable!("`db::commands::handle` routed a non-world command here"),
+    }
+}
 
 pub(super) async fn store_grand_boss(
     db: &DatabaseConnection,

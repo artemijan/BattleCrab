@@ -3406,3 +3406,6 @@ reason = "one kill-count log line per quest kind; each logs its own npc, flag an
 fingerprint = "67588542a6343516"
 reason = "two Embryo backup quest kinds with their own counter keys (killed_ vs KillCount_)"
 
+[[ignore]]
+fingerprint = "3fdcdfdef398e2be"
+reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"

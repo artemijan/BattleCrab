@@ -1,11 +1,14 @@
 //! Character, account and sub-class writes — the `DbCommand` arms that
 //! touch a player's own rows.
 
+use super::super::DbCommand;
 use super::super::DbEvent;
 use super::super::EventTx;
 use super::super::count_characters;
+use super::super::delete_char;
 use super::super::name_exists;
 use super::super::reload;
+use super::super::store_player;
 use super::super::warn_err;
 use super::set_char_col;
 use models::entity;
@@ -15,6 +18,141 @@ use models::sea_orm::sea_query::CaseStatement;
 use models::sea_orm::sea_query::Expr;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
+    match cmd {
+        DbCommand::MarkDelete {
+            client_id,
+            account,
+            char_id,
+            delete_time,
+        } => mark_delete(db, event_tx, client_id, account, char_id, delete_time).await,
+        DbCommand::RestoreCharacter {
+            client_id,
+            account,
+            char_id,
+        } => restore_character(db, event_tx, client_id, account, char_id).await,
+        DbCommand::DeleteCharacter { char_id } => delete_char(db, char_id).await,
+        DbCommand::CountCharacters { account } => send_char_count(db, event_tx, account).await,
+        DbCommand::CheckNameCreatable { client_id, name } => {
+            check_name_creatable(db, event_tx, client_id, name).await
+        }
+        DbCommand::DeleteQuestRows {
+            char_id,
+            quest_names,
+        } => delete_quest_rows(db, char_id, quest_names).await,
+        DbCommand::StorePlayer { save } => store_player(db, &save).await,
+        DbCommand::WipeSubclassSlot {
+            char_id,
+            class_index,
+            old_class_id,
+        } => wipe_subclass_slot(db, char_id, class_index, old_class_id).await,
+        DbCommand::DeleteSkillSave {
+            char_id,
+            class_index,
+        } => delete_skill_save(db, char_id, class_index).await,
+        DbCommand::StoreSubClass {
+            char_id,
+            class_id,
+            class_index,
+            level,
+            exp,
+            sp,
+            vitality_points,
+            dual,
+        } => {
+            store_sub_class(
+                db,
+                char_id,
+                crate::model::SubClass {
+                    class_id,
+                    class_index,
+                    level,
+                    exp,
+                    sp,
+                    vitality_points,
+                    dual,
+                },
+            )
+            .await
+        }
+        DbCommand::UpdateOnlineStatus { char_id, online } => {
+            update_online_status(db, char_id, online).await
+        }
+        DbCommand::SetAccessLevel { char_id, level } => set_access_level(db, char_id, level).await,
+        DbCommand::LoadSecondaryAuth { client_id, account } => {
+            load_secondary_auth(db, event_tx, client_id, account).await
+        }
+        DbCommand::StoreAccountVar {
+            account_name,
+            var,
+            value,
+        } => store_account_var(db, account_name, var, value).await,
+        DbCommand::DeleteCharVarForAll { var } => delete_char_var_for_all(db, var).await,
+        DbCommand::DeleteAccountVar { account_name, var } => {
+            delete_account_var(db, account_name, var).await
+        }
+        DbCommand::DeleteAccountVarForAll { var } => delete_account_var_for_all(db, var).await,
+        DbCommand::StoreDailyMission {
+            char_id,
+            reward_id,
+            status,
+            progress,
+            last_completed,
+        } => store_daily_mission(db, char_id, reward_id, status, progress, last_completed).await,
+        DbCommand::DeleteCharVar { char_id, var } => delete_char_var(db, char_id, var).await,
+        DbCommand::StoreCharVar {
+            char_id,
+            var,
+            value,
+        } => store_char_var(db, char_id, var, value).await,
+        DbCommand::StorePremium {
+            account_name,
+            enddate,
+        } => store_premium(db, account_name, enddate).await,
+        DbCommand::DeletePremium { account_name } => delete_premium(db, account_name).await,
+        DbCommand::StoreBufferScheme {
+            object_id,
+            scheme_name,
+            skills,
+        } => store_buffer_scheme(db, object_id, scheme_name, skills).await,
+        DbCommand::DeleteBufferScheme {
+            object_id,
+            scheme_name,
+        } => delete_buffer_scheme(db, object_id, scheme_name).await,
+        DbCommand::StoreFavorite {
+            fav_id,
+            player_id,
+            title,
+            bypass,
+            add_date,
+        } => store_favorite(db, fav_id, player_id, title, bypass, add_date).await,
+        DbCommand::DeleteFavorite { player_id, fav_id } => {
+            delete_favorite(db, player_id, fav_id).await
+        }
+        DbCommand::ResetRecommends => reset_recommends(db).await,
+        DbCommand::ResetWorldChatPoints => reset_world_chat_points(db).await,
+        DbCommand::DeleteCharacterVariableEverywhere { var } => {
+            delete_char_var_for_all(db, var).await
+        }
+        DbCommand::ResetDailySkillReuse { skill_ids } => {
+            reset_daily_skill_reuse(db, skill_ids).await
+        }
+        DbCommand::ResetDailyItemReuse { item_ids } => reset_daily_item_reuse(db, item_ids).await,
+        DbCommand::ResetVitality { weekly } => reset_vitality(db, weekly).await,
+        DbCommand::RepairCharacter { char_name } => repair_character(db, char_name).await,
+        DbCommand::MoveOfflineCharacter {
+            client_id,
+            char_name,
+            x,
+            y,
+            z,
+        } => move_offline_character(db, event_tx, client_id, char_name, (x, y, z)).await,
+        _ => unreachable!("`db::commands::handle` routed a non-characters command here"),
+    }
+}
 
 pub(super) async fn mark_delete(
     db: &DatabaseConnection,

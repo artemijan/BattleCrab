@@ -1,11 +1,28 @@
 //! Monster Derby Track rows.
 
+use super::super::DbCommand;
 use super::super::warn_err;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::EntityTrait;
 use models::sea_orm::sea_query::OnConflict;
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
+    match cmd {
+        DbCommand::SaveMdtHistory {
+            race_id,
+            first,
+            second,
+            odd_rate,
+        } => save_mdt_history(db, race_id, first, second, odd_rate).await,
+        DbCommand::SaveMdtBet { lane, bet } => save_mdt_bet(db, lane, bet).await,
+        DbCommand::ClearMdtBets => clear_mdt_bets(db).await,
+        _ => unreachable!("`db::commands::handle` routed a non-minigames command here"),
+    }
+}
 
 pub(super) async fn save_mdt_history(
     db: &DatabaseConnection,

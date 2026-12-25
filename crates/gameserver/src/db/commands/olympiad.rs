@@ -1,13 +1,70 @@
 //! Olympiad and hero rows.
 
+use super::super::DbCommand;
+use super::super::DbEvent;
+use super::super::EventTx;
 use super::super::HeroRow;
 use super::super::OlympiadNobleRow;
+use super::super::load_hero_fights;
 use super::super::warn_err;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
+    match cmd {
+        DbCommand::SaveOlympiad {
+            current_cycle,
+            period,
+            olympiad_end,
+            validation_end,
+            next_weekly_change,
+            nobles,
+        } => {
+            save_olympiad(
+                db,
+                current_cycle,
+                period,
+                olympiad_end,
+                validation_end,
+                next_weekly_change,
+                nobles,
+            )
+            .await
+        }
+        DbCommand::DeleteOlympiadNobles => delete_olympiad_nobles(db).await,
+        DbCommand::SaveHeroes { heroes } => save_heroes(db, heroes).await,
+        DbCommand::DeleteHeroItems { item_ids } => delete_hero_items(db, item_ids).await,
+        DbCommand::SnapshotOlympiadEom => snapshot_olympiad_eom(db).await,
+        DbCommand::ClaimHero { char_id } => claim_hero(db, char_id).await,
+        DbCommand::UpdateHeroMessage { char_id, message } => {
+            update_hero_message(db, char_id, message).await
+        }
+        DbCommand::SaveHeroDiary {
+            char_id,
+            time,
+            action,
+            param,
+        } => save_hero_diary(db, char_id, time, action, param).await,
+        DbCommand::SaveOlympiadFight {
+            char_ids,
+            classes,
+            winner,
+            start,
+            time,
+            classed,
+        } => save_fight(db, char_ids, classes, winner, start, time, classed).await,
+        DbCommand::LoadHeroFights { char_ids } => {
+            let fights = load_hero_fights(db, &char_ids).await;
+            let _ = event_tx.send(DbEvent::HeroFightsLoaded { fights });
+        }
+        _ => unreachable!("`db::commands::handle` routed a non-olympiad command here"),
+    }
+}
 
 pub(super) async fn save_olympiad(
     db: &DatabaseConnection,
