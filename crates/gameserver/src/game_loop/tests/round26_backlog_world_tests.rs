@@ -75,7 +75,7 @@ fn a_decayed_minion_is_revived_as_the_same_object() {
     let gone = minions_of(&mut world, LEADER_OID)[0];
     kill(&mut world, gone);
     minions::on_minion_die(&mut world, gone);
-    crate::game_loop::npc::on_decay(&mut world, gone);
+    crate::game_loop::npc::death::on_decay(&mut world, gone);
 
     assert!(
         world.objects.has_component::<Npc>(&gone),
@@ -114,7 +114,7 @@ fn a_respawn_task_leaves_a_corpse_that_is_still_spawned() {
         "still a corpse"
     );
 
-    crate::game_loop::npc::on_decay(&mut world, gone);
+    crate::game_loop::npc::death::on_decay(&mut world, gone);
     assert!(
         !world.objects.has_component::<Npc>(&gone),
         "no task holds it now"

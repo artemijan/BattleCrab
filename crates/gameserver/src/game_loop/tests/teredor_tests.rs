@@ -7,7 +7,7 @@ use super::tauti_tests::{RAID, alive, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::combat::target::{current, is_targetable};
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::npc::walkers::walker_tick;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::position::{pos_of, set_position};
@@ -55,7 +55,7 @@ pub(super) fn walk_in(world: &mut World, at: (i32, i32, i32)) {
 pub(super) fn clear(world: &mut World, id: i32, npc: i32) {
     for oid in alive(world, id, npc) {
         let region = game_loop::space::position::region_cell_of(world, oid).unwrap();
-        game_loop::npc::despawn_npc(world, oid, region);
+        game_loop::npc::death::despawn_npc(world, oid, region);
     }
 }
 

@@ -13,7 +13,7 @@
 //! taken away, so each miss left one more standing in the room.
 
 use crate::game_loop::combat::damage_message::is_invul;
-use crate::game_loop::npc::despawn_npc_by_oid;
+use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 

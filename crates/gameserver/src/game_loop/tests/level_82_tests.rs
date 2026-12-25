@@ -397,7 +397,7 @@ fn q454_the_leader_leaves() {
     seconds(&mut world, 3);
     assert!(npcs_of(&mut world, SOLDIER).is_empty());
     let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER + 1).unwrap();
-    let ermian = game_loop::npc::spawn_npc_at(&mut world, ERMIAN, x + 30, y, z, 0).unwrap();
+    let ermian = game_loop::npc::spawn::spawn_npc_at(&mut world, ERMIAN, x + 30, y, z, 0).unwrap();
     press(&mut world, PLAYER + 1, ermian, "");
     assert!(quest_completed(&world, PLAYER + 1, Q454), "F209: not stuck");
 }

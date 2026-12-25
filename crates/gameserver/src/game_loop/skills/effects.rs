@@ -1607,7 +1607,7 @@ pub(crate) fn apply_instant_effects(
                     continue;
                 }
                 for servitor in crate::game_loop::servitor::servitors_of(world, caster_oid) {
-                    crate::game_loop::npc::npc_do_die(world, servitor, servitor);
+                    crate::game_loop::npc::death::npc_do_die(world, servitor, servitor);
                 }
                 crate::game_loop::helpers::send_sm_bare_to_player(
                     world,

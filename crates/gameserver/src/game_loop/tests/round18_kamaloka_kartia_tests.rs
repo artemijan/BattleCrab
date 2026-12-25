@@ -49,7 +49,7 @@ fn incarnations_take_up_the_summoners_target() {
         assert_eq!(follows(&world, c), None, "no longer after the summoner");
     }
 
-    game_loop::npc::npc_do_die(&mut world, OTHER_MOB, OWNER);
+    game_loop::npc::death::npc_do_die(&mut world, OTHER_MOB, OWNER);
     advance_ticks(&mut world, 10);
     for &c in &clones {
         assert_eq!(hunting(&world, c), None);

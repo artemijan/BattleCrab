@@ -90,7 +90,8 @@ pub(crate) fn summon(
         } else {
             -world.roll(21)
         };
-        let Some(oid) = super::spawn_minion_npc_at(world, npc_id, x, y, pos.z, 0, None) else {
+        let Some(oid) = super::spawn::spawn_minion_npc_at(world, npc_id, x, y, pos.z, 0, None)
+        else {
             continue;
         };
         if let Some(npc) = world.objects.get_component_mut::<super::Npc>(&oid) {
@@ -340,7 +341,7 @@ pub(crate) fn remove(world: &mut World, clone: i32) {
     if let Some(list) = world.objects.get_component_mut::<SummonedNpcs>(&d.owner) {
         list.0.retain(|&oid| oid != clone);
     }
-    super::despawn_npc_by_oid(world, clone);
+    super::death::despawn_npc_by_oid(world, clone);
 }
 
 /// The summoner's live clones (its `SummonedNpcs` that are doppelgangers).

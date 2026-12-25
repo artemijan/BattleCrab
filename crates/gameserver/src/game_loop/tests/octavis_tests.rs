@@ -9,7 +9,7 @@ use super::tauti_tests::{RAID, alive, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 
 const SCRIPT: &str = "OctavisWarzone";

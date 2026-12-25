@@ -40,7 +40,7 @@ pub(super) fn place_npc(
             world, instance, npc_id, x, y, z, heading,
         );
     }
-    let oid = npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
+    let oid = npc::spawn::spawn_npc_at(world, npc_id, x, y, z, heading)?;
     npc::introduce_npc(world, oid);
     npc::minions::spawn_minions(world, oid);
     Some(oid)
@@ -119,7 +119,7 @@ pub(super) fn recall_runtime_npc(
 /// `RespawnTaskManager` → `Spawn.respawnNpc` for a GM runtime spawn: the NPC
 /// again at the spawn's point and heading, with its escort.
 pub(crate) fn respawn_runtime_spawn(world: &mut World, spawn: RuntimeSpawn, object_id: i32) {
-    let Some(oid) = npc::place_npc_at(
+    let Some(oid) = npc::spawn::place_npc_at(
         world,
         spawn.npc_id,
         (spawn.x, spawn.y, spawn.z),
@@ -207,7 +207,7 @@ pub(super) fn admin_spawn(
     permanent: bool,
 ) {
     let resolved = if args.is_empty() {
-        super::quick_box_npc_id(world, object_id, &[]).map(|id| (id, &args[..0]))
+        super::lookup::quick_box_npc_id(world, object_id, &[]).map(|id| (id, &args[..0]))
     } else {
         resolve_spawn_tokens(world, args)
     };
@@ -443,7 +443,7 @@ pub(super) fn admin_spawn_misc(world: &mut World, client_id: u32, object_id: i32
         if !eligible {
             continue;
         }
-        if let Some(oid) = npc::spawn_npc_at(world, id, x, y, SPAWN_Z, 0) {
+        if let Some(oid) = npc::spawn::spawn_npc_at(world, id, x, y, SPAWN_Z, 0) {
             world.objects.add_components(
                 &oid,
                 (
@@ -627,10 +627,12 @@ pub(super) fn admin_list_spawns(
     let trailing = args.last().and_then(|t| t.parse::<i32>().ok());
     let (name_words, tele_index) = match trailing {
         Some(idx) if args.len() > 1 => (&args[..args.len() - 1], Some(idx)),
-        Some(idx) if super::resolve_npc_id(world, args[0]).is_none() => (&args[..0], Some(idx)),
+        Some(idx) if super::lookup::resolve_npc_id(world, args[0]).is_none() => {
+            (&args[..0], Some(idx))
+        }
         _ => (args, None),
     };
-    let npc_id = super::quick_box_npc_id(world, object_id, name_words);
+    let npc_id = super::lookup::quick_box_npc_id(world, object_id, name_words);
 
     // One entry per live spawn of this id, which is Java's `SpawnTable` row:
     // the point the spawn was placed at, and where its NPC is standing now.
@@ -1068,7 +1070,7 @@ pub(super) fn admin_delete_npc_by_object_id(world: &mut World, client_id: u32, a
     };
     let name = npc::npc_name_or_empty(world, target_oid);
     delete_spawn_line(world, target_oid);
-    npc::despawn_npc(world, target_oid, region);
+    npc::death::despawn_npc(world, target_oid, region);
     send_message(world, client_id, &format!("{name} has been deleted."));
 }
 
@@ -1130,7 +1132,7 @@ pub(super) fn admin_delete(world: &mut World, client_id: u32, object_id: i32, ar
         .and_then(|t| t.parse::<i32>().ok())
         .unwrap_or(0);
     if range > 0 {
-        for oid in super::creatures_in_range(world, object_id, range, false, true) {
+        for oid in super::lookup::creatures_in_range(world, object_id, range, false, true) {
             delete_npc(world, client_id, oid);
         }
         return;
@@ -1191,7 +1193,7 @@ fn delete_npc(world: &mut World, client_id: u32, target: i32) {
     if !delete_db_spawn_of(world, target) {
         delete_spawn_line(world, target);
     }
-    npc::despawn_npc_by_oid(world, target);
+    npc::death::despawn_npc_by_oid(world, target);
     send_message(world, client_id, &format!("Deleted {name} from {target}."));
 }
 
@@ -1272,7 +1274,7 @@ fn despawn_all_npcs(world: &mut World) {
             all.push((n.object_id, r.0))
         });
     for (oid, region) in all {
-        npc::despawn_npc(world, oid, region);
+        npc::death::despawn_npc(world, oid, region);
     }
 }
 
@@ -1287,7 +1289,7 @@ fn despawn_all_npcs(world: &mut World) {
 /// out of the region and back, which is what re-runs the visibility pass.
 pub(super) fn admin_respawnall(world: &mut World) {
     despawn_all_npcs(world);
-    npc::spawn_all(world);
+    npc::spawn::spawn_all(world);
     // Java's `//respawnall` ends with `SpawnData.init()` **and**
     // `DBSpawnManager.load()`: the db-driven spawns come back too. The static
     // pass above deliberately defers those — raid bosses to

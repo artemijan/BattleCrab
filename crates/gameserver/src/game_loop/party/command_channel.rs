@@ -94,7 +94,7 @@ pub(crate) fn broadcast_to_cc(world: &World, cc_id: u32, packet: &[u8]) {
 pub(crate) fn broadcast_creature_say_to_cc(
     world: &World,
     cc_id: u32,
-    line: &crate::game_loop::social::chat::ChatLine,
+    line: &crate::game_loop::social::chat::snoop::ChatLine,
     broadcaster: i32,
 ) {
     for m in cc_members(world, cc_id) {
@@ -1161,7 +1161,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
             );
             broadcast_to_cc(world, cc_id, &say);
             for m in cc_members(world, cc_id) {
-                crate::game_loop::social::chat::mirror_say(world, m, &say);
+                crate::game_loop::social::chat::snoop::mirror_say(world, m, &say);
             }
         }
     }

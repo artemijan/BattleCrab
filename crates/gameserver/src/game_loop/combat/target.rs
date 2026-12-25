@@ -694,8 +694,10 @@ pub(crate) fn on_action(
         } else if already_targeted
             && target != object_id
             && !shift
-            && (crate::game_loop::commerce::private_store::is_store_owner(world, target)
-                || crate::game_loop::commerce::private_store::is_buy_store_owner(world, target)
+            && (crate::game_loop::commerce::private_store::sell::is_store_owner(world, target)
+                || crate::game_loop::commerce::private_store::buy::is_buy_store_owner(
+                    world, target,
+                )
                 || crate::game_loop::commerce::crafting::is_manufacture_owner(world, target))
         {
             // `PlayerClick`: `if (targetPlayer.isInStoreMode())
@@ -1478,7 +1480,7 @@ pub(crate) fn interact_with_npc(
             client_id,
             server_packets::pet_status_show(summon_type, npc_object_id),
         );
-        crate::game_loop::space::position::update_not_move_until(world, object_id);
+        crate::game_loop::space::position::requests::update_not_move_until(world, object_id);
         // Only `SummonClick` follows it with an `ActionFailed`.
         if !is_pet {
             helpers::send_action_failed(world, client_id);
@@ -1507,13 +1509,17 @@ pub(crate) fn interact_with_npc(
             {
                 crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
             } else {
-                crate::game_loop::space::position::update_not_move_until(world, object_id);
+                crate::game_loop::space::position::requests::update_not_move_until(
+                    world, object_id,
+                );
             }
         } else {
             helpers::send_action_failed(world, client_id);
             if crate::game_loop::space::distance::within_2d(world, object_id, npc_object_id, 150.0)
             {
-                crate::game_loop::space::position::update_not_move_until(world, object_id);
+                crate::game_loop::space::position::requests::update_not_move_until(
+                    world, object_id,
+                );
             }
             crate::game_loop::combat::start_follow_intent(world, object_id, npc_object_id);
         }
@@ -1525,19 +1531,19 @@ pub(crate) fn interact_with_npc(
     // `PrivateStoreListBuy` for BUY, `RecipeShopSellList` for MANUFACTURE.
     if world.objects.has_component::<model::Player>(&npc_object_id) {
         helpers::send_action_failed(world, client_id);
-        if crate::game_loop::commerce::private_store::is_store_owner(world, npc_object_id) {
-            crate::game_loop::commerce::private_store::open_buyer_view(
+        if crate::game_loop::commerce::private_store::sell::is_store_owner(world, npc_object_id) {
+            crate::game_loop::commerce::private_store::sell::open_buyer_view(
                 world,
                 client_id,
                 object_id,
                 npc_object_id,
             );
-        } else if crate::game_loop::commerce::private_store::is_buy_store_owner(
+        } else if crate::game_loop::commerce::private_store::buy::is_buy_store_owner(
             world,
             npc_object_id,
         ) {
             // A buy store reads the other way round: the clicker is the seller.
-            crate::game_loop::commerce::private_store::open_seller_view(
+            crate::game_loop::commerce::private_store::buy::open_seller_view(
                 world,
                 client_id,
                 object_id,
@@ -1747,7 +1753,7 @@ pub(crate) fn interact_with_npc(
     ) && show_chat_window(world, client_id, npc_object_id, 0);
     // `if (PLAYER_MOVEMENT_BLOCK_TIME > 0) player.updateNotMoveUntil()`.
     if world.cfg.character.player_movement_block_time_ms > 0 {
-        crate::game_loop::space::position::update_not_move_until(world, object_id);
+        crate::game_loop::space::position::requests::update_not_move_until(world, object_id);
     }
     // `if (npc.isFakePlayer() && GeoEngine.canSeeTarget(player, npc))
     // player.getAI().setIntention(FOLLOW, npc)`: talking to a fake player

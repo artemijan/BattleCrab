@@ -172,7 +172,8 @@ fn the_training_dummies_stand_still_and_never_fight_back() {
     let (mut world, _db, _l) = combat_test_world();
     for dummy in [19546, 27457] {
         register_npc_kind(&mut world, dummy, "Monster");
-        let oid = game_loop::npc::spawn_npc_at(&mut world, dummy, 0, 0, 0, 0).expect("spawned");
+        let oid =
+            game_loop::npc::spawn::spawn_npc_at(&mut world, dummy, 0, 0, 0, 0).expect("spawned");
         assert!(
             world.objects.has_component::<CoreAiDisabled>(&oid),
             "{dummy}"
@@ -192,7 +193,7 @@ const GORDON: i32 = 29095;
 fn gordon_does_not_return_to_his_spawn_point() {
     let (mut world, _db, _l) = combat_test_world();
     register_npc_kind(&mut world, GORDON, "RaidBoss");
-    let oid = game_loop::npc::spawn_npc_at(&mut world, GORDON, 0, 0, 0, 0).expect("spawned");
+    let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, GORDON, 0, 0, 0, 0).expect("spawned");
     assert!(!game_loop::npc::spawn_scripts::returns_home(&world, oid));
 }
 

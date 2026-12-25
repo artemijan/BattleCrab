@@ -325,7 +325,7 @@ fn notify_party_window(world: &World, object_id: i32, flags: u16) {
 pub(crate) fn party_say(
     world: &World,
     speaker: i32,
-    line: &crate::game_loop::social::chat::ChatLine,
+    line: &crate::game_loop::social::chat::snoop::ChatLine,
 ) -> bool {
     let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&speaker).copied()
     else {

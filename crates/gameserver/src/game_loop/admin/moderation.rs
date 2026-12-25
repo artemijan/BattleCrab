@@ -15,7 +15,7 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets::{self, sm_ids};
 
-use super::{find_online_player, send_message};
+use super::{lookup::find_online_player, send_message};
 
 /// Java `command.substring(n)`: `None` where Java throws
 /// `StringIndexOutOfBoundsException` (the command is shorter than `n`).
@@ -105,7 +105,7 @@ pub(super) fn admin_gmchat(world: &mut World, object_id: i32, full: &str, menu: 
                 .is_some_and(|p| p.is_gm(&world.data))
         {
             cs.send(say.clone());
-            crate::game_loop::social::chat::mirror_say(world, s.player_object_id(), &say);
+            crate::game_loop::social::chat::snoop::mirror_say(world, s.player_object_id(), &say);
         }
     }
 }
@@ -951,13 +951,13 @@ pub(super) fn admin_login_unban(world: &mut World, client_id: u32, args: &[&str]
 pub(super) fn admin_find_ip(world: &mut World, client_id: u32, full: &str) {
     let Some(ip) = tail(full, 14).filter(|ip| *ip == "disconnected" || is_ipv4(ip)) else {
         send_message(world, client_id, "Usage: //find_ip <www.xxx.yyy.zzz>");
-        super::editchar::admin_character_list(world, client_id, 0);
+        super::editchar::find::admin_character_list(world, client_id, 0);
         return;
     };
     let disconnected = ip == "disconnected";
     let mut rows = String::new();
     let mut found = 0;
-    for oid in super::editchar::online_players(world) {
+    for oid in super::editchar::find::online_players(world) {
         let matches = if disconnected {
             crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid)
         } else {
@@ -967,7 +967,7 @@ pub(super) fn admin_find_ip(world: &mut World, client_id: u32, full: &str) {
             continue;
         }
         if let Some(p) = world.objects.get_component::<Player>(&oid) {
-            rows.push_str(&super::editchar::char_row(world, p));
+            rows.push_str(&super::editchar::find::char_row(world, p));
         }
         found += 1;
         if found > 20 {
@@ -1151,7 +1151,7 @@ pub(super) fn admin_repair_char(world: &mut World, client_id: u32, args: &[&str]
 pub(super) fn admin_serverinfo(world: &World, client_id: u32) {
     use data::model::game_time;
     let now = commons::util::now_millis();
-    let players = super::editchar::online_players(world);
+    let players = super::editchar::find::online_players(world);
     let all = players.len();
     let offline = players
         .iter()

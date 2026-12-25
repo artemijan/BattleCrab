@@ -98,7 +98,7 @@ fn set_quest(world: &mut World, quest: &str, cond: Option<i32>) {
 
 fn spawn(world: &mut World, npc_id: i32) -> i32 {
     let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
-    game_loop::npc::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
 fn event(world: &mut World, npc: i32, script: &str, event: &str) {
@@ -169,7 +169,7 @@ fn clear_monsters(world: &mut World, id: i32) {
         world.instances.status(id)
     );
     for npc in monsters {
-        game_loop::npc::npc_do_die(world, npc, PLAYER);
+        game_loop::npc::death::npc_do_die(world, npc, PLAYER);
     }
 }
 
@@ -274,7 +274,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     drain(&mut rx);
     for kill in 1..=5 {
         let skeleton = spawn(&mut world, SKELETON_WARRIOR);
-        game_loop::npc::npc_do_die(&mut world, skeleton, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, skeleton, PLAYER);
         let log = find_ex_opcode(&mut rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST)
             .expect("ExQuestNpcLogList");
         assert_eq!(npc_log_counts(&log), vec![(575113, kill)]);
@@ -283,7 +283,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     let telesha = npcs_of(&mut world, TELESHA)[0];
     // A sixth kill beside her summons no second Telesha.
     let skeleton = spawn(&mut world, SKELETON_WARRIOR);
-    game_loop::npc::npc_do_die(&mut world, skeleton, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, skeleton, PLAYER);
     assert_eq!(npcs_of(&mut world, TELESHA).len(), 1);
 
     first_talk(&mut world, telesha);
@@ -383,12 +383,12 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     let id = entered(&world, FORTRESS_TEMPLATE);
 
     for soldier in alive(&world, id, VAMPIRIC_SOLDIER) {
-        game_loop::npc::npc_do_die(&mut world, soldier, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, soldier, PLAYER);
     }
     advance_ticks(&mut world, 3);
     let hellman = alive(&world, id, VON_HELLMAN)[0];
     drain(&mut rx);
-    game_loop::npc::npc_do_die(&mut world, hellman, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, hellman, PLAYER);
     assert!(alive(&world, id, VON_HELLMAN).is_empty(), "deleted");
     advance_ticks(&mut world, 3);
     let kain = alive(&world, id, KAIN_FORTRESS)[0];
@@ -440,7 +440,7 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
     drain(&mut rx);
     world.force_roll(99);
     let eye = spawn(&mut world, NEBULITE_EYE);
-    game_loop::npc::npc_do_die(&mut world, eye, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, eye, PLAYER);
     world.clear_forced_rolls();
     let log = find_ex_opcode(&mut rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST)
         .expect("ExQuestNpcLogList");
@@ -455,19 +455,19 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
     ] {
         world.force_roll(99);
         let npc = spawn(&mut world, npc_id);
-        game_loop::npc::npc_do_die(&mut world, npc, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, npc, PLAYER);
         world.clear_forced_rolls();
     }
     // A losing roll drops nothing.
     world.force_roll(50);
     let golem = spawn(&mut world, NEBULITE_GOLEM);
-    game_loop::npc::npc_do_die(&mut world, golem, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, golem, PLAYER);
     world.clear_forced_rolls();
     assert_eq!(quest_var_int(&world, PLAYER, Q10753, "FlaskCount"), 0);
     for _ in 0..3 {
         world.force_roll(99);
         let npc = spawn(&mut world, NEBULITE_GOLEM);
-        game_loop::npc::npc_do_die(&mut world, npc, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, npc, PLAYER);
         world.clear_forced_rolls();
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(3));

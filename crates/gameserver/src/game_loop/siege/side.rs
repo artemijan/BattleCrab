@@ -6,7 +6,7 @@
 //! castle has neither.
 
 use crate::game_loop::helpers::send_to_player;
-use crate::game_loop::npc::{despawn_npc_by_oid, spawn_npc_at};
+use crate::game_loop::npc::{death::despawn_npc_by_oid, spawn::spawn_npc_at};
 use crate::game_loop::world::World;
 use data::model::castle::CastleSide;
 use db::DbCommand;

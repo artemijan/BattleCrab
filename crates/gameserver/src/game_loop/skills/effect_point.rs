@@ -29,7 +29,7 @@ pub(crate) fn spawn_effect_point(
     effect_despawn_ms: i32,
 ) {
     let Some(npc_oid) =
-        crate::game_loop::npc::spawn_summoned_npc_at(world, npc_id, (x, y, z), 0, owner_oid)
+        crate::game_loop::npc::spawn::spawn_summoned_npc_at(world, npc_id, (x, y, z), 0, owner_oid)
     else {
         return;
     };
@@ -95,9 +95,13 @@ pub(crate) fn spawn_plain_summon(
         .objects
         .get_component::<data::model::components::space::Position>(&owner_oid)
         .map_or(0, |p| p.heading);
-    let Some(npc_oid) =
-        crate::game_loop::npc::spawn_summoned_npc_at(world, npc_id, (x, y, z), heading, owner_oid)
-    else {
+    let Some(npc_oid) = crate::game_loop::npc::spawn::spawn_summoned_npc_at(
+        world,
+        npc_id,
+        (x, y, z),
+        heading,
+        owner_oid,
+    ) else {
         return;
     };
     // `Spawn.initializeNpc`: `npc.setShowSummonAnimation(isSummonSpawn)`.
@@ -168,5 +172,5 @@ pub(crate) fn handle_effect_point_cast(world: &mut World, npc_oid: i32) {
 /// `Npc.scheduleDespawn` firing: remove the totem from the world. The cast
 /// task dies with it (its next fire finds no living NPC).
 pub(crate) fn handle_effect_point_despawn(world: &mut World, npc_oid: i32) {
-    crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+    crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
 }

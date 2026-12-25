@@ -925,7 +925,8 @@ fn a_fairy_tree_is_immobile() {
     {
         register_npc_kind(&mut world, FAIRY_TREE, "Monster");
     }
-    let oid = game_loop::npc::spawn_npc_at(&mut world, FAIRY_TREE, 0, 0, 0, 0).expect("spawned");
+    let oid =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, FAIRY_TREE, 0, 0, 0, 0).expect("spawned");
     assert!(
         abnormal::is_movement_disabled(&world, oid),
         "the tree cannot move"
@@ -941,7 +942,8 @@ fn the_siege_headquarters_ignores_a_lethal_blow() {
     {
         register_npc_kind(&mut world, HEADQUARTERS, "Npc");
     }
-    let oid = game_loop::npc::spawn_npc_at(&mut world, HEADQUARTERS, 0, 0, 0, 0).expect("spawned");
+    let oid =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, HEADQUARTERS, 0, 0, 0, 0).expect("spawned");
     assert!(
         world
             .objects
@@ -1048,7 +1050,7 @@ fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
     }
     world.data.spawn_data.spawns = vec![template];
 
-    crate::game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::npc::spawn::spawn_all(&mut world);
     assert_eq!(
         npc_count(&mut world, DAY_MOB) + npc_count(&mut world, NIGHT_MOB),
         2
@@ -1116,7 +1118,7 @@ fn the_boot_pass_skips_groups_a_script_owns() {
         .spawns
         .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
 
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     assert_eq!(npc_count(&mut world, DAY_MOB), 0, "day half waits");
     assert_eq!(npc_count(&mut world, NIGHT_MOB), 0, "night half waits");
@@ -1147,7 +1149,7 @@ fn an_out_of_phase_respawn_is_refused() {
         (DAY_MOB, NIGHT_MOB)
     };
 
-    crate::game_loop::npc::handle_npc_respawn(
+    crate::game_loop::npc::death::handle_npc_respawn(
         &mut world,
         template_idx,
         out_of_phase_group,
@@ -1160,7 +1162,13 @@ fn an_out_of_phase_respawn_is_refused() {
         "the out-of-phase respawn is dropped"
     );
 
-    crate::game_loop::npc::handle_npc_respawn(&mut world, template_idx, in_phase_group, 0, None);
+    crate::game_loop::npc::death::handle_npc_respawn(
+        &mut world,
+        template_idx,
+        in_phase_group,
+        0,
+        None,
+    );
     assert_eq!(
         npc_count(&mut world, in_phase_mob),
         1,
@@ -1190,7 +1198,7 @@ fn no_random_activity_pins_its_npcs_down() {
     world.data.spawn_data.spawns.push(template);
     let template_idx = world.data.spawn_data.spawns.len() - 1;
 
-    let oid = game_loop::npc::spawn_one(&mut world, template_idx, 0, 0).expect("spawned");
+    let oid = game_loop::npc::spawn::spawn_one(&mut world, template_idx, 0, 0).expect("spawned");
     assert!(
         !spawn_scripts::random_walk_enabled(&world, oid, true),
         "the guard does not wander"
@@ -1428,7 +1436,7 @@ fn village_guards_stroll_around_their_post() {
         t.base_run_spd = 120.0;
         world.data.npc_data.insert_for_test(t);
     }
-    let oid = game_loop::npc::spawn_npc_at(&mut world, GUARD, 0, 0, 0, 0).expect("spawned");
+    let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, GUARD, 0, 0, 0, 0).expect("spawned");
 
     // The spawn hook armed the first stroll; fire it.
     area::handle_guard_random_walk(&mut world, oid);

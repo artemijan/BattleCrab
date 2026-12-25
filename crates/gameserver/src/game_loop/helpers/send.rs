@@ -127,7 +127,7 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
     let packet =
         server_packets::creature_say(0, data::enums::ChatType::Announcement, "", text, None);
     world.broadcast_to_all_online(&packet);
-    crate::game_loop::social::chat::mirror_say_to_all_online(world, &packet);
+    crate::game_loop::social::chat::snoop::mirror_say_to_all_online(world, &packet);
 }
 
 /// The full `SkillList` packet for an in-world player — their skill book plus

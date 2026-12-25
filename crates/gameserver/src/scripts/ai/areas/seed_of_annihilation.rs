@@ -9,7 +9,7 @@
 //! exploded the Maguen stood there until its minute was up.
 
 use crate::game_loop::npc::minions::add_minion;
-use crate::game_loop::npc::{introduce_npc, spawn_npc_at};
+use crate::game_loop::npc::{introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::skills::abnormal::has_abnormal_type;

@@ -798,7 +798,7 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
             npc.sweep_items = loot;
         }
         drain(&mut rx);
-        crate::game_loop::npc::npc_do_die(&mut world, MOB, KILLER);
+        crate::game_loop::npc::death::npc_do_die(&mut world, MOB, KILLER);
         sweepable_of(&drain(&mut rx)).expect("a Die packet was broadcast")
     };
 

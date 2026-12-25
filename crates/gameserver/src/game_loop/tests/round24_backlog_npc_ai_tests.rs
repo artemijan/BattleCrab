@@ -165,7 +165,7 @@ fn a_quest_timer_dies_with_its_npc() {
         false,
     );
     assert_eq!(world.quest_timers.len(), 1);
-    npc::despawn_npc_by_oid(&mut world, MOB);
+    npc::death::despawn_npc_by_oid(&mut world, MOB);
 
     assert_eq!(world.quest_timers.len(), 0);
 }

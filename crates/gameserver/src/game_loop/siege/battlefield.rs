@@ -134,7 +134,8 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
         return false;
     }
     // Plant it at z+50 (Java `spawnMe(x, y, z + 50)`) and register it.
-    let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, HQ_NPC_ID, x, y, z + 50, heading)
+    let Some(oid) =
+        crate::game_loop::npc::spawn::spawn_npc_at(world, HQ_NPC_ID, x, y, z + 50, heading)
     else {
         return false;
     };
@@ -367,7 +368,7 @@ pub(crate) fn spawn_towers(world: &mut World, castle_id: i32) {
     let mut flame_index = 0;
     for s in &towers {
         let Some(oid) =
-            crate::game_loop::npc::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
+            crate::game_loop::npc::spawn::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
         else {
             continue;
         };
@@ -461,7 +462,7 @@ pub(super) fn remove_towers(world: &mut World, castle_id: i32) {
         .unwrap_or_default();
     for oid in towers {
         flame_tower_gone(world, oid);
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
         if let Some(siege) = world.sieges.get_mut(&castle_id) {
             siege.spawned_npcs.retain(|&o| o != oid);
         }
@@ -562,7 +563,7 @@ fn spawn_guard(world: &mut World, castle_id: i32, index: usize, reuse: Option<i3
     else {
         return;
     };
-    let Some(oid) = crate::game_loop::npc::place_npc_at(
+    let Some(oid) = crate::game_loop::npc::spawn::place_npc_at(
         world,
         s.npc_id,
         (s.x, s.y, s.z),
@@ -608,7 +609,7 @@ pub(super) fn unspawn_siege_guards(world: &mut World, castle_id: i32) {
         None => return,
     };
     for oid in oids {
-        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
         if let Some(siege) = world.sieges.get_mut(&castle_id) {
             siege.spawned_npcs.retain(|&o| o != oid);
         }

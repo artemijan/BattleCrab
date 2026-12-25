@@ -4,7 +4,7 @@ use super::talking_island_tests::{PLAYER, SPOT};
 use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::in_zone;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};

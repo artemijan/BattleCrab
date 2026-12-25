@@ -135,7 +135,7 @@ fn moving_mob_death_broadcasts_stop_move() {
     );
     drain(&mut a_rx);
 
-    npc::npc_do_die(&mut world, npc_oid, 3001);
+    npc::death::npc_do_die(&mut world, npc_oid, 3001);
 
     let packets = drain(&mut a_rx);
     let stop_idx = packets

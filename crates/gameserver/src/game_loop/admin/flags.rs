@@ -570,7 +570,7 @@ pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i
     // over what is no creature), else the target, else self.
     let single = radius <= 0;
     let targets: Vec<i32> = if !single {
-        super::creatures_in_range(world, object_id, radius, true, true)
+        super::lookup::creatures_in_range(world, object_id, radius, true, true)
     } else {
         let target = target::current(world, object_id).unwrap_or(object_id);
         if !is_creature_or_door(world, target) {

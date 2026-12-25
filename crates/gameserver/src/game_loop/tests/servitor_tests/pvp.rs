@@ -120,7 +120,7 @@ fn a_summon_killing_blow_credits_its_owner() {
         .get_component_mut::<Player>(&OWNER)
         .unwrap()
         .exp = 0;
-    crate::game_loop::npc::npc_do_die(&mut world, FOE, servitor);
+    crate::game_loop::npc::death::npc_do_die(&mut world, FOE, servitor);
 
     let exp = world.objects.get_component::<Player>(&OWNER).unwrap().exp;
     assert!(
@@ -165,7 +165,7 @@ fn an_owner_and_their_summon_share_one_slice() {
         world.objects.get_component_mut::<Player>(&oid).unwrap().exp = 0;
     }
 
-    crate::game_loop::npc::npc_do_die(&mut world, FOE, servitor);
+    crate::game_loop::npc::death::npc_do_die(&mut world, FOE, servitor);
 
     let owner_exp = world.objects.get_component::<Player>(&OWNER).unwrap().exp;
     let rival_exp = world.objects.get_component::<Player>(&rival).unwrap().exp;

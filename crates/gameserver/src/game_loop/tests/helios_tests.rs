@@ -7,7 +7,7 @@ use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE as THRONE};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use data::model::components::player::AdminFlags;

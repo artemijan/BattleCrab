@@ -47,9 +47,9 @@ fn the_tavern_employees_call_to_all_who_see_them() {
     drain(&mut rx);
     first_talk(&mut world, near);
     assert!(any_html(&mut rx).is_empty(), "no chat window");
-    game_loop::npc::despawn_npc_by_oid(&mut world, near);
+    game_loop::npc::death::despawn_npc_by_oid(&mut world, near);
 
-    game_loop::npc::spawn_npc_at(&mut world, 34_202, SPOT.0 + 1500, SPOT.1, SPOT.2, 0)
+    game_loop::npc::spawn::spawn_npc_at(&mut world, 34_202, SPOT.0 + 1500, SPOT.1, SPOT.2, 0)
         .expect("spawned");
     drain(&mut rx);
     pass(&mut world, 18);

@@ -152,7 +152,7 @@ fn place_controller(world: &mut World) {
 
 fn place(world: &mut World, npc_id: i32, at: (i32, i32, i32, i32)) -> Option<i32> {
     let (x, y, z, heading) = at;
-    let npc = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
+    let npc = crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, heading)?;
     crate::game_loop::npc::introduce_npc(world, npc);
     Some(npc)
 }
@@ -172,7 +172,7 @@ fn end(world: &mut World) {
     for npc_id in COURT {
         for oid in world.npcs_with_id(npc_id).to_vec() {
             if instance_of(world, oid) == 0 {
-                crate::game_loop::npc::delete_me(world, oid);
+                crate::game_loop::npc::death::delete_me(world, oid);
             }
         }
     }

@@ -231,9 +231,8 @@ fn clan_command_player(
             .ok()
             .filter(|oid| world.objects.get_component::<Player>(oid).is_some())
             .ok_or(sm_ids::THAT_PLAYER_IS_NOT_ONLINE),
-        Some(token) => {
-            super::find_online_player(world, token).ok_or(sm_ids::INCORRECT_NAME_PLEASE_TRY_AGAIN)
-        }
+        Some(token) => super::lookup::find_online_player(world, token)
+            .ok_or(sm_ids::INCORRECT_NAME_PLEASE_TRY_AGAIN),
         None => target::current_player(world, gm_object_id).ok_or(sm_ids::INVALID_TARGET),
     };
     match found {

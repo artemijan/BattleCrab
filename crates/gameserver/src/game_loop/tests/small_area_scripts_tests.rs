@@ -6,7 +6,7 @@ use super::crystal_caverns_tests::stand;
 use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
 
 use super::*;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 use data::model::components::combat::Immobilized;
@@ -202,7 +202,7 @@ fn the_hatchling_flees_to_the_vortex_and_comes_back_grown() {
     for _ in 0..6 {
         let (mut world, mut rx) = world_of(85);
         stand(&mut world, PLAYER, (84_199, 119_000, -2944));
-        let spawn = game_loop::npc::spawn_npc_at;
+        let spawn = game_loop::npc::spawn::spawn_npc_at;
         let hatchling = spawn(&mut world, 23434, 84_199, 119_300, -2944, 0).unwrap();
         drain(&mut rx);
         combat::npc_receive_damage(
@@ -250,7 +250,7 @@ fn the_garden_of_genesis_bites() {
     stand(&mut world, PLAYER, (SPOT.0 + 2500, SPOT.1, SPOT.2));
     pass(&mut world, 55);
     assert_eq!(all(&mut world, &[18985, 18986]).len(), 1, "a trap is set");
-    game_loop::npc::despawn_npc_by_oid(&mut world, watchman);
+    game_loop::npc::death::despawn_npc_by_oid(&mut world, watchman);
     let trap = all(&mut world, &[18985, 18986])[0];
     let at = pos_of(&world, trap).unwrap();
     // Let the trap debuff land on a mortal player.
@@ -310,7 +310,7 @@ fn escorts_and_callers() {
         pass(&mut world, 8);
         assert_eq!(world.script_timers.len(), 0, "{npc} calls to nobody");
         stand(&mut world, PLAYER, SPOT);
-        game_loop::npc::despawn_npc_by_oid(&mut world, oid);
+        game_loop::npc::death::despawn_npc_by_oid(&mut world, oid);
     }
     let masa = npc_here(&mut world, 34257);
     let at = pos_of(&world, masa).unwrap();

@@ -99,7 +99,7 @@ fn delete_of_a_db_boss_drops_its_record() {
         .spawn_data
         .spawns
         .push(template("test/boss.xml", "boss", BOSS_ID, true, Vec::new()));
-    crate::game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let boss = world.npcs_with_id(BOSS_ID)[0];
     assert!(world.boss_spawn_refs.contains_key(&BOSS_ID));
@@ -154,7 +154,7 @@ fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
         ));
     }
     let second = world.data.spawn_data.spawns.len() - 1;
-    let npc = crate::game_loop::npc::spawn_one(&mut world, second, 0, 0).unwrap();
+    let npc = crate::game_loop::npc::spawn::spawn_one(&mut world, second, 0, 0).unwrap();
     aim(&mut world, npc);
     gm_cmd(&mut world, "delete");
     let content = std::fs::read_to_string(&file).unwrap();
@@ -242,7 +242,8 @@ fn quest_info_lists_the_timers() {
 fn undying_invis_and_ave_reach_npcs() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     register_npc_vitals(&mut world, MOB_ID, "Monster", 1, 100.0, 50.0);
-    let npc = crate::game_loop::npc::spawn_npc_at(&mut world, MOB_ID, 1200, 1000, 0, 0).unwrap();
+    let npc =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, MOB_ID, 1200, 1000, 0, 0).unwrap();
     aim(&mut world, npc);
     drain(&mut gm);
 

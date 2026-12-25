@@ -623,7 +623,7 @@ fingerprint = "7346dbc31de87bf3"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "74067794df7028fc"
+fingerprint = "72902e5746e98d53"
 reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
@@ -1515,7 +1515,7 @@ fingerprint = "ff585982cc6aa27b"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "37dee2185aacf16d"
+fingerprint = "e79e910abe6d7a71"
 reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
@@ -2195,7 +2195,7 @@ fingerprint = "c8fe3703f005993d"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "a06ac1e8606c4526"
+fingerprint = "c4bb6d958730994e"
 reason = "boss timer handlers of the same shape over different groups"
 
 [[ignore]]
@@ -2535,7 +2535,7 @@ fingerprint = "ff1e574d8fb8fdca"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "a8d11c1792e8857d"
+fingerprint = "53e9cef27c3ed8ce"
 reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
@@ -2595,10 +2595,6 @@ fingerprint = "e113ded896ebe415"
 reason = "different buff searches (by abnormal type vs by skill id), each returning its own level"
 
 [[ignore]]
-fingerprint = "6338b78d60aff2b3"
-reason = "inventory reads of different item facts (template id vs paperdoll slot)"
-
-[[ignore]]
 fingerprint = "3fdcdfdef398e2be"
 reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"
 
@@ -2617,3 +2613,7 @@ reason = "read-parse-default-0 shape over different sources: a player variable v
 [[ignore]]
 fingerprint = "0e82f1f5bdb1dc5f"
 reason = "Same shape, different question: item_id_of returns the instance's item id, item_is_equipped asks whether it sits in a paperdoll slot. Both read one Inventory component; nothing to share."
+
+[[ignore]]
+fingerprint = "de7796f38c851122"
+reason = "admin page pair: the same call with the active or the passive page flag"

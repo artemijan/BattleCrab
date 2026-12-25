@@ -31,7 +31,8 @@ fn raina_world(level: i32, race: i32, class: i32) -> (World, UnboundedReceiver<b
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     set_level_race_class(&mut world, PLAYER, level, race, class);
     let raina =
-        game_loop::npc::spawn_npc_at(&mut world, RAINA, SPOT.0 + 50, SPOT.1, SPOT.2, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, RAINA, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+            .unwrap();
     world.objects.add_components(&PLAYER, LastFolkNpc(raina));
     (world, rx, raina)
 }

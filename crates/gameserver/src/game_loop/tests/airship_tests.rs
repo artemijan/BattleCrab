@@ -32,10 +32,24 @@ fn fixture() -> Fixture {
         let t = dist::npcs().get(id).unwrap().clone();
         world.data.npc_data.insert_for_test(t);
     }
-    crate::game_loop::npc::spawn_npc_at(&mut world, GLUDIO_DEVICE, -149360, 252936, -136, 16384)
-        .unwrap();
-    crate::game_loop::npc::spawn_npc_at(&mut world, GRACIA_DEVICE, -186809, 244435, 2671, 19409)
-        .unwrap();
+    crate::game_loop::npc::spawn::spawn_npc_at(
+        &mut world,
+        GLUDIO_DEVICE,
+        -149360,
+        252936,
+        -136,
+        16384,
+    )
+    .unwrap();
+    crate::game_loop::npc::spawn::spawn_npc_at(
+        &mut world,
+        GRACIA_DEVICE,
+        -186809,
+        244435,
+        2671,
+        19409,
+    )
+    .unwrap();
     let rider = ingame_caster(&mut world, 1, RIDER, AT_GLUDIO.0, AT_GLUDIO.1);
     let ship = airships::spawn_gludio_gracia(&mut world);
     Fixture { world, rider, ship }

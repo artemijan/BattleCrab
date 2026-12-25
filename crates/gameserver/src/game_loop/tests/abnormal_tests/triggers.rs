@@ -916,12 +916,12 @@ fn by_kill_fires_when_the_bearer_kills_its_victim_type() {
     use model::skill::effects::AttackerType;
     let (mut world, _db, _l) = magic_type_world(by_kill(AttackerType::Creature));
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, CASTER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, CASTER);
     assert!(has_buff(&world, CASTER, 9418), "a Creature kill fires it");
 
     let (mut world, _db, _l) = magic_type_world(by_kill(AttackerType::Player));
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, CASTER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, CASTER);
     assert!(
         !has_buff(&world, CASTER, 9418),
         "a monster is not a Player victim"

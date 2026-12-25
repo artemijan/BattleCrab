@@ -1370,14 +1370,14 @@ fn a_boss_spawn_is_announced_server_wide() {
     drain(&mut rx);
 
     // An ordinary mob is silent.
-    game_loop::npc::spawn_npc_at(&mut world, 20001, 0, 0, 0, 0);
+    game_loop::npc::spawn::spawn_npc_at(&mut world, 20001, 0, 0, 0, 0);
     assert!(
         drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
         "no line for a plain monster"
     );
 
     // The raid boss announces itself twice: chat + on screen.
-    let boss = game_loop::npc::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    let boss = game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
     let out = drain(&mut rx);
     assert!(
         out.iter().any(|p| p[0] == server_packets::opcodes::SAY2),
@@ -1393,7 +1393,8 @@ fn a_boss_spawn_is_announced_server_wide() {
     // exists (see `spawn_minion_npc_at`).
     let _ = boss;
     drain(&mut rx);
-    game_loop::npc::spawn_minion_npc_at(&mut world, 25001, 0, 0, 0, 0, None).expect("spawned");
+    game_loop::npc::spawn::spawn_minion_npc_at(&mut world, 25001, 0, 0, 0, 0, None)
+        .expect("spawned");
     assert!(
         drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
         "a minion is a reinforcement, not an event"
@@ -1401,7 +1402,7 @@ fn a_boss_spawn_is_announced_server_wide() {
 
     world.cfg.boss_announcements.raidboss_spawn = false;
     drain(&mut rx);
-    game_loop::npc::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0);
+    game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0);
     assert!(
         drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
         "the flag gates it"
@@ -1421,9 +1422,10 @@ fn a_boss_defeat_is_announced_server_wide() {
     t.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(t);
 
-    let quiet = game_loop::npc::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    let quiet =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
     drain(&mut rx);
-    game_loop::npc::npc_do_die(&mut world, quiet, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, quiet, 3001);
     assert!(
         !drain(&mut rx)
             .iter()
@@ -1432,9 +1434,9 @@ fn a_boss_defeat_is_announced_server_wide() {
     );
 
     world.cfg.boss_announcements.raidboss_defeat = true;
-    let boss = game_loop::npc::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    let boss = game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
     drain(&mut rx);
-    game_loop::npc::npc_do_die(&mut world, boss, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, boss, 3001);
     let out = drain(&mut rx);
     assert!(
         out.iter().any(|p| p[0] == server_packets::opcodes::SAY2),
@@ -1675,7 +1677,7 @@ fn random_spawns_jitter_only_ordinary_monsters() {
     // admin spawn keeps its coordinates, because Java's `AbstractScript.addSpawn`
     // explicitly restores them for a scripted monster.
     let spawn_at = |world: &mut World, id: i32| -> (i32, i32) {
-        game_loop::npc::randomize_spawn_point(world, id, 1000, 1000, 0, 0)
+        game_loop::npc::spawn::randomize_spawn_point(world, id, 1000, 1000, 0, 0)
     };
 
     // An ordinary monster moves (over many spawns, at least one lands off the

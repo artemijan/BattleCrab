@@ -8,7 +8,7 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::minions::count_spawned_minions;
-use crate::game_loop::npc::{npc_do_die, spawn_npc_at};
+use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at};
 use data::model::components::player::AdminFlags;
 use data::zone_data::ZoneKind;
 
@@ -119,11 +119,11 @@ fn a_zofan_brings_the_family_its_spawn_line_names() {
         FAMILY.iter().filter(|p| params.contains_key(**p)).count()
     };
     assert!(named > 1);
-    let zofan = game_loop::npc::spawn_one(&mut world, s, g, n).expect("spawned");
+    let zofan = game_loop::npc::spawn::spawn_one(&mut world, s, g, n).expect("spawned");
     assert_eq!(count_spawned_minions(&world, zofan), named);
 
     let (s, g, n) = lines_with(&world, 23215, "i_childrengarden_guard")[0];
-    let guard = game_loop::npc::spawn_one(&mut world, s, g, n).expect("spawned");
+    let guard = game_loop::npc::spawn::spawn_one(&mut world, s, g, n).expect("spawned");
     assert_eq!(
         count_spawned_minions(&world, guard),
         0,

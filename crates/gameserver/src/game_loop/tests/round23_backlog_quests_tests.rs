@@ -10,7 +10,7 @@ const NO_QUEST: &str = "You are either not on a quest that involves this NPC";
 
 fn kill_one(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
-    crate::game_loop::npc::npc_do_die(world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(world, mob, PLAYER);
 }
 
 /// 10812's last proof plays the item sound and the step's together, as

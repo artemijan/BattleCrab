@@ -314,7 +314,8 @@ fn a_polygon_territory_point_is_inside_and_in_the_band() {
     let (xs, ys) = (vec![0, 1000, 0], vec![0, 0, 1000]);
     for _ in 0..50 {
         let (x, y, z) =
-            crate::game_loop::npc::polygon_territory_point(&mut rng, &xs, &ys, -500, -400).unwrap();
+            crate::game_loop::npc::spawn::polygon_territory_point(&mut rng, &xs, &ys, -500, -400)
+                .unwrap();
         assert!(x + y <= 1000, "({x}, {y}) is inside");
         assert!((-500..=-400).contains(&z));
     }

@@ -274,7 +274,7 @@ fn a_player_of_a_side_logs_in_in_its_colours() {
 /// `ExceededOnlineLimit.htm`.
 #[test]
 fn the_crowded_side_waits_at_the_character_list() {
-    use crate::game_loop::client::lobby::handle_character_select;
+    use crate::game_loop::client::lobby::select::handle_character_select;
     for enabled in [false, true] {
         let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
         world.data.root = data::DIST_GAME.to_string();
@@ -313,7 +313,7 @@ fn the_crowded_side_waits_at_the_character_list() {
 /// `StartingLocation`.
 #[test]
 fn a_new_character_starts_at_the_faction_start() {
-    use crate::game_loop::client::lobby::handle_character_create;
+    use crate::game_loop::client::lobby::create::handle_character_create;
     for enabled in [false, true] {
         let (mut world, mut db, _link) = combat_test_world();
         world.cfg.custom_misc.faction_system_enabled = enabled;

@@ -614,20 +614,22 @@ fn run_boss_task(world: &mut World, task: ScheduledTask) {
         }
         ScheduledTask::OrfenDespawnGuards => orfen::handle_despawn_guards(world),
         ScheduledTask::FrintezzaIntro { instance_id, step } => {
-            frintezza::handle_intro_step(world, instance_id, step)
+            frintezza::intro::handle_intro_step(world, instance_id, step)
         }
         ScheduledTask::FrintezzaFight { instance_id, step } => {
-            frintezza::handle_fight_step(world, instance_id, step)
+            frintezza::fight::handle_fight_step(world, instance_id, step)
         }
-        ScheduledTask::FrintezzaSong { instance_id } => frintezza::handle_song(world, instance_id),
+        ScheduledTask::FrintezzaSong { instance_id } => {
+            frintezza::fight::handle_song(world, instance_id)
+        }
         ScheduledTask::FrintezzaDemons { instance_id } => {
-            frintezza::handle_demon_spawn(world, instance_id)
+            frintezza::fight::handle_demon_spawn(world, instance_id)
         }
         ScheduledTask::FrintezzaFinish { instance_id, step } => {
-            frintezza::handle_finish_step(world, instance_id, step)
+            frintezza::fight::handle_finish_step(world, instance_id, step)
         }
         ScheduledTask::ScarletSkill { instance_id } => {
-            frintezza::handle_scarlet_skill(world, instance_id)
+            frintezza::scarlet_ai::handle_scarlet_skill(world, instance_id)
         }
         ScheduledTask::BossRespawn { spawn_ref } => {
             boss_respawn::handle_boss_respawn(world, spawn_ref);
@@ -695,13 +697,13 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
             (world.script_hooks.trex_attack)(world, trex_oid, player_oid);
         }
         ScheduledTask::DespawnNpc { npc_oid } => {
-            npc::despawn_npc_by_oid(world, npc_oid);
+            npc::death::despawn_npc_by_oid(world, npc_oid);
         }
         ScheduledTask::NpcSuicide { npc_oid } => {
             // Java `doDie(null)`. Killer 0 is inert on every reward and
             // aggro path (both gate on the killer being playable), so this
             // is the animation and the corpse and nothing else.
-            npc::npc_do_die(world, npc_oid, 0);
+            npc::death::npc_do_die(world, npc_oid, 0);
         }
         ScheduledTask::NpcAttackReady { npc_oid } => {
             ai::on_npc_attack_ready(world, npc_oid);
@@ -713,7 +715,7 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
             minions::handle_minion_respawn(world, master_object_id, minion_object_id);
         }
         ScheduledTask::NpcDecay { npc_object_id } => {
-            npc::handle_npc_decay(world, npc_object_id);
+            npc::death::handle_npc_decay(world, npc_object_id);
         }
         ScheduledTask::NpcRespawn {
             spawn_idx,
@@ -729,7 +731,7 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
                 .copied()
                 .unwrap_or(0);
             if epoch == current {
-                npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx, object_id);
+                npc::death::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx, object_id);
             }
         }
         ScheduledTask::RuntimeSpawnRespawn { spawn, object_id } => {

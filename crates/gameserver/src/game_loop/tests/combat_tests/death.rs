@@ -215,7 +215,7 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
     drain(&mut b_rx);
 
     // Player 1 lands the kill — the corpse stays selected (sweep window).
-    npc::npc_do_die(&mut world, npc_oid, 3001);
+    npc::death::npc_do_die(&mut world, npc_oid, 3001);
     let got_unselect = |packets: &[Vec<u8>], player_oid: i32| {
         packets
             .iter()
@@ -241,7 +241,7 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
 
     // Corpse decays → both clients get their own TargetUnselected (payload
     // carries the *deselecting* player's id) and both server-side targets clear.
-    npc::handle_npc_decay(&mut world, npc_oid);
+    npc::death::handle_npc_decay(&mut world, npc_oid);
     assert!(
         got_unselect(&drain(&mut a_rx), 3001),
         "killer's ring clears at decay"
@@ -491,7 +491,7 @@ fn dead_monster_decays_and_respawns() {
     }
     .into();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = game_loop::npc::spawn_one(&mut world, 0, 0, 0).expect("spawned");
+    let npc_oid = game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     world
         .objects
         .get_component_mut::<TargetRef>(&3001)
@@ -678,7 +678,7 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     );
 
     // Kill it → the spoil list rolls into the corpse's sweep loot.
-    npc::npc_do_die(&mut world, npc_oid, 3001);
+    npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert_eq!(
         world
             .objects
@@ -762,7 +762,7 @@ fn plunder_sweeps_a_live_mob_once() {
                 == server_packets::sm_ids::PLUNDER_SKILL_HAS_BEEN_ALREADY_USED_ON_THIS_TARGET
     }));
 
-    npc::npc_do_die(&mut world, npc_oid, 3001);
+    npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert!(
         world
             .objects
@@ -889,7 +889,7 @@ fn a_dying_monster_drops_its_effects() {
             ..test_buff()
         }]),
     );
-    game_loop::npc::npc_do_die(&mut world, npc_oid, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert!(
         world
             .objects

@@ -401,7 +401,7 @@ fn begin(world: &mut World, i: usize) {
             arena::set_team(world, player, colour);
         }
         if let Some(&(npc_id, (x, y, z))) = template(world, i).towers.get(team) {
-            let tower = npc::spawn_npc_at(world, npc_id, x, y, z, 0);
+            let tower = npc::spawn::spawn_npc_at(world, npc_id, x, y, z, 0);
             // `UCTower.getTeam()`: the tower wears its team's circle, which
             // `NpcInfo` carries; the port spawned it with none.
             if let Some(oid) = tower
@@ -622,7 +622,7 @@ fn finish(world: &mut World, i: usize) -> usize {
     }
     for team in 0..2 {
         if let Some(tower) = arena_mut(world, i).teams[team].tower.take() {
-            npc::despawn_npc_by_oid(world, tower);
+            npc::death::despawn_npc_by_oid(world, tower);
         }
     }
     reward(world, i, winner);

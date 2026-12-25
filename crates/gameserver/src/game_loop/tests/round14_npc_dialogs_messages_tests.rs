@@ -87,8 +87,9 @@ fn link_html_checks_range_only() {
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, "Merchant");
     let mut rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let npc =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     world.objects.add_components(&PLAYER, LastFolkNpc(npc));
     world
         .objects
@@ -117,8 +118,9 @@ fn lower_case_link_bypass_keeps_its_npc() {
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, "Merchant");
     let mut rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let npc =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     world.objects.add_components(&PLAYER, LastFolkNpc(npc));
     drain(&mut rx);
     handle_request_bypass_to_server(
@@ -141,8 +143,9 @@ fn come_here_calls_the_targeted_npc_over() {
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     register_npc_kind(&mut world, 30001, "Merchant");
     let _rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0 + 600, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let npc =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 600, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     world.objects.add_components(&PLAYER, TargetRef(Some(npc)));
     let intention = |world: &World| {
         world
@@ -176,8 +179,9 @@ fn npc_say_uses_the_display_id() {
     t.display_id = 22_228;
     world.data.npc_data.insert_for_test(t);
     let mut rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 900_100, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let npc =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 900_100, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     drain(&mut rx);
     game_loop::npc::say::npc_say(&world, npc, 1_800_001);
     assert_eq!(npc_say_ids(&drain(&mut rx)), vec![1_000_000 + 22_228]);
@@ -191,7 +195,7 @@ fn npc_general_say_carries_1250() {
     register_npc_kind(&mut world, 30001, "Folk");
     let mut near = ingame_player(&mut world, CID, PLAYER, SPOT.0 + 1000, SPOT.1, SPOT.2);
     let mut far = ingame_player(&mut world, 2, PLAYER + 1, SPOT.0 + 1800, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
+    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
         .expect("spawned");
     drain(&mut near);
     drain(&mut far);

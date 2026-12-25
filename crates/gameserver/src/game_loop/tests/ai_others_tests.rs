@@ -16,7 +16,7 @@ fn others_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// An NPC next to wherever the player is now.
 fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = position::pos_of(world, PLAYER).unwrap();
-    game_loop::npc::spawn_npc_at(world, npc_id, x + 50, y, z, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 50, y, z, 0).expect("spawned")
 }
 
 fn bypass(world: &mut World, npc: i32, rest: &str) {
@@ -309,7 +309,7 @@ fn the_fame_manager_trades_fame_for_a_pk() {
 /// An NPC `dist` units east of the player.
 fn npc_east(world: &mut World, npc_id: i32, dist: i32) -> i32 {
     let (x, y, z) = position::pos_of(world, PLAYER).unwrap();
-    game_loop::npc::spawn_npc_at(world, npc_id, x + dist, y, z, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + dist, y, z, 0).expect("spawned")
 }
 
 fn attack(world: &mut World, npc: i32) {
@@ -358,7 +358,8 @@ fn the_clan_flag_blesses_the_clan() {
         .unwrap()
         .clan_id = 77;
     let at = position::pos_of(&world, PLAYER).unwrap();
-    let flag = game_loop::npc::spawn_summoned_npc_at(&mut world, 19269, at, 0, PLAYER).unwrap();
+    let flag =
+        game_loop::npc::spawn::spawn_summoned_npc_at(&mut world, 19269, at, 0, PLAYER).unwrap();
     advance_ticks(&mut world, 11);
     assert!(crate::game_loop::skills::abnormal::has_buff(
         &world, PLAYER, 15095
@@ -380,7 +381,8 @@ fn the_clan_flag_blesses_the_clan() {
 fn a_death_gate_closes_after_thirty_seconds() {
     let (mut world, _rx) = others_world();
     let at = position::pos_of(&world, PLAYER).unwrap();
-    let gate = game_loop::npc::spawn_summoned_npc_at(&mut world, 14927, at, 0, PLAYER).unwrap();
+    let gate =
+        game_loop::npc::spawn::spawn_summoned_npc_at(&mut world, 14927, at, 0, PLAYER).unwrap();
     let stray = npc_east(&mut world, 14927, 300);
     advance_ticks(&mut world, 301);
     assert!(!alive(&world, gate));
@@ -873,7 +875,7 @@ fn the_clan_gate_jump_needs_the_lords_gate() {
 
 fn summoned_here(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = position::pos_of(world, PLAYER).unwrap();
-    game_loop::npc::spawn_summoned_npc_at(world, npc_id, (x + 50, y, z), 0, PLAYER)
+    game_loop::npc::spawn::spawn_summoned_npc_at(world, npc_id, (x + 50, y, z), 0, PLAYER)
         .expect("spawned")
 }
 
@@ -928,7 +930,8 @@ fn furnace_room(world: &mut World) -> (i32, Vec<i32>) {
     let (x, y, z) = position::pos_of(world, PLAYER).unwrap();
     let burners: Vec<i32> = (0..9)
         .map(|i| {
-            game_loop::npc::spawn_npc_at(world, 18913, x + 100 + i * 40, y + 60, z, 0).unwrap()
+            game_loop::npc::spawn::spawn_npc_at(world, 18913, x + 100 + i * 40, y + 60, z, 0)
+                .unwrap()
         })
         .collect();
     (npc_here(world, 32758), burners)
@@ -1398,7 +1401,7 @@ fn a_party_runs_a_kamaloka_labyrinth() {
         .into_iter()
         .find(|&n| n != shaman)
         .unwrap();
-    game_loop::npc::npc_do_die(&mut world, minion, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, minion, PLAYER);
     advance_world(&mut world, 260);
     let alive = |world: &World| {
         world
@@ -1414,10 +1417,10 @@ fn a_party_runs_a_kamaloka_labyrinth() {
             .count()
     };
     assert_eq!(alive(&world), 9, "the minion is back");
-    game_loop::npc::npc_do_die(&mut world, shaman, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, shaman, PLAYER);
     assert!(kamaloka_buff(&world, boss, 5699), "the boss is weakened");
 
-    game_loop::npc::npc_do_die(&mut world, boss, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, boss, PLAYER);
     assert!(
         instances::instance_time(&mut world, MATE, 73).is_some(),
         "locked out"

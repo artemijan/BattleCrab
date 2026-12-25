@@ -6,7 +6,7 @@ use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::skills::trap;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
@@ -290,7 +290,7 @@ fn traps_call_the_garrison_on_players_alone() {
     let count = |world: &World| [22541, 22544].map(|n| living(world, n).len());
     let before = count(&world);
     let (x, y, z) = pos_of(&world, first).unwrap();
-    game_loop::npc::spawn_npc_at(&mut world, 22536, x, y, z, 0).unwrap();
+    game_loop::npc::spawn::spawn_npc_at(&mut world, 22536, x, y, z, 0).unwrap();
     pass(&mut world, 5);
     assert!(trap::is_trap(&world, first));
     assert_eq!(count(&world), before);

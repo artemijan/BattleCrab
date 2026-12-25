@@ -24,7 +24,8 @@ fn world_with(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let rx = ingame_bundle(&mut world, 1, vec![], bundle);
     set_level_race_class(&mut world, PLAYER, 30, HUMAN, WARRIOR_CLASS);
     let npc =
-        game_loop::npc::spawn_npc_at(&mut world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+            .unwrap();
     world.objects.add_components(&PLAYER, LastFolkNpc(npc));
     (world, rx, npc)
 }

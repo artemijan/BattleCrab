@@ -391,7 +391,7 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
 
     let fallen = guards[0];
     crate::game_loop::npc::bosses::orfen::on_guard_killed(&mut world, fallen);
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, fallen);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, fallen);
     assert_eq!(guards_of(&mut world).len(), 3);
     advance_ticks(&mut world, 3_590);
     assert_eq!(guards_of(&mut world).len(), 3, "not before six minutes");

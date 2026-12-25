@@ -143,7 +143,7 @@ pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
 /// (Java never answers `INVALID_TARGET` here), cycles through the three noble
 /// levels: none → Noble → Exalted → none, each with its own line to the player.
 pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i32) {
-    let target = super::target_player(world, gm_object_id);
+    let target = super::lookup::target_player(world, gm_object_id);
     let Some((noble, exalted)) = world
         .objects
         .get_component::<Player>(&target)

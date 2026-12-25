@@ -9,7 +9,7 @@ use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR as LAIR};
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
@@ -140,7 +140,7 @@ fn daichir_lets_a_raid_in() {
     appear(&mut world);
     assert_eq!(within(&world, LAIR), RAID.len());
     // The way out, for one.
-    let device = game_loop::npc::spawn_npc_at(&mut world, DEVICE, 75445, -182112, -9880, 0);
+    let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182112, -9880, 0);
     event(&mut world, device.unwrap(), SCRIPT, "exitEarthWyrnCave");
     appear(&mut world);
     assert_eq!(within(&world, LAIR), RAID.len() - 1);

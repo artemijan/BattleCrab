@@ -7,7 +7,7 @@ use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::character::sit_stand;
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::space::zones;
@@ -64,7 +64,7 @@ fn tavern() -> (World, Vec<Rx>, i32) {
     }
     make_party(&mut world, &party(), LootRule::FindersKeepers);
     let spawn = |world: &mut World, npc, (x, y, z)| {
-        let oid = game_loop::npc::spawn_npc_at(world, npc, x, y, z, 0).unwrap();
+        let oid = game_loop::npc::spawn::spawn_npc_at(world, npc, x, y, z, 0).unwrap();
         game_loop::npc::introduce_npc(world, oid);
         oid
     };

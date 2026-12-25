@@ -202,12 +202,12 @@ fn an_instanced_raid_kill_counts_for_the_party_in_range() {
     world.objects.get_component_mut::<Position>(&B).unwrap().x = 50_000;
 
     add_test_npc(&mut world, NPC_OID, 29_001, "RaidBoss", 40, 0, 0, 0);
-    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, A);
+    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, A);
     assert_eq!(entry(&world, A, 7003), None, "open world");
 
     add_test_npc(&mut world, NPC_OID + 1, 29_001, "RaidBoss", 40, 0, 0, 0);
     world.objects.add_components(&(NPC_OID + 1), InstanceId(7));
-    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID + 1, A);
+    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 1, A);
     assert_eq!(status(&world, A, 7003), Some(MissionStatus::Available));
     assert_eq!(entry(&world, B, 7003), None, "out of range");
 }
@@ -218,7 +218,7 @@ fn an_instanced_monster_kill_does_not_count() {
     let (mut world, _db, _a, _b) = setup(vec![mission(7003, MissionHandler::Boss, 1, true)]);
     add_test_npc(&mut world, NPC_OID, 20_001, "Monster", 40, 0, 0, 0);
     world.objects.add_components(&NPC_OID, InstanceId(7));
-    crate::game_loop::npc::npc_do_die(&mut world, NPC_OID, A);
+    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, A);
     assert_eq!(entry(&world, A, 7003), None);
 }
 

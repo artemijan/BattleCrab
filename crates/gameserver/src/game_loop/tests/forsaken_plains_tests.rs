@@ -81,7 +81,7 @@ fn q10401_to_q10709_the_guardian_giant() {
         hate_on(&world, akum, PLAYER) >= 999.0,
         "and goes for the player"
     );
-    game_loop::npc::npc_do_die(&mut world, akum, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, akum, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10403), Some(3));
     event(&mut world, novian, Q10403, "33866-07.html");
     assert!(quest_completed(&world, PLAYER, Q10403));
@@ -102,7 +102,7 @@ fn q10401_to_q10709_the_guardian_giant() {
     advance_ticks(&mut world, 40);
     assert_eq!(quest_cond(&world, PLAYER, Q10709), Some(2));
     let cursed = first_of(&world, CURSED_AKUM).expect("Akum comes back cursed");
-    game_loop::npc::npc_do_die(&mut world, cursed, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, cursed, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10709), Some(3));
     event(&mut world, novian, Q10709, "33866-07.html");
     assert!(quest_completed(&world, PLAYER, Q10709));
@@ -149,7 +149,7 @@ fn q10782_to_q10784_the_ertheia_plains() {
             .unwrap_or_default();
         for mob in predators {
             if killed.insert(mob) {
-                game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+                game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
             }
         }
     }

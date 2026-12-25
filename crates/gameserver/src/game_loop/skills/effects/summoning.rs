@@ -83,7 +83,7 @@ pub(crate) fn summon_npc(
             .filter(|&oid| crate::game_loop::npc::npc_id_of(world, oid) == Some(npc_id))
             .collect();
         for oid in earlier {
-            crate::game_loop::npc::on_decay(world, oid);
+            crate::game_loop::npc::death::on_decay(world, oid);
         }
     }
     for _ in 0..npc_count {

@@ -50,7 +50,7 @@ fn a_blocked_plain_walk_stops_at_the_server_position() {
         .add_components(&ME, data::model::components::combat::MoveToIntent);
     drain(&mut rx);
 
-    crate::game_loop::space::position::handle_cannot_move_anymore(
+    crate::game_loop::space::position::move_to::handle_cannot_move_anymore(
         &mut world,
         1,
         &cannot_move_body(500, 500, 0, 0),
@@ -77,7 +77,7 @@ fn a_blocked_attack_chase_lands_on_the_client_point() {
     walking(&mut world, ME);
     drain(&mut rx);
 
-    crate::game_loop::space::position::handle_cannot_move_anymore(
+    crate::game_loop::space::position::move_to::handle_cannot_move_anymore(
         &mut world,
         1,
         &cannot_move_body(500, 500, 0, 0),
@@ -140,7 +140,7 @@ fn a_despawned_attack_target_is_forgotten() {
     );
     walking(&mut world, ME);
 
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, FOLK);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, FOLK);
 
     assert!(!world.objects.has_component::<Intent>(&ME));
     assert!(!world.objects.has_component::<PathWait>(&ME));

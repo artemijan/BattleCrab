@@ -38,7 +38,7 @@ fn venoms_gatekeeper_stays_away_until_venom_lives() {
             })
         })
         .expect("the gatekeeper's spawn line");
-    game_loop::npc::spawn_one(&mut world, line.0, line.1, line.2).expect("spawned");
+    game_loop::npc::spawn::spawn_one(&mut world, line.0, line.1, line.2).expect("spawned");
     advance_world(&mut world, 2);
     assert!(alive(&world, GATEKEEPER).is_empty(), "deleted");
     advance_world(&mut world, 700);
@@ -108,8 +108,9 @@ fn a_monster_on_a_seed_of_annihilation_way_goes_to_its_end() {
 fn a_campfire_going_out_sends_every_idle_leader_home() {
     let (mut world, _rx) = ti_world(85);
     let fire = npc_here(&mut world, 18_927);
-    let leader = game_loop::npc::spawn_npc_at(&mut world, 22_786, SPOT.0 + 250, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
+    let leader =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 22_786, SPOT.0 + 250, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
     {
         let n = world
             .objects

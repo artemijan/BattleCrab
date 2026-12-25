@@ -42,7 +42,7 @@ fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
 pub(super) fn kill_rolling(world: &mut World, npc_id: i32, roll: i32) {
     let mob = npc_here(world, npc_id);
     world.force_rolls([roll; 200]);
-    game_loop::npc::npc_do_die(world, mob, PLAYER);
+    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
     world.clear_forced_rolls();
 }
 
@@ -328,7 +328,8 @@ fn q567_basic_mission_isle_of_souls() {
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 2);
     let at = world.objects.get_component::<Position>(&PLAYER).unwrap();
     assert_eq!((at.x, at.y), (146632, 26760));
-    let penny = game_loop::npc::spawn_npc_at(&mut world, PENNY, 146632, 26760, -2213, 0).unwrap();
+    let penny =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146632, 26760, -2213, 0).unwrap();
     assert!(page(&mut world, &mut rx, penny, Q567).contains("34413-10.html"));
     event(&mut world, penny, Q567, "34413-10.html");
     assert!(quest_completed(&world, PLAYER, Q567));

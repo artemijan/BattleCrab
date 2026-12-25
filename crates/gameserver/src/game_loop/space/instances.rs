@@ -68,7 +68,7 @@ pub(crate) fn spawn_template_npc(
             .get(template_id)?
             .groups
             .get(group_idx)?;
-        let (x, y, z) = crate::game_loop::npc::random_territory_point(
+        let (x, y, z) = crate::game_loop::npc::spawn::random_territory_point(
             &mut world.rng.borrow_mut(),
             &world.geo,
             &group.territories,
@@ -78,8 +78,15 @@ pub(crate) fn spawn_template_npc(
     } else {
         (spawn.x, spawn.y, spawn.z, spawn.heading)
     };
-    let oid =
-        crate::game_loop::npc::spawn_minion_npc_at(world, spawn.npc_id, x, y, z, heading, reuse)?;
+    let oid = crate::game_loop::npc::spawn::spawn_minion_npc_at(
+        world,
+        spawn.npc_id,
+        x,
+        y,
+        z,
+        heading,
+        reuse,
+    )?;
     let reused = reuse == Some(oid);
     world.objects.add_components(&oid, InstanceId(instance_id));
     world
@@ -100,7 +107,7 @@ pub(crate) fn spawn_template_npc(
     }
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
-    crate::game_loop::npc::on_spawn_announce(world, oid);
+    crate::game_loop::npc::spawn::on_spawn_announce(world, oid);
     // `Monster.onSpawn`: a leader brings its escort, and the line's own.
     if reused {
         crate::game_loop::npc::minions::readopt_escort(world, oid);
@@ -421,11 +428,12 @@ pub(crate) fn spawn_npc(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading, None)?;
+    let oid =
+        crate::game_loop::npc::spawn::spawn_minion_npc_at(world, npc_id, x, y, z, heading, None)?;
     world.objects.add_components(&oid, InstanceId(instance_id));
     world.instances.record_npc(instance_id, oid);
     crate::game_loop::npc::introduce_npc(world, oid);
-    crate::game_loop::npc::on_spawn_announce(world, oid);
+    crate::game_loop::npc::spawn::on_spawn_announce(world, oid);
     // `Spawn.initializeNpc`: its escort comes with it.
     crate::game_loop::npc::minions::spawn_minions(world, oid);
     Some(oid)
@@ -669,7 +677,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
         .map(|i| i.npcs.clone())
         .unwrap_or_default();
     for npc_oid in npcs {
-        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     }
     let doors = world
         .instances
@@ -688,7 +696,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
 /// spawned (`SpawnTemplate.despawn`).
 pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {
     for npc_oid in group_npcs(world, instance_id, group_name) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     }
 }
 
@@ -700,7 +708,7 @@ pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
         .map(|i| std::mem::take(&mut i.npcs))
         .unwrap_or_default();
     for npc_oid in npcs {
-        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     }
 }
 

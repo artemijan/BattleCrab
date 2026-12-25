@@ -3,6 +3,7 @@
 
 use super::client::dispatch::*;
 use super::client::lobby::*;
+use super::client::lobby::{create::*, delete::*, enter_world::*, select::*};
 use super::combat::handle_attack_request;
 use super::combat::target::*;
 use super::net::*;
@@ -10,6 +11,7 @@ use super::skills::acquire::handle_request_acquire_skill;
 use super::skills::cast::*;
 use super::skills::*;
 use super::space::position::*;
+use super::space::position::{move_to::*, requests::*};
 use crate::game_loop;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::death::handle_request_restart_point;
@@ -1833,7 +1835,7 @@ fn ingame_bundle(
 ) -> UnboundedReceiver<bytes::Bytes> {
     let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
     let (session, spawn) = entering_session(client_id, out_tx, chars, bundle).into_ingame();
-    crate::game_loop::client::lobby::spawn_into(spawn, world);
+    crate::game_loop::client::lobby::enter_world::spawn_into(spawn, world);
     world
         .clients
         .insert(client_id, ClientSession::InGame(session));
@@ -2130,7 +2132,7 @@ fn kill_mob_at(
 ) {
     add_test_npc(world, mob_oid, npc_id, "Monster", level, x, y, 0);
     world.force_roll(roll);
-    game_loop::npc::npc_do_die(world, mob_oid, 3001);
+    game_loop::npc::death::npc_do_die(world, mob_oid, 3001);
 }
 
 /// [`kill_mob_at`] at the spot these fixtures put a mob by default, `(30, 0, 0)`
@@ -4226,7 +4228,7 @@ fn first_talk(world: &mut World, player: i32, npc: i32) {
 }
 
 fn slay(world: &mut World, player: i32, npc: i32) {
-    game_loop::npc::npc_do_die(world, npc, player);
+    game_loop::npc::death::npc_do_die(world, npc, player);
 }
 
 fn hit(world: &mut World, player: i32, npc: i32) {

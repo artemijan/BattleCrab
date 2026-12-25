@@ -47,7 +47,7 @@ pub fn dist_world(install_scripts: fn(&mut World)) -> BenchWorld {
     let data = GameData::load_from(DIST_ROOT);
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
     install_scripts(&mut world);
-    crate::game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::doors::spawn_doors(&mut world);
     crate::game_loop::space::static_objects::spawn_static_objects(&mut world);
     BenchWorld {
@@ -75,7 +75,7 @@ impl BenchWorld {
             .into_lobby(vec![])
             .into_entering(bundle);
         let (session, bundle) = s.into_ingame();
-        crate::game_loop::client::lobby::spawn_into(bundle, &mut self.world);
+        crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut self.world);
         self.world
             .clients
             .insert(client_id, ClientSession::InGame(session));
@@ -135,7 +135,7 @@ pub fn begin_move(world: &mut World, client_id: u32, object_id: i32, dest: (i32,
     let Some(cur) = maybe_position(world, object_id) else {
         return;
     };
-    super::space::position::start_move(world, client_id, object_id, cur, dest, None);
+    super::space::position::move_to::start_move(world, client_id, object_id, cur, dest, None);
 }
 
 /// Move an object to (x, y, z) maintaining the region index + zone flags —

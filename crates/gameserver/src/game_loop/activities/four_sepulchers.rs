@@ -336,7 +336,7 @@ pub(crate) fn handle_mysterious_chest(world: &mut World, sepulcher: i32) {
     let wave = world.four_sepulchers.progress[FsState::idx(sepulcher)];
     for (s, room, x, y, z, h) in CHEST_SPAWNS {
         if s == sepulcher && room == wave {
-            crate::game_loop::npc::spawn_npc_at(world, MYSTERIOUS_CHEST, x, y, z, h);
+            crate::game_loop::npc::spawn::spawn_npc_at(world, MYSTERIOUS_CHEST, x, y, z, h);
             break;
         }
     }
@@ -357,7 +357,7 @@ pub(crate) fn spawn_next_wave(world: &mut World, sepulcher: i32) {
     let mut spawned = Vec::new();
     for r in rows {
         if let Some(oid) =
-            crate::game_loop::npc::spawn_npc_at(world, r.npc_id, r.x, r.y, r.z, r.heading)
+            crate::game_loop::npc::spawn::spawn_npc_at(world, r.npc_id, r.x, r.y, r.z, r.heading)
         {
             spawned.push(oid);
         }
@@ -419,7 +419,7 @@ pub(crate) fn handle_wave_check(world: &mut World, sepulcher: i32) {
             let (hx, hy, hz) = start_hall(sepulcher_manager(sepulcher));
             (hx, hy, hz)
         });
-        crate::game_loop::npc::spawn_npc_at(world, KEY_CHEST, x, y, z, 0);
+        crate::game_loop::npc::spawn::spawn_npc_at(world, KEY_CHEST, x, y, z, 0);
     } else if wave == 5 {
         world.four_sepulchers.progress[idx] = wave + 1;
         spawn_next_wave(world, sepulcher);
@@ -495,8 +495,8 @@ pub(crate) fn on_boss_killed(world: &mut World, boss_oid: i32, killer: i32) {
     spawn_next_wave(world, sepulcher);
     // `addSpawn(TELEPORTER, npc, true, 0, false)`: about the corpse.
     if let Some(p) = maybe_position(world, boss_oid) {
-        let (dx, dy) = crate::game_loop::npc::random_spawn_offset(world);
-        crate::game_loop::npc::spawn_npc_at(world, TELEPORTER, p.x + dx, p.y + dy, p.z, 0);
+        let (dx, dy) = crate::game_loop::npc::spawn::random_spawn_offset(world);
+        crate::game_loop::npc::spawn::spawn_npc_at(world, TELEPORTER, p.x + dx, p.y + dy, p.z, 0);
     }
 }
 
@@ -550,7 +550,7 @@ fn clear_hall(world: &mut World, zone_id: i32) {
         });
     }
     for (oid, region) in goners {
-        crate::game_loop::npc::despawn_npc(world, oid, region);
+        crate::game_loop::npc::death::despawn_npc(world, oid, region);
     }
 }
 

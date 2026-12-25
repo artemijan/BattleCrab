@@ -196,7 +196,7 @@ By directory:
 | `chat/channels/ChatAlliance.java` | 69 | audited | game_loop/social/chat.rs | R2 chat §1.1, §1.7 |
 | `chat/channels/ChatClan.java` | 66 | audited | game_loop/social/chat.rs | R2 chat §1.4, §1.7 |
 | `chat/channels/ChatGeneral.java` | 131 | audited | game_loop/social/chat.rs | R2 chat §1.3, "Compared" |
-| `chat/channels/ChatHeroVoice.java` | 99 | audited | game_loop/social/chat.rs | R2 chat "Compared" |
+| `chat/channels/ChatHeroVoice.java` | 99 | audited | game_loop/social/chat/channels.rs | R2 chat "Compared" |
 | `chat/channels/ChatParty.java` | 66 | audited | game_loop/social/chat.rs, party.rs | R2 chat §1.4, §1.7 |
 | `chat/channels/ChatPartyMatchRoom.java` | 87 | audited | game_loop/social/chat.rs | R2 chat "Compared" |
 | `chat/channels/ChatPartyRoomAll.java` | 63 | audited | game_loop/social/chat.rs | R2 chat "Compared" |
@@ -206,7 +206,7 @@ By directory:
 | `chat/channels/ChatShout.java` | 133 | audited | game_loop/social/chat.rs | R2 chat §1.2, §1.13 |
 | `chat/channels/ChatTrade.java` | 133 | audited | game_loop/social/chat.rs | R2 chat §1.2, "Compared" |
 | `chat/channels/ChatWhisper.java` | 149 | audited | game_loop/social/chat.rs | R2 chat §1.8, "Compared" |
-| `chat/channels/ChatWorld.java` | 146 | audited | game_loop/social/chat.rs | R2 chat "Compared" |
+| `chat/channels/ChatWorld.java` | 146 | audited | game_loop/social/chat/channels.rs | R2 chat "Compared" |
 
 ### chat/commands/admin
 
@@ -546,7 +546,7 @@ The four admin batches bring both to about 99 %. Ordered by gameplay impact:
 | A1 | **Admin: characters and moderation.** EditChar (1,768), Punishment, ChangeAccessLevel, Menu, Kick, Disconnect, Hwid, RepairChar, Gm, GmChat, Target, TargetSay, ServerInfo, Online, Login, Shutdown, Messages, Petition, Admin, Html, Help, Test, MissingHtmls, Reload | 24 | 5,757 | `admin/{editchar,moderation,menu,gm_util,world_cmds,missing_htmls}.rs` |
 | A2 | **Admin: stats, items, skills.** Skill, Buffs, Effects, CreateItem, DestroyItems, Enchant, Element, Augment, ExpSp, Level, Vitality, Heal, Res, Kill, Invul, Hide, SuperHaste, GmSpeed, Transform, Ride, PcCafePoints, PrimePoints, Premium, Camera | 24 | 5,606 | `admin/{skills,effects,items,character,vitals,flags,teleport,transforms,mounts,points,premium}.rs` |
 | A3 | **Admin: world.** Spawn, Delete, Scan, Summon, Teleport, Goto, Geodata, PathNode, Zone, ZoneBuild, Regions, Fence, DoorControl, Debug, Instance, InstanceZone, Shop, PForge, Announcements | 19 | 6,155 | `admin/{spawn,teleport,geo_editor,world_cmds,zone_build,fences,debug_draw,instance,pforge,announcements}.rs` |
-| A4 | **Admin residences, events, bosses; voiced commands.** Castle, ClanHall, FortSiege, Clan, Pledge, CursedWeapons, GrandBoss, GraciaSeeds, Olympiad, Events, FightCalculator, Quest, ShowQuests; the voiced internals (AutoPlay 777, AutoPotion, Banking, ChatAdmin, Online, Premium, Offline, ExperienceGain; R2 compared only their gates) | 21 | 5,118 | `admin/{castle,pledge,fort_siege,cursed_weapons,grand_boss,gracia_seeds,olympiad,events,fight_calculator}.rs`, `automation/`, `social/chat.rs`, `commerce/offline_trade.rs` |
+| A4 | **Admin residences, events, bosses; voiced commands.** Castle, ClanHall, FortSiege, Clan, Pledge, CursedWeapons, GrandBoss, GraciaSeeds, Olympiad, Events, FightCalculator, Quest, ShowQuests; the voiced internals (AutoPlay 777, AutoPotion, Banking, ChatAdmin, Online, Premium, Offline, ExperienceGain; R2 compared only their gates) | 21 | 5,118 | `admin/{castle,pledge,fort_siege,cursed_weapons,grand_boss,gracia_seeds,olympiad,events,fight_calculator}.rs`, `automation/`, `social/chat/voiced.rs`, `commerce/offline_trade.rs` |
 
 **Not ported (8 units, 433 lines), for a port task rather than an audit:**
 the GM shift-click windows (DoorShiftClick, ItemShiftClick, PlayerShiftClick,

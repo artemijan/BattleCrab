@@ -7,7 +7,7 @@ use super::penny_missions_tests::page;
 use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::npc::death::npc_do_die;
 use data::model::command_channel::CommandChannel;
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;

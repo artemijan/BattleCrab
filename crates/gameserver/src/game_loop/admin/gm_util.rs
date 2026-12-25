@@ -128,7 +128,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
             for listener in world.in_game_player_oids().collect::<Vec<_>>() {
                 if chat::block_list::is_not_blocked(world, listener, object_id) {
                     helpers::send_to_player(world, listener, say.clone());
-                    chat::mirror_say(world, listener, &say);
+                    chat::snoop::mirror_say(world, listener, &say);
                 }
             }
         }
@@ -151,7 +151,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
                 );
                 return;
             }
-            let points = chat::world_chat_points(world, target);
+            let points = chat::channels::world_chat_points(world, target);
             if sub == "see" {
                 let used = helpers::player_var_int(
                     world,
@@ -193,7 +193,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
                 value.1,
             );
             if world.cfg.general.world_chat_enabled {
-                let left = chat::world_chat_points_left(world, target);
+                let left = chat::channels::world_chat_points_left(world, target);
                 helpers::send_to_player(world, target, server_packets::ex_world_chat_cnt(left));
             }
         }
@@ -216,7 +216,7 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
     let mut ips = rustc_hash::FxHashSet::default();
     let (mut total, mut online, mut offline) = (0, 0, 0);
     let (mut peace, mut not_peace, mut instanced, mut combat) = (0, 0, 0, 0);
-    for oid in super::editchar::online_players(world) {
+    for oid in super::editchar::find::online_players(world) {
         total += 1;
         if let Some(addr) = helpers::client_for_player(world, oid)
             .and_then(|cid| world.clients.get(&cid))
@@ -322,7 +322,7 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
             .filter(|&o| o == target || helpers::instance_of(world, o) == inst)
             .collect();
         for receiver in receivers {
-            crate::game_loop::social::chat::mirror_say(world, receiver, &say);
+            crate::game_loop::social::chat::snoop::mirror_say(world, receiver, &say);
         }
     }
 }

@@ -59,7 +59,8 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+        .expect("spawned")
 }
 
 pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
@@ -103,7 +104,7 @@ pub(super) fn cond(world: &World) -> Option<i32> {
 
 fn kill_all(world: &mut World, id: i32, npc_id: i32) {
     for npc in alive(world, id, npc_id) {
-        game_loop::npc::npc_do_die(world, npc, PLAYER);
+        game_loop::npc::death::npc_do_die(world, npc, PLAYER);
     }
 }
 
@@ -274,7 +275,7 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     let wraith = at_the_wraith(&mut world, id);
     strike_at(&mut world, wraith, 70.0);
     assert_eq!(status(&world, id), 3);
-    game_loop::npc::npc_do_die(&mut world, wraith, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, wraith, PLAYER);
     assert_eq!(cond(&world), Some(3));
     assert!(alive(&world, id, HERMUNCUS).is_empty(), "removeNpcs");
     advance_ticks(&mut world, 251);

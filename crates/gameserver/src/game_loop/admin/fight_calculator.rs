@@ -181,8 +181,8 @@ fn handle_show(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
                 return;
             };
             let (Some(a), Some(b)) = (
-                crate::game_loop::npc::detached_npc(world, mid1),
-                crate::game_loop::npc::detached_npc(world, mid2),
+                crate::game_loop::npc::spawn::detached_npc(world, mid1),
+                crate::game_loop::npc::spawn::detached_npc(world, mid2),
             ) else {
                 return;
             };

@@ -28,7 +28,7 @@ fn a_fake_players_name_is_refused() {
     let (mut world, ..) = combat_test_world();
     let create = |world: &mut World, name: &str| {
         let mut rx = lobby(world);
-        crate::game_loop::client::lobby::handle_character_create(
+        crate::game_loop::client::lobby::create::handle_character_create(
             world,
             9,
             &character_create_body(name, 0),
@@ -39,7 +39,7 @@ fn a_fake_players_name_is_refused() {
         let mut rx = lobby(world);
         let mut w = PacketWriter::new();
         w.write_string(name);
-        crate::game_loop::client::lobby::handle_request_character_name_creatable(
+        crate::game_loop::client::lobby::create::handle_request_character_name_creatable(
             world,
             9,
             &w.into_bytes(),
@@ -205,7 +205,7 @@ fn sa_world() -> (
 fn select_slot_0(world: &mut World) {
     let mut w = PacketWriter::new();
     w.write_i32(0);
-    crate::game_loop::client::lobby::handle_character_select(world, 9, &w.into_bytes());
+    crate::game_loop::client::lobby::select::handle_character_select(world, 9, &w.into_bytes());
 }
 
 fn verify(world: &mut World, pin: &str) {

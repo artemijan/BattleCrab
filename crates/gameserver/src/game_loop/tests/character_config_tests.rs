@@ -889,7 +889,7 @@ fn forbidden_names_are_matched_as_substrings() {
 /// `handle_character_create` itself, with Java's `REASON_INCORRECT_NAME` (4).
 #[test]
 fn character_create_refuses_a_forbidden_name() {
-    use crate::game_loop::client::lobby::handle_character_create;
+    use crate::game_loop::client::lobby::create::handle_character_create;
     use network::server_packets::opcodes;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -1141,6 +1141,6 @@ fn listed_ids_are_auto_looted_with_auto_loot_off() {
     add_hate(&mut world, NPC_OID + 40, 3001, 100.0, 100.0);
     // Every roll of the kill passes (the 70% adena line among them).
     world.force_rolls([0; 12]);
-    game_loop::npc::npc_do_die(&mut world, NPC_OID + 40, 3001);
+    game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 40, 3001);
     assert_eq!(adena_of(&world, 3001), 5);
 }

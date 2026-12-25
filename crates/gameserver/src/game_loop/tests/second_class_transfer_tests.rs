@@ -62,7 +62,8 @@ fn certification_world(start_of_fate_done: bool) -> (World, UnboundedReceiver<by
 }
 
 fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+        .expect("spawned")
 }
 
 fn event(world: &mut World, npc: i32, event: &str) {
@@ -176,14 +177,14 @@ fn a_human_warrior_becomes_a_gladiator() {
     assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(2));
 
     let kanilov = spawn(&mut world, KANILOV);
-    game_loop::npc::npc_do_die(&mut world, kanilov, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, kanilov, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(3));
 
     let joel = spawn(&mut world, JOEL);
     event(&mut world, joel, "33516-03.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(4));
     let poslof = spawn(&mut world, POSLOF);
-    game_loop::npc::npc_do_die(&mut world, poslof, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, poslof, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(5));
 
     let schuazen = spawn(&mut world, SCHUAZEN);
@@ -193,7 +194,7 @@ fn a_human_warrior_becomes_a_gladiator() {
     assert!(has_usm(&drain(&mut rx), 4), "SECOND_TRANSFER_QUEST");
 
     let sakum = spawn(&mut world, SAKUM);
-    game_loop::npc::npc_do_die(&mut world, sakum, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, sakum, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(7));
     assert_eq!(item_count(&world, PLAYER, SHINE_STONE), 1);
 

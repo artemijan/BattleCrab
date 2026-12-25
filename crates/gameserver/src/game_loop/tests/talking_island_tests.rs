@@ -44,7 +44,8 @@ pub(super) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 /// An NPC next to the player.
 pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+        .expect("spawned")
 }
 
 pub(super) fn complete(world: &mut World, quest: &str) {
@@ -142,7 +143,7 @@ fn q10541_trains_on_the_dummies() {
 
     for _ in 0..4 {
         let dummy = npc_here(&mut world, DUMMY);
-        game_loop::npc::npc_do_die(&mut world, dummy, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, dummy, PLAYER);
     }
     assert_eq!(
         quest_cond(&world, PLAYER, Q10541),
@@ -162,7 +163,7 @@ fn q10541_trains_on_the_dummies() {
 
     for _ in 0..4 {
         let dummy = npc_here(&mut world, DUMMY);
-        game_loop::npc::npc_do_die(&mut world, dummy, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, dummy, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10541), Some(5));
     talk(&mut world, shannon, Q10541);
@@ -284,9 +285,9 @@ fn q10542_museum_run() {
         Some(game_loop::quests::DamageReturn::Override(max * 0.5))
     );
 
-    game_loop::npc::npc_do_die(&mut world, thieves[0], PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, thieves[0], PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(4));
-    game_loop::npc::npc_do_die(&mut world, thieves[1], PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, thieves[1], PLAYER);
     assert_eq!(
         quest_cond(&world, PLAYER, Q10542),
         Some(5),
@@ -424,7 +425,7 @@ const SEBION: i32 = 32978;
 /// Kill `npc_id` next to the player.
 pub(super) fn kill(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
-    game_loop::npc::npc_do_die(world, mob, PLAYER);
+    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
 }
 
 /// The master of the player's race offers the quest, another race's master

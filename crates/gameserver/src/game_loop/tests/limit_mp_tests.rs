@@ -70,12 +70,12 @@ fn world_chat_points_add_to_the_daily_quota() {
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let base = world.cfg.general.world_chat_points_per_day;
     assert_eq!(
-        crate::game_loop::social::chat::world_chat_points(&world, PLAYER),
+        crate::game_loop::social::chat::channels::world_chat_points(&world, PLAYER),
         base
     );
     set_add_modifier(&mut world, PLAYER, Stat::WorldChatPoints, 10.0);
     assert_eq!(
-        crate::game_loop::social::chat::world_chat_points(&world, PLAYER),
+        crate::game_loop::social::chat::channels::world_chat_points(&world, PLAYER),
         base + 10
     );
 }

@@ -15,7 +15,7 @@
 //! arrive from the DB thread. That keeps boot asynchronous (no blocking wait on
 //! the DB) while preserving the "DB wins" rule.
 //!
-//! [`spawn_all`]: crate::game_loop::npc::spawn_all
+//! [`spawn_all`]: crate::game_loop::npc::spawn::spawn_all
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
@@ -60,9 +60,12 @@ pub(crate) fn resolve_boot(world: &mut World, rows: Vec<NpcRespawnRow>) {
             }
             // Alive (or due): place it, restoring stored vitals when we have them.
             _ => {
-                if let Some(oid) =
-                    crate::game_loop::npc::spawn_one(world, spawn_ref.0, spawn_ref.1, spawn_ref.2)
-                {
+                if let Some(oid) = crate::game_loop::npc::spawn::spawn_one(
+                    world,
+                    spawn_ref.0,
+                    spawn_ref.1,
+                    spawn_ref.2,
+                ) {
                     if let Some(r) = row {
                         restore_vitals(world, oid, r.cur_hp, r.cur_mp);
                     }
@@ -155,10 +158,10 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     if !is_db_saved(world, spawn_ref) || respawn <= 0 {
         return;
     }
-    let (min, max) = crate::game_loop::npc::respawn_window_secs(respawn, random);
+    let (min, max) = crate::game_loop::npc::death::respawn_window_secs(respawn, random);
     let min = (f64::from(min) * world.cfg.npc.raid_min_respawn_multiplier) as i32;
     let max = ((f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier) as i32).max(min);
-    let delay_secs = crate::game_loop::npc::schedule_line_respawn(
+    let delay_secs = crate::game_loop::npc::death::schedule_line_respawn(
         world,
         spawn_ref,
         (min, max),
@@ -219,7 +222,7 @@ pub(crate) fn handle_boss_respawn(world: &mut World, spawn_ref: (usize, usize, u
         return;
     }
     if let Some(oid) =
-        crate::game_loop::npc::spawn_one(world, spawn_ref.0, spawn_ref.1, spawn_ref.2)
+        crate::game_loop::npc::spawn::spawn_one(world, spawn_ref.0, spawn_ref.1, spawn_ref.2)
         && let Some(npc_id) = npc_id_of(world, oid)
     {
         persist_alive(world, npc_id, oid);

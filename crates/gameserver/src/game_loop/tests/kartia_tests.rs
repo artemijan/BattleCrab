@@ -83,7 +83,7 @@ pub(super) fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
 fn clear(world: &mut World, id: i32) {
     for npc_id in 19220..=19237 {
         for oid in in_world(world, id, npc_id) {
-            game_loop::npc::npc_do_die(world, oid, PLAYER);
+            game_loop::npc::death::npc_do_die(world, oid, PLAYER);
         }
     }
 }
@@ -188,7 +188,7 @@ fn solo_labyrinth() {
     assert!(!door_open(&world, id, DOORS[1]));
     assert!(!door_open(&world, id, DOORS[2]));
     let watchman = in_world(&world, id, WATCHMAN)[0];
-    game_loop::npc::npc_do_die(&mut world, watchman, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, watchman, PLAYER);
     assert!(door_open(&world, id, DOORS[2]));
 
     // Room 3: the rest of room 2 dies behind the door; three stages.
@@ -210,7 +210,7 @@ fn solo_labyrinth() {
         .get_component::<model::Player>(&PLAYER)
         .unwrap()
         .exp;
-    game_loop::npc::npc_do_die(&mut world, zellaka, adolph);
+    game_loop::npc::death::npc_do_die(&mut world, zellaka, adolph);
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(2));
     let gained = world
         .objects
@@ -236,7 +236,7 @@ fn monsters_wake_on_sight() {
     place(&mut world, PLAYER, (-107700, 22037, -10962));
     for helper in [ADOLPH, 33611, 33613, 33615, 33618] {
         for oid in in_world(&world, id, helper) {
-            game_loop::npc::despawn_npc_by_oid(&mut world, oid);
+            game_loop::npc::death::despawn_npc_by_oid(&mut world, oid);
         }
     }
     let walks = |world: &World| {
@@ -344,9 +344,9 @@ fn helpers() {
 
     // Eliyah's spirits go with him.
     let eliyah = in_world(&world, id, 33615)[0];
-    game_loop::npc::npc_do_die(&mut world, eliyah, spirit);
+    game_loop::npc::death::npc_do_die(&mut world, eliyah, spirit);
     assert!(in_world(&world, id, 33618).is_empty());
-    game_loop::npc::npc_do_die(&mut world, adolph, spirit);
+    game_loop::npc::death::npc_do_die(&mut world, adolph, spirit);
     assert!(world.instances.get(id).is_none());
     assert_eq!(instances::instance_of_for_test(&world, PLAYER), 0);
 }
@@ -420,7 +420,7 @@ fn party_labyrinth() {
     // The Watchman down, room 2 opens though his guards live; and then
     // nothing more happens by itself.
     let watchman = in_world(&world, id, 19231)[0];
-    game_loop::npc::npc_do_die(&mut world, watchman, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, watchman, PLAYER);
     pass(&mut world, 6);
     assert!(door_open(&world, id, DOORS[1]));
     clear(&mut world, id);
@@ -463,7 +463,7 @@ fn party_labyrinth() {
     let near = *world.objects.get_component::<Position>(&zellaka).unwrap();
     place(&mut world, PLAYER, (near.x, near.y, near.z));
     place(&mut world, MATE, (-109201, 22021, -10819));
-    game_loop::npc::npc_do_die(&mut world, zellaka, MATE);
+    game_loop::npc::death::npc_do_die(&mut world, zellaka, MATE);
     assert_eq!(quest_cond(&world, PLAYER, Q494), Some(2));
     assert_eq!(quest_cond(&world, MATE, Q494), Some(1));
 }
@@ -902,7 +902,7 @@ fn party_room_3() {
     assert!(!door_open(&world, id, DOORS[1]));
 
     let watchman = in_world(&world, id, 19231)[0];
-    game_loop::npc::npc_do_die(&mut world, watchman, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, watchman, PLAYER);
     assert!(door_open(&world, id, DOORS[2]));
     let at = (-111618, 18200, -10319);
     let late = instances::spawn_npc(&mut world, id, 19231, at.0, at.1 + 2500, at.2, 0).unwrap();
@@ -942,7 +942,7 @@ fn party_room_3() {
         player.unwrap().exp
     };
     let before = exp(&world);
-    game_loop::npc::npc_do_die(&mut world, zellaka, 0);
+    game_loop::npc::death::npc_do_die(&mut world, zellaka, 0);
     assert_eq!(exp(&world), before);
 
     // They look for a fight themselves, before anyone strikes them.

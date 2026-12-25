@@ -161,14 +161,14 @@ fn no_spawns_places_nothing() {
 
     let mut off = spawn_world();
     assert!(
-        crate::game_loop::npc::spawn_all(&mut off) > 0,
+        crate::game_loop::npc::spawn::spawn_all(&mut off) > 0,
         "sanity: the spawn list places an NPC with the key off"
     );
 
     let mut on = spawn_world();
     on.cfg.general.no_spawns = true;
     assert_eq!(
-        crate::game_loop::npc::spawn_all(&mut on),
+        crate::game_loop::npc::spawn::spawn_all(&mut on),
         0,
         "NoSpawns places nothing"
     );
@@ -190,7 +190,7 @@ fn the_server_news_is_the_alternative_to_a_clan_notice() {
     drain(&mut rx);
 
     fn popups(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
-        crate::game_loop::client::lobby::show_clan_notice_at_login(world, 1, 100);
+        crate::game_loop::client::lobby::enter_world::show_clan_notice_at_login(world, 1, 100);
         drain(rx)
             .iter()
             .filter(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)

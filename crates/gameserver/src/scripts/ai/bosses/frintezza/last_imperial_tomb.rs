@@ -120,18 +120,18 @@ impl QuestScript for LastImperialTomb {
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
         if skill_id == DEWDROP_SKILL {
             let (portrait, caster) = (ctx.npc, ctx.player);
-            crate::game_loop::npc::npc_do_die(ctx.world, portrait, caster);
+            crate::game_loop::npc::death::npc_do_die(ctx.world, portrait, caster);
         }
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let (killer, npc, npc_id) = (ctx.player, ctx.npc, ctx.npc_id);
         if npc_id == SCARLET2 {
-            frintezza::on_scarlet_killed(ctx.world, killer);
+            frintezza::fight::on_scarlet_killed(ctx.world, killer);
         } else if DEMONS.contains(&npc_id) {
-            frintezza::on_demon_killed(ctx.world, killer);
+            frintezza::fight::on_demon_killed(ctx.world, killer);
         } else if PORTRAITS.contains(&npc_id) {
-            frintezza::on_portrait_killed(ctx.world, killer, npc);
+            frintezza::fight::on_portrait_killed(ctx.world, killer, npc);
         } else {
             frintezza::on_monster_killed(ctx.world, killer, npc, npc_id);
         }
@@ -161,11 +161,11 @@ impl QuestScript for LastImperialTomb {
             }
             return;
         }
-        frintezza::on_scarlet_spell_finished(ctx.world, npc);
+        frintezza::scarlet_ai::on_scarlet_spell_finished(ctx.world, npc);
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let (npc, npc_id) = (ctx.npc, ctx.npc_id);
-        frintezza::on_scarlet_attack(ctx.world, npc, npc_id);
+        frintezza::fight::on_scarlet_attack(ctx.world, npc, npc_id);
     }
 }

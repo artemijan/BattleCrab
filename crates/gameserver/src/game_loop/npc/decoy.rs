@@ -44,7 +44,8 @@ pub(crate) fn summon(
         return;
     };
     let decoy_skill = template.ai_skill_params.contains_key("decoy_skill");
-    let Some(oid) = super::spawn_summoned_npc_at(world, npc_id, (x, y, z), heading, owner) else {
+    let Some(oid) = super::spawn::spawn_summoned_npc_at(world, npc_id, (x, y, z), heading, owner)
+    else {
         return;
     };
     let life_ms = if despawn_ms > 0 {
@@ -152,6 +153,6 @@ fn schedule_next(world: &mut World, oid: i32, d: &Decoy) {
 /// `Decoy.unSummon`: the tasks stop, and a live decoy leaves the world.
 pub(crate) fn unsummon(world: &mut World, oid: i32) {
     if world.objects.has_component::<Decoy>(&oid) && !helpers::is_dead(world, oid) {
-        super::despawn_npc_by_oid(world, oid);
+        super::death::despawn_npc_by_oid(world, oid);
     }
 }

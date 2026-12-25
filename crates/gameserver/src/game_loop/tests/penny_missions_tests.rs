@@ -250,7 +250,8 @@ fn q562_altar_of_evil() {
         world.objects.get_component::<Position>(&PLAYER).unwrap().x,
         146_632
     );
-    let penny = game_loop::npc::spawn_npc_at(&mut world, PENNY, 146_682, 26_760, -2213, 0).unwrap();
+    let penny =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146_682, 26_760, -2213, 0).unwrap();
     talk(&mut world, penny, Q562);
     event(&mut world, penny, Q562, "34413-07.html");
     assert!(quest_completed(&world, PLAYER, Q562));

@@ -499,7 +499,7 @@ fn a_dying_pet_loses_experience() {
         2
     );
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     let after = pet_exp(&world, pet_oid);
     assert!(after < before, "exp was lost on death ({before} → {after})");
     assert_eq!(
@@ -527,7 +527,7 @@ fn a_duel_death_costs_the_pet_no_experience() {
     world
         .objects
         .add_components(&OWNER, model::components::social::DuelRef(1));
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
     assert_eq!(
         pet_exp(&world, pet_oid),
@@ -546,7 +546,7 @@ fn resurrection_restores_a_share_of_the_lost_experience() {
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     let before_death = pet_exp(&world, pet_oid);
 
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     let after_death = pet_exp(&world, pet_oid);
     let lost = before_death - after_death;
     assert!(lost > 0);
@@ -575,7 +575,7 @@ fn accepting_revives_the_pet_and_restores_its_exp() {
     let pet_oid = summoned_pet(&mut world);
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     let before_death = world.objects.get_component::<PetOf>(&pet_oid).unwrap().exp;
-    crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     let after_death = world.objects.get_component::<PetOf>(&pet_oid).unwrap().exp;
     assert!(after_death < before_death, "the penalty applied");
 

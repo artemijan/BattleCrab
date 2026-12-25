@@ -220,7 +220,7 @@ fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> b
         return false;
     };
 
-    match crate::game_loop::npc::spawn_minion_npc_at(
+    match crate::game_loop::npc::spawn::spawn_minion_npc_at(
         world,
         minion_npc_id,
         new_x,
@@ -604,7 +604,7 @@ pub(crate) fn on_master_die(world: &mut World, master_oid: i32) {
     }
 
     for oid in live_pack(world, master_oid) {
-        game_loop::npc::despawn_npc_by_oid(world, oid);
+        game_loop::npc::death::despawn_npc_by_oid(world, oid);
     }
 }
 

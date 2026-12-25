@@ -581,7 +581,7 @@ pub(crate) fn on_characters_loaded(
     }
     world.clients.insert(client_id, ClientSession::InLobby(s));
     if let Some(slot) = pending_select {
-        crate::game_loop::client::lobby::handle_character_select(
+        crate::game_loop::client::lobby::select::handle_character_select(
             world,
             client_id,
             &slot.to_le_bytes(),

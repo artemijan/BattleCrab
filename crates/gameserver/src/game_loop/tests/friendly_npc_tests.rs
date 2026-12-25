@@ -20,7 +20,7 @@ fn belis_npcs_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn spawn(world: &mut World, npc_id: i32, dx: i32) -> i32 {
-    game_loop::npc::spawn_npc_at(world, npc_id, AT.0 + dx, AT.1, AT.2, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, AT.0 + dx, AT.1, AT.2, 0).expect("spawned")
 }
 
 fn distance_2d(world: &World, a: i32, b: i32) -> f64 {
@@ -128,7 +128,7 @@ fn a_friendly_npc_drops_a_dead_target() {
     );
     advance_world(&mut world, 10);
     assert_eq!(intention(&world, officer), NpcIntention::Attack);
-    game_loop::npc::npc_do_die(&mut world, operative, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, operative, PLAYER);
     advance_world(&mut world, 10);
     assert_eq!(intention(&world, officer), NpcIntention::Active);
 }

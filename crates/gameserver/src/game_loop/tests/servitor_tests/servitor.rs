@@ -1742,7 +1742,7 @@ fn a_dead_summons_hate_passes_to_its_owner() {
     add_hate(&mut world, FOE, servitor, 50.0, 20.0);
     add_hate(&mut world, FOE, OWNER, 5.0, 1.0);
 
-    crate::game_loop::npc::npc_do_die(&mut world, servitor, FOE);
+    crate::game_loop::npc::death::npc_do_die(&mut world, servitor, FOE);
     let info = world
         .objects
         .get_component::<AggroList>(&FOE)

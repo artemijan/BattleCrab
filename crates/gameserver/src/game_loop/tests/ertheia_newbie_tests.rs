@@ -56,7 +56,7 @@ pub(super) fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedRecei
 
 pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
-    game_loop::npc::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
 pub(super) fn complete(world: &mut World, quest: &str) {
@@ -175,7 +175,7 @@ fn q10734_fighter_beats_two_dummies() {
     );
 
     let dummy = npc_here(&mut world, DUMMY);
-    game_loop::npc::npc_do_die(&mut world, dummy, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, dummy, PLAYER);
     assert_eq!(
         quest_cond(&world, PLAYER, Q10734),
         Some(3),
@@ -195,7 +195,7 @@ fn q10734_fighter_beats_two_dummies() {
     assert!(!buffs.contains(&15650));
 
     let dummy = npc_here(&mut world, DUMMY);
-    game_loop::npc::npc_do_die(&mut world, dummy, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, dummy, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10734), Some(8));
     talk(&mut world, katalin, Q10734);
     assert!(quest_completed(&world, PLAYER, Q10734));
@@ -234,7 +234,7 @@ fn q10735_runs_the_faeron_training_grounds() {
     let floatos = instance_npcs(&world, id, FLOATO);
     assert_eq!(floatos.len(), 2);
     for f in floatos {
-        game_loop::npc::npc_do_die(&mut world, f, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, f, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(3));
     assert_eq!(quest_var_int(&world, PLAYER, Q10735, "memoStateEx0"), 0);
@@ -268,7 +268,7 @@ fn q10735_runs_the_faeron_training_grounds() {
     talk(&mut world, teacher, "FaeronTrainingGrounds1");
     assert_eq!(instance_npcs(&world, id, FLOATO2).len(), 2, "not twice");
     for f in floatos {
-        game_loop::npc::npc_do_die(&mut world, f, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, f, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(5));
 
@@ -280,7 +280,7 @@ fn q10735_runs_the_faeron_training_grounds() {
     );
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(6));
     for r in instance_npcs(&world, id, RATEL) {
-        game_loop::npc::npc_do_die(&mut world, r, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, r, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(7));
 
@@ -398,7 +398,7 @@ fn npcs_of(world: &mut World, npc_id: i32) -> Vec<i32> {
 
 fn kill(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
-    game_loop::npc::npc_do_die(world, mob, PLAYER);
+    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
 }
 
 /// Sivanthe's relics, the tower lighting up for 3 s (its emitter on and
@@ -503,7 +503,7 @@ fn q10742_brings_ricky_home() {
         })
         .collect();
     for (s, g, n) in lines {
-        caves.push(game_loop::npc::spawn_one(&mut world, s, g, n).expect("cave"));
+        caves.push(game_loop::npc::spawn::spawn_one(&mut world, s, g, n).expect("cave"));
     }
     assert_eq!(caves.len(), 3);
     let cave = quest_var_int(&world, PLAYER, Q10742, "cave");
@@ -609,7 +609,7 @@ fn q10745_runs_the_karaphon_habitat() {
     let before = world.now_millis();
     for mob in [KEEN_HONEYBEE, KEEN_GROWLER, KARAPHON] {
         let oid = instance_npcs(&world, id, mob)[0];
-        game_loop::npc::npc_do_die(&mut world, oid, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, oid, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(2));
     assert_eq!(item_count(&world, PLAYER, 39533), 1);
@@ -635,7 +635,7 @@ fn q10745_runs_the_karaphon_habitat() {
         0,
     )
     .unwrap();
-    game_loop::npc::npc_do_die(&mut world, extra, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, extra, PLAYER);
     advance_world(&mut world, 60);
     assert_eq!(
         instance_npcs(&world, id, DOLKIN_INSTANCE).len(),

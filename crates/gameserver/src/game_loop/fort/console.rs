@@ -301,7 +301,7 @@ fn logistics_bypass(world: &mut World, talk: Talk, verb: &str) -> bool {
                 maybe_position(world, talk.npc),
             ) {
                 (Some(&supply_box), Some(at)) => {
-                    npc::spawn_npc_at(world, supply_box, at.x - 23, at.y + 41, at.z, 0);
+                    npc::spawn::spawn_npc_at(world, supply_box, at.x - 23, at.y + 41, at.z, 0);
                     if let Some(fort) = world.forts.get_mut(&talk.fort_id) {
                         fort.supply_level = 0;
                     }

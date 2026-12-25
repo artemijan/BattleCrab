@@ -264,7 +264,7 @@ By package (units / lines):
 | `gameserver/taskmanagers/PlayerAutoSaveTaskManager.java` | 105 | audited, round 12 | `game_loop/net/persistence.rs`, `world.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.7 |
 | `gameserver/taskmanagers/PvpFlagTaskManager.java` | 94 | audited, round 10 | `game_loop/combat/pvp.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (matching) |
 | `gameserver/taskmanagers/RandomAnimationTaskManager.java` | 95 | audited, round 7 | `game_loop/npc/ai.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | audited, round 10 | `game_loop/npc.rs`, `game_loop/combat/death.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
+| `gameserver/taskmanagers/RespawnTaskManager.java` | 96 | audited, round 10 | `game_loop/npc/death.rs`, `game_loop/combat/death.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 
 ### gameserver/ui
 
@@ -295,7 +295,7 @@ By package (units / lines):
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
 | `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `game_loop/space/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
-| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc.rs` (`polygon_territory_point`), `scripts/ai/bosses/tiat/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
+| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc/spawn.rs` (`polygon_territory_point`), `scripts/ai/bosses/tiat/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
 | `gameserver/util/PrimeCapacityAllocator.java` | 313 | n/a | — | IdManager BitSet sizing; config-keys.md: the port's id counter has none |
 
 ### commons

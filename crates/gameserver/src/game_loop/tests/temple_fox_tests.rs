@@ -294,7 +294,7 @@ fn q134_temple_missionary() {
         kill(&mut world, 20234);
         // The traitor a tool drew out.
         if let Some(&traitor) = world.npcs_by_id.get(&27339).and_then(|v| v.last()) {
-            game_loop::npc::npc_do_die(&mut world, traitor, PLAYER);
+            game_loop::npc::death::npc_do_die(&mut world, traitor, PLAYER);
         }
     }
     assert_eq!(quest_cond(&world, PLAYER, Q134), Some(4));

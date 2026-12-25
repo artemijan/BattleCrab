@@ -18,7 +18,7 @@ const SUPERION_MAP_PIECE: i32 = 47191;
 
 fn kill_one(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
-    crate::game_loop::npc::npc_do_die(world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(world, mob, PLAYER);
 }
 
 fn log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
@@ -98,7 +98,7 @@ fn q10857_map_pieces_take_no_champion_bonus() {
         .champion = true;
     // Every roll of the kill hits, the quest's included.
     world.force_rolls([0; 1000]);
-    crate::game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
     world.clear_forced_rolls();
     assert_eq!(item_count(&world, PLAYER, SUPERION_MAP_PIECE), 1);
 }

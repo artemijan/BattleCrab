@@ -6,7 +6,7 @@ use super::instance_script_tests::door_open;
 use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::{npc_do_die, npc_id_of};
+use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 

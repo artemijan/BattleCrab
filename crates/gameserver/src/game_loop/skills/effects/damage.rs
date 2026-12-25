@@ -1311,7 +1311,7 @@ pub(crate) fn real_damage(
                 // them fall as the match means.
                 crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
             } else {
-                npc::npc_do_die(world, target_oid, caster_oid);
+                npc::death::npc_do_die(world, target_oid, caster_oid);
             }
         }
     }

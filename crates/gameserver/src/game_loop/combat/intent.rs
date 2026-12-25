@@ -1005,7 +1005,7 @@ pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id
     world
         .objects
         .remove_component::<components::combat::AiTarget>(&player_oid);
-    if position::is_move_to_intention(world, player_oid) {
+    if position::move_to::is_move_to_intention(world, player_oid) {
         stop_follow(world, player_oid);
     } else {
         set_player_idle_intention(world, player_oid);
@@ -1652,7 +1652,7 @@ fn chase_geodata(
     let in_vehicle = world
         .objects
         .has_component::<data::model::boat::InVehicle>(&object_id);
-    if flying || position::is_in_water(world, object_id) || in_vehicle {
+    if flying || position::move_to::is_in_water(world, object_id) || in_vehicle {
         return Some(dest);
     }
     let (mut x, mut y, mut z) = dest;
@@ -2456,7 +2456,7 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
             // the move again: after a cast (`onActionFinishCasting`) the saved move
             // stays; at a swing's end `onActionReadyToAct` sets
             // `_nextIntention = null` right after, so it is gone.
-            position::on_intention_move_to(world, client_id, object_id, (x, y, z));
+            position::requests::on_intention_move_to(world, client_id, object_id, (x, y, z));
             if !after_cast {
                 world.objects.remove_component::<QueuedAction>(&object_id);
             }

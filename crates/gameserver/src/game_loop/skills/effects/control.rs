@@ -319,7 +319,7 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
     // mid-swing, it gets `ActionFailed` (the move saved when busy); rooted,
     // `moveTo`'s `ActionFailed`.
     if let Some(client_id) = client_id {
-        crate::game_loop::space::position::on_intention_move_to(
+        crate::game_loop::space::position::requests::on_intention_move_to(
             world,
             client_id,
             effected,
@@ -1214,7 +1214,7 @@ pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i
     if let Some(client_id) = helpers::client_for_player(world, target_oid) {
         crate::game_loop::client::actions::set_running(world, target_oid, true);
         // `PlayerAI.onIntentionMoveTo`, its rest and busy branches included.
-        crate::game_loop::space::position::on_intention_move_to(
+        crate::game_loop::space::position::requests::on_intention_move_to(
             world,
             client_id,
             target_oid,

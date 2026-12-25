@@ -118,12 +118,12 @@ fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
         let (mut world, _db, _l) = boss_world();
         world.cfg.npc.raid_min_respawn_multiplier = mult;
         world.cfg.npc.raid_max_respawn_multiplier = mult;
-        game_loop::npc::spawn_all(&mut world);
+        game_loop::npc::spawn::spawn_all(&mut world);
         crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
         let oid = live_boss(&mut world).expect("boss placed");
-        crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+        crate::game_loop::npc::death::npc_do_die(&mut world, oid, 0);
         // `Npc.doDie` → `updateStatus` schedules it; the decay adds nothing.
-        crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+        crate::game_loop::npc::death::handle_npc_decay(&mut world, oid);
         npc_respawn_delay(&world)
     };
 
@@ -152,10 +152,10 @@ fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
     world.cfg.npc.raid_max_respawn_multiplier = 0.5;
     // Same line, but not DB-backed.
     world.data.spawn_data.spawns[0].groups[0].npcs[0].db_save = false;
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
     let oid = live_boss(&mut world).expect("a non-dbSave line spawns statically");
-    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
-    crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+    crate::game_loop::npc::death::npc_do_die(&mut world, oid, 0);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, oid);
     let delay = npc_respawn_delay(&world);
     assert_eq!(
         delay,
@@ -171,7 +171,7 @@ fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
 #[test]
 fn a_db_boss_respawn_runs_from_its_death_and_once() {
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let respawns = |world: &World| {
         world
@@ -187,17 +187,17 @@ fn a_db_boss_respawn_runs_from_its_death_and_once() {
             .count()
     };
     let oid = live_boss(&mut world).expect("boss placed");
-    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    crate::game_loop::npc::death::npc_do_die(&mut world, oid, 0);
     assert_eq!(respawns(&world), 1, "scheduled at the death");
     assert_eq!(npc_respawn_delay(&world), 86_400 * 10);
-    crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, oid);
     assert_eq!(respawns(&world), 1, "the decay schedules no second one");
 
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("boss placed");
-    crate::game_loop::npc::on_decay(&mut world, oid);
+    crate::game_loop::npc::death::on_decay(&mut world, oid);
     assert!(live_boss(&mut world).is_none(), "removed");
     assert_eq!(respawns(&world), 0, "deleted alive, it stays gone");
 }
@@ -208,7 +208,7 @@ fn static_pass_defers_db_save_spawns_instead_of_placing_them() {
     // the DB restore below would double-spawn it.
     let (mut world, _db, _l) = boss_world();
 
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     assert!(
         live_boss(&mut world).is_none(),
@@ -224,7 +224,7 @@ fn static_pass_defers_db_save_spawns_instead_of_placing_them() {
 #[test]
 fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
     let (mut world, mut db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
 
@@ -249,7 +249,7 @@ fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
 fn stored_hp_is_restored_across_a_restart() {
     // The gate: a boss left at 1200/10000 comes back at 1200, not full.
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
         &mut world,
@@ -265,7 +265,7 @@ fn stored_hp_is_restored_across_a_restart() {
 #[test]
 fn a_boss_still_on_its_respawn_timer_does_not_spawn() {
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     // Due in an hour.
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
@@ -286,7 +286,7 @@ fn a_boss_still_on_its_respawn_timer_does_not_spawn() {
 #[test]
 fn an_elapsed_respawn_time_spawns_the_boss_immediately() {
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     // Due an hour ago — the server was down past the window.
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
@@ -307,7 +307,7 @@ fn a_dead_rows_zero_hp_is_not_restored_onto_a_respawned_boss() {
     // Guard against the obvious bug: a row written at death holds currentHp 0,
     // and restoring that literally would spawn a corpse.
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
         &mut world,
@@ -323,7 +323,7 @@ fn a_dead_rows_zero_hp_is_not_restored_onto_a_respawned_boss() {
 #[test]
 fn stored_hp_above_the_template_max_is_clamped() {
     let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
 
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
         &mut world,
@@ -341,13 +341,13 @@ fn stored_hp_above_the_template_max_is_clamped() {
 #[test]
 fn killing_a_boss_banks_its_absolute_respawn_time() {
     let (mut world, mut db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
     let _ = drain_db(&mut db); // discard the spawn-time insert
 
     // Kill it: `Npc.doDie` banks the time, the corpse need not decay.
-    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    crate::game_loop::npc::death::npc_do_die(&mut world, oid, 0);
 
     let cmds = drain_db(&mut db);
     let banked = cmds.iter().find_map(|c| match c {
@@ -380,7 +380,7 @@ fn an_ordinary_monster_death_writes_no_respawn_row() {
         v.cur_hp = 0.0;
         v.dead = true;
     }
-    crate::game_loop::npc::handle_npc_decay(&mut world, NPC_OID);
+    crate::game_loop::npc::death::handle_npc_decay(&mut world, NPC_OID);
 
     let cmds = drain_db(&mut db);
     assert!(
@@ -394,7 +394,7 @@ fn an_ordinary_monster_death_writes_no_respawn_row() {
 #[test]
 fn shutdown_flushes_living_boss_hp() {
     let (mut world, mut db, _l) = boss_world();
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
     world
@@ -444,9 +444,9 @@ fn real_dist_flags_raid_bosses_as_db_save() {
 fn deleting_a_living_spawn_list_npc_schedules_its_respawn() {
     let (mut world, _db, _l) = boss_world();
     world.data.spawn_data.spawns[0].groups[0].npcs[0].db_save = false;
-    game_loop::npc::spawn_all(&mut world);
+    game_loop::npc::spawn::spawn_all(&mut world);
     let oid = live_boss(&mut world).expect("spawned");
-    crate::game_loop::npc::on_decay(&mut world, oid);
+    crate::game_loop::npc::death::on_decay(&mut world, oid);
     assert!(live_boss(&mut world).is_none(), "removed");
     assert_eq!(npc_respawn_delay(&world), 86_400 * 10);
 }

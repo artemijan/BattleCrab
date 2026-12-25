@@ -426,7 +426,11 @@ fn the_pin_window_waits_for_the_rows() {
 
     let mut w = PacketWriter::new();
     w.write_i32(0);
-    crate::game_loop::client::lobby::handle_character_select(&mut world, 9, &w.into_bytes());
+    crate::game_loop::client::lobby::select::handle_character_select(
+        &mut world,
+        9,
+        &w.into_bytes(),
+    );
     secondary_auth::handle_check(&mut world, 9);
     assert!(drain(&mut rx).is_empty(), "nothing to show yet");
     secondary_auth::on_loaded(&mut world, 9, Some("hash".into()), None);

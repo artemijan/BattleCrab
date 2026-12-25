@@ -141,7 +141,7 @@ fn call(ctx: &mut QuestCtx, world: i32, flag: i32) {
                     continue;
                 };
                 for _ in 0..count {
-                    let at = crate::game_loop::npc::polygon_territory_point(
+                    let at = crate::game_loop::npc::spawn::polygon_territory_point(
                         &mut ctx.world.rng.borrow_mut(),
                         xs,
                         ys,

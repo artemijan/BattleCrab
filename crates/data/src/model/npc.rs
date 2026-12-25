@@ -156,7 +156,7 @@ pub struct Npc {
     /// why Java carries it in `NpcInfo` rather than only in the event packet.
     pub display_effect: i32,
     /// Java `Attackable._champion` — this instance rolled the champion lottery
-    /// in `onRespawn` (see `game_loop::npc::roll_champion`). A fresh instance on respawn
+    /// in `onRespawn` (see `game_loop::npc::spawn::roll_champion`). A fresh instance on respawn
     /// re-rolls, like Java, so the same spawn point is a champion only
     /// sometimes. Drives the title prefix, the red team aura, the incoming-
     /// damage divisor, the stat multipliers and the reward multipliers.

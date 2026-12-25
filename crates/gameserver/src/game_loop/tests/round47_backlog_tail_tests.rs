@@ -288,7 +288,7 @@ fn a_monster_spares_a_fake_player_in_a_peaceful_no_pvp_zone() {
 /// faction system's.
 #[test]
 fn a_new_character_starts_at_the_custom_start() {
-    use crate::game_loop::client::lobby::handle_character_create;
+    use crate::game_loop::client::lobby::create::handle_character_create;
     for custom in [false, true] {
         let (mut world, mut db, _link) = combat_test_world();
         world.cfg.custom_misc.custom_starting_location_enabled = custom;

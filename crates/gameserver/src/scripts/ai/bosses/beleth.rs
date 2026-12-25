@@ -215,7 +215,7 @@ fn remove(world: &mut World, npc_ids: &[i32]) {
     for &npc_id in npc_ids {
         for npc in world.npcs_with_id(npc_id).to_vec() {
             if instance_of(world, npc) == 0 {
-                crate::game_loop::npc::delete_me(world, npc);
+                crate::game_loop::npc::death::delete_me(world, npc);
             }
         }
     }
@@ -225,7 +225,7 @@ fn remove(world: &mut World, npc_ids: &[i32]) {
 fn remove_likenesses(world: &mut World) {
     world.beleth.right = 0;
     for npc in crate::game_loop::npc::bosses::common::living_npcs(world, LIKENESS) {
-        crate::game_loop::npc::delete_me(world, npc);
+        crate::game_loop::npc::death::delete_me(world, npc);
     }
 }
 
@@ -273,7 +273,7 @@ fn show(
     (x, y, z, heading): (i32, i32, i32, i32),
     summoned: bool,
 ) -> Option<i32> {
-    let npc = crate::game_loop::npc::spawn_npc_at(ctx.world, npc_id, x, y, z, heading)?;
+    let npc = crate::game_loop::npc::spawn::spawn_npc_at(ctx.world, npc_id, x, y, z, heading)?;
     if let Some(n) = ctx
         .world
         .objects
@@ -496,7 +496,7 @@ pub(crate) fn restore_coffin(world: &mut World) {
     world.beleth.heir = heir;
     if there(world, STONE_COFFIN).is_none() {
         let (x, y, z, heading) = COFFIN_PLACE;
-        crate::game_loop::npc::spawn_npc_at(world, STONE_COFFIN, x, y, z, heading);
+        crate::game_loop::npc::spawn::spawn_npc_at(world, STONE_COFFIN, x, y, z, heading);
     }
 }
 

@@ -420,7 +420,7 @@ fn death_path_triggers_drop() {
     let idx = cw_idx(&world, ZARICHE);
     world.cursed_weapons[idx].drop_rate = 100_000;
 
-    npc::npc_do_die(&mut world, MONSTER_OID, KILLER_OID);
+    npc::death::npc_do_die(&mut world, MONSTER_OID, KILLER_OID);
 
     assert!(
         world.cursed_weapons[idx].is_dropped,

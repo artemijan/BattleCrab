@@ -24,7 +24,7 @@ const Q10289: &str = "Q10289_FadeToBlack";
 /// A new NPC wherever the player now stands.
 pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = at(world, PLAYER);
-    game_loop::npc::spawn_npc_at(world, npc_id, x + 30, y, z, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 30, y, z, 0).expect("spawned")
 }
 
 pub(super) fn stand_by(world: &mut World, npc: i32) {
@@ -193,7 +193,7 @@ fn q10284_acquisition_of_divine_sword() {
     for mob in attackers(&world) {
         // F207: Kegor's own kill counts too.
         let killer = if killed == 0 { kegor } else { PLAYER };
-        game_loop::npc::npc_do_die(&mut world, mob, killer);
+        game_loop::npc::death::npc_do_die(&mut world, mob, killer);
         killed += 1;
     }
     assert_eq!(killed, 5);
@@ -219,7 +219,7 @@ fn the_mithril_mine_closes_when_kegor_falls() {
     drain(&mut outsider);
     drain(&mut rx);
     let mob = inner(&world, 22766)[0];
-    game_loop::npc::npc_do_die(&mut world, kegor, mob);
+    game_loop::npc::death::npc_do_die(&mut world, kegor, mob);
     assert!(says(&drain(&mut rx), 1801098), "his last line");
     assert!(!says(&drain(&mut outsider), 1801098), "kept inside");
     seconds(&mut world, 62);
@@ -672,7 +672,7 @@ fn the_fight_with_freya() {
     event(&mut world, kegor, BATTLE, "killFreya");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(6), "F208: alive");
 
-    game_loop::npc::npc_do_die(&mut world, freya, kegor);
+    game_loop::npc::death::npc_do_die(&mut world, freya, kegor);
     fight_on(&mut world, 1);
     let kegor = inner(&world, 18851)[0];
     stand_by(&mut world, kegor);

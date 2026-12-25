@@ -3,7 +3,7 @@
 use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{casts, raid, strike};
 use super::*;
-use crate::game_loop::npc::{npc_do_die, on_decay};
+use crate::game_loop::npc::{death::npc_do_die, death::on_decay};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;

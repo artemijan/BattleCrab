@@ -2108,13 +2108,13 @@ fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
             .last_server_position
     };
     crate::game_loop::space::position::set_position(&mut world, 4001, (900, 0, 0));
-    crate::game_loop::space::position::handle_validate_position(
+    crate::game_loop::space::position::requests::handle_validate_position(
         &mut world,
         1,
         &validate_position_body(900, 0, 0, 0),
     );
     assert_eq!(last(&world), (900, 0, 0));
-    crate::game_loop::space::position::handle_validate_position(
+    crate::game_loop::space::position::requests::handle_validate_position(
         &mut world,
         1,
         &validate_position_body(1100, 0, 0, 0),

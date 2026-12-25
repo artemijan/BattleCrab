@@ -1057,7 +1057,7 @@ pub(crate) fn npc_receive_damage(
     };
 
     if died {
-        npc::npc_do_die(world, npc_oid, attacker_oid);
+        npc::death::npc_do_die(world, npc_oid, attacker_oid);
         return Some(hp_damage);
     }
     if blocked {
@@ -1112,7 +1112,7 @@ fn uc_tower_reduce_current_hp(world: &mut World, npc_oid: i32, attacker_oid: i32
         }
     };
     match changed {
-        None => npc::npc_do_die(world, npc_oid, attacker_oid),
+        None => npc::death::npc_do_die(world, npc_oid, attacker_oid),
         Some(true) => {
             let Some(region) = position::region_cell_of(world, npc_oid) else {
                 return;

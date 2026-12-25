@@ -80,7 +80,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     let Some(pos) = world.objects.get_component::<Position>(&effected).copied() else {
         return;
     };
-    let Some(oid) = crate::game_loop::npc::spawn_minion_npc_at(
+    let Some(oid) = crate::game_loop::npc::spawn::spawn_minion_npc_at(
         world,
         npc_id,
         pos.x,
@@ -153,7 +153,8 @@ pub(crate) fn lay(
 ) -> Option<i32> {
     let template = world.data.npc_data.get(npc_id)?;
     let skill = template.ai_skill_params.get("trap_skill").copied();
-    let oid = crate::game_loop::npc::spawn_minion_npc_at(world, npc_id, x, y, z, heading, None)?;
+    let oid =
+        crate::game_loop::npc::spawn::spawn_minion_npc_at(world, npc_id, x, y, z, heading, None)?;
     world.objects.add_components(
         &oid,
         (
@@ -423,7 +424,7 @@ pub(crate) fn unsummon(world: &mut World, trap_oid: i32) {
         list.0.retain(|&oid| oid != trap_oid);
     }
     if !helpers::is_dead(world, trap_oid) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, trap_oid);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, trap_oid);
     }
 }
 

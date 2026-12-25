@@ -132,7 +132,7 @@ fn the_advent_of_delusion_moves_the_quest_only_in_its_turn() {
     );
 
     let vein = alive(&world, inside, 27_481)[0];
-    game_loop::npc::npc_do_die(&mut world, vein, PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, vein, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, GOOD_TIME), Some(4));
     event(&mut world, casca, "AdventOfDelusion", "exitInstance");
     assert_eq!(quest_cond(&world, PLAYER, GOOD_TIME), Some(5));
@@ -249,9 +249,10 @@ fn krenaht_pays_a_player_below_the_quests_level() {
 fn a_lone_vestige_hunter_is_counted_within_party_range() {
     const QUEST: &str = "Q00783_VestigeOfTheMagicPower";
     let (mut world, _rx) = at_step(99, QUEST, "2");
-    let smaug = game_loop::npc::spawn_npc_at(&mut world, 23_384, SPOT.0 + 1_200, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
-    game_loop::npc::npc_do_die(&mut world, smaug, PLAYER);
+    let smaug =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, 23_384, SPOT.0 + 1_200, SPOT.1, SPOT.2, 0)
+            .expect("spawned");
+    game_loop::npc::death::npc_do_die(&mut world, smaug, PLAYER);
     assert_eq!(hold(&world, 46_557), 1, "a fragment at 1200");
 }
 
@@ -274,7 +275,7 @@ fn the_corpses_give_their_essence_to_those_who_fought() {
     for (place, boss) in [25_725, 25_726, 25_727].into_iter().enumerate() {
         let boss_here = npc_here(&mut world, boss);
         super::tauti_tests::strike(&mut world, boss_here, 0.5);
-        game_loop::npc::npc_do_die(&mut world, boss_here, PLAYER);
+        game_loop::npc::death::npc_do_die(&mut world, boss_here, PLAYER);
         let body = 32_884 + place as i32;
         let corpse = super::beleth_tests::living(&world, body)[0];
         crate::game_loop::quests::notify_first_talk(&mut world, 1, PLAYER, corpse, body);

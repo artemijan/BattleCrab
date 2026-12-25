@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::game_loop::space::falling::{self, SAFE_FALL_HEIGHT};
-use crate::game_loop::space::position::handle_validate_position;
+use crate::game_loop::space::position::requests::handle_validate_position;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::FallingDamage;
 use data::model::components::stats::{StatModifiers, Vitals};

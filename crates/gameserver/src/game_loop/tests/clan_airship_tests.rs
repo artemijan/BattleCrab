@@ -43,7 +43,7 @@ pub(super) fn fixture() -> Fixture {
     }
     let (ox, oy, oz) = DOCKS[NORTH].oust;
     let controller =
-        crate::game_loop::npc::spawn_npc_at(&mut world, DOCKS[NORTH].npc_id, ox, oy, oz, 0)
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, DOCKS[NORTH].npc_id, ox, oy, oz, 0)
             .unwrap();
     let rx = ingame_caster(&mut world, 1, LEADER, ox, oy);
     let mut clan = test_clan(CLAN, LEADER);
@@ -504,8 +504,8 @@ fn says(out: &[Vec<u8>], text: &str) -> bool {
 fn lekon_sells_the_license() {
     let mut f = fixture();
     let me = maybe_position(&f.world, LEADER).unwrap();
-    let npc =
-        crate::game_loop::npc::spawn_npc_at(&mut f.world, 32557, me.x, me.y, me.z, 0).unwrap();
+    let npc = crate::game_loop::npc::spawn::spawn_npc_at(&mut f.world, 32557, me.x, me.y, me.z, 0)
+        .unwrap();
     f.world
         .objects
         .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
@@ -549,8 +549,8 @@ fn nottingale_sends_those_without_a_ship_to_lekon() {
     let mut f = fixture();
     f.world.data.root = data::DIST_GAME.to_string();
     let me = maybe_position(&f.world, LEADER).unwrap();
-    let npc =
-        crate::game_loop::npc::spawn_npc_at(&mut f.world, 32627, me.x, me.y, me.z, 0).unwrap();
+    let npc = crate::game_loop::npc::spawn::spawn_npc_at(&mut f.world, 32627, me.x, me.y, me.z, 0)
+        .unwrap();
     f.world
         .objects
         .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));

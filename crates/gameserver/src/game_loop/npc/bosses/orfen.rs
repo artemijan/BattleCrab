@@ -126,7 +126,7 @@ pub(crate) fn on_orfen_spawned(world: &mut World, orfen_oid: i32) {
 }
 
 fn spawn_guard(world: &mut World, (x, y, z): (i32, i32, i32)) {
-    if let Some(oid) = crate::game_loop::npc::spawn_npc_at(world, RAIKEL_LEOS, x, y, z, 0) {
+    if let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(world, RAIKEL_LEOS, x, y, z, 0) {
         world.objects.add_components(
             &oid,
             (OrfenGuard, crate::game_loop::npc::minions::RaidMinion),
@@ -234,7 +234,7 @@ pub(crate) fn on_orfen_killed(world: &mut World) {
 
 pub(crate) fn handle_despawn_guards(world: &mut World) {
     for guard in guards(world) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, guard);
+        crate::game_loop::npc::death::despawn_npc_by_oid(world, guard);
     }
 }
 

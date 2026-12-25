@@ -10,7 +10,7 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets;
 
-use super::{menu::show_admin_html_replace, send_message, target_player};
+use super::{lookup::target_player, menu::show_admin_html_replace, send_message};
 use crate::game_loop::helpers::player_name_or_empty;
 
 /// `Config.PC_CAFE_MAX_POINTS` — the stored-value ceiling, read from
@@ -144,7 +144,7 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
     let targets: Vec<i32> = if range <= 0 {
         world.in_game_player_oids().collect()
     } else {
-        super::creatures_in_range(world, gm_oid, range, true, false)
+        super::lookup::creatures_in_range(world, gm_oid, range, true, false)
     };
     let mut count = 0;
     for t in targets {
@@ -279,7 +279,7 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
     let targets: Vec<i32> = if range <= 0 {
         world.in_game_player_oids().collect()
     } else {
-        super::creatures_in_range(world, gm_oid, range, true, false)
+        super::lookup::creatures_in_range(world, gm_oid, range, true, false)
     };
     let mut count = 0;
     for t in targets {

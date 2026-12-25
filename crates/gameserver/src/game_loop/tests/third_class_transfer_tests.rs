@@ -50,7 +50,8 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
+        .expect("spawned")
 }
 
 fn event(world: &mut World, npc: i32, script: &str, event: &str) {
@@ -268,7 +269,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     // Waves 1–6 follow one another as each is cleared; then the pause.
     for next in 3..=8 {
         for mob in alive_monsters(&world, id) {
-            game_loop::npc::npc_do_die(&mut world, mob, PLAYER);
+            game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
         }
         advance_ticks(&mut world, 60);
         assert_eq!(wave(&world, id), next);
@@ -295,7 +296,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     }
     let boss = in_world(&world, id, GLADIATOR_BOSS);
     assert_eq!(boss.len(), 1);
-    game_loop::npc::npc_do_die(&mut world, boss[0], PLAYER);
+    game_loop::npc::death::npc_do_die(&mut world, boss[0], PLAYER);
     assert_eq!(cond(&world), Some(12));
 
     talk(&mut world, adolph, "EvilIncubator");

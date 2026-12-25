@@ -84,7 +84,7 @@ fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     crate::game_loop::space::position::set_position(&mut world, knight, (17500, 109900, -6600));
 
     crate::game_loop::npc::bosses::core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, knight);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, knight);
     assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 9);
     advance_ticks(&mut world, 600);
 

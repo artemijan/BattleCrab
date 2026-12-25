@@ -75,7 +75,7 @@ fn an_npc_off_the_grid_is_deleted() {
 fn spawn_points_past_the_edge_are_pulled_inside() {
     let (mut world, ..) = combat_test_world();
     register_npc_vitals(&mut world, 20001, "Monster", 10, 100.0, 50.0);
-    let oid = crate::game_loop::npc::spawn_npc_at(
+    let oid = crate::game_loop::npc::spawn::spawn_npc_at(
         &mut world,
         20001,
         WORLD_X_MAX + 10_000,

@@ -24,7 +24,7 @@ use crate::game_loop::activities::fishing::is_fishing;
 use crate::game_loop::client::user_commands::in_combat;
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::net::broadcast;
-use crate::game_loop::npc::{despawn_npc_by_oid, introduce_npc, spawn_npc_at};
+use crate::game_loop::npc::{death::despawn_npc_by_oid, introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;

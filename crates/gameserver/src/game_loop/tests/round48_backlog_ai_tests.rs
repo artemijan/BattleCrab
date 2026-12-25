@@ -118,7 +118,7 @@ fn a_despawned_target_is_forgotten_by_the_npc_holding_it() {
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 200, 0, 0);
     add_hate(&mut world, GUARD_OID, MOB, 50.0, 0.0);
     aim(&mut world, GUARD_OID, MOB);
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, MOB);
+    crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, MOB);
     let ai = ai_of(&world, GUARD_OID);
     assert_eq!(ai.target, 0);
     assert_eq!(ai.global_aggro, -25);

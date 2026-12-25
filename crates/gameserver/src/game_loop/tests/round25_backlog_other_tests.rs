@@ -16,7 +16,7 @@ fn lobby(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
 
 fn create(world: &mut World, name: &str) -> Vec<Vec<u8>> {
     let mut rx = lobby(world);
-    crate::game_loop::client::lobby::handle_character_create(
+    crate::game_loop::client::lobby::create::handle_character_create(
         world,
         9,
         &character_create_body(name, 0),
@@ -62,7 +62,7 @@ fn the_name_creatable_probe_takes_the_same_checks() {
         let mut rx = lobby(world);
         let mut w = PacketWriter::new();
         w.write_string(name);
-        crate::game_loop::client::lobby::handle_request_character_name_creatable(
+        crate::game_loop::client::lobby::create::handle_request_character_name_creatable(
             world,
             9,
             &w.into_bytes(),
@@ -102,7 +102,7 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
         .get_component_mut::<Collision>(&ME)
         .expect("collision")
         .radius = radius;
-    crate::game_loop::space::position::handle_move_to_location(
+    crate::game_loop::space::position::requests::handle_move_to_location(
         &mut world,
         1,
         &move_body((1300, 1000, 0), (1000, 1000, 0), 1),

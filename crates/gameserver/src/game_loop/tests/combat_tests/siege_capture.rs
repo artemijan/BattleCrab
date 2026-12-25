@@ -458,7 +458,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
     world.clans.insert(500, clan);
     register_npc_kind(&mut world, 30099, "Folk");
 
-    let npc = game_loop::npc::spawn_npc_at(&mut world, 30099, 0, 0, 0, 0).unwrap();
+    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30099, 0, 0, 0, 0).unwrap();
     assert_eq!(
         world
             .objects
@@ -476,7 +476,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
 
     // The dist default: display off → nothing recorded at spawn.
     world.castles[0].show_npc_crest = false;
-    let plain = game_loop::npc::spawn_npc_at(&mut world, 30099, 10, 10, 0, 0).unwrap();
+    let plain = game_loop::npc::spawn::spawn_npc_at(&mut world, 30099, 10, 10, 0, 0).unwrap();
     assert_eq!(
         world
             .objects
@@ -586,7 +586,8 @@ fn a_capture_moves_only_the_field() {
         .data
         .npc_data
         .insert_for_test(data::npc_data::default_template(35062));
-    let flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 300, 300, 0, 0).unwrap();
+    let flag =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 300, 300, 0, 0).unwrap();
     world.sieges.get_mut(&3).unwrap().add_flag(701, flag);
 
     let players = [
@@ -645,7 +646,8 @@ fn a_capture_clears_the_old_owners_castle() {
         .data
         .npc_data
         .insert_for_test(data::npc_data::default_template(35085));
-    let guard = crate::game_loop::npc::spawn_npc_at(&mut world, 35085, 50, 50, 0, 0).unwrap();
+    let guard =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35085, 50, 50, 0, 0).unwrap();
     {
         let siege = world.sieges.get_mut(&3).unwrap();
         siege.guards.push(model::siege::GuardSlot {
@@ -791,7 +793,8 @@ fn an_attacker_beside_its_own_flag_regenerates_half_again() {
         .data
         .npc_data
         .insert_for_test(data::npc_data::default_template(35062));
-    let other_flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 100, 0, 0, 0).unwrap();
+    let other_flag =
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 100, 0, 0, 0).unwrap();
     world.sieges.get_mut(&3).unwrap().add_flag(701, other_flag);
     let _rx = ingame_player(&mut world, 1, 8003, 0, 0, 0);
     world
@@ -805,7 +808,7 @@ fn an_attacker_beside_its_own_flag_regenerates_half_again() {
         "only the player's own clan's flag counts"
     );
 
-    let flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 0, 100, 0, 0).unwrap();
+    let flag = crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 0, 100, 0, 0).unwrap();
     world.sieges.get_mut(&3).unwrap().add_flag(700, flag);
     assert_eq!(siege_regen_modifier(&world, 8003), 1.5);
 
