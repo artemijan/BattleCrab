@@ -157,3 +157,17 @@ Left for M3:
 - Two copies left across M2 slices: `combat/spawn_protection.rs` `in_peace` = `mail::in_peace_zone` (home: `space/zones.rs`); `scripts/helios.rs` and `scripts/ramona.rs` `on_damage_received`.
 - A decision for the user: `#[expect(clippy::too_many_lines)]` on `scripts::build_registry` would let the line ratchet drop to 793.
 - Still naming `game_loop` from below: `world.rs` (game_loop state types), `scheduler.rs`, `session.rs` — the phase 3 World decision.
+
+### Round M3 (2026-12-25)
+
+| Area | Result |
+|---|---|
+| Shortcut re-exports | `game_loop/mod.rs` no longer re-exports `skills::abnormal` or the 12 boss modules; 697 paths in 183 files now name the owner (`game_loop::skills::abnormal`, `game_loop::npc::bosses::<boss>`). Kept on purpose: `helpers/mod.rs` re-exporting its own submodules, and `pub use net::register_metrics` for `main` |
+| Copies | `in_peace_zone` has one home, `space::zones::in_peace_zone` (the `mail` and `spawn_protection` copies are gone). Helios/Ramona `on_damage_received` kept: each ports its own Java override |
+| Docs | `game_loop` doc comments no longer link into `crate::scripts` |
+| Tests | 6772 passed; import paths only |
+
+Phases 0–2 of the plan are done. What remains from the investigation:
+- `world.rs`, `scheduler.rs` and `session.rs` hold `game_loop` types: this is the `World` split, decided with phase 3 (crate split).
+- The clippy line ratchet (869) is held by `scripts::build_registry`, an ordered list; an `#[expect(clippy::too_many_lines)]` there would let it drop to 793 (user decision).
+- Phase 4: group `scripts/` (752 flat files) like the Java tree, `foo.rs` + `foo/` instead of `mod.rs`, `pub` only as crate API after the split.
