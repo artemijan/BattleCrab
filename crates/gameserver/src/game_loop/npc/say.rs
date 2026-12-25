@@ -158,7 +158,7 @@ pub(crate) fn npc_say_within(world: &World, npc_oid: i32, npc_string_id: i32, ra
 
 /// `Broadcast.toKnownPlayersInRadius`: the known players within `radius`
 /// (3D, same instance — `World.forEachVisibleObjectInRange`).
-fn send_within(world: &World, npc_oid: i32, packet: &[u8], radius: f64) {
+pub(crate) fn send_within(world: &World, npc_oid: i32, packet: &[u8], radius: f64) {
     let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };

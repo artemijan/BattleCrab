@@ -181,7 +181,9 @@ fn port_player(world: &mut World, client_id: u32, object_id: i32, point_type: i3
 /// 2. a member of a clan that attacks or defends the castle they stand at,
 ///    while its siege runs — the residence zone's `getOtherSpawnLoc()`;
 /// 3. inside an instance — its exit location;
-/// 4. the region's town respawn.
+/// 4. with `EnableFactionSystem` and `RespawnAtFactionBase` (the system is
+///    off on the dist), a player of a side — its base;
+/// 5. the region's town respawn.
 ///
 /// `pick` chooses among the points of whichever list answers (the caller
 /// rolls it). `None` without a position or when the region has no point.
@@ -222,6 +224,9 @@ pub(crate) fn town_location(
         }
     }
     if let Some(loc) = crate::game_loop::space::instances::exit_location(world, player_oid) {
+        return Some(loc);
+    }
+    if let Some(loc) = crate::game_loop::character::good_evil::base_location(world, player_oid) {
         return Some(loc);
     }
     world

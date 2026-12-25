@@ -133,13 +133,12 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
 }
 
 /// Port of `usercommandhandlers/Unstuck.java`: cast the escape skill and let
-/// its `Escape TOWN` effect do the teleport on landing. The faction-system
-/// refusal is left out (`EnableFactionSystem = False`, no port).
+/// its `Escape TOWN` effect do the teleport on landing.
 fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(jailed) = world
+    let Some((jailed, neutral)) = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-        .map(|p| p.jailed)
+        .map(|p| (p.jailed, !p.is_good && !p.is_evil))
     else {
         return;
     };
@@ -148,6 +147,16 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
             world,
             client_id,
             "You cannot use this function while you are jailed.",
+        );
+        return;
+    }
+    // `FACTION_SYSTEM_ENABLED && !isGood() && !isEvil()` (off on the dist): a
+    // player who has not chosen a side stays where the manager is.
+    if neutral && crate::game_loop::character::good_evil::enabled(world) {
+        send_message(
+            world,
+            client_id,
+            "You cannot use this function while you are neutral.",
         );
         return;
     }

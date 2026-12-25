@@ -26,6 +26,7 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
     crate::scripts::gainak_siege::start(world);
     crate::scripts::area_scenes::await_lindvior(world);
     crate::scripts::forge_of_the_gods::spawn_rooney(world);
+    crate::scripts::faction_system::spawn_at_boot(world);
     let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.

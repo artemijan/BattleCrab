@@ -332,7 +332,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
 | `custom/DelevelManager/DelevelManager.java` | 83 | n/a | — | custom, off by config (PLAN "Stay out") |  |
-| `custom/FactionSystem/FactionSystem.java` | 183 | n/a | — | good/evil FactionSystem.ini off (PLAN "Stay out") |  |
+| `custom/FactionSystem/FactionSystem.java` | 183 | n/a | scripts/faction_system.rs | good/evil FactionSystem.ini off; ported round 46 (`parity-audit-2026-12-24-round46-backlog-faction.md`) |  |
 | `custom/FakePlayers/PvpFlaggingStopTask.java` | 92 | n/a | scripts/fake_players.rs | fake players off; ported behind `EnableFakePlayers`, round 43 (`parity-audit-2026-12-24-round43-backlog-fake.md`) |  |
 | `custom/FakePlayers/RecieveAdventurerBuffs.java` | 117 | n/a | scripts/fake_players.rs | fake players off; ported behind `EnableFakePlayers`, round 43 (`parity-audit-2026-12-24-round43-backlog-fake.md`) |  |
 | `custom/NoblessMaster/NoblessMaster.java` | 106 | audited | scripts/nobless_master.rs | R1 §F; parity-checked |  |

@@ -196,13 +196,20 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
         return refuse(world, account, pkt.name);
     };
-    // `PlayerTemplate.getCreationPoint`: one of the template's points at
-    // random (five per starting class).
-    let spawn = template
-        .creation_points
-        .get(world.roll(template.creation_points.len() as i32) as usize)
-        .copied()
-        .unwrap_or((0, 0, 0));
+    // `initNewChar`: with `EnableFactionSystem` (off on the dist) every new
+    // character starts at `StartingLocation`; otherwise
+    // `PlayerTemplate.getCreationPoint`, one of the template's points at
+    // random (five per starting class). (`StartingLocation.ini`'s custom
+    // point, which Java tests first, is not ported; it is off as well.)
+    let spawn = if world.cfg.custom_misc.faction_system_enabled {
+        world.cfg.custom_misc.faction_starting_location
+    } else {
+        template
+            .creation_points
+            .get(world.roll(template.creation_points.len() as i32) as usize)
+            .copied()
+            .unwrap_or((0, 0, 0))
+    };
     let level = if balthus {
         world.cfg.balthus_knights.level
     } else {
@@ -607,6 +614,24 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
             return;
         }
     }
+    // `FACTION_SYSTEM_ENABLED && FACTION_BALANCE_ONLINE_PLAYERS` (off on the
+    // dist): a character of the side with `BalancePlayerExceedLimit` more
+    // players online stays at the list, with `ExceededOnlineLimit.htm`.
+    if world.cfg.custom_misc.faction_system_enabled
+        && (chr.faction == 1 || chr.faction == 2)
+        && let Some((more, less)) =
+            crate::game_loop::character::good_evil::balance_refuses(world, chr.faction == 1)
+    {
+        let html = crate::data::htm_cache::read_htm(format!(
+            "{}data/html/mods/Faction/ExceededOnlineLimit.htm",
+            world.data.root
+        ))
+        .unwrap_or_default()
+        .replace("%more%", &more)
+        .replace("%less%", &less);
+        send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
+        return;
+    }
     // `ShortCuts.restoreMe`'s ITEM verification: `from_char` drops shortcuts
     // whose item left the inventory. Memory-first — the dropped shortcuts simply
     // aren't in the bundle, so the next flush's reconcile removes their rows; no
@@ -862,6 +887,13 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // (`filter_skills_on_select`), so `bundle` carries the filtered skills and
     // already-correct passive stats — nothing to redo here.
 
+    // `EnterWorld`'s faction block (off on the dist): a player of a side
+    // wears its colours. Java sets them before `spawnMe`; here they go on
+    // ahead of the first `UserInfo`, so the burst carries them too.
+    crate::game_loop::character::good_evil::enter_world_colors(world, &mut bundle.player);
+    let faction_greeting =
+        crate::game_loop::character::good_evil::enter_world_greeting(world, &bundle.player);
+
     // `vars.remove(INTRO_VIDEO)`: the flag goes with the first login.
     let intro_video = world.cfg.character.show_intro_video
         && bundle.variables.0.remove(INTRO_VIDEO_VAR).is_some();
@@ -1022,6 +1054,15 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         player.race,
         None,
     ));
+    // The faction welcome, where Java says it: after the mail count, before
+    // `Quest.playerEnter` and the quest list.
+    if let Some(text) = &faction_greeting {
+        session.send(server_packets::system_message_with(
+            server_packets::sm_ids::S1_2,
+            &[server_packets::SmParam::Text(text.clone())],
+        ));
+        session.send(server_packets::ex_show_screen_message(text, 2, 10000));
+    }
     if let Some(quests) =
         objects.get_component::<crate::model::components::social::Quests>(&object_id)
     {

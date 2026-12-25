@@ -25,7 +25,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Swing/summon tail: a swing aborted by something other than an action block still replays a saved move on its end tick (Java cancels that READY_TO_ACT; needs a per-swing finish marker); Orfen does not pull a casting summon onto herself (no summon teleport); `guard_aggro_scan` notices players only, not summons; `NoPvPZone` not loaded — round45-backlog-ai/npc §Left
 ## Network/packets
 
-- [ ] **M** Faction system (`EnableFactionSystem`, off on the dist): only the guard legs and the `characters.faction` read are ported; good-vs-evil PvP, same-faction kill check, faction base respawn, chat filters, Unstuck refusal, EnterWorld colours/title, the character-select balance and the manager script are not — round45-backlog-npc §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
