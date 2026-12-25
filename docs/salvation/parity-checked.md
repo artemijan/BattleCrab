@@ -730,3 +730,15 @@ Audits: `parity-audit-2026-12-24-round44-backlog-*` (two slices).
 | Off on the dist | `AnnouncePkPvP` (J, fixed: both lines name the player); `Guard.onAction`'s fake arm; fake-player drops and pickup; the water re-send was already ported (round 24) |
 | Merge | the decay test expects the respawn to keep its object id |
 
+## Round 45 (2026-12-25)
+
+Audits: `parity-audit-2026-12-24-round45-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| Respawn/saved move | instance, fortress and siege-guard respawns keep the object id (an instance leader re-adopts its escort); a saved move replays only on the swing's end tick or after a cast, never per tick |
+| Guards (off on the dist) | `EnableFactionSystem`/`EnableFactionGuards` read, `characters.faction` restored; a guard is auto-attackable for and hostile to the other side; `Guard.onAction` attacks an enemy guard on the first click |
+| Skill see (visible on the dist) | the scan gates on a player behind the caster (summons, decoys, totems, traps, Incarnations), centred on the player; support hate to the summon or the player; scripts hear summon and totem casts as the player; the raid curse hits the player behind the cast |
+| `AltMobAgroInPeaceZone` | compared: unreachable (no `NoPvPZone` in the datapack) |
+| Merge | the backlog's two sides each kept the other's finished lines; dropped |
+
