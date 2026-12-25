@@ -995,7 +995,7 @@ fn build_pet_info(
                 .objects
                 .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
                 .map_or(0, |pi| {
-                    crate::game_loop::stats::weight::total_load(&pi.0, &world.data)
+                    crate::model::inventory::total_load(&pi.0, &world.data)
                 }),
             crate::game_loop::stats::weight::max_load(world, servitor_oid),
         ),

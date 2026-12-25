@@ -13,8 +13,8 @@
 //! priestess answered with the coffin's page, and gave its ring. Too many at
 //! the Wormhole were told that they were too few.
 
-use crate::data::htm_cache::read_htm_for;
 use crate::game_loop::grand_boss;
+use crate::game_loop::helpers::read_htm_for;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player, update_admin_flags};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};

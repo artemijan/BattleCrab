@@ -400,7 +400,7 @@ pub(crate) fn show_teleport_list(
     quest_buttons.push_str(&buttons);
     let buttons = quest_buttons;
 
-    let html = crate::data::htm_cache::read_htm_for(
+    let html = crate::game_loop::helpers::read_htm_for(
         world,
         object_id,
         format!("{}data/html/teleporter/teleports.htm", world.data.root),
@@ -560,7 +560,7 @@ pub(crate) fn do_teleport(
 /// with the `%objectId%`/`%npcname%` replacements.
 pub(crate) fn send_teleporter_html(world: &World, client_id: u32, npc_object_id: i32, file: &str) {
     let name = npc_name_or_empty(world, npc_object_id);
-    let html = crate::data::htm_cache::read_htm_for_client(
+    let html = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/teleporter/{file}", world.data.root),

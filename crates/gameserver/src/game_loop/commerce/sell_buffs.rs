@@ -715,7 +715,7 @@ fn skill_name(world: &World, skill_id: i32, level: i32) -> String {
 }
 
 fn read_page(world: &World, viewer_oid: i32, file: &str) -> String {
-    crate::data::htm_cache::read_htm_for(
+    crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
         format!("{}{HTML_FOLDER}{file}", world.data.root),

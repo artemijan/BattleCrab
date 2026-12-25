@@ -3,7 +3,7 @@
 //! fish landed for the fishing guild, again and again, from 85. F176 on the
 //! start button.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

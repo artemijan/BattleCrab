@@ -636,7 +636,7 @@ pub(crate) fn handle_voiced(
         }
     };
     let body = page_body(command, empty, &entries, requested_page);
-    let html = crate::data::htm_cache::read_htm_for(
+    let html = crate::game_loop::helpers::read_htm_for(
         world,
         player_oid,
         format!("{}data/html/mods/AutoPlay/{file}", world.data.root),

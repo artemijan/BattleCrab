@@ -17,7 +17,7 @@ use crate::db::{DbCommand, FortRow};
 use crate::game_loop::clans::online_members;
 use crate::game_loop::helpers::{is_gm, send_sm_to_player};
 use crate::game_loop::siege;
-use crate::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED};
+use crate::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED, is_under_siege};
 use crate::model::siege::{Siege, SiegeClanType};
 use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
@@ -276,11 +276,6 @@ fn countdown(world: &mut World, fort_id: i32, seconds: i32, seq: u64) {
         i64::from(seconds - next) * 1000,
         FortTimer::Countdown { seconds: next, seq },
     );
-}
-
-/// `FortSiege.isInProgress()`.
-pub(crate) fn is_under_siege(world: &World, fort_id: i32) -> bool {
-    world.sieges.get(&fort_id).is_some_and(|s| s.in_progress)
 }
 
 /// `FortSiege.announceToPlayer`: the attackers and the owner.

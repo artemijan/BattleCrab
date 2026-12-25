@@ -148,20 +148,20 @@ fn the_load_drops_what_java_would_not_restore() {
     // The mace has one regular slot, so position 1 is past it.
     row.ensoul_options = [MIGHT, MIGHT];
     row.ensoul_special_option = TYRR;
-    ensoul::restore(&world.data, &mut row);
+    crate::model::player_load::restore_item_ensoul(&world.data, &mut row);
     assert_eq!(row.ensoul_options, [MIGHT, 0]);
     assert_eq!(row.ensoul_special_option, TYRR);
 
     // Not an option at all.
     row.ensoul_options = [99_999, 0];
-    ensoul::restore(&world.data, &mut row);
+    crate::model::player_load::restore_item_ensoul(&world.data, &mut row);
     assert_eq!(row.ensoul_options, [0, 0], "unknown option");
 
     // Adena has no body part.
     let mut adena = item_row_at(MACE_OID + 1, 57, 1, "INVENTORY", 0);
     adena.ensoul_options = [MIGHT, 0];
     adena.ensoul_special_option = TYRR;
-    ensoul::restore(&world.data, &mut adena);
+    crate::model::player_load::restore_item_ensoul(&world.data, &mut adena);
     assert_eq!(
         (adena.ensoul_options, adena.ensoul_special_option),
         ([0, 0], 0)

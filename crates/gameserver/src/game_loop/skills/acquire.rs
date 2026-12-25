@@ -457,7 +457,7 @@ impl Learn {
         // Expand Dwarven Craft / Common Craft / Trade / Warehouse / Inventory
         // raise a capacity the client caches.
         if (1368..=1372).contains(&id)
-            && let Some(v) = crate::model::PlayerView::of_world(world, oid)
+            && let Some(v) = crate::game_loop::character::player_info::player_view(world, oid)
         {
             let packet = crate::network::enter_world::ex_storage_max_count(
                 v.p.race,

@@ -117,7 +117,7 @@ fn char_info_bytes_for(
 ) -> Option<bytes::Bytes> {
     let shown_player;
     let shown_pos;
-    let mut v = crate::model::PlayerView::of_world(world, player_id)?;
+    let mut v = crate::game_loop::character::player_info::player_view(world, player_id)?;
     if let Some((oid, pos)) = shown_as {
         shown_player = crate::model::Player {
             object_id: oid,
@@ -1142,7 +1142,7 @@ pub(crate) fn movement_tick(world: &mut World) {
     world.debug_check_player_regions();
 
     crate::game_loop::space::position::stop_at_obstacles(world);
-    let outcome = crate::model::movement::tick(world);
+    let outcome = crate::game_loop::space::movement::tick(world);
     // Only a player who moved this tick can have crossed a cell or zone
     // boundary here — everyone else's membership was settled by whichever
     // site last wrote their Position (see `TickOutcome::moved_players`).

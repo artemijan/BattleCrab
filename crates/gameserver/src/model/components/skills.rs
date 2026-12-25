@@ -247,6 +247,47 @@ impl HennaSlots {
     pub fn premium(&self) -> Option<i32> {
         self.0[3]
     }
+
+    /// `HennaDuration<slot>` — the character variable holding a timed dye's
+    /// expiry, in epoch ms. Keyed by slot alone, not by class index, as in Java.
+    pub fn duration_var(slot: usize) -> String {
+        format!("HennaDuration{slot}")
+    }
+
+    /// Java `restoreHenna`'s slot filing, from `character_hennas` rows
+    /// `(slot 1-4, dye id)`:
+    /// - a slot outside 1-4 or a dye id 0 is skipped;
+    /// - a timed dye whose `HennaDuration<slot>` lies in the past is not filed.
+    ///   Java calls `removeHenna(slot)` there, but the slot is still empty at that
+    ///   point, so it returns at once: the row and the variable stay, and the dye
+    ///   is simply not worn. (This port's store rewrites the rows from the slots,
+    ///   so the row goes at the next save.)
+    /// - a dye id `HennaData` does not know is skipped. Java dereferences it and
+    ///   the exception ends the restore, losing the rows after it.
+    pub fn restore_slots(
+        hennas: &crate::data::henna_data::HennaData,
+        rows: &[(i32, i32)],
+        variables: &crate::model::components::player::PlayerVariables,
+        now_ms: i64,
+    ) -> [Option<i32>; 4] {
+        let mut slots = [None; 4];
+        for &(slot, dye_id) in rows {
+            if !(1..=4).contains(&slot) || dye_id == 0 {
+                continue;
+            }
+            let Some(henna) = hennas.get(dye_id) else {
+                continue;
+            };
+            if henna.duration > 0 {
+                let expiry = variables.get_long(&Self::duration_var(slot as usize), now_ms);
+                if expiry - now_ms < 0 {
+                    continue;
+                }
+            }
+            slots[(slot - 1) as usize] = Some(dye_id);
+        }
+        slots
+    }
 }
 
 /// Live cooldowns (Java `_reuseTimeStampsSkills` + `_disabledSkills`,

@@ -1142,7 +1142,7 @@ pub(crate) fn apply_instant_effects(
             // which runs here so a cast made *at* night takes effect at once
             // rather than at the next dawn.
             SkillEffect::NightStatModify { .. } => {
-                let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+                let night = crate::model::game_time::is_night_at(commons::util::now_millis());
                 crate::game_loop::stats::night_stats::refresh_one(world, target_oid, night);
             }
             // `ReduceDropPenalty` is a pure stat grant (`pump`), merged when

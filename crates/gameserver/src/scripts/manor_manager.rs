@@ -42,7 +42,7 @@ impl QuestScript for ManorManager {
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if !ctx.world.cfg.general.allow_manor {
             let root = &ctx.world.data.root;
-            return crate::data::htm_cache::read_htm_for(
+            return crate::game_loop::helpers::read_htm_for(
                 ctx.world,
                 ctx.player,
                 format!("{root}data/html/npcdefault.htm"),

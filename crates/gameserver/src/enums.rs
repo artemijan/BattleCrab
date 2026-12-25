@@ -467,6 +467,79 @@ pub enum AdminTeleportType {
     ZonePoint,
 }
 
+/// Java `Faction`: the guilds and clans a player earns amity with. The
+/// point ladder per level and the player variable that keeps the points are
+/// the enum's own data, as in Java.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Faction {
+    BlackbirdClan,
+    MotherTreeGuardians,
+    GiantTrackers,
+    UnworldlyVisitors,
+    KingdomRoyalGuards,
+    FishingGuild,
+    HuntersGuild,
+    AdventureGuild,
+}
+
+impl Faction {
+    /// Every faction, in id order — the rows of the factions window.
+    pub(crate) const ALL: [Faction; 8] = [
+        Faction::BlackbirdClan,
+        Faction::MotherTreeGuardians,
+        Faction::GiantTrackers,
+        Faction::UnworldlyVisitors,
+        Faction::KingdomRoyalGuards,
+        Faction::FishingGuild,
+        Faction::HuntersGuild,
+        Faction::AdventureGuild,
+    ];
+
+    pub(crate) fn id(self) -> i32 {
+        self as i32 + 1
+    }
+
+    /// The most points each level holds, from level 0.
+    pub(crate) fn points(self) -> &'static [i32] {
+        match self {
+            Self::BlackbirdClan => &[200, 1200, 3200, 6200, 11200, 19200, 30200],
+            Self::MotherTreeGuardians => &[100, 1000, 2800, 5500, 10000, 17200, 27100],
+            Self::GiantTrackers => &[200, 1350, 3650, 7100, 12850, 22050, 34700],
+            Self::UnworldlyVisitors => &[100, 1200, 3400, 6700, 12200, 21000, 33100],
+            Self::KingdomRoyalGuards => &[
+                100, 900, 2500, 4900, 8100, 12100, 16900, 22500, 29700, 38500, 48900,
+            ],
+            Self::FishingGuild => &[100, 7300, 18100, 32500, 53500, 78700, 106700],
+            Self::HuntersGuild | Self::AdventureGuild => {
+                &[200, 4000, 9600, 19900, 32500, 47200, 64000]
+            }
+        }
+    }
+
+    /// The player variable the points are kept in.
+    pub(crate) fn variable(self) -> &'static str {
+        match self {
+            Self::BlackbirdClan => "BLACKBIRD_CLAN",
+            Self::MotherTreeGuardians => "MOTHER_TREE_GUARDIANS",
+            Self::GiantTrackers => "GIANT_TRACKERS",
+            Self::UnworldlyVisitors => "UNWORLDLY_VISITORS",
+            Self::KingdomRoyalGuards => "KINGDOM_ROYAL_GUARDS",
+            Self::FishingGuild => "FISHING_GUILD",
+            Self::HuntersGuild => "HUNTERS_GUILD",
+            Self::AdventureGuild => "ADVENTURE_GUILD",
+        }
+    }
+
+    /// `Faction.valueOf`: the variables carry the enum's names.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.variable() == name)
+    }
+
+    pub(crate) fn level_at(self, points: i32) -> usize {
+        self.points().iter().position(|&p| points <= p).unwrap_or(0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

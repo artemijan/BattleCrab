@@ -6,7 +6,7 @@
 //! F237: the reward button paid at any step, and the quest could be done once
 //! only, though its pages treat it as a daily one.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

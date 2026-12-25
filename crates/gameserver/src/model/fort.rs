@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use super::castle::CastleFunc;
 use super::siege::SiegeSpawn;
+use crate::world::World;
 
 /// `Fort.getFortState()`: nothing said to the envoys yet.
 pub const STATE_UNDECIDED: i32 = 0;
@@ -14,6 +15,12 @@ pub const STATE_UNDECIDED: i32 = 0;
 pub const STATE_INDEPENDENT: i32 = 1;
 /// The owner signed with a castle ([`Fort::castle_id`]).
 pub const STATE_CONTRACTED: i32 = 2;
+
+/// `FortSiege.isInProgress()`: the fort's entry in the shared siege map
+/// (`World::sieges`, keyed by residence id) is running.
+pub(crate) fn is_under_siege(world: &World, fort_id: i32) -> bool {
+    world.sieges.get(&fort_id).is_some_and(|s| s.in_progress)
+}
 
 /// The combat flag (`FortSiegeManager.isCombat`).
 pub const COMBAT_FLAG: i32 = 9819;

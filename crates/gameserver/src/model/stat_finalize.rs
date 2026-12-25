@@ -3,8 +3,6 @@
 
 use crate::data::GameData;
 
-use crate::game_loop;
-
 use super::Player;
 use super::components;
 use super::components::stats::{BaseStats, StatModifiers};
@@ -113,7 +111,7 @@ pub(crate) fn compose_base_stats(world: &crate::world::World, oid: i32) -> Optio
         .map(|h| h.0)
         .unwrap_or_default();
     let hs = world.data.hennas.stat_sums(&slots);
-    let sets = game_loop::items::armor_sets::set_stat_sums(world, oid);
+    let sets = crate::model::armor_sets::set_stat_sums(world, oid);
     let mut base = compose_base_stats_from(&t, &hs, &sets);
     if let Some(mods) = world.objects.get_component::<StatModifiers>(&oid) {
         base.refinalize(mods);

@@ -3,7 +3,7 @@
 //! Burnstein felled in his command post, for Devianne, once, from 101 for
 //! those the Royal Guards trust. F176 on the start button.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const HURAK: i32 = 34064;

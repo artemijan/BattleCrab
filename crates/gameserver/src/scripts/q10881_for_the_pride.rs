@@ -6,7 +6,7 @@
 //! taken; nobody writes the certificates of that trust, so the trust itself is
 //! looked at too; having two of the three was taken for having none.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const DINFORD: i32 = 34236;

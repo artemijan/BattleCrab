@@ -238,7 +238,7 @@ pub(super) async fn load_secondary_auth(
     client_id: u32,
     account: String,
 ) {
-    use crate::game_loop::client::secondary_auth::{VAR_PWD, VAR_WTE};
+    use crate::db::{SECAUTH_VAR_PWD, SECAUTH_VAR_WTE};
     let rows = entity::account_gsdata::Entity::find()
         .filter(entity::account_gsdata::Column::AccountName.eq(account))
         .filter(entity::account_gsdata::Column::Var.starts_with("secauth_"))
@@ -248,8 +248,8 @@ pub(super) async fn load_secondary_auth(
     let value_of = |var: &str| rows.iter().find(|r| r.var == var).map(|r| r.value.clone());
     let _ = event_tx.send(DbEvent::SecondaryAuthLoaded {
         client_id,
-        password: value_of(VAR_PWD),
-        wrong_attempts: value_of(VAR_WTE),
+        password: value_of(SECAUTH_VAR_PWD),
+        wrong_attempts: value_of(SECAUTH_VAR_WTE),
     });
 }
 

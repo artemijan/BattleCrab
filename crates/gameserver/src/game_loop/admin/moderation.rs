@@ -1150,7 +1150,7 @@ pub(super) fn admin_repair_char(world: &mut World, client_id: u32, args: &[&str]
 /// `AdminServerInfo` — `serverinfo.htm`. The JVM heap, thread and collector
 /// figures have no Rust counterpart and read `N/A`.
 pub(super) fn admin_serverinfo(world: &World, client_id: u32) {
-    use crate::game_loop::upkeep::game_time;
+    use crate::model::game_time;
     let now = commons::util::now_millis();
     let players = super::editchar::online_players(world);
     let all = players.len();

@@ -9,7 +9,7 @@
 //! the way worked at any step, back to front too; and Hadel had nothing to
 //! say while 580 was under way.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::scripts::q00580_beyond_the_memories;

@@ -31,7 +31,6 @@ use crate::data::appearance_data::{
 use crate::data::item_data::kinds::{CrystalType, ItemKind, WeaponType};
 use crate::data::item_data::template::ItemTemplate;
 use crate::data::item_data::{ADENA_ID, SLOT_HAIR, SLOT_HAIR2, SLOT_HAIRALL};
-use crate::db::ItemRow;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
     client_for_player, player_of, send_message, send_sm_bare_to_client, send_sm_to_client,
@@ -733,14 +732,6 @@ pub(crate) fn sweep(world: &mut World) {
             &[crate::enums::UserInfoType::Appearance],
         );
         send_restored(world, player, item_id, enchant);
-    }
-}
-
-/// `Item.scheduleVisualLifeTime` at load: a modification already past its
-/// time ends before the player is in the world, so without messages.
-pub(crate) fn restore(row: &mut ItemRow, now_ms: i64) {
-    if row.appearance.life_time > 0 && row.appearance.life_time - now_ms <= 0 {
-        row.appearance = ItemAppearance::default();
     }
 }
 

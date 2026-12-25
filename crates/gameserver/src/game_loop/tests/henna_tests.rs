@@ -625,7 +625,12 @@ fn restore_drops_an_expired_timed_dye() {
         if let Some(e) = expiry {
             vars.set_long("HennaDuration4", e);
         }
-        henna::restore_slots(&hennas, &[(4, PREMIUM_DYE_ID)], &vars, now)[3]
+        crate::model::components::skills::HennaSlots::restore_slots(
+            &hennas,
+            &[(4, PREMIUM_DYE_ID)],
+            &vars,
+            now,
+        )[3]
     };
     assert_eq!(restore(Some(now - 1)), None);
     assert_eq!(restore(Some(now + 1_000)), Some(PREMIUM_DYE_ID));

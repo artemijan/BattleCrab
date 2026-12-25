@@ -199,7 +199,7 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
         set_enchant(&mut world, id, 6);
     }
     assert_eq!(
-        crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
+        crate::model::armor_sets::max_set_enchant(&world, PLAYER),
         0,
         "an incomplete set reports 0 however enchanted its pieces are"
     );
@@ -207,7 +207,7 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
     equip(&mut world, &mut rx, GAITERS);
     set_enchant(&mut world, GAITERS, 4);
     assert_eq!(
-        crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
+        crate::model::armor_sets::max_set_enchant(&world, PLAYER),
         4,
         "a complete set reports its lowest piece"
     );

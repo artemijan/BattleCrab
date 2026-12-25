@@ -22,24 +22,17 @@
 
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
-pub(crate) use crate::model::castle::{CastleSide, TaxType};
+use crate::model::castle::TaxType;
 use crate::world::World;
 
-/// Java `Castle.getTaxPercent(type)` — the percent for the castle's current
-/// side, off `Feature.ini`. An unknown castle taxes nothing.
+/// Java `Castle.getTaxPercent(type)` by castle id — [`Castle::tax_percent`]
+/// for the castle's current side. An unknown castle taxes nothing.
+///
+/// [`Castle::tax_percent`]: crate::model::castle::Castle::tax_percent
 pub(crate) fn tax_percent(world: &World, castle_id: i32, tax_type: TaxType) -> i32 {
-    let Some(castle) = world.castle(castle_id) else {
-        return 0;
-    };
-    let f = &world.cfg.feature;
-    match (castle.side, tax_type) {
-        (CastleSide::Light, TaxType::Buy) => f.castle_buy_tax_light,
-        (CastleSide::Light, TaxType::Sell) => f.castle_sell_tax_light,
-        (CastleSide::Dark, TaxType::Buy) => f.castle_buy_tax_dark,
-        (CastleSide::Dark, TaxType::Sell) => f.castle_sell_tax_dark,
-        (CastleSide::Neutral, TaxType::Buy) => f.castle_buy_tax_neutral,
-        (CastleSide::Neutral, TaxType::Sell) => f.castle_sell_tax_neutral,
-    }
+    world
+        .castle(castle_id)
+        .map_or(0, |castle| castle.tax_percent(&world.cfg.feature, tax_type))
 }
 
 /// Java `Castle.getTaxRate(type)` — [`tax_percent`] as a fraction. The buy rate

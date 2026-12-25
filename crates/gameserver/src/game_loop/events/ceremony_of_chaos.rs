@@ -262,7 +262,7 @@ fn send_page(world: &World, player: i32, page: &str) {
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
     };
-    if let Some(html) = crate::data::htm_cache::read_htm_for_client(
+    if let Some(html) = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}{PAGES}{page}", world.data.root),

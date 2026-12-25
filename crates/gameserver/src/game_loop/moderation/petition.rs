@@ -431,7 +431,7 @@ pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
     let Some(p) = world.petitions.pending.get(&id) else {
         return;
     };
-    let Some(page) = crate::data::htm_cache::read_htm_for(
+    let Some(page) = crate::game_loop::helpers::read_htm_for(
         world,
         gm,
         format!("{}data/html/admin/petition.htm", world.data.root),

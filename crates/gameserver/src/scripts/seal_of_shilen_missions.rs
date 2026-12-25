@@ -7,7 +7,7 @@
 //! daily counted for today; Georgio had nothing to say on sending the player
 //! home, and on the next day offered the mission that only Penny gives.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

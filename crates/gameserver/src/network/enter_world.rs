@@ -12,9 +12,9 @@ use commons::network::PacketWriter;
 use crate::data::GameData;
 use crate::data::item_data::template::ItemTemplate;
 use crate::enums::InventorySlot;
-use crate::game_loop::stats::weight::total_load;
 use crate::model::Player;
 use crate::model::inventory::ItemInstance;
+use crate::model::inventory::total_load;
 use crate::network::masks;
 
 const EX: u8 = 0xFE;
@@ -713,10 +713,10 @@ pub fn etc_status_update(
 /// `QuestList` (0x86): every STARTED quest as `(id, condBitSet)` plus the
 /// 128-byte one-time mask of COMPLETED quests (Java packs `id % 10000` into
 /// it, skipping the 256..10255 and >11023 id ranges that don't fit the
-/// client's table).
+/// client's table). `id_of` is the quest registry's name → id lookup.
 pub fn quest_list(
     quests: &crate::model::components::social::Quests,
-    registry: &crate::game_loop::quests::QuestRegistry,
+    id_of: impl Fn(&str) -> Option<i32>,
 ) -> Vec<u8> {
     let mut active: Vec<(i32, i32)> = Vec::new();
     let mut one_time_mask = [0u8; 128];
@@ -730,7 +730,7 @@ pub fn quest_list(
             .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
     });
     for (name, qs) in states {
-        let Some(quest_id) = registry.quest_id(name) else {
+        let Some(quest_id) = id_of(name) else {
             continue;
         };
         if quest_id <= 0 {

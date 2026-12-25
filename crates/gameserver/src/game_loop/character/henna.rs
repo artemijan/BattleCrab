@@ -26,52 +26,12 @@ use crate::game_loop::helpers::{is_gm, player_of, send_action_failed, send_to_cl
 use crate::model::Player;
 use crate::model::class_names::class_level;
 use crate::model::components;
+use crate::model::components::skills::HennaSlots;
 
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
-
-/// `HennaDuration<slot>` — the character variable holding a timed dye's
-/// expiry, in epoch ms. Keyed by slot alone, not by class index, as in Java.
-pub(crate) fn duration_var(slot: usize) -> String {
-    format!("HennaDuration{slot}")
-}
-
-/// Java `restoreHenna`'s slot filing, from `character_hennas` rows
-/// `(slot 1-4, dye id)`:
-/// - a slot outside 1-4 or a dye id 0 is skipped;
-/// - a timed dye whose `HennaDuration<slot>` lies in the past is not filed.
-///   Java calls `removeHenna(slot)` there, but the slot is still empty at that
-///   point, so it returns at once: the row and the variable stay, and the dye
-///   is simply not worn. (This port's store rewrites the rows from the slots,
-///   so the row goes at the next save.)
-/// - a dye id `HennaData` does not know is skipped. Java dereferences it and
-///   the exception ends the restore, losing the rows after it.
-pub(crate) fn restore_slots(
-    hennas: &crate::data::henna_data::HennaData,
-    rows: &[(i32, i32)],
-    variables: &components::player::PlayerVariables,
-    now_ms: i64,
-) -> [Option<i32>; 4] {
-    let mut slots = [None; 4];
-    for &(slot, dye_id) in rows {
-        if !(1..=4).contains(&slot) || dye_id == 0 {
-            continue;
-        }
-        let Some(henna) = hennas.get(dye_id) else {
-            continue;
-        };
-        if henna.duration > 0 {
-            let expiry = variables.get_long(&duration_var(slot as usize), now_ms);
-            if expiry - now_ms < 0 {
-                continue;
-            }
-        }
-        slots[(slot - 1) as usize] = Some(dye_id);
-    }
-    slots
-}
 
 /// `Player.getHennaEmptySlots`: 2 slots at class level 1, 3 at level ≥ 2, 0 at
 /// base class — minus the dyes in the three regular slots.
@@ -384,7 +344,7 @@ pub(crate) fn add_henna(
             .objects
             .get_component_mut::<components::player::PlayerVariables>(&oid)
         {
-            vars.set_long(&duration_var(slot), expiry);
+            vars.set_long(&HennaSlots::duration_var(slot), expiry);
         }
         schedule_expiry(world, oid, slot, henna.dye_id, expiry, now);
     }
@@ -433,7 +393,7 @@ pub(crate) fn schedule_worn_expiries(world: &mut World, oid: i32, now: i64) {
         let expiry = world
             .objects
             .get_component::<components::player::PlayerVariables>(&oid)
-            .map_or(now, |v| v.get_long(&duration_var(slot), now));
+            .map_or(now, |v| v.get_long(&HennaSlots::duration_var(slot), now));
         schedule_expiry(world, oid, slot, dye_id, expiry, now);
     }
 }
@@ -448,7 +408,7 @@ pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i3
     let same_draw = world
         .objects
         .get_component::<components::player::PlayerVariables>(&oid)
-        .is_some_and(|v| v.get_long(&duration_var(slot), expiry_ms) == expiry_ms);
+        .is_some_and(|v| v.get_long(&HennaSlots::duration_var(slot), expiry_ms) == expiry_ms);
     if !same_draw {
         return;
     }
@@ -460,7 +420,7 @@ pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i3
         .objects
         .get_component_mut::<components::player::PlayerVariables>(&oid)
     {
-        vars.remove(&duration_var(slot));
+        vars.remove(&HennaSlots::duration_var(slot));
     }
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, oid) {
         remove_henna(world, client_id, oid, slot);
@@ -497,7 +457,7 @@ pub(crate) fn remove_henna(world: &mut World, client_id: u32, oid: i32, slot: us
     let time_left = world
         .objects
         .get_component::<components::player::PlayerVariables>(&oid)
-        .map_or(now, |v| v.get_long(&duration_var(slot), now))
+        .map_or(now, |v| v.get_long(&HennaSlots::duration_var(slot), now))
         - now;
     let mut bag_changed = false;
     if henna.duration < 0 || time_left > 0 {
@@ -539,7 +499,7 @@ pub(crate) fn remove_henna(world: &mut World, client_id: u32, oid: i32, slot: us
             .objects
             .get_component_mut::<components::player::PlayerVariables>(&oid)
     {
-        vars.remove(&duration_var(slot));
+        vars.remove(&HennaSlots::duration_var(slot));
     }
     revoke_skills(world, oid, &henna);
     true
@@ -648,7 +608,7 @@ pub(crate) fn henna_info_packet(
         let mut time_left = data.hennas.get(id).map_or(-1, |h| h.duration);
         if time_left > 0 {
             let now = commons::util::now_millis();
-            time_left = seconds_left(variables.get_long(&duration_var(4), now), now);
+            time_left = seconds_left(variables.get_long(&HennaSlots::duration_var(4), now), now);
         }
         (id, time_left, allowed(id))
     });

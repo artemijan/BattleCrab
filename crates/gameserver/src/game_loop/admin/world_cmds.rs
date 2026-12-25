@@ -645,7 +645,7 @@ pub(super) fn admin_server_shutdown(
 /// the game clock (`h:mm a`). Java's `%used%` is the JVM heap in use, which
 /// has no counterpart here.
 fn send_shutdown_form(world: &World, client_id: u32) {
-    let t = crate::game_loop::upkeep::game_time::game_time_minutes();
+    let t = crate::model::game_time::game_time_minutes();
     let (h, m) = (t / 60, t % 60);
     let (h12, ampm) = match h {
         0 => (12, "AM"),

@@ -2,9 +2,7 @@
 //! `Player::from_char` and the restore steps that feed it.
 
 use crate::data::GameData;
-use crate::db::CharData;
-
-use crate::game_loop;
+use crate::db::{CharData, ItemRow};
 
 use super::components::combat::{AttackState, TargetRef};
 use super::components::player::{Macros, Shortcuts};
@@ -19,6 +17,43 @@ use super::{
     SkillReuse,
 };
 use super::{components, shortcut};
+
+/// Java `Item.restoreSpecialAbilities` — the data half of the load.
+///
+/// `load_items` has already put each `item_special_abilities` row in its slot;
+/// this drops what Java's restore would not have filed: everything on an item
+/// that is not equipable (Java only restores for `isEquipable()`), an option id
+/// `EnsoulData` does not know, and a position past the template's slot count
+/// (`addSpecialAbility`'s `position < getEnsoulSlots()`).
+///
+/// Java leaves the rejected rows in the table until the next
+/// `updateSpecialAbilities` rewrites them; the port's store rewrites an item's
+/// rows on every flush, so they go at the first one.
+pub(crate) fn restore_item_ensoul(data: &GameData, row: &mut ItemRow) {
+    let Some(template) = data.item_data.get(row.item_id) else {
+        return;
+    };
+    let keeps = |option_id: i32, position: i32, slots: i32| {
+        option_id != 0 && data.ensoul.option(option_id).is_some() && position < slots
+    };
+    let equipable = template.body_part != crate::data::item_data::SLOT_NONE;
+    for (position, option_id) in row.ensoul_options.iter_mut().enumerate() {
+        if !equipable || !keeps(*option_id, position as i32, template.ensoul_normal_slots) {
+            *option_id = 0;
+        }
+    }
+    if !equipable || !keeps(row.ensoul_special_option, 0, template.ensoul_special_slots) {
+        row.ensoul_special_option = 0;
+    }
+}
+
+/// `Item.scheduleVisualLifeTime` at load: a modification already past its
+/// time ends before the player is in the world, so without messages.
+pub(crate) fn restore_item_appearance(row: &mut ItemRow, now_ms: i64) {
+    if row.appearance.life_time > 0 && row.appearance.life_time - now_ms <= 0 {
+        row.appearance = super::inventory::ItemAppearance::default();
+    }
+}
 
 /// Java `Player.restoreSkills`' skill check, factored out of
 /// [`Player::from_char`] so it can be read (and tested) as the one thing it is.
@@ -262,8 +297,8 @@ impl Player {
             .iter()
             .cloned()
             .map(|mut r| {
-                game_loop::items::ensoul::restore(data, &mut r);
-                game_loop::items::appearance::restore(&mut r, now_ms);
+                restore_item_ensoul(data, &mut r);
+                restore_item_appearance(&mut r, now_ms);
                 r
             })
             .partition(|r| r.loc == "WAREHOUSE");
@@ -285,7 +320,7 @@ impl Player {
         // folded straight into `BaseStats` — henna is a permanent base modifier,
         // exactly like the template, so every downstream reader (finalizers,
         // UserInfo STR/…) picks it up with no special-casing.
-        let henna_slots = game_loop::character::henna::restore_slots(
+        let henna_slots = components::skills::HennaSlots::restore_slots(
             &data.hennas,
             &c.hennas,
             &components::player::PlayerVariables(c.variables.iter().cloned().collect()),
@@ -297,7 +332,7 @@ impl Player {
         // (Java `BaseStatFinalizer`). Folded in here so the enter-world
         // `UserInfo` already carries them; `compose_base_stats` is the same
         // sum for every later recompute.
-        let sets = game_loop::items::armor_sets::set_stat_sums_for(&data.armor_sets, &inventory);
+        let sets = crate::model::armor_sets::set_stat_sums_for(&data.armor_sets, &inventory);
         let mut base_stats = crate::model::stat_finalize::compose_base_stats_from(&t, &hs, &sets);
         // No buffs are active at load; the enter-world clan-skill / passive
         // pass recomputes these through `recompute_max_vitals` once buffs land.
@@ -560,7 +595,7 @@ impl Player {
         // silently drop every armor-set passive, which is precisely how the
         // augment options regressed before they were re-derived here too.
         let mut skills = skills;
-        for (id, level) in game_loop::items::armor_sets::granted_skills_for(
+        for (id, level) in crate::model::armor_sets::granted_skills_for(
             &data.armor_sets,
             &inventory,
             &data.appearance,
@@ -585,7 +620,7 @@ impl Player {
         // this login.
         if c.noble {
             for &(id, level) in data.skill_trees.noble_skills() {
-                if game_loop::character::subclass::DUAL_CLASS_SKILLS.contains(&id) {
+                if super::DUAL_CLASS_SKILLS.contains(&id) {
                     continue;
                 }
                 skills.0.insert(id, level);
@@ -621,15 +656,11 @@ impl Player {
             &[],
             &inventory,
             hp_percent_of(vitals.cur_hp, vitals.max_hp),
-            crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis()),
+            crate::model::game_time::is_night_at(commons::util::now_millis()),
             // No world yet: the equipment conditions only. Enter-world's
             // `refresh_conditioned_passives` runs the full gate.
             |skill| {
-                crate::game_loop::skills::conditions::passive_equipment_gate(
-                    skill,
-                    &inventory,
-                    &data.item_data,
-                )
+                super::equip_conditions::passive_equipment_gate(skill, &inventory, &data.item_data)
             },
         ) {
             p.apply_buff(

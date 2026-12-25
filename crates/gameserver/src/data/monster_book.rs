@@ -2,7 +2,7 @@
 //! bestiary, each a monster, the faction it counts for and four rewards.
 
 use crate::data::xml::{self, attr_i32, attr_str};
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use quick_xml::events::Event;
 use tracing::info;
 

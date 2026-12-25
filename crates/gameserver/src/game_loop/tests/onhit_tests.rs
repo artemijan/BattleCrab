@@ -7,7 +7,6 @@
 //! damage lands.
 
 use super::*;
-use crate::game_loop;
 
 use crate::model::components::stats::{StatModifiers, Vitals};
 use crate::model::skill::effects::SkillEffect;
@@ -41,7 +40,7 @@ fn onhit_world() -> (World, i32) {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

@@ -247,7 +247,7 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
             .objects
             .get_component::<crate::model::inventory::Inventory>(&target)
             .map_or(0, |inv| {
-                crate::game_loop::stats::weight::total_load(inv, &world.data)
+                crate::model::inventory::total_load(inv, &world.data)
             }),
         crate::game_loop::stats::weight::max_load(world, target),
     );
@@ -1020,7 +1020,7 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
             .objects
             .get_component::<crate::model::inventory::Inventory>(&summon_oid)
             .map_or(0, |inv| {
-                crate::game_loop::stats::weight::total_load(inv, &world.data)
+                crate::model::inventory::total_load(inv, &world.data)
             });
         (
             "Pet",
@@ -1552,7 +1552,7 @@ fn refresh_quest_journal(world: &mut World, target: i32, quest: &str) {
     else {
         return;
     };
-    let list = crate::network::enter_world::quest_list(quests, &world.quests);
+    let list = crate::network::enter_world::quest_list(quests, |name| world.quests.quest_id(name));
     // Java passes `qs.getCond()`; ExShowQuestMark is skipped for a custom quest
     // (id 0) and while the cond is still 0, as in `QuestState.setCond`.
     let cond = quests.0.get(quest).map(|qs| qs.cond()).unwrap_or(0);

@@ -1055,7 +1055,7 @@ fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
     );
     spawn_scripts::activate_at_boot(&mut world);
 
-    let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
     let (stays, goes) = if night {
         (NIGHT_MOB, DAY_MOB)
     } else {
@@ -1139,7 +1139,7 @@ fn an_out_of_phase_respawn_is_refused() {
     let template_idx = world.data.spawn_data.spawns.len() - 1;
 
     // Which half is in phase depends on the wall clock, so ask it.
-    let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
     let (in_phase_group, out_of_phase_group) = if night { (1, 0) } else { (0, 1) };
     let (in_phase_mob, out_of_phase_mob) = if night {
         (NIGHT_MOB, DAY_MOB)

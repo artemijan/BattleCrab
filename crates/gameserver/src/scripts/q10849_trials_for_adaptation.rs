@@ -5,7 +5,7 @@
 //! those the Unworldly Visitors trust. F176 on the start button. F237: the
 //! garden's buttons worked at any step.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

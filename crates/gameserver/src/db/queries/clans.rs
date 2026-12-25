@@ -58,7 +58,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
         let mut contributions: rustc_hash::FxHashMap<i32, crate::model::clan::MemberContribution> =
             rustc_hash::FxHashMap::default();
         {
-            use crate::game_loop::clans::contribution as c;
+            use crate::model::clan as c;
             for v in entity::character_variables::Entity::find()
                 .filter(
                     entity::character_variables::Column::CharId

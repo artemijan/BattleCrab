@@ -198,7 +198,7 @@ pub(crate) fn set_noble(world: &mut World, target: i32, noble: bool) {
     if noble {
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
             for (id, level) in &noble_skills {
-                if crate::game_loop::character::subclass::DUAL_CLASS_SKILLS.contains(id) {
+                if crate::model::DUAL_CLASS_SKILLS.contains(id) {
                     continue;
                 }
                 book.0.insert(*id, *level);

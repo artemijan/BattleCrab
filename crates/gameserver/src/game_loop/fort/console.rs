@@ -2,7 +2,7 @@
 //! `FortLogistics`, `FortDoorman` and the plain `Doorman` they come from.
 //! Each class overrides `showChatWindow` and `onBypassFeedback`.
 
-use super::{is_under_siege, npcs, owner};
+use super::{npcs, owner};
 use crate::config::feature::FortFee;
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
@@ -12,6 +12,7 @@ use crate::game_loop::npc::{self, teleporter};
 use crate::game_loop::space::position::maybe_position;
 use crate::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNCTIONS};
 use crate::model::components::stats::Vitals;
+use crate::model::fort::is_under_siege;
 use crate::model::fort::{FortNpc, STATE_CONTRACTED};
 use crate::network::server_packets;
 use crate::world::World;
@@ -90,7 +91,7 @@ fn is_my_lord(world: &World, talk: Talk) -> bool {
 }
 
 fn send_page(world: &World, talk: Talk, path: &str, values: &[(&str, String)]) {
-    let mut html = crate::data::htm_cache::read_htm_for_client(
+    let mut html = crate::game_loop::helpers::read_htm_for_client(
         world,
         talk.client_id,
         format!("{}data/html/{path}", world.data.root),
@@ -719,7 +720,7 @@ fn support(world: &mut World, talk: Talk, args: &[&str]) {
     let [skill_id, skill_level] = args else {
         return;
     };
-    let offered = crate::data::htm_cache::read_htm_for_client(
+    let offered = crate::game_loop::helpers::read_htm_for_client(
         world,
         talk.client_id,
         format!("{}data/html/fortress/support{level}.htm", world.data.root),
@@ -756,7 +757,7 @@ fn goto(world: &mut World, talk: Talk, button: &str) {
     if level == 0 {
         return;
     }
-    let Some(page) = crate::data::htm_cache::read_htm_for_client(
+    let Some(page) = crate::game_loop::helpers::read_htm_for_client(
         world,
         talk.client_id,
         format!(

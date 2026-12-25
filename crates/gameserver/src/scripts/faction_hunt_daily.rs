@@ -8,7 +8,7 @@
 //! faction's three supply boxes, and experience and faction points in
 //! proportion to the mission's size.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;

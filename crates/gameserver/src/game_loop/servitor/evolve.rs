@@ -79,7 +79,7 @@ fn refuse(world: &mut World, client_id: u32, npc_object_id: i32, file: &str) {
     let npc_name = crate::game_loop::npc::npc_template(world, npc_object_id)
         .map(|t| t.name.clone())
         .unwrap_or_default();
-    let html = crate::data::htm_cache::read_htm_for_client(
+    let html = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/{file}", world.data.root),

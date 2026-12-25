@@ -1,5 +1,6 @@
-//! Soul crystal abilities on an item — Java `Item.restoreSpecialAbilities`,
-//! `applySpecialAbilities` and `clearSpecialAbilities`.
+//! Soul crystal abilities on an item — Java `Item.applySpecialAbilities` and
+//! `clearSpecialAbilities`. The load half, `restoreSpecialAbilities`, is
+//! [`crate::model::player_load::restore_item_ensoul`].
 //!
 //! An ensouled weapon carries up to two regular options and one special one
 //! ([`crate::data::ensoul_data`]). Each option is nothing but a skill, granted
@@ -17,7 +18,6 @@ use commons::network::PacketReader;
 
 use crate::data::GameData;
 use crate::data::item_data::kinds::ItemKind;
-use crate::db::ItemRow;
 use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{self, send_disappeared};
@@ -32,35 +32,6 @@ use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
 use crate::network::server_packets::{self as sp, sm_ids};
 use crate::world::World;
-
-/// Java `Item.restoreSpecialAbilities` — the data half of the load.
-///
-/// `load_items` has already put each `item_special_abilities` row in its slot;
-/// this drops what Java's restore would not have filed: everything on an item
-/// that is not equipable (Java only restores for `isEquipable()`), an option id
-/// `EnsoulData` does not know, and a position past the template's slot count
-/// (`addSpecialAbility`'s `position < getEnsoulSlots()`).
-///
-/// Java leaves the rejected rows in the table until the next
-/// `updateSpecialAbilities` rewrites them; the port's store rewrites an item's
-/// rows on every flush, so they go at the first one.
-pub(crate) fn restore(data: &GameData, row: &mut ItemRow) {
-    let Some(template) = data.item_data.get(row.item_id) else {
-        return;
-    };
-    let keeps = |option_id: i32, position: i32, slots: i32| {
-        option_id != 0 && data.ensoul.option(option_id).is_some() && position < slots
-    };
-    let equipable = template.body_part != crate::data::item_data::SLOT_NONE;
-    for (position, option_id) in row.ensoul_options.iter_mut().enumerate() {
-        if !equipable || !keeps(*option_id, position as i32, template.ensoul_normal_slots) {
-            *option_id = 0;
-        }
-    }
-    if !equipable || !keeps(row.ensoul_special_option, 0, template.ensoul_special_slots) {
-        row.ensoul_special_option = 0;
-    }
-}
 
 /// Every option id on an instance, regular slots first, zeroes skipped — Java's
 /// walk of `_ensoulOptions` then `_ensoulSpecialOptions`.

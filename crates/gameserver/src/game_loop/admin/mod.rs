@@ -1452,7 +1452,7 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
 }
 
 fn send_character_info(world: &mut World, client_id: u32, target: i32) {
-    let Some(view) = crate::model::PlayerView::of_world(world, target) else {
+    let Some(view) = crate::game_loop::character::player_info::player_view(world, target) else {
         return;
     };
     // Java's "High Five exp %": how far into the level the character is.
@@ -1471,7 +1471,7 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
     };
     let is_gm = view.p.is_gm(&world.data);
     let load = (
-        crate::game_loop::stats::weight::total_load(view.inventory, &world.data),
+        crate::model::inventory::total_load(view.inventory, &world.data),
         crate::game_loop::stats::weight::max_load(world, target),
     );
     let slots = (

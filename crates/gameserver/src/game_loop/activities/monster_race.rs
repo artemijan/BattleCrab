@@ -785,7 +785,7 @@ fn page(world: &World, viewer_oid: i32, npc_oid: i32, page: i32) -> String {
         .objects
         .get_component::<crate::model::npc::Npc>(&npc_oid)
         .map_or(0, |n| n.npc_id);
-    crate::data::htm_cache::read_htm_for(
+    crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
         format!("{}data/html/default/{npc_id}-{page}.htm", world.data.root),

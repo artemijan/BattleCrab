@@ -5,7 +5,7 @@
 //! F176 on the start button. F212: yesterday's 583 and 584 counted for
 //! today, and the reward did not need Vollodos at all.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::scripts::swampland_dailies;

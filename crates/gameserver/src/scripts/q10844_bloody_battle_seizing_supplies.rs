@@ -4,7 +4,7 @@
 //! once, from 101 for those the Royal Guards trust. F176 on the start button.
 //! F237: the step was passed by its link alone.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

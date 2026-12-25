@@ -6,7 +6,7 @@
 //! and three have no page at all; who has the quest now gets one. A captive
 //! was freed by anyone, at any step.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

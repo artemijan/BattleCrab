@@ -2,8 +2,7 @@
 //! finalized combat stats an NPC template plus its buffs produce.
 
 use crate::data::GameData;
-
-use crate::game_loop;
+use crate::data::npc_data::NpcTemplate;
 
 use super::components::skills::Buffs;
 use super::components::stats::{CombatStats, Speeds, StatModifiers, Vitals};
@@ -159,6 +158,121 @@ impl NpcStatMods {
     }
 }
 
+/// `NpcStat`'s finalizer outputs for a template — the finalizer *bases* that
+/// [`npc_finalized_stats`] then folds passive template skills and
+/// buffs into (via `Stat.defaultValue`'s mul/add). Ports each Java finalizer:
+/// - `p_atk`: `PAttackFinalizer` — base × STR bonus × level mod (linear).
+/// - `m_atk`: `MAttackFinalizer` — base × (INT bonus × level mod)^2.2072 (a
+///   power, *not* linear — a mob's m.atk is well above its raw `<attack
+///   magical>` base).
+/// - `p_def`/`m_def`: `P/MDefenseFinalizer` — base × level mod (m_def also
+///   × MEN bonus).
+/// - `p_atk_spd`/`m_atk_spd`: `P/MAttackSpeedFinalizer` — base × DEX/WIT bonus.
+/// - `crit_hit`: `PCriticalRateFinalizer` — base × DEX bonus × 10;
+///   `m_crit_hit`: `MCritRateFinalizer` — the template's 5 × WIT bonus × 10.
+/// - accuracy/evasion and their magic twins: see [`npc_base_accuracy`] and
+///   its siblings.
+///
+/// The integer fields are Java's `(int) getValue(…)` getters of the unbuffed
+/// value — truncated, never rounded.
+pub fn npc_combat_stats(
+    t: &NpcTemplate,
+    sb: &crate::data::stat_bonus::StatBonus,
+) -> crate::model::components::stats::CombatStats {
+    use crate::model::stats::BaseStat;
+    let level_mod = (t.level as f64 + 89.0) / 100.0;
+    // `calcBonus` answers 1 for a stat below 1, which is what Java's
+    // `getX() > 0 ? bonus : 1` guards also give.
+    crate::model::components::stats::CombatStats {
+        p_atk: t.base_p_atk * sb.bonus(BaseStat::Str, t.base_str) * level_mod,
+        // `MAttackFinalizer`: `base × (INT bonus × levelMod)^2.2072` — a power,
+        // not the linear `× INT × levelMod` p.atk uses. (This is why a mob's
+        // m.atk is far above its raw `<attack magical>` base.)
+        m_atk: t.base_m_atk * (sb.bonus(BaseStat::Int, t.base_int) * level_mod).powf(2.2072),
+        p_def: t.base_p_def * level_mod,
+        m_def: t.base_m_def * sb.bonus(BaseStat::Men, t.base_men) * level_mod,
+        p_atk_spd: (t.base_p_atk_spd * sb.bonus(BaseStat::Dex, t.base_dex)) as i32,
+        m_atk_spd: (t.base_m_atk_spd as f64 * sb.bonus(BaseStat::Wit, t.base_wit)) as i32,
+        crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
+        m_crit_hit: npc_base_m_crit_rate(t, sb),
+        // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
+        // `basePSkillCritRate` to 5 and `NpcData` never sets it, so every NPC
+        // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`).
+        p_skill_crit_rate: 5.0 * sb.bonus(BaseStat::Str, t.base_str),
+        evasion: npc_base_evasion(t) as i32,
+        accuracy: npc_base_accuracy(t) as i32,
+        magic_evasion: npc_base_magic_evasion(t) as i32,
+        magic_accuracy: npc_base_magic_accuracy(t) as i32,
+        // `ShotsBonusFinalizer` bails on a null `getActingPlayer()`, which is
+        // every plain NPC — a flat 1, i.e. no increment.
+        shots_bonus_add: 0.0,
+        atk_range: t.base_atk_range,
+        random_dmg: t.base_rnd_dam,
+    }
+}
+
+/// `PAccuracyFinalizer` for an NPC: `sqrt(DEX)·5 + level`, plus the full
+/// high-level ladder (the same for players and NPCs). The NPC XML `accuracy`
+/// attribute is unimplemented in Java too.
+pub(crate) fn npc_base_accuracy(t: &NpcTemplate) -> f64 {
+    let level = t.level;
+    let mut accuracy = (t.base_dex as f64).sqrt() * 5.0 + f64::from(level);
+    if level > 69 {
+        accuracy += f64::from(level - 69);
+    }
+    if level > 77 {
+        accuracy += 1.0;
+    }
+    if level > 80 {
+        accuracy += 2.0;
+    }
+    if level > 87 {
+        accuracy += 2.0;
+    }
+    if level > 92 {
+        accuracy += 1.0;
+    }
+    if level > 97 {
+        accuracy += 1.0;
+    }
+    accuracy
+}
+
+/// `PEvasionRateFinalizer`'s NPC (`else`) branch: `sqrt(DEX)·5 + level` with a
+/// *single* `>69` tier of `(level-69)+2` — not the accuracy ladder.
+pub(crate) fn npc_base_evasion(t: &NpcTemplate) -> f64 {
+    let mut evasion = (t.base_dex as f64).sqrt() * 5.0 + f64::from(t.level);
+    if t.level > 69 {
+        evasion += f64::from(t.level - 69) + 2.0;
+    }
+    evasion
+}
+
+/// `MAccuracyFinalizer`: `sqrt(WIT)·3 + level·2`, no level ladder for anyone.
+pub(crate) fn npc_base_magic_accuracy(t: &NpcTemplate) -> f64 {
+    (t.base_wit as f64).sqrt() * 3.0 + f64::from(t.level) * 2.0
+}
+
+/// `MEvasionRateFinalizer`'s NPC (`else`) branch: `sqrt(WIT)·3 + level·2`, and
+/// the same single `>69` tier of `(level-69)+2` as physical evasion.
+pub(crate) fn npc_base_magic_evasion(t: &NpcTemplate) -> f64 {
+    let mut evasion = npc_base_magic_accuracy(t);
+    if t.level > 69 {
+        evasion += f64::from(t.level - 69) + 2.0;
+    }
+    evasion
+}
+
+/// `MCritRateFinalizer` before the modifiers: `calcWeaponPlusBaseValue` is the
+/// template's `baseMCritRate`, which `CreatureTemplate` defaults to 5 and
+/// `NpcData` never sets, × WIT bonus × 10 (per mille).
+pub(crate) fn npc_base_m_crit_rate(
+    t: &NpcTemplate,
+    sb: &crate::data::stat_bonus::StatBonus,
+) -> f64 {
+    5.0 * sb.bonus(crate::model::stats::BaseStat::Wit, t.base_wit) * 10.0
+}
+
 /// Finalize an NPC's `CombatStats`, `Speeds`, and max HP/MP from its template
 /// base → passive template skills → active buffs, through the same add/mul maps
 /// and `finalize*` the player uses. Max HP/MP fold in the CON/MEN bonus exactly
@@ -174,7 +288,7 @@ pub(crate) fn npc_finalized_stats(
     use super::stats::BaseStat;
     let sb = &data.stat_bonus;
     let caps = &data.combat_caps;
-    let mut base = game_loop::npc::npc_combat_stats(t, sb);
+    let mut base = npc_combat_stats(t, sb);
     // `PAttackFinalizer`/`MAttackFinalizer`/`P|MAttackSpeedFinalizer`:
     // `baseValue *= CHAMPION_ATK | CHAMPION_SPD_ATK` **before** the STR/DEX
     // bonus and before the buff mul/add. Multiplication commutes with the
@@ -251,29 +365,21 @@ pub(crate) fn npc_finalized_stats(
             0.0,
             cap(caps.max_p_skill_crit_rate),
         ),
-        accuracy: finalize(
-            &mods,
-            Stat::AccuracyCombat,
-            game_loop::npc::npc_base_accuracy(t),
-        ) as i32,
+        accuracy: finalize(&mods, Stat::AccuracyCombat, npc_base_accuracy(t)) as i32,
         // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
         evasion: fin(
             Stat::EvasionRate,
-            game_loop::npc::npc_base_evasion(t),
+            npc_base_evasion(t),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
         ) as i32,
         magic_evasion: fin(
             Stat::MagicEvasionRate,
-            game_loop::npc::npc_base_magic_evasion(t),
+            npc_base_magic_evasion(t),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
         ) as i32,
-        magic_accuracy: finalize(
-            &mods,
-            Stat::AccuracyMagic,
-            game_loop::npc::npc_base_magic_accuracy(t),
-        ) as i32,
+        magic_accuracy: finalize(&mods, Stat::AccuracyMagic, npc_base_magic_accuracy(t)) as i32,
         // `PRangeFinalizer`: `Stat.defaultValue` over the template range.
         atk_range: finalize(&mods, Stat::PhysicalAttackRange, f64::from(base.atk_range)) as i32,
         random_dmg: base.random_dmg,

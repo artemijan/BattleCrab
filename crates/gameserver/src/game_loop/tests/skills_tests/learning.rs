@@ -630,7 +630,7 @@ fn acquire_skill_list_carries_the_required_book() {
         ..Default::default()
     });
 
-    let view = model::PlayerView::of_world(&world, 3001).expect("view");
+    let view = crate::game_loop::character::player_info::player_view(&world, 3001).expect("view");
     let skills = world.objects.get_component::<SkillBook>(&3001).unwrap();
     let pkt = crate::network::enter_world::acquire_skill_list(
         view.p,

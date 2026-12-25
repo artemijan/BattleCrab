@@ -107,6 +107,21 @@ pub struct Castle {
     pub treasury: i64,
 }
 
+impl Castle {
+    /// Java `Castle.getTaxPercent(type)` — the percent for the castle's current
+    /// side, off `Feature.ini`.
+    pub fn tax_percent(&self, feature: &crate::config::FeatureConfig, tax_type: TaxType) -> i32 {
+        match (self.side, tax_type) {
+            (CastleSide::Light, TaxType::Buy) => feature.castle_buy_tax_light,
+            (CastleSide::Light, TaxType::Sell) => feature.castle_sell_tax_light,
+            (CastleSide::Dark, TaxType::Buy) => feature.castle_buy_tax_dark,
+            (CastleSide::Dark, TaxType::Sell) => feature.castle_sell_tax_dark,
+            (CastleSide::Neutral, TaxType::Buy) => feature.castle_buy_tax_neutral,
+            (CastleSide::Neutral, TaxType::Sell) => feature.castle_sell_tax_neutral,
+        }
+    }
+}
+
 /// Java `Castle.FUNC_*` — the five rentable castle functions.
 pub const FUNC_TELEPORT: i32 = 1;
 pub const FUNC_RESTORE_HP: i32 = 2;

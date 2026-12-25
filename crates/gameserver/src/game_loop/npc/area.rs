@@ -27,7 +27,7 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
     crate::scripts::area_scenes::await_lindvior(world);
     crate::scripts::forge_of_the_gods::spawn_rooney(world);
     crate::scripts::faction_system::spawn_at_boot(world);
-    let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.
     super::spawn_scripts::activate_at_boot(world);
@@ -256,7 +256,7 @@ const EILHALDER_DESPAWN_RETRY_TICKS: u64 = 300;
 /// The minute beat: fire the transition handler when day/night flipped,
 /// re-arm carrying the new state (state lives in the task itself).
 pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
-    let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
+    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
     if night != was_night {
         // Java fires `OnDayNightChange` to every listener: the day/night spawn
         // groups swap, and Eilhalder von Hellmann comes or goes.

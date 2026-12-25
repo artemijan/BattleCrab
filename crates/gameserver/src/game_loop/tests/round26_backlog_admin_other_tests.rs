@@ -58,7 +58,7 @@ fn user_info_mask(pkt: &[u8]) -> ([u8; 3], i32) {
 #[test]
 fn a_partial_user_info_carries_only_its_blocks() {
     let (world, _db, _gm, _pl) = gm_and_player();
-    let v = crate::model::PlayerView::of_world(&world, PL).unwrap();
+    let v = crate::game_loop::character::player_info::player_view(&world, PL).unwrap();
     let title_units = v.p.title.encode_utf16().count() as i32;
     let pkt = crate::network::user_info::user_info_of(
         &v,

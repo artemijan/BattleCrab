@@ -23,7 +23,6 @@
 //! reach is 619 and its band is (619, 719].
 
 use super::*;
-use crate::game_loop;
 use crate::model::components::combat::{Immobilized, Intent};
 use crate::model::components::space::{Following, Movement};
 
@@ -38,7 +37,7 @@ fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, z, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

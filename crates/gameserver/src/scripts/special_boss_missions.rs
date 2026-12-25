@@ -12,7 +12,7 @@
 //! started all the same; and 574's first click on the next day said "no
 //! quest".
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;

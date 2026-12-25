@@ -2,7 +2,6 @@
 //! fortress once every barracks is taken, and a clan leader carries one to the
 //! pole.
 
-use super::is_under_siege;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::{
     client_for_player, object_name, send_message, send_sm_bare_to_player, send_sm_to_player,
@@ -12,6 +11,7 @@ use crate::game_loop::items::{destroy_with_message, unequip_if_worn, use_equippa
 use crate::game_loop::npc::teleporter::has_combat_flag;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
 use crate::model::fort::COMBAT_FLAG;
+use crate::model::fort::is_under_siege;
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;

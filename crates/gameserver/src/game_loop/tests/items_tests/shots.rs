@@ -105,7 +105,6 @@ fn soulshot_wrong_grade_is_refused() {
 /// damage, and sets the `SHOT_USED` flag (`generateHit`).
 #[test]
 fn soulshot_consumed_on_hit_doubles_melee_damage() {
-    use crate::game_loop;
     use crate::model::{Player, ShotType};
 
     fn attack_damage_and_flags(packets: &[Vec<u8>]) -> (i32, i32) {
@@ -125,7 +124,7 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -177,7 +176,6 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
 /// (`calcMagicDam` `sps` bonus + `Skill` uncharge).
 #[test]
 fn spiritshot_doubles_magic_damage_and_is_consumed() {
-    use crate::game_loop;
     use crate::model::components::stats::Vitals;
     use crate::model::{Player, ShotType};
 
@@ -190,7 +188,7 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -249,7 +247,6 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
 /// but no-op — and a charged soulshot doubles it and is spent.
 #[test]
 fn physical_skill_damages_monster_and_soulshot_doubles() {
-    use crate::game_loop;
     use crate::model::components::stats::{CombatStats, Vitals};
     use crate::model::{Player, ShotType};
 
@@ -259,7 +256,7 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -336,7 +333,6 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
 #[test]
 fn auto_soulshot_toggle_activates_and_recharges() {
     use crate::data::item_data::kinds::{CrystalType, ItemHandler};
-    use crate::game_loop;
     use crate::model::{Player, ShotType};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -389,7 +385,7 @@ fn auto_soulshot_toggle_activates_and_recharges() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

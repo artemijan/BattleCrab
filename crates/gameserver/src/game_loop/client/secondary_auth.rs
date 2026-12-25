@@ -9,17 +9,13 @@
 //! list, so it is in place before the lobby is), and dropped with the
 //! connection.
 
-use crate::db::DbCommand;
+use crate::db::{DbCommand, SECAUTH_VAR_PWD, SECAUTH_VAR_WTE};
 use crate::game_loop::helpers::send_to_client;
 use crate::loginlink::LoginLinkCommand;
 use crate::network::client_packets as cp;
 use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
-
-/// `SecondaryPasswordAuth.VAR_PWD` / `VAR_WTE`: the `account_gsdata` rows.
-pub(crate) const VAR_PWD: &str = "secauth_pwd";
-pub(crate) const VAR_WTE: &str = "secauth_wte";
 
 /// `Ex2ndPasswordCheck` window types.
 const PASSWORD_NEW: i32 = 0;
@@ -111,7 +107,7 @@ fn store_var(world: &World, account: &str, var: &str, value: String) {
 
 /// `insertWrongAttempt(attempts)`.
 fn insert_wrong_attempt(world: &World, account: &str, attempts: i32) {
-    store_var(world, account, VAR_WTE, attempts.to_string());
+    store_var(world, account, SECAUTH_VAR_WTE, attempts.to_string());
 }
 
 /// `Disconnection.of(client).storeAndDeleteWith(LeaveWorld.STATIC_PACKET)`
@@ -246,7 +242,7 @@ fn save_password(world: &mut World, client_id: u32, value: &str) -> bool {
         return false;
     }
     let password = crypt(value);
-    store_var(world, &account, VAR_PWD, password.clone());
+    store_var(world, &account, SECAUTH_VAR_PWD, password.clone());
     if let Some(state) = world.secondary_auth.get_mut(&client_id) {
         state.password = Some(password);
     }
@@ -279,7 +275,7 @@ fn change_password(world: &mut World, client_id: u32, old: &str, new: &str) -> b
         return false;
     }
     let password = crypt(new);
-    store_var(world, &account, VAR_PWD, password.clone());
+    store_var(world, &account, SECAUTH_VAR_PWD, password.clone());
     if let Some(state) = world.secondary_auth.get_mut(&client_id) {
         state.password = Some(password);
         state.authed = false;

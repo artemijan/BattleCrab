@@ -1123,7 +1123,7 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -1549,4 +1549,87 @@ fn action_refuses_bad_ids_and_other_instances() {
         .add_components(&3002, crate::model::components::space::InstanceId(0));
     handle_action(&mut world, 1, &action_body(3002, 0));
     assert_eq!(target(&world), Some(3002), "the same click lands at home");
+}
+
+/// Boot-shaped smoke test over the real datapack: every spawnable line
+/// places an NPC, fixed spawns land at retail coordinates, and the
+/// region index stays consistent with the NPC registry.
+#[test]
+fn spawns_real_dist_content() {
+    use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn_all};
+    use crate::model::npc::Npc;
+    use crate::world::region_of;
+
+    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
+    let data = dist::game_data_owned();
+    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+
+    let placed = spawn_all(&mut world);
+    // Scripts add their own as the lines go in: each cocoon of the Fairy
+    // Settlement its six guards, and some a Cocoon Destroyer (19294);
+    // Burnstein of the Atelia Fortress his spies (23589); Sakum of the
+    // Wastelands his commandos (19126) and the deco guards (19163).
+    let (mut cocoons, mut destroyers, mut spies, mut wastelands) = (0, 0, 0, 0);
+    world.objects.for_each_mut::<&Npc>(|n| match n.npc_id {
+        32919 | 32920 => cocoons += 1,
+        19294 => destroyers += 1,
+        23589 => spies += 1,
+        19126 | 19127 | 19163 => wastelands += 1,
+        _ => {}
+    });
+    assert!(cocoons > 0);
+    assert_eq!(spies, 18);
+    assert_eq!(
+        placed + 6 * cocoons + destroyers + spies + wastelands,
+        world.objects.count::<Npc>()
+    );
+    assert!(placed > 20_000, "expected >20k placed NPCs, got {placed}");
+
+    // old/21_23.xml: <npc id="30878" x="47984" y="186832" z="-3480" heading="42000"/>.
+    let mut candidates: Vec<i32> = Vec::new();
+    world.objects.for_each_mut::<&Npc>(|n| {
+        if n.npc_id == 30878 {
+            candidates.push(n.object_id);
+        }
+    });
+    let giran_guide_id = candidates
+        .into_iter()
+        .find(|oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::space::Position>(oid)
+                .is_some_and(|p| p.x == 47984)
+        })
+        .expect("Giran npc 30878 at retail coords");
+    let pos = world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&giran_guide_id)
+        .unwrap();
+    assert_eq!((pos.y, pos.z, pos.heading), (186832, -3480, 42000));
+    let region = world
+        .objects
+        .get_component::<crate::model::components::space::RegionCell>(&giran_guide_id)
+        .unwrap();
+    assert_eq!(region.0, region_of(47984, 186832, -3480));
+
+    // Region index covers every NPC exactly once.
+    let indexed: usize = world.npc_regions.values().map(Vec::len).sum();
+    assert_eq!(indexed, world.objects.count::<Npc>());
+    for (region, ids) in world.npc_regions.iter() {
+        for id in ids {
+            let cell = world
+                .objects
+                .get_component::<crate::model::components::space::RegionCell>(id)
+                .unwrap();
+            assert_eq!(cell.0, region);
+        }
+    }
+
+    // Monsters got distinct object ids starting at the NPC base.
+    let mut ids: Vec<i32> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<&Npc>(|n| ids.push(n.object_id));
+    assert!(ids.iter().all(|&id| id >= FIRST_NPC_OBJECT_ID));
 }

@@ -54,6 +54,18 @@ pub const DEFAULT_TITLE_COLOR: i32 = 0x00FF_FF77;
 /// column's default.
 pub const APPEARANCE_DEFAULT_TITLE_COLOR: i32 = 0x00EC_F9A2;
 
+/// Java `Player.DUAL_CLASS_SKILLS`: the Exalted skills a dual class learns
+/// once for the base and dual class both.
+pub const DUAL_CLASS_SKILLS: [i32; 7] = [
+    19222, // Dignity of the Exalted
+    19223, // Belief of the Exalted
+    19224, // Blessing of the Exalted
+    19225, // Summon Battle Potion
+    19226, // Favor of the Exalted
+    19229, // Fate of the Exalted
+    19290, // Vitality of the Exalted
+];
+
 /// Java `Creature.setTitle` for a player: over 21 characters keeps the first
 /// 20.
 pub fn player_title(value: &str) -> String {
@@ -76,7 +88,9 @@ use components::space::{Collision, Position, RegionCell};
 use components::stats::{BaseStats, CombatStats, PlayerVitals, Speeds, StatModifiers, Vitals};
 use inventory::Inventory;
 
+pub mod armor_sets;
 pub mod equip_conditions;
+pub mod game_time;
 pub mod max_vitals;
 pub mod npc_stats;
 pub mod player_buffs;
@@ -1031,7 +1045,8 @@ pub struct PlayerView<'a> {
     /// live on `World`, not on the entity.
     ///
     /// `false` from the entity-store-only [`Self::of`], which is why every
-    /// packet builder must go through [`Self::of_world`].
+    /// packet builder must go through
+    /// [`player_view`](crate::game_loop::character::player_info::player_view).
     pub in_water: bool,
     /// The `character_variables` bag, for `isHairAccessoryEnabled()`; `None`
     /// when the entity has none yet.
@@ -1044,7 +1059,9 @@ pub struct PlayerView<'a> {
     pub invisible: bool,
     /// Java `Player.getClanCrestLargeId()`: the clan's large crest, but only
     /// while the clan owns a castle or a clan hall — 0 otherwise. A clan
-    /// question, so [`Self::of_world`] fills it (0 from [`Self::of`]).
+    /// question, so
+    /// [`player_view`](crate::game_loop::character::player_info::player_view)
+    /// fills it (0 from [`Self::of`]).
     pub clan_crest_large_id: i32,
 }
 
@@ -1075,7 +1092,7 @@ impl<'a> PlayerView<'a> {
                 .map_or(0, |s| s.flag),
             in_matching_room: objects
                 .has_component::<components::social::InMatchingRoom>(&object_id),
-            // Zones live on `World`; `of_world` fills this in.
+            // Zones live on `World`; `player_info::player_view` fills this in.
             in_water: false,
             mods: objects.get_component::<StatModifiers>(&object_id)?,
             skills: objects.get_component::<SkillBook>(&object_id)?,
@@ -1087,29 +1104,6 @@ impl<'a> PlayerView<'a> {
                 .is_some_and(|f| f.hidden),
             clan_crest_large_id: 0,
         })
-    }
-
-    /// [`Self::of`] plus the fields that need the world rather than the entity
-    /// store: the cursed-weapon stage (`World.cursed_weapons`) and the
-    /// water-zone flag (`World.data.zone_data`).
-    ///
-    /// Every `UserInfo` builder goes through this; `of` alone would silently
-    /// report an unwielded weapon.
-    pub fn of_world(world: &'a crate::world::World, object_id: i32) -> Option<Self> {
-        let mut v = Self::of(&world.objects, object_id)?;
-        let equipped = v.p.cursed_weapon_equipped_id;
-        if equipped != 0 {
-            v.cursed_weapon_level = world
-                .cursed_weapons
-                .iter()
-                .find(|c| c.item_id == equipped)
-                .map(|c| c.level() as u8)
-                .unwrap_or(0);
-        }
-        v.in_water = crate::game_loop::space::position::is_in_water(world, object_id);
-        v.clan_crest_large_id =
-            crate::game_loop::character::player_info::clan_crest_large_id(world, v.p.clan_id);
-        Some(v)
     }
 }
 
@@ -1128,7 +1122,7 @@ impl PlayerData {
             pvp_flag: 0,
             in_matching_room: false,
             // No world yet at bundle-build time; the enter-world UserInfo goes
-            // through `of_world`.
+            // through `player_info::player_view`.
             in_water: false,
             mods: &self.stat_modifiers,
             skills: &self.skills,

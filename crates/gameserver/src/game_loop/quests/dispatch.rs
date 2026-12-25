@@ -310,7 +310,7 @@ fn show_quest_window(
                     .count()
             });
         if !has_state && active > 40 {
-            if let Some(content) = crate::data::htm_cache::read_htm_for(
+            if let Some(content) = crate::game_loop::helpers::read_htm_for(
                 world,
                 player,
                 format!("{}data/html/fullquest.html", world.data.root),
@@ -1336,7 +1336,7 @@ pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
     let Some(quests) = world.objects.get_component::<Quests>(&player) else {
         return;
     };
-    let pkt = ew::quest_list(quests, &world.quests);
+    let pkt = ew::quest_list(quests, |name| world.quests.quest_id(name));
     helpers::send_to_client(world, client_id, pkt);
 }
 

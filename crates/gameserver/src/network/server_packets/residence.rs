@@ -40,11 +40,7 @@ pub fn ex_show_castle_info(world: &World) -> Vec<u8> {
             .map(|c| c.name.as_str())
             .unwrap_or("");
         w.write_string(owner);
-        w.write_i32(crate::game_loop::siege::treasury::tax_percent(
-            world,
-            castle.id,
-            TaxType::Buy,
-        ));
+        w.write_i32(castle.tax_percent(&world.cfg.feature, TaxType::Buy));
         // `getSiegeDate().getTimeInMillis() / 1000`.
         w.write_i32((castle.siege_date / 1000) as i32);
         w.write_u8(u8::from(
@@ -71,7 +67,7 @@ pub fn ex_show_fortress_info(world: &World) -> Vec<u8> {
                 .get(&fort.owner_id)
                 .map_or("", |c| c.name.as_str()),
         );
-        w.write_i32(i32::from(crate::game_loop::fort::is_under_siege(
+        w.write_i32(i32::from(crate::model::fort::is_under_siege(
             world, fort.id,
         )));
         w.write_i32(fort.owned_seconds(now));
@@ -103,7 +99,7 @@ pub fn ex_show_fortress_siege_info(world: &World, fort: &Fort) -> Vec<u8> {
 /// fell, with the control room before the last.
 pub fn ex_show_fortress_map_info(world: &World, fort: &Fort) -> Vec<u8> {
     let size = fort.size();
-    let siege = crate::game_loop::fort::is_under_siege(world, fort.id);
+    let siege = crate::model::fort::is_under_siege(world, fort.id);
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_FORTRESS_MAP_INFO);

@@ -20,7 +20,6 @@
 //! (39, 139]. The grid is `world.tick % 5 == 0`.
 
 use super::*;
-use crate::game_loop;
 use crate::model::components::space::{Following, Movement, Position};
 use crate::scheduler::ms_to_ticks;
 
@@ -30,7 +29,7 @@ fn spawn_gremlin(world: &mut World, npc_oid: i32, x: i32) {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

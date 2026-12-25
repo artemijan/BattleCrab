@@ -414,8 +414,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         // `RequestNetPing` (base 0xB1): answer `NetPing` with the game time.
         cop::NET_PING => {
             if world.player_oid(client_id).is_some() {
-                let game_time =
-                    crate::game_loop::upkeep::game_time::game_time_minutes_at(world.now_millis());
+                let game_time = crate::model::game_time::game_time_minutes_at(world.now_millis());
                 crate::game_loop::helpers::send_to_client(
                     world,
                     client_id,
@@ -965,7 +964,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_FORTRESS_SIEGE_INFO => {
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
                 for fort in world.forts.values() {
-                    if crate::game_loop::fort::is_under_siege(world, fort.id) {
+                    if crate::model::fort::is_under_siege(world, fort.id) {
                         cs.send(server_packets::ex_show_fortress_siege_info(world, fort));
                     }
                 }

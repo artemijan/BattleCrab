@@ -361,7 +361,7 @@ fn apply_jail_to_player(world: &mut World, player_oid: i32, task: Option<&Punish
             into_jail: true,
         },
     );
-    let html = crate::data::htm_cache::read_htm_for(
+    let html = crate::game_loop::helpers::read_htm_for(
         world,
         player_oid,
         format!("{}data/html/jail_in.htm", world.data.root),
@@ -409,7 +409,7 @@ fn remove_jail_from_player(world: &mut World, player_oid: i32) {
             into_jail: false,
         },
     );
-    let html = crate::data::htm_cache::read_htm_for(
+    let html = crate::game_loop::helpers::read_htm_for(
         world,
         player_oid,
         format!("{}data/html/jail_out.htm", world.data.root),

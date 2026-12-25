@@ -7,7 +7,7 @@
 //! basic boxes or nothing, for all three chances read alike: it pays like the
 //! third now, twice.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

@@ -11,7 +11,7 @@ use super::q10560_way_of_wandering_knight::{
     BLESSED_SPIRITSHOT_R, HERPHAH, LEVELS, PA_ART_OF_SEDUCTION, PENNY,
     QUEST_NAME as WANDERING_KNIGHT, SOULSHOT_R,
 };
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::helpers::{player_var_int, set_player_var_int};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

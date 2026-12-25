@@ -5,7 +5,7 @@
 //! on the start button. F237: Leona's last page led back to itself, and the
 //! camp's buttons worked at any step.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const LEONA: i32 = 31595;

@@ -749,7 +749,8 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     const OID: i32 = 7402;
 
     let build = |world: &World| {
-        let v = model::PlayerView::of_world(world, OID).expect("a live player");
+        let v = crate::game_loop::character::player_info::player_view(world, OID)
+            .expect("a live player");
         crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
     };
     let one_byte_diff = |before: &[u8], after: &[u8]| -> Vec<usize> {

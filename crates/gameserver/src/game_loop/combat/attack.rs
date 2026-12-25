@@ -477,7 +477,7 @@ fn roll_hit(
         position,
         // `World::now_millis` rather than the free function: the night flag is
         // a decision the client can observe, and tests pin the clock with it.
-        crate::game_loop::upkeep::game_time::is_night_at(world.now_millis()),
+        crate::model::game_time::is_night_at(world.now_millis()),
     );
     let miss_roll = world.roll(1000);
     let miss =

@@ -73,7 +73,7 @@ pub(super) fn send_page(
     path: &str,
     values: &[(&str, &str)],
 ) {
-    let mut html = crate::data::htm_cache::read_htm_for_client(
+    let mut html = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/{path}", world.data.root),
