@@ -91,7 +91,7 @@ impl Default for StatModifierEffect {
 
 /// One entry inside a `RestorationRandom` reward group (Java
 /// `RestorationItemHolder`). `min_enchant`/`max_enchant` drive the grant-time
-/// enchant roll (`game_loop::skills::effects::give_item_random`: when
+/// enchant roll (`game_loop::skills::effects::support::give_item_random`: when
 /// `max_enchant > 0`, the created item gets `Rnd.get(min_enchant, max_enchant)`).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RestorationItem {

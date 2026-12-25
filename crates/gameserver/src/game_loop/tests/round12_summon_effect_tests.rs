@@ -303,7 +303,7 @@ fn consume_body_takes_only_the_selected_corpse() {
 /// one is refused with "You may not summon from your current location".
 #[test]
 fn summon_friend_is_refused_from_inside_an_instance() {
-    use crate::game_loop::skills::effects::call_pc_player;
+    use crate::game_loop::skills::effects::summoning::call_pc_player;
     const TARGET: i32 = 3002;
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -331,7 +331,7 @@ fn summon_friend_is_refused_from_inside_an_instance() {
 /// earlier copy of the same NPC away before the new one spawns.
 #[test]
 fn summon_npc_refuses_zero_and_keeps_a_single_instance() {
-    use crate::game_loop::skills::effects::summon_npc;
+    use crate::game_loop::skills::effects::summoning::summon_npc;
     const TOTEM: i32 = 47320;
     let (mut world, ..) = combat_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);

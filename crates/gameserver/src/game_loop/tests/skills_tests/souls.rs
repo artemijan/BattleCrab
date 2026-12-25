@@ -210,14 +210,14 @@ fn focus_max_momentum_fills_to_max_momentum() {
     world.data = dist::game_data_owned();
     let mut rx = ingame_player_access(&mut world, 1, 5607, 0);
     learn(&mut world, 5607, &[(992, 3)]);
-    effects::focus_max_momentum(&mut world, 5607);
+    effects::support::focus_max_momentum(&mut world, 5607);
     assert_eq!(charges(&world, 5607), 0, "bare-handed: no MAX_MOMENTUM");
 
     arm(&mut world, 5607, 2);
     passive_skills::refresh_conditioned_passives(&mut world, 5607);
     drain(&mut rx);
 
-    effects::focus_max_momentum(&mut world, 5607);
+    effects::support::focus_max_momentum(&mut world, 5607);
     assert_eq!(charges(&world, 5607), 3);
     assert!(has_system_message(
         &drain(&mut rx),

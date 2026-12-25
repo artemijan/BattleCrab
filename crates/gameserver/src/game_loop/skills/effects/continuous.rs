@@ -25,16 +25,6 @@ use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::effects::SkillEffect;
 use network::server_packets;
 
-/// The continuous half of Java `Skill.applyEffects` — everything that turns a
-/// cast into one timed `ActiveBuff` on the target — split out from the instant
-/// (damage/heal) half above so it can be driven on its own.
-///
-/// `abnormal_time_override` is Java's `abnormalTime` parameter: `None` uses the
-/// skill's own `abnormalTime`, `Some(secs)` overrides it. Buff restore at login
-/// is the caller that passes it, mirroring Java `restoreEffects`'
-/// `skill.applyEffects(this, this, false, remainingTime)` — the `instant =
-/// false` there is exactly why this half has to be separable, since a restored
-/// buff must not re-fire the skill's damage or heal.
 /// `Grow.onStart` / `Grow.onExit` — swap an NPC's collision cylinder between
 /// its template's normal and `grown` measurements.
 ///
@@ -71,6 +61,16 @@ pub(crate) fn set_collision_grown(world: &mut World, npc_oid: i32, grown: bool) 
     }
 }
 
+/// The continuous half of Java `Skill.applyEffects` — everything that turns a
+/// cast into one timed `ActiveBuff` on the target — split out from the instant
+/// (damage/heal) half above so it can be driven on its own.
+///
+/// `abnormal_time_override` is Java's `abnormalTime` parameter: `None` uses the
+/// skill's own `abnormalTime`, `Some(secs)` overrides it. Buff restore at login
+/// is the caller that passes it, mirroring Java `restoreEffects`'
+/// `skill.applyEffects(this, this, false, remainingTime)` — the `instant =
+/// false` there is exactly why this half has to be separable, since a restored
+/// buff must not re-fire the skill's damage or heal.
 pub(crate) fn apply_continuous_effects(
     world: &mut World,
     caster_oid: i32,
@@ -80,6 +80,212 @@ pub(crate) fn apply_continuous_effects(
 ) -> bool {
     // Continuous effects → one ActiveBuff on the target (`applyEffects`).
     let buff_effects = skill.stat_modifier_effects();
+    if buff_effects.is_empty() && !lands_without_modifiers(skill) {
+        return false;
+    }
+
+    if resists_outright(world, caster_oid, target_oid, skill) {
+        return false;
+    }
+    if land_roll_resists(world, caster_oid, target_oid, skill) {
+        return false;
+    }
+    if landing_refused(world, caster_oid, target_oid, skill) {
+        return false;
+    }
+
+    let pulsed_abnormals = strip_pulsed_abnormals(world, target_oid, skill);
+
+    // `Formulas.calcEffectAbnormalTime`, which every `BuffInfo` runs through its
+    // constructor:
+    //
+    // ```java
+    // int time = (skill == null) || skill.isPassive() || skill.isToggle() ? -1 : skill.getAbnormalTime();
+    // if ((skill != null) && !skill.isStatic() && calcSkillMastery(caster, skill)) time *= 2;
+    // ```
+    //
+    // **A Skill Mastery proc doubles the duration.** This is a second, wholly
+    // independent roll from the one `apply_reuse` makes to collapse the
+    // cooldown, and — unlike that one — it is *not* gated to `operateType A1`:
+    // Java excludes only static skills here. So an Eva's Saint who learns Skill
+    // Mastery (331, level 77) rolls it on every buff they land and sometimes
+    // gets twice the duration, which is the whole reason the skill is worth
+    // 11 M SP to a healer. `magic_type == 2` is `isStatic()`.
+    //
+    // The passive/toggle `-1` branch is shape, not behaviour: no toggle on this
+    // dist declares an `abnormalTime`, so it is already 0 → permanent.
+    let mastered = skill.magic_type != 2 && calc_skill_mastery(world, caster_oid);
+    let base_abnormal_time = if mastered {
+        skill.abnormal_time * 2
+    } else {
+        skill.abnormal_time
+    };
+    // Java `BuffInfo.setAbnormalTime` is applied only for a *positive* override
+    // ("if equal or lesser than zero will be ignored"), so a bad stored value
+    // falls back to the skill's own duration rather than making the buff permanent.
+    // It also lands *after* the constructor, so an override beats the doubling.
+    let abnormal_time = abnormal_time_override
+        .filter(|&t| t > 0)
+        .unwrap_or(base_abnormal_time);
+    // Java `EffectList` only schedules a stop task when the effect's time is
+    // positive; a toggle or a 0-`abnormalTime` buff (e.g. Super Haste 7029,
+    // `operateType=T`) persists until it's toggled/removed. Model that as a
+    // sentinel expiry with no `BuffExpire` schedule, else it would vanish the
+    // same tick it lands.
+    let permanent = abnormal_time <= 0;
+    let expires_at_tick = if permanent {
+        u64::MAX
+    } else {
+        world.tick + abnormal_time as u64 * 10
+    };
+    let buff = ActiveBuff {
+        skill_id: skill.id,
+        skill_level: skill.level,
+        abnormal_type_client_id: abnormal_type_client_id(&skill.abnormal_type),
+        abnormal_type: skill.abnormal_type.clone(),
+        abnormal_level: skill.abnormal_level,
+        slot: skill.buff_slot(),
+        expires_at_tick,
+        abnormal_time: if permanent { 0 } else { abnormal_time },
+        // `BuffInfo.isDisplayedForEffected()`. A self-continuous skill that
+        // also has `<selfEffects>` shows no icon to anyone but the caster.
+        displayed: !skill.self_continuous
+            || caster_oid == target_oid
+            || skill.self_effects.is_empty(),
+        passive: false,
+        // `Faceoff`, `DuelistFury` and `Disarm` are `canStart: isPlayer()`:
+        // on anyone else the buff lands without their flag.
+        effect_flags: if world
+            .objects
+            .has_component::<data::model::Player>(&target_oid)
+        {
+            skill.effect_flags()
+        } else {
+            skill.effect_flags()
+                & !(data::model::skill::effect_flag::FACEOFF
+                    | data::model::skill::effect_flag::DUELIST_FURY
+                    | data::model::skill::effect_flag::DISARMED)
+        },
+        item_potion: world.skill_item_potion,
+        blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
+        abnormal_visuals: skill.abnormal_visuals.clone(),
+        effector_oid: caster_oid,
+        in_use: true,
+        hide_start_message: abnormal_time_override.is_some(),
+        sub_level: skill.sub_level,
+        aura: skill.is_aura(),
+        effects: buff_effects,
+    };
+    // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
+    // and immediately after `EffectList.add(info)`: "Check for mesmerizing
+    // debuffs and increase resist level." Position matters — it is on the
+    // *landed* path, past the resist roll, so a debuff that keeps failing never
+    // builds the resistance that would lock it out (G34 S2).
+    //
+    // `addContinuousEffects` is `isToggle() || (isContinuous() && …)`, so an
+    // instant-only debuff does not accrue; `increase_resist_level` filters the
+    // `NONE` property and the can't-accrue targets (every player on this dist).
+    if skill.is_debuff
+        && (skill.is_continuous
+            || skill.operate_type == data::model::skill::target::OperateType::Toggle)
+    {
+        crate::game_loop::stats::basic_property::increase_resist_level(
+            world,
+            target_oid,
+            skill.basic_property,
+        );
+    }
+
+    if reset_aura_clock(
+        world,
+        target_oid,
+        skill,
+        abnormal_time,
+        permanent,
+        expires_at_tick,
+    ) {
+        return true;
+    }
+
+    // `EffectList.addActive`'s stacking verdict, asked before anything that
+    // only a *landed* buff may do: a player already under a stronger buff of
+    // the same abnormal type refuses this one, and Java then adds no
+    // `BuffInfo` — no `onStart`, no ticks, no `_effector` record. Java runs
+    // `continuousInstant` ahead of the refusal, which leaves a refused
+    // `Disarmor` holding its slot blocked for good; the port does what Java
+    // means and starts nothing for a refused buff. An NPC's `EffectList` is
+    // the same class: it refuses alike.
+    if world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .is_some_and(|b| {
+            data::model::player_buffs::stacking_verdict(
+                &world.data,
+                b,
+                skill.id,
+                skill.level,
+                &skill.abnormal_type,
+                skill.abnormal_level,
+                caster_oid,
+            )
+            .is_none()
+        })
+    {
+        return false;
+    }
+    // Arm the poison/bleed damage-over-time ticks (Java `BuffInfo.
+    // scheduleEffects` → `scheduleAtFixedRate`). The recurring `DamOverTimeTick`
+    // self-terminates once this buff's `BuffExpire` removes it or the target
+    // dies; done here so it covers both NPC and player targets.
+    // `recalculateStats(true)`'s copy of the old maps, for the
+    // `broadcastModifiedStats` diff below (players only).
+    let stats_before = crate::game_loop::character::player_info::stat_snapshot(world, target_oid);
+    let chain = super::damage::new_tick_chain(world, target_oid, skill.id, caster_oid);
+    schedule_dam_over_time(world, caster_oid, target_oid, skill, chain);
+    super::schedule_get_momentum(world, target_oid, skill, chain);
+
+    let knocked_down = knocked_down_by_other(world, target_oid, skill);
+
+    continuous_instant_starts(world, caster_oid, target_oid, skill, knocked_down);
+    // `MagicMpCost.onStart` / `Reuse.onStart` — same place, same reasoning.
+    merge_skill_rates(world, target_oid, skill);
+
+    // NPC target: buffs modify the mob's server-side stats (no buff icons —
+    // those are self-only — and no NpcInfo re-broadcast, so a speed change
+    // isn't reflected client-side until respawn; the combat math uses it now).
+    if crate::game_loop::combat::is_npc_oid(target_oid) {
+        land_on_npc(
+            world,
+            caster_oid,
+            target_oid,
+            skill,
+            buff,
+            abnormal_time_override,
+            permanent,
+            expires_at_tick,
+        );
+        // The NPC branch is the *success* tail, not a guard: the buff was
+        // applied, so an `onStart` side effect keyed on landing (the DoT
+        // magic-crit burst) is due.
+        return true;
+    }
+    land_on_player(
+        world,
+        caster_oid,
+        target_oid,
+        skill,
+        buff,
+        abnormal_time_override,
+        permanent,
+        expires_at_tick,
+        stats_before,
+    )
+}
+
+/// Whether a skill with no stat modifier still lands as a timed buff: its
+/// work is periodic, a state flag, an effect that lives outside the stat map,
+/// or a bare abnormal. Without one of these the buff is dropped whole.
+fn lands_without_modifiers(skill: &Skill) -> bool {
     // A `DamOverTime` (poison/bleed) debuff has no stat modifier but still
     // lands as a timed buff (for the icon + expiry) whose ticks are armed
     // below — so it must not bail here on an empty `buff_effects`.
@@ -218,34 +424,19 @@ pub(crate) fn apply_continuous_effects(
     let bare_abnormal = skill.effects.is_empty()
         && !skill.abnormal_type.is_empty()
         && skill.abnormal_type != "NONE";
-    if buff_effects.is_empty()
-        && !has_periodic
-        && !has_iconless_buff
-        && !has_state_flag
-        && !bare_abnormal
-    {
-        return false;
-    }
+    has_periodic || has_iconless_buff || has_state_flag || bare_abnormal
+}
 
-    // Debuff landing roll — Java `Formulas.calcEffectSuccess`. A bad skill with
-    // an `activateRate` (≠ -1) can be resisted: compute the chance, roll it, and
-    // report the outcome to the caster with the computed chance baked in — a
-    // "landed with X% chance on <target>" line on success, or a
-    // "<target> has resisted <skill>: X%" line on a failed roll (which also skips
-    // the buff and its DoT ticks). Self-targeted casts never resist (Java's
-    // `target != attacker`). Buffs and always-land debuffs (`-1`) fall straight
-    // through. `activateRate == -1` is filtered here so those consume no roll
-    // (keeps the ordering of the remaining rolls stable). Both lines are
-    // single-target only so an AoE debuff doesn't spam one line per target.
-    // `calcEffectSuccess`'s first resist clause, ahead of the roll: a target
-    // that is **casting** a skill whose `<abnormalResists>` names this skill's
-    // `abnormalType` shrugs it off outright. That is what makes the long-ritual
-    // skills uninterruptible — 176 skills declare a list, 146 of them the full
-    // crowd-control set.
-    //
-    // Then the `SPHERIC_BARRIER_RANGE` clause (Spallation): a debuff from
-    // farther than the range is resisted. Either way the caster hears
-    // `C1_HAS_RESISTED_YOUR_S2` and sees the `RESISTED` popup.
+/// `calcEffectSuccess`'s first resist clause, ahead of the roll: a target
+/// that is **casting** a skill whose `<abnormalResists>` names this skill's
+/// `abnormalType` shrugs it off outright. That is what makes the long-ritual
+/// skills uninterruptible — 176 skills declare a list, 146 of them the full
+/// crowd-control set.
+///
+/// Then the `SPHERIC_BARRIER_RANGE` clause (Spallation): a debuff from
+/// farther than the range is resisted. Either way the caster hears
+/// `C1_HAS_RESISTED_YOUR_S2` and sees the `RESISTED` popup. True when resisted.
+fn resists_outright(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
     if skill.is_debuff
         && caster_oid != target_oid
         && (casting_resists_abnormal(world, target_oid, &skill.abnormal_type)
@@ -280,23 +471,40 @@ pub(crate) fn apply_continuous_effects(
                 server_packets::magic_attack_info::RESISTED,
             ),
         );
-        return false;
+        return true;
     }
-    // Java gates this on **`activateRate != -1` alone** — not on `isBad()`.
-    // `Skill.applyEffects` runs `_operateType.isContinuous() && calcEffectSuccess(…)`
-    // for every continuous skill, and `calcEffectSuccess` returns early only for
-    // the `-1` sentinel. Three learnable skills on this dist fall in the gap an
-    // `isBad()` gate would open:
-    //
-    // - **Veil (106)** — `isDebuff`, `activateRate 70`, trait `DERANGEMENT`, and
-    //   *no* `<effectPoint>` at all, so `effectPoint < 0` is false. Gated on
-    //   `isBad()` it would be an unresistable mesmerize.
-    // - **Greater Heal (1217)** / **Greater Group Heal (1219)** — `activateRate 0`
-    //   with no `<lvlBonusRate>`, so `baseMod` is a flat 30 and the
-    //   `LIFE_FORCE_OTHERS` regeneration rides along only ~30 % of the time when
-    //   the heal is cast on *someone else*. The instant heal is a separate
-    //   (non-continuous) effect and always lands; it is the over-time half that
-    //   rolls. Surprising, but it is what the formula says.
+    false
+}
+
+/// Debuff landing roll — Java `Formulas.calcEffectSuccess`. A bad skill with
+/// an `activateRate` (≠ -1) can be resisted: compute the chance, roll it, and
+/// report the outcome to the caster with the computed chance baked in — a
+/// "landed with X% chance on <target>" line on success, or a
+/// "<target> has resisted <skill>: X%" line on a failed roll (which also skips
+/// the buff and its DoT ticks). Self-targeted casts never resist (Java's
+/// `target != attacker`). Buffs and always-land debuffs (`-1`) fall straight
+/// through. `activateRate == -1` is filtered here so those consume no roll
+/// (keeps the ordering of the remaining rolls stable). Both lines are
+/// single-target only so an AoE debuff doesn't spam one line per target.
+///
+/// True when the target resisted.
+///
+/// Java gates this on **`activateRate != -1` alone** — not on `isBad()`.
+/// `Skill.applyEffects` runs `_operateType.isContinuous() && calcEffectSuccess(…)`
+/// for every continuous skill, and `calcEffectSuccess` returns early only for
+/// the `-1` sentinel. Three learnable skills on this dist fall in the gap an
+/// `isBad()` gate would open:
+///
+/// - **Veil (106)** — `isDebuff`, `activateRate 70`, trait `DERANGEMENT`, and
+///   *no* `<effectPoint>` at all, so `effectPoint < 0` is false. Gated on
+///   `isBad()` it would be an unresistable mesmerize.
+/// - **Greater Heal (1217)** / **Greater Group Heal (1219)** — `activateRate 0`
+///   with no `<lvlBonusRate>`, so `baseMod` is a flat 30 and the
+///   `LIFE_FORCE_OTHERS` regeneration rides along only ~30 % of the time when
+///   the heal is cast on *someone else*. The instant heal is a separate
+///   (non-continuous) effect and always lands; it is the over-time half that
+///   rolls. Surprising, but it is what the formula says.
+fn land_roll_resists(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
     if caster_oid != target_oid && skill.activate_rate != -1 {
         let target_level = creature_level(world, target_oid);
         // Java: `skill.isDebuff() ? target.getStat().getValue(RESIST_ABNORMAL_DEBUFF, 1) : 1`.
@@ -360,20 +568,22 @@ pub(crate) fn apply_continuous_effects(
             helpers::send_to_player(world, caster_oid, server_packets::system_message(&message));
         }
         if resisted {
-            return false;
+            return true;
         }
     }
+    false
+}
+
+/// The `EffectList.add`/`addActive` gates that refuse a buff before it lands:
+/// a dead target, a debuff block, Duelist's Fury, a buff block and a blocked
+/// abnormal slot.
+fn landing_refused(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
     // `EffectList.add`'s first gate: nothing lands on the dead but a skill
     // that stays after death ("Even in retail if you are dead with Lv. 3
     // Shillien's Breath, it will disappear instead of going 1 level down").
     if !skill.stay_after_death && helpers::is_dead(world, target_oid) {
-        return false;
+        return true;
     }
-    // Java `EffectList` only schedules a stop task when the effect's time is
-    // positive; a toggle or a 0-`abnormalTime` buff (e.g. Super Haste 7029,
-    // `operateType=T`) persists until it's toggled/removed. Model that as a
-    // sentinel expiry with no `BuffExpire` schedule, else it would vanish the
-    // same tick it lands.
     // `Formulas.calcMagicAffected`: a target under `DEBUFF_BLOCK` (Mystic
     // Immunity, Celestial Shield) refuses every incoming debuff outright — no
     // roll, no partial landing. Self-cast is exempt for the same reason the
@@ -391,7 +601,7 @@ pub(crate) fn apply_continuous_effects(
                     p.is_gm(&world.data) && !p.access_level_def(&world.data).give_damage
                 }))
     {
-        return false;
+        return true;
     }
     // `EffectList.add`, the same branch: a player without Duelist's Fury
     // lands no debuff on a player with it.
@@ -399,7 +609,7 @@ pub(crate) fn apply_continuous_effects(
         && caster_oid != target_oid
         && crate::game_loop::skills::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
     {
-        return false;
+        return true;
     }
     // The mirror image, from `EffectList.add`:
     // `if (info.getEffected().isBuffBlocked() && !skill.isBad()) return;`.
@@ -407,7 +617,7 @@ pub(crate) fn apply_continuous_effects(
     // has **no self-cast exemption** — Dance of Medusa stops the victim
     // buffing themselves too, which is the point of it (G34 S3).
     if !skill.is_bad() && crate::game_loop::skills::abnormal::is_buff_blocked(world, target_oid) {
-        return false;
+        return true;
     }
 
     // `EffectList.addActive`'s blocked-slot gate: a buff whose abnormal type is
@@ -423,16 +633,21 @@ pub(crate) fn apply_continuous_effects(
                     .any(|x| x.blocked_abnormals.contains(&skill.abnormal_type))
             });
         if blocked {
-            return false;
+            return true;
         }
     }
+    false
+}
 
-    // `CallSkillOnActionTime.onStart`: strip whatever the bearer holds of the
-    // pulsed skill's abnormal type, then block that type for as long as the
-    // aura is up (`onExit` unblocks — here the block simply leaves with the
-    // buff that carries it). It is what keeps a second knight's aura off an
-    // aura holder, and the holder's own pulse off themselves. A synergy pulse
-    // is exempt: it is meant to land on the holder too.
+/// `CallSkillOnActionTime.onStart`: strip whatever the bearer holds of the
+/// pulsed skill's abnormal type, then block that type for as long as the
+/// aura is up (`onExit` unblocks — here the block simply leaves with the
+/// buff that carries it). It is what keeps a second knight's aura off an
+/// aura holder, and the holder's own pulse off themselves. A synergy pulse
+/// is exempt: it is meant to land on the holder too.
+///
+/// Returns the pulsed abnormal types, which the landing buff then blocks.
+fn strip_pulsed_abnormals(world: &mut World, target_oid: i32, skill: &Skill) -> Vec<String> {
     let pulsed_abnormals: Vec<String> = skill
         .effects
         .iter()
@@ -455,107 +670,24 @@ pub(crate) fn apply_continuous_effects(
             pulsed_abnormals.contains(&b.abnormal_type)
         });
     }
+    pulsed_abnormals
+}
 
-    // `Formulas.calcEffectAbnormalTime`, which every `BuffInfo` runs through its
-    // constructor:
-    //
-    // ```java
-    // int time = (skill == null) || skill.isPassive() || skill.isToggle() ? -1 : skill.getAbnormalTime();
-    // if ((skill != null) && !skill.isStatic() && calcSkillMastery(caster, skill)) time *= 2;
-    // ```
-    //
-    // **A Skill Mastery proc doubles the duration.** This is a second, wholly
-    // independent roll from the one `apply_reuse` makes to collapse the
-    // cooldown, and — unlike that one — it is *not* gated to `operateType A1`:
-    // Java excludes only static skills here. So an Eva's Saint who learns Skill
-    // Mastery (331, level 77) rolls it on every buff they land and sometimes
-    // gets twice the duration, which is the whole reason the skill is worth
-    // 11 M SP to a healer. `magic_type == 2` is `isStatic()`.
-    //
-    // The passive/toggle `-1` branch is shape, not behaviour: no toggle on this
-    // dist declares an `abnormalTime`, so it is already 0 → permanent.
-    let mastered = skill.magic_type != 2 && calc_skill_mastery(world, caster_oid);
-    let base_abnormal_time = if mastered {
-        skill.abnormal_time * 2
-    } else {
-        skill.abnormal_time
-    };
-    // Java `BuffInfo.setAbnormalTime` is applied only for a *positive* override
-    // ("if equal or lesser than zero will be ignored"), so a bad stored value
-    // falls back to the skill's own duration rather than making the buff permanent.
-    // It also lands *after* the constructor, so an override beats the doubling.
-    let abnormal_time = abnormal_time_override
-        .filter(|&t| t > 0)
-        .unwrap_or(base_abnormal_time);
-    let permanent = abnormal_time <= 0;
-    let expires_at_tick = if permanent {
-        u64::MAX
-    } else {
-        world.tick + abnormal_time as u64 * 10
-    };
-    let buff = ActiveBuff {
-        skill_id: skill.id,
-        skill_level: skill.level,
-        abnormal_type_client_id: abnormal_type_client_id(&skill.abnormal_type),
-        abnormal_type: skill.abnormal_type.clone(),
-        abnormal_level: skill.abnormal_level,
-        slot: skill.buff_slot(),
-        expires_at_tick,
-        abnormal_time: if permanent { 0 } else { abnormal_time },
-        // `BuffInfo.isDisplayedForEffected()`. A self-continuous skill that
-        // also has `<selfEffects>` shows no icon to anyone but the caster.
-        displayed: !skill.self_continuous
-            || caster_oid == target_oid
-            || skill.self_effects.is_empty(),
-        passive: false,
-        // `Faceoff`, `DuelistFury` and `Disarm` are `canStart: isPlayer()`:
-        // on anyone else the buff lands without their flag.
-        effect_flags: if world
-            .objects
-            .has_component::<data::model::Player>(&target_oid)
-        {
-            skill.effect_flags()
-        } else {
-            skill.effect_flags()
-                & !(data::model::skill::effect_flag::FACEOFF
-                    | data::model::skill::effect_flag::DUELIST_FURY
-                    | data::model::skill::effect_flag::DISARMED)
-        },
-        item_potion: world.skill_item_potion,
-        blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
-        abnormal_visuals: skill.abnormal_visuals.clone(),
-        effector_oid: caster_oid,
-        in_use: true,
-        hide_start_message: abnormal_time_override.is_some(),
-        sub_level: skill.sub_level,
-        aura: skill.is_aura(),
-        effects: buff_effects,
-    };
-    // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
-    // and immediately after `EffectList.add(info)`: "Check for mesmerizing
-    // debuffs and increase resist level." Position matters — it is on the
-    // *landed* path, past the resist roll, so a debuff that keeps failing never
-    // builds the resistance that would lock it out (G34 S2).
-    //
-    // `addContinuousEffects` is `isToggle() || (isContinuous() && …)`, so an
-    // instant-only debuff does not accrue; `increase_resist_level` filters the
-    // `NONE` property and the can't-accrue targets (every player on this dist).
-    if skill.is_debuff
-        && (skill.is_continuous
-            || skill.operate_type == data::model::skill::target::OperateType::Toggle)
-    {
-        crate::game_loop::stats::basic_property::increase_resist_level(
-            world,
-            target_oid,
-            skill.basic_property,
-        );
-    }
-
-    // `Skill.applyEffects`: "Aura skills reset the abnormal time." An aura
-    // (`A5`/`A6`/`AU`) the target already holds is not added again — no
-    // stacking, no exit and start — its clock just starts over (a timed one;
-    // `resetAbnormalTime` leaves a permanent one be).
-    // `getBuffInfoBySkillId`: the first `BuffInfo` of the skill, whoever cast it.
+/// `Skill.applyEffects`: "Aura skills reset the abnormal time." An aura
+/// (`A5`/`A6`/`AU`) the target already holds is not added again — no
+/// stacking, no exit and start — its clock just starts over (a timed one;
+/// `resetAbnormalTime` leaves a permanent one be).
+/// `getBuffInfoBySkillId`: the first `BuffInfo` of the skill, whoever cast it.
+///
+/// True when the target already held the aura, which ends the landing.
+fn reset_aura_clock(
+    world: &mut World,
+    target_oid: i32,
+    skill: &Skill,
+    abnormal_time: i32,
+    permanent: bool,
+    expires_at_tick: u64,
+) -> bool {
     if skill.is_aura()
         && let Some((existing_time, existing_effector)) = buffs_snapshot(world, target_oid, |b| {
             (b.skill_id == skill.id).then_some((b.abnormal_time, b.effector_oid))
@@ -586,54 +718,20 @@ pub(crate) fn apply_continuous_effects(
         }
         return true;
     }
+    false
+}
 
-    // `EffectList.addActive`'s stacking verdict, asked before anything that
-    // only a *landed* buff may do: a player already under a stronger buff of
-    // the same abnormal type refuses this one, and Java then adds no
-    // `BuffInfo` — no `onStart`, no ticks, no `_effector` record. Java runs
-    // `continuousInstant` ahead of the refusal, which leaves a refused
-    // `Disarmor` holding its slot blocked for good; the port does what Java
-    // means and starts nothing for a refused buff. An NPC's `EffectList` is
-    // the same class: it refuses alike.
-    if world
-        .objects
-        .get_component::<Buffs>(&target_oid)
-        .is_some_and(|b| {
-            data::model::player_buffs::stacking_verdict(
-                &world.data,
-                b,
-                skill.id,
-                skill.level,
-                &skill.abnormal_type,
-                skill.abnormal_level,
-                caster_oid,
-            )
-            .is_none()
-        })
-    {
-        return false;
-    }
-    // Arm the poison/bleed damage-over-time ticks (Java `BuffInfo.
-    // scheduleEffects` → `scheduleAtFixedRate`). The recurring `DamOverTimeTick`
-    // self-terminates once this buff's `BuffExpire` removes it or the target
-    // dies; done here so it covers both NPC and player targets.
-    // `recalculateStats(true)`'s copy of the old maps, for the
-    // `broadcastModifiedStats` diff below (players only).
-    let stats_before = crate::game_loop::character::player_info::stat_snapshot(world, target_oid);
-    let chain = super::damage::new_tick_chain(world, target_oid, skill.id, caster_oid);
-    schedule_dam_over_time(world, caster_oid, target_oid, skill, chain);
-    super::schedule_get_momentum(world, target_oid, skill, chain);
-
-    // Java's `ACTIVE_KNOCKBACKS`: a creature already held down by one
-    // knock-down is not thrown again by another. A buff this skill is about to
-    // replace does not count — Java exits it (clearing the entry) before the
-    // new one starts.
-    //
-    // The set is static and only `onExit` clears it, so in Java the *instant*
-    // push — which has no exit — marks its victim for the life of the server
-    // and can never move them twice. That half is a leak, not a rule, and is
-    // not reproduced: an instant push is never guarded here.
-    let knocked_down = buffs_snapshot(world, target_oid, |b| {
+/// Java's `ACTIVE_KNOCKBACKS`: a creature already held down by one
+/// knock-down is not thrown again by another. A buff this skill is about to
+/// replace does not count — Java exits it (clearing the entry) before the
+/// new one starts.
+///
+/// The set is static and only `onExit` clears it, so in Java the *instant*
+/// push — which has no exit — marks its victim for the life of the server
+/// and can never move them twice. That half is a leak, not a rule, and is
+/// not reproduced: an instant push is never guarded here.
+fn knocked_down_by_other(world: &World, target_oid: i32, skill: &Skill) -> bool {
+    buffs_snapshot(world, target_oid, |b| {
         let replaced = if skill.abnormal_type == "NONE" {
             b.skill_id == skill.id
         } else {
@@ -654,11 +752,22 @@ pub(crate) fn apply_continuous_effects(
                 )
             })
         })
-    });
+    })
+}
 
-    // `DefenceTrait.onStart` — merge the buff's per-trait resistances. Done
-    // here, above the NPC/player split, because a resisted mob is as real as a
-    // resisted player.
+/// The `onStart`/`continuousInstant` hooks that run as the buff lands, for
+/// NPC and player targets alike.
+///
+/// `DefenceTrait.onStart` — merge the buff's per-trait resistances. Done
+/// here, above the NPC/player split, because a resisted mob is as real as a
+/// resisted player.
+fn continuous_instant_starts(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    knocked_down: bool,
+) {
     for effect in &skill.effects {
         match effect {
             SkillEffect::DefenceTrait { traits } => merge_defence_traits(world, target_oid, traits),
@@ -697,151 +806,166 @@ pub(crate) fn apply_continuous_effects(
             _ => {}
         }
     }
-    // `MagicMpCost.onStart` / `Reuse.onStart` — same place, same reasoning.
-    merge_skill_rates(world, target_oid, skill);
+}
 
-    // NPC target: buffs modify the mob's server-side stats (no buff icons —
-    // those are self-only — and no NpcInfo re-broadcast, so a speed change
-    // isn't reflected client-side until respawn; the combat math uses it now).
-    if crate::game_loop::combat::is_npc_oid(target_oid) {
-        apply_buff_to_npc(world, target_oid, buff, skill.id);
-        if abnormal_time_override.is_none() {
-            super::vitals::max_vital_heal(world, target_oid, skill);
-        }
-        super::control::start_effects(world, caster_oid, target_oid, skill);
-        if !permanent {
-            world.scheduler.schedule(
-                expires_at_tick,
-                ScheduledTask::BuffExpire {
-                    player_object_id: target_oid,
-                    skill_id: skill.id,
-                    effector_oid: caster_oid,
-                },
-            );
-        }
-        crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
-        // The NPC branch is the *success* tail, not a guard: the buff was
-        // applied, so an `onStart` side effect keyed on landing (the DoT
-        // magic-crit burst) is due.
-        return true;
+/// The NPC landing: the buff goes onto the mob's server-side stats, then the
+/// max-vital heal, the `onStart` hooks and the expiry.
+fn land_on_npc(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    buff: ActiveBuff,
+    abnormal_time_override: Option<i32>,
+    permanent: bool,
+    expires_at_tick: u64,
+) {
+    apply_buff_to_npc(world, target_oid, buff, skill.id);
+    if abnormal_time_override.is_none() {
+        super::vitals::max_vital_heal(world, target_oid, skill);
     }
-    {
-        // A target missing any of the seven components can't hold a buff, which
-        // is the same "didn't land" answer a refusal gives.
-        let before = super::buff_message_rows(world, target_oid);
-        let landed = crate::game_loop::stats::context::with_stat_ctx(world, target_oid, |ctx| {
-            ctx.apply(buff)
-        })
-        .unwrap_or(false);
-        // A refused buff (a same-type buff of equal/higher level is already up)
-        // changes nothing — don't schedule its expiry (a stale `BuffExpire` on a
-        // shared skill id would drop the surviving buff early) or rebroadcast.
-        if !landed {
-            return false;
-        }
-        // The `BuffInfo` lines: what stacking replaced or hid, "S1's effect
-        // can be felt." for this one — not for a buff restored at login
-        // (`applyEffects(…, instant = false, …)` hides its start message) —
-        // and what came back into use. A buff landing hidden behind a higher
-        // one says nothing: Java tells its bearer it was removed and then
-        // that it can be felt, which is noise, not intent.
-        super::notify_buff_list_change(
-            world,
-            target_oid,
-            &before,
-            Some((skill.id, caster_oid, abnormal_time_override.is_none())),
+    super::control::start_effects(world, caster_oid, target_oid, skill);
+    if !permanent {
+        world.scheduler.schedule(
+            expires_at_tick,
+            ScheduledTask::BuffExpire {
+                player_object_id: target_oid,
+                skill_id: skill.id,
+                effector_oid: caster_oid,
+            },
         );
-        // `updateEffectList` → `recalculateStats`: a passive gated on what the
-        // bearer now carries is re-read.
-        crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, target_oid);
-        // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
-        // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
-        // by a potion's positive `ADDITIONAL_POTION_HP / ticks`.
-        for effect in &skill.effects {
-            if let SkillEffect::HealOverTime { power, ticks } = effect
-                && *ticks > 0
-                && skill.abnormal_type == "HP_RECOVER"
-            {
-                let mut power = *power;
-                let bonus = super::potion_bonus(
-                    world,
-                    target_oid,
-                    data::model::stats::Stat::AdditionalPotionHp,
-                    world.skill_item_potion,
-                );
-                if bonus > 0.0 {
-                    power += bonus / f64::from(*ticks);
-                }
-                if let Some(c) = crate::game_loop::helpers::client_for_player(world, target_oid) {
-                    crate::game_loop::helpers::send_to_client(
-                        world,
-                        c,
-                        network::server_packets::ex_regen_max(skill.abnormal_time, *ticks, power),
-                    );
-                }
-            }
-        }
-        if !permanent {
-            world.scheduler.schedule(
-                expires_at_tick,
-                ScheduledTask::BuffExpire {
-                    player_object_id: target_oid,
-                    skill_id: skill.id,
-                    effector_oid: caster_oid,
-                },
-            );
-        }
-        super::icons::update_effect_icons(world, target_oid);
-        // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
-        // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
-        recompute_max_vitals(world, target_oid);
-        // `MaxHp`/`MaxMp`/`MaxCp`'s `heal`, a `continuousInstant`: run for a
-        // cast (`applyEffects(…, instant = true, …)`), not for a buff restored
-        // at login or onto a resummoned servitor, which pass their stored time.
-        // `StealAbnormal` passes one too but applies instantly; it calls this
-        // itself.
-        if abnormal_time_override.is_none() {
-            super::vitals::max_vital_heal(world, target_oid, skill);
-        }
-        super::control::start_effects(world, caster_oid, target_oid, skill);
-        // `updateEffectList` → `recalculateStats(true)` →
-        // `broadcastModifiedStats`: the blocks of the stats the buff moved, and
-        // `CharInfo` to onlookers. A transformation is the exception: its
-        // `onTransform` ends in a full `broadcastUserInfo()`, which carries the
-        // new display id and the template's speeds.
-        let transforms = skill.effects.iter().any(|e| {
-            matches!(
-                e,
-                SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
-            )
-        });
-        if transforms {
-            crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
-        } else {
-            crate::game_loop::character::player_info::broadcast_modified_stats(
+    }
+    crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
+}
+
+/// The player landing through the stat context: stacking, the
+/// `BuffInfo` lines, the expiry, icons, max vitals, the `onStart` hooks and the
+/// stat broadcast. False when stacking refused the buff.
+fn land_on_player(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    buff: ActiveBuff,
+    abnormal_time_override: Option<i32>,
+    permanent: bool,
+    expires_at_tick: u64,
+    stats_before: Option<crate::game_loop::character::player_info::StatSnapshot>,
+) -> bool {
+    // A target missing any of the seven components can't hold a buff, which
+    // is the same "didn't land" answer a refusal gives.
+    let before = super::buff_message_rows(world, target_oid);
+    let landed =
+        crate::game_loop::stats::context::with_stat_ctx(world, target_oid, |ctx| ctx.apply(buff))
+            .unwrap_or(false);
+    // A refused buff (a same-type buff of equal/higher level is already up)
+    // changes nothing — don't schedule its expiry (a stale `BuffExpire` on a
+    // shared skill id would drop the surviving buff early) or rebroadcast.
+    if !landed {
+        return false;
+    }
+    // The `BuffInfo` lines: what stacking replaced or hid, "S1's effect
+    // can be felt." for this one — not for a buff restored at login
+    // (`applyEffects(…, instant = false, …)` hides its start message) —
+    // and what came back into use. A buff landing hidden behind a higher
+    // one says nothing: Java tells its bearer it was removed and then
+    // that it can be felt, which is noise, not intent.
+    super::notify_buff_list_change(
+        world,
+        target_oid,
+        &before,
+        Some((skill.id, caster_oid, abnormal_time_override.is_none())),
+    );
+    // `updateEffectList` → `recalculateStats`: a passive gated on what the
+    // bearer now carries is re-read.
+    crate::game_loop::stats::passive_skills::refresh_world_gated_passives(world, target_oid);
+    // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
+    // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
+    // by a potion's positive `ADDITIONAL_POTION_HP / ticks`.
+    for effect in &skill.effects {
+        if let SkillEffect::HealOverTime { power, ticks } = effect
+            && *ticks > 0
+            && skill.abnormal_type == "HP_RECOVER"
+        {
+            let mut power = *power;
+            let bonus = super::potion_bonus(
                 world,
                 target_oid,
-                stats_before,
+                data::model::stats::Stat::AdditionalPotionHp,
+                world.skill_item_potion,
             );
+            if bonus > 0.0 {
+                power += bonus / f64::from(*ticks);
+            }
+            if let Some(c) = crate::game_loop::helpers::client_for_player(world, target_oid) {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    c,
+                    network::server_packets::ex_regen_max(skill.abnormal_time, *ticks, power),
+                );
+            }
         }
-        // Java pushes the visual set only from `startAbnormalVisualEffect` /
-        // `stopAbnormalVisualEffect`, i.e. only when the set actually changed —
-        // not on every buff. A skill with no `<abnormalVisualEffect>` can't have
-        // changed anything, so it sends nothing.
-        if !skill.abnormal_visuals.is_empty() {
-            refresh_abnormal_visuals(world, target_oid);
-        }
-        // `Transformation` landed: the `UserInfo`/`CharInfo` broadcast above
-        // already carries the new display id, but the client also needs the
-        // self-only `ExUserInfoAbnormalVisualEffect` (transform display id) and
-        // a refreshed `SkillList` for the transform's granted skills to show up
-        // — the two extras `admin::transforms::apply_transform`'s broadcast
-        // sends on top of `broadcast_user_info`.
-        if transforms {
-            crate::game_loop::admin::transforms::refresh_transform_visuals(world, target_oid);
-        }
-        crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
     }
+    if !permanent {
+        world.scheduler.schedule(
+            expires_at_tick,
+            ScheduledTask::BuffExpire {
+                player_object_id: target_oid,
+                skill_id: skill.id,
+                effector_oid: caster_oid,
+            },
+        );
+    }
+    super::icons::update_effect_icons(world, target_oid);
+    // Max HP/MP/CP live on a separate path from `recalculate_stats`; fold
+    // the buff's MaxHp/MaxMp/MaxCp modifiers into them too (e.g. a +MP buff).
+    recompute_max_vitals(world, target_oid);
+    // `MaxHp`/`MaxMp`/`MaxCp`'s `heal`, a `continuousInstant`: run for a
+    // cast (`applyEffects(…, instant = true, …)`), not for a buff restored
+    // at login or onto a resummoned servitor, which pass their stored time.
+    // `StealAbnormal` passes one too but applies instantly; it calls this
+    // itself.
+    if abnormal_time_override.is_none() {
+        super::vitals::max_vital_heal(world, target_oid, skill);
+    }
+    super::control::start_effects(world, caster_oid, target_oid, skill);
+    // `updateEffectList` → `recalculateStats(true)` →
+    // `broadcastModifiedStats`: the blocks of the stats the buff moved, and
+    // `CharInfo` to onlookers. A transformation is the exception: its
+    // `onTransform` ends in a full `broadcastUserInfo()`, which carries the
+    // new display id and the template's speeds.
+    let transforms = skill.effects.iter().any(|e| {
+        matches!(
+            e,
+            SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+        )
+    });
+    if transforms {
+        crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+    } else {
+        crate::game_loop::character::player_info::broadcast_modified_stats(
+            world,
+            target_oid,
+            stats_before,
+        );
+    }
+    // Java pushes the visual set only from `startAbnormalVisualEffect` /
+    // `stopAbnormalVisualEffect`, i.e. only when the set actually changed —
+    // not on every buff. A skill with no `<abnormalVisualEffect>` can't have
+    // changed anything, so it sends nothing.
+    if !skill.abnormal_visuals.is_empty() {
+        refresh_abnormal_visuals(world, target_oid);
+    }
+    // `Transformation` landed: the `UserInfo`/`CharInfo` broadcast above
+    // already carries the new display id, but the client also needs the
+    // self-only `ExUserInfoAbnormalVisualEffect` (transform display id) and
+    // a refreshed `SkillList` for the transform's granted skills to show up
+    // — the two extras `admin::transforms::apply_transform`'s broadcast
+    // sends on top of `broadcast_user_info`.
+    if transforms {
+        crate::game_loop::admin::transforms::refresh_transform_visuals(world, target_oid);
+    }
+    crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
     true
 }
 

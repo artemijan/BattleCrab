@@ -321,33 +321,14 @@ fn eval(
             amount,
             percent,
             affect,
-        } => {
-            let subject = match affect {
-                skill::AffectType::Caster => Some(caster),
-                skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-                // Java's switch covers CASTER and TARGET only and falls
-                // through to `return false`, so BOTH refuses outright.
-                skill::AffectType::Both => None,
-            };
-            ok(subject.is_some_and(|oid| {
-                vital_percent(world, oid, *vital).is_some_and(|cur| percent.test(cur, *amount))
-            }))
-        }
+        } => ok(remain_vital(
+            world, caster, target, *vital, *amount, *percent, *affect,
+        )),
         skill::condition::SkillCondition::EnergySaved { amount } => {
             ok(charges(world, caster) >= *amount)
         }
         skill::condition::SkillCondition::CanBookmarkAddSlot { slots } => {
-            if helpers::player(world, caster).is_none() {
-                ok(false)
-            } else if crate::game_loop::character::bookmarks::slots(world, caster) + slots
-                > crate::game_loop::character::bookmarks::MAX_SLOTS
-            {
-                Err(Refusal(Some(RefusalLine::Sm(
-                    sm_ids::YOUR_NUMBER_OF_MY_TELEPORTS_SLOTS_HAS_REACHED_ITS_MAXIMUM_LIMIT,
-                ))))
-            } else {
-                Ok(())
-            }
+            can_bookmark_add_slot(world, caster, *slots)
         }
         skill::condition::SkillCondition::SoulSaved { amount } => {
             ok(helpers::player(world, caster).is_some_and(|p| p.souls >= *amount))
@@ -389,25 +370,10 @@ fn eval(
             ok(helpers::player(world, caster).is_some_and(|p| p.is_female == *is_female))
         }
         skill::condition::SkillCondition::SocialClass { social_class } => {
-            ok(helpers::player(world, caster).is_some_and(|p| {
-                if p.clan_id == 0 {
-                    return false;
-                }
-                let leader = is_clan_leader(world, p);
-                // `-1` means leader-only; otherwise a leader passes anyway.
-                leader || (*social_class != -1 && p.pledge_type >= *social_class)
-            }))
+            ok(social_class_passes(world, caster, *social_class))
         }
         skill::condition::SkillCondition::CheckLevel { min, max, affect } => {
-            let subject = match affect {
-                skill::AffectType::Caster => Some(caster),
-                // Java's TARGET leg requires a **player**, unlike the vital one.
-                skill::AffectType::Target => Some(target).filter(|t| is_player(world, *t)),
-                skill::AffectType::Both => None,
-            };
-            ok(subject
-                .and_then(|oid| helpers::level_of(world, oid))
-                .is_some_and(|lvl| lvl >= *min && lvl <= *max))
+            ok(check_level(world, caster, target, *min, *max, *affect))
         }
         skill::condition::SkillCondition::CanTransform { transform_id } => {
             can_transform(world, caster, *transform_id)
@@ -423,13 +389,7 @@ fn eval(
         // `transformId > 0 ? getTransformationId() != transformId : !isTransformed()`.
         // Only a player transforms, so any other caster passes.
         skill::condition::SkillCondition::CannotUseInTransform { transform_id } => {
-            ok(helpers::player(world, caster).is_none_or(|p| {
-                if *transform_id > 0 {
-                    p.transform_id != *transform_id
-                } else {
-                    p.transform_id == 0
-                }
-            }))
+            ok(not_in_transform(world, caster, *transform_id))
         }
         skill::condition::SkillCondition::OpPledge { level } => ok(helpers::player(world, caster)
             .and_then(|p| world.clans.get(&p.clan_id))
@@ -478,60 +438,31 @@ fn eval(
             level,
             has_abnormal,
             affect,
-        } => {
-            // CASTER reads the caster; TARGET needs a creature target; BOTH
-            // falls out of Java's switch to `return false`.
-            let subject = match affect {
-                skill::AffectType::Caster => Some(caster),
-                skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-                skill::AffectType::Both => None,
-            };
-            ok(subject.is_some_and(|oid| {
-                has_abnormal_at_least(world, oid, abnormal_type, *level) == *has_abnormal
-            }))
-        }
+        } => ok(check_abnormal(
+            world,
+            caster,
+            target,
+            abnormal_type,
+            *level,
+            *has_abnormal,
+            *affect,
+        )),
         skill::condition::SkillCondition::CheckClass {
             class_id,
             affect,
             is_within,
-        } => {
-            let is_class = |oid: i32| {
-                helpers::player(world, oid).map(|p| *is_within == (Some(p.class_id) == *class_id))
-            };
-            ok(match affect {
-                skill::AffectType::Caster => is_class(caster) == Some(true),
-                // `(target != null) && !target.isPlayer()` → the acting
-                // player's class: a summon's owner, in practice.
-                skill::AffectType::Target => {
-                    crate::game_loop::servitor::owner_of(world, target).and_then(is_class)
-                        == Some(true)
-                }
-                skill::AffectType::Both => false,
-            })
-        }
+        } => ok(check_class(
+            world, caster, target, *class_id, *affect, *is_within,
+        )),
         skill::condition::SkillCondition::CheckClassList {
             class_ids,
             affect,
             is_within,
-        } => {
-            let subject = match affect {
-                skill::AffectType::Caster => Some(caster),
-                skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-                skill::AffectType::Both => None,
-            };
-            ok(subject
-                .and_then(|oid| helpers::player(world, oid))
-                .is_some_and(|p| class_ids.contains(&p.class_id) == *is_within))
-        }
+        } => ok(check_class_list(
+            world, caster, target, class_ids, *affect, *is_within,
+        )),
         skill::condition::SkillCondition::CheckSkillList { skill_ids, affect } => {
-            let knows_any = |oid: i32| skill_ids.iter().any(|id| knows_skill(world, oid, *id));
-            ok(match affect {
-                skill::AffectType::Caster => knows_any(caster),
-                skill::AffectType::Target => {
-                    crate::game_loop::servitor::owner_of(world, target).is_some_and(knows_any)
-                }
-                skill::AffectType::Both => false,
-            })
+            ok(check_skill_list(world, caster, target, skill_ids, *affect))
         }
         skill::condition::SkillCondition::CheckCastRange { distance } => {
             ok(far_enough_and_visible(world, caster, target, *distance))
@@ -546,14 +477,7 @@ fn eval(
             ok(helpers::player(world, caster).is_some_and(|p| p.cursed_weapon_equipped_id == 0))
         }
         skill::condition::SkillCondition::PkCount { affect } => {
-            let subject = match affect {
-                skill::AffectType::Caster => Some(caster),
-                skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-                skill::AffectType::Both => None,
-            };
-            ok(subject
-                .and_then(|oid| helpers::player(world, oid))
-                .is_some_and(|p| p.pk_kills > 0))
+            ok(has_pk_count(world, caster, target, *affect))
         }
         skill::condition::SkillCondition::TargetMyPledge => {
             let clan = clans::clan_of_or_zero(world, caster);
@@ -565,13 +489,7 @@ fn eval(
             ok(crate::game_loop::space::zones::in_zone(world, caster, ZoneKind::Peace) == *inside)
         }
         skill::condition::SkillCondition::EquipItem { item_ids, affect } => {
-            let wears = |oid: i32| wears_any(world, oid, item_ids);
-            let target_player = is_player(world, target);
-            ok(match affect {
-                skill::AffectType::Caster => wears(caster),
-                skill::AffectType::Target => target_player && wears(target),
-                skill::AffectType::Both => target_player && wears(target) && wears(caster),
-            })
+            ok(equips_item(world, caster, target, item_ids, *affect))
         }
         // `(target == null) || !target.isPlayer() || storeType == NONE`.
         skill::condition::SkillCondition::TargetNoPrivateStore => {
@@ -589,12 +507,7 @@ fn eval(
         // `caster.getSummonedNpcs()` — the NPCs a `SummonNpc` effect spawned
         // for this caster, which carry a `SummonerRef` back to them.
         skill::condition::SkillCondition::HaveSummonedNpc { npc_id } => {
-            ok(world.npcs_with_id(*npc_id).iter().any(|oid| {
-                world
-                    .objects
-                    .get_component::<components::summons::SummonerRef>(oid)
-                    .is_some_and(|s| s.0 == caster)
-            }))
+            ok(has_summoned_npc(world, caster, *npc_id))
         }
         skill::condition::SkillCondition::Subjob => {
             ok(helpers::player(world, caster).is_some_and(|p| p.class_index != 0))
@@ -602,23 +515,17 @@ fn eval(
         skill::condition::SkillCondition::AffectedBySkill {
             skill_id,
             skill_level,
-        } => ok(world
-            .objects
-            .get_component::<components::skills::Buffs>(&caster)
-            .is_some_and(|b| {
-                b.0.iter().any(|e| {
-                    e.skill_id == *skill_id && (*skill_level <= 0 || e.skill_level >= *skill_level)
-                })
-            })),
+        } => ok(affected_by_skill(world, caster, *skill_id, *skill_level)),
         // `getBuffInfoBySkillId` → none, or below `skill_level` when set.
         skill::condition::SkillCondition::NotAffectedBySkill {
             skill_id,
             skill_level,
-        } => ok(world
-            .objects
-            .get_component::<components::skills::Buffs>(&caster)
-            .and_then(|b| b.0.iter().find(|e| e.skill_id == *skill_id))
-            .is_none_or(|e| *skill_level > 0 && e.skill_level < *skill_level)),
+        } => ok(not_affected_by_skill(
+            world,
+            caster,
+            *skill_id,
+            *skill_level,
+        )),
         skill::condition::SkillCondition::CheckCrtEffect => {
             ok(crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.ex_crt_effect))
         }
@@ -626,16 +533,7 @@ fn eval(
         // Any listed residence counts, not only the first running siege
         // found at the spot.
         skill::condition::SkillCondition::InSiege { residence_ids } => {
-            ok(maybe_position(world, caster).is_some_and(|pos| {
-                world
-                    .data
-                    .zone_data
-                    .siege_residences_at(pos.x, pos.y, pos.z)
-                    .any(|id| {
-                        residence_ids.contains(&id)
-                            && world.sieges.get(&id).is_some_and(|s| s.in_progress)
-                    })
-            }))
+            ok(in_siege(world, caster, residence_ids))
         }
         skill::condition::SkillCondition::EquipArmor { mask } => ok(world
             .objects
@@ -657,19 +555,8 @@ fn eval(
             .and_then(|id| world.data.item_data.get(id))
             .is_some_and(|t| t.change_weapon_id != 0)
             && !helpers::has_item_request(world, caster)),
-        // `CanSummonMultiSkillCondition`: one servitor that costs no points
-        // (an ordinary `Summon`) refuses, so does a fifth, then the usual
-        // summon gate, the airship (the one refusal with a line) and the
-        // points cap.
         skill::condition::SkillCondition::CanSummonMulti { summon_points } => {
-            let servitors = crate::game_loop::servitor::servitors_of(world, caster).len();
-            let used = crate::game_loop::servitor::summon_points_used(world, caster);
-            ok(can_summon(world, caster) && !(servitors == 1 && used == 0) && servitors <= 4)
-                .and_then(|()| not_on_air_ship(world, caster))
-                .and_then(|()| {
-                    ok(used + *summon_points
-                        <= crate::game_loop::servitor::max_summon_points(world, caster))
-                })
+            can_summon_multi(world, caster, *summon_points)
         }
         skill::condition::SkillCondition::VitalityRoom { amount } => ok(is_player(world, caster)
             && crate::game_loop::character::vitality::vitality_points(world, caster) + *amount
@@ -713,14 +600,7 @@ fn eval(
             skill_id,
             skill_level,
             has_learned,
-        } => {
-            let at_level = world
-                .objects
-                .get_component::<components::skills::SkillBook>(&caster)
-                .and_then(|b| b.0.get(skill_id).copied())
-                == Some(*skill_level);
-            ok(at_level == *has_learned)
-        }
+        } => ok(knows_skill_at_level(world, caster, *skill_id, *skill_level) == *has_learned),
         // ---- residences ----------------------------------------------------
         skill::condition::SkillCondition::Home { residence } => {
             ok(owns_residence(world, caster, *residence))
@@ -734,15 +614,7 @@ fn eval(
         // (2005) those are different objects, and it is the *selection* the
         // condition is about.
         skill::condition::SkillCondition::TargetNpc { npc_ids } => {
-            let actual = if is_player(world, caster) {
-                crate::game_loop::combat::target::current(world, caster)
-            } else {
-                Some(target)
-            };
-            ok(actual.is_some_and(|t| {
-                (is_npc(world, t) || is_door(world, t))
-                    && npc_ids.contains(&template_id_of(world, t))
-            }))
+            ok(target_npc(world, caster, target, npc_ids))
         }
         skill::condition::SkillCondition::Companion { kind } => ok(match kind {
             skill::condition::CompanionKind::Pet => is_pet(world, target),
@@ -755,18 +627,7 @@ fn eval(
         // `OpAlignment` — `LAWFUL` is reputation >= 0, `CHAOTIC` below it. The
         // `TARGET` form requires an actual player; a monster fails it.
         skill::condition::SkillCondition::Alignment { affect, chaotic } => {
-            let test = |oid: i32| {
-                world
-                    .objects
-                    .get_component::<Player>(&oid)
-                    .is_some_and(|p| (p.reputation < 0) == *chaotic)
-            };
-            ok(match affect {
-                skill::AffectType::Caster => test(caster),
-                skill::AffectType::Target => is_player(world, target) && test(target),
-                // Java's switch has no `BOTH` case and falls out to `false`.
-                skill::AffectType::Both => false,
-            })
+            ok(alignment_matches(world, caster, target, *affect, *chaotic))
         }
         // ---- the pre-G34 hold-out -------------------------------------------
         skill::condition::SkillCondition::ExistNpc(c) => {
@@ -774,6 +635,318 @@ fn eval(
             ok(if found { c.is_around } else { !c.is_around })
         }
     }
+}
+
+/// [`SkillCondition::RemainVital`]: the caster's or the target's vital, as a
+/// percentage, against `amount`.
+fn remain_vital(
+    world: &World,
+    caster: i32,
+    target: i32,
+    vital: skill::Vital,
+    amount: i32,
+    percent: skill::PercentType,
+    affect: skill::AffectType,
+) -> bool {
+    let subject = match affect {
+        skill::AffectType::Caster => Some(caster),
+        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
+        // Java's switch covers CASTER and TARGET only and falls
+        // through to `return false`, so BOTH refuses outright.
+        skill::AffectType::Both => None,
+    };
+    subject.is_some_and(|oid| {
+        vital_percent(world, oid, vital).is_some_and(|cur| percent.test(cur, amount))
+    })
+}
+
+/// [`SkillCondition::CanBookmarkAddSlot`]: a player with room for `slots`
+/// more teleport bookmarks; at the cap it refuses with its own line.
+fn can_bookmark_add_slot(world: &World, caster: i32, slots: i32) -> Result<(), Refusal> {
+    if helpers::player(world, caster).is_none() {
+        Err(Refusal(None))
+    } else if crate::game_loop::character::bookmarks::slots(world, caster) + slots
+        > crate::game_loop::character::bookmarks::MAX_SLOTS
+    {
+        Err(Refusal(Some(RefusalLine::Sm(
+            sm_ids::YOUR_NUMBER_OF_MY_TELEPORTS_SLOTS_HAS_REACHED_ITS_MAXIMUM_LIMIT,
+        ))))
+    } else {
+        Ok(())
+    }
+}
+
+/// [`SkillCondition::SocialClass`]: a clan member of at least `social_class`,
+/// or its leader.
+fn social_class_passes(world: &World, caster: i32, social_class: i32) -> bool {
+    helpers::player(world, caster).is_some_and(|p| {
+        if p.clan_id == 0 {
+            return false;
+        }
+        let leader = is_clan_leader(world, p);
+        // `-1` means leader-only; otherwise a leader passes anyway.
+        leader || (social_class != -1 && p.pledge_type >= social_class)
+    })
+}
+
+/// [`SkillCondition::CheckAbnormal`]: whether the caster or the target holds
+/// `abnormal_type` at `level` or above, against `has_abnormal`.
+fn check_abnormal(
+    world: &World,
+    caster: i32,
+    target: i32,
+    abnormal_type: &str,
+    level: i32,
+    has_abnormal: bool,
+    affect: skill::AffectType,
+) -> bool {
+    // CASTER reads the caster; TARGET needs a creature target; BOTH
+    // falls out of Java's switch to `return false`.
+    let subject = match affect {
+        skill::AffectType::Caster => Some(caster),
+        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
+        skill::AffectType::Both => None,
+    };
+    subject
+        .is_some_and(|oid| has_abnormal_at_least(world, oid, abnormal_type, level) == has_abnormal)
+}
+
+/// [`SkillCondition::CheckClass`]: the caster's class, or the class of the
+/// player behind the target, in or out of `class_id`.
+fn check_class(
+    world: &World,
+    caster: i32,
+    target: i32,
+    class_id: Option<i32>,
+    affect: skill::AffectType,
+    is_within: bool,
+) -> bool {
+    let is_class =
+        |oid: i32| helpers::player(world, oid).map(|p| is_within == (Some(p.class_id) == class_id));
+    match affect {
+        skill::AffectType::Caster => is_class(caster) == Some(true),
+        // `(target != null) && !target.isPlayer()` → the acting
+        // player's class: a summon's owner, in practice.
+        skill::AffectType::Target => {
+            crate::game_loop::servitor::owner_of(world, target).and_then(is_class) == Some(true)
+        }
+        skill::AffectType::Both => false,
+    }
+}
+
+/// [`SkillCondition::CheckClassList`]: the caster's or the target player's
+/// class, in or out of `class_ids`.
+fn check_class_list(
+    world: &World,
+    caster: i32,
+    target: i32,
+    class_ids: &[i32],
+    affect: skill::AffectType,
+    is_within: bool,
+) -> bool {
+    let subject = match affect {
+        skill::AffectType::Caster => Some(caster),
+        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
+        skill::AffectType::Both => None,
+    };
+    subject
+        .and_then(|oid| helpers::player(world, oid))
+        .is_some_and(|p| class_ids.contains(&p.class_id) == is_within)
+}
+
+/// [`SkillCondition::PkCount`]: the caster or the target player has killed
+/// someone.
+fn has_pk_count(world: &World, caster: i32, target: i32, affect: skill::AffectType) -> bool {
+    let subject = match affect {
+        skill::AffectType::Caster => Some(caster),
+        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
+        skill::AffectType::Both => None,
+    };
+    subject
+        .and_then(|oid| helpers::player(world, oid))
+        .is_some_and(|p| p.pk_kills > 0)
+}
+
+/// [`SkillCondition::InSiege`]: the caster stands in the zone of a listed
+/// residence whose siege is running.
+fn in_siege(world: &World, caster: i32, residence_ids: &[i32]) -> bool {
+    maybe_position(world, caster).is_some_and(|pos| {
+        world
+            .data
+            .zone_data
+            .siege_residences_at(pos.x, pos.y, pos.z)
+            .any(|id| {
+                residence_ids.contains(&id) && world.sieges.get(&id).is_some_and(|s| s.in_progress)
+            })
+    })
+}
+
+/// [`SkillCondition::CanSummonMulti`], `CanSummonMultiSkillCondition`: one
+/// servitor that costs no points (an ordinary `Summon`) refuses, so does a
+/// fifth, then the usual summon gate, the airship (the one refusal with a
+/// line) and the points cap.
+fn can_summon_multi(world: &World, caster: i32, summon_points: i32) -> Result<(), Refusal> {
+    let ok = |b: bool| if b { Ok(()) } else { Err(Refusal(None)) };
+    let servitors = crate::game_loop::servitor::servitors_of(world, caster).len();
+    let used = crate::game_loop::servitor::summon_points_used(world, caster);
+    ok(can_summon(world, caster) && !(servitors == 1 && used == 0) && servitors <= 4)
+        .and_then(|()| not_on_air_ship(world, caster))
+        .and_then(|()| {
+            ok(
+                used + summon_points
+                    <= crate::game_loop::servitor::max_summon_points(world, caster),
+            )
+        })
+}
+
+/// [`SkillCondition::TargetNpc`]: the selected NPC or door is one of
+/// `npc_ids`.
+fn target_npc(world: &World, caster: i32, target: i32, npc_ids: &[i32]) -> bool {
+    let actual = if is_player(world, caster) {
+        crate::game_loop::combat::target::current(world, caster)
+    } else {
+        Some(target)
+    };
+    actual.is_some_and(|t| {
+        (is_npc(world, t) || is_door(world, t)) && npc_ids.contains(&template_id_of(world, t))
+    })
+}
+
+/// [`SkillCondition::Alignment`]: the caster's or the target player's
+/// reputation on the `chaotic` side.
+fn alignment_matches(
+    world: &World,
+    caster: i32,
+    target: i32,
+    affect: skill::AffectType,
+    chaotic: bool,
+) -> bool {
+    let test = |oid: i32| {
+        world
+            .objects
+            .get_component::<Player>(&oid)
+            .is_some_and(|p| (p.reputation < 0) == chaotic)
+    };
+    match affect {
+        skill::AffectType::Caster => test(caster),
+        skill::AffectType::Target => is_player(world, target) && test(target),
+        // Java's switch has no `BOTH` case and falls out to `false`.
+        skill::AffectType::Both => false,
+    }
+}
+
+/// [`SkillCondition::CheckLevel`]: the caster's or the target player's level
+/// within `min..=max`.
+fn check_level(
+    world: &World,
+    caster: i32,
+    target: i32,
+    min: i32,
+    max: i32,
+    affect: skill::AffectType,
+) -> bool {
+    let subject = match affect {
+        skill::AffectType::Caster => Some(caster),
+        // Java's TARGET leg requires a **player**, unlike the vital one.
+        skill::AffectType::Target => Some(target).filter(|t| is_player(world, *t)),
+        skill::AffectType::Both => None,
+    };
+    subject
+        .and_then(|oid| helpers::level_of(world, oid))
+        .is_some_and(|lvl| lvl >= min && lvl <= max)
+}
+
+/// [`SkillCondition::CannotUseInTransform`]: not in that transformation, or
+/// in none when `transform_id` is 0.
+fn not_in_transform(world: &World, caster: i32, transform_id: i32) -> bool {
+    helpers::player(world, caster).is_none_or(|p| {
+        if transform_id > 0 {
+            p.transform_id != transform_id
+        } else {
+            p.transform_id == 0
+        }
+    })
+}
+
+/// [`SkillCondition::CheckSkillList`]: the caster, or the owner behind the
+/// target, knows one of `skill_ids`.
+fn check_skill_list(
+    world: &World,
+    caster: i32,
+    target: i32,
+    skill_ids: &[i32],
+    affect: skill::AffectType,
+) -> bool {
+    let knows_any = |oid: i32| skill_ids.iter().any(|id| knows_skill(world, oid, *id));
+    match affect {
+        skill::AffectType::Caster => knows_any(caster),
+        skill::AffectType::Target => {
+            crate::game_loop::servitor::owner_of(world, target).is_some_and(knows_any)
+        }
+        skill::AffectType::Both => false,
+    }
+}
+
+/// [`SkillCondition::EquipItem`]: the caster, the target player or both wear
+/// one of `item_ids`.
+fn equips_item(
+    world: &World,
+    caster: i32,
+    target: i32,
+    item_ids: &[i32],
+    affect: skill::AffectType,
+) -> bool {
+    let wears = |oid: i32| wears_any(world, oid, item_ids);
+    let target_player = is_player(world, target);
+    match affect {
+        skill::AffectType::Caster => wears(caster),
+        skill::AffectType::Target => target_player && wears(target),
+        skill::AffectType::Both => target_player && wears(target) && wears(caster),
+    }
+}
+
+/// [`SkillCondition::HaveSummonedNpc`]: an `npc_id` NPC carrying a
+/// `SummonerRef` back to the caster.
+fn has_summoned_npc(world: &World, caster: i32, npc_id: i32) -> bool {
+    world.npcs_with_id(npc_id).iter().any(|oid| {
+        world
+            .objects
+            .get_component::<components::summons::SummonerRef>(oid)
+            .is_some_and(|s| s.0 == caster)
+    })
+}
+
+/// [`SkillCondition::AffectedBySkill`]: the caster holds `skill_id`'s buff,
+/// at `skill_level` or above when that is set.
+fn affected_by_skill(world: &World, caster: i32, skill_id: i32, skill_level: i32) -> bool {
+    world
+        .objects
+        .get_component::<components::skills::Buffs>(&caster)
+        .is_some_and(|b| {
+            b.0.iter().any(|e| {
+                e.skill_id == skill_id && (skill_level <= 0 || e.skill_level >= skill_level)
+            })
+        })
+}
+
+/// [`SkillCondition::NotAffectedBySkill`]: the caster holds no `skill_id`
+/// buff, or one below `skill_level` when that is set.
+fn not_affected_by_skill(world: &World, caster: i32, skill_id: i32, skill_level: i32) -> bool {
+    world
+        .objects
+        .get_component::<components::skills::Buffs>(&caster)
+        .and_then(|b| b.0.iter().find(|e| e.skill_id == skill_id))
+        .is_none_or(|e| skill_level > 0 && e.skill_level < skill_level)
+}
+
+/// [`SkillCondition::SkillKnown`]'s test: the caster's book holds `skill_id`
+/// at exactly `skill_level`.
+fn knows_skill_at_level(world: &World, caster: i32, skill_id: i32, skill_level: i32) -> bool {
+    world
+        .objects
+        .get_component::<components::skills::SkillBook>(&caster)
+        .and_then(|b| b.0.get(&skill_id).copied())
+        == Some(skill_level)
 }
 
 /// `CastleManager.getCastleByOwner(clan)` / `ClanHallData.getClanHallByClan`
