@@ -48,7 +48,7 @@ pub(super) fn check_target(world: &World, npc_oid: i32, target_oid: i32) -> bool
             return false;
         }
     }
-    target::is_auto_attackable(world, npc_oid, target_oid)
+    target::attackable::is_auto_attackable(world, npc_oid, target_oid)
 }
 
 /// `AttackableAI.targetReconsider(false)` — the most hated attacker that still
@@ -382,7 +382,7 @@ pub(super) fn guard_aggro_scan(
 /// guard within 500. Open is `Monster.isAutoAttackable`: its
 /// `GuardAttackAggroMob` arm for an aggressive template, else `Npc`'s
 /// "attackables attack everything they hate" outside the guard's own clans
-/// ([`target::is_auto_attackable`]). A fake player goes the scan's
+/// ([`target::attackable::is_auto_attackable`]). A fake player goes the scan's
 /// fake leg instead. The `ON_NPC_HATE` hook Java fires here carries no player
 /// for a monster; no script of the port listens for that.
 pub(super) fn guard_mob_scan(
@@ -413,7 +413,7 @@ pub(super) fn guard_mob_scan(
     // `t.isAutoAttackable(npc)`, `isInMyClan` included (round 48).
     let open: Vec<i32> = mobs
         .into_iter()
-        .filter(|&t| target::is_auto_attackable(world, npc_oid, t))
+        .filter(|&t| target::attackable::is_auto_attackable(world, npc_oid, t))
         .collect();
     let guards = guards_in_range(world, npc_oid, region, at, data::model::npc::Npc::is_guard);
     set_hate_for(world, npc_oid, open.clone());

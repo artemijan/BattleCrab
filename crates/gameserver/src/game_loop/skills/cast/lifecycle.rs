@@ -370,7 +370,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         );
     }
     if skill.charge_consume_count > 0
-        && !crate::game_loop::skills::effects::decrease_charges(
+        && !crate::game_loop::skills::effects::charges::decrease_charges(
             world,
             player_object_id,
             skill.charge_consume_count,
@@ -517,7 +517,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     apply_self_effects(world, player_object_id, &skill);
     // The tail of `Skill.activateSkill`: the shot is spent once per cast,
     // after every target and the self effects.
-    crate::game_loop::skills::effects::uncharge_cast_shot(world, player_object_id, &skill);
+    crate::game_loop::skills::effects::shots::uncharge_cast_shot(world, player_object_id, &skill);
     // `if (_isSuicideAttack) caster.doDie(caster)`, the very last line of
     // `activateSkill`: a bomber dies by its own blast. Only NPCs carry such
     // skills (the Death Bombs of the Imperial Tomb's suicidal soldiers and
@@ -560,7 +560,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // `caster.rechargeShots(useSoulShot(), useSpiritShot(), false)`. Ahead of
     // the cool phase, so a queued or repeated cast starts charged and reads
     // the spiritshot cast-speed bonus.
-    crate::game_loop::skills::effects::recharge_cast_shots(world, player_object_id, &skill);
+    crate::game_loop::skills::effects::shots::recharge_cast_shots(world, player_object_id, &skill);
 
     // Hold the cast slot for the cool phase (`stopCasting(false)` after
     // `_coolTime`), freeing inline when there's nothing to wait out.
@@ -596,7 +596,7 @@ pub(crate) fn activate_on_target(
     // own comment; the port does what the comment says.
     let reflected = calc_buff_debuff_reflection(world, target_oid, skill);
     if reflected {
-        if !crate::game_loop::skills::effects::triggers::is_ignoring_skill_effects(
+        if !crate::game_loop::skills::effects::triggers::listeners::is_ignoring_skill_effects(
             world,
             caster_oid,
             skill.id,
@@ -749,7 +749,9 @@ fn resume_action_after_cast(
     if target_state(world, target_oid).is_none() {
         return;
     }
-    if !crate::game_loop::combat::target::is_auto_attackable(world, caster_oid, target_oid) {
+    if !crate::game_loop::combat::target::attackable::is_auto_attackable(
+        world, caster_oid, target_oid,
+    ) {
         return;
     }
     match next {

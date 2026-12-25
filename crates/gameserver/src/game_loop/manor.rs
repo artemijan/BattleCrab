@@ -99,7 +99,8 @@ pub(crate) fn handle_manor_menu_select(
     else {
         return;
     };
-    if !crate::game_loop::combat::target::can_interact(world, object_id, npc_object_id) {
+    if !crate::game_loop::combat::target::attackable::can_interact(world, object_id, npc_object_id)
+    {
         return;
     }
     let Some(npc_id) = npc_id_of(world, npc_object_id) else {

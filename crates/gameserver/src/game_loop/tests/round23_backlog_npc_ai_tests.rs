@@ -63,7 +63,9 @@ fn a_doorman_is_fair_game_for_a_monster() {
     add_test_npc(&mut world, 9201, DOORMAN, "Doorman", 40, 0, 0, 0);
     add_test_npc(&mut world, 9202, MONSTER, "Monster", 40, 100, 0, 0);
 
-    assert!(combat::target::is_auto_attackable(&world, 9202, 9201));
+    assert!(combat::target::attackable::is_auto_attackable(
+        &world, 9202, 9201
+    ));
 }
 
 /// `FriendlyMob extends Attackable`: it runs `AttackableAI`, so a struck

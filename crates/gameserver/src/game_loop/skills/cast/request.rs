@@ -548,7 +548,9 @@ pub(crate) fn use_magic_on(
         // ATTACK next action follows.
         if skill.next_action == data::model::skill::NextAction::Attack
             && target_oid != object_id
-            && crate::game_loop::combat::target::is_auto_attackable(world, object_id, target_oid)
+            && crate::game_loop::combat::target::attackable::is_auto_attackable(
+                world, object_id, target_oid,
+            )
         {
             crate::game_loop::combat::resume_attack_intent(world, object_id, target_oid);
         }

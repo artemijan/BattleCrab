@@ -81,12 +81,10 @@ fn round12_a_monsters_not_friend_sweep_spares_the_gate() {
     let point_blank = sweep(AffectScope::PointBlank, AffectObject::NotFriend, 300);
     assert!(!targets_affected(&mut world, mob, mob, &point_blank).contains(&gate));
     assert!(
-        !crate::game_loop::combat::target::is_auto_attackable(&world, mob, gate),
+        !crate::game_loop::combat::target::attackable::is_auto_attackable(&world, mob, gate),
         "an NPC never auto-attacks a door"
     );
-    assert!(crate::game_loop::combat::target::is_auto_attackable(
-        &world, CASTER, gate
-    ));
+    assert!(crate::game_loop::combat::target::attackable::is_auto_attackable(&world, CASTER, gate));
 }
 
 /// **A `FRIEND` sweep takes a door the caster may not attack, but not a

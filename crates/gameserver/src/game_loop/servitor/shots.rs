@@ -240,7 +240,7 @@ pub(crate) fn uncharge_soulshot(world: &mut World, summon_oid: i32) -> bool {
 /// [`recharge_shots`], costing the pet level's `spiritshot_count`. True when
 /// the summon ends up with a spiritshot charged, plain or blessed. Summons
 /// only: a monster's spiritshots are charged where Java does it, at the end
-/// of a cast ([`crate::game_loop::skills::effects::recharge_cast_shots`]).
+/// of a cast ([`crate::game_loop::skills::effects::shots::recharge_cast_shots`]).
 pub(crate) fn recharge_spiritshots(world: &mut World, summon_oid: i32) -> bool {
     recharge_summon_shot(world, summon_oid, SummonShot::Spiritshot)
 }

@@ -442,8 +442,9 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
             world,
             target,
             data::zone_data::ZoneKind::Peace,
-        ) || !crate::game_loop::combat::target::is_auto_attackable(world, player_oid, target)
-        {
+        ) || !crate::game_loop::combat::target::attackable::is_auto_attackable(
+            world, player_oid, target,
+        ) {
             store(world, player_oid, s);
             return;
         }

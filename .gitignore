@@ -2,7 +2,7 @@
 .claude
 .mcp.json
 .worktrees
-target/
+/target/
 tools/vector-dump/out/
 *.db
 *.db-shm

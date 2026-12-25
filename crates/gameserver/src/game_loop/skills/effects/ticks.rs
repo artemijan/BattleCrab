@@ -201,7 +201,7 @@ pub(crate) fn handle_dam_over_time_tick(
                     deactivate_toggle |= is_toggle;
                     continue;
                 }
-                super::triggers::call_skill_on_action_time(
+                super::triggers::call_skill::call_skill_on_action_time(
                     world,
                     caster_oid,
                     *skill_id,
@@ -220,7 +220,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 ticks,
             } if *ticks > 0 => {
                 interval = dot_interval_ticks(*ticks, ratio_ms);
-                let keep = super::triggers::synergy_tick(
+                let keep = super::triggers::call_skill::synergy_tick(
                     world,
                     caster_oid,
                     target_oid,
@@ -423,7 +423,7 @@ pub(crate) fn handle_dam_over_time_tick(
             Tick::Flat => dot_tick_damage(power, ticks, ratio_ms),
             Tick::Percent => dot_tick_damage(cur_hp * power, ticks, ratio_ms),
             Tick::Magic => {
-                let hit = crate::game_loop::skills::instant::magical_dot_damage(
+                let hit = crate::game_loop::skills::instant::magic::magical_dot_damage(
                     world, caster_oid, target_oid, &skill, power,
                 );
                 dot_tick_damage(hit, ticks, ratio_ms)

@@ -283,7 +283,9 @@ fn warehouse_opening(
         .is_some_and(|&data::model::components::player::LastFolkNpc(npc)| {
             crate::game_loop::npc::npc_template(world, npc)
                 .is_some_and(|t| t.type_name == "Warehouse" || t.type_name == "FortManager")
-                && crate::game_loop::combat::target::can_interact(world, player_oid, npc)
+                && crate::game_loop::combat::target::attackable::can_interact(
+                    world, player_oid, npc,
+                )
         });
     if !manager_ok && !crate::game_loop::helpers::is_gm(world, player_oid) {
         send_sm_bare_to_client(
@@ -860,7 +862,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         .objects
         .get_component::<data::model::components::player::LastFolkNpc>(&player_oid)
         .is_some_and(|&data::model::components::player::LastFolkNpc(npc)| {
-            crate::game_loop::combat::target::can_interact(world, player_oid, npc)
+            crate::game_loop::combat::target::attackable::can_interact(world, player_oid, npc)
         });
     if !manager_in_range {
         return;

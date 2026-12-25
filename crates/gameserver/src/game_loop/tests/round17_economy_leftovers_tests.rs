@@ -213,7 +213,7 @@ fn a_monster_may_attack_merchants_and_warehouse_keepers() {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, 91710, 20001, "Monster", 10, 0, 0, 0);
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    let attackable = crate::game_loop::combat::target::is_auto_attackable;
+    let attackable = crate::game_loop::combat::target::attackable::is_auto_attackable;
     for (oid, npc_id, kind) in [
         (91711, 30002, "Merchant"),
         (91712, 30003, "Warehouse"),

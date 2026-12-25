@@ -164,7 +164,9 @@ fn a_guard_hunts_aggressive_monsters_only_with_the_key() {
         // arm (round 48: `Npc.isAutoAttackable`'s hate test, not the
         // template's flag).
         assert_eq!(
-            crate::game_loop::combat::target::is_auto_attackable(&world, GUARD_OID, MOB),
+            crate::game_loop::combat::target::attackable::is_auto_attackable(
+                &world, GUARD_OID, MOB
+            ),
             on,
             "key {on}"
         );

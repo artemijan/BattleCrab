@@ -225,7 +225,7 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     world.force_rolls([999_999, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     // The charge is spent once the cast has gone over all its targets.
-    effects::uncharge_cast_shot(&mut world, 3001, &skill);
+    effects::shots::uncharge_cast_shot(&mut world, 3001, &skill);
     let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
     assert!(
@@ -310,7 +310,7 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     world.force_rolls([999_999, 999_999, 999_999, 999_999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     // The charge is spent once the cast has gone over all its targets.
-    effects::uncharge_cast_shot(&mut world, 3001, &skill);
+    effects::shots::uncharge_cast_shot(&mut world, 3001, &skill);
     let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
     assert!(

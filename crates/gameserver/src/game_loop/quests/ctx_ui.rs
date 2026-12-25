@@ -222,7 +222,12 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return;
         }
-        crate::game_loop::combat::target::show_chat_window(self.world, self.client_id, self.npc, 0);
+        crate::game_loop::combat::target::npc_chat::show_chat_window(
+            self.world,
+            self.client_id,
+            self.npc,
+            0,
+        );
     }
 
     /// `npc.showChatWindow(player, page)`.
@@ -231,7 +236,9 @@ impl<'w> QuestCtx<'w> {
             return;
         }
         let (client_id, npc) = (self.client_id, self.npc);
-        crate::game_loop::combat::target::show_chat_window(self.world, client_id, npc, page);
+        crate::game_loop::combat::target::npc_chat::show_chat_window(
+            self.world, client_id, npc, page,
+        );
     }
 
     /// `player.sendPacket(new PlaySound(3, sound, 0, 0, 0, 0, 0))`: an NPC

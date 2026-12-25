@@ -264,7 +264,7 @@ pub(super) fn set_vital(
         super::party::notify_party_vitals(world, target);
     } else if vital == Vital::Hp {
         // An NPC's HP bar is what the watchers around it see.
-        crate::game_loop::skills::instant::broadcast_hp_bar(world, target, 0);
+        crate::game_loop::skills::instant::heal::broadcast_hp_bar(world, target, 0);
     }
 }
 

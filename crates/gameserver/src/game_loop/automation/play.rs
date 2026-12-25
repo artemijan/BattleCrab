@@ -458,7 +458,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
 /// attack a target the player may attack (`setIntention(ATTACK, creature)`).
 /// The caller has already checked the player sees the target.
 fn assist_with_servitors(world: &mut World, player_oid: i32, target: i32) {
-    if !target::is_auto_attackable(world, player_oid, target) {
+    if !target::attackable::is_auto_attackable(world, player_oid, target) {
         return;
     }
     for summon in crate::game_loop::servitor::servitors_of(world, player_oid) {
@@ -578,7 +578,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
         ))
     );
     if !intends_attack {
-        if target::is_auto_attackable(world, player_oid, target) {
+        if target::attackable::is_auto_attackable(world, player_oid, target) {
             attack(world, player_oid, target);
         }
         return;
@@ -880,7 +880,7 @@ fn mode_allows(world: &World, player_oid: i32, other: i32, mode: i32) -> bool {
             data::zone_data::ZoneKind::Peace,
         )
     };
-    let attackable = || target::is_auto_attackable(world, player_oid, other);
+    let attackable = || target::attackable::is_auto_attackable(world, player_oid, other);
     match mode {
         1 => is_monster && !template.is_some_and(|t| t.is_raid()) && attackable(),
         2 => is_playable(world, other) && attackable(),

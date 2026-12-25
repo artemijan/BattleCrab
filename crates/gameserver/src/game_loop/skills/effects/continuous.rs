@@ -2,7 +2,6 @@ use super::apply_buff_to_npc;
 use super::attribute_mod;
 use super::buffs_snapshot;
 use super::calc_general_trait_bonus;
-use super::calc_skill_mastery;
 use super::casting_resists_abnormal;
 use super::creature_level;
 use super::creature_name;
@@ -11,6 +10,7 @@ use super::merge_attack_traits;
 use super::merge_defence_traits;
 use super::merge_skill_rates;
 use super::recompute_max_vitals;
+use super::rolls::calc_skill_mastery;
 use super::schedule_dam_over_time;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::{helpers, skills};
@@ -677,7 +677,7 @@ pub(crate) fn apply_continuous_effects(
                 crate::game_loop::items::disarmor_start(world, target_oid, *slot)
             }
             SkillEffect::AbsorbDamage { damage, per } => {
-                super::triggers::absorb_damage_start(world, target_oid, *damage, *per)
+                super::triggers::listeners::absorb_damage_start(world, target_oid, *damage, *per)
             }
             // `KnockBack.continuousInstant` — `startParalyze()`, raid or not,
             // then the knock-down push unless one already holds the victim.

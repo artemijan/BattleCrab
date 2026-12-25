@@ -156,8 +156,11 @@ pub(crate) fn resolve_cast_target(
             }
             // `isAutoAttackable` over players, monsters, and — during a siege —
             // castle doors, towers, HQ flags and stationed guards.
-            let auto_attackable =
-                crate::game_loop::combat::target::is_auto_attackable(world, caster.object_id, t);
+            let auto_attackable = crate::game_loop::combat::target::attackable::is_auto_attackable(
+                world,
+                caster.object_id,
+                t,
+            );
             if !auto_attackable
                 && (!ctrl
                     || skill.target_type == TargetType::EnemyOnly
@@ -189,14 +192,18 @@ pub(crate) fn resolve_cast_target(
             if t == caster.object_id {
                 return Ok(t);
             }
-            if crate::game_loop::combat::target::is_auto_attackable(world, caster.object_id, t) {
+            if crate::game_loop::combat::target::attackable::is_auto_attackable(
+                world,
+                caster.object_id,
+                t,
+            ) {
                 return Err(sm_ids::INVALID_TARGET);
             }
             t
         }
         // `NpcBody.java`: a dead NPC corpse. The target handler only requires
         // a dead NPC; Sweeper's spoil/owner/age/room gate is its `OpSweeper`
-        // cast condition (`conditions::op_sweeper`).
+        // cast condition (`conditions::handlers::op_sweeper`).
         TargetType::NpcBody => {
             let t = caster_target.ok_or(sm_ids::INVALID_TARGET)?;
             let is_dead_npc = world
@@ -466,7 +473,7 @@ pub(crate) fn resolve_handler_target(
             if helpers::is_dead(world, selected_oid) && !skill.stay_after_death {
                 return None;
             }
-            if !target::is_auto_attackable(world, caster_oid, selected_oid) {
+            if !target::attackable::is_auto_attackable(world, caster_oid, selected_oid) {
                 return None;
             }
             if dont_move && !within_cast_range(world, caster_oid, selected_oid, skill) {
@@ -481,7 +488,7 @@ pub(crate) fn resolve_handler_target(
             if selected_oid == caster_oid {
                 return Some(caster_oid);
             }
-            if target::is_auto_attackable(world, caster_oid, selected_oid) {
+            if target::attackable::is_auto_attackable(world, caster_oid, selected_oid) {
                 return None;
             }
             if dont_move && !within_cast_range(world, caster_oid, selected_oid, skill) {

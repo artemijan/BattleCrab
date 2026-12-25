@@ -51,7 +51,7 @@ fn side(world: &mut World, good: bool, evil: bool) {
 #[test]
 fn a_faction_guard_and_the_other_side_are_open_to_each_other() {
     use crate::game_loop::combat::pvp::is_player_auto_attackable;
-    use crate::game_loop::combat::target::is_auto_attackable;
+    use crate::game_loop::combat::target::attackable::is_auto_attackable;
     let (mut world, _rx) = faction_world();
     side(&mut world, true, false);
     let open = |world: &World| {

@@ -50,21 +50,24 @@ pub(in crate::game_loop) mod target;
 
 pub(crate) use attack::{abort_attack, attacker_display_name, do_auto_attack, handle_attack_hit};
 pub(crate) use damage::{
-    ATTACK_TIMEOUT_TICKS, DamageHit, apply_attack_damage, apply_attack_hit, apply_physical_damage,
-    do_attack_multipliers, fire_damage_events, npc_wake_on_attacked, player_receive_damage_ex,
+    DamageHit, apply_attack_damage, apply_attack_hit, apply_physical_damage, do_attack_multipliers,
+    fire_damage_events, npc_receive::ATTACK_TIMEOUT_TICKS, npc_receive::npc_wake_on_attacked,
+    player_receive::player_receive_damage_ex,
 };
 #[cfg(test)]
-pub(crate) use damage::{npc_receive_damage, player_receive_damage};
+pub(crate) use damage::{npc_receive::npc_receive_damage, player_receive::player_receive_damage};
 pub(crate) use damage_message::send_damage_message;
 
 use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
-    NORMAL_FOLLOW_PERIOD_MS, ai_target, apply_door_damage, arm_arrived_revalidate,
-    arrived_revalidate, attack_intent, cast_target_reachable, gone_target_spot,
-    handle_attack_request, keep_leaving_target_spot, pawn_destination, player_cast_think,
-    player_combat_tick, player_forget_object, players_forget_object, resume_attack_intent,
-    run_queued_action, set_player_idle_intention, start_attack_intent, start_follow_intent,
-    start_interact_intent, start_pickup_intent, stop_follow, take_chase_path_reply,
+    ai_target::ai_target, ai_target::cast_target_reachable, ai_target::gone_target_spot,
+    ai_target::keep_leaving_target_spot, ai_target::player_forget_object,
+    ai_target::players_forget_object, ai_target::set_player_idle_intention, attack_intent,
+    chase::arm_arrived_revalidate, chase::arrived_revalidate, chase::pawn_destination,
+    chase::stop_follow, chase::take_chase_path_reply, door::apply_door_damage,
+    handle_attack_request, interact::NORMAL_FOLLOW_PERIOD_MS, interact::start_follow_intent,
+    interact::start_interact_intent, interact::start_pickup_intent, player_cast_think,
+    player_combat_tick, resume_attack_intent, run_queued_action, start_attack_intent,
 };
 
 /// `AttackStanceTaskManager.COMBAT_TIME` (15 s) in ticks.

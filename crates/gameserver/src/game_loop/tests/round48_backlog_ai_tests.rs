@@ -163,7 +163,7 @@ fn guard_world(shared_clan: bool) -> World {
 /// `!isInMyClan && (isChaos || getHating(this) > 0)`.
 #[test]
 fn a_guard_may_attack_only_a_monster_it_hates_outside_its_clan() {
-    use crate::game_loop::combat::target::is_auto_attackable;
+    use crate::game_loop::combat::target::attackable::is_auto_attackable;
     let mut world = guard_world(false);
     assert!(!is_auto_attackable(&world, GUARD_OID, MOB), "unhated");
     add_hate(&mut world, GUARD_OID, MOB, 5.0, 0.0);

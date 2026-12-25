@@ -552,7 +552,7 @@ fn admin_cast_now(world: &mut World, client_id: u32, gm: i32, skill: &data::mode
         }
         cast::activate_on_target(world, gm, t, skill);
         cast::apply_self_effects(world, gm, skill);
-        crate::game_loop::skills::effects::uncharge_cast_shot(world, gm, skill);
+        crate::game_loop::skills::effects::shots::uncharge_cast_shot(world, gm, skill);
     }
 }
 

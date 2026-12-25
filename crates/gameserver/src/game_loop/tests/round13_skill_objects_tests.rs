@@ -325,12 +325,10 @@ fn a_decoy_is_attackable_as_its_owner() {
         .find(|oid| world.objects.has_component::<Decoy>(oid))
         .expect("a decoy");
 
-    assert!(crate::game_loop::combat::target::is_auto_attackable(
-        &world, FOE, decoy
-    ));
-    assert!(!crate::game_loop::combat::target::is_auto_attackable(
-        &world, OTHER, decoy
-    ));
+    assert!(crate::game_loop::combat::target::attackable::is_auto_attackable(&world, FOE, decoy));
+    assert!(
+        !crate::game_loop::combat::target::attackable::is_auto_attackable(&world, OTHER, decoy)
+    );
 }
 
 /// `EffectPoint.onAction`: a click on a symbol totem only answers

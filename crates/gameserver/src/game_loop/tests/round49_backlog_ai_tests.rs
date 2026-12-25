@@ -219,7 +219,7 @@ fn summon_world() -> World {
 /// that answer without `super` (`Defender`, `Artefact`, the siege towers).
 #[test]
 fn a_summon_may_attack_any_npc_whose_class_reaches_npc() {
-    use crate::game_loop::combat::target::is_auto_attackable;
+    use crate::game_loop::combat::target::attackable::is_auto_attackable;
     for (i, (type_name, open)) in [
         ("Monster", true),
         ("Guard", true),
@@ -250,7 +250,7 @@ fn a_summon_may_attack_any_npc_whose_class_reaches_npc() {
 /// keeps its entry with the hate stopped.
 #[test]
 fn is_auto_attackable_owes_the_get_hating_write_back() {
-    use crate::game_loop::combat::target::is_auto_attackable;
+    use crate::game_loop::combat::target::attackable::is_auto_attackable;
     use crate::game_loop::npc::ai::hate::settle_hate_write_backs;
     let (mut world, ..) = combat_test_world();
     add_test_npc(&mut world, MOB, MOB_ID, "Guard", 20, 0, 0, 0);

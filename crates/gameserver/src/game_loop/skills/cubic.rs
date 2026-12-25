@@ -453,7 +453,7 @@ fn template_conditions_ok(
 /// `CubicSkill.validateConditions`: `targetDebuff` wants a debuffed target,
 /// then the skill's own conditions, read as the template's are.
 fn skill_conditions_ok(world: &World, owner_oid: i32, target: i32, skill: &CubicSkill) -> bool {
-    !(skill.target_debuff && !crate::game_loop::skills::instant::has_debuff(world, target))
+    !(skill.target_debuff && !crate::game_loop::skills::instant::magic::has_debuff(world, target))
         && conditions_ok(
             world,
             owner_oid,

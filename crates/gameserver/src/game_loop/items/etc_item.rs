@@ -810,7 +810,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             // `triggerCast` → `activateSkill`'s tail: a shot is spent only by
             // `useSpiritShot()` / `useSoulShot()`, which a potion or a buff
             // scroll never answers.
-            crate::game_loop::skills::effects::uncharge_cast_shot(world, object_id, &skill);
+            crate::game_loop::skills::effects::shots::uncharge_cast_shot(world, object_id, &skill);
             set_skill_reuse(world, object_id, &skill);
             // Java's `triggerCast` tells no NPC of the skill, so one that
             // waits for an item used on it (the cannons of the Emerald

@@ -175,11 +175,11 @@ fn only_a_registered_attacker_may_attack_a_control_tower() {
     let _a = ingame_player(&mut world, CID, PLAYER, 50, 0, 0);
     let _b = ingame_player(&mut world, OTHER_CID, OTHER, 60, 0, 0);
     put_in_clan(&mut world, PLAYER, SIEGE_FIXTURE_ATTACKER, false);
-    assert!(crate::game_loop::combat::target::is_auto_attackable(
-        &world, PLAYER, tower
-    ));
     assert!(
-        !crate::game_loop::combat::target::is_auto_attackable(&world, OTHER, tower),
+        crate::game_loop::combat::target::attackable::is_auto_attackable(&world, PLAYER, tower)
+    );
+    assert!(
+        !crate::game_loop::combat::target::attackable::is_auto_attackable(&world, OTHER, tower),
         "a clanless player"
     );
     world.clans.insert(600, test_clan(600, OTHER));
@@ -190,7 +190,7 @@ fn only_a_registered_attacker_may_attack_a_control_tower() {
         .add_clan(600, model::siege::SiegeClanType::Defender);
     put_in_clan(&mut world, OTHER, 600, true);
     assert!(
-        !crate::game_loop::combat::target::is_auto_attackable(&world, OTHER, tower),
+        !crate::game_loop::combat::target::attackable::is_auto_attackable(&world, OTHER, tower),
         "a defender"
     );
 }

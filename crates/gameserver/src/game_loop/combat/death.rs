@@ -53,11 +53,14 @@ pub(crate) use resurrect::{do_revive_power, do_revive_with, pet_do_revive};
 
 pub(crate) use resurrect::{award_raid_points, do_revive, handle_revive_answer, revive_request};
 
-pub(crate) use rewards::{PremiumDropRate, premium_drop_mult};
+pub(crate) use rewards::{drops::PremiumDropRate, drops::premium_drop_mult};
 
+pub(crate) use rewards::{
+    calculate_rewards, death_drop::on_die_drop_item, drops::roll_spoil_drops, give_item,
+};
 #[cfg(test)]
 pub(crate) use rewards::{
-    auto_loots_for_test, chest_drop_template_for_test, roll_champion_drops_for_test,
-    roll_drops_for_test, roll_spoil_drops_for_test,
+    drops::auto_loots_for_test, drops::chest_drop_template_for_test,
+    drops::roll_champion_drops_for_test, drops::roll_drops_for_test,
+    drops::roll_spoil_drops_for_test,
 };
-pub(crate) use rewards::{calculate_rewards, give_item, on_die_drop_item, roll_spoil_drops};

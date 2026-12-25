@@ -58,7 +58,7 @@ fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
         world.objects.add_components(&CASTER, mods);
         world.clear_forced_rolls();
         world.force_roll(roll);
-        effects::calc_skill_mastery(world, CASTER)
+        effects::rolls::calc_skill_mastery(world, CASTER)
     };
 
     assert!(
@@ -81,7 +81,7 @@ fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
     world.clear_forced_rolls();
     world.force_roll(0);
     assert!(
-        !effects::calc_skill_mastery(&mut world, CASTER),
+        !effects::rolls::calc_skill_mastery(&mut world, CASTER),
         "Java's `getAdd(SKILL_MASTERY, -1) == -1` bail"
     );
 }
@@ -275,7 +275,7 @@ fn skill_mastery_draws_a_continuous_chance_not_a_whole_percent() {
         world.clear_forced_rolls();
         world.force_roll(forced);
         assert_eq!(
-            effects::calc_skill_mastery(&mut world, CASTER),
+            effects::rolls::calc_skill_mastery(&mut world, CASTER),
             expected,
             "{why} — an integer roll could not tell these apart"
         );
