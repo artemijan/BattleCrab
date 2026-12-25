@@ -14,8 +14,9 @@
 //! dropped again by `custom/FakePlayers/PvpFlaggingStopTask`) and the one a
 //! player raises striking it, the kill rewards both ways (`Npc.doDie`'s karma
 //! / PvP, `Player.doDie`'s 150 reputation off the fake player), its shots,
-//! and the aggro picks of `AttackableAI.thinkActive`. Its loot and pickup are
-//! not ported.
+//! and the aggro picks of `AttackableAI.thinkActive`. Round 44 adds its loot:
+//! `Attackable.doItemDrop`'s fake-killer drops (`FakePlayerCanDropItems`) and
+//! `AttackableAI.thinkActive`'s pickup of them (`FakePlayerCanPickup`).
 //!
 //! With the system off no template keeps a holder and `FakePlayerData` is
 //! empty, so none of this is reached: [`is_fake`] answers false for every
@@ -68,6 +69,148 @@ pub(crate) fn info(world: &World, npc_oid: i32) -> Option<&FakePlayerInfo> {
 /// `isFakePlayer()`.
 pub(crate) fn is_fake(world: &World, oid: i32) -> bool {
     info(world, oid).is_some()
+}
+
+/// `Creature.getFakePlayerDrops()`: the ground items a fake player's kills
+/// dropped for it to pick up (`FakePlayerCanPickup`), oldest first. Java
+/// clears the list at `onSpawn`; a respawned NPC is a new entity here, so it
+/// starts without one.
+#[derive(bevy_ecs::component::Component, Debug, Default)]
+pub(crate) struct FakePlayerDrops(pub Vec<i32>);
+
+/// `Attackable.doItemDrop`'s fake-player arm (`mainDamageDealer.isFakePlayer()
+/// && FAKE_PLAYER_CAN_DROP_ITEMS`), for the `drops` already rolled against
+/// the fake player: what the auto-loot test would loot goes nowhere (a fake
+/// player has no bag); a herb under `AutoLootHerbs` is trigger-cast on the
+/// fake player; anything else lands around the corpse, protected for the fake
+/// player, and with `FakePlayerCanPickup` joins its drop list.
+pub(crate) fn drop_loot(world: &mut World, victim: i32, fake: i32, drops: Vec<(i32, i64)>) {
+    let flying = super::npc_template(world, victim).is_some_and(|t| t.flying);
+    let is_raid = super::bosses::raid_curse::gives_raid_curse(world, victim);
+    for (item_id, count) in drops {
+        let herb = world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.ex_immediate_effect);
+        let cfg = &world.cfg.character;
+        let auto_looted = cfg.auto_loot_item_ids.contains(&item_id)
+            || flying
+            || (!herb && ((!is_raid && cfg.auto_loot) || (is_raid && cfg.auto_loot_raids)));
+        if auto_looted {
+            // "do nothing"
+        } else if cfg.auto_loot_herbs && herb {
+            cast_item_skills(world, fake, item_id);
+        } else if let Some(dropped) = crate::game_loop::items::ground_items::drop_item_from_npc(
+            world, victim, item_id, count, fake,
+        ) && world.cfg.custom_misc.fake_player_can_pickup
+        {
+            match world.objects.get_component_mut::<FakePlayerDrops>(&fake) {
+                Some(list) => list.0.push(dropped),
+                None => world
+                    .objects
+                    .add_components(&fake, FakePlayerDrops(vec![dropped])),
+            }
+        }
+    }
+}
+
+/// `for (SkillHolder h : item.getAllSkills()) SkillCaster.triggerCast(fake,
+/// null, h.getSkill(), null, false)` then `broadcastInfo()` — a herb a fake
+/// player takes works on it at once.
+fn cast_item_skills(world: &mut World, fake: i32, item_id: i32) {
+    let skills: Vec<(i32, i32)> = world
+        .data
+        .item_data
+        .get(item_id)
+        .map(|t| {
+            t.item_skills
+                .iter()
+                .copied()
+                .chain(
+                    t.typed_skills
+                        .iter()
+                        .filter(|s| {
+                            s.kind != crate::data::item_data::template::ItemSkillType::Normal
+                        })
+                        .map(|s| (s.skill_id, s.level)),
+                )
+                .collect()
+        })
+        .unwrap_or_default();
+    for (id, level) in skills {
+        if let Some(skill) = crate::game_loop::skills::skill_by_id(world, id, level) {
+            crate::game_loop::skills::cast::trigger_cast_at_own_target(world, fake, fake, skill);
+        }
+    }
+    super::introduce_npc(world, fake);
+}
+
+/// `AttackableAI.thinkActive`'s fake-player branch with a drop list: out of
+/// combat, the last item dropped is walked to (past 50 in 2D) or picked up —
+/// `Item.pickupMe` (the `GetItem` broadcast, off the ground) and a herb's
+/// skills cast on the picker — an item gone from the ground is struck off,
+/// and the fake player runs. False with no drop list, where the aggro pick
+/// runs instead.
+pub(crate) fn think_pickup(world: &mut World, npc: i32) -> bool {
+    let Some(&dropped) = world
+        .objects
+        .get_component::<FakePlayerDrops>(&npc)
+        .and_then(|d| d.0.last())
+    else {
+        return false;
+    };
+    if crate::game_loop::combat::has_attack_stance(world, npc) {
+        return true;
+    }
+    let pop = |world: &mut World| {
+        if let Some(list) = world.objects.get_component_mut::<FakePlayerDrops>(&npc) {
+            list.0.pop();
+        }
+    };
+    let spot = world
+        .objects
+        .get_component::<crate::model::components::commerce::GroundItem>(&dropped)
+        .map(|g| g.item_id)
+        .zip(crate::game_loop::space::position::maybe_position(
+            world, dropped,
+        ));
+    match (
+        spot,
+        crate::game_loop::space::position::maybe_position(world, npc),
+    ) {
+        (Some((item_id, at)), Some(me)) => {
+            if me.distance_2d(&at) > 50.0 {
+                super::ai::move_npc_to(world, npc, at.x, at.y, at.z);
+            } else {
+                pop(world);
+                if let Some(region) =
+                    crate::game_loop::space::position::region_cell_of(world, dropped)
+                {
+                    crate::game_loop::net::broadcast::broadcast_near_region_in(
+                        world,
+                        region,
+                        helpers::instance_of(world, dropped),
+                        &sp::get_item(npc, dropped, at.x, at.y, at.z),
+                    );
+                    crate::game_loop::items::ground_items::despawn_ground_item(
+                        world, dropped, region,
+                    );
+                }
+                let herb = world
+                    .data
+                    .item_data
+                    .get(item_id)
+                    .is_some_and(|t| t.ex_immediate_effect);
+                if herb {
+                    cast_item_skills(world, npc, item_id);
+                }
+            }
+        }
+        _ => pop(world),
+    }
+    super::ai::set_running(world, npc);
+    true
 }
 
 /// `Monster.isAutoAttackable`'s first arm, for a fake player of a monster
@@ -228,6 +371,7 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
         if world.cfg.pvp_reward.reward_pk {
             pvp::pay_kill_reward_item(world, player, npc, false);
         }
+        announce_kill(world, player, npc, true);
     } else if kill_pvp {
         if let Some(p) = world
             .objects
@@ -243,7 +387,19 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
         if world.cfg.pvp_reward.reward_pvp {
             pvp::pay_kill_reward_item(world, player, npc, true);
         }
+        announce_kill(world, player, npc, false);
     }
+}
+
+/// `Npc.doDie`'s "announce pk" / "announce pvp" (`AnnouncePkPvP`): the
+/// player who killed the fake player, unless a GM, is named with it.
+fn announce_kill(world: &World, player: i32, npc: i32, pk: bool) {
+    if helpers::is_gm(world, player) {
+        return;
+    }
+    let killer = helpers::player_name_or_empty(world, player);
+    let target = object_name(world, npc).unwrap_or_default();
+    crate::game_loop::combat::pvp::announce_pk_pvp(world, &killer, &target, pk);
 }
 
 /// `Player.doDie`'s fake-player line: `if (fpcKill && FAKE_PLAYER_KILL_KARMA

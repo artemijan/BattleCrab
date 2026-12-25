@@ -125,6 +125,26 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // `Player.doDie`'s `fpcKill`: a fake player that kills a clean player
     // loses 150 reputation.
     crate::game_loop::npc::fake_player::on_player_killed(world, player_oid, raw_killer_oid);
+    // `Player.doDie`'s "announce pvp/pk" (`AnnouncePkPvP`): a player killer
+    // who is no GM, or a fake player; PK when this player died unflagged.
+    // J, fixed: Java names `killer.getName()` in the PvP line — a summon's own
+    // name for a summon's kill — but the player behind it in the PK line; both
+    // lines name the player here.
+    let pk_is_player = world.objects.has_component::<Player>(&killer_oid);
+    if (pk_is_player && !crate::game_loop::helpers::is_gm(world, killer_oid))
+        || crate::game_loop::npc::fake_player::is_fake(world, raw_killer_oid)
+    {
+        let victim_flagged = crate::game_loop::combat::pvp::flag_of(world, player_oid) != 0;
+        let killer_name =
+            crate::game_loop::npc::fake_player::object_name(world, killer_oid).unwrap_or_default();
+        let target_name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
+        crate::game_loop::combat::pvp::announce_pk_pvp(
+            world,
+            &killer_name,
+            &target_name,
+            !victim_flagged,
+        );
+    }
     // `Player.doDie`'s reputation block: a player killer takes the PvP/PK
     // consequences (counters, karma) for this death.
     if world.objects.has_component::<Player>(&killer_oid) {

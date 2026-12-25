@@ -17,8 +17,8 @@ use std::path::Path;
 const CONFIG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game/config");
 const CRATES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
-/// Keys in no string literal, 2026-12-21. Lower it when a key gets a reader.
-const UNREAD_KEYS: usize = 570;
+/// Keys in no string literal, 2026-12-24. Lower it when a key gets a reader.
+const UNREAD_KEYS: usize = 566;
 
 fn walk(dir: &Path, extension: &str, visit: &mut dyn FnMut(&Path)) {
     let Ok(entries) = std::fs::read_dir(dir) else {

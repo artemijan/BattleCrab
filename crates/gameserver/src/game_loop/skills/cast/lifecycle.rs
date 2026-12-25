@@ -3,6 +3,7 @@
 
 use super::apply_cast_consequences;
 use super::calc_buff_debuff_reflection;
+use super::caster_has_player;
 use super::in_cast_range;
 use super::matchup_effects;
 use super::stop_casting;
@@ -380,6 +381,9 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
 
     // The cast's `_item`, for the heal handlers' potion bonus.
     world.skill_item_potion = cast.item_potion;
+    // `final Player player = caster.asPlayer(); if (player != null)`: the
+    // hate/PvP consequences below are a player's (or a summon's, …) only.
+    let consequences = caster_has_player(world, player_object_id);
     for target_oid in affected {
         // Each target is re-checked: an AoE's effects on an early target can
         // kill or despawn a later one (Java re-resolves through the world too).
@@ -389,7 +393,9 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         activate_on_target(world, player_object_id, target_oid, &skill);
         // The hate/PvP consequences are unconditional: the caster still *cast*
         // a bad skill at this target, reflected or not.
-        apply_cast_consequences(world, player_object_id, target_oid, &skill);
+        if consequences {
+            apply_cast_consequences(world, player_object_id, target_oid, &skill);
+        }
     }
     world.skill_item_potion = false;
     // `callSkill`'s `else if (caster.isFakePlayer() && !AUTO_ATTACKABLE)`:

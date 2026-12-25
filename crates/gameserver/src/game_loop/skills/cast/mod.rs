@@ -21,6 +21,7 @@ pub(crate) use channeling::buff_level;
 pub(crate) use channeling::{handle_channeling_tick, stop_channelizing};
 #[cfg(test)]
 pub(crate) use consequences::apply_bad_skill_aggro_for_test;
+pub(crate) use consequences::caster_has_player;
 use consequences::{apply_cast_consequences, calc_buff_debuff_reflection, matchup_effects};
 use lifecycle::live_cast_skill;
 #[cfg(test)]

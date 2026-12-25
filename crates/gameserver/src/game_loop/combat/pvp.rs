@@ -1116,6 +1116,39 @@ pub(crate) fn pay_kill_reward_item(world: &mut World, killer_oid: i32, victim_oi
     }
 }
 
+/// `Custom/PvpAnnounce.ini` (`AnnouncePkPvP`, off on this dist): a PK
+/// (`pk`) or PvP kill told to every player online — `Player.doDie` for a
+/// player victim, `Npc.doDie` for a fake player — as the `$s1` system message,
+/// or as an announcement line without `AnnouncePkPvPNormalMessage`. The
+/// callers own Java's gates (the killer no GM).
+pub(crate) fn announce_pk_pvp(world: &World, killer_name: &str, target_name: &str, pk: bool) {
+    let cfg = &world.cfg.custom_misc;
+    if !cfg.announce_pk_pvp {
+        return;
+    }
+    let template = if pk {
+        &cfg.announce_pk_msg
+    } else {
+        &cfg.announce_pvp_msg
+    };
+    let msg = template
+        .replace("$killer", killer_name)
+        .replace("$target", target_name);
+    if cfg.announce_pk_pvp_normal_message {
+        let sm = server_packets::system_message_with(
+            server_packets::sm_ids::S1_3,
+            &[server_packets::SmParam::Text(msg)],
+        );
+        world.broadcast_to_all_online(&sm);
+    } else {
+        // `Broadcast.toAllOnlinePlayers(msg, false)`: an ANNOUNCEMENT line.
+        let say =
+            server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &msg, None);
+        world.broadcast_to_all_online(&say);
+        crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
+    }
+}
+
 /// Java `Player.setReputation`: clamped to `MaxReputation`, and announced
 /// when it changes. The guards nearby turning on a player who just went
 /// negative are not ported.

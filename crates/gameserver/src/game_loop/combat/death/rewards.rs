@@ -293,6 +293,21 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             }
         }
     }
+    // `doItemDrop(lastAttacker)` with no player to drop for: a fake player's
+    // kill drops loot under `FakePlayerCanDropItems`.
+    if looter.is_none()
+        && world.cfg.custom_misc.fake_player_can_drop_items
+        && crate::game_loop::npc::fake_player::is_fake(world, killer_oid)
+    {
+        let drop_template = chest_drop_template(world, npc_oid, &t);
+        let drops = roll_drops(
+            world,
+            drop_template.as_ref().unwrap_or(&t),
+            killer_oid,
+            is_champion,
+        );
+        crate::game_loop::npc::fake_player::drop_loot(world, npc_oid, killer_oid, drops);
+    }
     if total_damage <= 0.0 {
         return;
     }
@@ -566,6 +581,9 @@ fn chest_drop_template(world: &World, npc_oid: i32, t: &NpcTemplate) -> Option<N
 struct DropCtx {
     /// The killing player, whose `tryLuck` a LUCKY line asks.
     killer_oid: i32,
+    /// `killer.asPlayer() != null`: false for a fake player (`FakePlayerCanDropItems`),
+    /// which rolls no LUCKY line, no premium rate and no bonus-drop stat.
+    killer_is_player: bool,
     killer_level: i32,
     victim_level: i32,
     adena_gap_chance: f64,
@@ -876,7 +894,8 @@ fn calculate_ungrouped_drops(
             // `case LUCKY`: its own chance, then Lady Luck; no rates.
             if drop.lucky {
                 if world.roll_f64() * 100.0 >= drop.chance
-                    || !crate::game_loop::character::luck::try_luck(world, ctx.killer_oid)
+                    || !(ctx.killer_is_player
+                        && crate::game_loop::character::luck::try_luck(world, ctx.killer_oid))
                 {
                     continue;
                 }
@@ -1002,10 +1021,20 @@ fn drop_ctx(
     killer_oid: i32,
     champion: bool,
 ) -> Option<DropCtx> {
-    let killer_level = world
+    // `killer.getLevel()`: a player, or the fake player whose kill drops loot
+    // (`Attackable.doItemDrop`'s `FakePlayerCanDropItems` arm).
+    let player_level = world
         .objects
         .get_component::<Player>(&killer_oid)
-        .map(|p| p.level)?;
+        .map(|p| p.level);
+    let killer_is_player = player_level.is_some();
+    let killer_level = match player_level {
+        Some(level) => level,
+        None if crate::game_loop::npc::fake_player::is_fake(world, killer_oid) => {
+            crate::game_loop::npc::npc_template(world, killer_oid)?.level
+        }
+        None => return None,
+    };
     let level_diff = (t.level - killer_level) as f64;
     let r = &world.cfg.rates;
     let adena_gap_chance = formulas::progression::map_range(
@@ -1023,9 +1052,17 @@ fn drop_ctx(
         100.0,
     );
     let is_raid = t.is_raid();
-    let bonus = |stat| crate::game_loop::helpers::stat_mul(world, killer_oid, stat);
+    // `player.getStat().getMul(...)`, asked of a player only.
+    let bonus = |stat| {
+        if killer_is_player {
+            crate::game_loop::helpers::stat_mul(world, killer_oid, stat)
+        } else {
+            1.0
+        }
+    };
     let ctx = DropCtx {
         killer_oid,
+        killer_is_player,
         killer_level,
         victim_level: t.level,
         adena_gap_chance,
@@ -1038,6 +1075,7 @@ fn drop_ctx(
         is_raid,
         champion,
         premium: world.cfg.premium.enabled
+            && killer_is_player
             && crate::game_loop::admin::premium::has_premium_status(world, killer_oid),
         chance_mult: r.death_drop_chance_multiplier,
         amount_mult: r.death_drop_amount_multiplier,

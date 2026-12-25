@@ -135,7 +135,7 @@ By package (units / lines):
 | `gameserver/config/custom/DelevelManagerConfig.java` | 50 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value; 3 of 5 keys unread (feature off) |
 | `gameserver/config/custom/DualboxCheckConfig.java` | 90 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value; offline-play caps unread |
 | `gameserver/config/custom/FactionSystemConfig.java` | 76 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
-| `gameserver/config/custom/FakePlayersConfig.java` | 62 | n/a | config/custom_misc.rs | Custom feature off on this dist; `EnableFakePlayers` (round 41) and `FakePlayerChat` (round 42, `parity-audit-2026-12-24-round42-backlog-fake.md`) read; the AI/kill/shot keys too, round 43 (`parity-audit-2026-12-24-round43-backlog-fake.md`) |
+| `gameserver/config/custom/FakePlayersConfig.java` | 62 | n/a | config/custom_misc.rs | Custom feature off on this dist; `EnableFakePlayers` (round 41) and `FakePlayerChat` (round 42, `parity-audit-2026-12-24-round42-backlog-fake.md`) read; the AI/kill/shot keys too, round 43 (`parity-audit-2026-12-24-round43-backlog-fake.md`); the loot keys act since round 44 (`parity-audit-2026-12-24-round44-backlog-npc.md`) |
 | `gameserver/config/custom/FindPvpConfig.java` | 42 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/FreeMountsConfig.java` | 44 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/MerchantZeroSellPriceConfig.java` | 42 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
@@ -148,7 +148,7 @@ By package (units / lines):
 | `gameserver/config/custom/PasswordChangeConfig.java` | 42 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
 | `gameserver/config/custom/PremiumSystemConfig.java` | 172 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |
 | `gameserver/config/custom/PrivateStoreRangeConfig.java` | 44 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |
-| `gameserver/config/custom/PvpAnnounceConfig.java` | 48 | n/a | — | Custom feature off on this dist, no Rust reader; SCOPE.md "Mobius Custom/*.ini" |
+| `gameserver/config/custom/PvpAnnounceConfig.java` | 48 | n/a | config/custom_misc.rs | Custom feature off on this dist; all four keys read, round 44 (`parity-audit-2026-12-24-round44-backlog-npc.md`) |
 | `gameserver/config/custom/PvpRewardItemConfig.java` | 60 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |
 | `gameserver/config/custom/PvpTitleColorConfig.java` | 72 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |
 | `gameserver/config/custom/RandomSpawnsConfig.java` | 59 | audited | `config/` | config-keys.md "Value-parity audit (2026-10-28)": every shipped key compared value by value |
