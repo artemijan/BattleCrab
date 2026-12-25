@@ -111,8 +111,18 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return true;
     }
+    // `Monster.isAutoAttackable`'s first arm: a fake player of a monster type
+    // is open with `FakePlayerAutoAttackable`, while it fights, to a monster,
+    // or while flagged (its script value).
+    if let Some(open) =
+        crate::game_loop::npc::fake_player::monster_auto_attackable(world, attacker_oid, target_oid)
+    {
+        return open;
+    }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
-    // attacker.isFakePlayer();` — for a plain monster attacker that is `false`.
+    // attacker.isFakePlayer();` — for a plain monster attacker that is
+    // `false`; a fake player attacker falls through to the template's answer,
+    // which for a monster target is the same `true`.
     // Only ever consulted for an NPC attacker, so no player path changes.
     //
     // This became reachable when NPC casts started resolving through the
@@ -131,7 +141,11 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .has_component::<components::summons::ServitorOf>(&attacker_oid)
         && !world
             .objects
-            .has_component::<components::summons::PetOf>(&attacker_oid);
+            .has_component::<components::summons::PetOf>(&attacker_oid)
+        // `return attacker.isFakePlayer()` — Monster's own arm, so only
+        // against a monster target.
+        && !(crate::game_loop::npc::fake_player::is_fake(world, attacker_oid)
+            && npc_template(world, target_oid).is_some_and(|t| t.is_monster()));
 
     // "Anything considers monsters friendly except Players, Attackables (Guards,
     // Friendly NPC), Traps and EffectPoints."
@@ -1454,11 +1468,15 @@ pub(crate) fn interact_with_npc(
     let npc_id = t.id;
     // `Guard.onAction`: a player on the guard's aggro list (one who struck it)
     // is attacked on the second click rather than talked to.
+    // A fake player guard fighting anyone is attacked the same way
+    // (`isFakePlayer() && isInCombat()`).
     let guard_hates_clicker = t.is_guard()
-        && world
+        && (world
             .objects
             .get_component::<npc::AggroList>(&npc_object_id)
-            .is_some_and(|a| a.0.contains_key(&object_id));
+            .is_some_and(|a| a.0.contains_key(&object_id))
+            || (crate::game_loop::npc::fake_player::is_fake(world, npc_object_id)
+                && crate::game_loop::combat::has_attack_stance(world, npc_object_id)));
     // `NpcClick`: `isAutoAttackable(player) && !isAlikeDead()` attacks — a
     // monster, a siege guard to an attacker, a siege tower or flag while its
     // siege runs. An auto-attackable corpse gets nothing at all.
@@ -1544,6 +1562,24 @@ pub(crate) fn interact_with_npc(
     // `if (PLAYER_MOVEMENT_BLOCK_TIME > 0) player.updateNotMoveUntil()`.
     if world.cfg.character.player_movement_block_time_ms > 0 {
         crate::game_loop::space::position::update_not_move_until(world, object_id);
+    }
+    // `if (npc.isFakePlayer() && GeoEngine.canSeeTarget(player, npc))
+    // player.getAI().setIntention(FOLLOW, npc)`: talking to a fake player
+    // walks after it.
+    if crate::game_loop::npc::fake_player::is_fake(world, npc_object_id)
+        && let (Some(from), Some(to)) = (
+            maybe_position(world, object_id),
+            maybe_position(world, npc_object_id),
+        )
+        && crate::game_loop::space::position::can_see_object(
+            world,
+            object_id,
+            &from,
+            npc_object_id,
+            &to,
+        )
+    {
+        crate::game_loop::combat::start_follow_intent(world, object_id, npc_object_id);
     }
     shown
 }

@@ -561,14 +561,31 @@ fn set_gait(world: &mut World, npc_oid: i32, running: bool) {
 /// `DeleteHate`/`DeleteHateOfMe` skill effects (`skills/effects.rs`) can
 /// disengage a target's AI the same way Java's handlers do.
 pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
+    if stand_down(world, npc_oid) {
+        set_walking(world, npc_oid);
+    }
+}
+
+/// [`set_active`] where Java writes `if (!isFakePlayer()) setWalking()`
+/// (`Attackable.reduceHate` / `setTarget(null)`, `AttackableAI`'s attack
+/// timeout): a fake player keeps running.
+pub(crate) fn set_active_unless_fake(world: &mut World, npc_oid: i32) {
+    if stand_down(world, npc_oid) && !crate::game_loop::npc::fake_player::is_fake(world, npc_oid) {
+        set_walking(world, npc_oid);
+    }
+}
+
+/// `setIntention(AI_INTENTION_ACTIVE)`: stop following, Active intention and
+/// `clientStopAutoAttack`. False for an NPC with no AI.
+fn stand_down(world: &mut World, npc_oid: i32) -> bool {
     follow::stop_follow(world, npc_oid);
     let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
-        return;
+        return false;
     };
     ai.intention = NpcIntention::Active;
     // `onIntentionActive` → `clientStopAutoAttack`.
     crate::game_loop::combat::npc_client_stop_auto_attack(world, npc_oid);
-    set_walking(world, npc_oid);
+    true
 }
 
 /// `Creature.setWalking()`.

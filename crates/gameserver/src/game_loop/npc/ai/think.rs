@@ -16,7 +16,6 @@ use super::notices_target;
 use super::npc_leash_return_home;
 use super::players_in_range_los;
 use super::raid_target_chaos;
-use super::set_active;
 use super::set_hate_for;
 use super::shuffle_off_a_stacked_mob;
 use super::stop_npc;
@@ -254,9 +253,22 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         .map(|ai| ai.global_aggro)
         .unwrap_or(0);
 
+    // `if (npc.isFakePlayer() && npc.isAggressive())`: a fake player picks its
+    // own fights, and none of the scans below run for it.
+    let fake_aggressive = game_loop::npc::fake_player::is_fake(world, npc_oid)
+        && world
+            .objects
+            .get_component::<npc::Npc>(&npc_oid)
+            .and_then(|n| n.template(world))
+            .is_some_and(|t| t.is_monster() && t.is_aggressive)
+        && !game_loop::abnormal::is_pacified(world, npc_oid);
+    if fake_aggressive && global_aggro >= 0 {
+        game_loop::npc::fake_player::pick_target(world, npc_oid, aggro_range);
+    }
+
     // Aggro-range scan (`isAggressiveTowards` narrowed: alive, in range,
     // geodata-visible; invisibility/silent-move/GM states don't exist).
-    if aggressive && global_aggro >= 0 {
+    if aggressive && !fake_aggressive && global_aggro >= 0 {
         let (nx, ny, nz) = {
             let pos = position::position(world, npc_oid);
             (pos.x, pos.y, pos.z)
@@ -301,6 +313,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, owner)
         });
         set_hate_for(world, npc_oid, summons);
+        // …and every fake player it may attack.
+        game_loop::npc::fake_player::notice_fake_players(world, npc_oid, f64::from(aggro_range));
     }
 
     // Town guards hunt PKs (`isAggressiveTowards`, the `me instanceof Guard`
@@ -313,12 +327,15 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // monster-only (see the `is_monster()` note there).
     // Like every other scan it waits out the calm window (`_globalAggro >= 0`).
     if global_aggro >= 0
+        && !fake_aggressive
         && world
             .objects
             .get_component::<npc::Npc>(&npc_oid)
             .is_some_and(|n| n.is_guard(world))
     {
         guard_aggro_scan(world, npc_oid, region);
+        // The guard's scan takes fake players too, within its 500.
+        game_loop::npc::fake_player::notice_fake_players(world, npc_oid, 500.0);
     }
 
     // Siege guards (`Defender`) defend the castle: they aggro their employer's
@@ -688,7 +705,8 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .get_component::<NpcAi>(&npc_oid)
         .is_some_and(|ai| ai.attack_timeout_tick < now)
     {
-        set_active(world, npc_oid);
+        // `if (!_actor.isFakePlayer()) npc.setWalking()`.
+        super::set_active_unless_fake(world, npc_oid);
         let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
             return;
         };

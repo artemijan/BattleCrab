@@ -106,6 +106,7 @@ mod evil_incubator;
 mod faction_hunt_daily;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
+pub(crate) mod fake_players;
 mod fame_manager;
 pub(crate) mod fantasy_isle;
 mod fioren;
@@ -1477,6 +1478,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(talking_island_folk::GiantSoldiers),
         Arc::new(talking_island_folk::Hadel),
         Arc::new(area_monsters::AreaMonsters),
+        Arc::new(fake_players::PvpFlaggingStopTask),
+        Arc::new(fake_players::RecieveAdventurerBuffs),
         Arc::new(area_scenes::AreaScenes),
         Arc::new(area_scenes::ZealotOfShilen),
         Arc::new(area_scenes::LindviorScene),

@@ -383,7 +383,7 @@ pub fn fake_player_info(
         w.write_i32(0);
     }
     w.write_u8(npc.script_value as u8); // getPvpFlag()
-    w.write_i32(0); // getReputation(): nothing sets an NPC's
+    w.write_i32(npc.reputation); // getReputation()
     let (p_atk_spd, m_atk_spd) = combat.map_or((t.base_p_atk_spd as i32, t.base_m_atk_spd), |c| {
         (c.p_atk_spd, c.m_atk_spd)
     });

@@ -417,6 +417,16 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         refresh_attack_stance(world, actor);
         crate::game_loop::combat::pvp::update_pvp_status_target(world, actor, target_oid);
     }
+    // `Creature.doAutoAttack`'s fake-player arm: a fake player striking a
+    // playable or another fake player goes in combat.
+    crate::game_loop::npc::fake_player::flag_on_strike(world, attacker_oid, target_oid);
+    // `Player.doAutoAttack`: a player striking a fake player is flagged.
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&attacker_oid)
+    {
+        crate::game_loop::npc::fake_player::flag_striker(world, attacker_oid, target_oid);
+    }
 }
 
 /// The polearm sweep's extra targets — Java's `ATTACK_COUNT_MAX` loop in

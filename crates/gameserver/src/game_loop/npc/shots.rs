@@ -8,6 +8,9 @@ use crate::world::World;
 /// The `MagicSkillUse` a charging NPC shows (`Npc.rechargeShots`).
 const SOULSHOT_VISUAL: i32 = 2154;
 const SPIRITSHOT_VISUAL: i32 = 2159;
+/// The fake player's charges (`Npc.rechargeShots`' `_isFakePlayer` arm).
+const FAKE_SOULSHOT_VISUAL: i32 = 9193;
+const FAKE_SPIRITSHOT_VISUAL: i32 = 9195;
 
 /// Port of `Npc.rechargeShots(physical, magic, fish)`, the branch of an NPC
 /// that is no fake player: while this life's counter lasts
@@ -20,7 +23,31 @@ const SPIRITSHOT_VISUAL: i32 = 2159;
 ///
 /// A summon never comes here: `Summon.rechargeShots` overrides this with the
 /// owner's Beast shots ([`crate::game_loop::servitor::recharge_shots`]).
+///
+/// A fake player with `FakePlayerUseShots` charges every shot asked for, with
+/// no counter and no chance (skills 9193 / 9195 shown).
 pub(crate) fn recharge_shots(world: &mut World, npc_oid: i32, physical: bool, magic: bool) {
+    if world.cfg.custom_misc.fake_player_use_shots
+        && crate::game_loop::npc::fake_player::is_fake(world, npc_oid)
+    {
+        if physical {
+            crate::game_loop::items::broadcast_shot_visual(
+                world,
+                npc_oid,
+                &[(FAKE_SOULSHOT_VISUAL, 1)],
+            );
+            charge(world, npc_oid, true);
+        }
+        if magic {
+            crate::game_loop::items::broadcast_shot_visual(
+                world,
+                npc_oid,
+                &[(FAKE_SPIRITSHOT_VISUAL, 1)],
+            );
+            charge(world, npc_oid, false);
+        }
+        return;
+    }
     let Some((npc_id, soulshots, spiritshots)) = world
         .objects
         .get_component::<Npc>(&npc_oid)

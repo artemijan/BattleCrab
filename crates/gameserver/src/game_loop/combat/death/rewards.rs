@@ -296,12 +296,14 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     if total_damage <= 0.0 {
         return;
     }
-    // `Attackable.calculateRewards`: `if (!_mustRewardExpSp) return;` — an
-    // unlocked chest hands out its loot but pays no exp or sp.
+    // `Attackable.calculateRewards`: `if (!getMustRewardExpSP()) return;` —
+    // an unlocked chest hands out its loot but pays no exp or sp, and a fake
+    // player pays none either (`_mustGiveExpSp && !isFakePlayer()`).
     if world
         .objects
         .get_component::<crate::model::npc::Npc>(&npc_oid)
         .is_some_and(|n| !n.must_reward_exp_sp)
+        || crate::game_loop::npc::fake_player::is_fake(world, npc_oid)
     {
         return;
     }
@@ -971,10 +973,12 @@ fn roll_drops(
 /// far below the player's level, each entry on a roll of its own.
 fn event_drops(world: &mut World, t: &NpcTemplate, killer: i32) -> Vec<(i32, i64)> {
     let gap = world.cfg.rates.event_item_max_level_difference;
-    if world
-        .objects
-        .get_component::<Player>(&killer)
-        .is_none_or(|p| p.level - t.level > gap)
+    // `attackable.isFakePlayer()`: a fake player drops no event items.
+    if t.fake_player.is_some()
+        || world
+            .objects
+            .get_component::<Player>(&killer)
+            .is_none_or(|p| p.level - t.level > gap)
     {
         return Vec::new();
     }

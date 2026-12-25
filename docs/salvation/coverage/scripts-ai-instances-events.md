@@ -333,8 +333,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 |---|---:|---|---|---|---|
 | `custom/DelevelManager/DelevelManager.java` | 83 | n/a | — | custom, off by config (PLAN "Stay out") |  |
 | `custom/FactionSystem/FactionSystem.java` | 183 | n/a | — | good/evil FactionSystem.ini off (PLAN "Stay out") |  |
-| `custom/FakePlayers/PvpFlaggingStopTask.java` | 92 | n/a | — | fake players off (PLAN "Stay out") |  |
-| `custom/FakePlayers/RecieveAdventurerBuffs.java` | 117 | n/a | — | fake players off (PLAN "Stay out") |  |
+| `custom/FakePlayers/PvpFlaggingStopTask.java` | 92 | n/a | scripts/fake_players.rs | fake players off; ported behind `EnableFakePlayers`, round 43 (`parity-audit-2026-12-24-round43-backlog-fake.md`) |  |
+| `custom/FakePlayers/RecieveAdventurerBuffs.java` | 117 | n/a | scripts/fake_players.rs | fake players off; ported behind `EnableFakePlayers`, round 43 (`parity-audit-2026-12-24-round43-backlog-fake.md`) |  |
 | `custom/NoblessMaster/NoblessMaster.java` | 106 | audited | scripts/nobless_master.rs | R1 §F; parity-checked |  |
 | `custom/SellBuff/SellBuffBypassHandler.java` | 423 | audited, round 9 | game_loop/commerce/sell_buffs.rs | R9: re-price held to the price bounds (J) F |  |
 | `custom/SellBuff/SellBuffCommandHandler.java` | 71 | audited, round 9 | game_loop/commerce/sell_buffs.rs | R9 matching |  |

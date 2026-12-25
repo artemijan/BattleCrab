@@ -643,12 +643,17 @@ fn build_npc_entity(
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
-    let (combat, speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
+    let (combat, mut speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
         &world.data,
         t,
         &crate::model::components::skills::Buffs::default(),
         crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
     );
+    // `Attackable.onSpawn`: a fake player spawns running ("don't walk"),
+    // every other attackable walking.
+    if t.fake_player.is_some() && t.is_attackable_class() {
+        speeds.running = true;
+    }
 
     // `Npc.onSpawn`: an NPC standing in a castle's TAX zone wears the owner
     // clan's crest when `ShowCrestWithoutQuest` or the castle's own
@@ -694,6 +699,7 @@ fn build_npc_entity(
         crest_clan_id,
         clone_object_id: 0,
         pvp_flag: 0,
+        reputation: 0,
         sweep_items: None,
         plundered: false,
         seed_id: 0,
@@ -1225,6 +1231,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `Playable.doDie` → `onPlayerKill`: a slain servitor or pet costs its
     // killer what a kill costs. Returns by itself for every other NPC.
     crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(world, killer_oid, npc_oid);
+    // `Npc.doDie`'s fake-player arm: karma and a PK, or a PvP kill.
+    fake_player::on_killed(world, npc_oid, killer_oid);
 
     // `ControlTower.onDeath` → `Siege.killedCT`: a felled control tower weakens
     // the defenders (no-op for every other NPC).

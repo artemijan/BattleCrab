@@ -625,7 +625,11 @@ pub(crate) fn on_assist(world: &mut World, victim_oid: i32, attacker_oid: i32) {
 
 /// `addDamageHate(attacker, 0, n)` — hate without damage, plus the AI wake.
 pub(crate) fn add_hate(world: &mut World, npc_oid: i32, attacker_oid: i32, hate: f64) {
-    if npc_oid == attacker_oid {
+    // `if (attacker == this) return;`, and "Check if fake players should
+    // aggro each other."
+    if npc_oid == attacker_oid
+        || crate::game_loop::npc::fake_player::spares(world, npc_oid, attacker_oid)
+    {
         return;
     }
     // "traps does not cause aggro" (see `trap::is_triggered_trap`).

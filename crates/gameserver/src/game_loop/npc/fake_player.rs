@@ -7,11 +7,19 @@
 //! `//fakechat`), and the shared pieces of the name lookups that consult
 //! `FakePlayerData` (whisper, block, party, trade, duel, post, vote, clan and
 //! friend invites, couple actions): each such request is played out against the fake player
-//! and refused ten seconds later. Their AI, their combat and kill rewards and
-//! their shots are not ported.
+//! and refused ten seconds later.
+//!
+//! Round 43 adds the combat side: `Monster.isAutoAttackable`'s fake arm, the
+//! PvP flag a fake player raises when it strikes a playable (its script value,
+//! dropped again by `custom/FakePlayers/PvpFlaggingStopTask`) and the one a
+//! player raises striking it, the kill rewards both ways (`Npc.doDie`'s karma
+//! / PvP, `Player.doDie`'s 150 reputation off the fake player), its shots,
+//! and the aggro picks of `AttackableAI.thinkActive`. Its loot and pickup are
+//! not ported.
 //!
 //! With the system off no template keeps a holder and `FakePlayerData` is
-//! empty, so none of this is reached.
+//! empty, so none of this is reached: [`is_fake`] answers false for every
+//! object before it reads a template.
 
 use crate::data::fake_player_data::{ChatSearch, FakePlayerInfo};
 use crate::enums::ChatType;
@@ -55,6 +63,338 @@ pub(crate) fn info(world: &World, npc_oid: i32) -> Option<&FakePlayerInfo> {
         return None;
     }
     super::npc_template(world, npc_oid)?.fake_player.as_deref()
+}
+
+/// `isFakePlayer()`.
+pub(crate) fn is_fake(world: &World, oid: i32) -> bool {
+    info(world, oid).is_some()
+}
+
+/// `Monster.isAutoAttackable`'s first arm, for a fake player of a monster
+/// type: `FAKE_PLAYER_AUTO_ATTACKABLE || isInCombat() || attacker.isMonster()
+/// || (getScriptValue() > 0)`. `None` for any other target.
+pub(crate) fn monster_auto_attackable(world: &World, attacker: i32, target: i32) -> Option<bool> {
+    info(world, target)?;
+    if !super::npc_template(world, target)?.is_monster() {
+        return None;
+    }
+    let attacker_is_monster = super::npc_template(world, attacker).is_some_and(|t| t.is_monster())
+        && crate::game_loop::servitor::owner_of(world, attacker).is_none();
+    Some(
+        world.cfg.custom_misc.fake_player_auto_attackable
+            || crate::game_loop::combat::has_attack_stance(world, target)
+            || attacker_is_monster
+            || script_value(world, target) > 0,
+    )
+}
+
+/// "Check if fake players should aggro each other": `isFakePlayer() &&
+/// !FAKE_PLAYER_AGGRO_FPC && other.isFakePlayer()` — `Creature.doAttack`,
+/// `Attackable.addDamageHate` and `RealDamage` then do nothing.
+pub(crate) fn spares(world: &World, a: i32, b: i32) -> bool {
+    !world.cfg.custom_misc.fake_player_aggro_fpc && is_fake(world, a) && is_fake(world, b)
+}
+
+/// The fake player's `getScriptValue()` — 0 unflagged, 1 in combat, 2
+/// blinking (`PvpFlaggingStopTask`), drawn as its pvp flag.
+fn script_value(world: &World, npc: i32) -> i32 {
+    world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc)
+        .map_or(0, |n| n.script_value)
+}
+
+/// `Player.doAutoAttack`, `Summon.doAttack` and `SkillCaster.callSkill`:
+/// `if (target.isFakePlayer() && !FAKE_PLAYER_AUTO_ATTACKABLE)
+/// player.updatePvPStatus()` — striking a fake player flags the player as
+/// striking a player would. `striker` may be a summon, whose acting player
+/// (`caster.asPlayer()`) is flagged.
+pub(crate) fn flag_striker(world: &mut World, striker: i32, target: i32) {
+    if world.cfg.custom_misc.fake_player_auto_attackable || !is_fake(world, target) {
+        return;
+    }
+    let player = crate::game_loop::combat::pvp::acting_player(world, striker);
+    if world.objects.has_component::<crate::model::Player>(&player) {
+        crate::game_loop::combat::pvp::update_pvp_status(world, player);
+    }
+}
+
+/// `Creature.doAutoAttack`'s and `SkillCaster.callSkill`'s fake-player arm: a
+/// fake player striking a playable or another fake player (without
+/// `FakePlayerAutoAttackable`) goes "in combat" — script value 1, a fresh
+/// `FakePlayerInfo` to show the flag, and `PvpFlaggingStopTask`'s
+/// `FLAG_CHECK`.
+pub(crate) fn flag_on_strike(world: &mut World, npc: i32, target: i32) {
+    if world.cfg.custom_misc.fake_player_auto_attackable || !is_fake(world, npc) {
+        return;
+    }
+    if !(helpers::is_playable(world, target) || is_fake(world, target)) {
+        return;
+    }
+    if script_value(world, npc) == 1 {
+        return;
+    }
+    if let Some(n) = world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&npc)
+    {
+        n.script_value = 1;
+    }
+    super::introduce_npc(world, npc);
+    notify_flag_check(world, npc);
+}
+
+/// The fake player's `getTarget()`: its own selection when a script set one,
+/// else, while it fights, the most hated creature it is attacking (the port's
+/// NPC AI keeps its target as the aggro list).
+pub(crate) fn npc_target(world: &World, npc: i32) -> Option<i32> {
+    crate::game_loop::combat::target::current(world, npc).or_else(|| {
+        let attacking = world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&npc)
+            .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack);
+        if !attacking {
+            return None;
+        }
+        world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&npc)
+            .and_then(crate::model::npc::AggroList::most_hated)
+    })
+}
+
+/// `ScriptManager.getScript("PvpFlaggingStopTask").notifyEvent("FLAG_CHECK",
+/// npc, null)`.
+fn notify_flag_check(world: &mut World, npc: i32) {
+    crate::game_loop::quests::dispatch::process_quest_event(
+        world,
+        0,
+        0,
+        npc,
+        crate::scripts::fake_players::PVP_FLAGGING_STOP_TASK,
+        "FLAG_CHECK",
+    );
+}
+
+/// `Npc.doDie`'s fake-player arm: a playable's kill of an unflagged fake
+/// player with no karma (`isScriptValue(0) && getReputation() >= 0`) costs
+/// the killer's player karma and counts a PK (`FakePlayerUnflaggedKillsKarma`),
+/// with the PK reward item; any other counts a PvP kill
+/// (`FakePlayerKillsRewardPvP`) with the PvP reward item. The announcement
+/// lines (`AnnouncePkPvP`, off on this dist) are not ported for any kill.
+pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
+    use crate::enums::UserInfoType;
+    use crate::game_loop::combat::pvp;
+    if killer == 0 || !is_fake(world, npc) || !helpers::is_playable(world, killer) {
+        return;
+    }
+    let player = pvp::acting_player(world, killer);
+    let Some((reputation, pk_kills)) = world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .map(|p| (p.reputation, p.pk_kills))
+    else {
+        return;
+    };
+    let (value, npc_reputation) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc)
+        .map_or((0, 0), |n| (n.script_value, n.reputation));
+    let cfg = &world.cfg.custom_misc;
+    let (kill_karma, kill_pvp) = (cfg.fake_player_kill_karma, cfg.fake_player_kill_pvp);
+    if value == 0 && npc_reputation >= 0 {
+        if !kill_karma {
+            return;
+        }
+        // `Formulas.calculateKarmaGain(getPkKills(), killer.isSummon())`.
+        let gain = if crate::game_loop::servitor::owner_of(world, killer).is_some() {
+            pvp::calculate_summon_karma_gain(pk_kills)
+        } else {
+            pvp::calculate_karma_gain(pk_kills)
+        };
+        pvp::set_reputation(world, player, reputation - gain);
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&player)
+        {
+            p.pk_kills += 1;
+        }
+        crate::game_loop::character::player_info::broadcast_user_info_of(
+            world,
+            player,
+            &[UserInfoType::Social],
+        );
+        crate::game_loop::items::check_item_restriction(world, player);
+        if world.cfg.pvp_reward.reward_pk {
+            pvp::pay_kill_reward_item(world, player, npc, false);
+        }
+    } else if kill_pvp {
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&player)
+        {
+            p.pvp_kills += 1;
+        }
+        crate::game_loop::character::player_info::broadcast_user_info_of(
+            world,
+            player,
+            &[UserInfoType::Social],
+        );
+        if world.cfg.pvp_reward.reward_pvp {
+            pvp::pay_kill_reward_item(world, player, npc, true);
+        }
+    }
+}
+
+/// `Player.doDie`'s fake-player line: `if (fpcKill && FAKE_PLAYER_KILL_KARMA
+/// && (_pvpFlag == 0) && (getReputation() >= 0)) killer.setReputation(
+/// killer.getReputation() - 150)` — a fake player that kills an unflagged
+/// player with no karma turns red, and is then a free kill ([`on_killed`]).
+pub(crate) fn on_player_killed(world: &mut World, player: i32, killer: i32) {
+    if !world.cfg.custom_misc.fake_player_kill_karma || !is_fake(world, killer) {
+        return;
+    }
+    let flagged = crate::game_loop::combat::pvp::flag_of(world, player) != 0;
+    let lawful = world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .is_some_and(|p| p.reputation >= 0);
+    if flagged || !lawful {
+        return;
+    }
+    if let Some(n) = world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&killer)
+    {
+        n.reputation -= 150;
+    }
+}
+
+/// `World.getVisibleObjectsInRange(npc, Creature.class, range)` less the dead:
+/// the players and NPCs of the surrounding regions, in its instance, within
+/// `range` in 3D.
+fn live_creatures_in_range(world: &World, npc: i32, range: f64) -> Vec<i32> {
+    let (Some(region), Some(me)) = (
+        crate::game_loop::space::position::region_cell_of(world, npc),
+        crate::game_loop::space::position::maybe_position(world, npc),
+    ) else {
+        return Vec::new();
+    };
+    let instance = helpers::instance_of(world, npc);
+    let near = |oid: i32| {
+        oid != npc
+            && helpers::instance_of(world, oid) == instance
+            && !helpers::is_dead(world, oid)
+            && crate::game_loop::space::position::maybe_position(world, oid).is_some_and(|p| {
+                let (dx, dy, dz) = (
+                    f64::from(p.x - me.x),
+                    f64::from(p.y - me.y),
+                    f64::from(p.z - me.z),
+                );
+                dx * dx + dy * dy + dz * dz <= range * range
+            })
+    };
+    let mut out: Vec<i32> = world
+        .players_visible_from(region)
+        .filter(|&p| near(p))
+        .collect();
+    out.extend(
+        world
+            .npcs_visible_from(region)
+            .into_iter()
+            .filter(|&n| near(n)),
+    );
+    out
+}
+
+/// `AttackableAI.thinkActive`'s fake-player branch (`npc.isFakePlayer() &&
+/// npc.isAggressive()`, its drop list empty): of the creatures in aggro range
+/// it may pick — a fake player with `FakePlayerAggroFPC`, a monster that is no
+/// fake player with `FakePlayerAggroMonsters`, a player with
+/// `FakePlayerAggroPlayers` — the nearest in 2D it does not hate yet takes 1
+/// hate (`addDamageHate(nearestTarget, 0, 1)`). No line of sight, no
+/// `isAggressiveTowards`: Java asks neither.
+pub(crate) fn pick_target(world: &mut World, npc: i32, aggro_range: i32) {
+    let cfg = &world.cfg.custom_misc;
+    let (fpc, monsters, players) = (
+        cfg.fake_player_aggro_fpc,
+        cfg.fake_player_aggro_monsters,
+        cfg.fake_player_aggro_players,
+    );
+    let candidates: Vec<i32> = live_creatures_in_range(world, npc, f64::from(aggro_range))
+        .into_iter()
+        .filter(|&t| {
+            let fake = is_fake(world, t);
+            (fpc && fake)
+                || (monsters
+                    && !fake
+                    && super::npc_template(world, t).is_some_and(|t| t.is_monster()))
+                || (players && world.objects.has_component::<crate::model::Player>(&t))
+        })
+        .collect();
+    let Some(me) = crate::game_loop::space::position::maybe_position(world, npc) else {
+        return;
+    };
+    let mut nearest = None;
+    let mut closest = f64::MAX;
+    for t in candidates {
+        let hating = super::ai::hate::get_hating(world, npc, t);
+        let Some(at) = crate::game_loop::space::position::maybe_position(world, t) else {
+            continue;
+        };
+        let distance = me.distance_2d(&at);
+        if hating == 0.0 && closest > distance {
+            nearest = Some(t);
+            closest = distance;
+        }
+    }
+    if let Some(t) = nearest
+        && let Some(aggro) = world
+            .objects
+            .get_component_mut::<crate::model::npc::AggroList>(&npc)
+    {
+        aggro.0.entry(t).or_default().hate += 1.0;
+    }
+}
+
+/// The fake-player leg of `AttackableAI.thinkActive`'s aggro scan, for an
+/// aggressive monster or a guard (`range` 500): each fake player in range that
+/// `isAggressiveTowards` passes — alive, not invulnerable, open to this NPC
+/// (`isAutoAttackable`) and in sight — is noticed with `addDamageHate(t, 0,
+/// 0)` while it is not hated; a fake player scanning only with
+/// `FakePlayerAggroFPC`. Nothing without fake player templates.
+pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
+    if world.data.npc_data.fake_players().is_empty() {
+        return;
+    }
+    if is_fake(world, npc) && !world.cfg.custom_misc.fake_player_aggro_fpc {
+        return;
+    }
+    let Some(from) = crate::game_loop::space::position::maybe_position(world, npc) else {
+        return;
+    };
+    let seen: Vec<i32> = live_creatures_in_range(world, npc, range)
+        .into_iter()
+        .filter(|&t| {
+            is_fake(world, t)
+                && !helpers::is_alike_dead(world, t)
+                && !crate::game_loop::combat::damage_message::is_invul(world, t)
+                && crate::game_loop::combat::target::is_auto_attackable(world, npc, t)
+                && crate::game_loop::space::position::maybe_position(world, t).is_some_and(|to| {
+                    crate::game_loop::space::position::can_see_object(world, npc, &from, t, &to)
+                })
+        })
+        .collect();
+    for t in seen {
+        if super::ai::hate::get_hating(world, npc, t) == 0.0
+            && let Some(aggro) = world
+                .objects
+                .get_component_mut::<crate::model::npc::AggroList>(&npc)
+        {
+            // `addDamageHate(t, 0, 0)`: a zero aggro adds 1.
+            aggro.0.entry(t).or_default().hate += 1.0;
+        }
+    }
 }
 
 /// `FakePlayerData.isTalkable(name)` and, when it is, `getProperName(name)`:

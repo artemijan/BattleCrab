@@ -813,7 +813,11 @@ pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
 pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::combat::pvp::acting_player;
     use crate::game_loop::helpers::is_playable;
-    if !is_playable(world, attacker_oid) || !is_playable(world, target_oid) {
+    // `(target.isPlayable() || target.isFakePlayer()) && attacker.isPlayable()`.
+    if !is_playable(world, attacker_oid)
+        || !(is_playable(world, target_oid)
+            || crate::game_loop::npc::fake_player::is_fake(world, target_oid))
+    {
         return false;
     }
     let player = |oid: i32| world.objects.get_component::<crate::model::Player>(&oid);

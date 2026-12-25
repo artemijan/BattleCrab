@@ -1056,6 +1056,18 @@ pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, bro
 /// covers both (`DisableRewardsInInstances` / `DisableRewardsInPvpZones`, both
 /// on here, tested against the **victim**).
 pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i32) {
+    let victim_flagged = world
+        .objects
+        .get_component::<PvpState>(&victim_oid)
+        .is_some_and(|f| f.flag != 0);
+    pay_kill_reward_item(world, killer_oid, victim_oid, victim_flagged);
+}
+
+/// The reward item of one arm — PvP (`pvp`) or PK — paid to `killer_oid` for
+/// `victim_oid`, under the shared instance / PvP-zone guards tested against
+/// the victim. Also `Npc.doDie`'s fake-player kill, whose arm is the fake
+/// player's flag and reputation rather than a `PvpState`.
+pub(crate) fn pay_kill_reward_item(world: &mut World, killer_oid: i32, victim_oid: i32, pvp: bool) {
     let cfg = world.cfg.pvp_reward.clone();
     if !cfg.reward_pvp && !cfg.reward_pk {
         return;
@@ -1072,11 +1084,7 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
     if cfg.disable_in_pvp_zones && inside_pvp_zone(world, victim_oid) {
         return;
     }
-    let victim_flagged = world
-        .objects
-        .get_component::<PvpState>(&victim_oid)
-        .is_some_and(|f| f.flag != 0);
-    let (enabled, item_id, amount, message) = if victim_flagged {
+    let (enabled, item_id, amount, message) = if pvp {
         (
             cfg.reward_pvp,
             cfg.pvp_item_id,

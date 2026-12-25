@@ -122,6 +122,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // stops eating (and so cannot run dry and throw the corpse off).
     crate::game_loop::admin::mounts::stop_feed(world, player_oid);
 
+    // `Player.doDie`'s `fpcKill`: a fake player that kills a clean player
+    // loses 150 reputation.
+    crate::game_loop::npc::fake_player::on_player_killed(world, player_oid, raw_killer_oid);
     // `Player.doDie`'s reputation block: a player killer takes the PvP/PK
     // consequences (counters, karma) for this death.
     if world.objects.has_component::<Player>(&killer_oid) {

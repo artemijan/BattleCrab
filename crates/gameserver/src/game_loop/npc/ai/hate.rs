@@ -1,7 +1,6 @@
 //! Hate-list management: stop, calm-down, the periodic hate check and
 //! `onEvtForgetObject`.
 
-use super::set_active;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
@@ -56,8 +55,8 @@ pub(crate) fn go_calm(world: &mut World, npc_oid: i32) {
         ai.global_aggro = CALM_GLOBAL_AGGRO;
     }
     clear_aggro(world, npc_oid);
-    // `setWalking()` + `setIntention(AI_INTENTION_ACTIVE)`.
-    set_active(world, npc_oid);
+    // `setIntention(AI_INTENTION_ACTIVE)` + `if (!isFakePlayer()) setWalking()`.
+    super::set_active_unless_fake(world, npc_oid);
 }
 
 /// `AggroInfo.checkHate`, run across the aggro list before every most-hated
