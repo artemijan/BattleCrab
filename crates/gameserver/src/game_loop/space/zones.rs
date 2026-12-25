@@ -598,6 +598,11 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
     if world.cfg.general.jail_is_pvp && world.data.zone_data.in_jail_zone(pos.0, pos.1, pos.2) {
         mask |= ZoneKind::Pvp.bit();
     }
+    // `Creature.isInsideZone(PVP)`: `PVP > 0 && PEACE == 0 && NO_PVP == 0`,
+    // short of a PvP instance (below).
+    if no_pvp_at(world, object_id, pos) {
+        mask &= !ZoneKind::Pvp.bit();
+    }
     if in_pvp_instance(world, object_id) {
         mask = (mask & !peace_bit) | ZoneKind::Pvp.bit();
     }
@@ -608,7 +613,7 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
 /// `ZoneId.DANGER_AREA` flips — and `Player.revalidateZone`'s compass tail:
 /// the first of ALTERED (an effect zone), SIEGEWARZONE2 (an active siege
 /// zone), PVPZONE, PEACEZONE, else GENERALZONE, pushed only when the code
-/// changes. Java's NOPVPZONE arm has no zone on this datapack. Its
+/// changes (NOPVPZONE, after PEACEZONE, has PEACEZONE's code). Its
 /// `updatePvPStatus` on leaving a siege for GENERAL is the PvP flag
 /// [`refresh_siege_zone_flag`] already starts on the way out.
 fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (i32, i32, i32)) {
@@ -629,6 +634,9 @@ fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (
         // the arena, which then reads as PEACEZONE below.
         compass_zone::PVP
     } else if mask & ZoneKind::Peace.bit() != 0 {
+        compass_zone::PEACE
+    } else if no_pvp_at(world, object_id, pos) {
+        // `NOPVPZONE`, the same code as `PEACEZONE`.
         compass_zone::PEACE
     } else {
         compass_zone::GENERAL
@@ -808,7 +816,7 @@ pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
 /// protects (its zones carry no Peace bit, `apply_zone_config`), the karma
 /// exception reads the two acting players, an attacker whose acting player
 /// has `allowPeaceAttack` is let through, and otherwise either side standing
-/// in a peace zone is enough. The dist has no NO_PVP zones. True ⇒ hostile
+/// in a peace or `NO_PVP` zone is enough. True ⇒ hostile
 /// actions between them are refused.
 pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::combat::pvp::acting_player;
@@ -852,7 +860,10 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
             in_zone(world, oid, ZoneKind::Peace)
         }
     };
-    in_peace(target_oid) || in_peace(attacker_oid)
+    in_peace(target_oid)
+        || in_peace(attacker_oid)
+        || in_no_pvp(world, target_oid)
+        || in_no_pvp(world, attacker_oid)
 }
 
 /// Object ids of the in-game players standing inside zone `zone_id`. Empty
@@ -908,6 +919,8 @@ pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> boo
         // Gainak's war takes the town's peace and makes its battlefield a
         // siege ground, for a summon or an NPC (which carry no cached flags)
         // as much as for a player: the same mask the zone check computes.
+        // `isInsideZone(PVP)` is false inside a `NO_PVP` zone.
+        ZoneKind::Pvp if no_pvp_at(world, object_id, (p.x, p.y, p.z)) => false,
         ZoneKind::Peace | ZoneKind::Pvp | ZoneKind::Siege => {
             let mask = world.data.zone_data.mask_at(p.x, p.y, p.z);
             crate::scripts::gainak_siege::apply_war(world, (p.x, p.y, p.z), mask) & zone_kind.bit()
@@ -919,6 +932,33 @@ pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> boo
             .zones_at(p.x, p.y, p.z)
             .any(|z| z.kind == zone_kind),
     })
+}
+
+/// Java `isInsideZone(ZoneId.NO_PVP)`: inside a `NoPvPZone`, past its
+/// `onEnter` gates — with `PeaceZoneMode` 2 the zone sets nothing, and with
+/// mode 1 a player with a siege state is let through (as for a peace zone, see
+/// [`apply_zone_config`]). The datapack defines no such zone.
+pub(crate) fn in_no_pvp(world: &World, object_id: i32) -> bool {
+    maybe_position(world, object_id).is_some_and(|p| no_pvp_at(world, object_id, (p.x, p.y, p.z)))
+}
+
+fn no_pvp_at(world: &World, object_id: i32, (x, y, z): (i32, i32, i32)) -> bool {
+    match world.cfg.general.peace_zone_mode {
+        2 => return false,
+        1 if world
+            .objects
+            .has_component::<crate::model::Player>(&object_id)
+            && pvp::has_siege_state(world, object_id) =>
+        {
+            return false;
+        }
+        _ => {}
+    }
+    world
+        .data
+        .zone_data
+        .zones_at(x, y, z)
+        .any(|zn| zn.kind == ZoneKind::NoPvp)
 }
 
 /// `ArenaZone.onEnter/onExit`: the combat-zone messages, sent only when the

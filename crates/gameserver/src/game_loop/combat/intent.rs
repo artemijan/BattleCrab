@@ -440,6 +440,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         .get_component_mut::<components::combat::AttackState>(&attacker_oid)
     {
         st.attack_end_tick = now + ms_to_ticks(time_atk);
+        st.finish_cancelled = false;
         swing_seq = st.swing_seq;
     }
     world.scheduler.schedule(
@@ -610,16 +611,19 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             .has_component::<components::combat::Casting>(&object_id)
             && !helpers::is_dead(world, object_id)
         {
-            let swing_end = world
+            let (swing_end, finish_cancelled) = world
                 .objects
                 .get_component::<components::combat::AttackState>(&object_id)
-                .map_or(0, |st| st.attack_end_tick);
+                .map_or((0, false), |st| (st.attack_end_tick, st.finish_cancelled));
             if swing_end > world.tick
                 || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
             {
                 continue;
             }
-            if swing_end == world.tick {
+            // A swing aborted by anything else (a cast, an olympiad or duel
+            // stop, a script's `abortAttack`) lost its `READY_TO_ACT` too: the
+            // move stays saved for the next event and the intention thinks on.
+            if swing_end == world.tick && !finish_cancelled {
                 run_queued_action(world, object_id, false);
                 if !world
                     .objects

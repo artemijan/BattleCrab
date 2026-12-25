@@ -238,6 +238,7 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
             crate::data::zone_data::ZoneKind::Peace,
         )
         || crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
+        || crate::game_loop::space::zones::in_no_pvp(world, oid)
     {
         return Err(
             sm_ids::C1_IS_IN_AN_AREA_WHERE_DUEL_IS_NOT_ALLOWED_AND_YOU_CANNOT_APPLY_FOR_A_DUEL,
@@ -1049,7 +1050,7 @@ fn duelist_in_pvp(world: &World, duel: &Duel) -> bool {
 }
 
 /// `checkEndDuelCondition`'s zone line: a 1v1 duellist standing in a peace,
-/// PvP (arena) or active siege zone. The dist has no NO_PVP zones.
+/// PvP (arena), active siege or `NO_PVP` zone.
 fn in_forbidden_zone(world: &World, oid: i32) -> bool {
     crate::game_loop::combat::pvp::inside_pvp_zone(world, oid)
         || crate::game_loop::space::zones::has_zone_flag(
@@ -1057,6 +1058,7 @@ fn in_forbidden_zone(world: &World, oid: i32) -> bool {
             oid,
             crate::data::zone_data::ZoneKind::Peace,
         )
+        || crate::game_loop::space::zones::in_no_pvp(world, oid)
 }
 
 /// `Duel.checkEndDuelCondition`, in Java's order: a leader offline cancels;

@@ -599,7 +599,7 @@ pub(crate) fn on_owner_teleported(world: &mut World, owner_oid: i32) {
         .into_iter()
         .chain(servitors_of(world, owner_oid))
     {
-        teleport_summon(world, owner_oid, summon, (pos.x, pos.y, pos.z));
+        teleport_summon(world, owner_oid, summon, (pos.x, pos.y, pos.z), 0);
         ai::follow_after_teleport(world, summon);
         // `updateAndBroadcastStatus(0)`: the owner's `PetSummonInfo` with
         // the teleported value, `PetStatusUpdate` and the party rows (the
@@ -636,23 +636,55 @@ pub(crate) fn on_owner_revived(world: &mut World, owner_oid: i32) {
             (pos.x, pos.y, pos.z),
             false,
         );
-        teleport_summon(world, owner_oid, summon, spot);
+        teleport_summon(world, owner_oid, summon, spot, 0);
     }
+}
+
+/// `summon.teleToLocation(loc)` called on the summon itself (Orfen's
+/// `onSkillSee` pull), not from its owner's teleport: `Creature.teleToLocation`'s
+/// prologue — one `ActionFailed` per casting bar (`Summon.sendPacket` goes to
+/// the owner), `abortCast()` behind its nothing-selected gate,
+/// `setTarget(null)`, `setIntention(ACTIVE)` — then [`teleport_summon`] with
+/// the location's heading. The summon stays in its own instance
+/// (`getInstanceWorld()`), which is its owner's.
+pub(crate) fn teleport_summon_to(
+    world: &mut World,
+    summon_oid: i32,
+    spot: (i32, i32, i32),
+    heading: i32,
+) {
+    let Some(owner_oid) = owner_of(world, summon_oid) else {
+        return;
+    };
+    send_to_player(world, owner_oid, server_packets::action_failed());
+    send_to_player(world, owner_oid, server_packets::action_failed_bar(1));
+    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, summon_oid);
+    crate::game_loop::combat::target::set_ref(world, summon_oid, None);
+    ai::set_active(world, summon_oid);
+    teleport_summon(world, owner_oid, summon_oid, spot, heading);
 }
 
 /// `Summon.teleToLocation` + `Summon.onTeleported`: vanish from the old spot,
 /// appear at the new one in the owner's instance, and tell the owner's client
 /// where it went (`TeleportToLocation`). The re-introduction is
 /// `npc::introduce_npc`'s summon leg — `PetSummonInfo` with `PetStatusUpdate`
-/// for the owner, `SummonInfo` for everyone else.
-fn teleport_summon(world: &mut World, owner_oid: i32, summon_oid: i32, (x, y, z): (i32, i32, i32)) {
-    let Some(heading) = world
+/// for the owner, `SummonInfo` for everyone else. A `heading` of 0 keeps the
+/// summon's own (`if (heading != 0) setHeading(heading)`).
+fn teleport_summon(
+    world: &mut World,
+    owner_oid: i32,
+    summon_oid: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+) {
+    let Some(own_heading) = world
         .objects
         .get_component::<Position>(&summon_oid)
         .map(|p| p.heading)
     else {
         return;
     };
+    let heading = if heading != 0 { heading } else { own_heading };
     // `setInstance(owner.getInstanceWorld())`.
     let instance = crate::game_loop::helpers::instance_of(world, owner_oid);
     if instance != crate::game_loop::helpers::instance_of(world, summon_oid) {

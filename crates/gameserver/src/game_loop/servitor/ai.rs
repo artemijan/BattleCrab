@@ -488,17 +488,24 @@ pub(crate) fn summon_stop(world: &mut World, summon_oid: i32) -> bool {
     if crate::game_loop::abnormal::is_movement_disabled(world, summon_oid) {
         return false;
     }
+    crate::game_loop::npc::ai::stop_npc(world, summon_oid);
+    set_active(world, summon_oid);
+    true
+}
+
+/// `getAI().setIntention(Intention.ACTIVE)` on a summon: the target and any
+/// pending cast are dropped, and `SummonAI.onIntentionActive` trails the
+/// owner again only when the summon is not on Hold.
+pub(super) fn set_active(world: &mut World, summon_oid: i32) {
     crate::game_loop::npc::ai::clear_aggro(world, summon_oid);
     world
         .objects
         .remove_component::<SummonCastOrder>(&summon_oid);
-    crate::game_loop::npc::ai::stop_npc(world, summon_oid);
     crate::game_loop::npc::ai::set_active_intention(world, summon_oid);
     let follow = !is_on_hold(world, summon_oid);
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&summon_oid) {
         l.following = follow;
     }
-    true
 }
 
 /// `getAI().setIntention(Intention.IDLE)` on a summon (`Betray.onExit`):

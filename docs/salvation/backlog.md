@@ -22,7 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Swing/summon tail: a swing aborted by something other than an action block still replays a saved move on its end tick (Java cancels that READY_TO_ACT; needs a per-swing finish marker); Orfen does not pull a casting summon onto herself (no summon teleport); `guard_aggro_scan` notices players only, not summons; `NoPvPZone` not loaded — round45-backlog-ai/npc §Left
+- [ ] **M** NO_PVP tail: `Player.isAutoAttackable`'s playable leg (`pvp::is_player_auto_attackable`, `in_peace`) and the active-siege half of `isInsideZone(PVP)` (`pvp::inside_pvp_zone`) do not read `NO_PVP`; `NoPvPZone`'s enter/exit `broadcastInfo` is not sent. Inert on the dist (no `NoPvPZone` in the datapack); left out of `pvp.rs` while the faction work ran there — round46-backlog-ai §Left
 ## Network/packets
 
 - [ ] **M** Faction system (`EnableFactionSystem`, off on the dist): only the guard legs and the `characters.faction` read are ported; good-vs-evil PvP, same-faction kill check, faction base respawn, chat filters, Unstuck refusal, EnterWorld colours/title, the character-select balance and the manager script are not — round45-backlog-npc §Left

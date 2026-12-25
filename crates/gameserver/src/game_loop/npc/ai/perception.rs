@@ -327,26 +327,37 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::w
         (nx, ny, nz),
         crate::model::npc::Npc::is_guard,
     );
-    // `isAggressiveTowards`, for every player it is asked about: a guard
-    // within 500 that is swinging at that player draws this one in with 10
-    // hate (Java also `startFollow`s, which the attack it leads to replaces).
+    // `isAggressiveTowards`, for every player it is asked about.
     for &pid in &players {
-        let assisted = guards.iter().any(|&guard| {
-            world
-                .objects
-                .get_component::<crate::model::components::combat::AttackState>(&guard)
-                .is_some_and(|st| st.attack_end_tick > world.tick)
-                && world
-                    .objects
-                    .get_component::<AggroList>(&guard)
-                    .and_then(AggroList::most_hated)
-                    == Some(pid)
-        });
-        if assisted && let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
-            aggro.0.entry(pid).or_default().hate += 10.0;
-        }
+        guard_assist(world, npc_oid, &guards, pid);
     }
     pks.retain(|pid| players.contains(pid));
+    // The scan visits every creature in range, summons too. A summon's
+    // `asPlayer()` is its owner, so the assist above and the reputation test
+    // read the owner, while the hate goes on the summon; a clean owner's
+    // summon falls through to `isAutoAttackable` (`Summon` asks its owner),
+    // the faction-guard arm. The summon's own stealth, fake death and its
+    // owner's spawn protection hide it ([`summons_in_range_los`]).
+    for summon in summons_in_range_los(
+        world,
+        npc_oid,
+        region,
+        (nx, ny, nz),
+        GUARD_AGGRO_RANGE as i32,
+    ) {
+        let Some(owner) = crate::game_loop::servitor::owner_of(world, summon) else {
+            continue;
+        };
+        guard_assist(world, npc_oid, &guards, owner);
+        if world
+            .objects
+            .get_component::<crate::model::Player>(&owner)
+            .is_some_and(|p| p.reputation < 0)
+            || crate::game_loop::combat::pvp::faction_guard_hostile(world, owner, npc_oid)
+        {
+            pks.push(summon);
+        }
+    }
     set_hate_for(world, npc_oid, pks.clone());
     // A PK it takes also puts 10 hate on it in every other guard within 500
     // (`guard.addDamageHate(t, 0, 10)`; the scan never visits itself).
@@ -356,6 +367,26 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::w
                 aggro.0.entry(pid).or_default().hate += 10.0;
             }
         }
+    }
+}
+
+/// `isAggressiveTowards`'s guard assist, for one player it is asked about: a
+/// guard within 500 swinging at that player draws this one in with 10 hate
+/// (Java also `startFollow`s, which the attack it leads to replaces).
+fn guard_assist(world: &mut World, npc_oid: i32, guards: &[i32], player_oid: i32) {
+    let assisted = guards.iter().any(|&guard| {
+        world
+            .objects
+            .get_component::<crate::model::components::combat::AttackState>(&guard)
+            .is_some_and(|st| st.attack_end_tick > world.tick)
+            && world
+                .objects
+                .get_component::<AggroList>(&guard)
+                .and_then(AggroList::most_hated)
+                == Some(player_oid)
+    });
+    if assisted && let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
+        aggro.0.entry(player_oid).or_default().hate += 10.0;
     }
 }
 

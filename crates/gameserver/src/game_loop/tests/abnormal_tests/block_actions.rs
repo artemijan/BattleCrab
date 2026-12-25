@@ -632,6 +632,7 @@ fn physical_attack_mute_aborts_the_swing_in_flight() {
             attack_end_tick: world.tick + 100,
             stance_until_tick: world.tick + 200,
             swing_seq: 7,
+            finish_cancelled: false,
             auto_attacking: true,
         },
     );

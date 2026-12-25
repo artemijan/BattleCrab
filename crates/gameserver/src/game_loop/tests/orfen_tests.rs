@@ -461,13 +461,13 @@ fn a_seen_buff_pulls_the_caster_onto_orfen() {
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
     place_player_at(&mut world, 1_500);
     world.force_roll(0);
-    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, HOSTILE, 1);
+    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1);
     assert_eq!(player_pos(&world), (1_500, 0), "out of range: left alone");
 
     place_player_at(&mut world, 200);
     while rx.try_recv().is_ok() {}
     world.force_rolls([0, 2]);
-    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, HOSTILE, 1);
+    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1);
     assert_eq!(player_pos(&world), (0, 0), "pulled onto her");
     assert!(
         drain(&mut rx)

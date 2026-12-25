@@ -607,6 +607,7 @@ fn the_arena_manager_buffs_and_heals() {
             attack_end_tick: 0,
             stance_until_tick: world.tick + 100,
             swing_seq: 0,
+            finish_cancelled: false,
             auto_attacking: true,
         },
     );
@@ -628,6 +629,7 @@ fn the_arena_manager_buffs_and_heals() {
             attack_end_tick: 0,
             stance_until_tick: 0,
             swing_seq: 0,
+            finish_cancelled: false,
             auto_attacking: false,
         },
     );

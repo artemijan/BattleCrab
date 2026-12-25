@@ -240,14 +240,27 @@ pub(crate) fn handle_despawn_guards(world: &mut World) {
 
 /// `onSkillSee`: a skill with a positive effect point seen within 1000, one
 /// time in five — Orfen names the caster, pulls them onto herself and
-/// paralyses them.
+/// paralyses them. A summon's cast (`isSummon`) pulls the owner's first
+/// servitor, else the pet (`getServitors().values().stream().findFirst()
+/// .orElse(getPet())`), though the line still names the owner.
 pub(crate) fn on_skill_seen(
     world: &mut World,
     orfen_oid: i32,
     caster_oid: i32,
+    is_summon: bool,
     skill_id: i32,
     level: i32,
 ) {
+    let pulled = if is_summon {
+        match crate::game_loop::servitor::first_servitor(world, caster_oid)
+            .or_else(|| crate::game_loop::servitor::pet_of(world, caster_oid))
+        {
+            Some(s) => s,
+            None => return,
+        }
+    } else {
+        caster_oid
+    };
     let positive = world
         .data
         .skill_data
@@ -256,11 +269,28 @@ pub(crate) fn on_skill_seen(
     if !positive || world.roll(SKILL_SEE_CHANCE) != 0 {
         return;
     }
-    if !distance_2d(world, orfen_oid, caster_oid).is_some_and(|d| d <= DRAG_MAX) {
+    if !distance_2d(world, orfen_oid, pulled).is_some_and(|d| d <= DRAG_MAX) {
         return;
     }
     let line = MESSAGES[world.roll(4) as usize];
-    pull_and_paralyse(world, orfen_oid, caster_oid, line);
+    if !is_summon {
+        pull_and_paralyse(world, orfen_oid, caster_oid, line);
+        return;
+    }
+    let name = crate::game_loop::helpers::player_name_or_empty(world, caster_oid);
+    crate::game_loop::npc::say::npc_say_param(world, orfen_oid, line, Some(&name));
+    // `originalCaster.teleToLocation(npc.getLocation())`: Orfen's spot and
+    // heading.
+    let Some(pos) = world.objects.get_component::<Position>(&orfen_oid).copied() else {
+        return;
+    };
+    crate::game_loop::servitor::teleport_summon_to(
+        world,
+        pulled,
+        (pos.x, pos.y, pos.z),
+        pos.heading,
+    );
+    cast::cast_skill(world, orfen_oid, pulled, PARALYSIS, 1);
 }
 
 fn pull_and_paralyse(world: &mut World, orfen_oid: i32, player_oid: i32, line: i32) {

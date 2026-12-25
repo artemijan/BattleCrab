@@ -134,6 +134,11 @@ pub enum ZoneKind {
     /// Java `TeleportZone` (`teleportzones.xml`): sends whoever steps in to a
     /// point of its own, held in [`Zone::teleport`].
     Teleport,
+    /// Java `NoPvPZone` → `ZoneId.NO_PVP`: no player-versus-player fighting,
+    /// like a peace zone but without a peace zone's other rules. The datapack
+    /// ships none (the type is in `zones.xsd`). Queried by geometry
+    /// (`space::zones::in_no_pvp`), no membership bit (mask full).
+    NoPvp,
 }
 
 impl ZoneKind {
@@ -193,6 +198,8 @@ impl ZoneKind {
             ZoneKind::Sayune => 0,
             // Its members are on `TeleportZones`.
             ZoneKind::Teleport => 0,
+            // Queried by geometry (`in_no_pvp`), no bit (mask full).
+            ZoneKind::NoPvp => 0,
         }
     }
 }
@@ -821,6 +828,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "SayuneZone" => ZoneKind::Sayune,
         "TeleportZone" => ZoneKind::Teleport,
         "BalthusKnightZone" => ZoneKind::BalthusKnight,
+        "NoPvPZone" => ZoneKind::NoPvp,
         _ => return None,
     })
 }

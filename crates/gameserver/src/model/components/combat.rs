@@ -30,6 +30,12 @@ pub struct AttackState {
     /// disagree only if the counter could be bumped *back*, and it only ever
     /// increments.
     pub swing_seq: u64,
+    /// The current swing's `READY_TO_ACT` was cancelled: Java's
+    /// `CreatureAttackTaskManager.abortAttack` drops the scheduled finish
+    /// along with the hit. Set by `abort_attack`, cleared when the next swing
+    /// starts. The `AttackFinish` task checks `swing_seq` for this; the
+    /// player sweep, which has no task to compare against, reads this flag.
+    pub finish_cancelled: bool,
     /// `AbstractAI._clientAutoAttacking` for an NPC — Java's `isInCombat()`.
     /// Set with the `AutoAttackStart` broadcast, cleared with the
     /// `AutoAttackStop` of `clientStopAutoAttack` or of the stance's expiry

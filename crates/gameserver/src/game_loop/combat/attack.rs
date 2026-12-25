@@ -311,6 +311,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         .get_component_mut::<AttackState>(&attacker_oid)
     {
         st.attack_end_tick = now + ms_to_ticks(time_atk);
+        st.finish_cancelled = false;
     }
     // Stamped onto every hit of this swing so an abort can invalidate them.
     let swing_seq = world
@@ -823,6 +824,7 @@ pub(crate) fn abort_attack(world: &mut World, object_id: i32) {
         return;
     }
     st.swing_seq = st.swing_seq.wrapping_add(1);
+    st.finish_cancelled = true;
     if let Some(cid) = helpers::client_for_player(world, object_id) {
         helpers::send_action_failed(world, cid);
     }

@@ -3465,3 +3465,11 @@ reason = "Default impls of unrelated config types"
 [[ignore]]
 fingerprint = "9a99de8f092a6be5"
 reason = "same-shaped closure over different data"
+
+[[ignore]]
+fingerprint = "28eaa80b633e7f1d"
+reason = "different gates (duel zone lines vs couple-action battle check), shape only"
+
+[[ignore]]
+fingerprint = "2eb1e0319965c8a3"
+reason = "different actions (summon stop order vs stun interrupt), shape only"
