@@ -6,9 +6,8 @@
 //!
 //! Each quest is a `const` of [`WithinTheDarkness`] in its own file.
 
+use super::under_foot::{KNIGHT_EPALUETTE, warden_refusal};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-
-const KNIGHT_EPALUETTE: i32 = 9912;
 
 /// What differs between the fortress quest and the castle quest.
 pub(super) struct WithinTheDarkness {
@@ -46,13 +45,7 @@ impl QuestScript for WithinTheDarkness {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < self.min_level {
-            Some("Warden-00a.htm".to_string())
-        } else if !(self.holds)(ctx) {
-            Some("Warden-00b.htm".to_string())
-        } else {
-            None
-        }
+        warden_refusal(ctx, self.min_level, self.holds)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

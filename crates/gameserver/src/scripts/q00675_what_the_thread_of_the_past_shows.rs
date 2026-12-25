@@ -5,12 +5,10 @@
 //! button. F237: the larger missions could be taken by a forged button, or
 //! changed for another once under way.
 
+use super::quest_kinds::faction_daily::{self, CERIEL, NERUPA};
 use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 
-const CERIEL: i32 = 34415;
-const NERUPA: i32 = 34412;
 const MONSTERS: [i32; 5] = [24118, 24120, 24122, 24124, 24126];
 const NERUPA_BUD_PETAL: i32 = 48368;
 const BASIC_SUPPLY_BOX: i32 = 48397;
@@ -139,28 +137,7 @@ impl QuestScript for Q00675WhatTheThreadOfThePastShows {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (CERIEL, _) if ctx.is_created() => "34415-01.htm",
-            (CERIEL, 1) if ctx.is_started() => missions(ctx),
-            (CERIEL, 2) if ctx.is_started() => "34415-08.html",
-            (CERIEL, 3) if ctx.is_started() => "34415-08a.html",
-            (CERIEL, 4) if ctx.is_started() => "34415-08b.html",
-            (NERUPA, 5) if ctx.is_started() => "34412-09.html",
-            (NERUPA, 6) if ctx.is_started() => "34412-09.html",
-            (NERUPA, 7) if ctx.is_started() => "34412-09.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        faction_daily::mother_tree_talk(self, ctx, missions)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

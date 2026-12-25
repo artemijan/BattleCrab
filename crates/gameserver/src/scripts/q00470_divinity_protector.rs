@@ -4,10 +4,10 @@
 //! Valley of Saints for Agripel, twenty Remnant Ashes. F176: the start
 //! button checks nothing; the port checks the level band.
 
+use super::adventurer_daily_hunt::{self, ADVENTURER};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 
-const ADVENTURER: i32 = 32327;
 const AGRIPEL: i32 = 31348;
 const MONSTERS: [i32; 20] = [
     21520, // Eye of Splendor
@@ -65,24 +65,7 @@ impl QuestScript for Q00470DivinityProtector {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32327-02.htm" | "32327-03.htm" => {}
-            "32327-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        adventurer_daily_hunt::on_event(self, ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

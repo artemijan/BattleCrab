@@ -3,6 +3,7 @@
 //! wants Spezion put back to sleep. F217.
 
 use super::q10315_to_the_prison_of_darkness::QUEST_NAME as PRISON_OF_DARKNESS;
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10316_UndecayingMemoryOfThePast";
@@ -95,12 +96,6 @@ impl QuestScript for Q10316UndecayingMemoryOfThePast {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for member in ctx.players_for_each(true, false) {
-            ctx.retarget(member);
-            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, true) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_group_in_range(ctx, false);
     }
 }

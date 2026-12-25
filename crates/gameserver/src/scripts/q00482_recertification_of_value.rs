@@ -21,8 +21,8 @@
 use super::q10353_certification_of_value::{
     DUMMY_MONSTER, KYUORI, TOKEN_OF_INSOLENCE_TOWER, TOWER_OF_INSOLENCE_MONSTERS,
 };
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00482_RecertificationOfValue";
 
@@ -197,16 +197,7 @@ impl QuestScript for Q00482RecertificationOfValue {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(2) {
-            return;
-        }
-        let count = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, count.to_string());
-        if count >= 10 {
-            ctx.set_cond(3, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill_at(ctx, 2, KILL_COUNT_VAR, 10);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

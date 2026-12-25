@@ -3,18 +3,30 @@
 //! the Embryo, for Laffian's report, once, from 101 with the Blackbird seal in
 //! the bag. F176 on the start button. F237: the last button paid at any step.
 
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 const LAFFIAN: i32 = 34065;
 const MONSTERS: [i32; 4] = [23512, 23509, 23507, 23508];
 const BLACKBIRD_REPORT_LAFFIAN: i32 = 46136;
 const BLACKBIRD_SEAL: i32 = 46132;
 const MIN_LEVEL: i32 = 101;
-const KILL_COUNT_VAR: &str = "KillCount";
+pub(super) const KILL_COUNT_VAR: &str = "KillCount";
 const DEFEAT_THE_EMBRYO_2: i32 = 583911;
 
 const NEEDED: i32 = 200;
+/// `onKill` here and in Time to Recover (10840): one more embryo at cond 1,
+/// and the step at `needed`.
+pub(super) fn count_embryo_kill(ctx: &mut QuestCtx, needed: i32) {
+    if !ctx.has_qs() {
+        return;
+    }
+    if !ctx.is_cond(1) {
+        return;
+    }
+    kills::count_kill(ctx, KILL_COUNT_VAR, needed, 2);
+}
+
 pub struct Q10839BlackbirdsNameValue;
 
 impl QuestScript for Q10839BlackbirdsNameValue {
@@ -94,19 +106,7 @@ impl QuestScript for Q10839BlackbirdsNameValue {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if !ctx.is_cond(1) {
-            return;
-        }
-        let killed = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, killed.to_string());
-        if killed >= NEEDED {
-            ctx.set_cond(2, true);
-            return;
-        }
-        ctx.play_sound(quest_sounds::ITEMGET);
+        count_embryo_kill(ctx, NEEDED);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

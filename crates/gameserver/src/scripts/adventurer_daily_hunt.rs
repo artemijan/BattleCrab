@@ -16,6 +16,34 @@ use crate::model::quest::state;
 
 pub(super) const ADVENTURER: i32 = 32327;
 
+/// `onEvent` of every Adventurer daily (these three, and Divinity Protector
+/// (470), Waiting For The Summer (474) and Plain Mission (476)): the two
+/// intro pages, and `32327-04.htm` starts the quest.
+pub(super) fn on_event<Q: QuestScript + ?Sized>(
+    quest: &Q,
+    ctx: &mut QuestCtx,
+    event: &str,
+) -> Option<String> {
+    if !ctx.has_qs() {
+        return None;
+    }
+    match event {
+        "32327-02.htm" | "32327-03.htm" => {}
+        "32327-04.htm" => {
+            // Java's `startQuest` does nothing past CREATED and the page
+            // still shows; a failed offer is refused (J, fixed: Java starts).
+            if ctx.is_created() {
+                if quest.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+            }
+        }
+        _ => return None,
+    }
+    Some(event.to_string())
+}
+
 /// What one of the three differs from the others in.
 pub(super) struct AdventurerDailyHunt {
     pub id: i32,
@@ -69,22 +97,7 @@ impl QuestScript for AdventurerDailyHunt {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32327-02.htm" | "32327-03.htm" => {}
-            "32327-04.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        on_event(self, ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

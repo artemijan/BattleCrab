@@ -4,8 +4,9 @@
 //! kills calls one up to avenge it. F176: the start button checks nothing;
 //! the port checks race, class group, level and 10412.
 
+use super::quest_kinds::embryo_avengers::EmbryoHunt;
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10413_EmbryoInTheForestOfTheDead";
 
@@ -19,8 +20,7 @@ const MONSTERS: [i32; 38] = [
 const MIN_LEVEL: i32 = 65;
 const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
-const KILL_COUNT: &str = "KillCount";
-const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1802372;
+const HUNT: EmbryoHunt = EmbryoHunt { embryo: EMBRYO };
 /// The kill list: the zone's monsters and the embryo.
 const KILL_NPCS: [i32; 39] = {
     let mut ids = [EMBRYO; 39];
@@ -95,49 +95,14 @@ impl QuestScript for Q10413EmbryoInTheForestOfTheDead {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33849-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33849-05.html"
-            } else {
-                "33849-06.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+        talk::by_cond(ctx, "33849-01.htm", "33849-05.html", "33849-06.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        if ctx.npc_id == EMBRYO {
-            let count = ctx.get_int(KILL_COUNT) + 1;
-            ctx.set_var(KILL_COUNT, count.to_string());
-            if count >= 300 {
-                ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
-            return;
-        }
-        let Some(at) = ctx.npc_location(ctx.npc) else {
-            return;
-        };
-        let player = ctx.player;
-        if let Some(embryo) = ctx.add_spawn(EMBRYO, at, false, 60_000, 0) {
-            ctx.npc_attack_player_desire(embryo, player);
-            ctx.npc_say_of(embryo, YOU_DARE_INTERFERE_WITH_EMBRYO);
-        }
+        HUNT.on_kill(ctx)
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(EMBRYO, false, ctx.get_int(KILL_COUNT))]
+        HUNT.npc_log_list(ctx)
     }
 }

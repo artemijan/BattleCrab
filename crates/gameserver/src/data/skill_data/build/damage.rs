@@ -3,6 +3,7 @@
 
 use super::super::value_at;
 use super::effect::Cx;
+use super::semicolon_list;
 use crate::model::skill;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
@@ -16,17 +17,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     // Java's `params.getString(key).split(";")` lists: `abnormalType` names
     // (kept as strings, the way `Skill::abnormal_type` is stored) and
     // `races` (`Race.valueOf`).
-    let list = |key: &str| -> Vec<String> {
-        value_at(params, key, level)
-            .map(|v| {
-                v.split(';')
-                    .map(str::trim)
-                    .filter(|t| !t.is_empty())
-                    .map(str::to_owned)
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
+    let list = |key: &str| -> Vec<String> { semicolon_list(params, key, level) };
     let races = || -> Vec<crate::enums::Race> {
         list("races")
             .iter()

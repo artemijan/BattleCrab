@@ -8,7 +8,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 pub const QUEST_NAME: &str = "Q10772_ReportsFromCrumaTowerPart1";
 
 const JANSSEN: i32 = 30484;
-const MAGIC_OWL: i32 = 33991;
+pub(super) const MAGIC_OWL: i32 = 33991;
 const OWL_LOC: (i32, i32, i32, i32) = (17698, 115064, -11736, 0);
 const OWL_TELEPORT: i32 = 2588;
 
@@ -23,6 +23,17 @@ pub(super) fn no_owl_near(ctx: &QuestCtx) -> bool {
     !ctx.visible_npcs(ctx.player, Some(700))
         .into_iter()
         .any(|n| crate::game_loop::npc::npc_id_of(ctx.world, n) == Some(MAGIC_OWL))
+}
+
+/// The `DESPAWN_OWL` timer, here and in Part 2: the magic owl it was set on
+/// goes.
+pub(super) fn despawn_owl(ctx: &mut QuestCtx, event: &str) {
+    if event == "DESPAWN_OWL"
+        && ctx.npc != 0
+        && crate::game_loop::npc::npc_id_of(ctx.world, ctx.npc) == Some(MAGIC_OWL)
+    {
+        ctx.delete_npc_of(ctx.npc);
+    }
 }
 
 impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
@@ -119,11 +130,6 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        if event == "DESPAWN_OWL"
-            && ctx.npc != 0
-            && crate::game_loop::npc::npc_id_of(ctx.world, ctx.npc) == Some(MAGIC_OWL)
-        {
-            ctx.delete_npc_of(ctx.npc);
-        }
+        despawn_owl(ctx, event)
     }
 }

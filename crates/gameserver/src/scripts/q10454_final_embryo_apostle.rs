@@ -2,6 +2,8 @@
 //! `dist/game/data/scripts/quests/Q10454_FinalEmbryoApostle/`: Camille's death
 //! for Erda, for the whole party, once, from 102. F176 on the start button.
 
+use super::quest_kinds::kills;
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ERDA: i32 = 34319;
@@ -69,25 +71,10 @@ impl QuestScript for Q10454FinalEmbryoApostle {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34319-01.htm",
-            (_, 1) if ctx.is_started() => "34319-05.html",
-            (_, _) if ctx.is_started() => "34319-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        talk::by_cond_else_no_quest(ctx, "34319-01.htm", "34319-05.html", "34319-06.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        for player in ctx.players_for_each(true, false) {
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_party(ctx);
     }
 }

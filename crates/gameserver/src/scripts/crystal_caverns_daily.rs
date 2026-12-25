@@ -8,6 +8,7 @@
 //! Each quest file holds its `CrystalCavernsDaily` as `QUEST`; the logic is
 //! here once.
 
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 
@@ -97,15 +98,6 @@ impl QuestScript for CrystalCavernsDaily {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_party_within_reach(ctx);
     }
 }

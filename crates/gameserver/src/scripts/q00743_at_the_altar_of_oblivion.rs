@@ -11,14 +11,14 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 
 const FERIN: i32 = 34054;
-const HARPE: i32 = 23561;
-const HARPE1: i32 = 23562;
-const KERBEROS_LAGER_N: i32 = 23550;
-const KERBEROS_LAGER: i32 = 23541;
-const KERBEROS_FORT_N: i32 = 23551;
-const KERBEROS_FORT: i32 = 23542;
-const KERBEROS_NERO_N: i32 = 23552;
-const KERBEROS_NERO: i32 = 23543;
+pub(super) const HARPE: i32 = 23561;
+pub(super) const HARPE1: i32 = 23562;
+pub(super) const KERBEROS_LAGER_N: i32 = 23550;
+pub(super) const KERBEROS_LAGER: i32 = 23541;
+pub(super) const KERBEROS_FORT_N: i32 = 23551;
+pub(super) const KERBEROS_FORT: i32 = 23542;
+pub(super) const KERBEROS_NERO_N: i32 = 23552;
+pub(super) const KERBEROS_NERO: i32 = 23543;
 const FURY_SYLPH_BARRENA_N: i32 = 23553;
 const FURY_SYLPH_BARRENA: i32 = 23544;
 const FURY_SYLPH_TEMPTRESS_N: i32 = 23555;
@@ -29,6 +29,27 @@ const FURY_KERBEROS_LEGER_N: i32 = 23557;
 const FURY_KERBEROS_LEGER: i32 = 23545;
 const FURY_KERBEROS_NERO_N: i32 = 23558;
 const FURY_KERBEROS_NERO: i32 = 23549;
+/// The Altar of Oblivion's monsters, which both its quests (743, 10832) hunt.
+pub(super) const MONSTERS: [i32; 18] = [
+    HARPE,
+    HARPE1,
+    KERBEROS_LAGER,
+    KERBEROS_LAGER_N,
+    KERBEROS_FORT,
+    KERBEROS_FORT_N,
+    KERBEROS_NERO,
+    KERBEROS_NERO_N,
+    FURY_SYLPH_BARRENA,
+    FURY_SYLPH_BARRENA_N,
+    FURY_SYLPH_TEMPTRESS,
+    FURY_SYLPH_TEMPTRESS_N,
+    FURY_SYLPH_PURKA,
+    FURY_SYLPH_PURKA_N,
+    FURY_KERBEROS_LEGER,
+    FURY_KERBEROS_LEGER_N,
+    FURY_KERBEROS_NERO,
+    FURY_KERBEROS_NERO_N,
+];
 const ESSENCE_OF_EVIL_THOUGHTS: i32 = 48006;
 const WIND_CRYSTAL: i32 = 47259;
 const MIN_LEVEL: i32 = 102;
@@ -57,26 +78,7 @@ impl QuestScript for Q00743AtTheAltarOfOblivion {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            HARPE,
-            HARPE1,
-            KERBEROS_LAGER,
-            KERBEROS_LAGER_N,
-            KERBEROS_FORT,
-            KERBEROS_FORT_N,
-            KERBEROS_NERO,
-            KERBEROS_NERO_N,
-            FURY_SYLPH_BARRENA,
-            FURY_SYLPH_BARRENA_N,
-            FURY_SYLPH_TEMPTRESS,
-            FURY_SYLPH_TEMPTRESS_N,
-            FURY_SYLPH_PURKA,
-            FURY_SYLPH_PURKA_N,
-            FURY_KERBEROS_LEGER,
-            FURY_KERBEROS_LEGER_N,
-            FURY_KERBEROS_NERO,
-            FURY_KERBEROS_NERO_N,
-        ]
+        &MONSTERS
     }
 
     fn quest_items(&self) -> &[i32] {

@@ -4,30 +4,19 @@
 //! daily, from 100. F176 on the start button. F237: the larger missions could
 //! be taken by a forged button, or changed for another once under way.
 
-use crate::enums::Faction;
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use super::quest_kinds::faction_daily::{SHUMADRIBA, ShumadribaDaily};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-const SHUMADRIBA: i32 = 34217;
 const MONSTERS: [i32; 12] = [
     23748, 23733, 23734, 23746, 23747, 23739, 23740, 23741, 23742, 23743, 23744, 23745,
 ];
 const SHINING_DUST: i32 = 46747;
-const BASIC_SUPPLY_BOX: i32 = 47184;
-const INTERMEDIATE_SUPPLY_BOX: i32 = 47185;
-const ADVANCED_SUPPLY_BOX: i32 = 47186;
-const MIN_LEVEL: i32 = 100;
 
-fn trust(ctx: &QuestCtx) -> i32 {
-    ctx.faction_level(Faction::GiantTrackers)
-}
-fn missions(ctx: &QuestCtx) -> &'static str {
-    match trust(ctx) {
-        ..1 => "34217-04.htm",
-        1..3 => "34217-04a.htm",
-        _ => "34217-04b.htm",
-    }
-}
+const DAILY: ShumadribaDaily = ShumadribaDaily {
+    basic_box: 47184,
+    intermediate_box: 47185,
+    advanced_box: 47186,
+};
 pub struct Q00923ShinedustExtraction;
 
 impl QuestScript for Q00923ShinedustExtraction {
@@ -60,100 +49,15 @@ impl QuestScript for Q00923ShinedustExtraction {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34217-00.htm".to_string())
+        DAILY.start_condition_html(ctx)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34217-02.htm" | "34217-03.htm" | "34217-04.htm" | "34217-04a.htm"
-            | "34217-04b.htm" | "34217-06.html" | "34217-06a.html" | "34217-06b.html" => {}
-            "select_mission" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                return Some(missions(ctx).to_string());
-            }
-            "return" => {
-                return Some(missions(ctx).to_string());
-            }
-            "34217-07.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34217-07a.html" if ctx.is_cond(1) && trust(ctx) >= 1 => {
-                ctx.set_cond(3, true);
-            }
-            "34217-07b.html" if ctx.is_cond(1) && trust(ctx) >= 3 => {
-                ctx.set_cond(4, true);
-            }
-            "34217-10.html" if ctx.cond() > 4 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                let size = ctx.cond() - 4;
-                let (rare, some, most) = match size {
-                    1 => (
-                        ADVANCED_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                    ),
-                    2 => (
-                        ADVANCED_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                    ),
-                    _ => (
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        ADVANCED_SUPPLY_BOX,
-                    ),
-                };
-                let prize = match ctx.roll(100) {
-                    ..2 => rare,
-                    2..20 => some,
-                    _ => most,
-                };
-                ctx.give_items(prize, 1);
-                ctx.add_exp_and_sp(
-                    14_831_100_000 * i64::from(size),
-                    14_831_100 * i64::from(size),
-                );
-                ctx.add_faction_points(Faction::GiantTrackers, 100 * size);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        DAILY.on_event(ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34217-01.htm",
-            (_, 1) if ctx.is_started() => missions(ctx),
-            (_, 2) if ctx.is_started() => "34217-08.html",
-            (_, 3) if ctx.is_started() => "34217-08a.html",
-            (_, 4) if ctx.is_started() => "34217-08b.html",
-            (_, _) if ctx.is_started() => "34217-09.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        DAILY.on_talk(self, ctx)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

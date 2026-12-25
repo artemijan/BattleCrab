@@ -5,6 +5,7 @@
 //! of trust in the bag. F176 on the start button. F237: the last button paid
 //! at any step.
 
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BELAS: i32 = 34056;
@@ -104,17 +105,7 @@ impl QuestScript for Q10831UnbelievableSight {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34056-01.htm",
-            (_, 1) if ctx.is_started() => "34056-05.html",
-            (_, _) if ctx.is_started() => "34056-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        talk::by_cond_else_no_quest(ctx, "34056-01.htm", "34056-05.html", "34056-06.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

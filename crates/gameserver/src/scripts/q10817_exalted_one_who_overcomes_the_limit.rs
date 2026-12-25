@@ -4,6 +4,7 @@
 //! the certificates of four who test in their turn (10818-10821). F176 on the
 //! start button.
 
+use super::quest_kinds::exalted;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const LIONEL: i32 = 33907;
@@ -25,10 +26,7 @@ const CERTIFICATES: [i32; 4] = [
 ];
 /// Every test is passed, and the level is there.
 fn passed(ctx: &QuestCtx) -> bool {
-    ctx.player_level() >= MIN_COMPLETE_LEVEL
-        && CERTIFICATES
-            .iter()
-            .all(|&item| ctx.quest_items_count(item) > 0)
+    exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
 pub struct Q10817ExaltedOneWhoOvercomesTheLimit;
 
@@ -103,16 +101,6 @@ impl QuestScript for Q10817ExaltedOneWhoOvercomesTheLimit {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33907-01.htm",
-            (_, _) if ctx.is_started() && passed(ctx) => "33907-08.html",
-            (_, _) if ctx.is_started() => "33907-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        exalted::talk(ctx, passed)
     }
 }

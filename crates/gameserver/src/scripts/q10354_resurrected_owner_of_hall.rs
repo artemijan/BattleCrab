@@ -4,6 +4,7 @@
 //! F228: only the killer's party was counted, and 10704's second run paid
 //! everything again.
 
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::q10351_owner_of_hall;
 
@@ -90,12 +91,6 @@ impl QuestScript for Q10354ResurrectedOwnerOfHall {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for member in ctx.players_for_each(true, true) {
-            ctx.retarget(member);
-            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, true) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_group_in_range(ctx, true);
     }
 }

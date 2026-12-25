@@ -10,12 +10,34 @@
 //! field, as the two camps' pages for it do not match.
 
 use super::q10751_winds_of_fate_encounters::ERTHEIA;
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 
 const MIN_LEVEL: i32 = 76;
 const NEEDED: i32 = 100;
 const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1802372;
+
+/// Whether the player's level is outside 76 up to `max_level` (no cap when
+/// `None`): the level gate of these two quests and of the commander
+/// assassinations ([`super::commander_assassination`]).
+pub(super) fn wrong_level(ctx: &QuestCtx, max_level: Option<i32>) -> bool {
+    match max_level {
+        Some(max) => ctx.cond_level(MIN_LEVEL, max, "").is_some(),
+        None => ctx.player_level() < MIN_LEVEL,
+    }
+}
+
+/// `onTalk` here and in [`super::commander_assassination`]: `<npc>-01.htm`
+/// to offer, `<npc>-05.html` while cond 1, `<npc>-06.html` after.
+pub(super) fn talk(ctx: &mut QuestCtx, npc: i32) -> Option<String> {
+    talk::by_cond(
+        ctx,
+        &format!("{npc}-01.htm"),
+        &format!("{npc}-05.html"),
+        &format!("{npc}-06.html"),
+    )
+}
 
 fn counter(embryo: i32) -> String {
     format!("KillCount_{embryo}")
@@ -48,12 +70,8 @@ impl EmbryoSupporters {
         format!("{}-{page}", self.npc)
     }
 
-    /// Whether the player's level is outside the quest's.
     fn wrong_level(&self, ctx: &QuestCtx) -> bool {
-        match self.max_level {
-            Some(max) => ctx.cond_level(MIN_LEVEL, max, "").is_some(),
-            None => ctx.player_level() < MIN_LEVEL,
-        }
+        wrong_level(ctx, self.max_level)
     }
 }
 
@@ -114,18 +132,7 @@ impl QuestScript for EmbryoSupporters {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            self.page("01.htm")
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                self.page("05.html")
-            } else {
-                self.page("06.html")
-            }
-        } else {
-            ctx.already_completed_html()
-        })
+        talk(ctx, self.npc)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

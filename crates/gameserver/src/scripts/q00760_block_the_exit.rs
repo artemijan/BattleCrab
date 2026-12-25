@@ -3,6 +3,7 @@
 //! death for Kurtiz, daily, from 99. F176 on the start button. Round 6: the
 //! kill counts for the party in range only.
 
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 
@@ -94,15 +95,6 @@ impl QuestScript for Q00760BlockTheExit {
         // Round 6: Java counts the Dark Rider for every member of the party
         // wherever they are; like the other party quests (F202), only those
         // within `AltPartyRange` of him.
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_party_near_npc(ctx, false);
     }
 }
