@@ -38,13 +38,12 @@ pub(crate) mod flags;
 mod fort_siege;
 mod geo_editor;
 pub(crate) mod gm_util;
-mod gracia_seeds;
-mod grand_boss;
+pub(crate) mod grand_boss;
 mod guard;
 pub(crate) mod hero;
 mod instance;
 mod items;
-mod menu;
+pub(crate) mod menu;
 pub(crate) mod missing_htmls;
 pub(crate) mod moderation;
 pub(crate) mod mounts;
@@ -73,7 +72,6 @@ use editchar::*;
 use effects::*;
 use flags::*;
 use gm_util::*;
-use gracia_seeds::*;
 use grand_boss::*;
 use hero::*;
 use menu::*;
@@ -884,7 +882,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // per-boss pages' skip/respawn/minions/abort buttons.
         "admin_grandboss" => admin_grandboss(world, client_id, &args),
         "admin_gracia_seeds" | "admin_kill_tiat" | "admin_set_sodstate" => {
-            admin_gracia_seeds(world, client_id, command, &args);
+            (world.script_hooks.admin_gracia_seeds)(world, client_id, command, &args);
         }
         "admin_grandboss_skip"
         | "admin_grandboss_respawn"

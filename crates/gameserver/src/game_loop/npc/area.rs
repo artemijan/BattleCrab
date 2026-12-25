@@ -19,14 +19,7 @@ use crate::world::World;
 /// so a night boot spawns him right away.
 pub(crate) fn spawn_at_boot(world: &mut World) {
     respawn_mammons(world);
-    crate::scripts::nerva_prison::spawn_at_boot(world);
-    crate::scripts::fantasy_isle::start(world);
-    crate::scripts::arcan_city::start(world);
-    crate::scripts::four_sepulchers::start(world);
-    crate::scripts::gainak_siege::start(world);
-    crate::scripts::area_scenes::await_lindvior(world);
-    crate::scripts::forge_of_the_gods::spawn_rooney(world);
-    crate::scripts::faction_system::spawn_at_boot(world);
+    (world.script_hooks.spawn_at_boot)(world);
     let night = crate::model::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.

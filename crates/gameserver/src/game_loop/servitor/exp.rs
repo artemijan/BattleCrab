@@ -78,7 +78,7 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64)
     }
     // `PetXpRate` / `SinEaterXpRate` — Java picks the Sin Eater's own rate for
     // that pet and the general one for every other.
-    let rate = if crate::scripts::sin_eater::is_sin_eater(world, pet_oid) {
+    let rate = if (world.script_hooks.is_sin_eater)(world, pet_oid) {
         world.cfg.rates.sin_eater_xp_rate
     } else {
         world.cfg.rates.pet_xp_rate

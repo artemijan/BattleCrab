@@ -612,7 +612,7 @@ pub(crate) fn npc_receive_damage(
     }
     // `ai/others/Servitors/SinEater`'s `ON_CREATURE_ATTACKED` bark (a no-op for
     // every other NPC).
-    crate::scripts::sin_eater::on_attacked(world, npc_oid);
+    (world.script_hooks.on_npc_attacked)(world, npc_oid);
     crate::game_loop::fort::commander_was_hit(world, npc_oid, attacker_oid);
     let (level, folk) = world
         .objects

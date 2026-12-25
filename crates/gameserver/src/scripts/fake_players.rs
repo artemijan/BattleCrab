@@ -5,11 +5,8 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::npc::fake_player;
+use crate::game_loop::npc::fake_player::PVP_FLAGGING_STOP_TASK;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-
-/// `PvpFlaggingStopTask`'s script name, which the engine notifies
-/// (`ScriptManager.getScript("PvpFlaggingStopTask")`).
-pub(crate) const PVP_FLAGGING_STOP_TASK: &str = "PvpFlaggingStopTask";
 
 /// `PvpFlaggingStopTask` ("TODO: Move it to Creature"): a fake player that
 /// struck a playable stays flagged (script value 1) while its target is a

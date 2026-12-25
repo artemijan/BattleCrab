@@ -426,11 +426,7 @@ pub(crate) fn start_event(world: &mut World, idx: usize, now: i64) {
         announce_to_all_online(world, &enter);
     }
     schedule_in_ms(world, end - now, ScheduledTask::LongTimeEventEnd { idx });
-    match script {
-        "HappyHours" => crate::scripts::seasonal_events::start_happy_hours(world),
-        "SavingSanta" => crate::scripts::saving_santa::start(world),
-        _ => {}
-    }
+    (world.script_hooks.long_time_event_started)(world, script);
 }
 
 /// `stopEvent`.

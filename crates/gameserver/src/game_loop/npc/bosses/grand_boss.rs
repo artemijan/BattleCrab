@@ -22,6 +22,28 @@ use crate::world::World;
 pub const ALIVE: i32 = 0;
 pub const DEAD: i32 = 1;
 
+// The four-state bosses whose fights live in `scripts` (the ones above are
+// driven from `npc::bosses`), and the zones of their lairs: the respawn
+// lifecycle here and `//grandboss` read them as much as the scripts do.
+pub const TRASKEN: i32 = 29197;
+/// `Trasken_Zone`.
+pub const TRASKEN_LAIR: i32 = 12108;
+pub const BELETH: i32 = 29118;
+pub const BELETH_CHAMBER: i32 = 60022;
+/// The last of his forms, the one whose death counts.
+pub const LINDVIOR: i32 = 29240;
+/// `Lindvior Boss`.
+pub const LINDVIOR_LAIR: i32 = 12107;
+/// The last of his forms, the one whose death counts.
+pub const HELIOS: i32 = 29305;
+/// `Helios_Zone`.
+pub const HELIOS_THRONE: i32 = 210_109;
+pub const KELBIM: i32 = 26124;
+/// `Kelbim Zone`.
+pub const KELBIM_CASTLE: i32 = 60023;
+pub const ANAKIM: i32 = 25286;
+pub const LILITH: i32 = 25283;
+
 /// The bosses whose scripts play the stock roars — `BS01_A` on spawn, `BS02_D`
 /// on death: Queen Ant, Core, Orfen. The cinematic bosses voice
 /// themselves (Baium roars `BS01_D` from his death tail, Antharas `BS01_D` and
@@ -53,13 +75,13 @@ pub(crate) fn dead_status(boss_id: i32) -> i32 {
     if boss_id == crate::game_loop::antharas::ANTHARAS
         || boss_id == crate::game_loop::valakas::VALAKAS
         || boss_id == crate::game_loop::baium::BAIUM
-        || boss_id == crate::scripts::trasken::TRASKEN
-        || boss_id == crate::scripts::beleth::BELETH
-        || boss_id == crate::scripts::lindvior::LINDVIOR
-        || boss_id == crate::scripts::helios::HELIOS
-        || boss_id == crate::scripts::kelbim::KELBIM
-        || boss_id == crate::scripts::anakim_and_lilith::ANAKIM
-        || boss_id == crate::scripts::anakim_and_lilith::LILITH
+        || boss_id == TRASKEN
+        || boss_id == BELETH
+        || boss_id == LINDVIOR
+        || boss_id == HELIOS
+        || boss_id == KELBIM
+        || boss_id == ANAKIM
+        || boss_id == LILITH
     {
         3
     } else {
@@ -145,7 +167,7 @@ pub(crate) fn leash_to_home(
 /// How long a boss stays dead: until his day of the week, or as long as his
 /// window says. `None` for one this module does not drive.
 fn roll_respawn(world: &World, boss_id: i32) -> Option<i64> {
-    let returns = crate::scripts::anakim_and_lilith::returns_in(boss_id, now_millis());
+    let returns = (world.script_hooks.weekly_boss_returns_in)(boss_id, now_millis());
     if returns.is_some() {
         return returns;
     }
@@ -163,7 +185,7 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
         return;
     };
     // His body shown after the fight dies too, for the client's sake.
-    if boss_id == crate::scripts::beleth::BELETH && status(world, boss_id) == Some(3) {
+    if boss_id == BELETH && status(world, boss_id) == Some(3) {
         return;
     }
     // The stock death roar, first thing in every simple script's `onKill`.
@@ -260,7 +282,7 @@ fn cancel_respawn_timer(world: &mut World, boss_id: i32) {
 pub(crate) fn resolve_at_boot(world: &mut World) {
     let ids: Vec<i32> = world.grand_bosses.keys().copied().collect();
     for boss_id in ids {
-        let weekly = crate::scripts::anakim_and_lilith::returns_in(boss_id, 0).is_some();
+        let weekly = (world.script_hooks.weekly_boss_returns_in)(boss_id, 0).is_some();
         if !weekly && world.cfg.grand_boss.window_for(boss_id).is_none() {
             continue; // not a boss this slice drives
         }
@@ -407,7 +429,7 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
     }
     // Trasken comes only in the course of a fight, and a fight does not outlast
     // the server's run.
-    if boss_id == crate::scripts::trasken::TRASKEN {
+    if boss_id == TRASKEN {
         world.trasken = None;
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
@@ -418,7 +440,7 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
     // (-126920, -234182, -15563) only so that `GrandBossManager.addBoss` has
     // an NPC to hold; the port's table needs none, so no stray, killable
     // raid boss stands there (J, fixed).
-    if boss_id == crate::scripts::lindvior::LINDVIOR {
+    if boss_id == LINDVIOR {
         world.lindvior = None;
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
@@ -426,8 +448,8 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
         return;
     }
     // Nor does Helios.
-    if boss_id == crate::scripts::helios::HELIOS {
-        crate::scripts::helios::reset(world);
+    if boss_id == HELIOS {
+        (world.script_hooks.helios_reset)(world);
         if b.status != ALIVE {
             set_status(world, boss_id, ALIVE);
         }
@@ -435,18 +457,18 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
     }
     // Nor does Kelbim; the doors to him open, and by his timer the earth
     // quakes.
-    if boss_id == crate::scripts::kelbim::KELBIM {
-        crate::scripts::kelbim::reset(world, by_timer);
+    if boss_id == KELBIM {
+        (world.script_hooks.kelbim_reset)(world, by_timer);
         return;
     }
     // Nor do Anakim and Lilith.
-    if crate::scripts::anakim_and_lilith::returns_in(boss_id, 0).is_some() {
-        crate::scripts::anakim_and_lilith::reset(world, boss_id);
+    if (world.script_hooks.weekly_boss_returns_in)(boss_id, 0).is_some() {
+        (world.script_hooks.weekly_boss_reset)(world, boss_id);
         return;
     }
     // Beleth neither; his chamber opens instead.
-    if boss_id == crate::scripts::beleth::BELETH {
-        crate::scripts::beleth::reset(world);
+    if boss_id == BELETH {
+        (world.script_hooks.beleth_reset)(world);
         return;
     }
     let Some(oid) =

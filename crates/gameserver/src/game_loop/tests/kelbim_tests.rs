@@ -6,10 +6,10 @@ use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE as CASTLE};
 use crate::game_loop::npc::minions::is_raid_minion;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::scripts::kelbim::{CASTLE, KELBIM};
 
 const DEVICE: i32 = 34052;
 const EXIT: i32 = 34053;

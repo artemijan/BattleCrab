@@ -306,6 +306,10 @@ pub(crate) fn npc_target(world: &World, npc: i32) -> Option<i32> {
     })
 }
 
+/// `PvpFlaggingStopTask`'s script name, which the engine notifies
+/// (`ScriptManager.getScript("PvpFlaggingStopTask")`).
+pub(crate) const PVP_FLAGGING_STOP_TASK: &str = "PvpFlaggingStopTask";
+
 /// `ScriptManager.getScript("PvpFlaggingStopTask").notifyEvent("FLAG_CHECK",
 /// npc, null)`.
 fn notify_flag_check(world: &mut World, npc: i32) {
@@ -314,7 +318,7 @@ fn notify_flag_check(world: &mut World, npc: i32) {
         0,
         0,
         npc,
-        crate::scripts::fake_players::PVP_FLAGGING_STOP_TASK,
+        PVP_FLAGGING_STOP_TASK,
         "FLAG_CHECK",
     );
 }

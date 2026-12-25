@@ -570,6 +570,10 @@ pub struct World {
     /// the same reason as `geo`: call sites clone the handle, then hand
     /// `&mut World` into the script — no self-borrow. Immutable after boot.
     pub quests: std::sync::Arc<crate::game_loop::quests::QuestRegistry>,
+    /// The engine's direct calls into named scripts (see
+    /// `game_loop::script_hooks`). Unlike `quests`, `NoQuests` leaves it alone:
+    /// these are the core's own calls, not registered listeners.
+    pub(crate) script_hooks: &'static crate::game_loop::script_hooks::ScriptHooks,
     /// Every script's `getTimers()` holders (see `quests::timers`).
     pub script_timers: crate::game_loop::quests::timers::ScriptTimers,
     /// Every script's pending `startQuestTimer` (`Quest._questTimers`).
@@ -1027,6 +1031,7 @@ impl World {
             pending_shutdown: None,
             cfg: crate::config::CombatConfig::default(),
             quests: std::sync::Arc::new(crate::scripts::build_registry()),
+            script_hooks: &crate::scripts::hooks::HOOKS,
             script_timers: Default::default(),
             quest_timers: Default::default(),
             long_time_events: Default::default(),

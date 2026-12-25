@@ -22,6 +22,7 @@
 
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
+use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::abnormal::is_blocked_from_actions;
 use crate::game_loop::space::position::pos_of;
@@ -33,8 +34,6 @@ use crate::model::skill::effects::FlyTiming;
 use crate::network::{enter_world, server_packets as sp};
 use crate::world::World;
 
-/// The last of his forms, the one whose death counts.
-pub const LINDVIOR: i32 = 29240;
 const ON_THE_GROUND: i32 = 25899;
 const IN_THE_AIR: i32 = 19424;
 /// What is seen of him while the cannons are charged.
@@ -81,8 +80,6 @@ const BROOD: [i32; 16] = [
     LIONEL,
 ];
 
-/// `Lindvior Boss`.
-pub const LAIR: i32 = 12107;
 const CENTER: (i32, i32, i32) = (46_424, -26_200, -1400);
 const ENTRANCE: (i32, i32, i32) = (46_929, -28_807, -1400);
 const CAMERA_PLACE: (i32, i32, i32, i32) = (45_259, -27_115, -638, 41_325);
@@ -292,18 +289,22 @@ fn stage(ctx: &QuestCtx) -> Option<i32> {
 
 /// Everybody at the altar.
 pub fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, LAIR);
+    let mut players = players_in_zone(world, LINDVIOR_LAIR);
     players.retain(|&p| instance_of(world, p) == 0);
     players
 }
 
 fn announce(ctx: &QuestCtx, message: i32, ms: i32, params: &[&str]) {
     let pkt = sp::ex_show_screen_message_npc_string_effect(message, 2, ms, true, params);
-    broadcast_to_zone(ctx.world, LAIR, &pkt);
+    broadcast_to_zone(ctx.world, LINDVIOR_LAIR, &pkt);
 }
 
 fn light(world: &World, emitter: i32, on: bool) {
-    broadcast_to_zone(world, LAIR, &enter_world::event_trigger(emitter, on));
+    broadcast_to_zone(
+        world,
+        LINDVIOR_LAIR,
+        &enter_world::event_trigger(emitter, on),
+    );
 }
 
 fn spawn_all(ctx: &mut QuestCtx, npc_id: i32, places: &[(i32, i32, i32, i32)]) -> Vec<i32> {
@@ -429,7 +430,7 @@ fn all_active(ctx: &mut QuestCtx) {
     say_all(ctx, &[ALL_4_GENERATORS_MUST_BE_ACTIVATED]);
     if let Some(camera) = ctx.add_spawn(CAMERA, CAMERA_PLACE, false, 0, 0) {
         let pkt = sp::special_camera(camera, 3300, 200, 20, 11_000, 0, 10_500, 0, 8, 1, 0, 0);
-        broadcast_to_zone(ctx.world, LAIR, &pkt);
+        broadcast_to_zone(ctx.world, LINDVIOR_LAIR, &pkt);
     }
     ctx.add_timer(SHIELD_UP, 2000, 0, 0);
     ctx.add_timer(PROTECT_CALL, 10_000, 0, 0);
@@ -752,7 +753,7 @@ impl QuestScript for Lindvior {
             return;
         }
         let (stage, marks) = (fight.stage, fight.marks);
-        if let Some(lair) = ctx.world.data.zone_data.by_id(LAIR) {
+        if let Some(lair) = ctx.world.data.zone_data.by_id(LINDVIOR_LAIR) {
             let within = |oid| crate::game_loop::helpers::in_zone(ctx.world, oid, lair);
             let (attacker_in, dragon_in) = (within(attacker), within(dragon));
             if !attacker_in {

@@ -134,6 +134,7 @@ pub(crate) mod helios;
 mod hermuncus_minion;
 pub mod herphahs_last_lessons;
 mod hierarch_altar_round;
+pub(crate) mod hooks;
 mod hot_springs;
 pub mod hunter_guild_hunts;
 pub mod ice_queens_castle;

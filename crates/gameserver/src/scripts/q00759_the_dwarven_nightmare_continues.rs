@@ -5,9 +5,10 @@
 //! showed; and only those within 1500 of him counted, so whoever had just
 //! destroyed his heart could be left out.
 
+use crate::game_loop::npc::bosses::grand_boss::TRASKEN;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
-use crate::scripts::trasken::{TRASKEN, raid};
+use crate::scripts::trasken::raid;
 
 const DAICHIR: i32 = 30537;
 const MIN_LEVEL: i32 = 98;

@@ -264,21 +264,20 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
             0
         },
         // The scripts' `ON_PLAYER_CREATE` listeners.
-        variables: [
-            crate::scripts::q10320_lets_go_to_the_central_square::on_player_create,
-            crate::scripts::ye_segira_teleport_device::on_player_create,
-        ]
-        .iter()
-        .flat_map(|listener| listener(race.ordinal()))
-        // `initNewChar`: `if (SHOW_INTRO_VIDEO) vars.set(INTRO_VIDEO, true)`.
-        .chain(
-            world
-                .cfg
-                .character
-                .show_intro_video
-                .then(|| (INTRO_VIDEO_VAR.to_string(), "true".to_string())),
-        )
-        .collect(),
+        variables: world
+            .script_hooks
+            .player_create_listeners
+            .iter()
+            .flat_map(|listener| listener(race.ordinal()))
+            // `initNewChar`: `if (SHOW_INTRO_VIDEO) vars.set(INTRO_VIDEO, true)`.
+            .chain(
+                world
+                    .cfg
+                    .character
+                    .show_intro_video
+                    .then(|| (INTRO_VIDEO_VAR.to_string(), "true".to_string())),
+            )
+            .collect(),
     };
     let _ = world
         .db

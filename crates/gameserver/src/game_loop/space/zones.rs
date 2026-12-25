@@ -632,7 +632,7 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
     if in_pvp_instance(world, object_id) {
         mask = (mask & !peace_bit) | ZoneKind::Pvp.bit();
     }
-    crate::scripts::gainak_siege::apply_war(world, pos, mask)
+    (world.script_hooks.apply_war)(world, pos, mask)
 }
 
 /// `EffectZone.onEnter/onExit`'s danger icon — `EtcStatusUpdate` again when
@@ -949,8 +949,7 @@ pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> boo
         ZoneKind::Pvp if no_pvp_at(world, object_id, (p.x, p.y, p.z)) => false,
         ZoneKind::Peace | ZoneKind::Pvp | ZoneKind::Siege => {
             let mask = world.data.zone_data.mask_at(p.x, p.y, p.z);
-            crate::scripts::gainak_siege::apply_war(world, (p.x, p.y, p.z), mask) & zone_kind.bit()
-                != 0
+            (world.script_hooks.apply_war)(world, (p.x, p.y, p.z), mask) & zone_kind.bit() != 0
         }
         _ => world
             .data
@@ -1113,7 +1112,7 @@ pub(crate) fn in_no_summon_friend(world: &World, object_id: i32) -> bool {
             .zone_data
             .in_no_summon_friend_zone(pos.x, pos.y, pos.z)
     }) || pvp::active_siege_residence(world, object_id).is_some()
-        || crate::scripts::gainak_siege::on_battlefield_at_war(world, object_id)
+        || (world.script_hooks.on_battlefield_at_war)(world, object_id)
 }
 
 /// `ZoneType.onPlayerLoginInside` for the zones the player logs in to, from
@@ -1175,7 +1174,7 @@ pub(crate) fn on_player_logout_inside(world: &mut World, object_id: i32) {
             };
             clan_id == 0 || clan_id != owner
         }
-        None => crate::scripts::gainak_siege::on_battlefield_at_war(world, object_id),
+        None => (world.script_hooks.on_battlefield_at_war)(world, object_id),
     };
     if !foreign {
         return;

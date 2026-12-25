@@ -9,10 +9,11 @@ use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR as LAIR};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::scripts::trasken::{LAIR, TRASKEN, admin_abort, admin_respawn};
+use crate::scripts::trasken::{admin_abort, admin_respawn};
 
 const SCRIPT: &str = "Trasken";
 const DAICHIR: i32 = 30537;

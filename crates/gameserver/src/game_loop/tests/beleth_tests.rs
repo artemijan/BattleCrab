@@ -6,11 +6,12 @@ use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBER};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::pos_of;
 use crate::geo::distance::within_3d;
 use crate::model::components::combat::{Casting, Immobilized, SkillsDisabled};
-use crate::scripts::beleth::{BELETH, CHAMBER, reset};
+use crate::scripts::beleth::reset;
 
 const WORMHOLE: i32 = 33901;
 const LIKENESS: i32 = 29119;

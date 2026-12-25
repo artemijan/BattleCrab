@@ -20,14 +20,13 @@
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::model::components::combat::Casting;
 use crate::world::World;
 
-pub const ANAKIM: i32 = 25286;
-pub const LILITH: i32 = 25283;
 const REMNANT: i32 = 19490;
 /// Teleport.
 const FLIGHT: (i32, i32) = (23303, 1);

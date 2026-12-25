@@ -19,6 +19,7 @@
 
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
+use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::players_in_zone;
 use crate::geo::distance::within_3d;
@@ -26,7 +27,6 @@ use crate::model::components::combat::Casting;
 use crate::network::{enter_world, server_packets as sp};
 use crate::world::World;
 
-pub const TRASKEN: i32 = 29197;
 const DAICHIR: i32 = 30537;
 const TELEPORT_DEVICE: i32 = 33513;
 const TAIL: i32 = 29200;
@@ -61,8 +61,6 @@ const BROOD: [i32; 14] = [
     POISON_CLOUD,
 ];
 
-/// `Trasken_Zone`.
-pub const LAIR: i32 = 12108;
 /// `Heart_Trasken_Zone`.
 const HEART_HALL: i32 = 12109;
 const EMITTERS: [i32; 4] = [22_120_840, 22_120_842, 22_120_844, 22_120_846];
@@ -294,7 +292,7 @@ fn inside(world: &World, zone: i32) -> Vec<i32> {
 
 /// Everybody in the cave and in the wyrm.
 pub fn raid(world: &World) -> Vec<i32> {
-    let mut players = inside(world, LAIR);
+    let mut players = inside(world, TRASKEN_LAIR);
     for player in inside(world, HEART_HALL) {
         if !players.contains(&player) {
             players.push(player);
@@ -427,7 +425,7 @@ fn swallow(ctx: &mut QuestCtx) {
     let trasken = ctx.npc;
     let limit = heart_limit(ctx.world);
     let mut within = inside(ctx.world, HEART_HALL).len();
-    for player in inside(ctx.world, LAIR) {
+    for player in inside(ctx.world, TRASKEN_LAIR) {
         if is_dead(ctx.world, player) || !within_3d(ctx.world, trasken, player, SWALLOW_RANGE) {
             continue;
         }
@@ -525,10 +523,10 @@ impl QuestScript for Trasken {
         &[LARVA_1, LARVA_2, LARVA_3, TEREDOR, TIE, BIG_TIE]
     }
     fn enter_zone_ids(&self) -> &[i32] {
-        &[LAIR]
+        &[TRASKEN_LAIR]
     }
     fn exit_zone_ids(&self) -> &[i32] {
-        &[LAIR]
+        &[TRASKEN_LAIR]
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
@@ -576,7 +574,7 @@ impl QuestScript for Trasken {
             ctx.npc_attack_player_desire(npc, creature);
             return;
         }
-        let mut prey = inside(ctx.world, LAIR);
+        let mut prey = inside(ctx.world, TRASKEN_LAIR);
         prey.retain(|&p| !is_dead(ctx.world, p));
         if !prey.is_empty() {
             let one = prey[ctx.roll(prey.len() as i32) as usize];
@@ -615,7 +613,7 @@ impl QuestScript for Trasken {
             ctx.add_timer(FAINT, 4050, npc, 0);
             return;
         }
-        let near = inside(ctx.world, LAIR)
+        let near = inside(ctx.world, TRASKEN_LAIR)
             .into_iter()
             .rfind(|&p| within_3d(ctx.world, npc, p, 250.0));
         for (skill, chance) in BLOWS {

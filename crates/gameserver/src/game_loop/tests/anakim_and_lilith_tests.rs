@@ -5,10 +5,11 @@ use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{is_dead, update_admin_flags};
+use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::combat::Casting;
-use crate::scripts::anakim_and_lilith::{ANAKIM, LILITH, returns_in};
+use crate::scripts::anakim_and_lilith::returns_in;
 
 const REMNANT: i32 = 19490;
 const Q667: &str = "Q00667_HowToCoverShilensEyes";

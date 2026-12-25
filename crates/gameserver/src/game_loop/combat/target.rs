@@ -1469,7 +1469,7 @@ pub(crate) fn interact_with_npc(
         if !is_pet {
             helpers::send_action_failed(world, client_id);
         }
-        crate::scripts::sin_eater::on_summon_talk(world, npc_object_id);
+        (world.script_hooks.on_summon_talk)(world, npc_object_id);
         return false;
     }
     // `PetClick`/`SummonClick` on **someone else's** summon: a summon is no

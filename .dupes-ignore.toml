@@ -3473,3 +3473,7 @@ reason = "different gates (duel zone lines vs couple-action battle check), shape
 [[ignore]]
 fingerprint = "2eb1e0319965c8a3"
 reason = "different actions (summon stop order vs stun interrupt), shape only"
+
+[[ignore]]
+fingerprint = "5b1f0d42fb91685f"
+reason = "two boot lists calling different scripts' start functions; same shape, different calls"
