@@ -381,7 +381,7 @@ fn restore_drops_a_spent_modification() {
         },
         ..item_row_at(TARGET_OID, TALLUM_BLADE, 1, "INVENTORY", 0)
     };
-    appearance::restore(&mut row, 2_000);
+    crate::model::player_load::restore_item_appearance(&mut row, 2_000);
     assert_eq!(row.appearance, ItemAppearance::default());
 
     row.appearance = ItemAppearance {
@@ -389,7 +389,7 @@ fn restore_drops_a_spent_modification() {
         stone_id: 0,
         life_time: 3_000,
     };
-    appearance::restore(&mut row, 2_000);
+    crate::model::player_load::restore_item_appearance(&mut row, 2_000);
     assert_eq!(row.appearance.visual_id, DARK_LEGIONS_EDGE);
 }
 

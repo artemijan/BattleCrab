@@ -8,10 +8,12 @@
 //! `helpers` look like the home of something it does not own — `ms_to_ticks`
 //! belongs to `crate::scheduler`, `npc_say` to `npc::say`, and so on.
 
+mod html;
 mod lookup;
 mod send;
 mod vitals;
 
+pub(crate) use html::{read_htm_for, read_htm_for_client};
 pub(crate) use lookup::{
     account_var, allows_transaction, client_for_player, format_amount, get_others_in_matching_room,
     has_item_request, instance_of, is_gm, is_npc, is_playable, level_of, maybe_object_name,

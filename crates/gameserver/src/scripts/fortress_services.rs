@@ -439,7 +439,8 @@ impl QuestScript for Ballista {
         {
             return;
         }
-        let under_siege = fort_id(ctx).is_some_and(|id| fort::is_under_siege(ctx.world, id));
+        let under_siege =
+            fort_id(ctx).is_some_and(|id| crate::model::fort::is_under_siege(ctx.world, id));
         let clan_id = clans::clan_of_or_zero(ctx.world, player);
         let grown = ctx
             .world

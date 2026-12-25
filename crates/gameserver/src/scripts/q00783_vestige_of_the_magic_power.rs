@@ -6,7 +6,7 @@
 //! the intermediate one's step), and the choice could be changed under way.
 //! Round 6: a player alone is counted within `AltPartyRange`, as in Java.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

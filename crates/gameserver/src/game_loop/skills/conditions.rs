@@ -38,6 +38,7 @@ use crate::game_loop::abnormal::flags_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers};
 use crate::model::components;
+use crate::model::equip_conditions::{holds_sigil, weapon_mask_of_id, wears_armor_of};
 use crate::model::skill;
 
 use crate::model::Player;
@@ -199,39 +200,6 @@ pub(crate) fn passive_stat_gate(
 /// current selection, `0` for none.
 pub(crate) fn passive_target(world: &World, creature: i32) -> i32 {
     crate::game_loop::combat::target::current(world, creature).unwrap_or(0)
-}
-
-/// The world-less half of [`passive_stat_gate`], for the one caller that runs
-/// before the creature is in the world: `Player::from_char`'s first stat fold
-/// (`model::player_load`). It answers the equipment conditions, the only ones
-/// an `Inventory` can, and passes the rest; enter-world's
-/// `refresh_conditioned_passives` re-runs the full gate before the player
-/// acts, so a passive this lets through is taken off there if its other
-/// conditions fail.
-pub(crate) fn passive_equipment_gate(
-    skill: &skill::Skill,
-    inventory: &Inventory,
-    items: &crate::data::item_data::ItemData,
-) -> bool {
-    skill.passive_conditions.iter().all(|c| match c {
-        skill::condition::SkillCondition::EquipWeapon { mask } => {
-            weapon_mask_of(inventory, items).is_some_and(|(equipped, _)| equipped & mask != 0)
-        }
-        skill::condition::SkillCondition::HandedWeapon { mask, two_handed } => {
-            weapon_mask_of(inventory, items)
-                .is_some_and(|(equipped, lr)| equipped & mask != 0 && lr == *two_handed)
-        }
-        skill::condition::SkillCondition::EquipShield => {
-            inventory.paperdoll_item_id(PaperdollSlot::LHand) != 0
-                && items.armor_type(inventory.paperdoll_item_id(PaperdollSlot::LHand))
-                    == crate::data::item_data::kinds::ArmorType::Shield
-        }
-        skill::condition::SkillCondition::EquipArmor { mask } => {
-            wears_armor_of(inventory, items, *mask)
-        }
-        skill::condition::SkillCondition::EquipSigil => holds_sigil(inventory, items),
-        _ => true,
-    })
 }
 
 /// Send the refusal Java sends: the condition's own message (if any), then the
@@ -865,27 +833,6 @@ fn weapon_mask(world: &World, object_id: i32) -> Option<(u32, bool)> {
     )
 }
 
-/// The inventory-only half, for [`passive_equipment_gate`].
-fn weapon_mask_of(
-    inv: &Inventory,
-    items: &crate::data::item_data::ItemData,
-) -> Option<(u32, bool)> {
-    weapon_mask_of_id(inv.paperdoll_item_id(PaperdollSlot::RHand), items)
-}
-
-/// The weapon `rhand`'s type mask and two-handedness; `None` for no weapon.
-fn weapon_mask_of_id(rhand: i32, items: &crate::data::item_data::ItemData) -> Option<(u32, bool)> {
-    if rhand == 0 {
-        return None;
-    }
-    Some((
-        items.weapon_type(rhand).mask_bit(),
-        items
-            .get(rhand)
-            .is_some_and(|t| t.body_part & crate::data::item_data::SLOT_LR_HAND != 0),
-    ))
-}
-
 /// Java `caster.getSecondaryWeaponItem().getItemType() == ArmorType.SHIELD`.
 fn has_shield(world: &World, object_id: i32) -> bool {
     world
@@ -906,7 +853,7 @@ fn free_percent(world: &World, object_id: i32) -> Option<(i32, i32)> {
     let slot_limit = super::super::stats::weight::inventory_limit(world, object_id).max(1);
     let load_limit = super::super::stats::weight::max_load(world, object_id).max(1);
     let used_slots = inv.non_quest_size(&world.data.item_data);
-    let load = super::super::stats::weight::total_load(inv, &world.data);
+    let load = crate::model::inventory::total_load(inv, &world.data);
     Some((
         100 - (used_slots as i32 * 100 / slot_limit),
         100 - ((load * 100 / load_limit as i64) as i32),
@@ -1421,29 +1368,6 @@ fn wears_any(world: &World, oid: i32, item_ids: &[i32]) -> bool {
                 .iter()
                 .any(|i| item_ids.contains(&i.item_id))
         })
-}
-
-/// `EquipArmorSkillCondition`: the chest must be of a listed type; a full-body
-/// chest settles it, otherwise the legs must match too.
-fn wears_armor_of(inv: &Inventory, items: &crate::data::item_data::ItemData, mask: u8) -> bool {
-    let chest = inv.paperdoll_item_id(PaperdollSlot::Chest);
-    if chest == 0 || items.armor_type(chest).mask_bit() & mask == 0 {
-        return false;
-    }
-    if items
-        .get(chest)
-        .is_some_and(|t| t.body_part == crate::data::item_data::SLOT_FULL_ARMOR)
-    {
-        return true;
-    }
-    let legs = inv.paperdoll_item_id(PaperdollSlot::Legs);
-    legs != 0 && items.armor_type(legs).mask_bit() & mask != 0
-}
-
-/// `caster.getSecondaryWeaponItem().getItemType() == ArmorType.SIGIL`.
-fn holds_sigil(inv: &Inventory, items: &crate::data::item_data::ItemData) -> bool {
-    let lhand = inv.paperdoll_item_id(PaperdollSlot::LHand);
-    lhand != 0 && items.armor_type(lhand) == crate::data::item_data::kinds::ArmorType::Sigil
 }
 
 /// Java's Z tolerance between the engraver and the artifact.

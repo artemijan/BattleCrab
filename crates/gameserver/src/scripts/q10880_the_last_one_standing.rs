@@ -5,7 +5,7 @@
 //! fifth test is on. F176 on the start button. F237: proofs went on falling
 //! after the hunt, and the step with them.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

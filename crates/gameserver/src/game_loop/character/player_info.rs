@@ -122,11 +122,33 @@ pub(crate) fn party_slot_bits(index: usize) -> i32 {
     }
 }
 
+/// [`PlayerView::of`](crate::model::PlayerView::of) plus the fields that need the world rather than the entity
+/// store: the cursed-weapon stage (`World.cursed_weapons`) and the
+/// water-zone flag (`World.data.zone_data`).
+///
+/// Every `UserInfo` builder goes through this; `of` alone would silently
+/// report an unwielded weapon.
+pub(crate) fn player_view(world: &World, object_id: i32) -> Option<crate::model::PlayerView<'_>> {
+    let mut v = crate::model::PlayerView::of(&world.objects, object_id)?;
+    let equipped = v.p.cursed_weapon_equipped_id;
+    if equipped != 0 {
+        v.cursed_weapon_level = world
+            .cursed_weapons
+            .iter()
+            .find(|c| c.item_id == equipped)
+            .map(|c| c.level() as u8)
+            .unwrap_or(0);
+    }
+    v.in_water = crate::game_loop::space::position::is_in_water(world, object_id);
+    v.clan_crest_large_id = clan_crest_large_id(world, v.p.clan_id);
+    Some(v)
+}
+
 /// Build the player's own fresh `UserInfo` packet — the self half of
 /// [`broadcast_user_info`], for callers that send it alongside other packets.
 /// `None` when the player has no live view (mid-teleport, logging out).
 pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
-    let v = crate::model::PlayerView::of_world(world, object_id)?;
+    let v = player_view(world, object_id)?;
     let relation = calculate_relation(world, v.p);
     Some(crate::network::user_info::user_info(
         &v,
@@ -227,7 +249,7 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
 /// carrying only `types` to self, and the coalesced `CharInfo` to onlookers.
 /// The full form is a superset of it; the partial one spares the bytes.
 pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &[UserInfoType]) {
-    let Some(v) = crate::model::PlayerView::of_world(world, object_id) else {
+    let Some(v) = player_view(world, object_id) else {
         return;
     };
     let relation = calculate_relation(world, v.p);
@@ -602,7 +624,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         clan_reputation: clan.map_or(0, |c| c.reputation_score),
         is_fishing: fishing.is_some_and(|f| f.is_fishing),
         fishing_bait: fishing.map_or((0, 0, 0), |f| (f.bait_x, f.bait_y, f.bait_z)),
-        armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
+        armor_min_enchant: crate::model::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
         visual_ids: world
             .objects

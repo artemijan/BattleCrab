@@ -14,7 +14,7 @@
 
 use crate::game_loop::npc::relocate_npc;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::upkeep::game_time::is_night_at;
+use crate::model::game_time::is_night_at;
 use crate::model::npc::{Npc, NpcAi, NpcIntention};
 
 const CHIEFS: [i32; 3] = [22775, 22776, 22778];

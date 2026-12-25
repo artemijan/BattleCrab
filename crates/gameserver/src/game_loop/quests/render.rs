@@ -93,13 +93,13 @@ pub(super) fn load_quest_html(
     filename: &str,
 ) -> Option<String> {
     let root = &world.data.root;
-    crate::data::htm_cache::read_htm_for(
+    crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
         format!("{root}data/scripts/{}/{filename}", script.html_dir()),
     )
     .or_else(|| {
-        crate::data::htm_cache::read_htm_for(
+        crate::game_loop::helpers::read_htm_for(
             world,
             viewer_oid,
             format!("{root}data/scripts/quests/{}/{filename}", script.name()),
@@ -110,7 +110,7 @@ pub(super) fn load_quest_html(
 /// `Quest.getNoQuestMsg` (`data/html/noquest.htm`, with Java's inline
 /// default when the file is missing).
 pub(super) fn no_quest_html(world: &World, viewer_oid: i32) -> String {
-    crate::data::htm_cache::read_htm_for(
+    crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
         format!("{}data/html/noquest.htm", world.data.root),

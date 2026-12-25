@@ -417,7 +417,7 @@ pub(crate) fn render_bidder_list(
 
 /// Read one of the auctioneer's html templates.
 fn tpl(file: &str, world: &World, viewer_oid: i32) -> String {
-    crate::data::htm_cache::read_htm_for(
+    crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
         format!("{}data/scripts/{HTML_DIR}/{file}", world.data.root),

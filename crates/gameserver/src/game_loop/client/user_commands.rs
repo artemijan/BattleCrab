@@ -274,8 +274,8 @@ fn time(world: &World, client_id: u32) {
 /// the hour, the zero-padded minute, and the night variant of the string after
 /// dark (Java `GameTimeTaskManager.isNight()`).
 pub(in crate::game_loop) fn time_message(now_millis: i64) -> (i16, String, String) {
-    let t = crate::game_loop::upkeep::game_time::game_time_minutes_at(now_millis);
-    let message = if crate::game_loop::upkeep::game_time::is_night_at(now_millis) {
+    let t = crate::model::game_time::game_time_minutes_at(now_millis);
+    let message = if crate::model::game_time::is_night_at(now_millis) {
         sm_ids::THE_CURRENT_TIME_IS_S1_S2_2
     } else {
         sm_ids::THE_CURRENT_TIME_IS_S1_S2
@@ -551,7 +551,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
         refuse(world);
         return;
     };
-    let Some(page) = crate::data::htm_cache::read_htm_for(
+    let Some(page) = crate::game_loop::helpers::read_htm_for(
         world,
         object_id,
         format!("{}data/html/siege/siege_status.htm", world.data.root),

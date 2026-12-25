@@ -667,7 +667,7 @@ fingerprint = "660b03f79d4318ff"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "663fc9993598c903"
+fingerprint = "15276bd1a52de722"
 reason = "quest engine: one function per event or ctx call, same shape"
 
 [[ignore]]
@@ -999,7 +999,7 @@ fingerprint = "d866f10f995e67e1"
 reason = "quest engine: one function per event or ctx call, same shape"
 
 [[ignore]]
-fingerprint = "d9d0e4a094894511"
+fingerprint = "755a9dff0f1a614e"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]

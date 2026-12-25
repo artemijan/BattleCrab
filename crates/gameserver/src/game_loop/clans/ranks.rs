@@ -704,7 +704,7 @@ pub(crate) fn handle_cancel_clan_leader_change(
 /// Serve a `data/scripts/village_master/ClanMaster/<file>` page through the
 /// clicked NPC (the leader-transfer confirmations live with the script htmls).
 fn send_clan_master_html(world: &World, client_id: u32, npc_oid: i32, file: &str) {
-    let html = crate::data::htm_cache::read_htm_for_client(
+    let html = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!(

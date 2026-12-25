@@ -502,7 +502,7 @@ fn handle_link(world: &mut World, client_id: u32, npc_object_id: i32, html_path:
     let allowed = VALID_LINKS.contains(&html_path)
         && (!html_path.starts_with("teleporter/") || targets_teleporter());
     let content = if allowed {
-        crate::data::htm_cache::read_htm_for_client(
+        crate::game_loop::helpers::read_htm_for_client(
             world,
             client_id,
             format!("{}data/html/{html_path}", world.data.root),
@@ -558,7 +558,7 @@ fn handle_player_help(world: &mut World, client_id: u32, command: &str) {
         [] => return,
     };
     // `setFile`'s missing-page text.
-    let html = crate::data::htm_cache::read_htm_for_client(
+    let html = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/help/{page}", world.data.root),
@@ -593,7 +593,7 @@ fn handle_territory_status(world: &mut World, client_id: u32, npc_object_id: i32
     } else {
         "territorynoclan.htm"
     };
-    let Some(mut html) = crate::data::htm_cache::read_htm_for_client(
+    let Some(mut html) = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/{file}", world.data.root),
@@ -620,7 +620,7 @@ fn handle_territory_status(world: &mut World, client_id: u32, npc_object_id: i32
     let tax = crate::game_loop::siege::treasury::tax_percent(
         world,
         castle_id,
-        crate::game_loop::siege::treasury::TaxType::Buy,
+        crate::model::castle::TaxType::Buy,
     );
     // Castles 1..=6 are Aden, 7..=9 (Goddard, Rune, Schuttgart) are Elmore.
     let territory = if castle_id > 6 {
@@ -1076,7 +1076,7 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
         return;
     }
     let path = format!("{}data/html/{link}", world.data.root);
-    let html = match crate::data::htm_cache::read_htm_for_client(world, client_id, path) {
+    let html = match crate::game_loop::helpers::read_htm_for_client(world, client_id, path) {
         Some(html) => html.replace("%objectId%", &npc_object_id.to_string()),
         None => {
             warn!("NpcHtmlMessage: Missing html page data/html/{link}");

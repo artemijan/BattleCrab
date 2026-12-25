@@ -868,7 +868,7 @@ pub(super) async fn with_extras(
     // Soul crystal options (Java `Item.restoreSpecialAbilities`), filed by
     // `addSpecialAbility`'s slot bounds in `ORDER BY position`. The bounds that
     // need the datapack — the option exists, the template has the slot, the
-    // item is equipable — are applied by `items::ensoul::restore` once the rows
+    // item is equipable — are applied by `player_load::restore_item_ensoul` once the rows
     // reach the game thread.
     let mut ensouls: rustc_hash::FxHashMap<i32, ([i32; 2], i32)> = rustc_hash::FxHashMap::default();
     for a in entity::item_special_abilities::Entity::find()

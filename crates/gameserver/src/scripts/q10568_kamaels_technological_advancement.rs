@@ -5,7 +5,7 @@
 //! F176 on the start button. F237: the pay was there for the button alone.
 //! F237: it asked for faction level 7, where that faction ends at 6.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

@@ -158,7 +158,7 @@ fn energy_attack_spends_charges_for_bonus_damage() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 50, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(20001).unwrap(),
         &world.data.stat_bonus,
     );

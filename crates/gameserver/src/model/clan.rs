@@ -39,6 +39,14 @@ pub struct ClanMember {
     pub contribution: MemberContribution,
 }
 
+/// Java `PlayerVariables` keys of the clan contribution
+/// ([`MemberContribution`]).
+pub const CLAN_CONTRIBUTION: &str = "CLAN_CONTRIBUTION";
+pub const CLAN_CONTRIBUTION_TOTAL: &str = "CLAN_CONTRIBUTION_TOTAL";
+pub const CLAN_CONTRIBUTION_REWARDED_COUNT: &str = "CLAN_CONTRIBUTION_REWARDED_COUNT";
+pub const CLAN_CONTRIBUTION_PREVIOUS: &str = "CLAN_CONTRIBUTION_PREVIOUS";
+pub const CLAN_CONTRIBUTION_TOTAL_PREVIOUS: &str = "CLAN_CONTRIBUTION_TOTAL_PREVIOUS";
+
 /// Java `ClanMember._clanContribution`, `…Total`, `…Previous` and
 /// `…TotalPrevious`.
 ///

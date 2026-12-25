@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
-use crate::game_loop::upkeep::game_time::ms_until;
+use crate::model::game_time::ms_until;
 use crate::network::server_packets::play_music;
 use crate::world::World;
 

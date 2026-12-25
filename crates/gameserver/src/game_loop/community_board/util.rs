@@ -182,7 +182,7 @@ pub(super) fn charge_item(
 /// threaded separately; the old `(root, rel)` signature had no recipient to
 /// give the debug line to.
 pub(super) fn read_html(world: &World, client_id: u32, rel: &str) -> Option<String> {
-    crate::data::htm_cache::read_htm_for_client(
+    crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}{rel}", world.data.root),
@@ -191,5 +191,5 @@ pub(super) fn read_html(world: &World, client_id: u32, rel: &str) -> Option<Stri
 
 /// [`read_html`] for the handlers that hold the viewer's object id instead.
 pub(super) fn read_html_for(world: &World, object_id: i32, rel: &str) -> Option<String> {
-    crate::data::htm_cache::read_htm_for(world, object_id, format!("{}{rel}", world.data.root))
+    crate::game_loop::helpers::read_htm_for(world, object_id, format!("{}{rel}", world.data.root))
 }

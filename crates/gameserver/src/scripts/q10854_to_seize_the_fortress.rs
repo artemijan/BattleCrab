@@ -6,7 +6,7 @@
 //! report closed the stronghold to all the others; Hummel's kill was written
 //! to Geork; Burnstein's was never heard; the last button paid at any step.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

@@ -965,7 +965,7 @@ impl<'w> QuestCtx<'w> {
     /// `Quest.getNoQuestLevelRewardMsg` (`data/html/noquestlevelreward.html`):
     /// the player fell below the quest's level before claiming the reward.
     pub fn no_quest_level_reward_html(&self) -> String {
-        crate::data::htm_cache::read_htm_for(
+        crate::game_loop::helpers::read_htm_for(
             self.world,
             self.player,
             format!("{}data/html/noquestlevelreward.html", self.world.data.root),
@@ -977,7 +977,7 @@ impl<'w> QuestCtx<'w> {
 
     /// `Quest.getAlreadyCompletedMsg` (`data/html/alreadyCompleted.html`).
     pub fn already_completed_html(&self) -> String {
-        crate::data::htm_cache::read_htm_for(
+        crate::game_loop::helpers::read_htm_for(
             self.world,
             self.player,
             format!("{}data/html/alreadyCompleted.html", self.world.data.root),
@@ -990,7 +990,7 @@ impl<'w> QuestCtx<'w> {
     /// `Quest.getAlreadyCompletedMsg(player, DAILY)`
     /// (`data/html/alreadyCompletedDaily.html`): done for today.
     pub fn already_completed_daily_html(&self) -> String {
-        crate::data::htm_cache::read_htm_for(
+        crate::game_loop::helpers::read_htm_for(
             self.world,
             self.player,
             format!(

@@ -9,7 +9,7 @@
 //! Java's 3201 copies the smaller mission's draw. Round 6: the reward has no
 //! level check, as in Java.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;

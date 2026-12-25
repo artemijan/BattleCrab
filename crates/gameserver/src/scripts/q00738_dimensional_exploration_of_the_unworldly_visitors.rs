@@ -4,7 +4,7 @@
 //! daily, between 95 and 106. F176 on the start button. Round 6: the start
 //! button refuses a player with the ten reports, as the talk does.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

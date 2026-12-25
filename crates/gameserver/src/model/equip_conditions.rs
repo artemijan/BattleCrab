@@ -5,8 +5,10 @@
 use crate::data::GameData;
 
 use super::components::skills::SkillBook;
-use super::inventory::Inventory;
+use super::inventory::{Inventory, PaperdollSlot};
+use super::skill::Skill;
 use super::skill::active_buff::ActiveBuff;
+use super::skill::condition::SkillCondition;
 use super::skill::effects::StatModifierEffect;
 
 /// Port of `ConditionUsingItemType.testImpl`'s armor branch, Salvation's form.
@@ -128,7 +130,6 @@ pub(crate) fn weapon_condition_passes(
 /// [`passive_equipment_gate`] from `Player::from_char`, which has no world.
 ///
 /// [`passive_stat_gate`]: crate::game_loop::skills::conditions::passive_stat_gate
-/// [`passive_equipment_gate`]: crate::game_loop::skills::conditions::passive_equipment_gate
 pub(crate) fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
@@ -198,4 +199,86 @@ pub(crate) fn conditioned_passive_buffs(
         out.push(ActiveBuff::passive_pump(skill_id, level, applicable));
     }
     out
+}
+
+/// The world-less half of [`passive_stat_gate`], for the one caller that runs
+/// before the creature is in the world: `Player::from_char`'s first stat fold
+/// (`model::player_load`). It answers the equipment conditions, the only ones
+/// an `Inventory` can, and passes the rest; enter-world's
+/// `refresh_conditioned_passives` re-runs the full gate before the player
+/// acts, so a passive this lets through is taken off there if its other
+/// conditions fail.
+///
+/// [`passive_stat_gate`]: crate::game_loop::skills::conditions::passive_stat_gate
+pub(crate) fn passive_equipment_gate(
+    skill: &Skill,
+    inventory: &Inventory,
+    items: &crate::data::item_data::ItemData,
+) -> bool {
+    skill.passive_conditions.iter().all(|c| match c {
+        SkillCondition::EquipWeapon { mask } => {
+            weapon_mask_of(inventory, items).is_some_and(|(equipped, _)| equipped & mask != 0)
+        }
+        SkillCondition::HandedWeapon { mask, two_handed } => weapon_mask_of(inventory, items)
+            .is_some_and(|(equipped, lr)| equipped & mask != 0 && lr == *two_handed),
+        SkillCondition::EquipShield => {
+            inventory.paperdoll_item_id(PaperdollSlot::LHand) != 0
+                && items.armor_type(inventory.paperdoll_item_id(PaperdollSlot::LHand))
+                    == crate::data::item_data::kinds::ArmorType::Shield
+        }
+        SkillCondition::EquipArmor { mask } => wears_armor_of(inventory, items, *mask),
+        SkillCondition::EquipSigil => holds_sigil(inventory, items),
+        _ => true,
+    })
+}
+
+/// The inventory-only half, for [`passive_equipment_gate`].
+fn weapon_mask_of(
+    inv: &Inventory,
+    items: &crate::data::item_data::ItemData,
+) -> Option<(u32, bool)> {
+    weapon_mask_of_id(inv.paperdoll_item_id(PaperdollSlot::RHand), items)
+}
+
+/// The weapon `rhand`'s type mask and two-handedness; `None` for no weapon.
+pub(crate) fn weapon_mask_of_id(
+    rhand: i32,
+    items: &crate::data::item_data::ItemData,
+) -> Option<(u32, bool)> {
+    if rhand == 0 {
+        return None;
+    }
+    Some((
+        items.weapon_type(rhand).mask_bit(),
+        items
+            .get(rhand)
+            .is_some_and(|t| t.body_part & crate::data::item_data::SLOT_LR_HAND != 0),
+    ))
+}
+
+/// `EquipArmorSkillCondition`: the chest must be of a listed type; a full-body
+/// chest settles it, otherwise the legs must match too.
+pub(crate) fn wears_armor_of(
+    inv: &Inventory,
+    items: &crate::data::item_data::ItemData,
+    mask: u8,
+) -> bool {
+    let chest = inv.paperdoll_item_id(PaperdollSlot::Chest);
+    if chest == 0 || items.armor_type(chest).mask_bit() & mask == 0 {
+        return false;
+    }
+    if items
+        .get(chest)
+        .is_some_and(|t| t.body_part == crate::data::item_data::SLOT_FULL_ARMOR)
+    {
+        return true;
+    }
+    let legs = inv.paperdoll_item_id(PaperdollSlot::Legs);
+    legs != 0 && items.armor_type(legs).mask_bit() & mask != 0
+}
+
+/// `caster.getSecondaryWeaponItem().getItemType() == ArmorType.SIGIL`.
+pub(crate) fn holds_sigil(inv: &Inventory, items: &crate::data::item_data::ItemData) -> bool {
+    let lhand = inv.paperdoll_item_id(PaperdollSlot::LHand);
+    lhand != 0 && items.armor_type(lhand) == crate::data::item_data::kinds::ArmorType::Sigil
 }

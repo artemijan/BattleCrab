@@ -221,7 +221,8 @@ impl Robot {
     /// Every other quest done, but for those asked for under way; every
     /// faction won; the rest by trial.
     fn prepare(&mut self) -> bool {
-        use crate::game_loop::character::faction::{Faction, add_points};
+        use crate::enums::Faction;
+        use crate::game_loop::character::faction::add_points;
         let own = self.script.name();
         let names = self.world.quests.names();
         let quests = self

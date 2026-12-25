@@ -26,7 +26,7 @@ use crate::game_loop::clans::clan_skills;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::skills::SkillBook;
-use crate::model::{Player, SubClass};
+use crate::model::{DUAL_CLASS_SKILLS, Player, SubClass};
 use crate::world::World;
 
 /// Why an add was refused, so callers can report it (Java returns a bare
@@ -449,7 +449,12 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             .objects
             .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
             .unwrap_or(&empty);
-        super::henna::restore_slots(&world.data.hennas, &incoming_henna, vars, now)
+        crate::model::components::skills::HennaSlots::restore_slots(
+            &world.data.hennas,
+            &incoming_henna,
+            vars,
+            now,
+        )
     };
     if let Some(h) = world
         .objects
@@ -591,7 +596,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         );
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
     }
-    if let Some(v) = crate::model::PlayerView::of_world(world, player_oid) {
+    if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
         let packet = crate::network::enter_world::ex_storage_max_count(
             v.p.race,
             v.p.is_gm(&world.data),
@@ -721,7 +726,7 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
         ),
     );
     super::player_info::broadcast_user_info(world, player_oid);
-    if let Some(v) = crate::model::PlayerView::of_world(world, player_oid) {
+    if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
         let book = world.objects.get_component::<SkillBook>(&player_oid);
         let packets = [
             crate::network::enter_world::ex_storage_max_count(
@@ -1043,18 +1048,6 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
 /// so far, as `id-level` pairs.
 pub(crate) const KNOWN_DUAL_SKILLS_VAR: &str = "KNOWN_DUAL_SKILLS";
 
-/// Java `Player.DUAL_CLASS_SKILLS`: the Exalted skills a dual class learns
-/// once for the base and dual class both.
-pub(crate) const DUAL_CLASS_SKILLS: [i32; 7] = [
-    19222, // Dignity of the Exalted
-    19223, // Belief of the Exalted
-    19224, // Blessing of the Exalted
-    19225, // Summon Battle Potion
-    19226, // Favor of the Exalted
-    19229, // Fate of the Exalted
-    19290, // Vitality of the Exalted
-];
-
 /// `Player.addSkill(skill, true)`'s dual-skill note: a stored learn of one of
 /// [`DUAL_CLASS_SKILLS`] records its level in [`KNOWN_DUAL_SKILLS_VAR`].
 pub(crate) fn note_learned_skill(world: &mut World, player_oid: i32, skill_id: i32, level: i32) {
@@ -1108,7 +1101,7 @@ pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
 
 /// `player.sendPacket(new AcquireSkillList(player))`.
 pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
-    let Some(v) = crate::model::PlayerView::of_world(world, player_oid) else {
+    let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) else {
         return;
     };
     let book = world.objects.get_component::<SkillBook>(&player_oid);

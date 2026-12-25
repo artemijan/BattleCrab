@@ -1,9 +1,10 @@
 //! Who attacks (`FortSiege.addAttacker` and its opposites).
 
-use super::{fort_of, is_under_siege, npcs, set_siege_date};
+use super::{fort_of, npcs, set_siege_date};
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans;
+use crate::model::fort::is_under_siege;
 use crate::model::siege::SiegeClanType;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;

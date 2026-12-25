@@ -4,7 +4,7 @@
 //! them up, five in a hundred, once, from 99 with the Blackbird Clan's trust
 //! after "Elikia's Letter". F176 on the start button.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const DEVIANNE: i32 = 31590;

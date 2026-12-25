@@ -450,7 +450,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     let Some(pet_load) = world
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner)
-        .map(|pi| crate::game_loop::stats::weight::total_load(&pi.0, &world.data))
+        .map(|pi| crate::model::inventory::total_load(&pi.0, &world.data))
     else {
         return;
     };

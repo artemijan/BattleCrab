@@ -217,7 +217,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
         return Some(stationary_pawn(pos));
     }
     // One component-shaped path for both kinds — NPC stats are memoized
-    // into `CombatStats` at spawn (`npc::npc_combat_stats`), so the old
+    // into `CombatStats` at spawn (`npc_stats::npc_combat_stats`), so the old
     // per-call template derivation is gone.
     let pos = world.objects.get_component::<Position>(&object_id)?;
     let collision = world.objects.get_component::<Collision>(&object_id)?;

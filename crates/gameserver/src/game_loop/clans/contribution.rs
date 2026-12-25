@@ -28,18 +28,14 @@
 use crate::db::DbCommand;
 use crate::game_loop::helpers;
 use crate::model::Player;
-use crate::model::clan::MemberContribution;
+use crate::model::clan::{
+    CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_PREVIOUS, CLAN_CONTRIBUTION_REWARDED_COUNT,
+    CLAN_CONTRIBUTION_TOTAL, CLAN_CONTRIBUTION_TOTAL_PREVIOUS, MemberContribution,
+};
 use crate::model::components::player::PlayerVariables;
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
 use commons::network::PacketReader;
-
-/// Java `PlayerVariables` keys.
-pub const CLAN_CONTRIBUTION: &str = "CLAN_CONTRIBUTION";
-pub const CLAN_CONTRIBUTION_TOTAL: &str = "CLAN_CONTRIBUTION_TOTAL";
-pub const CLAN_CONTRIBUTION_REWARDED_COUNT: &str = "CLAN_CONTRIBUTION_REWARDED_COUNT";
-pub const CLAN_CONTRIBUTION_PREVIOUS: &str = "CLAN_CONTRIBUTION_PREVIOUS";
-pub const CLAN_CONTRIBUTION_TOTAL_PREVIOUS: &str = "CLAN_CONTRIBUTION_TOTAL_PREVIOUS";
 
 /// Java `Player.increaseClanContribution` keeps the total under this.
 const TOTAL_CAP: i32 = 100_000_000;

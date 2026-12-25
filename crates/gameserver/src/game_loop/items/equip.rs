@@ -141,7 +141,7 @@ pub(crate) fn use_equippable_item_now(
     // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`: an
     // item whose passive raises the bag size.
     if crate::game_loop::stats::weight::inventory_limit(world, object_id) != old_inventory_limit
-        && let Some(v) = crate::model::PlayerView::of_world(world, object_id)
+        && let Some(v) = crate::game_loop::character::player_info::player_view(world, object_id)
     {
         let packet = crate::network::enter_world::ex_storage_max_count(
             v.p.race,

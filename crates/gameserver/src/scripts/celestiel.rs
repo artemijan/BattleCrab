@@ -2,7 +2,7 @@
 //! Mother Tree Guardians' friends (faction level 2) across the Enchanted
 //! Valley.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const CELESTIEL: i32 = 34234;

@@ -4,7 +4,7 @@
 //! their like for Sporcha, and Leona's certificate, once, from 103 while
 //! Lionel's fourth test is on. F176 on the start button.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

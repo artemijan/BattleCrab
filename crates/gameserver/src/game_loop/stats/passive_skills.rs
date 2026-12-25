@@ -223,7 +223,7 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         .unwrap_or(&no_clan);
     // `NightStatModify.pump` reads `GameTimeTaskManager.isNight()`: Shadow
     // Sense (294) grants its accuracy only at night.
-    let night = crate::game_loop::upkeep::game_time::is_night_at(world.now_millis());
+    let night = crate::model::game_time::is_night_at(world.now_millis());
     // `AbstractConditionalHpEffect` reads the live HP percentage, so this
     // recompute is also what turns Final Frenzy / Final Fortress on and off as
     // the bar crosses 30 %.

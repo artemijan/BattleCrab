@@ -4,7 +4,7 @@
 //! spellbook, once, from 102 for those the Mother Tree Guardians trust. F176
 //! on the start button.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

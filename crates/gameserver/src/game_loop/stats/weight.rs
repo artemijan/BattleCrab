@@ -15,7 +15,7 @@
 use crate::model::Player;
 use crate::model::components;
 
-use crate::model::inventory::Inventory;
+use crate::model::inventory::{Inventory, total_load};
 use crate::model::skill::active_buff::ActiveBuff;
 use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
@@ -26,21 +26,6 @@ pub(crate) const WEIGHT_PENALTY_SKILL: i32 = 4270;
 /// Java's `BaseStat.CON.calcBonus(this) * 69000` — the "weight limit" constant
 /// from the 2007 formula its own comment cites.
 const BASE_LOAD_PER_CON_BONUS: f64 = 69_000.0;
-
-/// `Player.getCurrentLoad()` — the summed weight of everything carried.
-///
-/// Equipped items count: in L2 wearing armour does not make it weightless.
-pub(crate) fn total_load(inventory: &Inventory, data: &crate::data::GameData) -> i64 {
-    inventory
-        .items()
-        .iter()
-        .map(|item| {
-            data.item_data
-                .get(item.item_id)
-                .map_or(0, |t| t.weight as i64 * item.count)
-        })
-        .sum()
-}
 
 /// `Creature.getMaxLoad()` — `floor(CON bonus * 69000 * AltWeightLimit)`.
 ///

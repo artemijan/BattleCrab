@@ -4,7 +4,7 @@
 //! the Mother Tree Guardians trust. F176 on the start button. F237: the first
 //! page was skipped, and Irene's button put back a finished hunt.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

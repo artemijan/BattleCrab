@@ -4,7 +4,7 @@
 use super::QuestCtx;
 use super::add_quest_exp_and_sp;
 use crate::data::item_data::ADENA_ID;
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::character::inventory::give_item_carrying;
 use crate::game_loop::character::inventory::give_item_with_earned_message;
 use crate::game_loop::character::inventory::send_disappeared;

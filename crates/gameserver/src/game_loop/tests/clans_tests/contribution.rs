@@ -1,8 +1,12 @@
 //! Salvation clan contribution (pledge V2 ex 0x13E–0x140).
 
 use super::*;
-use crate::game_loop::clans::contribution::{self, *};
+use crate::game_loop::clans::contribution;
 use crate::model::clan::MemberContribution;
+use crate::model::clan::{
+    CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_PREVIOUS, CLAN_CONTRIBUTION_REWARDED_COUNT,
+    CLAN_CONTRIBUTION_TOTAL, CLAN_CONTRIBUTION_TOTAL_PREVIOUS,
+};
 use crate::network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;

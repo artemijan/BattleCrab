@@ -122,7 +122,7 @@ fn attack(world: &mut World) {
         Registration::Done
     );
     fort::start_siege(world, SHANTY);
-    assert!(fort::is_under_siege(world, SHANTY));
+    assert!(crate::model::fort::is_under_siege(world, SHANTY));
 }
 
 fn take_the_barracks(world: &mut World) {
@@ -203,9 +203,9 @@ fn an_hour_after_the_first_registration_the_battle_begins() {
     assert_eq!(standing(&s.world, FortRole::Merchant).len(), 1);
     advance_ticks(&mut s.world, 2 * 600);
     assert!(standing(&s.world, FortRole::Merchant).is_empty());
-    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert!(!crate::model::fort::is_under_siege(&s.world, SHANTY));
     advance_ticks(&mut s.world, 10 * 600);
-    assert!(fort::is_under_siege(&s.world, SHANTY));
+    assert!(crate::model::fort::is_under_siege(&s.world, SHANTY));
     assert_eq!(commanders(&s.world).len(), 3);
     assert_eq!(
         standing(&s.world, FortRole::Guard).len(),
@@ -228,7 +228,7 @@ fn a_battle_called_off_brings_the_merchant_back() {
     assert_eq!(standing(&s.world, FortRole::Merchant).len(), 1);
     assert_eq!(s.world.forts[&SHANTY].siege_date, 0);
     advance_ticks(&mut s.world, 10 * 600);
-    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert!(!crate::model::fort::is_under_siege(&s.world, SHANTY));
 }
 
 /// One barracks taken starts ten minutes; not all taken, and they are back.
@@ -309,7 +309,7 @@ fn the_flag_on_the_pole_takes_the_fortress() {
     display_the_flag(&mut s.world, pole);
     assert_eq!(s.world.forts[&SHANTY].owner_id, ATTACKERS);
     assert_eq!(fort::fort_of(&s.world, OWNERS), 0);
-    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert!(!crate::model::fort::is_under_siege(&s.world, SHANTY));
     assert_eq!(worn(&s.world), None, "the flag is gone");
     assert!(s.world.sieges[&SHANTY].clans.is_empty());
     let guards = standing(&s.world, FortRole::Guard);
@@ -338,7 +338,7 @@ fn display_the_flag(world: &mut World, pole: i32) {
     handle_request_magic_skill_use(world, 1, &magic_skill_use_body(3318, false));
     advance_ticks(world, 1790);
     assert!(
-        fort::is_under_siege(world, SHANTY),
+        crate::model::fort::is_under_siege(world, SHANTY),
         "not a second too early"
     );
     advance_ticks(world, 60);
@@ -376,7 +376,7 @@ fn after_an_hour_the_battle_is_over() {
     own(&mut s.world, OWNERS);
     attack(&mut s.world);
     advance_ticks(&mut s.world, 60 * 600 + 5);
-    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert!(!crate::model::fort::is_under_siege(&s.world, SHANTY));
     assert_eq!(s.world.forts[&SHANTY].owner_id, OWNERS);
     assert!(commanders(&s.world).is_empty());
     assert!(!standing(&s.world, FortRole::NpcCommander).is_empty());
@@ -626,7 +626,7 @@ fn the_fortress_owners_are_not_flagged_when_the_battle_ends() {
 
     advance_ticks(&mut s.world, 60 * 600 + 5);
 
-    assert!(!fort::is_under_siege(&s.world, SHANTY));
+    assert!(!crate::model::fort::is_under_siege(&s.world, SHANTY));
     assert!(has_system_message(
         &drain(&mut s.owner),
         sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE

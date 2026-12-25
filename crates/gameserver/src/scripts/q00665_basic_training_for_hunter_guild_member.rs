@@ -9,7 +9,7 @@
 //! mission could be chosen again at any step; and a party's kill could fall
 //! to a member who had nothing left to hunt.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;

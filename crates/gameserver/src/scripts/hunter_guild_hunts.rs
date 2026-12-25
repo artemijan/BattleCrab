@@ -11,7 +11,7 @@
 //! the next day 666, 668 and 669 answered the first click with "no quest";
 //! and 672 went by 673's id, so the client could not tell the two apart.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

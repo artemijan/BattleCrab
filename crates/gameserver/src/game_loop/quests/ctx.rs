@@ -493,7 +493,7 @@ impl<'w> QuestCtx<'w> {
         let Some(quests) = self.world.objects.get_component::<Quests>(&self.player) else {
             return;
         };
-        let pkt = ew::quest_list(quests, &self.world.quests);
+        let pkt = ew::quest_list(quests, |name| self.world.quests.quest_id(name));
         self.send(pkt);
     }
 }

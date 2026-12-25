@@ -229,7 +229,7 @@ fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
         let mut rx = ingame_player_access(&mut world, 1, 7311, access);
         drain(&mut rx);
 
-        let _ = crate::data::htm_cache::read_htm_for(
+        let _ = crate::game_loop::helpers::read_htm_for(
             &world,
             7311,
             format!("{}data/html/npcdefault.htm", world.data.root),
@@ -250,7 +250,7 @@ fn the_html_path_line_is_off_when_the_key_is() {
     world.cfg.general.gm_debug_html_paths = false;
     let mut rx = ingame_player_access(&mut world, 1, 7312, GM_LEVEL);
     drain(&mut rx);
-    let _ = crate::data::htm_cache::read_htm_for(
+    let _ = crate::game_loop::helpers::read_htm_for(
         &world,
         7312,
         format!("{}data/html/npcdefault.htm", world.data.root),

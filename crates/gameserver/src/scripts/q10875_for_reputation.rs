@@ -6,7 +6,7 @@
 //! the trust itself is looked at too; the certificate was given twice in place
 //! of the spellbook; two pages are named wrongly.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const KRENAHT: i32 = 34237;

@@ -15,7 +15,7 @@
 //!
 //! The pages are the Altar of Evil mission's (562), down to the names.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::scripts::isle_of_souls_dailies as dailies;

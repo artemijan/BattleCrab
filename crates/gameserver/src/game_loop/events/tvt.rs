@@ -1311,7 +1311,7 @@ fn count_page(world: &World, viewer_oid: i32, file: &str) -> String {
 
 fn manager_html(world: &World, viewer_oid: i32, file: &str) -> String {
     let root = &world.data.root;
-    crate::data::htm_cache::read_htm_for(
+    crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
         format!("{root}data/scripts/custom/events/TeamVsTeam/{file}"),

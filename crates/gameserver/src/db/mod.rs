@@ -29,6 +29,12 @@ pub const ITEM_VAR_VISUAL_ID: &str = "visualId";
 pub const ITEM_VAR_APPEARANCE_STONE_ID: &str = "visualAppearanceStoneId";
 /// Java `ItemVariables.VISUAL_APPEARANCE_LIFE_TIME`.
 pub const ITEM_VAR_APPEARANCE_LIFE_TIME: &str = "visualAppearanceLifetime";
+/// Java `SecondaryPasswordAuth.VAR_PWD`: the `account_gsdata.var` of the
+/// account's character-select PIN.
+pub const SECAUTH_VAR_PWD: &str = "secauth_pwd";
+/// Java `SecondaryPasswordAuth.VAR_WTE`: the `account_gsdata.var` of its
+/// wrong-attempt count.
+pub const SECAUTH_VAR_WTE: &str = "secauth_wte";
 
 mod boot;
 mod character;

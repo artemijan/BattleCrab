@@ -381,9 +381,9 @@ fn the_breath_base_is_the_base_class_template_value() {
 /// Both writers used to hardcode `0`, so a swimming player was never reported
 /// as being in water — the client had the swim *speeds* but not the state.
 ///
-/// Asserted through `PlayerView::of_world`, because that is the seam the fix
+/// Asserted through `player_info::player_view`, because that is the seam the fix
 /// hangs on: `PlayerView::of` sees only the entity store and cannot answer a
-/// zone question, so a builder that skipped `of_world` would silently write 0
+/// zone question, so a builder that skipped `player_view` would silently write 0
 /// again.
 #[test]
 fn the_movement_byte_reports_a_player_in_water() {
@@ -400,7 +400,9 @@ fn the_movement_byte_reports_a_player_in_water() {
     }
     zones::revalidate_zone(&mut world, 3001, true);
     assert!(
-        !PlayerView::of_world(&world, 3001).unwrap().in_water,
+        !crate::game_loop::character::player_info::player_view(&world, 3001)
+            .unwrap()
+            .in_water,
         "out of the zone the movement byte is 0"
     );
 
@@ -415,7 +417,9 @@ fn the_movement_byte_reports_a_player_in_water() {
         "fixture check: the player really is in water"
     );
     assert!(
-        PlayerView::of_world(&world, 3001).unwrap().in_water,
+        crate::game_loop::character::player_info::player_view(&world, 3001)
+            .unwrap()
+            .in_water,
         "and the movement byte now says so"
     );
 

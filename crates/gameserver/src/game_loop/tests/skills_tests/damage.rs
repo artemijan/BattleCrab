@@ -171,7 +171,7 @@ fn nuke_kills_monster_and_rewards() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 100, 0, 0, 100, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -322,7 +322,6 @@ fn nuke_on_a_same_level_monster_deals_full_damage() {
 /// lands from a flank: behind the mob it hits, from the front it silently fails.
 #[test]
 fn dagger_blows_deal_damage_and_backstab_requires_flank() {
-    use crate::game_loop;
     use model::components::space::Position;
     use model::components::stats::{CombatStats, Vitals};
 
@@ -333,7 +332,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -414,7 +413,6 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
 /// `HpDrain` family, which used to cast but deal (and drain) nothing.
 #[test]
 fn vampiric_touch_deals_damage_and_heals_caster() {
-    use crate::game_loop;
     use model::components::stats::Vitals;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -423,7 +421,7 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -696,7 +694,7 @@ fn lethal_spares_a_raid_boss() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 3404, 30, 0, 0, 1_000_000, 100);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(3404).unwrap(),
         &world.data.stat_bonus,
     );

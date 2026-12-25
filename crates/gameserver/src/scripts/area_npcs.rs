@@ -15,7 +15,7 @@
 //! light wins on the high rolls, and only his last payment names the player.
 
 use crate::data::item_data::ADENA_ID;
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::clans::academy::is_academy_member;
 use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};

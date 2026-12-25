@@ -435,7 +435,7 @@ pub struct Inventory {
     /// holds the moves of the action in progress. The load fills the paperdoll
     /// without events: enter-world has its own pass.
     paperdoll_events: Vec<PaperdollEvent>,
-    /// Memoized `weight::total_load` so the periodic weight sweep only walks
+    /// Memoized [`total_load`] so the periodic weight sweep only walks
     /// inventories that changed. `false` (the default — a fresh or restored
     /// inventory is unsettled) until the sweep computes and stores the load;
     /// every count-mutating method clears it again. The funnel is closed:
@@ -493,6 +493,21 @@ impl Default for Inventory {
             block: None,
         }
     }
+}
+
+/// `Player.getCurrentLoad()` — the summed weight of everything carried.
+///
+/// Equipped items count: in L2 wearing armour does not make it weightless.
+pub(crate) fn total_load(inventory: &Inventory, data: &crate::data::GameData) -> i64 {
+    inventory
+        .items()
+        .iter()
+        .map(|item| {
+            data.item_data
+                .get(item.item_id)
+                .map_or(0, |t| t.weight as i64 * item.count)
+        })
+        .sum()
 }
 
 impl Inventory {

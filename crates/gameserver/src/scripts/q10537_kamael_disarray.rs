@@ -6,7 +6,7 @@
 //! and Krenaht's worked at any step, and his last scene, with the killers it
 //! calls, could be played over and over.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 

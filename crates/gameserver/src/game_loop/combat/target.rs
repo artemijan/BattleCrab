@@ -914,7 +914,7 @@ pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) 
             };
             // A missing page still opens, saying so (`setHtml("Signboard is
             // missing")`).
-            let html = crate::data::htm_cache::read_htm_for_client(
+            let html = crate::game_loop::helpers::read_htm_for_client(
                 world,
                 client_id,
                 format!("{}data/html/signboard/{page}", world.data.root),
@@ -981,9 +981,7 @@ pub(crate) fn door_click_interact(
                     t.open_method == crate::data::door_data::DoorOpenMethod::BySkill
                 });
             Some(
-                owner == clan_id
-                    && by_skill
-                    && !crate::game_loop::fort::is_under_siege(world, fort_id),
+                owner == clan_id && by_skill && !crate::model::fort::is_under_siege(world, fort_id),
             )
         })()
         .unwrap_or(false);
@@ -1813,7 +1811,7 @@ pub(crate) fn show_chat_window(
         // Java then falls through to the ordinary dialog — so a criminal is
         // refused only at the NPCs the datapack wrote a refusal for.
         if let Some(dir) = denied_dir
-            && let Some(html) = crate::data::htm_cache::read_htm_for_client(
+            && let Some(html) = crate::game_loop::helpers::read_htm_for_client(
                 world,
                 client_id,
                 format!("{}data/html/{dir}/{}-pk.htm", world.data.root, t.id),
@@ -1860,7 +1858,7 @@ pub(crate) fn show_chat_window(
     if t.type_name == "BroadcastingTower" {
         let page =
             crate::game_loop::space::observation::tower_page(world, npc_object_id, t.id, value);
-        let html = crate::data::htm_cache::read_htm_for_client(
+        let html = crate::game_loop::helpers::read_htm_for_client(
             world,
             client_id,
             format!("{}data/html/{page}", world.data.root),
@@ -1909,7 +1907,7 @@ fn load_chat_window_html(
     } else {
         format!("{npc_id}-{value}")
     };
-    let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);
+    let read = |p: String| crate::game_loop::helpers::read_htm_for_client(world, client_id, p);
     match type_name {
         "KrateisCubeManager" | "KrateisMatchManager" => {
             let page = crate::game_loop::events::krateis_cube::page(npc_id, value);

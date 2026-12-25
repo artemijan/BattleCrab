@@ -121,7 +121,7 @@ fn a_speed_change_mid_leg_moves_at_the_live_speed() {
     }
     let x = |world: &World, oid: i32| world.objects.get_component::<Position>(&oid).unwrap().x;
     world.tick = start + 10;
-    crate::model::movement::tick(&mut world);
+    crate::game_loop::space::movement::tick(&mut world);
     assert!(x(&world, A) > 0, "on its way");
     assert_eq!(
         x(&world, A),
@@ -131,7 +131,7 @@ fn a_speed_change_mid_leg_moves_at_the_live_speed() {
     let mut arrived = None;
     for _ in 0..1000 {
         world.tick += 1;
-        let out = crate::model::movement::tick(&mut world);
+        let out = crate::game_loop::space::movement::tick(&mut world);
         assert_eq!(
             out.arrived.contains(&A),
             out.arrived.contains(&B),

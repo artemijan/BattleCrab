@@ -4,7 +4,7 @@
 //! Settlement's dailies 773 and 774, or both from amity level 1. A Faction
 //! Amity Token doubles the pay. F217.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;

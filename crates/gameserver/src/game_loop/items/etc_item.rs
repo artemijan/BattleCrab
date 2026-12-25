@@ -353,7 +353,7 @@ fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     // silent, which is how a datapack gap gets noticed. Only that branch
     // builds `NpcHtmlMessage(0, itemId)`; the page itself goes out as a plain
     // `new NpcHtmlMessage()`, item id 0.
-    let packet = match crate::data::htm_cache::read_htm_for(world, object_id, &path) {
+    let packet = match crate::game_loop::helpers::read_htm_for(world, object_id, &path) {
         Some(html) => server_packets::npc_html_message(0, &html),
         None => server_packets::npc_html_message_item(
             0,
@@ -375,7 +375,7 @@ fn show_item_html(world: &mut World, client_id: u32, object_id: i32, item_object
     };
     let file = format!("data/html/item/{item_id}.htm");
     let path = format!("{}{file}", world.data.root);
-    let html = match crate::data::htm_cache::read_htm_for(world, object_id, &path) {
+    let html = match crate::game_loop::helpers::read_htm_for(world, object_id, &path) {
         Some(html) => html.replace("%itemId%", &item_object_id.to_string()),
         None => format!("<html><body>My Text is missing:<br>{file}</body></html>"),
     };

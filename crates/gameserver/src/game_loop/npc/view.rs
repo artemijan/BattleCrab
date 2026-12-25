@@ -265,7 +265,7 @@ fn attacker_name(world: &World, object_id: i32) -> Option<String> {
 fn read_view_htm(world: &World, client_id: u32, file: &str) -> String {
     let path = format!("data/html/mods/NpcView/{file}");
     let full = format!("{}{path}", world.data.root);
-    crate::data::htm_cache::read_htm_for_client(world, client_id, full)
+    crate::game_loop::helpers::read_htm_for_client(world, client_id, full)
         .unwrap_or_else(|| format!("<html><body>My Text is missing:<br>{path}</body></html>"))
 }
 
@@ -445,7 +445,7 @@ fn send_npc_drop_list(
         }
     }
 
-    let Some(template_html) = crate::data::htm_cache::read_htm_for_client(
+    let Some(template_html) = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/mods/NpcView/DropList.htm", world.data.root),

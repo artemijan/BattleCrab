@@ -198,7 +198,7 @@ fn send_panel(world: &World, client_id: u32, player_oid: i32) {
         }
     };
     let cfg = &world.cfg.auto_play;
-    let mut html = crate::data::htm_cache::read_htm_for(
+    let mut html = crate::game_loop::helpers::read_htm_for(
         world,
         player_oid,
         format!("{}data/html/mods/AutoPlay/Main.htm", world.data.root),

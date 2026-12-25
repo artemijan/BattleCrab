@@ -1,10 +1,11 @@
 //! Who holds a fortress, what it earns them and what they rent
 //! (`Fort.setOwner`, `FortUpdater`, `FortFunction`).
 
-use super::{FortTimer, announce, is_under_siege, npcs, save, schedule};
+use super::{FortTimer, announce, npcs, save, schedule};
 use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::model::castle::CastleFunc;
+use crate::model::fort::is_under_siege;
 use crate::model::fort::{FortRole, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;

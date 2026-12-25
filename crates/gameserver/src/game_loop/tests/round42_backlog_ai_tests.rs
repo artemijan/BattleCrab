@@ -142,7 +142,7 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 1, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

@@ -13,7 +13,7 @@
 //! reward's. The fairies' pages describe the way to the Altar of Evil (they
 //! are 562's), so the host takes a player who has skipped the rest of it.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::scripts::{fairy_settlement_dailies, swampland_dailies};

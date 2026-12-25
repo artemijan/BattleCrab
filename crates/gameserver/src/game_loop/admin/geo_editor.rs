@@ -62,7 +62,7 @@ const PASSABLE_BG: &str = "L2UI_CH3.minibar_food";
 const BLOCKED_BG: &str = "L2UI_CH3.minibar_arrow";
 
 fn read_admin_htm(world: &World, client_id: u32, name: &str) -> Option<String> {
-    crate::data::htm_cache::read_htm_for_client(
+    crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/admin/{name}", world.data.root),

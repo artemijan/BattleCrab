@@ -783,7 +783,7 @@ fn a_hidden_gms_own_user_info_titles_them_invisible() {
     world.data.root = crate::data::DIST_GAME.to_string();
     let _gm_rx = ingame_player_access(&mut world, 1, 7931, 100);
     let title = |world: &World| -> bool {
-        let v = crate::model::PlayerView::of_world(world, 7931).unwrap();
+        let v = crate::game_loop::character::player_info::player_view(world, 7931).unwrap();
         let pkt = crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
         let marker: Vec<u8> = "[Invisible]"
             .encode_utf16()

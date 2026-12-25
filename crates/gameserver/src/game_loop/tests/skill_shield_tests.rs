@@ -12,7 +12,6 @@ use super::*;
 use crate::data::item_data::SLOT_L_HAND;
 use crate::data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use crate::data::item_data::template::{ItemStats, ItemTemplate};
-use crate::game_loop;
 use crate::model::components::stats::Vitals;
 use crate::model::skill::effects::SkillEffect;
 
@@ -266,7 +265,7 @@ fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = game_loop::npc::npc_combat_stats(
+    let cs = crate::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

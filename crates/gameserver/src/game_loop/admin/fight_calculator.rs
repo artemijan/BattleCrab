@@ -117,7 +117,7 @@ fn simulate(world: &mut World, a: i32, b: i32) -> Option<Tally> {
         att.z,
         def.z,
         position,
-        crate::game_loop::upkeep::game_time::is_night_at(world.now_millis()),
+        crate::model::game_time::is_night_at(world.now_millis()),
     );
     let mut t = Tally::default();
     for _ in 0..ROUNDS {

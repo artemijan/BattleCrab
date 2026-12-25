@@ -8,7 +8,7 @@
 //! that nothing spawns, so the grand bosses count too. F233: the whole command
 //! channel gets credit, for those two take 98 players at the least.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 

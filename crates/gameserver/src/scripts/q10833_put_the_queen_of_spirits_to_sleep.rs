@@ -4,7 +4,7 @@
 //! after "Energy of Sadness and Anger", for those the Unworldly Visitors
 //! trust. F176 on the start button. F237: the last button paid at any step.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const FERIN: i32 = 34054;

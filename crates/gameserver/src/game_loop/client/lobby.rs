@@ -668,7 +668,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     let selected = server_packets::char_selected(
         &bundle.view(),
         s.play_ok1(),
-        crate::game_loop::upkeep::game_time::game_time_minutes(),
+        crate::model::game_time::game_time_minutes(),
     );
 
     // Transition InLobby → Entering, holding the built Player bundle.
@@ -1068,7 +1068,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     if let Some(quests) =
         objects.get_component::<crate::model::components::social::Quests>(&object_id)
     {
-        session.send(ew::quest_list(quests, &world.quests));
+        session.send(ew::quest_list(quests, |name| world.quests.quest_id(name)));
     }
     session.send(ew::ex_rotation(object_id, view.pos.heading));
     // `L2FriendList` — the real roster (Java sends it at this spot).
@@ -1448,7 +1448,7 @@ pub(in crate::game_loop) fn show_clan_notice_at_login(
         return;
     };
     let clan_name = clan_name_or_empty(world, clan_id);
-    let Some(html) = crate::data::htm_cache::read_htm_for(
+    let Some(html) = crate::game_loop::helpers::read_htm_for(
         world,
         object_id,
         format!("{}data/html/clanNotice.htm", world.data.root),
@@ -1477,7 +1477,7 @@ fn show_server_news(world: &World, client_id: u32, object_id: i32) {
     if !world.cfg.general.show_server_news {
         return;
     }
-    let Some(html) = crate::data::htm_cache::read_htm_for(
+    let Some(html) = crate::game_loop::helpers::read_htm_for(
         world,
         object_id,
         format!("{}data/html/servnews.htm", world.data.root),

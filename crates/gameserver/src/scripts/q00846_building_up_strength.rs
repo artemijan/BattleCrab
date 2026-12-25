@@ -9,7 +9,7 @@
 //! Giant Trackers'. The weekly request (840) it reports to is an empty shell
 //! in Java.
 
-use crate::game_loop::character::faction::Faction;
+use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
 use crate::network::server_packets::quest_sounds;

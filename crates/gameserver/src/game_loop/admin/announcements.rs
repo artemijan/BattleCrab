@@ -270,7 +270,7 @@ fn show(world: &mut World, client_id: u32, args: &[&str]) {
 /// in too, so the button restarts the announcement shown.
 fn send_page(world: &World, client_id: u32, page: &str, id: Option<i32>) {
     let path = format!("{}data/html/admin/{page}", world.data.root);
-    let Some(mut html) = crate::data::htm_cache::read_htm_for_client(world, client_id, &path)
+    let Some(mut html) = crate::game_loop::helpers::read_htm_for_client(world, client_id, &path)
     else {
         return;
     };
@@ -305,7 +305,7 @@ fn list(world: &mut World, client_id: u32, args: &[&str]) {
         .and_then(|t| numeric(Some(&t.as_str())))
         .unwrap_or(0) as usize;
     let path = format!("{}data/html/admin/announces-list.htm", world.data.root);
-    let Some(html) = crate::data::htm_cache::read_htm_for_client(world, client_id, &path) else {
+    let Some(html) = crate::game_loop::helpers::read_htm_for_client(world, client_id, &path) else {
         return;
     };
     let all: Vec<_> = world.announcements.by_id.values().collect();
