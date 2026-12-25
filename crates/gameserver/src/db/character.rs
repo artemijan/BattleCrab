@@ -132,6 +132,8 @@ pub struct CharData {
     pub noble: bool,
     /// `nobless` is 2: one of the Exalted.
     pub exalted: bool,
+    /// `characters.faction`: 0 none, 1 good, 2 evil.
+    pub faction: i32,
     /// `character_subclasses` rows for this character (class index 1..N).
     pub subclasses: Vec<crate::model::SubClass>,
     pub char_slot: i32,

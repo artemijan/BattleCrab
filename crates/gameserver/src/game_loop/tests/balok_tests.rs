@@ -189,7 +189,16 @@ fn a_skill_from_behind_may_break_what_protects_him() {
         let at = pos_of(&world, balok).unwrap();
         set_position(&mut world, PLAYER, (at.0, at.1 + dy, at.2));
         world.force_rolls([roll]);
-        crate::game_loop::quests::notify_skill_see(&mut world, PLAYER, balok, BALOK, 1, 1, &[]);
+        crate::game_loop::quests::notify_skill_see(
+            &mut world,
+            PLAYER,
+            balok,
+            BALOK,
+            1,
+            1,
+            &[],
+            false,
+        );
         world.clear_forced_rolls();
         assert_eq!(invincible(&world, balok), holds, "{dy} {roll}");
     }

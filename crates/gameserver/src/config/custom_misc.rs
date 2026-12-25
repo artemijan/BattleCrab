@@ -20,6 +20,7 @@ pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
 pub const FAKE_PLAYERS_CONFIG_FILE: &str = "config/Custom/FakePlayers.ini";
 pub const PASSWORD_CHANGE_CONFIG_FILE: &str = "config/Custom/PasswordChange.ini";
 pub const PVP_ANNOUNCE_CONFIG_FILE: &str = "config/Custom/PvpAnnounce.ini";
+pub const FACTION_SYSTEM_CONFIG_FILE: &str = "config/Custom/FactionSystem.ini";
 
 /// `Custom/CustomMailManager.ini` — the inbound `custom_mail` table poll.
 #[derive(Debug, Clone)]
@@ -272,6 +273,17 @@ pub struct CustomMiscConfig {
     /// `$target` replaced by the two names.
     pub announce_pk_msg: String,
     pub announce_pvp_msg: String,
+    /// `FactionSystem.ini`'s `EnableFactionSystem`
+    /// (`FactionSystemConfig.FACTION_SYSTEM_ENABLED`): the Good-vs-Evil
+    /// custom. False on this dist. Only the faction-guard legs read it here.
+    pub faction_system_enabled: bool,
+    /// `EnableFactionGuards` (True): a guard whose template carries the other
+    /// side's team name as a clan is open to, and attacks, a faction player.
+    pub faction_guards_enabled: bool,
+    /// `GoodTeamName` / `EvilTeamName` ("Good" / "Evil"): the team names, which
+    /// a faction guard's `<clanList>` names.
+    pub faction_good_team_name: String,
+    pub faction_evil_team_name: String,
 }
 
 impl Default for CustomMiscConfig {
@@ -302,6 +314,10 @@ impl Default for CustomMiscConfig {
             announce_pk_pvp_normal_message: true,
             announce_pk_msg: "$killer has slaughtered $target".into(),
             announce_pvp_msg: "$killer has defeated $target".into(),
+            faction_system_enabled: false,
+            faction_guards_enabled: true,
+            faction_good_team_name: "Good".into(),
+            faction_evil_team_name: "Evil".into(),
         }
     }
 }
@@ -317,6 +333,7 @@ impl CustomMiscConfig {
         let fake = PropertiesParser::load_rel(root, FAKE_PLAYERS_CONFIG_FILE);
         let password = PropertiesParser::load_rel(root, PASSWORD_CHANGE_CONFIG_FILE);
         let announce = PropertiesParser::load_rel(root, PVP_ANNOUNCE_CONFIG_FILE);
+        let faction = PropertiesParser::load_rel(root, FACTION_SYSTEM_CONFIG_FILE);
         Self {
             online_command: online.get_bool("EnableOnlineCommand", d.online_command),
             shop_min_range_from_player: shop
@@ -355,6 +372,12 @@ impl CustomMiscConfig {
             ),
             announce_pk_msg: announce.get_string("AnnouncePkMsg", &d.announce_pk_msg),
             announce_pvp_msg: announce.get_string("AnnouncePvpMsg", &d.announce_pvp_msg),
+            faction_system_enabled: faction
+                .get_bool("EnableFactionSystem", d.faction_system_enabled),
+            faction_guards_enabled: faction
+                .get_bool("EnableFactionGuards", d.faction_guards_enabled),
+            faction_good_team_name: faction.get_string("GoodTeamName", &d.faction_good_team_name),
+            faction_evil_team_name: faction.get_string("EvilTeamName", &d.faction_evil_team_name),
         }
     }
 }
@@ -394,6 +417,10 @@ mod tests {
         assert!(!misc.announce_pk_pvp && misc.announce_pk_pvp_normal_message);
         assert_eq!(misc.announce_pk_msg, "$killer has slaughtered $target");
         assert_eq!(misc.announce_pvp_msg, "$killer has defeated $target");
+        assert!(!misc.faction_system_enabled, "EnableFactionSystem = False");
+        assert!(misc.faction_guards_enabled, "EnableFactionGuards = True");
+        assert_eq!(misc.faction_good_team_name, "Good");
+        assert_eq!(misc.faction_evil_team_name, "Evil");
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);
         assert_eq!(misc.buffer_max_schemes, 4, "BufferMaxSchemesPerChar = 4");

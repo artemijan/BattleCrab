@@ -3461,3 +3461,7 @@ reason = "Two different login-link packets (SendMail, ReplyCharacters): opcode, 
 [[ignore]]
 fingerprint = "913dfed9b56d797b"
 reason = "Default impls of unrelated config types"
+
+[[ignore]]
+fingerprint = "9a99de8f092a6be5"
+reason = "same-shaped closure over different data"

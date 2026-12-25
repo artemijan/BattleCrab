@@ -623,7 +623,7 @@ fn beast_farm_world(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn feed(world: &mut World, player: i32, beast: i32, skill: i32) {
     let npc_id = crate::game_loop::npc::npc_id_of(world, beast).unwrap();
-    quests::notify_skill_see(world, player, beast, npc_id, skill, 1, &[beast]);
+    quests::notify_skill_see(world, player, beast, npc_id, skill, 1, &[beast], false);
 }
 
 /// Golden spice on a baby grows it (the first stage always grows), and the
@@ -642,6 +642,7 @@ fn spice_grows_the_baby_and_the_wrong_spice_does_not() {
         SKILL_GOLDEN_SPICE,
         1,
         &[5001],
+        false,
     );
     assert_eq!(npc_count(&mut world, BABY_KOOKABURRA), 1, "not a target");
 

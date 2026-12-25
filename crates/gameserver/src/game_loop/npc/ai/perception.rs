@@ -305,12 +305,16 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::w
     };
     let mut pks = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
     // `getReputation() < 0` is the whole test: a clean player walks past a
-    // guard untouched no matter how close.
+    // guard untouched no matter how close — unless, with the faction guards
+    // on (`FactionSystem.ini`, off on the dist), the player is of the other
+    // side: `isAggressiveTowards` ends in `target.isAutoAttackable(me)`, whose
+    // `Guard` arm opens such a player.
     pks.retain(|&pid| {
         world
             .objects
             .get_component::<crate::model::Player>(&pid)
             .is_some_and(|p| p.reputation < 0)
+            || crate::game_loop::combat::pvp::faction_guard_hostile(world, pid, npc_oid)
     });
     // Guards run the same `isAggressiveTowards` (Java `Guard extends
     // Attackable`), so stealth and fake death hide a PK from them too.

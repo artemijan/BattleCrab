@@ -45,7 +45,7 @@ fn go_to(world: &mut World, npc: i32) {
 /// The player uses `skill` on `npc`.
 fn use_on(world: &mut World, npc_id: i32, skill: i32) {
     let npc = npc_here(world, npc_id);
-    notify_skill_see(world, PLAYER, npc, npc_id, skill, 1, &[npc]);
+    notify_skill_see(world, PLAYER, npc, npc_id, skill, 1, &[npc], false);
 }
 
 #[test]

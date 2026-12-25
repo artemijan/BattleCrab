@@ -710,7 +710,7 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
     // A normal skill seen does nothing; the Dewdrop (2276) seen kills it
     // (Java `onSkillSee`, whatever the cast's target).
     let id = crate::game_loop::npc::npc_id_of(&world, portrait0).unwrap();
-    crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 1234, 1, &[]);
+    crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 1234, 1, &[], false);
     assert!(
         !world
             .objects
@@ -718,7 +718,7 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
             .unwrap()
             .dead
     );
-    crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 2276, 1, &[]);
+    crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 2276, 1, &[], false);
     assert!(
         world
             .objects

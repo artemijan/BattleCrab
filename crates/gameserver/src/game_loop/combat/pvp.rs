@@ -224,7 +224,8 @@ fn same_command_channel(world: &World, a_oid: i32, b_oid: i32) -> bool {
 /// 10. Anything else: a PK or a flagged player.
 ///
 /// Left: `wantsPeace` (never set at this revision, always 0), the faction
-/// system's good/evil (off on the dist).
+/// system's good-versus-evil player leg (off on the dist; its guard leg is
+/// ported, [`faction_guard_hostile`]).
 pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::npc::npc_template;
     use crate::game_loop::servitor::owner_of;
@@ -358,11 +359,36 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
                     .and_then(|id| world.sieges.get(&id))
                     .is_some_and(|s| s.is_attacker(clan));
         }
+        // `attacker instanceof Guard`: the faction guard of the other side
+        // (`FactionSystem.ini`, off on the dist), then "Guards attack only PK
+        // players".
         if t.is_guard() {
-            return is_pk(world, target_oid);
+            return faction_guard_hostile(world, target_oid, attacker_oid)
+                || is_pk(world, target_oid);
         }
     }
     is_pk(world, target_oid) || flag_of(world, target_oid) > 0
+}
+
+/// The faction-guard test of `Guard.isAutoAttackable`, `Guard.onAction` and
+/// `Player.isAutoAttackable`'s `Guard` arm: with `EnableFactionSystem` and
+/// `EnableFactionGuards`, a good player and a guard whose template is of the
+/// evil team's clan (`isClan(FACTION_EVIL_TEAM_NAME)`, the generic `ALL` clan
+/// included), or an evil player and a guard of the good team's. The caller
+/// has checked the guard is a `Guard`. Off on this dist.
+pub(crate) fn faction_guard_hostile(world: &World, player_oid: i32, guard_oid: i32) -> bool {
+    let cfg = &world.cfg.custom_misc;
+    if !cfg.faction_system_enabled || !cfg.faction_guards_enabled {
+        return false;
+    }
+    let Some(player) = world.objects.get_component::<Player>(&player_oid) else {
+        return false;
+    };
+    let Some(template) = crate::game_loop::npc::npc_template(world, guard_oid) else {
+        return false;
+    };
+    (player.is_good && template.is_clan(std::slice::from_ref(&cfg.faction_evil_team_name)))
+        || (player.is_evil && template.is_clan(std::slice::from_ref(&cfg.faction_good_team_name)))
 }
 
 /// Java `Creature.getActingPlayer()` — the player behind an actor.

@@ -23,7 +23,6 @@ need an audit first. V items come first in each group.
 ## NPC/AI
 
 - [ ] **M** Saved-move tail: a move saved after a cast while skill-blocked (not stunned) gets one more ActionFailed on the next tick if an `Intent` stands, then is dropped (Java keeps it until the next event) — round44-backlog-ai §Left
-- [ ] **M** Guard/aggro tail: the faction-guard legs of `Guard.isAutoAttackable`/`onAction` (faction system not ported); the skill-see scan's player gate covers only players and servitors (Java also decoy, totem, trap, Incarnation casters, crediting support hate to the player behind a totem); `AltMobAgroInPeaceZone` read but not consulted — round44-backlog-npc §Left
 - [ ] **M** Respawn object-id reuse tail: instance, fortress and siege-guard respawns still allocate a new object id where Java's `Spawn.respawnNpc(oldNpc)` keeps the object (the spawn-line and GM-spawn respawns keep it since round 44) — round44-backlog-ai §Left
 ## Network/packets
 

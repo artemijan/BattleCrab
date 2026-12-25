@@ -58,6 +58,128 @@ pub(super) fn live_cast_skill(
     Some((cast, skill))
 }
 
+/// What `callSkill`'s skill-see scan found: the player behind the cast, whether
+/// a summon cast it, and the NPCs within 1000 of the player.
+pub(crate) struct SkillSeeScan {
+    player: i32,
+    caster_is_summon: bool,
+    witnesses: Vec<i32>,
+}
+
+/// `callSkill`'s `final Player player = caster.asPlayer(); if (player != null)`
+/// and its `forEachVisibleObjectInRange(player, Npc.class, 1000, …)`. Only a
+/// cast with a player behind it is seen — the player's own, their summon's,
+/// or that of a decoy, symbol totem, trap or Incarnation they summoned
+/// ([`caster_has_player`]); `None` otherwise (an NPC that cast a beneficial
+/// skill on itself came to hate itself here once). Java scans **every NPC
+/// within 1000 of the player** — not of the summon, totem or trap that cast,
+/// and not just the skill's targets: a mob can react to a spell aimed at
+/// something else. This narrowed to the target set until 2026-08-05, which
+/// happened to satisfy quest 350 (a single-target cast on the mob it watches)
+/// and so looked correct.
+pub(crate) fn skill_see_scan(world: &World, caster: i32) -> Option<SkillSeeScan> {
+    const SKILL_SEE_RANGE: f64 = 1000.0;
+    if !caster_has_player(world, caster) {
+        return None;
+    }
+    let player = crate::game_loop::combat::pvp::acting_player(world, caster);
+    // `caster.isSummon()`: a pet or a servitor — what `OnNpcSkillSee` is told,
+    // and who the support hate goes to.
+    let caster_is_summon = crate::game_loop::servitor::owner_of(world, caster).is_some();
+    let witnesses = match (
+        maybe_position(world, player),
+        position::region_cell_of(world, player),
+    ) {
+        (Some(pos), Some(region)) => world
+            .npcs_visible_from(region)
+            .into_iter()
+            .filter(|oid| {
+                world
+                    .objects
+                    .get_component::<Position>(oid)
+                    .is_some_and(|p| pos.distance_2d(p) <= SKILL_SEE_RANGE)
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(SkillSeeScan {
+        player,
+        caster_is_summon,
+        witnesses,
+    })
+}
+
+/// The body of the skill-see scan, after the effects: `OnNpcSkillSee` for each
+/// witness, the support hate, then the raid curse.
+pub(crate) fn skill_see_react(
+    world: &mut World,
+    caster: i32,
+    scan: SkillSeeScan,
+    skill: &Skill,
+    affected: &[i32],
+) {
+    let SkillSeeScan {
+        player,
+        caster_is_summon,
+        witnesses,
+    } = scan;
+    for witness in witnesses {
+        if let Some(npc_id) = npc::npc_id_of(world, witness) {
+            // `new OnNpcSkillSee(npc, player, skill, caster.isSummon(), targets)`.
+            crate::game_loop::quests::notify_skill_see(
+                world,
+                player,
+                witness,
+                npc_id,
+                skill.id,
+                skill.level,
+                affected,
+                caster_is_summon,
+            );
+        }
+        // Java's "On Skill See logic", in the same loop: a *beneficial* skill
+        // (`effectPoint > 0`) cast near an attackable that is already fighting
+        // draws hate onto the caster — the reason healing the tank pulls the
+        // mob onto the healer. It fires when the mob's current target is one of
+        // the skill's targets, or when the mob is itself a target.
+        //
+        // Hate is `effectPoint * 150 / (level + 7)`, and the *caster* credited
+        // is the summon when a summon cast it, otherwise the player
+        // (`caster.isSummon() ? caster : player`) — the player behind a
+        // totem, trap, decoy or Incarnation.
+        // `npcMob.isAttackable() && attackable.getAI().getIntention() ==
+        // AI_INTENTION_ATTACK`. The port has no `TargetRef` on NPCs — the aggro
+        // list *is* the target, and `npc_ai` already documents `most_hated` as
+        // standing in for `getTarget()`.
+        let fighting = world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&witness)
+            .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
+            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable())
+            // `npc.isAttackable() && !npc.isFakePlayer()`.
+            && !crate::game_loop::npc::fake_player::is_fake(world, witness);
+        if skill.effect_point > 0 && fighting {
+            let npc_target = world
+                .objects
+                .get_component::<crate::model::npc::AggroList>(&witness)
+                .and_then(|a| a.most_hated());
+            let relevant = affected
+                .iter()
+                .any(|&t| Some(t) == npc_target || t == witness);
+            if relevant {
+                let level = npc::npc_template(world, witness).map_or(1, |tpl| tpl.level);
+                let hate = f64::from(skill.effect_point) * 150.0 / f64::from(level + 7);
+                let credited = if caster_is_summon { caster } else { player };
+                crate::game_loop::npc::minions::add_hate(world, witness, credited, hate);
+            }
+        }
+    }
+    // The scan's raid curse: an over-levelled player casting near a raid boss
+    // that is fighting. Java's scan curses `player`, so a summon's, totem's or
+    // trap's cast curses the player behind it, by their level.
+    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, player, skill.is_bad());
+}
+
 /// Port of `SkillCaster.launchSkill` (phase 1): re-check `effectRange`
 /// (failure → SM 748 + a *quiet* stop, `stopCasting(false)` — Java only
 /// sends `MagicSkillCanceled` on explicit aborts), broadcast
@@ -294,34 +416,9 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             &skill,
         )
     };
-    // `Npc.onSkillSee` witnesses. Java scans **every NPC within 1000 units of
-    // the caster** (`forEachVisibleObjectInRange(player, Npc.class, 1000, …)`),
-    // not just the skill's targets — a mob can react to a spell aimed at
-    // something else. This narrowed to the target set until 2026-08-05, which
-    // happened to satisfy quest 350 (a single-target cast on the mob it
-    // watches) and so looked correct.
-    const SKILL_SEE_RANGE: f64 = 1000.0;
-    // `if (player != null)`: only a player's cast, or their summon's, is seen.
-    // An NPC that cast a beneficial skill on itself came to hate itself here.
-    let by_player = world
-        .objects
-        .has_component::<crate::model::Player>(&player_object_id)
-        || crate::game_loop::servitor::owner_of(world, player_object_id).is_some();
-    let caster_pos = maybe_position(world, player_object_id);
-    let caster_region = position::region_cell_of(world, player_object_id);
-    let skill_see_witnesses: Vec<i32> = match (caster_pos, caster_region) {
-        (Some(pos), Some(region)) if by_player => world
-            .npcs_visible_from(region)
-            .into_iter()
-            .filter(|oid| {
-                world
-                    .objects
-                    .get_component::<Position>(oid)
-                    .is_some_and(|p| pos.distance_2d(p) <= SKILL_SEE_RANGE)
-            })
-            .collect(),
-        _ => Vec::new(),
-    };
+    // `callSkill`'s skill-see scan (`Npc.onSkillSee` and the support hate),
+    // taken before the effects land; `None` without a player behind the cast.
+    let skill_see = skill_see_scan(world, player_object_id);
     // The skill's target list, kept for the support-aggro test below (the
     // effect loop consumes `affected`).
     let affected_for_hate = affected.clone();
@@ -383,7 +480,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     world.skill_item_potion = cast.item_potion;
     // `final Player player = caster.asPlayer(); if (player != null)`: the
     // hate/PvP consequences below are a player's (or a summon's, …) only.
-    let consequences = caster_has_player(world, player_object_id);
+    let consequences = skill_see.is_some();
     for target_oid in affected {
         // Each target is re-checked: an AoE's effects on an early target can
         // kill or despawn a later one (Java re-resolves through the world too).
@@ -407,59 +504,11 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         cast.target_object_id,
     );
 
-    // `Npc.onSkillSee` for each NPC that saw the cast, plus the support-aggro
-    // rule that shares Java's scan.
-    for witness in skill_see_witnesses {
-        let npc_id = npc::npc_id_of(world, witness);
-        if let Some(npc_id) = npc_id {
-            crate::game_loop::quests::notify_skill_see(
-                world,
-                player_object_id,
-                witness,
-                npc_id,
-                cast.skill_id,
-                cast.skill_level,
-                &affected_for_hate,
-            );
-        }
-        // Java's "On Skill See logic", in the same loop: a *beneficial* skill
-        // (`effectPoint > 0`) cast near an attackable that is already fighting
-        // draws hate onto the caster — the reason healing the tank pulls the
-        // mob onto the healer. It fires when the mob's current target is one of
-        // the skill's targets, or when the mob is itself a target.
-        //
-        // Hate is `effectPoint * 150 / (level + 7)`, and the *caster* credited
-        // is the summon when a summon cast it, otherwise the player.
-        // `npcMob.isAttackable() && attackable.getAI().getIntention() ==
-        // AI_INTENTION_ATTACK`. The port has no `TargetRef` on NPCs — the aggro
-        // list *is* the target, and `npc_ai` already documents `most_hated` as
-        // standing in for `getTarget()`.
-        let fighting = world
-            .objects
-            .get_component::<crate::model::npc::NpcAi>(&witness)
-            .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
-            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable())
-            // `npc.isAttackable() && !npc.isFakePlayer()`.
-            && !crate::game_loop::npc::fake_player::is_fake(world, witness);
-        if skill.effect_point > 0 && fighting {
-            let npc_target = world
-                .objects
-                .get_component::<crate::model::npc::AggroList>(&witness)
-                .and_then(|a| a.most_hated());
-            let relevant = affected_for_hate
-                .iter()
-                .any(|&t| Some(t) == npc_target || t == witness);
-            if relevant {
-                let level = npc::npc_template(world, witness).map_or(1, |tpl| tpl.level);
-                let hate = f64::from(skill.effect_point) * 150.0 / f64::from(level + 7);
-                crate::game_loop::npc::minions::add_hate(world, witness, player_object_id, hate);
-            }
-        }
+    // `Npc.onSkillSee` for each NPC that saw the cast, the support-aggro rule
+    // and the raid curse that share Java's scan.
+    if let Some(scan) = skill_see {
+        skill_see_react(world, player_object_id, scan, &skill, &affected_for_hate);
     }
-
-    // The skill-see scan's raid curse: an over-levelled player casting near a
-    // raid boss that is fighting.
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, player_object_id, skill.is_bad());
 
     apply_self_effects(world, player_object_id, &skill);
     // The tail of `Skill.activateSkill`: the shot is spent once per cast,

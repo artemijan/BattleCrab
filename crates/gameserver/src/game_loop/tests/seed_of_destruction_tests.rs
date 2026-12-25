@@ -363,6 +363,7 @@ fn a_seed_is_gathered_and_grows_again() {
         5780,
         1,
         &[seed],
+        false,
     );
     world.clear_forced_rolls();
     assert_eq!(item_count(&world, PLAYER, 14016), 2);
@@ -377,6 +378,7 @@ fn a_seed_is_gathered_and_grows_again() {
         5780,
         1,
         &[seed],
+        false,
     );
     assert_eq!(item_count(&world, PLAYER, 14016), 2);
     pass(&mut world, 661);

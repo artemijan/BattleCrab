@@ -248,7 +248,16 @@ fn the_stakato_leader_feeds_on_its_pack() {
 fn the_cocoon_hatches_a_chief() {
     let (mut world, _rx) = world_of(100);
     let cocoon = npc_here(&mut world, 18793);
-    quests::dispatch::notify_skill_see(&mut world, PLAYER, cocoon, 18793, 2905, 1, &[cocoon]);
+    quests::dispatch::notify_skill_see(
+        &mut world,
+        PLAYER,
+        cocoon,
+        18793,
+        2905,
+        1,
+        &[cocoon],
+        false,
+    );
     assert!(is_dead(&world, cocoon));
     let chief = all(&world, &[25667])[0];
     assert!(hates(&world, chief, PLAYER));

@@ -346,7 +346,7 @@ fn santa_is_saved_and_says_thanks() {
         .unwrap()
         .level = 85;
     let cast = |world: &mut World, skill: i32| {
-        game_loop::quests::notify_skill_see(world, ME, thomas, THOMAS, skill, 1, &[ME]);
+        game_loop::quests::notify_skill_see(world, ME, thomas, THOMAS, skill, 1, &[ME], false);
     };
     // Before he has challenged, a throw is nothing.
     cast(&mut world, 21014);

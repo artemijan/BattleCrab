@@ -28,6 +28,8 @@ async fn user_info_test() {
 
         is_noble: false,
         is_exalted: false,
+        is_good: false,
+        is_evil: false,
 
         class_index: 0,
 

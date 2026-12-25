@@ -207,7 +207,9 @@ fn q753_reacting_to_a_crisis() {
 
     let hp = |world: &World| game_loop::helpers::hp_fraction(world, generator).unwrap();
     let vaccinate = |world: &mut World, targets: &[i32]| {
-        game_loop::quests::notify_skill_see(world, PLAYER, generator, 19296, 9584, 1, targets);
+        game_loop::quests::notify_skill_see(
+            world, PLAYER, generator, 19296, 9584, 1, targets, false,
+        );
     };
     vaccinate(&mut world, &[verna]);
     assert!(hp(&world) > 0.99);

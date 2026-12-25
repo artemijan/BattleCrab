@@ -154,7 +154,7 @@ fn collect(world: &mut World, maguen: i32) -> i32 {
         let shows = world.objects.get_component::<Npc>(&maguen).unwrap();
         let colour = shows.display_effect;
         if (1..=3).contains(&colour) {
-            quests::notify_skill_see(world, PLAYER, maguen, 18839, 9060, 1, &[]);
+            quests::notify_skill_see(world, PLAYER, maguen, 18839, 9060, 1, &[], false);
             return colour;
         }
     }
@@ -226,7 +226,7 @@ fn plasmas_become_powers_or_explode() {
             cast_on(&mut world, PLAYER, (plasma, level));
         }
         drain(&mut rx);
-        quests::notify_skill_see(&mut world, PLAYER, maguen, 18839, 9060, 1, &[]);
+        quests::notify_skill_see(&mut world, PLAYER, maguen, 18839, 9060, 1, &[], false);
         pass(&mut world, 7);
         let powers = [6343, 6365, 6366];
         let power = powers.into_iter().any(|p| has_buff(&world, PLAYER, p));

@@ -47,7 +47,7 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
     (
         "characters",
         "faction",
-        "the faction system is post-Interlude",
+        "read at login for the faction guards (EnableFactionSystem, off on the dist); nothing in the port picks a side, so nothing writes it back",
     ),
     (
         "characters",

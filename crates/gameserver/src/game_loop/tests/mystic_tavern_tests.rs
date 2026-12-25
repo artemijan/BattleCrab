@@ -259,7 +259,16 @@ fn the_story_of_tauti() {
     v.cur_hp = f64::from(v.max_hp);
     let p = pos_of(&world, flower).unwrap();
     stand(&mut world, PLAYER, p);
-    quests::dispatch::notify_skill_see(&mut world, PLAYER, flower, 19606, 1011, 1, &[flower]);
+    quests::dispatch::notify_skill_see(
+        &mut world,
+        PLAYER,
+        flower,
+        19606,
+        1011,
+        1,
+        &[flower],
+        false,
+    );
     assert_eq!(item_count(&world, PLAYER, 46554), 1);
     let hurt = |world: &World| {
         let flowers = alive(world, id, 19606);
@@ -303,7 +312,16 @@ fn the_story_of_tauti() {
         stand(&mut world, who, p);
     }
     let picked = alive(&world, id, 19606).len();
-    quests::dispatch::notify_skill_see(&mut world, PLAYER, tombstone, 19607, 18513, 1, &[PLAYER]);
+    quests::dispatch::notify_skill_see(
+        &mut world,
+        PLAYER,
+        tombstone,
+        19607,
+        18513,
+        1,
+        &[PLAYER],
+        false,
+    );
     assert_eq!(alive(&world, id, 19606).len(), picked + 1);
     strike(&mut world, tombstone, 0.1);
     npc_do_die(&mut world, tombstone, PLAYER);

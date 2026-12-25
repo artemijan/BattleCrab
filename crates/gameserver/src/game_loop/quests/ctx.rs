@@ -148,7 +148,8 @@ impl<'w> QuestCtx<'w> {
 
     /// `onAttack` context: whether the blow came from the player's servitor/pet
     /// (Java's `boolean isSummon`). Meaningful only inside
-    /// [`QuestScript::on_attack`].
+    /// [`QuestScript::on_attack`], `on_kill` and `on_skill_see` (whether the
+    /// pet or servitor cast the skill seen).
     pub fn attack_is_summon(&self) -> bool {
         self.attack_is_summon
     }

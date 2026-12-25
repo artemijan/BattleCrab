@@ -114,6 +114,7 @@ fn q10273_and_q10274_lekons_lessons() {
             2630,
             1,
             &[oid],
+            false,
         );
         assert!(game_loop::helpers::is_dead(&world, oid), "the stone breaks");
     }
