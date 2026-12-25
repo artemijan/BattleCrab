@@ -6,8 +6,8 @@
 //! daily (491); the Judicator transfer (61), the Varka and Ketra dailies
 //! (764, 765) and Rooney's lavasauruses (901).
 
+use super::fields_of_massacre_tests::letter;
 use super::forsaken_plains_tests::stand_at;
-use super::swamp_and_forest_tests::letter;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 
@@ -521,7 +521,7 @@ const Q10372: &str = "Q10372_PurgatoryVolvere";
 const GERKENSHTEIN: i32 = 33648;
 
 /// Kills `npc_id` until the quest leaves `cond` (the drops are rolled).
-fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
+pub(crate) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
     for _ in 0..2000 {
         if quest_cond(world, PLAYER, quest) != Some(cond) {
             return;

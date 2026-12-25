@@ -3,8 +3,8 @@
 //! line (10795–10797); and the Goddard-side dailies and repeatables (476,
 //! 485, 621, 763).
 
+use super::fields_of_massacre_tests::letter;
 use super::forsaken_plains_tests::stand_at;
-use super::swamp_and_forest_tests::letter;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 

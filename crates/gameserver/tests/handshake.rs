@@ -173,14 +173,8 @@ async fn auth_login_before_protocol_version_closes() {
 /// anyone else gets through as usual.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_banned_address_is_refused_on_accept() {
-    use migration::MigratorTrait;
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    let db = entities::sea_orm::SqlxSqliteConnector::from_sqlx_sqlite_pool(pool.clone());
-    migration::Migrator::up(&db, None).await.unwrap();
+    use entities::sea_orm::ConnectionTrait;
+    let ban_db = migration::testing::migrated_in_memory().await;
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -189,7 +183,7 @@ async fn a_banned_address_is_refused_on_accept() {
         listener,
         gameserver::game_loop::channel::net_event_tx(net_tx),
         Arc::new(cfg()),
-        Some(db),
+        Some(ban_db.clone()),
     ));
 
     // Not banned: connected as usual.
@@ -198,8 +192,8 @@ async fn a_banned_address_is_refused_on_accept() {
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
     // `127.0.0.0` covers 127.*: refused and closed.
-    sqlx::query("INSERT INTO ip_bans (ip, expires_at) VALUES ('127.0.0.0', 0)")
-        .execute(&pool)
+    ban_db
+        .execute_unprepared("INSERT INTO ip_bans (ip, expires_at) VALUES ('127.0.0.0', 0)")
         .await
         .unwrap();
     // Past `FastConnectionTime`, so the flood rule is not what refuses it.

@@ -18,7 +18,6 @@ use loginserver::config::LoginConfig;
 use loginserver::context::LoginContext;
 use loginserver::controller::{ControllerSettings, spawn};
 use loginserver::network::client_connection;
-use migration::MigratorTrait;
 use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
@@ -61,14 +60,6 @@ pub fn test_config() -> LoginConfig {
     }
 }
 
-/// Builds the real schema, the same way a deployment does: `Migrator::up`.
-///
-/// Hand-written `CREATE TABLE`s used to live here and drifted from dist —
-/// which is the failure mode the migrations exist to end.
-pub async fn setup_schema(db: &DatabaseConnection) {
-    migration::Migrator::up(db, None).await.unwrap();
-}
-
 pub struct TestServer {
     pub addr: std::net::SocketAddr,
     pub gs_addr: std::net::SocketAddr,
@@ -79,9 +70,8 @@ pub struct TestServer {
 }
 
 pub async fn start_server(config: LoginConfig) -> TestServer {
-    let test_db = commons::db::testing::TestDb::new("login").await;
+    let test_db = migration::testing::migrated_db("login").await;
     let db = commons::db::connect(&test_db.url, 2).await.unwrap();
-    setup_schema(&db).await;
     // Seed the stock gameservers row + server names like dist data.
     entities::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await

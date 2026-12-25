@@ -16,7 +16,7 @@ mod pet_packets;
 mod pet_summon;
 mod progression;
 mod pvp;
-mod servitor;
+pub(super) mod servitor;
 mod shots;
 mod skills;
 

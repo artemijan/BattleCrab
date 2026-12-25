@@ -23,7 +23,7 @@ fn boat_announced(packets: &[Vec<u8>], msg_id: u32) -> bool {
 }
 
 /// A non-dock waypoint at `(x, y)` with test-scale speeds.
-fn wp(x: i32, y: i32) -> VehiclePathPoint {
+pub(crate) fn wp(x: i32, y: i32) -> VehiclePathPoint {
     VehiclePathPoint {
         x,
         y,
@@ -37,7 +37,7 @@ fn wp(x: i32, y: i32) -> VehiclePathPoint {
 }
 
 /// A harbor waypoint at `(x, y)` carrying the route's schedule 0.
-fn dock(x: i32, y: i32) -> VehiclePathPoint {
+pub(crate) fn dock(x: i32, y: i32) -> VehiclePathPoint {
     VehiclePathPoint {
         dock: true,
         schedule: Some(0),

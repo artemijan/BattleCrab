@@ -4,6 +4,8 @@
 //! `ConsumeBody`'s own-target check, the SWEEP "earned" message, the
 //! instance gate on recalls and `SummonNpc`'s count and `singleInstance`.
 
+use super::confuse_tests::set_hate;
+use super::geo_vertical_tests::hate_on;
 use super::*;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
 use data::model::skill::effects::SkillEffect;
@@ -27,25 +29,6 @@ fn skill(id: i32, effect: SkillEffect) -> Skill {
         effects: vec![effect],
         ..Default::default()
     }
-}
-
-fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
-    world
-        .objects
-        .get_component::<AggroList>(&npc)
-        .and_then(|a| a.0.get(&target).map(|i| i.hate))
-        .unwrap_or(0.0)
-}
-
-fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
-    world
-        .objects
-        .get_component_mut::<AggroList>(&npc)
-        .unwrap()
-        .0
-        .entry(target)
-        .or_default()
-        .hate = hate;
 }
 
 fn register(world: &mut World, id: i32, type_name: &str, clans: &[&str], help_range: i32) {

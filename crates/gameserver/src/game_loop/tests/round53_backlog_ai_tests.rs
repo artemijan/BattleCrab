@@ -5,6 +5,7 @@
 //! restores an NPC's invul flag around its blow while `//kill_menu` does not.
 //! Deterministic: rolls are seeded, no wall clock is read.
 
+use super::frintezza_tests::invul;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::combat::target;
@@ -155,13 +156,6 @@ fn gm_and_invul_mob() -> (World, UnboundedReceiver<bytes::Bytes>) {
     target::set_target(&mut world, 1, GM, Some(MOB));
     drain(&mut gm);
     (world, gm)
-}
-
-fn invul(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<AdminFlags>(&oid)
-        .is_some_and(|f| f.invul)
 }
 
 /// `AdminKill`: an invulnerable NPC loses the flag for the blow, dies, and

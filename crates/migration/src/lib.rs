@@ -28,6 +28,8 @@ mod m20261029_000001_paperdoll_37;
 mod m20261030_000001_drop_interlude_tables;
 mod m20261220_000001_fort_seed;
 mod m20261224_000001_stale_class_buffs;
+#[doc(hidden)]
+pub mod testing;
 
 pub struct Migrator;
 

@@ -23,7 +23,7 @@ const EMBRYO: i32 = 27521;
 const SUSPICIOUS_BOX: i32 = 33994;
 const EMBRYO_PURIFIER: i32 = 27540;
 
-fn letter(world: &mut World, id: i32) {
+pub(crate) fn letter(world: &mut World, id: i32) {
     crate::game_loop::quests::dispatch::notify_tutorial_mark(world, 1, PLAYER, id);
     crate::game_loop::quests::dispatch::handle_tutorial_bypass(
         world,

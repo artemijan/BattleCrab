@@ -2,20 +2,14 @@
 //! whatever was there, an automatic one only ever lengthens it.
 
 use entities::repo::ip_bans::{active_for, ban, ban_at_least};
-use entities::sea_orm::{Database, DatabaseConnection};
-use migration::MigratorTrait;
 
-async fn migrated() -> DatabaseConnection {
-    let db = Database::connect("sqlite::memory:").await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
-    db
-}
+use migration::testing::migrated_in_memory;
 
 const NOW: i64 = 1_759_000_000_000;
 
 #[tokio::test]
 async fn an_automatic_ban_never_shortens_one_in_force() {
-    let db = migrated().await;
+    let db = migrated_in_memory().await;
     ban(&db, "10.0.0.1", 0, "admin", "admin@example.com", NOW)
         .await
         .unwrap();

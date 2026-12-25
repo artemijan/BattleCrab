@@ -17,7 +17,7 @@ fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn shift_click(
+pub(crate) fn shift_click(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     oid: i32,
@@ -27,7 +27,7 @@ fn shift_click(
     drain(rx)
 }
 
-fn target_of(world: &World, oid: i32) -> Option<i32> {
+pub(crate) fn target_of(world: &World, oid: i32) -> Option<i32> {
     world
         .objects
         .get_component::<TargetRef>(&oid)

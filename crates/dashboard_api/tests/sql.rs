@@ -13,7 +13,6 @@ use std::sync::Arc;
 use entities::sea_orm::{
     ConnectionTrait, DatabaseConnection, DbErr, TryGetable, TryGetableMany, Value,
 };
-use migration::MigratorTrait;
 
 /// The test's database: the connection the app is handed, kept alive with the
 /// scratch database behind it, which goes when the last clone does.
@@ -26,9 +25,8 @@ pub struct TestPool {
 impl TestPool {
     /// A fresh database with the real schema, from the migrations.
     pub async fn migrated() -> Self {
-        let scratch = commons::db::testing::TestDb::new("dashboard").await;
+        let scratch = migration::testing::migrated_db("dashboard").await;
         let db = commons::db::connect(&scratch.url, 2).await.unwrap();
-        migration::Migrator::up(&db, None).await.unwrap();
         Self {
             db,
             _scratch: Arc::new(scratch),

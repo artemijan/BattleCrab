@@ -1253,7 +1253,7 @@ fn knows(world: &World, skill_id: i32, who: i32) -> bool {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn character_create_inserts_into_real_schema() {
     // The real schema, from the migrations.
-    let test_db = migrated_db("create").await;
+    let test_db = migration::testing::migrated_db("create").await;
     let url = test_db.url.clone();
 
     let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -3931,22 +3931,6 @@ fn teleporter_world(adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     }
     drain(&mut rx);
     (world, rx)
-}
-
-/// A fresh database built by the migrations — the same schema production gets
-/// from `l2r-migrate up`: SQLite, or PostgreSQL under `L2R_TEST_DATABASE_URL`.
-/// The test removes it when it is done.
-///
-/// Not a copy of the untracked runtime `salvation.db`: that made the
-/// test skip on a fresh clone or CI, and fail whenever someone's local copy was
-/// stale or empty, with an error that pointed nowhere near the cause.
-pub(crate) async fn migrated_db(tag: &str) -> commons::db::testing::TestDb {
-    use migration::MigratorTrait;
-    let test_db = commons::db::testing::TestDb::new(tag).await;
-    let db = commons::db::connect(&test_db.url, 1).await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
-    db.close().await.unwrap();
-    test_db
 }
 
 /// Switch off a caster's random-damage spread (`Stat.RANDOM_DAMAGE`, 10 on

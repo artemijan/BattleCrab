@@ -1,6 +1,7 @@
 //! Round 24 backlog, Network/packets second half
 //! (`parity-audit-2026-12-24-round24-backlog-net-b`).
 
+use super::round14_npc_dialogs_messages_tests::npc_say_ids;
 use super::*;
 
 use data::item_data::template::ItemTemplate;
@@ -12,13 +13,6 @@ use network::server_packets::SmParam;
 const CID: u32 = 1;
 const PLAYER: i32 = 9401;
 const SPOT: (i32, i32, i32) = (1000, 1000, 0);
-
-fn npc_say_ids(out: &[Vec<u8>]) -> Vec<i32> {
-    out.iter()
-        .filter(|p| p[0] == server_packets::opcodes::NPC_SAY)
-        .map(|p| i32::from_le_bytes(p[9..13].try_into().unwrap()))
-        .collect()
-}
 
 fn i32_at(pkt: &[u8], at: usize) -> i32 {
     i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap())

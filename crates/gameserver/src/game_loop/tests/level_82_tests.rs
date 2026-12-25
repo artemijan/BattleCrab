@@ -80,7 +80,7 @@ fn q631_delicious_top_choice_meat() {
     talk(&mut world, tunatun, Q631);
     event(&mut world, tunatun, Q631, "quest_accept");
     assert_eq!(quest_cond(&world, PLAYER, Q631), Some(1));
-    super::level_80_tests::kill_until(&mut world, Q631, 18893, 1);
+    super::level_74_to_79_tests::kill_until(&mut world, Q631, 18893, 1);
     assert_eq!(item_count(&world, PLAYER, 15534), 120);
     event(&mut world, tunatun, Q631, "quest_accept");
     assert_eq!(quest_cond(&world, PLAYER, Q631), Some(2), "F176");
@@ -176,7 +176,7 @@ fn q238_success_failure_of_business() {
     event(&mut world, helvetica, Q238, "32641-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q238), Some(3));
     assert_eq!(item_count(&world, PLAYER, 14867), 0);
-    super::level_80_tests::kill_until(&mut world, Q238, 22659, 3);
+    super::level_74_to_79_tests::kill_until(&mut world, Q238, 22659, 3);
     talk(&mut world, helvetica, Q238);
     assert!(quest_completed(&world, PLAYER, Q238));
     assert_eq!(
@@ -212,7 +212,7 @@ fn q239_wont_you_join_us() {
     talk(&mut world, athenia, Q239);
     event(&mut world, athenia, Q239, "32643-07.html");
     assert_eq!(quest_cond(&world, PLAYER, Q239), Some(3));
-    super::level_80_tests::kill_until(&mut world, Q239, 22656, 3);
+    super::level_74_to_79_tests::kill_until(&mut world, Q239, 22656, 3);
     talk(&mut world, athenia, Q239);
     assert!(quest_completed(&world, PLAYER, Q239));
     assert_eq!(item_count(&world, PLAYER, 14866), 0);

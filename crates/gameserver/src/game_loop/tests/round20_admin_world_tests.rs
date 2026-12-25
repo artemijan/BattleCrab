@@ -1,6 +1,7 @@
 //! Round 20 parity: admin batch A3 — world
 //! (`docs/salvation/parity-audit-2026-12-24-round20-admin-world.md`).
 
+use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;
 
 use data::model::components::space::Position;
@@ -33,19 +34,6 @@ fn gm_and_player() -> (
 
 fn gm_cmd(world: &mut World, line: &str) {
     on_packet(world, 1, build_admin(line));
-}
-
-fn gm_cmd_confirmed(world: &mut World, line: &str) {
-    gm_cmd(world, line);
-    on_packet(
-        world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
 }
 
 /// Select `at` on the GM (`TargetRef` directly: the GM may target itself).

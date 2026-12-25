@@ -2,8 +2,9 @@
 //! `ControllableAirShipStat.getMoveSpeed` read on every movement update, and
 //! `Vehicle.deleteMe`'s `stopMove` (`AirShip.stopMove` → `ExStopMoveAirShip`).
 
+use super::clan_airship_tests::ship_state;
 use super::*;
-use crate::game_loop::space::airships::{self, AirShip};
+use crate::game_loop::space::airships::{self};
 use crate::game_loop::space::clan_airships;
 
 const LEADER: i32 = 3001;
@@ -11,14 +12,6 @@ const CLAN: i32 = 700;
 /// Open sky over Gracia, away from every dock zone.
 const AT: (i32, i32, i32) = (-220_000, 240_000, 3000);
 const STOP_MOVE: i16 = 0x67;
-
-fn ship_state(world: &World, ship: i32) -> AirShip {
-    world
-        .objects
-        .get_component::<AirShip>(&ship)
-        .unwrap()
-        .clone()
-}
 
 /// A clan airship with `fuel` and the leader aboard (an empty ship away from
 /// a dock is gone at its first check), flying 28000 west (100 s at 280).

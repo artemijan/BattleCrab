@@ -15,14 +15,6 @@ const ME: i32 = 28_101;
 const MOB: i32 = 28_301;
 const MOB_ID: i32 = 92_801;
 
-fn intention(world: &World, oid: i32) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
-}
-
 fn hate_count(world: &World, oid: i32) -> usize {
     world
         .objects

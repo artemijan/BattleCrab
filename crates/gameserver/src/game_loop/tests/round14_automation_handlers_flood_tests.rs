@@ -2,23 +2,17 @@
 //! refusal replies and double charges, and the bypass registry's lower-cased
 //! lookup. See `docs/salvation/parity-audit-2026-12-24-round14-automation-handlers-flood.md`.
 
+use super::flood_tests::set_flood_config;
 use super::*;
 use crate::game_loop::automation::{play, use_items};
 use crate::game_loop::client::flood;
-use commons::config::PropertiesParser;
-use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use data::config::flood_protector::FloodAction;
 use data::model::components::combat::{Casting, TargetRef};
 use data::model::components::player::{AutoPlaySettings, AutoUseSettings};
 use data::model::components::skills::{Buffs, SkillBook};
 use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 3141;
-
-fn set_flood_config(world: &mut World, ini: &str) {
-    world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
-        &PropertiesParser::from_content("FloodProtector.ini", ini),
-    );
-}
 
 /// Whether any packet carries `text` as a UTF-16LE string.
 fn says(pkts: &[Vec<u8>], text: &str) -> bool {

@@ -12,7 +12,7 @@ use data::model::skill::effects::SkillEffect;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+pub(crate) fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     let (mut world, ..) = cast_test_world();
     let a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let b = ingame_caster(&mut world, 2, OTHER, 50, 0);

@@ -19,6 +19,7 @@
 //! Test-world geometry as in `chase_parity_tests`: melee reach 39, slack band
 //! (39, 139]. The grid is `world.tick % 5 == 0`.
 
+use super::chase_parity_tests::swung;
 use super::*;
 use data::model::components::space::{Following, Movement, Position};
 use data::model::ticks::ms_to_ticks;
@@ -78,12 +79,6 @@ fn re_aim_ticks(
         }
     }
     ticks
-}
-
-fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
-    drain(rx)
-        .iter()
-        .any(|p| p[0] == server_packets::opcodes::ATTACK)
 }
 
 /// The attack-follow task period is 5 ticks; the `moveToPawn` throttle 10.

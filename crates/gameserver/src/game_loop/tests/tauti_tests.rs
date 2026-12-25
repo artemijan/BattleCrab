@@ -2,7 +2,7 @@
 
 use super::ai_others_tests::first_talk;
 use super::instance_script_tests::door_open;
-use super::level_80_tests::kill_until;
+use super::level_74_to_79_tests::kill_until;
 use super::penny_missions_tests::page;
 use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;

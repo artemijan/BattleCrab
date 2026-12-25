@@ -38,7 +38,7 @@ fn nornil_clones_stop_looking_once_the_third_door_opens() {
     assert!(!chases(&mut world, clone), "the door is open");
 }
 
-fn script_value(world: &World, npc: i32) -> i32 {
+pub(crate) fn script_value(world: &World, npc: i32) -> i32 {
     world
         .objects
         .get_component::<model::npc::Npc>(&npc)

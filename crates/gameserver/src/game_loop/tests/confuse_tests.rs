@@ -50,7 +50,7 @@ fn confuse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
+pub(crate) fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
     world
         .objects
         .get_component_mut::<AggroList>(&npc)

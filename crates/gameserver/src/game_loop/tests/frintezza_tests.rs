@@ -402,7 +402,7 @@ fn paralyzed(world: &World, oid: i32) -> bool {
         .is_some_and(|f| f.paralyzed)
 }
 
-fn invul(world: &World, oid: i32) -> bool {
+pub(crate) fn invul(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<AdminFlags>(&oid)

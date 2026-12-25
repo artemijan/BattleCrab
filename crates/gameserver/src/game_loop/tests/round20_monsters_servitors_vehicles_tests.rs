@@ -1,13 +1,13 @@
 //! Round 20 parity: monster behaviours, servitor NPCs, spawns and vehicles
 //! (`parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md`).
 
+use super::boats_tests::dock;
+use super::boats_tests::wp;
 use super::*;
 use crate::game_loop::quests::{self, QuestCtx, QuestScript};
 use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::boats;
-use data::model::boat::{
-    Boat, DockSchedule, DwellStage, Fare, RouteDef, ShipSound, VehiclePathPoint,
-};
+use data::model::boat::{Boat, DockSchedule, DwellStage, Fare, RouteDef, ShipSound};
 use data::model::components::combat::{CoreAiDisabled, Immobilized};
 use data::model::components::space::Position;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
@@ -285,27 +285,6 @@ fn a_sin_eater_dying_in_a_duel_still_complains() {
 // ---------------------------------------------------------------------------
 // Ferries
 // ---------------------------------------------------------------------------
-
-fn wp(x: i32, y: i32) -> VehiclePathPoint {
-    VehiclePathPoint {
-        x,
-        y,
-        z: -3600,
-        move_speed: 200,
-        rotation_speed: 800,
-        dock: false,
-        schedule: None,
-        starts_path: false,
-    }
-}
-
-fn dock(x: i32, y: i32) -> VehiclePathPoint {
-    VehiclePathPoint {
-        dock: true,
-        schedule: Some(0),
-        ..wp(x, y)
-    }
-}
 
 fn sched(busy: Option<u32>, sound: Option<ShipSound>, dwell_ms: u64) -> DockSchedule {
     DockSchedule {

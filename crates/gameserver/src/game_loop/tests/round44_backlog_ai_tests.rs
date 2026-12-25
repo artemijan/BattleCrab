@@ -2,6 +2,7 @@
 //! (`parity-audit-2026-12-24-round44-backlog-ai.md`). Deterministic: no roll
 //! is drawn that decides an outcome, and no wall clock is read.
 
+use super::shift_click_tests::target_of;
 use super::*;
 use crate::game_loop::scheduler::ScheduledTask;
 use data::model::PlayerIntent;
@@ -22,13 +23,6 @@ const STUN: i32 = 9_441;
 
 fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
     pkts.iter().filter(|p| p.first() == Some(&opcode)).count()
-}
-
-fn target_of(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<TargetRef>(&oid)
-        .and_then(|t| t.0)
 }
 
 fn stun(world: &mut World, oid: i32) {

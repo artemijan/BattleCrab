@@ -2,6 +2,7 @@
 //! and its `<passiveConditions>` gate, and Shadow Sense (294) grants its
 //! night accuracy as the passive it is. Real dist skills throughout.
 
+use super::skills_tests::passives::pumped;
 use super::*;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::stat_add;
@@ -14,14 +15,6 @@ const SHADOW_SENSE: i32 = 294;
 const LEADER: i32 = 3121;
 const MEMBER: i32 = 3122;
 const CLAN_ID: i32 = 0x3000_0121;
-
-/// Whether the pump has `skill_id`'s passive buff up on `oid`.
-fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|x| x.passive && x.skill_id == skill_id))
-}
 
 /// A two-member clan, both online, with the real skill catalogue loaded.
 fn clan_world() -> (

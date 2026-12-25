@@ -1,5 +1,7 @@
 //! Earth Wyrm Trasken's cave, Daichir at its door, and quest 759.
 
+use super::anakim_and_lilith_tests::gather;
+use super::beleth_tests::living;
 use super::level_80_tests::new_day;
 use super::penny_missions_tests::page;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here};
@@ -50,12 +52,6 @@ fn cave() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, daichir)
 }
 
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let mut all = world.npcs_with_id(npc).to_vec();
-    all.retain(|&o| !game_loop::helpers::is_dead(world, o));
-    all
-}
-
 fn within(world: &World, zone: i32) -> usize {
     let zone = world.data.zone_data.by_id(zone).unwrap();
     RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
@@ -63,13 +59,6 @@ fn within(world: &World, zone: i32) -> usize {
 
 fn status(world: &World) -> i32 {
     grand_boss::status(world, TRASKEN).unwrap()
-}
-
-fn gather(world: &mut World, (x, y, z): (i32, i32, i32)) {
-    for member in RAID {
-        game_loop::death::teleport_player(world, member, x, y, z);
-    }
-    appear(world);
 }
 
 /// In through Daichir, and down to the wyrm himself.

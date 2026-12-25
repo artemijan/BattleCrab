@@ -1,5 +1,6 @@
 //! Round 24 (bosses slice): castle chamberlain function rental.
 
+use super::castle_treasury_tests::chamberlain;
 use super::*;
 use crate::game_loop::character::inventory;
 use data::item_data::ADENA_ID;
@@ -23,14 +24,6 @@ fn owner_at_chamberlain() -> (World, UnboundedReceiver<bytes::Bytes>) {
         .unwrap()
         .clan_id = 500;
     (world, rx)
-}
-
-fn chamberlain(world: &mut World, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_701_Script CastleChamberlain {event}")),
-    );
 }
 
 /// Java `updateFunctions` pays through `destroyItemByItemId` → `reduceAdena`:

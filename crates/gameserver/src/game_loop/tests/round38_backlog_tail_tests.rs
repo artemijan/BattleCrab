@@ -2,22 +2,13 @@
 //! (`parity-audit-2026-12-24-round38-backlog-tail.md`). Deterministic: no
 //! roll is drawn, no wall clock is read by what is asserted.
 
+use super::round37_backlog_tail_tests::arrive_and_think;
 use super::*;
 use data::model::components::combat::{Casting, Intent};
-use data::model::components::space::{Movement, PathWait, Position};
 use network::server_packets::opcodes;
 
 fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
     pkts.iter().filter(|p| p[0] == opcode).count()
-}
-
-/// Puts the walking caster at `x` with the walk over, as if it had arrived,
-/// and runs the cast think there.
-fn arrive_and_think(world: &mut World, oid: i32, x: i32) {
-    world.objects.remove_component::<Movement>(&oid);
-    world.objects.remove_component::<PathWait>(&oid);
-    world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
-    crate::game_loop::combat::player_cast_think(world, oid);
 }
 
 fn put_on_reuse(world: &mut World, oid: i32, skill_id: i32, level: i32) {

@@ -986,7 +986,7 @@ fn is_following(world: &World, oid: i32) -> bool {
         .following
 }
 
-fn kill(world: &mut World, oid: i32) {
+pub(crate) fn kill(world: &mut World, oid: i32) {
     world
         .objects
         .get_component_mut::<Vitals>(&oid)

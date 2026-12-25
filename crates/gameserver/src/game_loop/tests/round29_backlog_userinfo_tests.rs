@@ -11,7 +11,7 @@ use data::option_data::OptionEntry;
 
 /// The mask bytes `broadcastModifiedStats` builds: SLOTS + ENCHANTLEVEL and
 /// `blocks`.
-fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
+pub(crate) fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
     let mut mask = [0u8; 3];
     for t in [UserInfoType::Slots, UserInfoType::EnchantLevel]
         .iter()
@@ -31,7 +31,7 @@ fn last_user_info(pkts: &[Vec<u8>]) -> Option<[u8; 3]> {
         .map(|p| p[11..14].try_into().unwrap())
 }
 
-fn char_info_pending(world: &World, oid: i32) -> bool {
+pub(crate) fn char_info_pending(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<Player>(&oid)

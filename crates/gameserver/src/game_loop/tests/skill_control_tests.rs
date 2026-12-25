@@ -1,6 +1,7 @@
 //! `BlockSkill`, `DisableSkill`, `SkillTurningOverTime`, `TransferHate` and
 //! `HpCpHeal`, from the Essence branch.
 
+use super::abnormal_time_change_tests::world;
 use super::*;
 use data::model::components::combat::Casting;
 use data::model::components::stats::{PlayerVitals, Vitals};
@@ -10,13 +11,6 @@ use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
-
-fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
-    let (mut world, ..) = cast_test_world();
-    let a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    let b = ingame_caster(&mut world, 2, OTHER, 50, 0);
-    (world, [a, b])
-}
 
 #[test]
 fn the_carriers_parse() {

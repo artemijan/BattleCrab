@@ -3,6 +3,7 @@
 //! Andy (10397, 10779) and the badge, alphabet and barrier quests after them
 //! (10398, 10399, 10708; 10780, 10781).
 
+use super::forsaken_plains_tests::stand_at;
 use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 
@@ -26,16 +27,6 @@ const ANDY: i32 = 33845;
 const BACON: i32 = 33846;
 const HOLINT: i32 = 30191;
 const BARRIER_ENFORCER: i32 = 33960;
-
-/// Puts the player next to `npc` (the letters teleport them away).
-fn stand_at(world: &mut World, npc: i32) {
-    let (x, y, z) = crate::game_loop::space::position::pos_of(world, npc).unwrap();
-    let me = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
-    (me.x, me.y, me.z) = (x, y, z);
-}
 
 fn npcs_of(world: &World, id: i32) -> usize {
     world.npcs_by_id.get(&id).map_or(0, Vec::len)

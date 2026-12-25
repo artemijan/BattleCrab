@@ -41,7 +41,7 @@ use serde::de::DeserializeOwned;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::OnceLock;
 
 /// Bump when the *meaning* of the encoded bytes changes in a way neither the
 /// datapack nor [`LAYOUT_SOURCES`] can show — a change of encoding, say.
@@ -95,35 +95,68 @@ pub(crate) fn store<T: Serialize>(name: &str, dist_root: &str, value: &T) {
 /// fingerprint could not be taken (an unreadable dist root — parse and say
 /// nothing, the parse will report the same problem in its own terms).
 fn snapshot_path(name: &str, dist_root: &str) -> Option<PathBuf> {
-    let mut h = DefaultHasher::new();
-    SNAPSHOT_FORMAT.hash(&mut h);
-    h.write_u64(dist_fingerprint(dist_root)?);
-    h.write_u64(*LAYOUT_FINGERPRINT);
-    Some(
-        target_dir()
-            .join("dist-snapshots")
-            .join(format!("{name}-{:016x}.bin", h.finish())),
-    )
+    let fingerprint = fingerprint(dist_root)?;
+    Some(snapshot_dir().join(format!("{name}-{fingerprint:016x}.bin")))
 }
 
-/// Walking 13 776 datapack files costs ~20 ms, and a process that loads three
-/// catalogues would otherwise pay it three times. Every caller in the suite
-/// passes the same root, so one memo covers them; a second root recomputes
-/// rather than answering wrong.
-fn dist_fingerprint(dist_root: &str) -> Option<u64> {
-    static MEMO: std::sync::OnceLock<(String, Option<u64>)> = std::sync::OnceLock::new();
+fn snapshot_dir() -> PathBuf {
+    target_dir().join("dist-snapshots")
+}
+
+/// The fingerprint of `dist_root`, the layout and the format together. Every
+/// caller in the suite passes the same root, so one memo covers a process; a
+/// second root recomputes rather than answering wrong.
+fn fingerprint(dist_root: &str) -> Option<u64> {
+    static MEMO: OnceLock<(String, Option<u64>)> = OnceLock::new();
     let take = || {
-        let mut h = DefaultHasher::new();
-        hash_tree(&mut h, Path::new(dist_root), Some(SKIPPED_DIST_SUBDIR))?;
-        Some(h.finish())
+        let run = std::env::var("NEXTEST_RUN_ID").ok();
+        shared_in_run(&snapshot_dir(), run.as_deref(), dist_root, || {
+            let mut h = DefaultHasher::new();
+            SNAPSHOT_FORMAT.hash(&mut h);
+            h.write_u64(dist_fingerprint(dist_root)?);
+            h.write_u64(layout_fingerprint());
+            Some(h.finish())
+        })
     };
     let (root, fp) = MEMO.get_or_init(|| (dist_root.to_string(), take()));
     if root == dist_root { *fp } else { take() }
 }
 
-/// The layout half of the fingerprint — the same for every catalogue and every
-/// call, so it is taken once per process.
-static LAYOUT_FINGERPRINT: LazyLock<u64> = LazyLock::new(|| {
+/// `take`'s answer, taken once per nextest run and not once per process.
+///
+/// The walk stats some 14 000 files, about 50 ms, and with 16 processes at it
+/// the file system makes them queue: that was half of the suite's wall time.
+/// The first test of a run leaves the answer in one file, under the run's id;
+/// the next run has another id and walks again. So an edit to the datapack is
+/// seen by the next run, not by the rest of the one in progress.
+///
+/// Outside nextest (`run` is `None`) every process walks for itself.
+fn shared_in_run(
+    dir: &Path,
+    run: Option<&str>,
+    dist_root: &str,
+    take: impl FnOnce() -> Option<u64>,
+) -> Option<u64> {
+    let Some(run) = run else { return take() };
+    let path = dir.join("run-fingerprint");
+    let key = format!("{run} {dist_root} ");
+    let left = std::fs::read_to_string(&path).ok();
+    if let Some(fp) = left.and_then(|s| s.strip_prefix(&key)?.parse().ok()) {
+        return Some(fp);
+    }
+    let fp = take()?;
+    write_bytes(&path, format!("{key}{fp}").as_bytes());
+    Some(fp)
+}
+
+fn dist_fingerprint(dist_root: &str) -> Option<u64> {
+    let mut h = DefaultHasher::new();
+    hash_tree(&mut h, Path::new(dist_root), Some(SKIPPED_DIST_SUBDIR))?;
+    Some(h.finish())
+}
+
+/// The layout half of the fingerprint, the same for every catalogue.
+fn layout_fingerprint() -> u64 {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut h = DefaultHasher::new();
     for rel in LAYOUT_SOURCES {
@@ -135,7 +168,7 @@ static LAYOUT_FINGERPRINT: LazyLock<u64> = LazyLock::new(|| {
         }
     }
     h.finish()
-});
+}
 
 /// Fold every file under `root` (path, length, mtime) into `h`, skipping a
 /// named immediate-child subdirectory. `None` when `root` cannot be walked.
@@ -187,12 +220,15 @@ fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
     postcard::from_bytes(&bytes).ok()
 }
 
+fn write<T: Serialize>(path: &Path, value: &T) {
+    if let Ok(bytes) = postcard::to_allocvec(value) {
+        write_bytes(path, &bytes);
+    }
+}
+
 /// Write via a process-unique temporary and rename, so the 16 test processes
 /// that miss together cannot read each other's half-written file.
-fn write<T: Serialize>(path: &Path, value: &T) {
-    let Ok(bytes) = postcard::to_allocvec(value) else {
-        return;
-    };
+fn write_bytes(path: &Path, bytes: &[u8]) {
     let Some(dir) = path.parent() else { return };
     if std::fs::create_dir_all(dir).is_err() {
         return;
@@ -202,7 +238,7 @@ fn write<T: Serialize>(path: &Path, value: &T) {
         path.file_name().unwrap_or_default().to_string_lossy(),
         std::process::id()
     ));
-    if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_err() {
+    if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, path).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
 }
@@ -219,6 +255,19 @@ fn target_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_takes_the_fingerprint_once_and_the_next_run_again() {
+        let dir = std::env::temp_dir().join(format!("l2r-run-fp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let ask = |run, root, fp| shared_in_run(&dir, run, root, || Some(fp));
+        assert_eq!(ask(Some("run-1"), "dist/", 7), Some(7));
+        assert_eq!(ask(Some("run-1"), "dist/", 8), Some(7), "same run");
+        assert_eq!(ask(Some("run-1"), "other/", 9), Some(9), "another root");
+        assert_eq!(ask(Some("run-2"), "dist/", 10), Some(10), "next run");
+        assert_eq!(ask(None, "dist/", 11), Some(11), "not under nextest");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// The guard behind the fingerprint's narrow scope: if a type outside
     /// [`LAYOUT_SOURCES`] gains a serde derive and joins a cached catalogue,

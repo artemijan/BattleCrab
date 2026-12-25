@@ -78,7 +78,7 @@ fn status(world: &World, case: &Case) -> i32 {
     grand_boss::status(world, case.boss).unwrap()
 }
 
-fn gather(world: &mut World, (x, y, z): (i32, i32, i32)) {
+pub(crate) fn gather(world: &mut World, (x, y, z): (i32, i32, i32)) {
     for member in RAID {
         game_loop::death::teleport_player(world, member, x, y, z);
     }

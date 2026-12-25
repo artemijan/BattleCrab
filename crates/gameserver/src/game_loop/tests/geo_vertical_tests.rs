@@ -32,7 +32,7 @@ fn aggressive_template(world: &mut World, aggro_range: i32) {
     world.data.npc_data.insert_for_test(t);
 }
 
-fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
+pub(crate) fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
     world
         .objects
         .get_component::<AggroList>(&npc)
@@ -77,7 +77,7 @@ fn cell_world(g: &geo::GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
 /// An observable path channel in place of the worker (requests pile up in
 /// the receiver, no replies arrive — exactly what a blocked mob sees within
 /// one think).
-fn observe_paths(world: &mut World) -> std::sync::mpsc::Receiver<PathRequest> {
+pub(crate) fn observe_paths(world: &mut World) -> std::sync::mpsc::Receiver<PathRequest> {
     let (tx, rx) = std::sync::mpsc::channel();
     world.path = tx;
     rx

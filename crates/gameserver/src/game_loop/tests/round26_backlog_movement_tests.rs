@@ -1,6 +1,8 @@
 //! Round 26 backlog, movement slice
 //! (`parity-audit-2026-12-24-round26-backlog-movement.md`).
 
+use super::geo_vertical_tests::observe_paths;
+use super::skills_tests::fly::install_fence_region;
 use super::*;
 use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::space::{MoveToPawnState, PathWait};
@@ -9,20 +11,6 @@ use network::server_packets::opcodes;
 
 const PLAYER: i32 = 8961;
 const MOB: i32 = 9361;
-
-/// Region 20_18 (world x, y in [0, 32768)) with a 32-unit fence at world x
-/// 160..176: seen over, not walked through.
-fn install_fence_region(world: &mut World) {
-    Arc::get_mut(&mut world.geo)
-        .expect("geo Arc not shared yet")
-        .set_region(20, 18, geo::synthetic_region(geo::fence_column));
-}
-
-fn observe_paths(world: &mut World) -> std::sync::mpsc::Receiver<PathRequest> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    world.path = tx;
-    rx
-}
 
 fn player_at(world: &mut World, x: i32, y: i32) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 1, PLAYER, x, y, 0);

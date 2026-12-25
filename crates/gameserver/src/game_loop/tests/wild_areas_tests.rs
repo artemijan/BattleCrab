@@ -36,7 +36,7 @@ fn world_of(level: i32) -> (World, Rx) {
     (world, rx)
 }
 
-fn hates(world: &World, npc: i32, whom: i32) -> bool {
+pub(crate) fn hates(world: &World, npc: i32, whom: i32) -> bool {
     world
         .objects
         .get_component::<AggroList>(&npc)

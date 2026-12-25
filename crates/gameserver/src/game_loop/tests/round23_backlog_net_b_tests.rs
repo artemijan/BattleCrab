@@ -1,24 +1,13 @@
 //! Round 23 backlog, Network/packets second half
 //! (`parity-audit-2026-12-24-round23-backlog-net-b`).
 
+use super::round15_party_window_rooms_tests::create_room_body;
 use super::*;
 
 use data::model::components::stats::ExpertisePenalty;
 use network::server_packets::{opcodes, sm_ids};
 
 const CASTER: i32 = 3001;
-
-fn create_room_body(min: i32, max: i32, cap: i32, title: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PARTY_MATCH_LIST);
-    w.write_i32(0);
-    w.write_i32(cap);
-    w.write_i32(min);
-    w.write_i32(max);
-    w.write_i32(0);
-    w.write_string(title);
-    w.into_bytes()
-}
 
 /// `Others` with nothing selected and `Summon` with no servitor return null
 /// with no message in Java: a bare ActionFailed.

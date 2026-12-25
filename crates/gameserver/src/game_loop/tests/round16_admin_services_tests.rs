@@ -1,6 +1,7 @@
 //! Round 16 parity audit: admin, moderation, services, infrastructure
 //! (`docs/salvation/parity-audit-2026-12-24-round16-admin-services.md`).
 
+use super::petition_tests::petition_body;
 use super::*;
 
 use crate::game_loop::moderation::{bot_report, petition, punishment};
@@ -132,13 +133,6 @@ fn the_report_cooldown_names_the_minutes_left() {
 }
 
 // --- PetitionManager -------------------------------------------------------------
-
-fn petition_body(content: &str, type_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(content);
-    w.write_i32(type_id);
-    w.into_bytes()
-}
 
 /// `isGmOnline(false)`: a GM hidden from the GM list does not count, so the
 /// petition is refused as if no GM were on.

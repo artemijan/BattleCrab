@@ -18,7 +18,6 @@ use entities::sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityName, EntityTrait, IdenStatic,
     Iterable, PrimaryKeyToColumn, Schema, Statement,
 };
-use migration::MigratorTrait;
 
 /// `column name -> is NOT NULL`, straight out of the entity definition.
 fn entity_columns<E: EntityTrait>(entity: E) -> BTreeMap<String, bool> {
@@ -96,8 +95,7 @@ macro_rules! check_all {
 
 #[tokio::test]
 async fn entities_match_the_migrated_schema() {
-    let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
+    let db = migration::testing::migrated_in_memory().await;
 
     check_all!(
         &db,

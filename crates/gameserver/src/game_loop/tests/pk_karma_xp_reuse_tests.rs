@@ -2,6 +2,7 @@
 //! and ReuseSkillById from the Essence branch, KarmaCount from Salvation's
 //! Java.
 
+use super::fame_vitality_speed_save_hp_tests::player;
 use super::*;
 use data::model::components::skills::{DisabledSkills, Reuses};
 use data::model::skill::Skill;
@@ -17,13 +18,6 @@ fn instant(effects: Vec<SkillEffect>) -> Skill {
         effects,
         ..Default::default()
     }
-}
-
-fn player(world: &World) -> &data::model::Player {
-    world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap()
 }
 
 fn player_mut(world: &mut World) -> &mut data::model::Player {

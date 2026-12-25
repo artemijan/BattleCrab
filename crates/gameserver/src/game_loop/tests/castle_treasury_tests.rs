@@ -395,7 +395,7 @@ fn own_as_leader(world: &mut World, castle_id: i32, clan_id: i32) {
     p.clan_id = clan_id;
 }
 
-fn chamberlain(world: &mut World, event: &str) {
+pub(crate) fn chamberlain(world: &mut World, event: &str) {
     handle_request_bypass_to_server(
         world,
         1,

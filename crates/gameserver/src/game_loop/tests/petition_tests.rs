@@ -20,7 +20,7 @@ fn make_gm(world: &mut World, oid: i32) {
         .access_level = 70;
 }
 
-fn petition_body(content: &str, type_id: i32) -> Vec<u8> {
+pub(crate) fn petition_body(content: &str, type_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(content);
     w.write_i32(type_id);

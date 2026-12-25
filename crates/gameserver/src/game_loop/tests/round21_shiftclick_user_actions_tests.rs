@@ -2,6 +2,7 @@
 //! `voice` bypass
 //! (`docs/salvation/parity-audit-2026-12-24-round21-shiftclick-user-actions.md`).
 
+use super::shift_click_tests::shift_click;
 use super::*;
 use data::door_data::DoorOpenMethod;
 
@@ -13,16 +14,6 @@ fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.data.root = data::DIST_GAME.to_string();
     let rx = ingame_player_access(&mut world, 1, GM, 100);
     (world, rx)
-}
-
-fn shift_click(
-    world: &mut World,
-    rx: &mut UnboundedReceiver<bytes::Bytes>,
-    oid: i32,
-) -> Vec<Vec<u8>> {
-    drain(rx);
-    handle_action(world, 1, &action_body(oid, 1));
-    drain(rx)
 }
 
 fn validate_location_of(out: &[Vec<u8>], oid: i32) -> bool {

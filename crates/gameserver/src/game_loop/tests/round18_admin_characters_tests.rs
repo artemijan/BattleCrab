@@ -29,7 +29,7 @@ fn gm_cmd(world: &mut World, line: &str) {
 }
 
 /// A `confirmDlg="true"` command: issue it, then answer the dialog "yes".
-fn gm_cmd_confirmed(world: &mut World, line: &str) {
+pub(crate) fn gm_cmd_confirmed(world: &mut World, line: &str) {
     gm_cmd(world, line);
     on_packet(
         world,

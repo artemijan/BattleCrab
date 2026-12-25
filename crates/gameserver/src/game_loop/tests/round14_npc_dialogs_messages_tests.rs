@@ -17,7 +17,7 @@ fn html_of(pkt: &[u8]) -> String {
     decode_npc_html(pkt).expect("an NpcHtmlMessage")
 }
 
-fn npc_say_ids(out: &[Vec<u8>]) -> Vec<i32> {
+pub(crate) fn npc_say_ids(out: &[Vec<u8>]) -> Vec<i32> {
     out.iter()
         .filter(|p| p[0] == server_packets::opcodes::NPC_SAY)
         .map(|p| i32::from_le_bytes(p[9..13].try_into().unwrap()))

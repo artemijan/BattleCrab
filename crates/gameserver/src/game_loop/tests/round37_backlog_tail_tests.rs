@@ -15,7 +15,7 @@ fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
 
 /// Puts the walking caster at `x` with the walk over, as if it had arrived,
 /// and runs the cast think there.
-fn arrive_and_think(world: &mut World, oid: i32, x: i32) {
+pub(crate) fn arrive_and_think(world: &mut World, oid: i32, x: i32) {
     world.objects.remove_component::<Movement>(&oid);
     world.objects.remove_component::<PathWait>(&oid);
     world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;

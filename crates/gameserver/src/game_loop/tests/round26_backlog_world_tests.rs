@@ -4,9 +4,9 @@
 //! Balok's cell for a dead player.
 
 use super::balok_tests::{balok, inside};
-use super::round13_npc_world_tests::{
-    LEADER_OID, RAID_LEADER_ID, minions_of, npc_world, place_leader,
-};
+use super::minion_tests::kill;
+use super::minion_tests::minions_of;
+use super::round13_npc_world_tests::{LEADER_OID, RAID_LEADER_ID, npc_world, place_leader};
 use super::tauti_tests::{RAID, strike};
 use super::*;
 use crate::game_loop::npc::minions;
@@ -56,12 +56,6 @@ fn an_npc_two_layers_below_is_out_of_sight() {
     let seen = world.npcs_visible_from(region_cell_of(&world, 3001).unwrap());
     assert!(seen.contains(&NPC_OID), "the next layer down is in sight");
     assert!(!seen.contains(&(NPC_OID + 1)), "two layers down is not");
-}
-
-fn kill(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
-    v.cur_hp = 0.0;
-    v.dead = true;
 }
 
 /// `MinionRespawnTask` holds the minion object: its corpse decays out of the

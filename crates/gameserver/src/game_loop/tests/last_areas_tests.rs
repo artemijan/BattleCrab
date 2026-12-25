@@ -25,7 +25,7 @@ use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-fn world_of(level: i32) -> (World, Rx) {
+pub(crate) fn world_of(level: i32) -> (World, Rx) {
     let (mut world, rx) = ti_world(level);
     let flags = AdminFlags {
         invul: true,

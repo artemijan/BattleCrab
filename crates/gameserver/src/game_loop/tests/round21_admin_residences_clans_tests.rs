@@ -1,6 +1,7 @@
 //! Round 21 parity: admin batch A4 — residences and clans
 //! (`docs/salvation/parity-audit-2026-12-24-round21-admin-residences-clans.md`).
 
+use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;
 
 use data::model::components::combat::TargetRef;
@@ -34,19 +35,6 @@ fn gm_and_players() -> (
 
 fn gm_cmd(world: &mut World, line: &str) {
     on_packet(world, 1, build_admin(line));
-}
-
-fn gm_cmd_confirmed(world: &mut World, line: &str) {
-    gm_cmd(world, line);
-    on_packet(
-        world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
 }
 
 fn aim(world: &mut World, at: Option<i32>) {

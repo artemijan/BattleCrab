@@ -74,7 +74,7 @@ fn place_leader(world: &mut World, npc_id: i32) -> i32 {
     LEADER_OID
 }
 
-fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
+pub(crate) fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
     let mut out = Vec::new();
     world
         .objects
@@ -86,7 +86,7 @@ fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
     out
 }
 
-fn kill(world: &mut World, oid: i32) {
+pub(crate) fn kill(world: &mut World, oid: i32) {
     let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
     v.cur_hp = 0.0;
     v.dead = true;

@@ -768,7 +768,7 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
 // switched by the event that re-reads it.
 
 /// Whether the pump has `skill_id`'s passive buff up on `oid`.
-fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
+pub(crate) fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
     world
         .objects
         .get_component::<Buffs>(&oid)

@@ -11,7 +11,7 @@ use network::client_packets::ex_opcodes as exop;
 
 /// Overwrite the world's flood config from an ini body, so a test sets exactly
 /// the keys it cares about and inherits Java's code defaults for the rest.
-fn set_flood_config(world: &mut World, ini: &str) {
+pub(crate) fn set_flood_config(world: &mut World, ini: &str) {
     world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
         &PropertiesParser::from_content("FloodProtector.ini", ini),
     );

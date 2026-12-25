@@ -2,6 +2,7 @@
 //! the Researcher's dailies (494–499) and Penny's missions (564, 570).
 
 use super::ai_others_tests::first_talk;
+use super::crystal_caverns_tests::pass;
 use super::hunters_guild_tests::MATE;
 use super::instance_script_tests::door_open;
 use super::level_80_tests::new_day;
@@ -30,15 +31,6 @@ const TROOP: i32 = 33642;
 const ZELLAKA: i32 = 19253;
 const ADOLPH: i32 = 33609;
 const DOORS: [i32; 3] = [16180031, 16180032, 16180033];
-
-/// `n` seconds with the sweeps the server runs: sight, routes and AI.
-fn pass(world: &mut World, seconds: u64) {
-    for _ in 0..seconds {
-        advance_world(world, 10);
-        game_loop::npc::walkers::walker_tick(world);
-        quests::dispatch::handle_creature_see_sweep(world);
-    }
-}
 
 fn set_invul(world: &mut World, oid: i32) {
     let flags = AdminFlags {

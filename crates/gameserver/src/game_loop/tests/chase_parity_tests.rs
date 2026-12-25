@@ -52,7 +52,7 @@ fn x_of(world: &World, object_id: i32) -> i32 {
         .x
 }
 
-fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
+pub(crate) fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
     drain(rx)
         .iter()
         .any(|p| p[0] == server_packets::opcodes::ATTACK)

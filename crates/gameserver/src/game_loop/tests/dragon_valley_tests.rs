@@ -1,10 +1,11 @@
 //! Levels 81–84: the Dragon Valley letters and hunts (10530–10532, 10534,
 //! 10798–10800), Namo's daily (787) and Sally's mushrooms (10452).
 
+use super::fields_of_massacre_tests::letter;
 use super::forsaken_plains_tests::stand_at;
-use super::level_80_tests::{kill_until, new_day};
+use super::level_74_to_79_tests::kill_until;
+use super::level_80_tests::new_day;
 use super::level_81_tests::created;
-use super::swamp_and_forest_tests::letter;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 

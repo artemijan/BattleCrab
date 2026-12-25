@@ -8,15 +8,6 @@ use std::time::Duration;
 
 use db::{CreateResult, DbCommand, DbEvent, NewCharacter};
 
-/// Builds the full schema in the temp database at `url`, the way production
-/// gets it: the migrations.
-async fn migrate(url: &str) {
-    use migration::MigratorTrait;
-    let db = commons::db::connect(url, 1).await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
-    db.close().await.unwrap();
-}
-
 fn new_char(name: &str) -> NewCharacter {
     NewCharacter {
         account: "acc".into(),
@@ -169,10 +160,8 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_persist_delete_restore() {
     // Temp database with the migrated schema.
-    let test_db = commons::db::testing::TestDb::new("g3").await;
+    let test_db = migration::testing::migrated_db("g3").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     // Run the DB thread against it.
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -303,10 +292,8 @@ async fn create_persist_delete_restore() {
 /// an expired-deletion row lingered (no GS load had purged it yet).
 #[tokio::test]
 async fn login_char_count_excludes_expired_deletions() {
-    let test_db = commons::db::testing::TestDb::new("charcount").await;
+    let test_db = migration::testing::migrated_db("charcount").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -427,10 +414,8 @@ async fn login_char_count_excludes_expired_deletions() {
 async fn shortcuts_and_macros_persist() {
     use data::model::shortcut::{Macro, MacroCmd, MacroType, ShortcutType};
 
-    let test_db = commons::db::testing::TestDb::new("g96").await;
+    let test_db = migration::testing::migrated_db("g96").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -635,10 +620,8 @@ async fn shortcuts_and_macros_persist() {
 /// removes both rows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn friendships_persist() {
-    let test_db = commons::db::testing::TestDb::new("g10").await;
+    let test_db = migration::testing::migrated_db("g10").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -744,10 +727,8 @@ async fn friendships_persist() {
 async fn quest_states_persist() {
     use data::model::quest::{QuestState, state};
 
-    let test_db = commons::db::testing::TestDb::new("g11").await;
+    let test_db = migration::testing::migrated_db("g11").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -878,10 +859,8 @@ async fn quest_states_persist() {
 /// counts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recommendations_persist() {
-    let test_db = commons::db::testing::TestDb::new("reco").await;
+    let test_db = migration::testing::migrated_db("reco").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -987,10 +966,8 @@ async fn recommendations_persist() {
 /// filtered out; and a flush with no cooldowns clears the table.
 #[tokio::test]
 async fn skill_reuse_cooldowns_persist() {
-    let test_db = commons::db::testing::TestDb::new("g139").await;
+    let test_db = migration::testing::migrated_db("g139").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1097,10 +1074,8 @@ async fn skill_reuse_cooldowns_persist() {
 /// (expiry is judged on restore), and a flush with no stamps clears them.
 #[tokio::test]
 async fn item_reuse_stamps_persist() {
-    let test_db = commons::db::testing::TestDb::new("r12f").await;
+    let test_db = migration::testing::migrated_db("r12f").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1197,10 +1172,8 @@ async fn item_reuse_stamps_persist() {
 /// kind bleeding into the other's load.
 #[tokio::test]
 async fn active_buffs_persist_with_frozen_countdown() {
-    let test_db = commons::db::testing::TestDb::new("buffsave").await;
+    let test_db = migration::testing::migrated_db("buffsave").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1339,10 +1312,8 @@ async fn active_buffs_persist_with_frozen_countdown() {
 /// name or bind-order mistake shows up here rather than in production.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pets_persist() {
-    let test_db = commons::db::testing::TestDb::new("g29pets").await;
+    let test_db = migration::testing::migrated_db("g29pets").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1529,10 +1500,8 @@ async fn pets_persist() {
 /// next login.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn current_cp_persists() {
-    let test_db = commons::db::testing::TestDb::new("cp").await;
+    let test_db = migration::testing::migrated_db("cp").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1616,10 +1585,8 @@ async fn current_cp_persists() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn item_appearance_persists() {
     use data::model::inventory::ItemAppearance;
-    let test_db = commons::db::testing::TestDb::new("appearance").await;
+    let test_db = migration::testing::migrated_db("appearance").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1707,10 +1674,8 @@ async fn item_appearance_persists() {
 /// logout threw it away and the resurrection restored nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restorable_exp_survives_a_relog() {
-    let test_db = commons::db::testing::TestDb::new("rexp").await;
+    let test_db = migration::testing::migrated_db("rexp").await;
     let url = test_db.url.clone();
-
-    migrate(&url).await;
 
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
@@ -1833,10 +1798,8 @@ fn boot_db_thread(
 /// name on a full account reads "too many", as in Java.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_full_account_is_refused_before_the_name_check() {
-    let test_db = commons::db::testing::TestDb::new("toomany").await;
+    let test_db = migration::testing::migrated_db("toomany").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     let create = |name: &str| {
         cmd_tx
@@ -1870,10 +1833,8 @@ async fn a_full_account_is_refused_before_the_name_check() {
 /// and ids restarted from the bottom — onto existing characters and items.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ids_resume_above_the_stored_ones_after_a_restart() {
-    let test_db = commons::db::testing::TestDb::new("nextid").await;
+    let test_db = migration::testing::migrated_db("nextid").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     let mut hero = new_char("Hero");
     hero.items = vec![db::NewItem {
@@ -1922,10 +1883,8 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
 /// expired deletion) clears its rows here and in Java's other tables (F15).
 #[tokio::test]
 async fn daily_missions_persist_and_purge_with_the_character() {
-    let test_db = commons::db::testing::TestDb::new("dailymissions").await;
+    let test_db = migration::testing::migrated_db("dailymissions").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
     let handle = db::spawn(
@@ -2052,10 +2011,8 @@ async fn daily_missions_persist_and_purge_with_the_character() {
 /// rest (Java `restoreInstanceTimes`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn instance_reenter_times_persist() {
-    let test_db = commons::db::testing::TestDb::new("instancetime").await;
+    let test_db = migration::testing::migrated_db("instancetime").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2119,10 +2076,8 @@ async fn instance_reenter_times_persist() {
 /// `restoreSubClassData` reads `vitality_points` and `dual_class` back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn subclass_slots_persist() {
-    let test_db = commons::db::testing::TestDb::new("subclass_slots").await;
+    let test_db = migration::testing::migrated_db("subclass_slots").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
     let handle = db::spawn(
@@ -2236,10 +2191,8 @@ fn boot_mail_and_listings(
 /// object id when it moves, so its old `INVENTORY` row is overwritten.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn listings_and_sent_attachments_outlive_the_owners_save() {
-    let test_db = commons::db::testing::TestDb::new("commission").await;
+    let test_db = migration::testing::migrated_db("commission").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     let mut seller = new_char("Seller");
     seller.items = vec![
@@ -2414,10 +2367,8 @@ async fn listings_and_sent_attachments_outlive_the_owners_save() {
 /// a removed one and one wiped for all accounts are gone.
 #[tokio::test]
 async fn account_variables_load_with_the_characters() {
-    let test_db = commons::db::testing::TestDb::new("accountvars").await;
+    let test_db = migration::testing::migrated_db("accountvars").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
-
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
     let handle = db::spawn(
@@ -2514,9 +2465,8 @@ async fn account_variables_load_with_the_characters() {
 /// opponent by name.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn olympiad_fights_persist() {
-    let test_db = commons::db::testing::TestDb::new("oly_fights").await;
+    let test_db = migration::testing::migrated_db("oly_fights").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
     let handle = db::spawn(
@@ -2588,9 +2538,8 @@ async fn olympiad_fights_persist() {
 /// row over, and the next boot reads it.
 #[tokio::test]
 async fn the_coliseums_best_teams_persist() {
-    let test_db = commons::db::testing::TestDb::new("coliseum").await;
+    let test_db = migration::testing::migrated_db("coliseum").await;
     let url = test_db.url.clone();
-    migrate(&url).await;
     let save = |arena_id, leader: &str, wins| DbCommand::SaveUndergroundColiseum {
         arena_id,
         leader: leader.to_string(),
@@ -2636,12 +2585,11 @@ async fn the_coliseums_best_teams_persist() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_save_waits_for_a_database_that_takes_no_writes() {
     use entities::sea_orm::ConnectionTrait;
-    let test_db = commons::db::testing::TestDb::new("saveretry").await;
+    let test_db = migration::testing::migrated_db("saveretry").await;
     let url = test_db.url.clone();
     if !url.contains("sqlite") {
         return; // The lock below is SQLite's.
     }
-    migrate(&url).await;
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (event_tx, event_rx) = std::sync::mpsc::channel();
     // No busy timeout: the lock is reported at once, not after seconds.

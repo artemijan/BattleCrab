@@ -1,9 +1,10 @@
 //! Round 13 parity: the NPC world (`Guard`, `Monster`, `MinionList`,
 //! `RaidBoss`, `Chest`, `MpRewardTask`).
 
+use super::minion_tests::minions_of;
 use super::*;
 
-use crate::game_loop::npc::minions::{self, MinionOf};
+use crate::game_loop::npc::minions::{self};
 use data::model::components::stats::Vitals;
 use data::model::npc::{AggroInfo, AggroList, Npc, NpcAi, NpcIntention};
 use data::npc_data::MinionHolder;
@@ -52,18 +53,6 @@ pub(super) fn npc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkComma
 pub(super) fn place_leader(world: &mut World, npc_id: i32) {
     add_test_npc(world, LEADER_OID, npc_id, "Monster", 20, 0, 0, 0);
     minions::spawn_minions(world, LEADER_OID);
-}
-
-pub(super) fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
-    let mut out = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&Npc, &MinionOf, &Vitals)>(|(n, m, v)| {
-            if m.0 == master && !v.dead {
-                out.push(n.object_id);
-            }
-        });
-    out
 }
 
 /// `Guard.addDamage`: the struck guard and every other guard within 500 take

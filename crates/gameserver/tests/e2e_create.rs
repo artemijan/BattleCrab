@@ -4,7 +4,6 @@
 //! and regression-tests the G3 character-creation flow across both servers.
 
 use entities::sea_orm;
-use migration::MigratorTrait;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -21,24 +20,8 @@ const STATIC_BLOWFISH_KEY: [u8; 16] = [
     0x6b, 0x60, 0xcb, 0x5b, 0x82, 0xce, 0x90, 0xb1, 0xcc, 0x2b, 0x6c, 0x55, 0x6c, 0x6c, 0x6c, 0x6c,
 ];
 
-/// A fresh database in its own temp directory, built by the migrations — the
-/// same schema production gets from `l2r-migrate up`: SQLite, or PostgreSQL
-/// under `L2R_TEST_DATABASE_URL`. The test removes it when it is done.
-///
-/// Not a copy of the untracked runtime `salvation.db`: that made the
-/// test skip on a fresh clone or CI, and fail whenever someone's local copy was
-/// stale or empty, with an error that pointed nowhere near the cause.
-async fn migrated_db(tag: &str) -> commons::db::testing::TestDb {
-    let test_db = commons::db::testing::TestDb::new(tag).await;
-    let db = commons::db::connect(&test_db.url, 1).await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
-    db.close().await.unwrap();
-    test_db
-}
-
-/// The login side of this test gets the real schema, from the migrations.
-async fn setup_login_schema(db: &sea_orm::DatabaseConnection) {
-    migration::Migrator::up(db, None).await.unwrap();
+/// The row our game server registers as.
+async fn register_gameserver(db: &sea_orm::DatabaseConnection) {
     entities::repo::gameservers::register(db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await
         .unwrap();
@@ -82,14 +65,8 @@ fn login_config() -> loginserver::config::LoginConfig {
 /// Start the login server; returns (client_addr, gs_addr).
 async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
     use loginserver::controller::{ControllerSettings, spawn};
-    // One connection: a second one would open its own empty `:memory:`.
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    let db = sea_orm::SqlxSqliteConnector::from_sqlx_sqlite_pool(pool);
-    setup_login_schema(&db).await;
+    let db = migration::testing::migrated_in_memory().await;
+    register_gameserver(&db).await;
     let mut gs_table = loginserver::gs_table::GameServerTable::load(&db).await;
     gs_table.server_names.insert(1, "Bartz".to_string());
     let config = login_config();
@@ -527,7 +504,10 @@ async fn enter_lobby(
 async fn every_starting_class_creates_and_enters_the_world() {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
     let data = load_game_data();
-    let (test_db, (login_addr, gs_addr)) = tokio::join!(migrated_db("e2e_classes"), start_login());
+    let (test_db, (login_addr, gs_addr)) = tokio::join!(
+        migration::testing::migrated_db("e2e_classes"),
+        start_login()
+    );
     let data = data.await.unwrap();
     let templates = Arc::new(data.player_templates.clone());
     let security = data::config::SecurityConfig {
@@ -658,7 +638,8 @@ async fn full_login_to_character_create() {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
     let data = load_game_data();
     // A fresh game database with the real schema, from the migrations.
-    let (test_db, (login_addr, gs_addr)) = tokio::join!(migrated_db("e2e"), start_login());
+    let (test_db, (login_addr, gs_addr)) =
+        tokio::join!(migration::testing::migrated_db("e2e"), start_login());
     let db_url = test_db.url.clone();
     // The server's datapack, and the one the HP/MP checks below read.
     let data = data.await.unwrap();
@@ -1181,7 +1162,7 @@ fn parse_sm(pkt: &[u8]) -> (i16, Vec<i32>, Vec<i64>, Vec<String>) {
 #[tokio::test]
 #[ignore = "scratch in-game harness, run explicitly"]
 async fn drop_check() {
-    let test_db = migrated_db("drop").await;
+    let test_db = migration::testing::migrated_db("drop").await;
     let db_url = test_db.url.clone();
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
 

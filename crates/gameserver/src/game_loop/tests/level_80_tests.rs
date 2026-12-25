@@ -3,6 +3,7 @@
 //! 451, 455, 492, 645, 902).
 
 use super::affect_tests::put_in_party;
+use super::level_74_to_79_tests::kill_until;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use data::model::components::social::Quests;
@@ -22,17 +23,6 @@ fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
     qs.vars.insert("cond".into(), cond.to_string());
     world.objects.add_components(&MATE, quests);
     put_in_party(world, PLAYER, MATE);
-}
-
-/// Kills `npc_id` until the quest leaves `cond` (the drops are rolled).
-pub(super) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
-    for _ in 0..2000 {
-        if quest_cond(world, PLAYER, quest) != Some(cond) {
-            return;
-        }
-        kill(world, npc_id);
-    }
-    panic!("{quest} stuck at cond {cond}");
 }
 
 pub(super) fn new_day(world: &mut World, quest: &str) {

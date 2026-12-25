@@ -2,41 +2,23 @@
 //! batch 10). Every roll a test depends on is pinned with `force_rolls`.
 
 use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::last_areas_tests::world_of;
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 use super::tauti_tests::strike;
+use super::wild_areas_tests::hates;
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
-use data::model::components::player::AdminFlags;
-use data::model::npc::{AggroList, Npc};
-
-type Rx = UnboundedReceiver<bytes::Bytes>;
-
-fn world_of(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
-    (world, rx)
-}
+use data::model::npc::Npc;
 
 fn living(world: &World, ids: &[i32]) -> Vec<i32> {
     ids.iter()
         .flat_map(|&id| world.npcs_with_id(id).iter().copied())
         .filter(|&oid| !is_dead(world, oid))
         .collect()
-}
-
-fn hates(world: &World, npc: i32, whom: i32) -> bool {
-    world
-        .objects
-        .get_component::<AggroList>(&npc)
-        .is_some_and(|a| a.0.get(&whom).is_some_and(|i| i.hate > 0.0))
 }
 
 const CROA: i32 = 26132;

@@ -5,22 +5,14 @@ mod common;
 
 use std::sync::Arc;
 
-use entities::sea_orm::{DatabaseConnection, SqlxSqliteConnector};
 use loginserver::context::LoginContext;
 use loginserver::controller::{ControllerSettings, spawn};
-use migration::MigratorTrait;
 use tokio::io::AsyncReadExt;
 
 /// A context with the stock `gameservers` row registered but **no** game server
 /// linked — the state after a game server crashes, or before one starts.
 async fn ctx_with_no_game_server() -> Arc<LoginContext> {
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    let db: DatabaseConnection = SqlxSqliteConnector::from_sqlx_sqlite_pool(pool);
-    migration::Migrator::up(&db, None).await.unwrap();
+    let db = migration::testing::migrated_in_memory().await;
     entities::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await
         .unwrap();

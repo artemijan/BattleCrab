@@ -123,7 +123,7 @@ fn clan_invite_busy_checks_follow_request_partner() {
     assert!(drain(&mut a_rx).is_empty());
 }
 
-fn create_room_body(min: i32, max: i32, cap: i32, title: &str) -> Vec<u8> {
+pub(crate) fn create_room_body(min: i32, max: i32, cap: i32, title: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_PARTY_MATCH_LIST);
     w.write_i32(0);

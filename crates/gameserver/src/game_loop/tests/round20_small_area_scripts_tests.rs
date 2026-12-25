@@ -1,25 +1,14 @@
 //! Round 20: the small area scripts with their own file (scripts batch 14).
 //! Every roll a test depends on is pinned with `force_roll(s)`.
 
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::last_areas_tests::world_of;
+use super::round19_story_raid_instances_tests::script_value;
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::area;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use data::model::components::player::AdminFlags;
-
-type Rx = UnboundedReceiver<bytes::Bytes>;
-
-fn world_of(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
-    (world, rx)
-}
 
 fn living(world: &World, id: i32) -> Vec<i32> {
     world
@@ -28,13 +17,6 @@ fn living(world: &World, id: i32) -> Vec<i32> {
         .copied()
         .filter(|&oid| !is_dead(world, oid))
         .collect()
-}
-
-fn script_value(world: &World, npc: i32) -> i32 {
-    world
-        .objects
-        .get_component::<model::npc::Npc>(&npc)
-        .map_or(0, |n| n.script_value)
 }
 
 fn has_script_timer(world: &World, script: &str, event: &str, npc: i32) -> bool {

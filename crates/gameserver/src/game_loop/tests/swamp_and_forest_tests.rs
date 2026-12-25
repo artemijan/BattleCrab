@@ -2,6 +2,7 @@
 //! 10789–10791) and the Forest of the Dead (mages: 10411–10413; Ertheia:
 //! 10792–10794), with 31, 761 and 762.
 
+use super::fields_of_massacre_tests::letter;
 use super::forsaken_plains_tests::{first_of, stand_at};
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
@@ -30,16 +31,6 @@ const CLOUD_BREAKER: i32 = 185;
 /// Human Gladiator and Human Archmage.
 const FIGHTER: i32 = 88;
 const MAGE: i32 = 94;
-
-pub(super) fn letter(world: &mut World, id: i32) {
-    crate::game_loop::quests::dispatch::notify_tutorial_mark(world, 1, PLAYER, id);
-    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
-        world,
-        1,
-        &format!("Q{id}_teleport"),
-        true,
-    );
-}
 
 /// The letter, the vagabond, and 300 embryos that rise from the kills.
 fn chain(

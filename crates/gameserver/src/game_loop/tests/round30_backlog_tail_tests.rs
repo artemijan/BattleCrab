@@ -2,6 +2,8 @@
 //! (`parity-audit-2026-12-24-round30-backlog-tail.md`). Deterministic: no
 //! roll is drawn, no wall clock.
 
+use super::round29_backlog_userinfo_tests::char_info_pending;
+use super::round29_backlog_userinfo_tests::mask_of;
 use super::*;
 use data::enums::UserInfoType;
 use data::model::components::stats::ExpertisePenalty;
@@ -116,32 +118,12 @@ fn a_casting_npc_ignores_its_movement_tick_arrival() {
 
 // --- §2: the expertise and weight refreshes' UserInfo ----------------------
 
-/// The `UserInfo` mask bytes for SLOTS + ENCHANTLEVEL and `blocks`.
-fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
-    let mut mask = [0u8; 3];
-    for t in [UserInfoType::Slots, UserInfoType::EnchantLevel]
-        .iter()
-        .chain(blocks)
-    {
-        let i = t.mask();
-        mask[i / 8] |= 0x80 >> (i % 8);
-    }
-    mask
-}
-
 fn user_info_masks(pkts: &[Vec<u8>]) -> Vec<(usize, [u8; 3])> {
     pkts.iter()
         .enumerate()
         .filter(|(_, p)| p[0] == network::user_info::OPCODE_USER_INFO)
         .map(|(i, p)| (i, p[11..14].try_into().unwrap()))
         .collect()
-}
-
-fn char_info_pending(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.char_info_pending)
 }
 
 /// `refreshExpertisePenalty`: the 6209 `addSkill` → `recalculateStats(true)`

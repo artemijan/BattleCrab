@@ -1,7 +1,7 @@
 //! Levels 81–82: Kahman's Queen Shyeed (146), Kintaijin's Stakato Nest
 //! hunts (240, 310) and Freya's soul cloak (10502).
 
-use super::level_80_tests::kill_until;
+use super::level_74_to_79_tests::kill_until;
 use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 

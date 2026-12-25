@@ -39,7 +39,7 @@ fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn player(world: &World) -> &data::model::Player {
+pub(crate) fn player(world: &World) -> &data::model::Player {
     world
         .objects
         .get_component::<data::model::Player>(&PLAYER)

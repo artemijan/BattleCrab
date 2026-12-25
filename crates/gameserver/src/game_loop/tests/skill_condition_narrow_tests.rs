@@ -2,6 +2,7 @@
 //! owner-ordered cast. The handlers are small, so each is checked directly through
 //! `conditions::check_for_test`; the summon half goes through `npc::cast`.
 
+use super::servitor_tests::servitor::kill;
 use super::*;
 use crate::game_loop::npc::cast::cast_checked;
 use crate::game_loop::skills::conditions::check_for_test;
@@ -395,14 +396,6 @@ fn add_servitor(world: &mut World, oid: i32, owner: i32) {
             summon_points: 0,
         },
     );
-}
-
-fn kill(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
 }
 
 /// `OpBlink`: BACK is course 0 and FRONT course 180 (added to `π + heading`),

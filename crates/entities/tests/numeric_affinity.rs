@@ -17,10 +17,10 @@
 
 use entities::sea_orm::sea_query::{ColumnType, TableCreateStatement};
 use entities::sea_orm::{
-    ActiveModelTrait, ActiveValue::Set, ConnectionTrait, Database, DatabaseBackend,
-    DatabaseConnection, EntityName, EntityTrait, Schema, Statement,
+    ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseBackend, DatabaseConnection,
+    EntityName, EntityTrait, Schema, Statement,
 };
-use migration::MigratorTrait;
+use migration::testing::migrated_in_memory;
 
 /// SQLite's column-affinity rules (datatype.html §3.1), which decide the
 /// storage class a value gets on the way in.
@@ -69,19 +69,13 @@ async fn declared_types(db: &DatabaseConnection, table: &str) -> Vec<(String, St
     .collect()
 }
 
-async fn migrated() -> DatabaseConnection {
-    let db = Database::connect("sqlite::memory:").await.unwrap();
-    migration::Migrator::up(&db, None).await.unwrap();
-    db
-}
-
 /// Every `f64` column in every entity, checked against the schema the
 /// migrations build. `grandboss_data` is the one that was wrong; the other two
 /// float columns (`npc_respawns`, `mdt_history`) were always `double`, and this
 /// keeps a fourth from being added as `decimal`.
 #[tokio::test]
 async fn f64_columns_have_real_affinity() {
-    let db = migrated().await;
+    let db = migrated_in_memory().await;
 
     macro_rules! check_all {
         ($($module:ident),* $(,)?) => {{
@@ -124,7 +118,7 @@ async fn f64_columns_have_real_affinity() {
 async fn a_dead_grand_boss_row_still_loads() {
     use entities::entity::grandboss_data;
 
-    let db = migrated().await;
+    let db = migrated_in_memory().await;
     // The Salvation migration seeds every boss; start from an empty table so
     // the three rows below are the whole of it.
     db.execute_unprepared("DELETE FROM `grandboss_data`")

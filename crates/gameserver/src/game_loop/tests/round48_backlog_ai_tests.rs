@@ -19,7 +19,7 @@ fn ai_of(world: &World, npc: i32) -> NpcAi {
     *world.objects.get_component::<NpcAi>(&npc).unwrap()
 }
 
-fn aim(world: &mut World, npc: i32, target: i32) {
+pub(crate) fn aim(world: &mut World, npc: i32, target: i32) {
     world
         .objects
         .get_component_mut::<NpcAi>(&npc)

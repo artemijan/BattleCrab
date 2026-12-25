@@ -1,6 +1,7 @@
 //! Round 19 parity: admin batch A2 — stats, items, skills
 //! (`docs/salvation/parity-audit-2026-12-24-round19-admin-stats-items-skills.md`).
 
+use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;
 
 use crate::game_loop::combat::target;
@@ -25,20 +26,6 @@ fn gm_and_player() -> (
 
 fn gm_cmd(world: &mut World, line: &str) {
     on_packet(world, 1, build_admin(line));
-}
-
-/// A `confirmDlg="true"` command: issue it, then answer the dialog "yes".
-fn gm_cmd_confirmed(world: &mut World, line: &str) {
-    gm_cmd(world, line);
-    on_packet(
-        world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
 }
 
 fn aim(world: &mut World, at: i32) {

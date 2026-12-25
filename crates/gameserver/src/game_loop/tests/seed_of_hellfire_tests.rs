@@ -2,7 +2,8 @@
 //! second audience with Tauti (10705).
 
 use super::hunters_guild_tests::{MATE, mate_on};
-use super::level_80_tests::{kill_until, new_day};
+use super::level_74_to_79_tests::kill_until;
+use super::level_80_tests::new_day;
 use super::penny_missions_tests::page;
 use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;

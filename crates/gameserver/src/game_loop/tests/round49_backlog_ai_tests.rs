@@ -5,6 +5,7 @@
 //! Deterministic: every draw has a single candidate, and no wall clock is
 //! read.
 
+use super::round48_backlog_ai_tests::aim;
 use super::*;
 use data::model::components::combat::Casting;
 use data::model::components::space::Position;
@@ -22,14 +23,6 @@ const FOLK: i32 = NPC_OID + 4_902;
 const SUMMON: i32 = NPC_OID + 4_903;
 const BUFF_A: i32 = 49_001;
 const BUFF_B: i32 = 49_002;
-
-fn aim(world: &mut World, npc: i32, target: i32) {
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&npc)
-        .unwrap()
-        .target = target;
-}
 
 /// A cast by `npc` aimed at `target`, not yet launched.
 fn casting_at(world: &mut World, npc: i32, target: i32) {

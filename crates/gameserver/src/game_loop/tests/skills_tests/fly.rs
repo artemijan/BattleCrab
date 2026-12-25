@@ -30,7 +30,7 @@ fn rush(target_type: TargetType) -> Skill {
     }
 }
 
-fn install_fence_region(world: &mut World) {
+pub(crate) fn install_fence_region(world: &mut World) {
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
         .set_region(20, 18, geo::synthetic_region(geo::fence_column));

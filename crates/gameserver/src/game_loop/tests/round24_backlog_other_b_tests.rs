@@ -1,18 +1,12 @@
 //! Round 24 backlog, second half of "Other"
 //! (`docs/salvation/parity-audit-2026-12-24-round24-backlog-other-b.md`).
 
+use super::flood_tests::set_flood_config;
 use super::*;
 
 use crate::game_loop::client::flood;
-use commons::config::PropertiesParser;
-use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use data::config::flood_protector::FloodAction;
 use network::client_packets::ex_opcodes as exop;
-
-fn set_flood_config(world: &mut World, ini: &str) {
-    world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
-        &PropertiesParser::from_content("FloodProtector.ini", ini),
-    );
-}
 
 /// The slot was not charged by what came before: the next check passes,
 /// the one after it does not.

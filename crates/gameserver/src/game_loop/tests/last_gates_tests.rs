@@ -2,28 +2,18 @@
 //! the guards of the castles, and what an open item window keeps one from. F258.
 
 use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
+use super::last_areas_tests::world_of;
+use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 
 use super::*;
 use crate::game_loop::npc::spawn::spawn_npc_at;
 use crate::game_loop::skills::abnormal::has_buff;
 use data::model::components::combat::{Immobilized, SeesSilentMove};
 use data::model::components::commerce::EnchantRequest;
-use data::model::components::player::AdminFlags;
 use data::model::components::stats::Vitals;
 use data::model::npc::AggroList;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
-
-fn world_of(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
-    (world, rx)
-}
 
 fn heard(rx: &mut Rx, line: i32) -> usize {
     let line = line.to_le_bytes();

@@ -10,14 +10,6 @@ const ME: i32 = 29_101;
 const MOB: i32 = 29_301;
 const MOB_ID: i32 = 92_901;
 
-fn intention(world: &World, oid: i32) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
-}
-
 fn move_data(world: &World, oid: i32) -> Option<MoveData> {
     world
         .objects

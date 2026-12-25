@@ -317,3 +317,13 @@ Watch: `conditions::eval` is at 298, so a new condition arm needs its own functi
 | Alerts | `dashboard_api::alerts`: down, restarted, panic, lost write, save retry, failed backup, slow ticks, to the webhook in `DASHBOARD_ALERT_WEBHOOK`. See `docs/MONITORING.md` §11 |
 | Frozen loop | `game_loop/watchdog.rs`: 60 s without a beat ends the process for a restart. In the process and not systemd's `WatchdogSec`, so it can name the step that hangs and flush the database first |
 | Tests | 6789 passed, 10 of them new. Checked by hand: a server with an injected endless sleep exited with status 1 after 60 s, naming the step |
+
+### Round M12 (2026-12-25): test suite
+
+| Area | Result |
+|---|---|
+| Time | 55 s → 32 s on the 16-core Mac. Every process that read a datapack snapshot walked the 14,000 datapack files to check it was current; now the first test of a nextest run does it for all (`data::snapshot::shared_in_run`, by `NEXTEST_RUN_ID`) |
+| Databases | `migration::testing::{migrated_db, migrated_in_memory}` replace the copies in the test crates. The migrations run without disk syncs: the 113 database tests 7–9 s → 4.5 s |
+| Helpers | Identical helpers have one owner and are imported from there. Same text with another `PLAYER` or `GM` constant (`count`, `knows`, `gm_and_player`, …) is not a copy and stays. No test was removed |
+
+`cargo dupes` skips test code, so nothing stops new copies there: look for an existing helper first.
