@@ -80,7 +80,7 @@ fn create_item(
             if let Some(&oid) = added.last()
                 && let Some(inv) = world.objects.get_component_mut::<Inventory>(&target)
             {
-                inv.set_enchant_level(oid, level);
+                inv.set_item_enchant(oid, level);
             }
         } else if enchant > 0 {
             // Java also prints this for a level of 0 or less on an enchantable

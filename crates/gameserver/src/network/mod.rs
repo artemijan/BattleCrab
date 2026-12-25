@@ -59,26 +59,16 @@ fn packets_dropped() -> &'static commons::metrics::Counter {
     C.get_or_init(|| commons::metrics::counter("packets_dropped"))
 }
 
-pub(crate) use traffic::{note_connection_opened, note_inbound_frame, note_outbound_batch};
+pub(crate) use traffic::{note_connection_opened, note_outbound_batch};
 
 /// Small wrapper module so `connection.rs` records traffic through named
 /// verbs instead of reaching into these statics directly — the counter names
 /// above stay this module's business.
 mod traffic {
     use commons::monitor::clients::ConnectionStats;
-    use commons::network::HEADER_SIZE;
     use commons::network::traffic::{
-        bytes_in, bytes_out, connections_accepted, connections_open, packets_in, packets_out,
+        bytes_out, connections_accepted, connections_open, packets_out,
     };
-
-    /// One frame received off the socket, counted before decryption or rate
-    /// limiting — this is "what arrived on the wire", not "what a handler saw".
-    pub(crate) fn note_inbound_frame(conn: &ConnectionStats, payload_len: usize) {
-        let wire = (payload_len + HEADER_SIZE) as u64;
-        packets_in().incr();
-        bytes_in().add(wire);
-        conn.note_in(wire);
-    }
 
     /// One socket write carrying `packet_count` frames in `wire_bytes` bytes
     /// — a coalesced batch, or `1` for a frame written on its own.

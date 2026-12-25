@@ -57,6 +57,15 @@ fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
     crate::game_loop::items::conditions::with_owner_visual(world, owner, item)
 }
 
+/// Java `Player.isInStoreMode()`: a private store (sell, buy, package sell or
+/// manufacture) is open.
+pub(crate) fn in_store_mode(world: &World, player: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .is_some_and(|p| p.store_type != 0)
+}
+
 fn store_type(world: &World, owner: i32) -> u8 {
     world
         .objects

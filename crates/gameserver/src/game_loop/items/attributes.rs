@@ -1,6 +1,7 @@
 //! Elemental attributes on items: the worn gear's part of the element stats
 //! and the services that add, remove and change attributes.
 
+use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::model::attributes::ItemElementBase;
 use crate::model::components::stats::StatModifiers;
 use crate::model::inventory::Inventory;
@@ -66,13 +67,6 @@ fn facts(world: &World, player: i32, object_id: i32) -> Option<Facts> {
         grade: t.crystal_type,
         elementable: t.elementable,
     })
-}
-
-fn store_mode(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::Player>(&player)
-        .is_some_and(|p| p.store_type != 0)
 }
 
 /// After a worn item's attributes moved: refold the stats, then Java's
@@ -231,7 +225,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     if object_id == -1 {
         return refuse(world, sm_ids::ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED);
     }
-    if store_mode(world, player) {
+    if in_store_mode(world, player) {
         return refuse(
             world,
             sm_ids::YOU_CANNOT_ADD_ELEMENTAL_POWER_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
@@ -559,7 +553,7 @@ pub(crate) fn open_change_crystal(
     player: i32,
     crystal_oid: i32,
 ) {
-    if store_mode(world, player) {
+    if in_store_mode(world, player) {
         send_sm_bare_to_client(
             world,
             client_id,

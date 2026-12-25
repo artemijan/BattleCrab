@@ -1050,7 +1050,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
                     let level = product.min_enchant
                         + world.roll(product.max_enchant - product.min_enchant + 1);
                     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) {
-                        inv.set_enchant_level(oid, level);
+                        inv.set_item_enchant(oid, level);
                     }
                 }
             }

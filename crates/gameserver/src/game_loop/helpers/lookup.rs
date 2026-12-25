@@ -264,6 +264,24 @@ pub(crate) fn unset_player_var(world: &mut World, object_id: i32, key: &str) {
 /// can never be answered by "is it an NPC" alone; that is exactly why the three
 /// component probes belong in one place rather than being re-spelled per call
 /// site.
+/// A player's name, else an NPC's template name; `None` for anything else.
+/// Used for the aggro list and the admin buff windows.
+pub(crate) fn player_or_npc_name(world: &World, object_id: i32) -> Option<String> {
+    if let Some(p) = world.objects.get_component::<Player>(&object_id) {
+        return Some(p.name.clone());
+    }
+    let npc = world.objects.get_component::<Npc>(&object_id)?;
+    Some(npc.template(world)?.name.clone())
+}
+
+/// Java `Player.isTeleporting()`.
+pub(crate) fn is_teleporting(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.teleporting)
+}
+
 pub(crate) fn is_playable(world: &World, object_id: i32) -> bool {
     world.objects.has_component::<Player>(&object_id)
         || world

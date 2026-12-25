@@ -93,7 +93,10 @@ pub(crate) fn check_condition(
         return false;
     }
 
-    if template.is_event_restricted && effector.is_player() && on_event(world, object_id) {
+    if template.is_event_restricted
+        && effector.is_player()
+        && crate::game_loop::events::tvt::is_on_event(world, object_id)
+    {
         // Java's plain `sendMessage`, which is `S1_2` on the wire.
         send_sm(
             world,
@@ -581,13 +584,6 @@ fn is_oly_restricted(world: &World, template: &ItemTemplate) -> bool {
 
 fn in_olympiad_mode(world: &World, player_oid: i32) -> bool {
     world.olympiad.is_in_mode(player_oid)
-}
-
-fn on_event(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.on_event)
 }
 
 /// The failing block's own message: a literal string, a `SystemMessageId`, or

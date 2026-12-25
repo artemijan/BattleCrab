@@ -322,7 +322,7 @@ fn a_stripped_enchanted_item_gets_the_enchant_wording() {
             .objects
             .get_component_mut::<Inventory>(&PLAYER)
             .unwrap();
-        inv.set_enchant_level(ITEM_OID, 5);
+        inv.set_item_enchant(ITEM_OID, 5);
     }
     drain(&mut rx);
 

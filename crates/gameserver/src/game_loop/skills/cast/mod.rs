@@ -17,7 +17,6 @@ pub(crate) use abort::{
     abort_all_skill_casters, abort_cast, abort_cast_aimed_at, abort_cast_when_untargeted,
     break_cast, known_skill_level, set_cast_item_potion, set_cast_trigger_item,
 };
-pub(crate) use channeling::buff_level;
 pub(crate) use channeling::{handle_channeling_tick, stop_channelizing};
 #[cfg(test)]
 pub(crate) use consequences::apply_bad_skill_aggro_for_test;

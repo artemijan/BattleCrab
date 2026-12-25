@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use commons::monitor::clients::ConnectionStats;
+use commons::network::traffic::note_inbound_frame;
 use commons::network::{HEADER_SIZE, read_frame, write_frame};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -25,10 +26,7 @@ use super::client_packets::opcodes as cop;
 use super::client_packets::session::ProtocolVersion;
 use super::game_client::GameClient;
 use super::server_packets::key_packet;
-use super::{
-    ConnectionState, NetEvent, NetEventTx, note_connection_opened, note_inbound_frame,
-    note_outbound_batch,
-};
+use super::{ConnectionState, NetEvent, NetEventTx, note_connection_opened, note_outbound_batch};
 
 /// Frame payloads never exceed the 16-bit length header.
 const MAX_PAYLOAD: usize = u16::MAX as usize;

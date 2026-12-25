@@ -28,6 +28,16 @@ pub fn bytes_out() -> &'static Counter {
     C.get_or_init(|| crate::metrics::counter("bytes_out"))
 }
 
+/// One frame received off a client socket, counted before decryption or rate
+/// limiting: "what arrived on the wire", not "what a handler saw". The login
+/// and game servers both record their inbound frames through this.
+pub fn note_inbound_frame(conn: &crate::monitor::clients::ConnectionStats, payload_len: usize) {
+    let wire = (payload_len + crate::network::HEADER_SIZE) as u64;
+    packets_in().incr();
+    bytes_in().add(wire);
+    conn.note_in(wire);
+}
+
 /// Accept-time series. `connections_accepted` is the lifetime total;
 /// `connections_open` is the live count, held per connection task through
 /// [`Gauge::hold`].

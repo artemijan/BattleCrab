@@ -33,10 +33,10 @@ use crate::db::DbCommand;
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
 use crate::game_loop::npc::{self, bosses::grand_boss::find_spawned};
+use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::model::Player;
-use crate::model::components::social::PartyRef;
 use crate::model::event::{ColiseumEntry, ColiseumFighter, ColiseumState, ColiseumStep};
 use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
@@ -86,13 +86,6 @@ pub(crate) fn is_fighting(world: &World, player: i32) -> bool {
     world.objects.has_component::<ColiseumFighter>(&player)
 }
 
-fn party_of(world: &World, player: i32) -> Option<u32> {
-    world
-        .objects
-        .get_component::<PartyRef>(&player)
-        .map(|r| r.0)
-}
-
 fn party_members(world: &World, party: u32) -> Vec<i32> {
     world
         .parties
@@ -113,7 +106,7 @@ fn party_is_in(world: &World, party: u32) -> bool {
 
 /// The player's party waits for a match.
 pub(super) fn is_registered(world: &World, player: i32) -> bool {
-    party_of(world, player).is_some_and(|party| party_is_in(world, party))
+    party_id_of(world, player).is_some_and(|party| party_is_in(world, party))
 }
 
 // --- opening hours -----------------------------------------------------------
@@ -346,13 +339,6 @@ fn fits(world: &World, i: usize, player: i32) -> bool {
             crate::model::class_names::class_level(p.class_id) >= 2
                 && (t.min_level..=t.max_level).contains(&p.level)
         })
-}
-
-fn has_cursed_weapon(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
 }
 
 /// The end of `prepareStart`, `splitMembersAndTeleport` and `startFight`.
@@ -818,7 +804,7 @@ pub(crate) fn manager_bypass(
         },
         "cancel" => {
             let Some(party) =
-                party_of(world, player).filter(|id| world.parties[id].is_leader(player))
+                party_id_of(world, player).filter(|id| world.parties[id].is_leader(player))
             else {
                 return true;
             };
@@ -879,7 +865,7 @@ enum Answer {
 }
 
 fn register(world: &mut World, player: i32, index: Option<usize>) -> Answer {
-    let Some(party) = party_of(world, player) else {
+    let Some(party) = party_id_of(world, player) else {
         return Answer::Page("noTeam");
     };
     let members = party_members(world, party);
@@ -889,7 +875,10 @@ fn register(world: &mut World, player: i32, index: Option<usize>) -> Answer {
     {
         return Answer::Message(sm_ids::YOU_CANNOT_BE_SIMULTANEOUSLY_REGISTERED_FOR_PVP_MATCHES_SUCH_AS_THE_OLYMPIAD_UNDERGROUND_COLISEUM_AERIAL_CLEFT_KRATEI_S_CUBE_AND_HANDY_S_BLOCK_CHECKERS);
     }
-    if members.iter().any(|&m| has_cursed_weapon(world, m)) {
+    if members
+        .iter()
+        .any(|&m| crate::game_loop::items::cursed_weapon::is_cursed(world, m))
+    {
         return Answer::Message(sm_ids::YOU_CANNOT_REGISTER_WHILE_IN_POSSESSION_OF_A_CURSED_WEAPON);
     }
     if !world.events.underground_coliseum.open {

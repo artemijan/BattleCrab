@@ -10,6 +10,7 @@ use super::sync_pet_row;
 use super::unsummon;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::player_of;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::skills::item_skills;
@@ -363,7 +364,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     let Some((object_id, amount)) = read_oid_and_count(body) else {
         return;
     };
-    let Some(owner) = player_for_client(world, client_id) else {
+    let Some(owner) = player_of(world, client_id) else {
         return;
     };
     let Some(pet_oid) = pet_of(world, owner) else {
@@ -505,7 +506,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     let Some((object_id, amount)) = read_oid_and_count(body) else {
         return;
     };
-    let Some(owner) = player_for_client(world, client_id) else {
+    let Some(owner) = player_of(world, client_id) else {
         return;
     };
     let Some(pet_oid) = pet_of(world, owner) else {
@@ -604,7 +605,7 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
     let object_id = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
-    let Some(owner) = player_for_client(world, client_id) else {
+    let Some(owner) = player_of(world, client_id) else {
         return;
     };
     let Some(pet_oid) = pet_of(world, owner) else {
@@ -793,11 +794,4 @@ fn read_oid_and_count(body: &[u8]) -> Option<(i32, i64)> {
     let oid = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
     let count = i64::from_le_bytes(body[4..12].try_into().ok()?);
     Some((oid, count))
-}
-
-fn player_for_client(world: &World, client_id: u32) -> Option<i32> {
-    match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => Some(s.player_object_id()),
-        _ => None,
-    }
 }

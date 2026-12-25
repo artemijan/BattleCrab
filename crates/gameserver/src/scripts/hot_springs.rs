@@ -25,15 +25,8 @@ pub struct HotSprings;
 /// Java `tryToInfect`: the next level is the victim's current level + 1
 /// (capped at 10), fresh victims start at 1.
 fn infect(ctx: &mut QuestCtx, disease_id: i32) {
-    let current = ctx
-        .world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&ctx.player)
-        .and_then(|b| {
-            b.0.iter()
-                .find(|x| x.skill_id == disease_id)
-                .map(|x| x.skill_level)
-        });
+    let current =
+        crate::game_loop::skills::effects::maybe_buff_level(ctx.world, ctx.player, disease_id);
     let level = match current {
         None => 1,
         Some(l) if l < 10 => l + 1,

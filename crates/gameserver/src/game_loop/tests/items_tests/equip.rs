@@ -958,7 +958,7 @@ fn enchanted_armour_adds_its_max_hp_bonus() {
 
     let max_hp_at = |world: &mut World, enchant: i32| -> f64 {
         if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8901) {
-            inv.set_enchant_level(obj, enchant);
+            inv.set_item_enchant(obj, enchant);
         }
         crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, 8901);
         world.objects.get_component::<Vitals>(&8901).unwrap().max_hp as f64
@@ -1011,7 +1011,7 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
     let plain = world.objects.get_component::<Vitals>(&8902).unwrap().max_hp;
 
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8902) {
-        inv.set_enchant_level(obj, 12);
+        inv.set_item_enchant(obj, 12);
     }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(&mut world, 8902);
     let enchanted = world.objects.get_component::<Vitals>(&8902).unwrap().max_hp;

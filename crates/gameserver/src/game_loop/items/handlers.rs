@@ -7,6 +7,7 @@ use super::use_equipable_item;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::items::item_is_equipped;
 use crate::model::inventory::Inventory;
 use crate::network::client_packets as cp;
 use crate::network::server_packets;
@@ -645,14 +646,6 @@ pub(crate) fn handle_request_save_inventory_order(world: &mut World, client_id: 
         })
         .collect();
     inventory.apply_inventory_order(&order);
-}
-
-/// `Item.isEquipped()` for an inventory item of `object_id`.
-fn item_is_equipped(world: &World, object_id: i32, item_object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Inventory>(&object_id)
-        .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
 }
 
 /// `ItemTemplate.checkCondition` for an item held by `object_id`, looked up by

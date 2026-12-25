@@ -142,6 +142,17 @@ pub(crate) fn skill_by_id(world: &World, id: i32, level: i32) -> Option<model::s
     world.data.skill_data.get(id, level).cloned()
 }
 
+/// The level of `skill_id` in the creature's own `SkillBook`, if it is there.
+///
+/// The persisted book only: transient option grants are not counted (that is
+/// [`cast::known_skill_level`]).
+pub(crate) fn known_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<model::components::skills::SkillBook>(&object_id)
+        .and_then(|b| b.0.get(&skill_id).copied())
+}
+
 /// The `NORMAL` item-skill list Java's `PetFood` handler runs.
 pub(crate) fn item_skills(world: &World, item_id: i32) -> Vec<(i32, i32)> {
     world

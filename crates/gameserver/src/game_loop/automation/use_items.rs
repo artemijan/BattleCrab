@@ -21,6 +21,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::item_skills;
+use crate::game_loop::skills::known_level;
 use crate::model::Player;
 use crate::model::components::player::{AutoPlaySettings, AutoUseSettings};
 use crate::model::components::skills::SkillBook;
@@ -96,7 +97,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
 fn use_supply_items(world: &mut World, player_oid: i32) {
     let ids = setting_list(world, player_oid, |s| &s.supply_items);
     'items: for item_id in ids {
-        if is_teleporting(world, player_oid) {
+        if crate::game_loop::helpers::is_teleporting(world, player_oid) {
             break;
         }
         let Some(item_object_id) = inventory::carried_item(world, player_oid, item_id) else {
@@ -196,7 +197,7 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
     for skill_id in ids {
         if busy_casting(world, player_oid)
             || is_attacking_now(world, player_oid)
-            || is_teleporting(world, player_oid)
+            || crate::game_loop::helpers::is_teleporting(world, player_oid)
         {
             return;
         }
@@ -376,7 +377,9 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
 fn cast_attack_skills(world: &mut World, player_oid: i32) {
     let count = setting_list(world, player_oid, |s| &s.skills).len();
     for _ in 0..count {
-        if busy_casting(world, player_oid) || is_teleporting(world, player_oid) {
+        if busy_casting(world, player_oid)
+            || crate::game_loop::helpers::is_teleporting(world, player_oid)
+        {
             return;
         }
         let target = crate::game_loop::combat::target::current(world, player_oid);
@@ -930,24 +933,10 @@ fn item_name(world: &World, item_id: i32) -> String {
         .unwrap_or_else(|| format!("Item {item_id}"))
 }
 
-fn known_level(world: &World, player_oid: i32, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&player_oid)
-        .and_then(|b| b.0.get(&skill_id).copied())
-}
-
 fn busy_casting(world: &World, player_oid: i32) -> bool {
     world
         .objects
         .has_component::<crate::model::components::combat::Casting>(&player_oid)
-}
-
-fn is_teleporting(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.teleporting)
 }
 
 /// Java `isAttackingNow()`: a swing in flight.

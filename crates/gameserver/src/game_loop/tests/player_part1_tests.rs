@@ -109,7 +109,7 @@ fn agathions_are_primary_then_secondary_and_sealed() {
         .objects
         .get_component_mut::<Inventory>(&PLAYER)
         .unwrap()
-        .set_enchant_level(b, 3);
+        .set_item_enchant(b, 3);
     drain(&mut rx);
 
     use_now(&mut world, a);

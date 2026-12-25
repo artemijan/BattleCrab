@@ -37,6 +37,7 @@ use crate::game_loop::helpers::{
     send_to_client,
 };
 use crate::game_loop::items;
+use crate::game_loop::items::item_is_equipped;
 use crate::model::components::commerce::ShapeShiftRequest;
 use crate::model::inventory::{Inventory, ItemAppearance, ItemChange, ItemInstance};
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
@@ -110,13 +111,6 @@ fn remove_request(world: &mut World, player: i32) {
     world.objects.remove_component::<ShapeShiftRequest>(&player);
 }
 
-fn is_equipped(world: &World, player: i32, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .is_some_and(|inv| inv.paperdoll_slot_of(oid).is_some())
-}
-
 fn race(world: &World, player: i32) -> i32 {
     world
         .objects
@@ -169,7 +163,7 @@ fn check_conditions(
         return false;
     };
     let race = race(world, player);
-    if is_equipped(world, player, target.object_id) && !stone.allows_race(race) {
+    if item_is_equipped(world, player, target.object_id) && !stone.allows_race(race) {
         return refuse(
             sm_ids::YOU_CANNOT_MODIFY_AN_EQUIPPED_ITEM_INTO_THE_APPEARANCE_OF_AN_UNEQUIPPABLE_ITEM_PLEASE_CHECK_RACE_GENDER_RESTRICTIONS_YOU_CAN_MODIFY_THE_APPEARANCE_IF_YOU_UNEQUIP_THE_ITEM,
         );
@@ -575,7 +569,7 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
                 with_appearance(world, player, target_oid, |a| a.stone_id = stone.id);
             }
             // `removeVisualSetSkills` / `applyVisualSetSkills` on a worn item.
-            if is_equipped(world, player, target_oid) {
+            if item_is_equipped(world, player, target_oid) {
                 items::armor_sets::refresh_armor_sets(world, player);
             }
         }
@@ -641,7 +635,7 @@ fn set_visual_id(world: &mut World, player: i32, oid: i32, visual_id: i32) {
 fn end_modification(world: &mut World, player: i32, oid: i32) {
     with_appearance(world, player, oid, |a| *a = ItemAppearance::default());
     // `removeVisualSetSkills`, which only acts on a worn item.
-    if is_equipped(world, player, oid) {
+    if item_is_equipped(world, player, oid) {
         items::armor_sets::refresh_armor_sets(world, player);
     }
     let Some(it) = crate::game_loop::character::inventory::item_copy(world, player, oid) else {

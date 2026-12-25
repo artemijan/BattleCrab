@@ -143,7 +143,7 @@ fn convert_item_swaps_the_weapon() {
         .objects
         .get_component_mut::<Inventory>(&OTHER)
         .unwrap()
-        .set_enchant_level(saber, 3);
+        .set_item_enchant(saber, 3);
     drain(&mut b);
     let skill = dist::skills().get(1473, 1).unwrap().clone();
     effects::apply_skill_effects(&mut world, OTHER, OTHER, &skill);

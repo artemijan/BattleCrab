@@ -17,10 +17,10 @@ use tracing::{debug, info};
 use crate::context::LoginContext;
 use crate::controller::AuthOutcome;
 use crate::enums::{AccountKickedReason, ConnectionState, LoginFailReason, PlayFailReason};
-use crate::metrics::note_inbound_frame;
 use crate::network::encryption::LoginEncryption;
 use crate::network::server_packets;
 use crate::session::SessionKey;
+use commons::network::traffic::note_inbound_frame;
 
 /// `LoginController.LOGIN_TIMEOUT` — 5 minutes.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(5 * 60);

@@ -519,7 +519,7 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
         .objects
         .get_component_mut::<Inventory>(&3001)
         .expect("inventory")
-        .set_enchant_level(9_000_001, ceiling + 1);
+        .set_item_enchant(9_000_001, ceiling + 1);
 
     crate::game_loop::items::enchant::over_enchant_sweep(&mut world, 3001);
 
@@ -555,9 +555,9 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
         let World { data, objects, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
         inv.add_item(&data.item_data, 9_000_001, SWORD, 1);
-        inv.set_enchant_level(9_000_001, 31);
+        inv.set_item_enchant(9_000_001, 31);
         inv.add_item(&data.item_data, 9_000_002, SWORD, 1);
-        inv.set_enchant_level(9_000_002, 30);
+        inv.set_item_enchant(9_000_002, 30);
     }
     drain(&mut rx);
     on_packet(&mut world, 1, use_item_packet(9_000_001));

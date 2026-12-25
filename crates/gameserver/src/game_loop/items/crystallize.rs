@@ -5,8 +5,8 @@
 
 use crate::data::item_crystallization::ChanceItem;
 use crate::game_loop::character::inventory;
+use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{send_action_failed, send_sm_bare_to_client, send_sm_to_client};
-use crate::model::Player;
 use crate::model::components::player::InCrystallize;
 use crate::model::components::skills::SkillBook;
 use crate::model::inventory::{Inventory, ItemChange};
@@ -31,13 +31,6 @@ fn skill_level(world: &World, player: i32) -> i32 {
 
 fn in_crystallize(world: &World, player: i32) -> bool {
     world.objects.has_component::<InCrystallize>(&player)
-}
-
-fn in_store_mode(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .is_some_and(|p| p.store_type != 0)
 }
 
 fn punish_count(world: &mut World, player: i32, object_id: i32) {

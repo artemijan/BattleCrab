@@ -551,8 +551,9 @@ fn skill_level_scale_to_steps_up_to_the_cap() {
     for level in 1..=3 {
         pump(&mut world, TRIGGERED, level, |_| {});
     }
-    let level =
-        |world: &World| crate::game_loop::skills::cast::buff_level(world, PLAYER, TRIGGERED);
+    let level = |world: &World| {
+        crate::game_loop::skills::effects::maybe_buff_level(world, PLAYER, TRIGGERED)
+    };
     let mut seen = Vec::new();
     for _ in 0..4 {
         hit(&mut world, 1, false);

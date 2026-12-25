@@ -225,7 +225,8 @@ fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
             // Java prints "NULL" for an attacker reference that has gone away
             // (`a.getAttacker() != null ? … : "NULL"`); ours is an object id,
             // so a despawned/logged-out attacker is the same case.
-            let name = attacker_name(world, *attacker_oid).unwrap_or_else(|| "NULL".to_string());
+            let name = crate::game_loop::helpers::player_or_npc_name(world, *attacker_oid)
+                .unwrap_or_else(|| "NULL".to_string());
             rows.push_str(&format!(
                 "<table width=277 height=32 cellspacing=0 background=\"L2UI_CT1.Windows.Windows_DF_TooltipBG\">\
                  <tr><td width=110>{name}</td>\
@@ -244,20 +245,6 @@ fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
         // object id, not the template id.
         .replace("%objid%", &npc_object_id.to_string());
     send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
-}
-
-/// A player's name, else an NPC's template name — whatever holds the aggro.
-fn attacker_name(world: &World, object_id: i32) -> Option<String> {
-    if let Some(p) = world
-        .objects
-        .get_component::<crate::model::Player>(&object_id)
-    {
-        return Some(p.name.clone());
-    }
-    let npc = world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&object_id)?;
-    Some(npc.template(world)?.name.clone())
 }
 
 /// One of the `data/html/mods/NpcView/*` windows. Java's `setFile` sends the

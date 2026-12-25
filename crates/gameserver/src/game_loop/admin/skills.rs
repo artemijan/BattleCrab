@@ -1120,17 +1120,6 @@ pub(super) fn admin_getbuffs_ps(world: &mut World, client_id: u32, object_id: i3
 /// Java `AdminBuffs.PAGE_LIMIT`.
 const BUFF_PAGE_SIZE: usize = 7;
 
-/// A creature's display name for the buff windows (player or NPC).
-fn creature_name(world: &World, oid: i32) -> Option<String> {
-    if let Some(p) = world.objects.get_component::<Player>(&oid) {
-        return Some(p.name.clone());
-    }
-    let npc = world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&oid)?;
-    Some(npc.template(world)?.name.clone())
-}
-
 /// `PageBuilder`'s window over `total` entries: the clamped current page,
 /// the page count, and the first entry index.
 fn buff_page(page: i32, total: usize) -> (i32, i32, usize) {
@@ -1191,7 +1180,7 @@ fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], 
 
 /// The body of Java `showBuffs` for a resolved creature.
 fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, passive: bool) {
-    let name = creature_name(world, target).unwrap_or_default();
+    let name = helpers::player_or_npc_name(world, target).unwrap_or_default();
     let now = world.tick;
 
     // `Map<Skill, Integer>`: one entry per skill (id and level), holding the
@@ -1309,7 +1298,7 @@ pub(super) fn admin_viewskilleffects(
         );
         return;
     };
-    let Some(name) = creature_name(world, target) else {
+    let Some(name) = helpers::player_or_npc_name(world, target) else {
         send_message(
             world,
             client_id,
@@ -1467,7 +1456,7 @@ pub(super) fn admin_stopbuff(world: &mut World, client_id: u32, args: &[&str]) {
         send_message(world, client_id, "Usage: //stopbuff <objectId> <skillId>");
         return;
     };
-    let Some(name) = creature_name(world, target) else {
+    let Some(name) = helpers::player_or_npc_name(world, target) else {
         return;
     };
     if skill_id <= 0 {
@@ -1500,7 +1489,7 @@ pub(super) fn admin_stopallbuffs(world: &mut World, client_id: u32, args: &[&str
         send_message(world, client_id, "Usage: //stopallbuffs <objectId>");
         return;
     };
-    let Some(name) = creature_name(world, target) else {
+    let Some(name) = helpers::player_or_npc_name(world, target) else {
         return;
     };
     crate::game_loop::skills::effects::expire_active_buffs(world, target);
@@ -1527,7 +1516,7 @@ pub(super) fn admin_viewblockedeffects(world: &mut World, client_id: u32, args: 
         send_message(world, client_id, "Usage: //viewblockedeffects <objectId>");
         return;
     };
-    let Some(name) = creature_name(world, target) else {
+    let Some(name) = helpers::player_or_npc_name(world, target) else {
         send_message(
             world,
             client_id,
