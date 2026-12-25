@@ -258,3 +258,14 @@ The crate split of `game_loop` and `scripts` was dropped (user decision): a ques
 | Tests | 6772 passed, run during in-game night |
 
 Phase 3 is done. Note: `npc/area.rs` and `skills/effects/mod.rs` read night from `commons::util::now_millis()` directly, not `world.now_millis()`, so tests cannot pin them; any other test that depends on night would show up during the night hour.
+
+### Round M7 (2026-12-25): phase 4, files where a reader looks for them
+
+| Area | Result |
+|---|---|
+| `scripts/` | 736 files grouped like the Java tree (`ai/{areas,bosses,others}/…`, `instances/`, `quests/` (flat, 525 files), `custom/`, `events/`, `vehicles/`, `village_master/`); a Java class folder becomes the file (`ai/bosses/Anais/` → `scripts/ai/bosses/anais.rs`). 16 Rust-only shared files and `quest_kinds/` stay at the top. 58 folder modules, each with a `//!` naming its Java folder. `build_registry` order unchanged (diffed). Renamed: `freya_jinia`/`freya_sirra` → `ai/bosses/freya/{jinia,sirra}`, `limit_barrier` → `ai/others/see_through_silent_move` |
+| Module files | all 79 `mod.rs` → `foo.rs` next to `foo/`; `clippy::mod_module_files` is on, so `mod.rs` cannot come back |
+| Docs | `cargo doc --workspace --no-deps` is warning-free (113 fixed); every crate root has a header saying what it owns and may depend on; outdated module headers rewritten; the stray `compose_base_stats` fragment removed. The generated system-message module and two hand-kept `sm_ids` are `#[doc(hidden)]` (names over the 255-byte doc file-name limit) |
+| Tests | 6772 passed |
+
+Note: tracing targets follow module paths (`gameserver::scripts::anais` is now `gameserver::scripts::ai::bosses::anais`); only matters to a log filter that names a script module.
