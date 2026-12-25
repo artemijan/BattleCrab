@@ -1442,20 +1442,31 @@ fn sm_id(pkt: &[u8]) -> i16 {
 /// Battle-Heal-like heal (1015, `Target`, power 83), and a Might-like
 /// buff-on-other (1068, `Target`, P.Atk +8%).
 fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    use data::model::skill::Skill;
-    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use data::model::stats::{Stat, StatModifierType};
-
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
 
+    let template = cast_test_template();
+    let mut data = GameData::for_test();
+    data.player_templates = data::PlayerTemplateData::from_vec(vec![template]).into();
+    insert_cast_test_skills(&mut data, cast_test_base_skill());
+
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx.clone());
+    apply_dist_general_config(&mut world);
+    // As in `test_world`: fixtures drive a whole interaction from one tick.
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
+    (world, db_rx, link_rx)
+}
+
+/// [`cast_test_world`]'s class-0 template: m.atk/m.def/cast speed set and
+/// level-5 HP/MP/CP tables.
+fn cast_test_template() -> data::player_template::PlayerTemplate {
     let mut hp_table = vec![0.0; 90];
     let mut mp_table = vec![0.0; 90];
     let mut cp_table = vec![0.0; 90];
     hp_table[5] = 100.0;
     mp_table[5] = 50.0;
     cp_table[5] = 100.0;
-    let template = data::player_template::PlayerTemplate {
+    data::player_template::PlayerTemplate {
         class_id: 0,
         base_str: 40,
         base_dex: 30,
@@ -1481,11 +1492,13 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         base_safe_fall: 333,
         base_breath: 100,
         ..Default::default()
-    };
-    let mut data = GameData::for_test();
-    data.player_templates = data::PlayerTemplateData::from_vec(vec![template]).into();
+    }
+}
 
-    let base = Skill {
+/// The skill every [`cast_test_world`] skill is built from with `..base`:
+/// an active, single-target, 600-range magic skill with a 4 s cast.
+fn cast_test_base_skill() -> data::model::skill::Skill {
+    data::model::skill::Skill {
         effect_names: Vec::new(),
         self_continuous: false,
         synergy: false,
@@ -1579,7 +1592,15 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
         effects: vec![],
-    };
+    }
+}
+
+/// Seed [`cast_test_world`]'s castable skills, each `..base`.
+fn insert_cast_test_skills(data: &mut GameData, base: data::model::skill::Skill) {
+    use data::model::skill::Skill;
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
+
     data.skill_data.insert_for_test(Skill {
         id: 1177,
         name: "Wind Strike".into(),
@@ -1788,12 +1809,6 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         }],
         ..base
     });
-
-    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx.clone());
-    apply_dist_general_config(&mut world);
-    // As in `test_world`: fixtures drive a whole interaction from one tick.
-    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
-    (world, db_rx, link_rx)
 }
 /// A session authenticated as `account` and sitting in the lobby with `chars`
 /// on the list — the first two rungs every test session climbs.

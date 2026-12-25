@@ -296,190 +296,14 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.charges = 0;
     }
 
-    // 3. Swap the skill books. Java `removeSkill`s everything, then
-    //    `restoreSkills()` (the DB rows for the new index) + `rewardSkills()`
-    //    (the class's auto-granted tree on top). The port mirrors that: bank
-    //    the outgoing book, restore the incoming one if the slot has been
-    //    played before, and let `set_level` below add the auto-granted tree.
-    // `//setskill`'s grants were never stored (`addSkill(skill)`), so Java's
-    // `removeSkill` sweep drops them and `restoreSkills` does not bring them
-    // back on any class: put the outgoing book back to what it held before
-    // the grants (the level a save would write) and forget the session.
-    if let Some(session) = world
-        .objects
-        .remove_component::<data::model::components::skills::AdminSessionSkills>(&player_oid)
-        && let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
-    {
-        for (id, &(set, before)) in &session.0 {
-            if book.0.get(id) == Some(&set) {
-                match before {
-                    Some(level) => book.0.insert(*id, level),
-                    None => book.0.remove(id),
-                };
-            }
-        }
-    }
-    let outgoing_enchants = world
-        .objects
-        .get_component::<data::model::components::skills::SkillEnchants>(&player_oid)
-        .map(|e| e.0.clone())
-        .unwrap_or_default();
-    let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
-    // `getNobleSkillAutoGetTree`: the noble tree less the Exalted skills.
-    let noble_auto_get: Vec<(i32, i32)> = world
-        .data
-        .skill_trees
-        .noble_skills()
-        .iter()
-        .copied()
-        .filter(|(id, _)| !DUAL_CLASS_SKILLS.contains(id))
-        .collect();
-    let outgoing: Vec<(i32, i32, i32)> = world
-        .objects
-        .get_component::<SkillBook>(&player_oid)
-        .map(|b| {
-            b.0.iter()
-                // Certification skills are never banked: they come back from
-                // their lists below (`onSubChange`). Nor are the mentoring
-                // skills, which the profession-change listener grants again.
-                .filter(|(id, _)| !world.data.skill_trees.is_certification_skill(**id))
-                .filter(|(id, _)| !crate::game_loop::social::mentoring::is_mentoring_skill(**id))
-                // Nor the hero skills: Java's `regiveTemporarySkills` grants
-                // them again only while the character is still a hero.
-                .filter(|(id, _)| !hero_skills.iter().any(|(h, _)| h == *id))
-                // Nor the noble autoGet skills: `regiveTemporarySkills` →
-                // `setNobleLevel` grants them again on every class while
-                // the character is nobless.
-                .filter(|(id, _)| !noble_auto_get.iter().any(|(n, _)| n == *id))
-                .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
-                .collect()
-        })
-        .unwrap_or_default();
-    let incoming = {
-        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return false;
-        };
-        p.skills_by_index.insert(cur_index, outgoing);
-        p.skills_by_index.get(&class_index).cloned()
-    };
-    let incoming = incoming.unwrap_or_default();
-    // `regiveTemporarySkills` → `setHero(true)` while `_hero`: the hero
-    // skills, on the base class only.
-    let hero_on_base = world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.is_hero && p.base_class_id == p.class_id);
-    // `regiveTemporarySkills` → `setNobleLevel(_nobleLevel)` while nobless:
-    // every class, a never-played slot included.
-    let noble = world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.is_noble);
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
-        book.0.clear();
-        // A slot played before restores exactly what it knew — including
-        // *manually learned* skills, which re-deriving the tree would lose.
-        for &(id, lvl, _) in &incoming {
-            book.0.insert(id, lvl);
-        }
-        if hero_on_base {
-            for &(id, lvl) in &hero_skills {
-                book.0.insert(id, lvl);
-            }
-        }
-        if noble {
-            for &(id, lvl) in &noble_auto_get {
-                book.0.insert(id, lvl);
-            }
-        }
-    }
-    // Enchant sub-levels ride the same banked rows.
-    if let Some(ench) = world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillEnchants>(&player_oid)
-    {
-        ench.0.clear();
-        for &(id, _, sub) in &incoming {
-            if sub > 0 {
-                ench.0.insert(id, sub);
-            }
-        }
+    // 3. Swap the skill books.
+    if !swap_skill_books(world, player_oid, cur_index, class_index) {
+        return false;
     }
 
-    // 3b. Hennas and shortcuts are per class index too (Java clears `_henna`
-    //     and calls `restoreHenna()` + `restoreShortcuts()` inside the same
-    //     switch). Bank the outgoing set, take the incoming one.
-    let outgoing_henna: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<data::model::components::skills::HennaSlots>(&player_oid)
-        .map(|h| {
-            h.0.iter()
-                .enumerate()
-                .filter_map(|(i, d)| d.map(|dye| (i as i32 + 1, dye)))
-                .collect()
-        })
-        .unwrap_or_default();
-    let outgoing_shortcuts: Vec<data::model::shortcut::Shortcut> = world
-        .objects
-        .get_component::<data::model::components::player::Shortcuts>(&player_oid)
-        .map(|s| s.0.values().cloned().collect())
-        .unwrap_or_default();
-    let (incoming_henna, incoming_shortcuts) = {
-        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return false;
-        };
-        p.hennas_by_index.insert(cur_index, outgoing_henna.clone());
-        p.shortcuts_by_index.insert(cur_index, outgoing_shortcuts);
-        (
-            p.hennas_by_index
-                .get(&class_index)
-                .cloned()
-                .unwrap_or_default(),
-            p.shortcuts_by_index
-                .get(&class_index)
-                .cloned()
-                .unwrap_or_default(),
-        )
-    };
-    // `restoreHenna`, with its expiry check on timed dyes.
-    let now = commons::util::now_millis();
-    let slots = {
-        let empty = data::model::components::player::PlayerVariables::default();
-        let vars = world
-            .objects
-            .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
-            .unwrap_or(&empty);
-        data::model::components::skills::HennaSlots::restore_slots(
-            &world.data.hennas,
-            &incoming_henna,
-            vars,
-            now,
-        )
-    };
-    if let Some(h) = world
-        .objects
-        .get_component_mut::<data::model::components::skills::HennaSlots>(&player_oid)
-    {
-        h.0 = slots;
-    }
-    super::henna::schedule_worn_expiries(world, player_oid, now);
-    if let Some(sc) = world
-        .objects
-        .get_component_mut::<data::model::components::player::Shortcuts>(&player_oid)
-    {
-        sc.0.clear();
-        for s in incoming_shortcuts {
-            sc.0.insert(s.slot + s.page * 12, s);
-        }
-    }
-    // The dye skills follow the set: the outgoing ones come off with the
-    // class's skills, `restoreHenna` grants the incoming ones.
-    super::henna::swap_worn_skills(world, player_oid, &outgoing_henna);
-    // Henna dyes fold into `BaseStats`, so the swap has to re-fold them.
-    // `apply_henna_change` also pushes `HennaInfo`, which is exactly what
-    // Java's `setActiveClass` does (`restoreHenna(); sendPacket(HennaInfo)`).
-    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
-        super::henna::apply_henna_change(world, cid, player_oid);
+    // 3b. Hennas and shortcuts.
+    if !swap_hennas_and_shortcuts(world, player_oid, cur_index, class_index) {
+        return false;
     }
 
     // 3c. `resetTimeStamps()` — the outgoing class's cooldowns do not follow
@@ -601,6 +425,207 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             v.mods,
         );
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
+    }
+    true
+}
+
+/// Step 3 of [`set_active_class`]: swap the skill books. Java `removeSkill`s
+/// everything, then `restoreSkills()` (the DB rows for the new index) +
+/// `rewardSkills()` (the class's auto-granted tree on top). The port mirrors
+/// that: bank the outgoing book, restore the incoming one if the slot has been
+/// played before, and let `set_level` (step 4) add the auto-granted tree.
+///
+/// Returns `false` when the player is gone mid-swap.
+fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_index: i32) -> bool {
+    // `//setskill`'s grants were never stored (`addSkill(skill)`), so Java's
+    // `removeSkill` sweep drops them and `restoreSkills` does not bring them
+    // back on any class: put the outgoing book back to what it held before
+    // the grants (the level a save would write) and forget the session.
+    if let Some(session) = world
+        .objects
+        .remove_component::<data::model::components::skills::AdminSessionSkills>(&player_oid)
+        && let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
+    {
+        for (id, &(set, before)) in &session.0 {
+            if book.0.get(id) == Some(&set) {
+                match before {
+                    Some(level) => book.0.insert(*id, level),
+                    None => book.0.remove(id),
+                };
+            }
+        }
+    }
+    let outgoing_enchants = world
+        .objects
+        .get_component::<data::model::components::skills::SkillEnchants>(&player_oid)
+        .map(|e| e.0.clone())
+        .unwrap_or_default();
+    let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
+    // `getNobleSkillAutoGetTree`: the noble tree less the Exalted skills.
+    let noble_auto_get: Vec<(i32, i32)> = world
+        .data
+        .skill_trees
+        .noble_skills()
+        .iter()
+        .copied()
+        .filter(|(id, _)| !DUAL_CLASS_SKILLS.contains(id))
+        .collect();
+    let outgoing: Vec<(i32, i32, i32)> = world
+        .objects
+        .get_component::<SkillBook>(&player_oid)
+        .map(|b| {
+            b.0.iter()
+                // Certification skills are never banked: they come back from
+                // their lists below (`onSubChange`). Nor are the mentoring
+                // skills, which the profession-change listener grants again.
+                .filter(|(id, _)| !world.data.skill_trees.is_certification_skill(**id))
+                .filter(|(id, _)| !crate::game_loop::social::mentoring::is_mentoring_skill(**id))
+                // Nor the hero skills: Java's `regiveTemporarySkills` grants
+                // them again only while the character is still a hero.
+                .filter(|(id, _)| !hero_skills.iter().any(|(h, _)| h == *id))
+                // Nor the noble autoGet skills: `regiveTemporarySkills` →
+                // `setNobleLevel` grants them again on every class while
+                // the character is nobless.
+                .filter(|(id, _)| !noble_auto_get.iter().any(|(n, _)| n == *id))
+                .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let incoming = {
+        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+            return false;
+        };
+        p.skills_by_index.insert(cur_index, outgoing);
+        p.skills_by_index.get(&class_index).cloned()
+    };
+    let incoming = incoming.unwrap_or_default();
+    // `regiveTemporarySkills` → `setHero(true)` while `_hero`: the hero
+    // skills, on the base class only.
+    let hero_on_base = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_hero && p.base_class_id == p.class_id);
+    // `regiveTemporarySkills` → `setNobleLevel(_nobleLevel)` while nobless:
+    // every class, a never-played slot included.
+    let noble = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_noble);
+    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
+        book.0.clear();
+        // A slot played before restores exactly what it knew — including
+        // *manually learned* skills, which re-deriving the tree would lose.
+        for &(id, lvl, _) in &incoming {
+            book.0.insert(id, lvl);
+        }
+        if hero_on_base {
+            for &(id, lvl) in &hero_skills {
+                book.0.insert(id, lvl);
+            }
+        }
+        if noble {
+            for &(id, lvl) in &noble_auto_get {
+                book.0.insert(id, lvl);
+            }
+        }
+    }
+    // Enchant sub-levels ride the same banked rows.
+    if let Some(ench) = world
+        .objects
+        .get_component_mut::<data::model::components::skills::SkillEnchants>(&player_oid)
+    {
+        ench.0.clear();
+        for &(id, _, sub) in &incoming {
+            if sub > 0 {
+                ench.0.insert(id, sub);
+            }
+        }
+    }
+    true
+}
+
+/// Step 3b of [`set_active_class`]: hennas and shortcuts are per class index
+/// too (Java clears `_henna` and calls `restoreHenna()` + `restoreShortcuts()`
+/// inside the same switch). Bank the outgoing set, take the incoming one.
+///
+/// Returns `false` when the player is gone mid-swap.
+fn swap_hennas_and_shortcuts(
+    world: &mut World,
+    player_oid: i32,
+    cur_index: i32,
+    class_index: i32,
+) -> bool {
+    let outgoing_henna: Vec<(i32, i32)> = world
+        .objects
+        .get_component::<data::model::components::skills::HennaSlots>(&player_oid)
+        .map(|h| {
+            h.0.iter()
+                .enumerate()
+                .filter_map(|(i, d)| d.map(|dye| (i as i32 + 1, dye)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let outgoing_shortcuts: Vec<data::model::shortcut::Shortcut> = world
+        .objects
+        .get_component::<data::model::components::player::Shortcuts>(&player_oid)
+        .map(|s| s.0.values().cloned().collect())
+        .unwrap_or_default();
+    let (incoming_henna, incoming_shortcuts) = {
+        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+            return false;
+        };
+        p.hennas_by_index.insert(cur_index, outgoing_henna.clone());
+        p.shortcuts_by_index.insert(cur_index, outgoing_shortcuts);
+        (
+            p.hennas_by_index
+                .get(&class_index)
+                .cloned()
+                .unwrap_or_default(),
+            p.shortcuts_by_index
+                .get(&class_index)
+                .cloned()
+                .unwrap_or_default(),
+        )
+    };
+    // `restoreHenna`, with its expiry check on timed dyes.
+    let now = commons::util::now_millis();
+    let slots = {
+        let empty = data::model::components::player::PlayerVariables::default();
+        let vars = world
+            .objects
+            .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
+            .unwrap_or(&empty);
+        data::model::components::skills::HennaSlots::restore_slots(
+            &world.data.hennas,
+            &incoming_henna,
+            vars,
+            now,
+        )
+    };
+    if let Some(h) = world
+        .objects
+        .get_component_mut::<data::model::components::skills::HennaSlots>(&player_oid)
+    {
+        h.0 = slots;
+    }
+    super::henna::schedule_worn_expiries(world, player_oid, now);
+    if let Some(sc) = world
+        .objects
+        .get_component_mut::<data::model::components::player::Shortcuts>(&player_oid)
+    {
+        sc.0.clear();
+        for s in incoming_shortcuts {
+            sc.0.insert(s.slot + s.page * 12, s);
+        }
+    }
+    // The dye skills follow the set: the outgoing ones come off with the
+    // class's skills, `restoreHenna` grants the incoming ones.
+    super::henna::swap_worn_skills(world, player_oid, &outgoing_henna);
+    // Henna dyes fold into `BaseStats`, so the swap has to re-fold them.
+    // `apply_henna_change` also pushes `HennaInfo`, which is exactly what
+    // Java's `setActiveClass` does (`restoreHenna(); sendPacket(HennaInfo)`).
+    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+        super::henna::apply_henna_change(world, cid, player_oid);
     }
     true
 }

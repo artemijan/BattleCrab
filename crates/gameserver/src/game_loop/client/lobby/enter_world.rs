@@ -8,7 +8,7 @@ use crate::game_loop::helpers::send_to_client;
 use tracing::info;
 
 use super::INTRO_VIDEO_VAR;
-use crate::game_loop::session::ClientSession;
+use crate::game_loop::session::{ClientSession, InGame, Session};
 use crate::game_loop::world::World;
 use data::model::PlayerData;
 use data::model::components::combat::{AttackState, TargetRef};
@@ -31,71 +31,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         return;
     };
     let (session, mut bundle) = s.into_ingame();
-    // Clan-leader flag comes from the live clan table (Java reads it off
-    // the restored `Clan` object) — fix it before the first UserInfo.
-    if let Some(clan) = world.clans.get(&bundle.player.clan_id) {
-        bundle.player.clan_leader = clan.leader_id == bundle.player.object_id;
-        bundle.player.pledge_class = data::model::clan::pledge_class_floor(
-            clan.pledge_class_of(bundle.player.object_id),
-            bundle.player.is_noble,
-            bundle.player.is_hero,
-        );
-    } else {
-        // Java `Player.restore`: a clanless noble holds pledge class 5, a
-        // clanless hero 8.
-        bundle.player.clan_leader = false;
-        bundle.player.pledge_class =
-            data::model::clan::pledge_class_floor(0, bundle.player.is_noble, bundle.player.is_hero);
-    }
+    apply_clan_flags(world, &mut bundle);
 
-    // `Player.rewardSkills` on char-load: grant any reachable skills the book
-    // is missing (autoGet always; with `AutoLearnSkills`, every reachable class
-    // skill). Runs before the skill/shortcut burst below so both reflect the
-    // grants. The player isn't in `world.objects` yet, so we apply to `bundle`.
-    let learned = {
-        let (granted, removed) = crate::game_loop::death::reward_skill_grants(
-            &world.data,
-            &world.cfg.character,
-            bundle.player.class_id,
-            bundle.player.race,
-            bundle.player.level,
-            &bundle.skills.0,
-            bundle.player.is_gm(&world.data),
-            bundle.player.is_dual_class_active(),
-            &|_| false,
-        );
-        // `getAllAvailableSkills`' `player.removeSkill(skill)` (auto-learn
-        // only): the known skill and its shortcuts go, 3080-3259 excepted.
-        for id in removed {
-            bundle.skills.0.remove(&id);
-            if !(3080..=3259).contains(&id) {
-                bundle.shortcuts.0.retain(|_, sc| {
-                    !(sc.kind == data::model::shortcut::ShortcutType::Skill && sc.id == id)
-                });
-            }
-        }
-        // `rewardSkills`' race-tree loop: outside the count below.
-        let race_skills = crate::game_loop::death::race_skill_grants(
-            &world.data,
-            bundle.player.race,
-            bundle.player.level,
-            &bundle.skills.0,
-        );
-        // `skillCounter`: the skills not known before, upgrades left out.
-        let learned = crate::game_loop::death::new_skill_count(&granted, &bundle.skills.0);
-        bundle.skills.0.extend(race_skills);
-        for &(id, lvl) in &granted {
-            bundle.skills.0.insert(id, lvl);
-            // Memory-first: the grant and any matching shortcut level-bump land
-            // in the in-memory bundle only; they persist on the next flush.
-            for sc in bundle.shortcuts.0.values_mut() {
-                if sc.kind == data::model::shortcut::ShortcutType::Skill && sc.id == id {
-                    sc.level = lvl;
-                }
-            }
-        }
-        learned
-    };
+    let learned = reward_skills_at_load(world, &mut bundle);
 
     // `Player.restore` ends with `refreshOverloaded(false)` and
     // `refreshExpertisePenalty()`, before the player has a client: nothing is
@@ -146,8 +84,6 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     let empty_variables = data::model::components::player::PlayerVariables::default();
     let variables = variables.unwrap_or(&empty_variables);
     let data = &world.data;
-    use crate::game_loop::combat::pvp;
-    use crate::game_loop::items::{enchant, item_mana};
     use network::enter_world as ew;
     use network::user_info::user_info;
 
@@ -327,9 +263,105 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         player.rec_have,
     ));
 
-    // Register the player in the world and re-send UserInfo (Java does both).
+    send_burst_tail(world, &session, &view, object_id, learned);
+
+    info!(
+        "GameLoop: '{name}' entered the world ({} online).",
+        world.objects.count::<data::model::Player>()
+    );
+    world
+        .clients
+        .insert(client_id, ClientSession::InGame(session));
+    report_illegal_skills(world, object_id, &name, class_id_for_log, &illegal_skills);
+
+    run_login_hooks(world, client_id, object_id, &pending_buffs);
+}
+
+/// Clan-leader flag comes from the live clan table (Java reads it off
+/// the restored `Clan` object) — fix it before the first UserInfo.
+fn apply_clan_flags(world: &World, bundle: &mut PlayerData) {
+    if let Some(clan) = world.clans.get(&bundle.player.clan_id) {
+        bundle.player.clan_leader = clan.leader_id == bundle.player.object_id;
+        bundle.player.pledge_class = data::model::clan::pledge_class_floor(
+            clan.pledge_class_of(bundle.player.object_id),
+            bundle.player.is_noble,
+            bundle.player.is_hero,
+        );
+    } else {
+        // Java `Player.restore`: a clanless noble holds pledge class 5, a
+        // clanless hero 8.
+        bundle.player.clan_leader = false;
+        bundle.player.pledge_class =
+            data::model::clan::pledge_class_floor(0, bundle.player.is_noble, bundle.player.is_hero);
+    }
+}
+
+/// `Player.rewardSkills` on char-load: grant any reachable skills the book
+/// is missing (autoGet always; with `AutoLearnSkills`, every reachable class
+/// skill). Runs before the skill/shortcut burst below so both reflect the
+/// grants. The player isn't in `world.objects` yet, so we apply to `bundle`.
+///
+/// Returns `skillCounter`, the number of skills not known before.
+fn reward_skills_at_load(world: &World, bundle: &mut PlayerData) -> usize {
+    let (granted, removed) = crate::game_loop::death::reward_skill_grants(
+        &world.data,
+        &world.cfg.character,
+        bundle.player.class_id,
+        bundle.player.race,
+        bundle.player.level,
+        &bundle.skills.0,
+        bundle.player.is_gm(&world.data),
+        bundle.player.is_dual_class_active(),
+        &|_| false,
+    );
+    // `getAllAvailableSkills`' `player.removeSkill(skill)` (auto-learn
+    // only): the known skill and its shortcuts go, 3080-3259 excepted.
+    for id in removed {
+        bundle.skills.0.remove(&id);
+        if !(3080..=3259).contains(&id) {
+            bundle.shortcuts.0.retain(|_, sc| {
+                !(sc.kind == data::model::shortcut::ShortcutType::Skill && sc.id == id)
+            });
+        }
+    }
+    // `rewardSkills`' race-tree loop: outside the count below.
+    let race_skills = crate::game_loop::death::race_skill_grants(
+        &world.data,
+        bundle.player.race,
+        bundle.player.level,
+        &bundle.skills.0,
+    );
+    // `skillCounter`: the skills not known before, upgrades left out.
+    let learned = crate::game_loop::death::new_skill_count(&granted, &bundle.skills.0);
+    bundle.skills.0.extend(race_skills);
+    for &(id, lvl) in &granted {
+        bundle.skills.0.insert(id, lvl);
+        // Memory-first: the grant and any matching shortcut level-bump land
+        // in the in-memory bundle only; they persist on the next flush.
+        for sc in bundle.shortcuts.0.values_mut() {
+            if sc.kind == data::model::shortcut::ShortcutType::Skill && sc.id == id {
+                sc.level = lvl;
+            }
+        }
+    }
+    learned
+}
+
+/// The end of the enter-world burst: register the player in the world and
+/// re-send `UserInfo` (Java does both), the position, the soulshot and
+/// abnormal resets, the welcome and the `giveAvailableSkills` notice.
+fn send_burst_tail(
+    world: &World,
+    session: &Session<InGame>,
+    view: &data::model::PlayerView<'_>,
+    object_id: i32,
+    learned: usize,
+) {
+    use network::enter_world as ew;
+    use network::user_info::user_info;
+    let data = &world.data;
     session.send(user_info(
-        &view,
+        view,
         data,
         &world.cfg.character,
         crate::game_loop::character::player_info::calculate_relation(world, view.p),
@@ -356,25 +388,26 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             ))],
         ));
     }
+}
 
-    info!(
-        "GameLoop: '{name}' entered the world ({} online).",
-        world.objects.count::<data::model::Player>()
-    );
-    world
-        .clients
-        .insert(client_id, ClientSession::InGame(session));
-    // Java `restoreSkills`' skill check reports through
-    // `Util.handleIllegalPlayerAction(..., BROADCAST)`. The *finding* is made
-    // in `from_char`, which runs at character select against `&GameData` and
-    // has no world; reporting has to wait until there is an entity to name, so
-    // it happens here, one line into enter-world.
-    //
-    // `BROADCAST` is passed explicitly rather than through
-    // `DefaultPunish` — Java hard-codes it at this call site, and it is the
-    // right level: an illegal row is very often a bug or an old build's
-    // leftovers rather than a player cheating, so it tells the GMs and stops.
-    for (skill_id, level) in &illegal_skills {
+/// Java `restoreSkills`' skill check reports through
+/// `Util.handleIllegalPlayerAction(..., BROADCAST)`. The *finding* is made
+/// in `from_char`, which runs at character select against `&GameData` and
+/// has no world; reporting has to wait until there is an entity to name, so
+/// it happens here, one line into enter-world.
+///
+/// `BROADCAST` is passed explicitly rather than through
+/// `DefaultPunish` — Java hard-codes it at this call site, and it is the
+/// right level: an illegal row is very often a bug or an old build's
+/// leftovers rather than a player cheating, so it tells the GMs and stops.
+fn report_illegal_skills(
+    world: &mut World,
+    object_id: i32,
+    name: &str,
+    class_id_for_log: i32,
+    illegal_skills: &[(i32, i32)],
+) {
+    for (skill_id, level) in illegal_skills {
         let skill_name = world
             .data
             .skill_data
@@ -391,6 +424,20 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             data::model::punishment::IllegalActionPunishment::Broadcast,
         );
     }
+}
+
+/// The login hooks once the session is in `world.clients`, in Java
+/// `EnterWorld`'s order: instance restore, sweeps, buffs, the GM state, the
+/// spawn broadcast, the clan / friend / quest / mail notices and the rest,
+/// ending with "EnterWorld has finished".
+fn run_login_hooks(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    pending_buffs: &[data::model::rows::SkillBuffRow],
+) {
+    use crate::game_loop::combat::pvp;
+    use crate::game_loop::items::{enchant, item_mana};
 
     // `EnterWorld`'s instance restore (`RestorePlayerInstance`): put the player
     // back into the instance they logged out of, if it is still running.
@@ -424,7 +471,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // pumps so the buff modifiers stack on top of the same base the cast-time
     // path would have seen, and before the spawn broadcast so nearby players
     // get a `CharInfo` that already carries the buffed speed and visuals.
-    crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
+    crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, pending_buffs);
     crate::game_loop::items::item_reuse::send_restored_groups(world, client_id, object_id);
     // `EnterWorld`: `ExBeautyItemList` when the race and sex have a list.
     crate::game_loop::character::beauty_shop::send_item_list(world, object_id);
