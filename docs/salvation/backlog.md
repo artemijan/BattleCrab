@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** isAutoAttackable class tail: `VillageMaster.isAutoAttackable` is true for any monster attacker (the port's monster list lacks village masters, so monster skills skip all 121); `UCTower.isAutoAttackable` is `return true` (the port opens it only to the other team); `SiegeFlag.isAutoAttackable` is `!isInvul()` (the port answers siege in progress) — round49-backlog-ai §Left
 ## Network/packets
 
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17

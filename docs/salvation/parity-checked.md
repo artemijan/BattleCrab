@@ -779,3 +779,15 @@ Audit: `parity-audit-2026-12-24-round48-backlog-ai.md`.
 | Forget (visible on the dist) | a mob forgets a departing player only when it is the AI target |
 | Merge | clean; six existing tests moved to `NpcAi.target` by the agent |
 
+## Round 49 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round49-backlog-ai.md`.
+
+| What | Result |
+|---|---|
+| Forget-object cast abort | `canAbortCast` (the caster's own target is null) aborts an NPC cast aimed at the leaver before `setTarget(null)`, also on the NPC's own block change |
+| Minion idle buffs | `follow_leader` tries every buff (Java's loop has no `return`) |
+| `Npc.isAutoAttackable` summon leg (visible on the dist) | a servitor or pet attacks any NPC reaching `Npc.isAutoAttackable` (guards, folk, merchants, gatekeepers) without Ctrl; NOT_FRIEND area skills take them; classes with their own override excluded. Checked by the main agent against Java ("Summons can attack NPCs.") |
+| `getHating` write-back | `is_auto_attackable`'s hate read strikes hidden/gone and stops dead entries (settled after each think and at the tick boundary) |
+| Merge | clean |
+
