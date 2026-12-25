@@ -283,6 +283,16 @@ pub struct World {
     /// per-region object lists, built at spawn and kept current by
     /// `visibility::update_npc_region`.
     pub npc_regions: RegionIndex,
+    /// The summons (servitors and pets) out of `npc_regions`, in the same
+    /// cells: the aggro scans look for them on every think of every aggressive
+    /// monster, and there are few among many NPCs. Kept by
+    /// [`set_summon_owner`](Self::set_summon_owner),
+    /// [`move_npc_region`](Self::move_npc_region) and
+    /// [`unindex_npc`](Self::unindex_npc); checked every tick in debug and test
+    /// builds.
+    summon_regions: RegionIndex,
+    /// Panics contained on this thread (`game_loop::panic_guard`).
+    pub panics: crate::game_loop::panic_guard::PanicLog,
     /// Live NPC object ids grouped by template id — maintained by
     /// `spawn_npc_entity` and `death::despawn_npc`, so "find NPCs of template
     /// X" is a map hit instead of a sweep of the whole entity store.
@@ -893,6 +903,8 @@ impl World {
             offline_traders: FxHashMap::default(),
             objects: EntityStore::new(),
             npc_regions: RegionIndex::default(),
+            summon_regions: RegionIndex::default(),
+            panics: Default::default(),
             npcs_by_id: rustc_hash::FxHashMap::default(),
             player_regions: RegionIndex::default(),
             effect_zone_next_tick: FxHashMap::default(),
@@ -1274,6 +1286,38 @@ impl World {
         );
     }
 
+    /// Panic if the summon index is not exactly the summons of `npc_regions`:
+    /// a summon it misses would silently never be attacked by monsters.
+    #[cfg(debug_assertions)]
+    pub fn debug_check_summon_regions(&mut self) {
+        use data::model::components::{space::RegionCell, summons::ServitorOf};
+        let mut expected: Vec<(RegionKey, i32)> = Vec::new();
+        let npc_regions = &self.npc_regions;
+        self.objects
+            .for_each_mut::<(&data::model::npc::Npc, &RegionCell, &ServitorOf)>(
+                |(npc, cell, _)| {
+                    if npc_regions
+                        .get(&cell.0)
+                        .is_some_and(|ids| ids.contains(&npc.object_id))
+                    {
+                        expected.push((cell.0, npc.object_id));
+                    }
+                },
+            );
+        let mut actual: Vec<(RegionKey, i32)> = self
+            .summon_regions
+            .iter()
+            .flat_map(|(cell, ids)| ids.iter().map(move |&id| (cell, id)))
+            .collect();
+        expected.sort_unstable();
+        actual.sort_unstable();
+        assert_eq!(
+            actual, expected,
+            "summon index drifted from npc_regions: use World::set_summon_owner, \
+             move_npc_region and unindex_npc"
+        );
+    }
+
     /// Java `Broadcast.toAllOnlinePlayers` — every session that has finished
     /// entering the world, with no region or instance filter at all.
     ///
@@ -1302,6 +1346,52 @@ impl World {
     /// `World.forEachVisibleObject`), via the `npc_regions` index.
     pub fn npcs_visible_from(&self, region: RegionKey) -> Vec<i32> {
         self.npc_regions.visible_from(region).collect()
+    }
+
+    /// The summons among [`npcs_visible_from`](Self::npcs_visible_from), in the
+    /// same order.
+    pub fn summons_visible_from(&self, region: RegionKey) -> impl Iterator<Item = i32> + '_ {
+        self.summon_regions.visible_from(region)
+    }
+
+    /// **The** way to make an NPC in the world somebody's summon: attaches the
+    /// owner link and enters it in the summon index.
+    pub fn set_summon_owner(
+        &mut self,
+        npc_oid: i32,
+        link: data::model::components::summons::ServitorOf,
+    ) {
+        use data::model::components::{space::RegionCell, summons::ServitorOf};
+        let known = self.objects.has_component::<ServitorOf>(&npc_oid);
+        self.objects.add_components(&npc_oid, link);
+        let cell = self
+            .objects
+            .get_component::<RegionCell>(&npc_oid)
+            .map(|c| c.0);
+        if let Some(cell) = cell
+            && !known
+            && self
+                .npc_regions
+                .get(&cell)
+                .is_some_and(|ids| ids.contains(&npc_oid))
+        {
+            self.summon_regions.insert(cell, npc_oid);
+        }
+    }
+
+    /// Move an NPC between cells of `npc_regions`.
+    pub fn move_npc_region(&mut self, old: RegionKey, new: RegionKey, npc_oid: i32) {
+        self.npc_regions.remove(&old, npc_oid);
+        self.npc_regions.insert(new, npc_oid);
+        if self.summon_regions.remove(&old, npc_oid) {
+            self.summon_regions.insert(new, npc_oid);
+        }
+    }
+
+    /// Take an NPC out of `npc_regions`.
+    pub fn unindex_npc(&mut self, region: RegionKey, npc_oid: i32) {
+        self.npc_regions.remove(&region, npc_oid);
+        self.summon_regions.remove(&region, npc_oid);
     }
 
     /// Ground-item object ids visible from a region's surrounding block (same

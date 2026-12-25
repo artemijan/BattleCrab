@@ -9,6 +9,7 @@ tools/vector-dump/out/
 *.db-wal
 dist/game/log/*
 dist/login/log/*
+dist/backup/
 **/.DS_Store
 
 # Deploy configuration — every credential and machine-specific value lives

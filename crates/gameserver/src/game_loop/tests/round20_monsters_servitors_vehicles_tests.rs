@@ -237,31 +237,32 @@ fn a_sin_eater_dying_in_a_duel_still_complains() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_player(&mut world, 1, OWNER, 0, 0, 0);
     add_test_npc(&mut world, PET, 12564, "Pet", 20, 30, 0, 0);
+    world.set_summon_owner(
+        PET,
+        ServitorOf {
+            owner_object_id: OWNER,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
     world.objects.add_components(
         &PET,
-        (
-            ServitorOf {
-                owner_object_id: OWNER,
-                reference_skill: 0,
-                expires_at_tick: u64::MAX,
-                life_time_secs: 0,
-                following: false,
-                defending: false,
-                consume_item_id: 0,
-                consume_item_count: 0,
-                next_consume_tick: u64::MAX,
-                summon_points: 0,
-            },
-            PetOf {
-                collar_object_id: 0,
-                fed: 0,
-                max_fed: 0,
-                level: 20,
-                exp: 0,
-                sp: 0,
-                exp_before_death: 0,
-            },
-        ),
+        PetOf {
+            collar_object_id: 0,
+            fed: 0,
+            max_fed: 0,
+            level: 20,
+            exp: 0,
+            sp: 0,
+            exp_before_death: 0,
+        },
     );
     world
         .objects

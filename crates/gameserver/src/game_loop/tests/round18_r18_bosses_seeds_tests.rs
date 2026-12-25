@@ -383,8 +383,8 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
         spot.1,
         spot.2,
     );
-    world.objects.add_components(
-        &summon,
+    world.set_summon_owner(
+        summon,
         ServitorOf {
             owner_object_id: gm,
             reference_skill: 0,

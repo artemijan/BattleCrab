@@ -55,7 +55,7 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
 }
 
 /// Sets `NpcAi::thinking`, returning the old value.
-fn set_thinking(world: &mut World, npc_oid: i32, value: bool) -> bool {
+pub(super) fn set_thinking(world: &mut World, npc_oid: i32, value: bool) -> bool {
     world
         .objects
         .get_component_mut::<NpcAi>(&npc_oid)

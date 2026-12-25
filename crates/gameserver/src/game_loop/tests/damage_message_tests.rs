@@ -229,8 +229,8 @@ fn a_missed_swing_sends_no_line() {
 
 fn own_summon(world: &mut World, owner: i32, pet: bool) {
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 100, 0, 0);
-    world.objects.add_components(
-        &SUMMON,
+    world.set_summon_owner(
+        SUMMON,
         ServitorOf {
             owner_object_id: owner,
             reference_skill: 0,

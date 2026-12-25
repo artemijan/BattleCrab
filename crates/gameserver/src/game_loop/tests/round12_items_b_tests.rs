@@ -155,8 +155,8 @@ fn gated(world: &mut World, item_id: i32, node: Cond) -> ItemTemplate {
 fn summon(world: &mut World) -> i32 {
     const SUMMON: i32 = 7_700_001;
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 100, 0, 0);
-    world.objects.add_components(
-        &SUMMON,
+    world.set_summon_owner(
+        SUMMON,
         ServitorOf {
             owner_object_id: PLAYER,
             reference_skill: 0,

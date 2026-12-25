@@ -73,7 +73,10 @@ reaches a crate's own unit tests; `gameserver` and `network` turn it on from
 ## Tools
 
 All of these run on a laptop. CI runs `cargo dupes check` and `cargo shear` in
-the `Dupes & shear` job, beside the build; clippy runs in the pre-commit hook.
+the `Dupes & shear` job, and `cargo fmt --check` and clippy (`-D warnings`) in
+the `Fmt & clippy` job, all beside the build; the pre-commit hook runs the same
+checks except `cargo shear`. CI pins the toolchain for clippy: raise
+`RUSTUP_TOOLCHAIN` in `.github/workflows/deploy.yml` when you update yours.
 
 ### Duplicate code: `cargo dupes`
 
@@ -295,3 +298,13 @@ Still over 1,500 lines, on purpose: the migration baseline and the `sm_ids` tabl
 | Tests | 6772 passed |
 
 Watch: `conditions::eval` is at 298, so a new condition arm needs its own function. The instant-effect family matches end in `unreachable!`: a variant routed to the wrong family panics, so route new variants in both places.
+
+### Round M10 (2026-12-25): crash safety, backups, summon index, CI lint
+
+| Area | Result |
+|---|---|
+| Panics | `game_loop/panic_guard.rs`: each timer, NPC think, service event, tick step and shutdown save is contained on its own (only packets were). 100 in a minute stop the server, saved, for a restart. Counter `panics_contained`. See `docs/THREADING_MODEL.md` §4 rule 5 |
+| Backups | `commons::db::backup` (`VACUUM INTO`, checked) replaces the file copies, which missed writes still in the WAL. Login server: daily and at shutdown (`BackupDatabase = True`, kept 30 days); `deploy.sh` and by hand: `l2r-migrate backup`. See `docs/DATABASE.md` |
+| Monster AI | `World::summon_regions`, a region index of summons only: `npc_ai_tick_400p_mixed` 13.7 ms → 6.4 ms. Make an NPC a summon only through `World::set_summon_owner`; debug and test builds check the index every tick |
+| CI | `Fmt & clippy` job (`-D warnings`, pinned toolchain); a deploy waits for it |
+| Tests | 6779 passed, 7 of them new |

@@ -88,8 +88,8 @@ fn an_untransformed_summon_thinks_at_once() {
     let _rx = player_at(&mut world, 1000, 1000);
     // A test template of the AI subtree the think entry serves.
     add_test_npc(&mut world, PET, SUMMON_NPC, "Monster", 5, 1050, 1000, 0);
-    world.objects.add_components(
-        &PET,
+    world.set_summon_owner(
+        PET,
         ServitorOf {
             owner_object_id: ME,
             reference_skill: 0,

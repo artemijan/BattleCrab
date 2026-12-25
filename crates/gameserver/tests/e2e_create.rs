@@ -74,6 +74,8 @@ fn login_config() -> loginserver::config::LoginConfig {
         login_server_schedule_restart_time: 24,
         backup_database: false,
         backup_path: "../backup/".into(),
+        backup_days: 30,
+        backup_interval_hours: 24,
     }
 }
 

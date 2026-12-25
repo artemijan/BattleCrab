@@ -14,6 +14,8 @@
 //! A PostgreSQL password does not belong in a committed `.ini`: when the URL
 //! carries none, [`PASSWORD_ENV`] supplies it.
 
+pub mod backup;
+
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -233,21 +235,7 @@ pub async fn init_postgres(jdbc_url: &str, max_connections: u32) -> Result<sqlx:
 /// Opens a SQLite database. [`connect`] is what servers use; this is the pool
 /// for the code that needs SQLite itself.
 pub async fn init(jdbc_url: &str, max_connections: u32) -> Result<SqlitePool, DbError> {
-    let (path, params) = parse_jdbc_sqlite_url(jdbc_url)?;
-
-    // A relative path is resolved against the **executable's** directory, not
-    // the working directory.
-    //
-    // All three binaries deploy alongside the database, so this makes one URL
-    // string correct for every one of them and independent of how the unit was
-    // started — the login and game servers previously had to disagree about
-    // the string to name the same file, and a `WorkingDirectory` change was
-    // enough to silently point a server at a different database.
-    let resolved = if std::path::Path::new(&path).is_absolute() {
-        std::path::PathBuf::from(&path)
-    } else {
-        executable_dir().join(&path)
-    };
+    let (resolved, params) = resolve_sqlite_url(jdbc_url)?;
 
     // Fail clearly when the parent directory is missing: SQLite's "code 14" is
     // unhelpfully vague about this.
@@ -301,6 +289,22 @@ pub async fn init(jdbc_url: &str, max_connections: u32) -> Result<SqlitePool, Db
     let shown = std::fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
     info!("Database: Initialized ({})", shown.display());
     Ok(pool)
+}
+
+/// The file a SQLite URL names, and the URL's parameters.
+///
+/// A relative path is resolved against the **executable's** directory, not
+/// the working directory.
+///
+/// All three binaries deploy alongside the database, so this makes one URL
+/// string correct for every one of them and independent of how the unit was
+/// started — the login and game servers previously had to disagree about
+/// the string to name the same file, and a `WorkingDirectory` change was
+/// enough to silently point a server at a different database.
+fn resolve_sqlite_url(url: &str) -> Result<(std::path::PathBuf, Vec<(String, String)>), DbError> {
+    let (path, params) = parse_jdbc_sqlite_url(url)?;
+    // `join` keeps an absolute path as it is.
+    Ok((executable_dir().join(path), params))
 }
 
 /// `jdbc:sqlite:PATH?k=v&k=v` → (PATH, params). A bare path is accepted too.

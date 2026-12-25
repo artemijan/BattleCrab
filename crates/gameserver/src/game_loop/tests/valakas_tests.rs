@@ -699,8 +699,8 @@ fn a_summons_hit_from_outside_kills_its_owner() {
     add_test_npc(
         &mut world, SUMMON, 12077, "Servitor", 5, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2,
     );
-    world.objects.add_components(
-        &SUMMON,
+    world.set_summon_owner(
+        SUMMON,
         ServitorOf {
             owner_object_id: PLAYER,
             reference_skill: 0,

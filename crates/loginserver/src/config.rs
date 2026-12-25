@@ -35,6 +35,8 @@ pub struct LoginConfig {
 
     pub backup_database: bool,
     pub backup_path: String,
+    pub backup_days: i32,
+    pub backup_interval_hours: i32,
 
     /// `InternalStatusBindAddress` — where the internal status channel listens.
     /// **Loopback by default, and that is the security control**: the channel
@@ -103,6 +105,8 @@ impl LoginConfig {
 
             backup_database: db.get_bool("BackupDatabase", false),
             backup_path: db.get_string("BackupPath", "../backup/"),
+            backup_days: db.get_int("BackupDays", 30),
+            backup_interval_hours: db.get_int("BackupIntervalHours", 24),
         }
     }
 }

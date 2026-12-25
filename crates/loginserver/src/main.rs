@@ -96,6 +96,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // accurate source of "is the game server actually up".
     loginserver::status_channel::spawn(ctx.clone()).await;
 
+    // The daily database backup, beside the one at shutdown below.
+    if ctx.config.backup_database {
+        tokio::spawn(loginserver::backup::schedule(ctx.clone()));
+    }
+
     // Scheduled LS restart (Java: ThreadPool.schedule(() -> shutdown(true))).
     // Exit code 2 = restart request, honored by a wrapper/orchestrator.
     let restart = async {
@@ -116,34 +121,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     info!("LoginServer: shutting down.");
     if ctx.config.backup_database {
-        backup_database(&ctx.config.database_url, &ctx.config.backup_path);
+        loginserver::backup::run(&ctx.config).await;
     }
     let _ = ctx.db.clone().close().await;
     if restart_requested {
         std::process::exit(2);
     }
     Ok(())
-}
-
-/// `DatabaseBackup.performBackup` for SQLite: timestamped file copy.
-fn backup_database(jdbc_url: &str, backup_path: &str) {
-    let path = jdbc_url.strip_prefix("jdbc:sqlite:").unwrap_or(jdbc_url);
-    let path = path.split('?').next().unwrap_or(path);
-    let timestamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let file_name = std::path::Path::new(path)
-        .file_name()
-        .map(|n| n.to_string_lossy())
-        .unwrap_or_default();
-    let target_dir = std::path::Path::new(backup_path);
-    let target = target_dir.join(format!("{file_name}.{timestamp}.bak"));
-    if let Err(e) =
-        std::fs::create_dir_all(target_dir).and_then(|_| std::fs::copy(path, &target).map(|_| ()))
-    {
-        tracing::warn!("Database backup failed ({}): {e}", target.display());
-    } else {
-        info!("Database backed up to {}", target.display());
-    }
 }

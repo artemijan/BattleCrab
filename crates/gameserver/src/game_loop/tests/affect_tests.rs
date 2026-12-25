@@ -302,8 +302,8 @@ fn a_summons_own_target_is_not_a_friend() {
     let _out3 = ingame_caster(&mut world, 3, bystander, 120, 0);
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
-    world.objects.add_components(
-        &summon,
+    world.set_summon_owner(
+        summon,
         ServitorOf {
             owner_object_id: CASTER,
             reference_skill: 0,
@@ -1216,8 +1216,8 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
 fn round11_servitor(world: &mut World, oid: i32, owner: i32, x: i32) {
     use data::model::components::summons::ServitorOf;
     add_test_npc(world, oid, 12077, "Servitor", 5, x, 0, 0);
-    world.objects.add_components(
-        &oid,
+    world.set_summon_owner(
+        oid,
         ServitorOf {
             owner_object_id: owner,
             reference_skill: 0,

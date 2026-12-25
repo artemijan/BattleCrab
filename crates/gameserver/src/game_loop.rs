@@ -41,6 +41,7 @@ pub(crate) mod net;
 pub use net::register_metrics;
 pub mod npc;
 pub(crate) mod olympiad;
+pub(crate) mod panic_guard;
 pub(crate) mod party;
 pub mod quests;
 pub mod scheduler;
@@ -60,6 +61,7 @@ pub(crate) mod upkeep;
 pub mod world;
 
 use crate::game_loop::character::inventory;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -291,12 +293,18 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // so an overrun warning can name its culprit instead of just its size.
     let mut timings: Vec<(&'static str, Duration)> = Vec::with_capacity(24);
     // Times one step into `timings`. A macro rather than a closure because
-    // each step body needs its own `&mut world`.
+    // each step body needs its own `&mut world`. A panic in the body costs
+    // that step this tick, not the server (`panic_guard`).
     macro_rules! timed {
         ($name:literal, $body:expr) => {{
             let start = Instant::now();
-            $body;
+            let ran = catch_unwind(AssertUnwindSafe(|| {
+                $body;
+            }));
             timings.push(($name, start.elapsed()));
+            if let Err(payload) = ran {
+                panic_guard::note(&mut world, $name, payload);
+            }
         }};
     }
 
@@ -390,8 +398,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
             timed!("custom_mail", mail::custom::poll(&mut world));
         }
         if world.tick.is_multiple_of(AUTOSAVE_CHECK_PERIOD) {
-            timed!("autosave", net::autosave_tick(&mut world));
-            admin::gm_util::sample_max_connected(&mut world);
+            timed!("autosave", {
+                net::autosave_tick(&mut world);
+                admin::gm_util::sample_max_connected(&mut world);
+            });
         }
         if world.tick.is_multiple_of(death::TELEPORT_WATCHDOG_PERIOD) {
             timed!(
@@ -475,6 +485,13 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         deadline = std::cmp::max(deadline + TICK, Instant::now());
 
         world.tick += 1;
+
+        // Not a requested stop, so `main` exits nonzero and systemd restarts
+        // the server; the flush below saves everyone first.
+        if world.panics.tripped() {
+            tracing::error!("GameLoop: panics keep coming; saving and stopping for a restart.");
+            break;
+        }
     }
 
     info!("GameLoop: stopped after {} ticks.", world.tick);
@@ -658,7 +675,11 @@ fn pump_events_until(
             let event = $event;
             let label = EventLabel::of(&event);
             let start = Instant::now();
-            handle_game_event(world, event);
+            panic_guard::contain(
+                world,
+                || format!("event {label}"),
+                |world| handle_game_event(world, event),
+            );
             profile.record(label, start.elapsed());
         }};
     }

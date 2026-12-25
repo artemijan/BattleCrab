@@ -51,8 +51,8 @@ fn venoms_gatekeeper_stays_away_until_venom_lives() {
 }
 
 fn make_servitor(world: &mut World, npc: i32, owner: i32) {
-    world.objects.add_components(
-        &npc,
+    world.set_summon_owner(
+        npc,
         ServitorOf {
             owner_object_id: owner,
             reference_skill: 0,

@@ -252,8 +252,7 @@ pub(super) fn summons_in_range_los(
         heading: 0,
     };
     world
-        .npcs_visible_from(region)
-        .into_iter()
+        .summons_visible_from(region)
         .filter(|&summon| {
             let Some(owner) = crate::game_loop::servitor::owner_of(world, summon) else {
                 return false;

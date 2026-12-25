@@ -161,8 +161,8 @@ fn a_summons_support_skill_hates_the_summon() {
     use crate::game_loop::skills::cast::{skill_see_react, skill_see_scan};
     let (mut world, _rx) = skill_see_world();
     add_test_npc(&mut world, SUMMON, SUMMON_ID, "Servitor", 80, 0, -1_200, 0);
-    world.objects.add_components(
-        &SUMMON,
+    world.set_summon_owner(
+        SUMMON,
         ServitorOf {
             owner_object_id: ME,
             reference_skill: 0,

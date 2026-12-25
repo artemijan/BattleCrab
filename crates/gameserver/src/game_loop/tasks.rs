@@ -20,6 +20,7 @@ use super::moderation::bot_report;
 use super::moderation::punishment;
 use super::npc;
 use super::olympiad;
+use super::panic_guard;
 use super::party;
 use super::quests;
 use super::servitor;
@@ -65,245 +66,257 @@ use skills::effects::handle_buff_finish_of;
 ///
 /// Each task family goes whole to one `run_*_task` below, so this match is
 /// the index of which area owns which timer.
+///
+/// Each task runs under its own panic guard, so one bad timer cannot take the
+/// others due this tick with it.
 pub(crate) fn apply_due_tasks(world: &mut World) {
     for task in world.drain_due_tasks() {
-        match task {
-            ScheduledTask::Noop { .. } => {}
-            task @ (ScheduledTask::AbilityLearnDone { .. }
-            | ScheduledTask::SkillLaunch { .. }
-            | ScheduledTask::SkillFinish { .. }
-            | ScheduledTask::CallSkillCast { .. }
-            | ScheduledTask::CastTask { .. }
-            | ScheduledTask::CastEnd { .. }
-            | ScheduledTask::ChannelingTick { .. }
-            | ScheduledTask::EffectPointCast { .. }
-            | ScheduledTask::TrapTick { .. }
-            | ScheduledTask::MaxVitalHeal { .. }
-            | ScheduledTask::TrapTrigger { .. }
-            | ScheduledTask::TrapUnsummon { .. }
-            | ScheduledTask::EffectPointDespawn { .. }
-            | ScheduledTask::RefreshVisuals { .. }
-            | ScheduledTask::BuffExpire { .. }
-            | ScheduledTask::AlterSkillReset { .. }
-            | ScheduledTask::SkillsReenable { .. }
-            | ScheduledTask::CubicAction { .. }
-            | ScheduledTask::DamOverTimeTick { .. }
-            | ScheduledTask::GetMomentumTick { .. }
-            | ScheduledTask::ResetCharges { .. }
-            | ScheduledTask::ResetSouls { .. }) => run_skill_task(world, task),
-            task @ (ScheduledTask::ArrivedRevalidate { .. }
-            | ScheduledTask::AttackerRespawn { .. }
-            | ScheduledTask::AttackHit { .. }
-            | ScheduledTask::AttackFinish { .. }
-            | ScheduledTask::DuelCountdown { .. }
-            | ScheduledTask::DuelTick { .. }
-            | ScheduledTask::DuelEnd { .. }) => run_combat_task(world, task),
-            task @ (ScheduledTask::GrandBossRespawn { .. }
-            | ScheduledTask::QueenAntHeal { .. }
-            | ScheduledTask::QueenAntDistanceCheck { .. }
-            | ScheduledTask::QueenAntAction { .. }
-            | ScheduledTask::OrfenDistanceCheck { .. }
-            | ScheduledTask::BaiumSelectTarget
-            | ScheduledTask::BaiumCinematic { .. }
-            | ScheduledTask::BaiumCheckAttack { .. }
-            | ScheduledTask::BaiumClearZone
-            | ScheduledTask::BaiumManageSkills { .. }
-            | ScheduledTask::SailrenBeginFight
-            | ScheduledTask::SailrenSpawn
-            | ScheduledTask::SailrenAttackEnable { .. }
-            | ScheduledTask::SailrenTimeOut { .. }
-            | ScheduledTask::SailrenCheckAttack { .. }
-            | ScheduledTask::ValakasCinematic { .. }
-            | ScheduledTask::ValakasBeginning
-            | ScheduledTask::ValakasDeathCinematic { .. }
-            | ScheduledTask::ValakasRemovePlayers
-            | ScheduledTask::ValakasRegen { .. }
-            | ScheduledTask::ValakasSkillTask { .. }
-            | ScheduledTask::AntharasSpawn
-            | ScheduledTask::AntharasMinionWave { .. }
-            | ScheduledTask::AntharasCinematic { .. }
-            | ScheduledTask::AntharasSocial { .. }
-            | ScheduledTask::AntharasClearZone
-            | ScheduledTask::AntharasSetRegen { .. }
-            | ScheduledTask::AntharasCheckAttack { .. }
-            | ScheduledTask::AntharasManageSkill { .. }
-            | ScheduledTask::AntharasUsedFear { .. }
-            | ScheduledTask::AntharasFearMoveTimeover { .. }
-            | ScheduledTask::AntharasFearCooltime { .. }
-            | ScheduledTask::CoreMinionRespawn { .. }
-            | ScheduledTask::CoreDespawnMinions
-            | ScheduledTask::GrandBossStore
-            | ScheduledTask::OrfenCheck { .. }
-            | ScheduledTask::OrfenGuardRespawn { .. }
-            | ScheduledTask::OrfenDespawnGuards
-            | ScheduledTask::FrintezzaIntro { .. }
-            | ScheduledTask::FrintezzaFight { .. }
-            | ScheduledTask::FrintezzaSong { .. }
-            | ScheduledTask::FrintezzaDemons { .. }
-            | ScheduledTask::FrintezzaFinish { .. }
-            | ScheduledTask::ScarletSkill { .. }
-            | ScheduledTask::BossRespawn { .. }) => run_boss_task(world, task),
-            task @ (ScheduledTask::NpcMoveFinished { .. }
-            | ScheduledTask::MpReward { .. }
-            | ScheduledTask::DoppelgangerTick { .. }
-            | ScheduledTask::DecoyTick { .. }
-            | ScheduledTask::FakePlayerChat { .. }
-            | ScheduledTask::FakePlayerDeny { .. }
-            | ScheduledTask::MammonRespawn
-            | ScheduledTask::GuardRandomWalk { .. }
-            | ScheduledTask::CastleMassTeleport { .. }
-            | ScheduledTask::DayNightCheck { .. }
-            | ScheduledTask::EilhalderDespawnRetry
-            | ScheduledTask::FogRefresh
-            | ScheduledTask::SprigantTrap { .. }
-            | ScheduledTask::TrexAttack { .. }
-            | ScheduledTask::DespawnNpc { .. }
-            | ScheduledTask::NpcSuicide { .. }
-            | ScheduledTask::NpcAttackReady { .. }
-            | ScheduledTask::MinionRespawn { .. }
-            | ScheduledTask::NpcDecay { .. }
-            | ScheduledTask::NpcRespawn { .. }
-            | ScheduledTask::RuntimeSpawnRespawn { .. }
-            | ScheduledTask::WalkerStart { .. }
-            | ScheduledTask::NpcFollow { .. }
-            | ScheduledTask::DoorAutoClose { .. }
-            | ScheduledTask::DoorTimerToggle { .. }) => run_npc_task(world, task),
-            task @ (ScheduledTask::PetEvolveFinalizer { .. }
-            | ScheduledTask::ServitorLifeTick { .. }
-            | ScheduledTask::NoLandingDismount { .. }
-            | ScheduledTask::SinEaterTalk { .. }
-            | ScheduledTask::TamedBeastDuration { .. }
-            | ScheduledTask::TamedBeastFollow { .. }
-            | ScheduledTask::MountFeedTick { .. }
-            | ScheduledTask::PetFeedTick { .. }
-            | ScheduledTask::BabyPetHealTick { .. }
-            | ScheduledTask::SummonAvoid { .. }) => run_servitor_task(world, task),
-            task @ (ScheduledTask::HennaExpire { .. }
-            | ScheduledTask::FlyMoveStart { .. }
-            | ScheduledTask::ClassChange { .. }
-            | ScheduledTask::ItemManaTick { .. }
-            | ScheduledTask::ItemLifeTimeCheck { .. }
-            | ScheduledTask::WarnUserTakeBreak { .. }
-            | ScheduledTask::DismountWaterUserInfo { .. }
-            | ScheduledTask::EquipSlotResend { .. }
-            | ScheduledTask::ClearBlink { .. }
-            | ScheduledTask::AuthDeadline { .. }
-            | ScheduledTask::ShortcutInit { .. }
-            | ScheduledTask::BroadcastCharInfo { .. }
-            | ScheduledTask::RecoGive { .. }
-            | ScheduledTask::PcCafeReward { .. }
-            | ScheduledTask::DisconnectedLogout { .. }
-            | ScheduledTask::PremiumExpire { .. }
-            | ScheduledTask::InventoryEnable { .. }
-            | ScheduledTask::SitDownFinish { .. }
-            | ScheduledTask::StandUpFinish { .. }
-            | ScheduledTask::CursedWeaponExpiry { .. }) => run_player_task(world, task),
-            task @ (ScheduledTask::CaptchaCountdown { .. }
-            | ScheduledTask::CaptchaTimeout { .. }
-            | ScheduledTask::CaptchaJailWarning { .. }
-            | ScheduledTask::JailReturn { .. }
-            | ScheduledTask::BotReportPointsReset
-            | ScheduledTask::PunishmentExpire { .. }
-            | ScheduledTask::ChatBanVisual { .. }
-            | ScheduledTask::JailTeleport { .. }
-            | ScheduledTask::IllegalActionPunish { .. }) => run_moderation_task(world, task),
-            task @ (ScheduledTask::ServerShutdownTick { .. }
-            | ScheduledTask::ServerRestartSchedule
-            | ScheduledTask::DebugDoorTick { .. }
-            | ScheduledTask::DebugGeoTick { .. }
-            | ScheduledTask::DebugMoveTick { .. }
-            | ScheduledTask::AutoAnnounce { .. }
-            | ScheduledTask::GroundItemDecay { .. }
-            | ScheduledTask::DailyReset
-            | ScheduledTask::DailyResetSave
-            | ScheduledTask::NpcTraceMarker { .. }) => run_server_task(world, task),
-            task @ (ScheduledTask::BlockCheckerRound { .. }
-            | ScheduledTask::BlockCheckerEnd { .. }
-            | ScheduledTask::KrateisClock { .. }
-            | ScheduledTask::KrateisMatch { .. }
-            | ScheduledTask::ColiseumPeriod { .. }
-            | ScheduledTask::ColiseumArena { .. }
-            | ScheduledTask::Ceremony(..)
-            | ScheduledTask::BlockCheckerGirlLeaves { .. }
-            | ScheduledTask::BlockCheckerGirlRespawn { .. }
-            | ScheduledTask::FsMysteriousChest { .. }
-            | ScheduledTask::FsWaveCheck { .. }
-            | ScheduledTask::FsOust { .. }
-            | ScheduledTask::FsVictimFlee { .. }
-            | ScheduledTask::FsRemovePetrify { .. }
-            | ScheduledTask::LongTimeEventStart { .. }
-            | ScheduledTask::LongTimeEventEnd { .. }
-            | ScheduledTask::FishingReel { .. }
-            | ScheduledTask::FishingCast { .. }
-            | ScheduledTask::FishingZonePoll { .. }
-            | ScheduledTask::TvtTeleportToArena
-            | ScheduledTask::TvtStartFight
-            | ScheduledTask::TvtEndFight
-            | ScheduledTask::TvtResurrect { .. }
-            | ScheduledTask::EventSchedule { .. }
-            | ScheduledTask::TvtInactivity { .. }
-            | ScheduledTask::TvtCountdown { .. }
-            | ScheduledTask::TvtRegistrationWarn { .. }
-            | ScheduledTask::TvtScoreBoard
-            | ScheduledTask::TvtTeleportOut
-            | ScheduledTask::MonsterRaceTick) => run_event_task(world, task),
-            task @ (ScheduledTask::AirShipArrive { .. }
-            | ScheduledTask::AirShipZoneEdge { .. }
-            | ScheduledTask::AirShipDepart { .. }
-            | ScheduledTask::AirShipDockDecay { .. }
-            | ScheduledTask::AirShipCheck { .. }
-            | ScheduledTask::AirShipConsumeFuel { .. }
-            | ScheduledTask::AirShipEngine { .. }
-            | ScheduledTask::ShuttleEngine { .. }
-            | ScheduledTask::ShuttleStep { .. }
-            | ScheduledTask::BoatArrive { .. }
-            | ScheduledTask::BoatStep { .. }
-            | ScheduledTask::BoatDepart { .. }
-            | ScheduledTask::BoatDwellStage { .. }
-            | ScheduledTask::BoatVoyageShout { .. }
-            | ScheduledTask::InstanceEjectDead { .. }
-            | ScheduledTask::InstanceEmptyCheck { .. }
-            | ScheduledTask::InstanceCleanUp { .. }
-            | ScheduledTask::InstanceDestroy { .. }
-            | ScheduledTask::InstanceNpcRespawn { .. }) => run_space_task(world, task),
-            task @ (ScheduledTask::UpdateClanRanks
-            | ScheduledTask::ClanHallAuctionEnd
-            | ScheduledTask::ClanHallAuctionStart
-            | ScheduledTask::ClanHallLeaseCheck { .. }
-            | ScheduledTask::ClanHallFunctionExpire { .. }
-            | ScheduledTask::SiegeFame { .. }
-            | ScheduledTask::ClanDissolve { .. }
-            | ScheduledTask::ClanWarTimeout { .. }
-            | ScheduledTask::ClanWarDelete { .. }
-            | ScheduledTask::SiegeEnd { .. }
-            | ScheduledTask::SiegeGuardRespawn { .. }
-            | ScheduledTask::Fort { .. }
-            | ScheduledTask::SiegeStart { .. }
-            | ScheduledTask::ManorModeChange
-            | ScheduledTask::ManorAutosave
-            | ScheduledTask::CastleFunctionRenew { .. }) => run_clan_siege_task(world, task),
-            task @ (ScheduledTask::BuyListRestock { .. }
-            | ScheduledTask::RemoveWornPreview { .. }
-            | ScheduledTask::CommissionExpire { .. }
-            | ScheduledTask::MailExpire { .. }
-            | ScheduledTask::ItemAuctionState { .. }) => run_commerce_task(world, task),
-            task @ (ScheduledTask::RequestTimeout { .. }
-            | ScheduledTask::PartyPositionBroadcast { .. }
-            | ScheduledTask::PartyLootChangeTimeout { .. }
-            | ScheduledTask::MentorBuffsRemoval { .. }) => run_social_task(world, task),
-            task @ (ScheduledTask::OlympiadCompStart
-            | ScheduledTask::OlympiadCompEnd
-            | ScheduledTask::OlympiadWeeklyChange
-            | ScheduledTask::OlympiadGameManager
-            | ScheduledTask::OlympiadGameTask { .. }
-            | ScheduledTask::OlympiadRegistrationEnd
-            | ScheduledTask::OlympiadAnnounce
-            | ScheduledTask::OlympiadEnd
-            | ScheduledTask::OlympiadValidationEnd) => run_olympiad_task(world, task),
-            task @ (ScheduledTask::QuestTimer { .. }
-            | ScheduledTask::ScriptTimer { .. }
-            | ScheduledTask::CreatureSeeSweep) => run_quest_task(world, task),
-        }
+        let name = task.clone();
+        panic_guard::contain(
+            world,
+            || format!("timer {name:?}"),
+            |world| run_due_task(world, task),
+        );
+    }
+}
+
+fn run_due_task(world: &mut World, task: ScheduledTask) {
+    match task {
+        ScheduledTask::Noop { .. } => {}
+        task @ (ScheduledTask::AbilityLearnDone { .. }
+        | ScheduledTask::SkillLaunch { .. }
+        | ScheduledTask::SkillFinish { .. }
+        | ScheduledTask::CallSkillCast { .. }
+        | ScheduledTask::CastTask { .. }
+        | ScheduledTask::CastEnd { .. }
+        | ScheduledTask::ChannelingTick { .. }
+        | ScheduledTask::EffectPointCast { .. }
+        | ScheduledTask::TrapTick { .. }
+        | ScheduledTask::MaxVitalHeal { .. }
+        | ScheduledTask::TrapTrigger { .. }
+        | ScheduledTask::TrapUnsummon { .. }
+        | ScheduledTask::EffectPointDespawn { .. }
+        | ScheduledTask::RefreshVisuals { .. }
+        | ScheduledTask::BuffExpire { .. }
+        | ScheduledTask::AlterSkillReset { .. }
+        | ScheduledTask::SkillsReenable { .. }
+        | ScheduledTask::CubicAction { .. }
+        | ScheduledTask::DamOverTimeTick { .. }
+        | ScheduledTask::GetMomentumTick { .. }
+        | ScheduledTask::ResetCharges { .. }
+        | ScheduledTask::ResetSouls { .. }) => run_skill_task(world, task),
+        task @ (ScheduledTask::ArrivedRevalidate { .. }
+        | ScheduledTask::AttackerRespawn { .. }
+        | ScheduledTask::AttackHit { .. }
+        | ScheduledTask::AttackFinish { .. }
+        | ScheduledTask::DuelCountdown { .. }
+        | ScheduledTask::DuelTick { .. }
+        | ScheduledTask::DuelEnd { .. }) => run_combat_task(world, task),
+        task @ (ScheduledTask::GrandBossRespawn { .. }
+        | ScheduledTask::QueenAntHeal { .. }
+        | ScheduledTask::QueenAntDistanceCheck { .. }
+        | ScheduledTask::QueenAntAction { .. }
+        | ScheduledTask::OrfenDistanceCheck { .. }
+        | ScheduledTask::BaiumSelectTarget
+        | ScheduledTask::BaiumCinematic { .. }
+        | ScheduledTask::BaiumCheckAttack { .. }
+        | ScheduledTask::BaiumClearZone
+        | ScheduledTask::BaiumManageSkills { .. }
+        | ScheduledTask::SailrenBeginFight
+        | ScheduledTask::SailrenSpawn
+        | ScheduledTask::SailrenAttackEnable { .. }
+        | ScheduledTask::SailrenTimeOut { .. }
+        | ScheduledTask::SailrenCheckAttack { .. }
+        | ScheduledTask::ValakasCinematic { .. }
+        | ScheduledTask::ValakasBeginning
+        | ScheduledTask::ValakasDeathCinematic { .. }
+        | ScheduledTask::ValakasRemovePlayers
+        | ScheduledTask::ValakasRegen { .. }
+        | ScheduledTask::ValakasSkillTask { .. }
+        | ScheduledTask::AntharasSpawn
+        | ScheduledTask::AntharasMinionWave { .. }
+        | ScheduledTask::AntharasCinematic { .. }
+        | ScheduledTask::AntharasSocial { .. }
+        | ScheduledTask::AntharasClearZone
+        | ScheduledTask::AntharasSetRegen { .. }
+        | ScheduledTask::AntharasCheckAttack { .. }
+        | ScheduledTask::AntharasManageSkill { .. }
+        | ScheduledTask::AntharasUsedFear { .. }
+        | ScheduledTask::AntharasFearMoveTimeover { .. }
+        | ScheduledTask::AntharasFearCooltime { .. }
+        | ScheduledTask::CoreMinionRespawn { .. }
+        | ScheduledTask::CoreDespawnMinions
+        | ScheduledTask::GrandBossStore
+        | ScheduledTask::OrfenCheck { .. }
+        | ScheduledTask::OrfenGuardRespawn { .. }
+        | ScheduledTask::OrfenDespawnGuards
+        | ScheduledTask::FrintezzaIntro { .. }
+        | ScheduledTask::FrintezzaFight { .. }
+        | ScheduledTask::FrintezzaSong { .. }
+        | ScheduledTask::FrintezzaDemons { .. }
+        | ScheduledTask::FrintezzaFinish { .. }
+        | ScheduledTask::ScarletSkill { .. }
+        | ScheduledTask::BossRespawn { .. }) => run_boss_task(world, task),
+        task @ (ScheduledTask::NpcMoveFinished { .. }
+        | ScheduledTask::MpReward { .. }
+        | ScheduledTask::DoppelgangerTick { .. }
+        | ScheduledTask::DecoyTick { .. }
+        | ScheduledTask::FakePlayerChat { .. }
+        | ScheduledTask::FakePlayerDeny { .. }
+        | ScheduledTask::MammonRespawn
+        | ScheduledTask::GuardRandomWalk { .. }
+        | ScheduledTask::CastleMassTeleport { .. }
+        | ScheduledTask::DayNightCheck { .. }
+        | ScheduledTask::EilhalderDespawnRetry
+        | ScheduledTask::FogRefresh
+        | ScheduledTask::SprigantTrap { .. }
+        | ScheduledTask::TrexAttack { .. }
+        | ScheduledTask::DespawnNpc { .. }
+        | ScheduledTask::NpcSuicide { .. }
+        | ScheduledTask::NpcAttackReady { .. }
+        | ScheduledTask::MinionRespawn { .. }
+        | ScheduledTask::NpcDecay { .. }
+        | ScheduledTask::NpcRespawn { .. }
+        | ScheduledTask::RuntimeSpawnRespawn { .. }
+        | ScheduledTask::WalkerStart { .. }
+        | ScheduledTask::NpcFollow { .. }
+        | ScheduledTask::DoorAutoClose { .. }
+        | ScheduledTask::DoorTimerToggle { .. }) => run_npc_task(world, task),
+        task @ (ScheduledTask::PetEvolveFinalizer { .. }
+        | ScheduledTask::ServitorLifeTick { .. }
+        | ScheduledTask::NoLandingDismount { .. }
+        | ScheduledTask::SinEaterTalk { .. }
+        | ScheduledTask::TamedBeastDuration { .. }
+        | ScheduledTask::TamedBeastFollow { .. }
+        | ScheduledTask::MountFeedTick { .. }
+        | ScheduledTask::PetFeedTick { .. }
+        | ScheduledTask::BabyPetHealTick { .. }
+        | ScheduledTask::SummonAvoid { .. }) => run_servitor_task(world, task),
+        task @ (ScheduledTask::HennaExpire { .. }
+        | ScheduledTask::FlyMoveStart { .. }
+        | ScheduledTask::ClassChange { .. }
+        | ScheduledTask::ItemManaTick { .. }
+        | ScheduledTask::ItemLifeTimeCheck { .. }
+        | ScheduledTask::WarnUserTakeBreak { .. }
+        | ScheduledTask::DismountWaterUserInfo { .. }
+        | ScheduledTask::EquipSlotResend { .. }
+        | ScheduledTask::ClearBlink { .. }
+        | ScheduledTask::AuthDeadline { .. }
+        | ScheduledTask::ShortcutInit { .. }
+        | ScheduledTask::BroadcastCharInfo { .. }
+        | ScheduledTask::RecoGive { .. }
+        | ScheduledTask::PcCafeReward { .. }
+        | ScheduledTask::DisconnectedLogout { .. }
+        | ScheduledTask::PremiumExpire { .. }
+        | ScheduledTask::InventoryEnable { .. }
+        | ScheduledTask::SitDownFinish { .. }
+        | ScheduledTask::StandUpFinish { .. }
+        | ScheduledTask::CursedWeaponExpiry { .. }) => run_player_task(world, task),
+        task @ (ScheduledTask::CaptchaCountdown { .. }
+        | ScheduledTask::CaptchaTimeout { .. }
+        | ScheduledTask::CaptchaJailWarning { .. }
+        | ScheduledTask::JailReturn { .. }
+        | ScheduledTask::BotReportPointsReset
+        | ScheduledTask::PunishmentExpire { .. }
+        | ScheduledTask::ChatBanVisual { .. }
+        | ScheduledTask::JailTeleport { .. }
+        | ScheduledTask::IllegalActionPunish { .. }) => run_moderation_task(world, task),
+        task @ (ScheduledTask::ServerShutdownTick { .. }
+        | ScheduledTask::ServerRestartSchedule
+        | ScheduledTask::DebugDoorTick { .. }
+        | ScheduledTask::DebugGeoTick { .. }
+        | ScheduledTask::DebugMoveTick { .. }
+        | ScheduledTask::AutoAnnounce { .. }
+        | ScheduledTask::GroundItemDecay { .. }
+        | ScheduledTask::DailyReset
+        | ScheduledTask::DailyResetSave
+        | ScheduledTask::NpcTraceMarker { .. }) => run_server_task(world, task),
+        task @ (ScheduledTask::BlockCheckerRound { .. }
+        | ScheduledTask::BlockCheckerEnd { .. }
+        | ScheduledTask::KrateisClock { .. }
+        | ScheduledTask::KrateisMatch { .. }
+        | ScheduledTask::ColiseumPeriod { .. }
+        | ScheduledTask::ColiseumArena { .. }
+        | ScheduledTask::Ceremony(..)
+        | ScheduledTask::BlockCheckerGirlLeaves { .. }
+        | ScheduledTask::BlockCheckerGirlRespawn { .. }
+        | ScheduledTask::FsMysteriousChest { .. }
+        | ScheduledTask::FsWaveCheck { .. }
+        | ScheduledTask::FsOust { .. }
+        | ScheduledTask::FsVictimFlee { .. }
+        | ScheduledTask::FsRemovePetrify { .. }
+        | ScheduledTask::LongTimeEventStart { .. }
+        | ScheduledTask::LongTimeEventEnd { .. }
+        | ScheduledTask::FishingReel { .. }
+        | ScheduledTask::FishingCast { .. }
+        | ScheduledTask::FishingZonePoll { .. }
+        | ScheduledTask::TvtTeleportToArena
+        | ScheduledTask::TvtStartFight
+        | ScheduledTask::TvtEndFight
+        | ScheduledTask::TvtResurrect { .. }
+        | ScheduledTask::EventSchedule { .. }
+        | ScheduledTask::TvtInactivity { .. }
+        | ScheduledTask::TvtCountdown { .. }
+        | ScheduledTask::TvtRegistrationWarn { .. }
+        | ScheduledTask::TvtScoreBoard
+        | ScheduledTask::TvtTeleportOut
+        | ScheduledTask::MonsterRaceTick) => run_event_task(world, task),
+        task @ (ScheduledTask::AirShipArrive { .. }
+        | ScheduledTask::AirShipZoneEdge { .. }
+        | ScheduledTask::AirShipDepart { .. }
+        | ScheduledTask::AirShipDockDecay { .. }
+        | ScheduledTask::AirShipCheck { .. }
+        | ScheduledTask::AirShipConsumeFuel { .. }
+        | ScheduledTask::AirShipEngine { .. }
+        | ScheduledTask::ShuttleEngine { .. }
+        | ScheduledTask::ShuttleStep { .. }
+        | ScheduledTask::BoatArrive { .. }
+        | ScheduledTask::BoatStep { .. }
+        | ScheduledTask::BoatDepart { .. }
+        | ScheduledTask::BoatDwellStage { .. }
+        | ScheduledTask::BoatVoyageShout { .. }
+        | ScheduledTask::InstanceEjectDead { .. }
+        | ScheduledTask::InstanceEmptyCheck { .. }
+        | ScheduledTask::InstanceCleanUp { .. }
+        | ScheduledTask::InstanceDestroy { .. }
+        | ScheduledTask::InstanceNpcRespawn { .. }) => run_space_task(world, task),
+        task @ (ScheduledTask::UpdateClanRanks
+        | ScheduledTask::ClanHallAuctionEnd
+        | ScheduledTask::ClanHallAuctionStart
+        | ScheduledTask::ClanHallLeaseCheck { .. }
+        | ScheduledTask::ClanHallFunctionExpire { .. }
+        | ScheduledTask::SiegeFame { .. }
+        | ScheduledTask::ClanDissolve { .. }
+        | ScheduledTask::ClanWarTimeout { .. }
+        | ScheduledTask::ClanWarDelete { .. }
+        | ScheduledTask::SiegeEnd { .. }
+        | ScheduledTask::SiegeGuardRespawn { .. }
+        | ScheduledTask::Fort { .. }
+        | ScheduledTask::SiegeStart { .. }
+        | ScheduledTask::ManorModeChange
+        | ScheduledTask::ManorAutosave
+        | ScheduledTask::CastleFunctionRenew { .. }) => run_clan_siege_task(world, task),
+        task @ (ScheduledTask::BuyListRestock { .. }
+        | ScheduledTask::RemoveWornPreview { .. }
+        | ScheduledTask::CommissionExpire { .. }
+        | ScheduledTask::MailExpire { .. }
+        | ScheduledTask::ItemAuctionState { .. }) => run_commerce_task(world, task),
+        task @ (ScheduledTask::RequestTimeout { .. }
+        | ScheduledTask::PartyPositionBroadcast { .. }
+        | ScheduledTask::PartyLootChangeTimeout { .. }
+        | ScheduledTask::MentorBuffsRemoval { .. }) => run_social_task(world, task),
+        task @ (ScheduledTask::OlympiadCompStart
+        | ScheduledTask::OlympiadCompEnd
+        | ScheduledTask::OlympiadWeeklyChange
+        | ScheduledTask::OlympiadGameManager
+        | ScheduledTask::OlympiadGameTask { .. }
+        | ScheduledTask::OlympiadRegistrationEnd
+        | ScheduledTask::OlympiadAnnounce
+        | ScheduledTask::OlympiadEnd
+        | ScheduledTask::OlympiadValidationEnd) => run_olympiad_task(world, task),
+        task @ (ScheduledTask::QuestTimer { .. }
+        | ScheduledTask::ScriptTimer { .. }
+        | ScheduledTask::CreatureSeeSweep) => run_quest_task(world, task),
     }
 }
 

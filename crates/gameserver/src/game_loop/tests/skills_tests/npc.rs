@@ -95,8 +95,8 @@ fn own_summon_interact_fires_summon_talk() {
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let pet_oid = NPC_OID + 30;
     add_test_npc(&mut world, pet_oid, 12564, "Pet", 20, 30, 0, 0);
-    world.objects.add_components(
-        &pet_oid,
+    world.set_summon_owner(
+        pet_oid,
         ServitorOf {
             owner_object_id: 3001,
             reference_skill: 0,

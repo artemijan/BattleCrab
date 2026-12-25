@@ -725,8 +725,8 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
     }
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
-    world.objects.add_components(
-        &summon,
+    world.set_summon_owner(
+        summon,
         ServitorOf {
             owner_object_id: 3003,
             reference_skill: 0,

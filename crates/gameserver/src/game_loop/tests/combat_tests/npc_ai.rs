@@ -575,8 +575,8 @@ fn an_aggressive_monster_aggros_a_summon_in_range() {
     let _a_rx = ingame_caster(&mut world, 1, 3001, 2000, 0);
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 0, 0, 0);
-    world.objects.add_components(
-        &summon,
+    world.set_summon_owner(
+        summon,
         ServitorOf {
             owner_object_id: 3001,
             reference_skill: 0,

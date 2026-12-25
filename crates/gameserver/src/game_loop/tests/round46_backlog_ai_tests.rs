@@ -20,8 +20,8 @@ const SEEN_SKILL: i32 = 7_046;
 
 fn own_servitor(world: &mut World, owner: i32, x: i32, y: i32) {
     add_test_npc(world, SUMMON, SUMMON_ID, "Servitor", 20, x, y, 0);
-    world.objects.add_components(
-        &SUMMON,
+    world.set_summon_owner(
+        SUMMON,
         ServitorOf {
             owner_object_id: owner,
             reference_skill: 0,

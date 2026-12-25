@@ -34,7 +34,7 @@ fn servitor_of(owner: i32) -> ServitorOf {
 /// A servitor for `PLAYER`, linked both ways.
 fn give_servitor(world: &mut World, npc_id: i32) {
     add_test_npc(world, SUMMON, npc_id, "Servitor", 40, 50, 0, 0);
-    world.objects.add_components(&SUMMON, servitor_of(PLAYER));
+    world.set_summon_owner(SUMMON, servitor_of(PLAYER));
     world.objects.add_components(
         &PLAYER,
         SummonRef {

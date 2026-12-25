@@ -57,8 +57,8 @@ fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     add_test_npc(&mut world, PET, 12077, "Servitor", 5, 1050, 1000, 0);
-    world.objects.add_components(
-        &PET,
+    world.set_summon_owner(
+        PET,
         ServitorOf {
             owner_object_id: ME,
             reference_skill: 0,

@@ -449,7 +449,7 @@ pub(crate) fn withdraw_npc(
     {
         ids.retain(|&id| id != npc_oid);
     }
-    world.npc_regions.remove(&region, npc_oid);
+    world.unindex_npc(region, npc_oid);
     // `removeVisibleObject`: `notifyAction(FORGET_OBJECT)` at every onlooker's
     // AI, then `setTarget(null)`. A holder out of view keeps its last spot
     // instead.

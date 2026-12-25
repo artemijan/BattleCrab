@@ -5,6 +5,7 @@
 //! l2r-migrate up                   # apply everything pending (safe on a live DB)
 //! l2r-migrate up -n 1              # apply one
 //! l2r-migrate down -n 1            # roll one back
+//! l2r-migrate backup -o FILE       # copy the database (SQLite, safe on a live DB)
 //! l2r-migrate fresh --yes          # DROP EVERYTHING and rebuild (dev only)
 //! ```
 //!
@@ -14,18 +15,19 @@
 //! resolves against **this executable's** directory, exactly as it does for the
 //! servers — deploy them side by side and one string is correct for all of them.
 //!
-//! No clap: the whole surface is five verbs and two flags, and the servers'
+//! No clap: the whole surface is seven verbs and four flags, and the servers'
 //! dependency tree is not the place to grow an argument parser.
 
 use migration::{Migrator, MigratorTrait};
 use sea_orm_migration::sea_orm::DatabaseConnection;
 
 const USAGE: &str = "\
-usage: l2r-migrate <up|down|status|fresh|refresh|reset> [-n STEPS] [-u URL] [--yes]
+usage: l2r-migrate <up|down|status|backup|fresh|refresh|reset> [-n STEPS] [-u URL] [-o FILE] [--yes]
 
   up        apply pending migrations (idempotent; safe against a live database)
   down      roll back; needs -n
   status    list every migration and whether it is applied
+  backup    copy a SQLite database to -o FILE, replacing it; safe while in use
   fresh     drop all tables and re-apply from scratch   (requires --yes)
   refresh   roll back everything, then re-apply         (requires --yes)
   reset     roll back everything                        (requires --yes)
@@ -34,6 +36,7 @@ usage: l2r-migrate <up|down|status|fresh|refresh|reset> [-n STEPS] [-u URL] [--y
   -u URL    database URL; defaults to $DATABASE_URL. `jdbc:sqlite:` and
             `jdbc:postgresql:` accepted; a PostgreSQL password may come from
             $L2_DATABASE_PASSWORD instead of the URL.
+  -o FILE   where `backup` writes
   --yes     confirm a destructive command
 ";
 
@@ -41,6 +44,7 @@ struct Args {
     command: String,
     steps: Option<u32>,
     url: Option<String>,
+    output: Option<String>,
     yes: bool,
 }
 
@@ -54,6 +58,7 @@ fn parse_args() -> Result<Args, String> {
         command,
         steps: None,
         url: None,
+        output: None,
         yes: false,
     };
     while let Some(flag) = args.next() {
@@ -63,6 +68,7 @@ fn parse_args() -> Result<Args, String> {
                 parsed.steps = Some(raw.parse().map_err(|_| format!("bad step count: {raw}"))?);
             }
             "-u" | "--url" => parsed.url = Some(args.next().ok_or("-u needs a URL")?),
+            "-o" | "--output" => parsed.output = Some(args.next().ok_or("-o needs a file")?),
             "--yes" => parsed.yes = true,
             other => return Err(format!("unknown argument `{other}`\n\n{USAGE}")),
         }
@@ -116,6 +122,24 @@ async fn main() -> std::process::ExitCode {
             args.command
         );
         return std::process::ExitCode::FAILURE;
+    }
+
+    // Before `connect`, which would create a missing database.
+    if args.command == "backup" {
+        let Some(output) = &args.output else {
+            eprintln!("`backup` needs -o FILE");
+            return std::process::ExitCode::FAILURE;
+        };
+        return match commons::db::backup::to_file(&url, std::path::Path::new(output)).await {
+            Ok(()) => {
+                println!("backed up to {output}");
+                std::process::ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("backup failed: {e}");
+                std::process::ExitCode::FAILURE
+            }
+        };
     }
 
     let db = match connect(&url).await {

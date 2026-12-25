@@ -1035,8 +1035,7 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     if new == old {
         return;
     }
-    world.npc_regions.remove(&old, npc_object_id);
-    world.npc_regions.insert(new, npc_object_id);
+    world.move_npc_region(old, new, npc_object_id);
 
     // `switchRegion` at the NPCs' AIs: the mover forgets its own AI target
     // when that drops out of its block, and every NPC that drops out of the
@@ -1137,7 +1136,10 @@ pub(crate) fn movement_tick(world: &mut World) {
     // drives too (`tests::advance_world`), so the whole suite stands behind the
     // invariant. Compiled out of release entirely.
     #[cfg(debug_assertions)]
-    world.debug_check_player_regions();
+    {
+        world.debug_check_player_regions();
+        world.debug_check_summon_regions();
+    }
 
     crate::game_loop::space::position::stop_at_obstacles(world);
     let outcome = crate::game_loop::space::movement::tick(world);

@@ -57,7 +57,7 @@ INSERT INTO gameservers (server_id, hexid, host) VALUES (1, '<hexid>', '127.0.0.
 This is the normal case for an existing deployment, and it is safe:
 
 ```bash
-cp salvation.db salvation.db.bak-$(date +%Y%m%d)
+l2r-migrate backup -u jdbc:sqlite:salvation.db -o salvation.db.bak-$(date +%Y%m%d)
 l2r-migrate status -u jdbc:sqlite:salvation.db   # all "Pending"
 l2r-migrate up     -u jdbc:sqlite:salvation.db
 ```
@@ -134,9 +134,25 @@ instead, and applies the handful of overrides that the DDL cannot express:
 
 ## Backup and rollback
 
-Back the file up before every `up` — `deploy.sh` (untracked, per-operator) is
-the natural place for `cp salvation.db salvation.db.bak-$(date
-+%Y%m%d)` followed by `l2r-migrate up`, before the services start. To go back a
+**Never back a live database up with `cp`.** With WAL on, committed writes can
+still be in `salvation.db-wal`, and a copy of the one file misses them. All
+three backups below use SQLite's `VACUUM INTO` and check the result
+(`commons::db::backup`):
+
+| Backup | When | Where |
+|---|---|---|
+| Login server (`BackupDatabase` in `dist/login/config/Database.ini`) | every `BackupIntervalHours` (24), and at every shutdown or restart | `dist/backup/salvation.db.<unix seconds>.bak`, kept `BackupDays` (30) |
+| `deploy.sh` | before each migration | `salvation.db.pre-migrate.bak`, one, replaced |
+| By hand: `l2r-migrate backup -u jdbc:sqlite:salvation.db -o FILE` | any time, servers running or not | `FILE` |
+
+They are all on the database's own disk. Copy `dist/backup/` to another machine
+to survive losing the host.
+
+To restore: stop the login server, the game server and the dashboard, delete
+`salvation.db-wal` and `salvation.db-shm`, put the backup in place of
+`salvation.db`, and start them again.
+
+To go back a
 step, `l2r-migrate down -n 1`; to go back to a known-good file, stop the
 services and restore the copy. Note that rolling back
 `m20260801_000003_master_accounts` **drops every master account** — they have no

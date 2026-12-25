@@ -380,8 +380,8 @@ fn refusal_sm(world: &World, target: i32, cond: C) -> Option<Option<i16>> {
 fn add_servitor(world: &mut World, oid: i32, owner: i32) {
     use data::model::components::summons::ServitorOf;
     add_test_npc(world, oid, 12077, "Servitor", 5, 50, 50, 0);
-    world.objects.add_components(
-        &oid,
+    world.set_summon_owner(
+        oid,
         ServitorOf {
             owner_object_id: owner,
             reference_skill: 0,

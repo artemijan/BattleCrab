@@ -82,27 +82,30 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
                     "GameLoop: panic while handling packet {:#04x?} from client {client_id}; disconnecting that client.",
                     opcode.unwrap_or(0)
                 );
-                // If the save path trips over the same corrupted state,
-                // fall back to dropping the raw session (closes the
-                // socket, skips the store).
-                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    on_disconnect(world, client_id);
-                }))
-                .is_err()
-                {
-                    error!(
-                        "GameLoop: panic in the disconnect path for client {client_id}; dropping the session unsaved."
-                    );
-                    world.clients.remove(&client_id);
-                }
+                disconnect_or_drop(world, client_id);
             }
         }
         NetEvent::ProtocolVersion { client_id, version } => {
             world.protocol_versions.insert(client_id, version);
         }
         NetEvent::Disconnected { client_id } => {
-            on_disconnect(world, client_id);
+            disconnect_or_drop(world, client_id);
         }
+    }
+}
+
+/// [`on_disconnect`], and if the save path itself panics, drop the raw session
+/// instead (closes the socket, skips the store) so it does not linger.
+fn disconnect_or_drop(world: &mut World, client_id: u32) {
+    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        on_disconnect(world, client_id);
+    }))
+    .is_err()
+    {
+        error!(
+            "GameLoop: panic in the disconnect path for client {client_id}; dropping the session unsaved."
+        );
+        world.clients.remove(&client_id);
     }
 }
 

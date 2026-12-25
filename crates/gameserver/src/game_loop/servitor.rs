@@ -294,8 +294,8 @@ fn spawn_servitor(
     // link goes on, as Java applies them before `spawnMe()`: the summon is
     // not in anyone's view yet, so no info packet rides on each buff.
     copy_owner_buffs(world, owner_oid, servitor_oid);
-    world.objects.add_components(
-        &servitor_oid,
+    world.set_summon_owner(
+        servitor_oid,
         ServitorOf {
             owner_object_id: owner_oid,
             reference_skill,

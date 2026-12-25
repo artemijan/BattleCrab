@@ -233,8 +233,17 @@ elif on "$LOGIN_HOST" test -f "$REMOTE_PATH/salvation.db"; then
     # One rolling copy, overwritten each deploy: the last known-good state from
     # before the most recent schema change, without unbounded disk creep.
     echo "==> Backing up the database"
-    on "$LOGIN_HOST" cp "$REMOTE_PATH/salvation.db" \
-        "$REMOTE_PATH/salvation.db.pre-migrate.bak"
+    # Not `cp`: with WAL on, the newest writes may still be in salvation.db-wal
+    # (the dashboard keeps the database open), and a copy of the one file would
+    # miss them.
+    if ! on "$LOGIN_HOST" "$REMOTE_PATH/l2r-migrate" backup \
+        -u "jdbc:sqlite:$REMOTE_PATH/salvation.db" \
+        -o "$REMOTE_PATH/salvation.db.pre-migrate.bak"; then
+        echo "" >&2
+        echo "error: backup failed, so nothing was migrated. Both services are STOPPED." >&2
+        echo "       Fix the cause (disk space?) and deploy again." >&2
+        exit 1
+    fi
     echo "==> Applying database migrations"
     # `set -e` would abort here with both services still stopped and nothing
     # said about it, so the failure explains itself. Stopping is the right

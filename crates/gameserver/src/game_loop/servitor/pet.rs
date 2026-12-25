@@ -242,8 +242,8 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         pos.heading,
     )?;
 
-    world.objects.add_components(
-        &pet_oid,
+    world.set_summon_owner(
+        pet_oid,
         ServitorOf {
             owner_object_id: owner_oid,
             // A pet is not tied to a skill and never expires or pays upkeep —

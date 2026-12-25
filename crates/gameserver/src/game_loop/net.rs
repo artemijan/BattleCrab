@@ -131,5 +131,6 @@ pub fn register_metrics() {
     super::tick_busy_micros_total();
     super::ticks();
     super::tick_overruns();
+    super::panic_guard::panics_contained();
     network::register_metrics();
 }

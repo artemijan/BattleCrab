@@ -206,8 +206,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     );
     set_position_heading(world, npc_oid, (x, y, z), heading);
     if old_region != new_region {
-        world.npc_regions.remove(&old_region, npc_oid);
-        world.npc_regions.insert(new_region, npc_oid);
+        world.move_npc_region(old_region, new_region, npc_oid);
         if let Some(r) = world.objects.get_component_mut::<RegionCell>(&npc_oid) {
             r.0 = new_region;
         }

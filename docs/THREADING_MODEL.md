@@ -224,10 +224,16 @@ These are enforced by structure and checked in review.
    (Java parity: `ExecuteThread` catches `Throwable` per packet); the offending
    client is disconnected, because its handler may have died mid-mutation and
    that session's state is suspect, and the world lives on for everyone else.
-   If a panic escapes anyway — a tick system, a timer — `main` notices the game
-   thread exiting without a shutdown request and exits nonzero, so systemd's
-   `Restart=on-failure` brings the server back rather than leaving a live
-   listener in front of a dead game loop.
+   The rest of the loop is guarded the same way (`game_loop/panic_guard.rs`):
+   one timer, one NPC's think, one service event and one tick step each lose
+   only themselves. The counter `panics_contained` and an error line report
+   it. 100 panics within a minute mean a broken system: the loop stops, saves
+   everyone, and `main` exits nonzero so systemd's `Restart=on-failure` brings
+   the server back. `main` does the same if the game thread ever dies by
+   itself.
+
+   Unit tests do not contain: there the guard passes the panic on, so it stays
+   a test failure (`PanicLog::contain_in_tests`).
 
    > This is why `panic = "abort"` is **not** set in the release profile. It
    > would turn a single bad packet into a process kill.

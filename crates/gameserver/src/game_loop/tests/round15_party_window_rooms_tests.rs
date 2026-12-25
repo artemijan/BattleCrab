@@ -34,7 +34,7 @@ fn party_window_summon_rows_use_the_pets_own_level_and_name() {
     let _rx = ingame_player(&mut world, 1, OWNER, 0, 0, 0);
     add_test_npc(&mut world, PET, 12077, "Pet", 5, 0, 0, 0);
     add_test_npc(&mut world, SERVITOR, 12078, "Servitor", 7, 0, 0, 0);
-    world.objects.add_components(&PET, servitor_of(OWNER));
+    world.set_summon_owner(PET, servitor_of(OWNER));
     world.objects.add_components(
         &PET,
         PetOf {
@@ -47,7 +47,7 @@ fn party_window_summon_rows_use_the_pets_own_level_and_name() {
             exp_before_death: 0,
         },
     );
-    world.objects.add_components(&SERVITOR, servitor_of(OWNER));
+    world.set_summon_owner(SERVITOR, servitor_of(OWNER));
     world.objects.add_components(
         &OWNER,
         SummonRef {

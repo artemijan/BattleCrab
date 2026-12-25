@@ -196,8 +196,8 @@ fn summon_world() -> World {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, SUMMON, 12077, "Servitor", 5, 50, 50, 0);
-    world.objects.add_components(
-        &SUMMON,
+    world.set_summon_owner(
+        SUMMON,
         ServitorOf {
             owner_object_id: ME,
             reference_skill: 0,

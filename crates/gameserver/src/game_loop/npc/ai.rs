@@ -207,14 +207,25 @@ pub(crate) fn npc_ai_tick(world: &mut World) {
         .copied()
         .collect();
     for npc_oid in candidates {
-        think(world, npc_oid);
-        // The `getHating` write-backs this think's `isAutoAttackable`
-        // questions owe, before the next NPC reads the lists.
-        hate::settle_hate_write_backs(world);
-        // Idle social animations run for every NPC in an active region, not
-        // just the monster AI subtree (Java's `RandomAnimationTaskManager` is
-        // independent of `AttackableAI`).
-        random_animation_think(world, npc_oid);
+        let done = crate::game_loop::panic_guard::contain(
+            world,
+            || format!("npc_ai of npc {npc_oid}"),
+            |world| {
+                think(world, npc_oid);
+                // The `getHating` write-backs this think's `isAutoAttackable`
+                // questions owe, before the next NPC reads the lists.
+                hate::settle_hate_write_backs(world);
+                // Idle social animations run for every NPC in an active
+                // region, not just the monster AI subtree (Java's
+                // `RandomAnimationTaskManager` is independent of
+                // `AttackableAI`).
+                random_animation_think(world, npc_oid);
+            },
+        );
+        if !done {
+            // A think that panicked never took its own flag down.
+            think::set_thinking(world, npc_oid, false);
+        }
     }
 }
 
