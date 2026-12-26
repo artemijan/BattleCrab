@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Browser } from "playwright";
 
-import { MAC_DMG_URL, WIN_SETUP_URL } from "../src/lib/links";
+import { LINUX_APPIMAGE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../src/lib/links";
 import { detectPlatform, platformFromHash } from "../src/lib/platform";
 
 const DIST = new URL("../dist", import.meta.url).pathname;
@@ -105,9 +105,9 @@ describe("download page", () => {
     const cases = [
       { ua: UA.windows, selected: "Windows", files: [WIN_SETUP_URL] },
       { ua: UA.mac, selected: "Mac", files: [MAC_DMG_URL] },
-      { ua: UA.linux, selected: "Linux", files: [] },
+      { ua: UA.linux, selected: "Linux", files: [LINUX_APPIMAGE_URL] },
       { ua: UA.android, selected: "Windows", files: [WIN_SETUP_URL] },
-      { ua: UA.windows, hash: "#linux", selected: "Linux", files: [] },
+      { ua: UA.windows, hash: "#linux", selected: "Linux", files: [LINUX_APPIMAGE_URL] },
       { ua: UA.windows, click: "Mac", selected: "Mac", files: [MAC_DMG_URL] },
     ];
     for (const c of cases) {

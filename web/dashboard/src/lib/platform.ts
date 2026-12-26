@@ -2,7 +2,7 @@
 export const PLATFORMS = [
   { id: "windows", name: "Windows", note: "10 or 11, 64-bit" },
   { id: "mac", name: "Mac", note: "Apple silicon" },
-  { id: "linux", name: "Linux", note: "Coming soon" },
+  { id: "linux", name: "Linux", note: "64-bit AppImage" },
 ] as const;
 
 export type Platform = (typeof PLATFORMS)[number]["id"];

@@ -2,7 +2,13 @@ import { Link } from "react-router-dom";
 
 import { BattleCrab } from "../components/BattleCrab";
 import { Button, Panel, cx } from "../components/ui";
-import { GITHUB_ISSUES_URL, GITHUB_NEW_ISSUE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../lib/links";
+import {
+  GITHUB_ISSUES_URL,
+  GITHUB_NEW_ISSUE_URL,
+  LINUX_APPIMAGE_URL,
+  MAC_DMG_URL,
+  WIN_SETUP_URL,
+} from "../lib/links";
 import { RATES } from "../lib/rates";
 import { useAccount } from "../lib/session";
 import { STATUS } from "../lib/status";
@@ -247,17 +253,18 @@ export function Landing() {
                 <a href={MAC_DMG_URL}>
                   <Button variant="secondary">Download for Mac</Button>
                 </a>
-                <Link to="/download#linux">
-                  <Button variant="ghost">Linux: coming soon</Button>
-                </Link>
+                <a href={LINUX_APPIMAGE_URL}>
+                  <Button variant="secondary">Download for Linux</Button>
+                </a>
                 <Link to="/download">
                   <Button variant="ghost">How to install</Button>
                 </Link>
               </div>
               <p className="mt-2 text-xs/relaxed text-(--text-faint)">
                 Windows 10 or 11 (64-bit, DirectX 12) · Mac with Apple silicon, macOS 14 or later ·
-                about 9 GB with the game. The first start shows a security warning — the install
-                page explains why and how to get past it.
+                Linux (64-bit, Vulkan) · about 9 GB with the game. On Windows and Mac the first
+                start shows a security warning — the install page explains why and how to get past
+                it.
               </p>
             </div>
             <p className="mt-2 text-xs/relaxed text-(--text-faint)">

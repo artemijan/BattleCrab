@@ -27,3 +27,7 @@ export const MAC_DMG_URL = "https://static.battlecrab.com/client/mac/BattleCrab.
 // The Windows installer under a name that stays: always the newest build (L2MacOS tools/r2_upload.py publishes it).
 // It installs the BattleCrab launcher per user (no admin), which downloads and updates the game itself.
 export const WIN_SETUP_URL = "https://static.battlecrab.com/client/win/BattleCrabSetup.exe";
+
+// The Linux AppImage under a name that stays: always the newest build (L2MacOS tools/r2_upload.py publishes it,
+// cached 5 minutes). It downloads and updates the game itself.
+export const LINUX_APPIMAGE_URL = "https://static.battlecrab.com/client/linux/BattleCrab.AppImage";

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { Button, Panel, cx } from "../components/ui";
-import { GITHUB_NEW_ISSUE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../lib/links";
+import { GITHUB_NEW_ISSUE_URL, LINUX_APPIMAGE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../lib/links";
 import { PLATFORMS, type Platform, detectPlatform, platformFromHash } from "../lib/platform";
 
 function Steps({ children }: { children: ReactNode }) {
@@ -120,7 +120,6 @@ function MacCard() {
   );
 }
 
-/** Holds the place until there is a Linux client. */
 function LinuxCard() {
   return (
     <Panel strong className="animate-rise p-6 sm:p-7">
@@ -128,13 +127,37 @@ function LinuxCard() {
         <div className="min-w-56 flex-1">
           <h2 className="text-xl font-bold">Linux</h2>
           <p className="mt-1 text-sm text-(--text-muted)">
-            The Linux client isn't ready yet. When it is, the download will be here.
+            64-bit PC (x86_64) · a graphics card with Vulkan · about 10 GB free space. AppImage
+            about 90 MB.
           </p>
         </div>
-        <Button className="px-6 py-3" disabled>
-          Coming soon
-        </Button>
+        <a href={LINUX_APPIMAGE_URL}>
+          <Button className="px-6 py-3">Download for Linux</Button>
+        </a>
       </div>
+
+      <h3 className="mt-6 font-semibold">Installing</h3>
+      <Steps>
+        <li>
+          Download <Key>BattleCrab.AppImage</Key> and move it to a folder of your own, such as{" "}
+          <Key>Applications</Key> in your home folder. It updates itself there.
+        </li>
+        <li>
+          Allow it to run: right-click the file → <Key>Properties</Key> → allow running it as a
+          program. Or in a terminal: <code className="text-xs">chmod +x BattleCrab.AppImage</code>
+        </li>
+        <li>
+          Open it. BattleCrab downloads the game (about 9 GB) and starts it. To see the download
+          progress, install <Key>zenity</Key> or start it from a terminal:{" "}
+          <code className="text-xs">./BattleCrab.AppImage</code>
+        </li>
+      </Steps>
+
+      <Hint title="Updates and uninstalling">
+        BattleCrab checks for updates every time you open it and downloads only what changed. To
+        remove it, delete the AppImage and the game data in{" "}
+        <code className="text-xs">~/.config/Epic/L2Client</code>.
+      </Hint>
     </Panel>
   );
 }
@@ -169,7 +192,7 @@ function PlatformPicker({ selected, own }: { selected: Platform; own: Platform |
           >
             <span className="block text-base font-bold sm:text-lg">{p.name}</span>
             <span className="mt-0.5 block text-xs text-(--text-muted)">
-              {p.id === own && p.id !== "linux" ? "Your system" : p.note}
+              {p.id === own ? "Your system" : p.note}
             </span>
           </Link>
         );
