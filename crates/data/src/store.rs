@@ -20,7 +20,23 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::{Component, Mutable};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{IterQueryData, QueryState, ReleaseStateQueryData, SingleEntityQueryData};
-use bevy_ecs::world::{Mut, World as EcsWorld};
+use bevy_ecs::world::{EntityRef, Mut, World as EcsWorld};
+
+/// One object, found once: [`get`](Self::get) and [`has`](Self::has) read its
+/// components without looking the id up again. For code that reads several
+/// components of the same object, such as an NPC's think.
+#[derive(Clone, Copy)]
+pub struct ObjectRef<'w>(EntityRef<'w>);
+
+impl<'w> ObjectRef<'w> {
+    pub fn get<C: Component>(&self) -> Option<&'w C> {
+        self.0.get::<C>()
+    }
+
+    pub fn has<C: Component>(&self) -> bool {
+        self.0.contains::<C>()
+    }
+}
 
 /// The unified object registry (players + NPCs), addressed by game object id.
 #[derive(Default)]
@@ -64,6 +80,12 @@ impl EntityStore {
         self.index.contains_key(id)
     }
 
+    /// The object under this id, for reading several of its components.
+    pub fn object(&self, id: &i32) -> Option<ObjectRef<'_>> {
+        let entity = *self.index.get(id)?;
+        self.ecs.get_entity(entity).ok().map(ObjectRef)
+    }
+
     pub fn get_component<C: Component>(&self, id: &i32) -> Option<&C> {
         self.index.get(id).and_then(|e| self.ecs.get::<C>(*e))
     }
@@ -79,7 +101,7 @@ impl EntityStore {
     /// `contains_id` narrowed by kind/component: `has_component::<Player>`
     /// is the "is this id a player?" test.
     pub fn has_component<C: Component>(&self, id: &i32) -> bool {
-        self.get_component::<C>(id).is_some()
+        self.object(id).is_some_and(|o| o.has::<C>())
     }
 
     /// Borrow several components of one object at once, mutably-disjoint by
@@ -155,6 +177,13 @@ mod tests {
 
         s.get_component_mut::<Extra>(&7).unwrap().0 = 701;
         assert_eq!(s.get_component::<Extra>(&7), Some(&Extra(701)));
+
+        // One lookup, several reads.
+        let o = s.object(&7).unwrap();
+        assert_eq!(o.get::<Thing>(), Some(&Thing(70)));
+        assert!(o.has::<Extra>());
+        assert!(!s.object(&8).unwrap().has::<Extra>());
+        assert!(s.object(&9).is_none());
 
         // Multi-component disjoint borrow on one entity.
         let (mut t, mut e) = s.get_many_mut::<(&mut Thing, &mut Extra)>(&7).unwrap();

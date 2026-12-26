@@ -211,17 +211,18 @@ pub(super) fn players_in_range_los(
     };
     let mut out = Vec::new();
     for pid in world.players_visible_from(region) {
-        let (Some(pos), Some(v)) = (
-            world.objects.get_component::<Position>(&pid),
-            world.objects.get_component::<Vitals>(&pid),
-        ) else {
+        let Some(player) = world.objects.object(&pid) else {
             continue;
         };
-        if !v.dead
-            && ((pos.x - nx) as f64).powi(2)
-                + ((pos.y - ny) as f64).powi(2)
-                + ((pos.z - nz) as f64).powi(2)
-                <= range_sq
+        let Some(pos) = player.get::<Position>() else {
+            continue;
+        };
+        // The distance first: it rules out nearly everyone in the block.
+        if ((pos.x - nx) as f64).powi(2)
+            + ((pos.y - ny) as f64).powi(2)
+            + ((pos.z - nz) as f64).powi(2)
+            <= range_sq
+            && player.get::<Vitals>().is_some_and(|v| !v.dead)
             && can_see_object(world, npc_oid, &from, pid, pos)
         {
             out.push(pid);

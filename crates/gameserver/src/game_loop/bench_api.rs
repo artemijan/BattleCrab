@@ -1,4 +1,5 @@
-//! Bench-only surface for `benches/tick.rs` (`--features bench-api`).
+//! Bench-only surface for `benches/tick.rs` and `benches/mass_pvp.rs`
+//! (`--features bench-api`).
 //!
 //! The per-tick systems are crate-private on purpose; the benchmarks need to
 //! call them one at a time against a world populated from the real `dist`
@@ -59,14 +60,33 @@ pub fn dist_world(install_scripts: fn(&mut World)) -> BenchWorld {
 }
 
 impl BenchWorld {
-    /// Put a fresh level-1 player in-game at (x, y, z) — the same
-    /// `Session` state chain the login flow drives, so the client table,
-    /// region index and ECS all see a real player.
+    /// Put a fresh level-1 player in-game at (x, y, z).
     pub fn add_player(&mut self, client_id: u32, object_id: i32, x: i32, y: i32, z: i32) {
-        let mut chr = bench_char(object_id, &format!("B{object_id}"));
-        chr.x = x;
-        chr.y = y;
-        chr.z = z;
+        self.enter(client_id, bench_char(object_id, (x, y, z)));
+    }
+
+    /// Put a level-85 player in-game at `at`, knowing `skills` (id, level).
+    pub fn add_fighter(
+        &mut self,
+        client_id: u32,
+        object_id: i32,
+        class_id: i32,
+        at: (i32, i32, i32),
+        skills: &[(i32, i32)],
+    ) {
+        let mut chr = bench_char(object_id, at);
+        chr.level = 85;
+        chr.exp = self.world.data.experience.exp_for_level(85);
+        chr.class_id = class_id;
+        chr.base_class_id = class_id;
+        chr.skills = skills.iter().map(|&(id, level)| (id, level, 0)).collect();
+        self.enter(client_id, chr);
+    }
+
+    /// The same `Session` state chain the login flow drives, so the client
+    /// table, region index and ECS all see a real player.
+    fn enter(&mut self, client_id: u32, chr: CharData) {
+        let object_id = chr.object_id;
         let bundle = Player::from_char(&self.world.data, &chr);
         let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
         let out_tx = network::OutboundTx::new(out_tx, false, 0);
@@ -94,6 +114,66 @@ impl BenchWorld {
         while self.db_rx.try_recv().is_ok() {}
         while self.link_rx.try_recv().is_ok() {}
     }
+
+    /// [`drain`](Self::drain), counting the packets to the clients by opcode;
+    /// returns their bytes.
+    pub fn drain_counting(&mut self, sent: &mut [u64; 256]) -> u64 {
+        let mut bytes = 0;
+        for rx in &mut self.client_rxs {
+            while let Ok(pkt) = rx.try_recv() {
+                if let Some(&opcode) = pkt.first() {
+                    sent[opcode as usize] += 1;
+                }
+                bytes += pkt.len() as u64;
+            }
+        }
+        self.drain();
+        bytes
+    }
+
+    /// Give the world what `main` gives the live one and the isolated benches
+    /// do without: the dist's configuration and geodata. Pathfinding stays
+    /// off: it runs on its own thread.
+    pub fn load_config_and_geodata(&mut self) {
+        let config = data::config::Config::load_from(DIST_ROOT);
+        let geodata = std::path::Path::new(DIST_ROOT).join(&config.geoengine.geodata_path);
+        self.world.geo = std::sync::Arc::new(geo::GeoEngine::load(&geodata));
+        self.world.cfg = config.combat();
+    }
+
+    /// One client packet (opcode first), as the event phase hands it over.
+    pub fn client_packet(&mut self, client_id: u32, packet: Vec<u8>) {
+        crate::game_loop::client::dispatch::on_packet(&mut self.world, client_id, packet);
+    }
+
+    /// The tick boundary of the live loop, then on to the next tick.
+    pub fn tick(&mut self, timings: &mut Vec<(&'static str, std::time::Duration)>) {
+        let heartbeat = crate::game_loop::watchdog::Heartbeat::default();
+        crate::game_loop::run_tick_steps(&mut self.world, &heartbeat, timings);
+        self.world.tick += 1;
+    }
+
+    /// Panics contained since the world was built; a benchmark with any
+    /// measured something else than it says.
+    pub fn panics(&self) -> u64 {
+        crate::game_loop::panic_guard::panics_contained().get()
+    }
+}
+
+/// The ground height at a spot, by the geodata.
+pub fn ground_z(world: &World, x: i32, y: i32, z: i32) -> i32 {
+    let geo = &world.geo;
+    geo.get_nearest_z(geo.get_geo_x(x), geo.get_geo_y(y), z)
+}
+
+/// Where an object stands.
+pub fn position_of(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
+    maybe_position(world, object_id).map(|p| (p.x, p.y, p.z))
+}
+
+/// Whether the spot an object stands on is a peace zone.
+pub fn in_peace_zone(world: &World, object_id: i32) -> bool {
+    crate::game_loop::space::zones::in_zone(world, object_id, data::zone_data::ZoneKind::Peace)
 }
 
 /// Set an object's HP/MP (and CP for players) to max.
@@ -195,10 +275,10 @@ pub fn broadcast_including_self(world: &World, object_id: i32, packet: &[u8]) {
 
 /// A `CharData` with every field a bench player needs and nothing else —
 /// the same shape the test fixtures' `dummy_char` builds.
-fn bench_char(object_id: i32, name: &str) -> CharData {
+fn bench_char(object_id: i32, (x, y, z): (i32, i32, i32)) -> CharData {
     CharData {
         object_id,
-        name: name.into(),
+        name: format!("B{object_id}"),
         account_name: "bench".into(),
         level: 1,
         max_hp: 80,
@@ -210,9 +290,9 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         hair_style: 0,
         hair_color: 0,
         sex: 0,
-        x: 1,
-        y: 2,
-        z: 3,
+        x,
+        y,
+        z,
         heading: 0,
         exp: 0,
         sp: 0,

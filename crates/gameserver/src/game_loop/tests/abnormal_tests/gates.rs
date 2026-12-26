@@ -163,17 +163,17 @@ fn the_passive_flag_pacifies_an_aggressive_monster() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
 
     assert!(
-        !abnormal::is_pacified(&world, NPC_OID),
+        !abnormal::is_pacified(world.objects.object(&NPC_OID).unwrap()),
         "not pacified to begin with"
     );
     land(&mut world, PACIFY_ID, NPC_OID);
     assert!(
-        abnormal::is_pacified(&world, NPC_OID),
+        abnormal::is_pacified(world.objects.object(&NPC_OID).unwrap()),
         "the mob is pacified while the buff is up"
     );
     effects::handle_buff_expire(&mut world, NPC_OID, PACIFY_ID);
     assert!(
-        !abnormal::is_pacified(&world, NPC_OID),
+        !abnormal::is_pacified(world.objects.object(&NPC_OID).unwrap()),
         "and aggressive again when it drops"
     );
 }

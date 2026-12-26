@@ -1,6 +1,6 @@
 //! Tick-system benchmarks over the real `dist` world.
 //!
-//! One world is built once — full datapack, full geodata, all ~35k boot
+//! One world is built once — full datapack, no geodata, all ~35k boot
 //! spawns — then populated with 100 players in Giran town and 300 more
 //! standing at monster spawn points, and each per-tick system is measured in
 //! isolation. `world.tick` is left static so movers/AI don't drift across

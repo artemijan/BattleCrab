@@ -8,6 +8,15 @@ use crate::GameData;
 use crate::model::region::region_of;
 use crate::npc_data::NpcTemplate;
 
+/// Test fixtures change templates after a spawn, so there the `Npc` facts
+/// (`attackable_ai`, `is_guard`, …) come from the template on every read. The
+/// benches are built with `test-support` too (Cargo joins the features of
+/// `[dev-dependencies]`), and must measure what production runs.
+const FACTS_FROM_TEMPLATE: bool = cfg!(all(
+    any(test, feature = "test-support"),
+    not(feature = "bench-api")
+));
+
 /// `AttackableAI`'s intention, narrowed to the states this port drives (IDLE
 /// folds into `Active` — there is no think-task registry to drop out of;
 /// inactive-region NPCs are simply skipped by the AI tick).
@@ -401,7 +410,7 @@ impl Npc {
 
     /// Runs the `AttackableAI` subtree: monster, town guard or `FriendlyMob`.
     pub fn attackable_ai(&self, data: &GameData) -> bool {
-        if cfg!(any(test, feature = "test-support")) {
+        if FACTS_FROM_TEMPLATE {
             self.template(data)
                 .is_some_and(crate::npc_data::NpcTemplate::runs_attackable_ai)
         } else {
@@ -411,7 +420,7 @@ impl Npc {
 
     /// A `FriendlyNpc` — `FriendlyNpcAI` instead of the monster AI.
     pub fn friendly_ai(&self, data: &GameData) -> bool {
-        if cfg!(any(test, feature = "test-support")) {
+        if FACTS_FROM_TEMPLATE {
             self.template(data)
                 .is_some_and(|t| t.type_name == "FriendlyNpc")
         } else {
@@ -421,7 +430,7 @@ impl Npc {
 
     /// Town `Guard` — the PK-hunting branch.
     pub fn is_guard(&self, data: &GameData) -> bool {
-        if cfg!(any(test, feature = "test-support")) {
+        if FACTS_FROM_TEMPLATE {
             self.template(data).is_some_and(|t| t.is_guard())
         } else {
             self.is_guard
@@ -430,7 +439,7 @@ impl Npc {
 
     /// Stationed siege guard.
     pub fn is_defender(&self, data: &GameData) -> bool {
-        if cfg!(any(test, feature = "test-support")) {
+        if FACTS_FROM_TEMPLATE {
             self.template(data)
                 .is_some_and(|t| is_defender_type(&t.type_name))
         } else {
@@ -440,7 +449,7 @@ impl Npc {
 
     /// Template `randomAnimation` flag (idle social animations).
     pub fn random_animation(&self, data: &GameData) -> bool {
-        if cfg!(any(test, feature = "test-support")) {
+        if FACTS_FROM_TEMPLATE {
             self.template(data)
                 .is_some_and(|t| t.random_animation && !never_animates(&t.type_name))
         } else {
@@ -450,7 +459,7 @@ impl Npc {
 
     /// Template `attackable` flag (picks the monster vs. NPC animation bounds).
     pub fn attackable(&self, data: &GameData) -> bool {
-        if cfg!(any(test, feature = "test-support")) {
+        if FACTS_FROM_TEMPLATE {
             self.template(data).is_some_and(|t| t.attackable)
         } else {
             self.attackable

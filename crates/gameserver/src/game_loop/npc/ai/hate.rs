@@ -68,10 +68,14 @@ pub(crate) fn go_calm(world: &mut World, npc_oid: i32) {
 /// left the neighbourhood; without it a hated player stays "most hated"
 /// forever and the mob chases across the world.
 pub(super) fn check_hate(world: &mut World, npc_oid: i32) {
-    let Some(region) = region_cell_of(world, npc_oid) else {
+    let Some(aggro) = world.objects.get_component::<AggroList>(&npc_oid) else {
         return;
     };
-    let Some(aggro) = world.objects.get_component::<AggroList>(&npc_oid) else {
+    // Nearly every idle mob, once a second.
+    if aggro.0.is_empty() {
+        return;
+    }
+    let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
     let hated: Vec<i32> = aggro

@@ -297,23 +297,6 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // every tick (two clock reads per step is noise against a 100 ms budget)
     // so an overrun warning can name its culprit instead of just its size.
     let mut timings: Vec<(&'static str, Duration)> = Vec::with_capacity(24);
-    // Times one step into `timings`. A macro rather than a closure because
-    // each step body needs its own `&mut world`. A panic in the body costs
-    // that step this tick, not the server (`panic_guard`).
-    macro_rules! timed {
-        ($name:literal, $body:expr) => {{
-            heartbeat.beat(Activity::Step($name));
-            let start = Instant::now();
-            let ran = catch_unwind(AssertUnwindSafe(|| {
-                $body;
-            }));
-            timings.push(($name, start.elapsed()));
-            if let Err(payload) = ran {
-                panic_guard::note(&mut world, $name, payload);
-            }
-        }};
-    }
-
     while !shutdown.is_requested() {
         timings.clear();
 
@@ -331,132 +314,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         // The tick boundary: timers + fixed-rate systems.
         let boundary_start = Instant::now();
 
-        // 2. One-shot timers due this tick.
-        timed!("timers", tasks::apply_due_tasks(&mut world));
-
-        // 3. Fixed-rate tick systems (movement, AI, attack…) — added in G4+.
-        // Movement runs every tick (unlike the gated systems below) — it
-        // needs to recompute the authoritative server-side position each
-        // 100 ms, same as Java's `MovementTaskManager`. Region-switch
-        // visibility events (CharInfo/DeleteObject) ride along.
-        timed!("movement", space::visibility::movement_tick(&mut world));
-        // Player attack intents (chase + swing) every tick, like Java's
-        // event-driven PlayerAI reacting as soon as it's ready to act.
-        timed!("player_combat", combat::player_combat_tick(&mut world));
-        if world.tick.is_multiple_of(space::effect_zones::SWEEP_PERIOD) {
-            timed!("effect_zones", {
-                space::effect_zones::effect_zone_tick(&mut world);
-                space::effect_zones::damage_zone_tick(&mut world);
-            });
-        }
-        if world.tick.is_multiple_of(walkers::WALKER_PERIOD) {
-            timed!("walkers", walkers::walker_tick(&mut world));
-        }
-        if world.tick.is_multiple_of(ai::NPC_THINK_PERIOD) {
-            // AttackableAI think (1 s) + the combat-stance sweep (15 s
-            // timeouts, checked at the same 1 s cadence as Java).
-            timed!("npc_ai", ai::npc_ai_tick(&mut world));
-            timed!("stance", combat::stance_tick(&mut world));
-            timed!("pvp_flags", pvp::pvp_flag_tick(&mut world));
-        }
-        // NPC regen tasks run on per-NPC phases (started at the first HP/MP
-        // loss), so their sweep runs every tick.
-        timed!("npc_regen", run_npc_regen_tick(&mut world));
-        if world.tick.is_multiple_of(REGEN_TICK_PERIOD) {
-            timed!("regen", run_regen_tick(&mut world));
-            timed!("weight", stats::weight::sweep(&mut world));
-        }
-        // Java runs the two on separate pools: auto play every 700 ms, auto
-        // use every 300 ms.
-        if world.tick.is_multiple_of(automation::play::tick_period()) {
-            timed!("auto_play", automation::play::tick(&mut world));
-        }
-        if world
-            .tick
-            .is_multiple_of(automation::use_items::tick_period())
-        {
-            timed!("auto_use", automation::use_items::tick(&mut world));
-        }
-        if world
-            .tick
-            .is_multiple_of(crate::game_loop::clans::mastery::SWEEP_PERIOD)
-        {
-            timed!(
-                "clan_mastery",
-                crate::game_loop::clans::mastery::sweep(&mut world)
-            );
-        }
-        if world
-            .tick
-            .is_multiple_of(crate::game_loop::items::appearance::SWEEP_PERIOD)
-        {
-            timed!(
-                "appearance",
-                crate::game_loop::items::appearance::sweep(&mut world)
-            );
-        }
-        if world.tick.is_multiple_of(automation::potions::TICK_PERIOD) {
-            timed!("auto_potions", automation::potions::tick(&mut world));
-        }
-        if world
-            .tick
-            .is_multiple_of(mail::custom::poll_period_ticks(&world))
-        {
-            timed!("custom_mail", mail::custom::poll(&mut world));
-        }
-        if world.tick.is_multiple_of(AUTOSAVE_CHECK_PERIOD) {
-            timed!("autosave", {
-                net::autosave_tick(&mut world);
-                admin::gm_util::sample_max_connected(&mut world);
-            });
-        }
-        if world.tick.is_multiple_of(death::TELEPORT_WATCHDOG_PERIOD) {
-            timed!(
-                "teleport_watchdog",
-                death::teleport_watchdog_tick(&mut world)
-            );
-        }
-        // `WaterTask`'s 1 s fixed-rate beat (Java schedules one future per
-        // drowning player; the port sweeps the component instead). Every tick,
-        // because each player's clock starts when *they* went under.
-        timed!("drowning", space::water::drown_tick(&mut world));
-        // `_fallingDamageTask`'s 1.5 s one-shot (Java schedules a future per
-        // falling player and cancels it on every further report; the port
-        // sweeps the component instead). Every tick: each player's clock
-        // starts when *they* stopped falling.
-        timed!("falling", space::falling::falling_damage_tick(&mut world));
-        // `ItemsOnGroundManager`'s `scheduleAtFixedRate(this, interval, interval)`
-        // — the periodic rewrite of `itemsonground`. Off entirely while
-        // `SaveDroppedItem` is off, which is why the period is read here rather
-        // than armed at boot.
-        if world.cfg.general.save_dropped_item
-            && let Some(period) = ground_item_store_period(&world)
-            && world.tick.is_multiple_of(period)
-        {
-            timed!("ground_item_store", ground_items::store_all(&mut world));
-        }
-        // Item losses noted by the inventory removal methods become audit
-        // records here, where the config gate and the owning player exist.
-        // Every tick: a record that waits is a record that a crash loses.
-        timed!("item_audit", inventory::drain_item_audit(&mut world));
-        // The item listeners queued by this tick's adds (Java: async).
-        timed!("item_events", quests::drain_item_events(&mut world));
-        // `getHating` write-backs owed by `isAutoAttackable` questions the
-        // tick's handlers asked through `&World`.
-        timed!(
-            "hate_write_backs",
-            ai::hate::settle_hate_write_backs(&mut world)
-        );
-        timed!(
-            "item_lock",
-            items::item_lock::drop_requests_of_removed_sweep(&mut world)
-        );
-        timed!(
-            "rune_skills",
-            items::item_skills::sync_rune_skills_sweep(&mut world)
-        );
-        // Monitoring: sessions per lifecycle stage (login / lobby / in game).
-        timed!("session_gauges", net::refresh_session_gauges(&world));
+        run_tick_steps(&mut world, &heartbeat, &mut timings);
         // 4. Flush outbound packets / DB commands — added in G3+.
 
         // The tick's *busy* time: event handling (waiting excluded) plus the
@@ -504,6 +362,154 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     heartbeat.rest();
     info!("GameLoop: stopped after {} ticks.", world.tick);
     boot::shutdown_flush(&mut world);
+}
+
+/// The tick boundary: the timers due this tick, then every fixed-rate system
+/// whose turn it is, in order. Each step's time goes into `timings`. The
+/// `mass_pvp` benchmark runs this same function, so what it measures is the
+/// server's own tick.
+fn run_tick_steps(
+    world: &mut World,
+    heartbeat: &watchdog::Heartbeat,
+    timings: &mut Vec<(&'static str, Duration)>,
+) {
+    // Times one step into `timings`. A macro rather than a closure because
+    // each step body needs its own borrow of `world`. A panic in the body costs
+    // that step this tick, not the server (`panic_guard`).
+    macro_rules! timed {
+        ($name:literal, $body:expr) => {{
+            heartbeat.beat(Activity::Step($name));
+            let start = Instant::now();
+            let ran = catch_unwind(AssertUnwindSafe(|| {
+                $body;
+            }));
+            timings.push(($name, start.elapsed()));
+            if let Err(payload) = ran {
+                panic_guard::note(world, $name, payload);
+            }
+        }};
+    }
+
+    // 2. One-shot timers due this tick.
+    timed!("timers", tasks::apply_due_tasks(world));
+
+    // 3. Fixed-rate tick systems (movement, AI, attack…) — added in G4+.
+    // Movement runs every tick (unlike the gated systems below) — it
+    // needs to recompute the authoritative server-side position each
+    // 100 ms, same as Java's `MovementTaskManager`. Region-switch
+    // visibility events (CharInfo/DeleteObject) ride along.
+    timed!("movement", space::visibility::movement_tick(world));
+    // Player attack intents (chase + swing) every tick, like Java's
+    // event-driven PlayerAI reacting as soon as it's ready to act.
+    timed!("player_combat", combat::player_combat_tick(world));
+    if world.tick.is_multiple_of(space::effect_zones::SWEEP_PERIOD) {
+        timed!("effect_zones", {
+            space::effect_zones::effect_zone_tick(world);
+            space::effect_zones::damage_zone_tick(world);
+        });
+    }
+    if world.tick.is_multiple_of(walkers::WALKER_PERIOD) {
+        timed!("walkers", walkers::walker_tick(world));
+    }
+    if world.tick.is_multiple_of(ai::NPC_THINK_PERIOD) {
+        // AttackableAI think (1 s) + the combat-stance sweep (15 s
+        // timeouts, checked at the same 1 s cadence as Java).
+        timed!("npc_ai", ai::npc_ai_tick(world));
+        timed!("stance", combat::stance_tick(world));
+        timed!("pvp_flags", pvp::pvp_flag_tick(world));
+    }
+    // NPC regen tasks run on per-NPC phases (started at the first HP/MP
+    // loss), so their sweep runs every tick.
+    timed!("npc_regen", run_npc_regen_tick(world));
+    if world.tick.is_multiple_of(REGEN_TICK_PERIOD) {
+        timed!("regen", run_regen_tick(world));
+        timed!("weight", stats::weight::sweep(world));
+    }
+    // Java runs the two on separate pools: auto play every 700 ms, auto
+    // use every 300 ms.
+    if world.tick.is_multiple_of(automation::play::tick_period()) {
+        timed!("auto_play", automation::play::tick(world));
+    }
+    if world
+        .tick
+        .is_multiple_of(automation::use_items::tick_period())
+    {
+        timed!("auto_use", automation::use_items::tick(world));
+    }
+    if world
+        .tick
+        .is_multiple_of(crate::game_loop::clans::mastery::SWEEP_PERIOD)
+    {
+        timed!(
+            "clan_mastery",
+            crate::game_loop::clans::mastery::sweep(world)
+        );
+    }
+    if world
+        .tick
+        .is_multiple_of(crate::game_loop::items::appearance::SWEEP_PERIOD)
+    {
+        timed!(
+            "appearance",
+            crate::game_loop::items::appearance::sweep(world)
+        );
+    }
+    if world.tick.is_multiple_of(automation::potions::TICK_PERIOD) {
+        timed!("auto_potions", automation::potions::tick(world));
+    }
+    if world
+        .tick
+        .is_multiple_of(mail::custom::poll_period_ticks(world))
+    {
+        timed!("custom_mail", mail::custom::poll(world));
+    }
+    if world.tick.is_multiple_of(AUTOSAVE_CHECK_PERIOD) {
+        timed!("autosave", {
+            net::autosave_tick(world);
+            admin::gm_util::sample_max_connected(world);
+        });
+    }
+    if world.tick.is_multiple_of(death::TELEPORT_WATCHDOG_PERIOD) {
+        timed!("teleport_watchdog", death::teleport_watchdog_tick(world));
+    }
+    // `WaterTask`'s 1 s fixed-rate beat (Java schedules one future per
+    // drowning player; the port sweeps the component instead). Every tick,
+    // because each player's clock starts when *they* went under.
+    timed!("drowning", space::water::drown_tick(world));
+    // `_fallingDamageTask`'s 1.5 s one-shot (Java schedules a future per
+    // falling player and cancels it on every further report; the port
+    // sweeps the component instead). Every tick: each player's clock
+    // starts when *they* stopped falling.
+    timed!("falling", space::falling::falling_damage_tick(world));
+    // `ItemsOnGroundManager`'s `scheduleAtFixedRate(this, interval, interval)`
+    // — the periodic rewrite of `itemsonground`. Off entirely while
+    // `SaveDroppedItem` is off, which is why the period is read here rather
+    // than armed at boot.
+    if world.cfg.general.save_dropped_item
+        && let Some(period) = ground_item_store_period(world)
+        && world.tick.is_multiple_of(period)
+    {
+        timed!("ground_item_store", ground_items::store_all(world));
+    }
+    // Item losses noted by the inventory removal methods become audit
+    // records here, where the config gate and the owning player exist.
+    // Every tick: a record that waits is a record that a crash loses.
+    timed!("item_audit", inventory::drain_item_audit(world));
+    // The item listeners queued by this tick's adds (Java: async).
+    timed!("item_events", quests::drain_item_events(world));
+    // `getHating` write-backs owed by `isAutoAttackable` questions the
+    // tick's handlers asked through `&World`.
+    timed!("hate_write_backs", ai::hate::settle_hate_write_backs(world));
+    timed!(
+        "item_lock",
+        items::item_lock::drop_requests_of_removed_sweep(world)
+    );
+    timed!(
+        "rune_skills",
+        items::item_skills::sync_rune_skills_sweep(world)
+    );
+    // Monitoring: sessions per lifecycle stage (login / lobby / in game).
+    timed!("session_gauges", net::refresh_session_gauges(world));
 }
 
 /// What the event phase actually spent its time on.

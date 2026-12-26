@@ -281,16 +281,17 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
     // `hasRandomAnimation`: template flag + a positive Max*Animation bound.
     // (Java also excludes `AIType.CORPSE`; that enum isn't modelled, but such
     // NPCs — chests — carry `randomAnimation="false"` in the datapack anyway.)
-    let Some(npc) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_oid)
-    else {
+    let Some(me) = world.objects.object(&npc_oid) else {
+        return;
+    };
+    let Some(npc) = me.get::<data::model::npc::Npc>() else {
         return;
     };
     // Both flags are memoized on the core at spawn — no template lookup here.
     let attackable = npc.attackable(&world.data);
-    let enabled =
-        spawn_scripts::random_animation_enabled(world, npc_oid, npc.random_animation(&world.data));
+    let enabled = me
+        .get::<spawn_scripts::SpawnActivity>()
+        .map_or(npc.random_animation(&world.data), |a| a.random_animation);
     let (min_s, max_s) = if attackable {
         (
             world.cfg.npc.min_monster_animation,
@@ -308,11 +309,7 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
 
     let now = world.tick;
     // First visit: set the initial pending time and wait (Java `add()`).
-    let Some(next) = world
-        .objects
-        .get_component::<NpcAi>(&npc_oid)
-        .and_then(|ai| ai.next_animation_tick)
-    else {
+    let Some(next) = me.get::<NpcAi>().and_then(|ai| ai.next_animation_tick) else {
         let delay = animation_delay_ticks(world, min_s, max_s);
         if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
             ai.next_animation_tick = Some(now + delay);

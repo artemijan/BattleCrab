@@ -119,7 +119,16 @@ impl RegionIndex {
     /// The ids of every cell in `region`'s 3×3×3×3 surrounding block (Java
     /// `World.forEachVisibleObject`'s walk over `getSurroundingRegions`).
     pub fn visible_from(&self, region: RegionKey) -> impl Iterator<Item = i32> + '_ {
-        (-1..=1).flat_map(move |dx| {
+        // An index with few columns (summons, or players on a quiet server)
+        // is quicker to read through than to probe nine times, and mostly
+        // says there is nobody here: every aggressive mob asks once a second.
+        let nobody = self.columns.len() < 9
+            && !self
+                .columns
+                .keys()
+                .any(|&(x, y)| (x - region.0).abs() <= 1 && (y - region.1).abs() <= 1);
+        let columns = if nobody { 0..0 } else { -1..2 };
+        columns.flat_map(move |dx| {
             (-1..=1).flat_map(move |dy| {
                 self.columns
                     .get(&(region.0 + dx, region.1 + dy))

@@ -38,11 +38,16 @@ criterion = "0.5"
 
 [features]
 # Exposes `game_loop::bench_api` (world builder + tick-system wrappers) to
-# the `tick` bench. Never enabled by normal builds.
+# the benches. Never enabled by normal builds.
 bench-api = ["data/bench-api"]
 
 [[bench]]
 name = "tick"
+harness = false
+required-features = ["bench-api"]
+
+[[bench]]
+name = "mass_pvp"
 harness = false
 required-features = ["bench-api"]
 

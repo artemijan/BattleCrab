@@ -249,14 +249,6 @@ pub(crate) fn random_walk_enabled(world: &World, npc_oid: i32, template_flag: bo
         .map_or(template_flag, |a| a.random_walk)
 }
 
-/// `Attackable.canReturnToSpawnPoint()`.
-pub(crate) fn returns_home(world: &World, npc_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<SpawnActivity>(&npc_oid)
-        .is_none_or(|a| a.return_home)
-}
-
 /// `Npc.hasRandomAnimation()`'s per-NPC half.
 pub(crate) fn random_animation_enabled(world: &World, npc_oid: i32, template_flag: bool) -> bool {
     world

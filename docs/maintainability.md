@@ -327,3 +327,13 @@ Watch: `conditions::eval` is at 298, so a new condition arm needs its own functi
 | Helpers | Identical helpers have one owner and are imported from there. Same text with another `PLAYER` or `GM` constant (`count`, `knows`, `gm_and_player`, …) is not a copy and stays. No test was removed |
 
 `cargo dupes` skips test code, so nothing stops new copies there: look for an existing helper first.
+
+### Round M13 (2026-12-26): the AI loop, a mass-PvP benchmark
+
+| Area | Result |
+|---|---|
+| Monster AI | `npc_ai_tick_400p_mixed` 5.7 → 5.0 ms (medians of five alternating runs; single runs vary by about 8%). `EntityStore::object` finds an object once for several reads; `think::mind_of` turns away an NPC with nothing to think about before any write; an index with few columns answers "nobody near" without nine probes |
+| Same behaviour | Old and new AI ran 900 ticks in one seeded world with 150 players: the same 106,467 packets, NPC positions, hate lists and random rolls |
+| Benchmark | `benches/mass_pvp.rs`: whole ticks under a fight of 100, 300 and 500 players. The tick's steps moved to `game_loop::run_tick_steps`, which the live loop and the benchmark share. Numbers in `docs/THREADING_MODEL.md` §6 |
+| Bench fix | Benches read the NPC facts stored at spawn, as production does, not the template on every read (`FACTS_FROM_TEMPLATE`) |
+| Tried, no gain | Thin link-time optimization |

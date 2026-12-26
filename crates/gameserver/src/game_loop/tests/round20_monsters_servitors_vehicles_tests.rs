@@ -194,7 +194,12 @@ fn gordon_does_not_return_to_his_spawn_point() {
     let (mut world, _db, _l) = combat_test_world();
     register_npc_kind(&mut world, GORDON, "RaidBoss");
     let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, GORDON, 0, 0, 0, 0).expect("spawned");
-    assert!(!game_loop::npc::spawn_scripts::returns_home(&world, oid));
+    assert!(
+        world
+            .objects
+            .get_component::<game_loop::npc::spawn_scripts::SpawnActivity>(&oid)
+            .is_some_and(|a| !a.return_home)
+    );
 }
 
 /// `onCreatureSee`: a cursed-weapon wielder draws 999 hate; anyone else none.

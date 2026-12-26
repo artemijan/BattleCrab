@@ -25,33 +25,43 @@
 use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::skill::effect_flag;
+use data::store::ObjectRef;
 
 /// The creature's live abnormal-state mask — Java `EffectList.getEffectFlags`.
 pub(crate) fn flags_of(world: &World, object_id: i32) -> u64 {
-    world
-        .objects
-        .get_component::<Buffs>(&object_id)
-        .map(|b| b.0.iter().fold(0, |acc, buff| acc | buff.effect_flags))
-        .unwrap_or(0)
+    world.objects.object(&object_id).map_or(0, flags_on)
+}
+
+/// [`flags_of`] for an object already looked up.
+pub(crate) fn flags_on(object: ObjectRef<'_>) -> u64 {
+    object.get::<Buffs>().map_or(0, |b| {
+        b.0.iter().fold(0, |acc, buff| acc | buff.effect_flags)
+    })
 }
 
 /// Java `Creature.hasBlockActions()` — stunned, asleep or paralyzed. Blocks
 /// attacking, casting **and** moving.
 pub(crate) fn is_blocked_from_actions(world: &World, object_id: i32) -> bool {
-    admin_paralyzed(world, object_id)
+    world
+        .objects
+        .object(&object_id)
+        .is_some_and(has_block_actions)
+}
+
+/// [`is_blocked_from_actions`] for an object already looked up.
+pub(crate) fn has_block_actions(object: ObjectRef<'_>) -> bool {
+    object
+        .get::<data::model::components::player::AdminFlags>()
+        .is_some_and(|f| f.paralyzed)
         // Java `hasBlockActions()` is `_blockActions || BLOCK_ACTIONS || …`, and
         // `_blockActions` is exactly what `sitDown` sets for its 2.5 s
         // animation — so a character mid-sit is action-blocked here too.
-        || world
-            .objects
-            .has_component::<data::model::components::combat::SitBlock>(&object_id)
+        || object.has::<data::model::components::combat::SitBlock>()
         // …and what `setObserving(true)` sets for a Broadcasting Tower
         // spectator until `leaveObserverMode` (the Olympiad spectator's
         // `enterOlympiadObserverMode` does not).
-        || world
-            .objects
-            .has_component::<data::model::components::player::Observing>(&object_id)
-        || flags_of(world, object_id) & effect_flag::BLOCK_ACTIONS != 0
+        || object.has::<data::model::components::player::Observing>()
+        || flags_on(object) & effect_flag::BLOCK_ACTIONS != 0
 }
 
 /// Java `Creature.isBuffBlocked()` — read by `EffectList.add`:
@@ -92,8 +102,8 @@ pub(crate) fn shields_from_all_angles(world: &World, object_id: i32) -> bool {
 
 /// Java `Monster.isAggressive()`'s second term — a pacified monster does not
 /// aggro, whatever its template says.
-pub(crate) fn is_pacified(world: &World, object_id: i32) -> bool {
-    flags_of(world, object_id) & effect_flag::PASSIVE != 0
+pub(crate) fn is_pacified(object: ObjectRef<'_>) -> bool {
+    flags_on(object) & effect_flag::PASSIVE != 0
 }
 
 /// Java `Creature.isTargetable()`'s effect term — the bearer cannot be

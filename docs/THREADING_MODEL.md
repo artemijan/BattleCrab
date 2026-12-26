@@ -294,6 +294,20 @@ benchmarks (`cargo bench -p gameserver --features bench-api --bench tick`)
 measure each system in isolation against the full dist world, so a regression names its system before it ever shows up in the
 gauge.
 
+A crowd is not that trigger. `cargo bench -p gameserver --features bench-api
+--bench mass_pvp` runs the live loop's own tick steps under a fight of 100, 300
+and 500 players in one spot (one Mac core, 2026-12-26; no gear, buffs or
+pets):
+
+| Players in one crowd | Mean tick | Worst tick | Sent to each player | Sent in all |
+|---|---|---|---|---|
+| 100 | 0.2 ms | 1.6 ms | 160 packets, 4.7 KB a second | 0.5 MB a second |
+| 300 | 1.0 ms | 3.0 ms | 457 packets, 13.5 KB a second | 4.0 MB a second |
+| 500 | 2.3 ms | 5.2 ms | 745 packets, 21.7 KB a second | 10.9 MB a second |
+
+The game thread has room to spare; what grows with the square of the crowd is
+the number of packets, which the network threads encrypt and write one by one.
+
 ---
 
 ## 7. Object storage: ECS

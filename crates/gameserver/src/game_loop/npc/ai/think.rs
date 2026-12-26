@@ -45,10 +45,29 @@ const CHASE_UNSEEN_RANGE: f64 = 6000.0;
 /// attacked it.
 const FORGET_ATTACKERS_RATE: i32 = 500;
 
-/// `onActionThink`'s `_thinking` flag around the think body.
+/// Which AI an NPC's think runs.
+enum Mind {
+    Friendly,
+    /// `SummonAI`.
+    Summon,
+    /// `AttackableAI`'s two intentions that think.
+    Active,
+    Attack,
+}
+
+/// `onActionThink`'s `_thinking` flag around the think body. An NPC with
+/// nothing to think about (most of a town) costs one lookup and no write.
 pub(super) fn think(world: &mut World, npc_oid: i32) {
+    let Some(mind) = mind_of(world, npc_oid) else {
+        return;
+    };
     let was_thinking = set_thinking(world, npc_oid, true);
-    think_body(world, npc_oid);
+    match mind {
+        Mind::Friendly => super::friendly::think(world, npc_oid),
+        Mind::Summon => think_summon(world, npc_oid),
+        Mind::Active => think_active(world, npc_oid),
+        Mind::Attack => think_attack(world, npc_oid),
+    }
     if !was_thinking {
         set_thinking(world, npc_oid, false);
     }
@@ -62,92 +81,87 @@ pub(super) fn set_thinking(world: &mut World, npc_oid: i32, value: bool) -> bool
         .is_some_and(|ai| std::mem::replace(&mut ai.thinking, value))
 }
 
-fn think_body(world: &mut World, npc_oid: i32) {
-    let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
-        return;
-    };
-    if helpers::is_dead(world, npc_oid) {
-        return;
+/// What `npc_oid` thinks with right now; `None` when it does not think.
+fn mind_of(world: &World, npc_oid: i32) -> Option<Mind> {
+    let me = world.objects.object(&npc_oid)?;
+    let npc = me.get::<npc::Npc>()?;
+    if me.get::<components::stats::Vitals>().is_none_or(|v| v.dead) {
+        return None;
+    }
+    // Only the Attackable subtree has the monster AI; the slice narrows to
+    // monsters — plus town `Guard`s (Java `Guard extends Attackable`, so they
+    // run this same AI; they're what hunts PKs) and stationed siege guards
+    // (`Defender`) while their castle's siege runs, which use the same
+    // scan/attack/chase to defend against attackers. The facts are memoized on
+    // the `Npc` core — no template lookup on the every-NPC-every-second path.
+    // `FriendlyNpc` runs `FriendlyNpcAI`, and a summon (`Servitor`/`Pet`
+    // templates, outside the Attackable subtree) its own `SummonAI`: without
+    // it a real summon never followed, fetched, walked up to an ordered skill
+    // or dropped a dead target.
+    let friendly = npc.friendly_ai(&world.data);
+    let summon = !friendly && me.has::<components::summons::ServitorOf>();
+    if !friendly
+        && !summon
+        && !npc.attackable_ai(&world.data)
+        && !(npc.is_defender(&world.data)
+            && game_loop::siege::active_siege_guard_residence(world, npc_oid).is_some())
+    {
+        return None;
+    }
+    // A stunned/asleep/paralyzed mob does nothing at all — Java's `isDisabled()`
+    // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
+    // (it can attack an adjacent target); the movement primitives refuse the
+    // chase leg on their own.
+    if game_loop::skills::abnormal::has_block_actions(me) {
+        return None;
     }
     // `disableCoreAI(true)`: `AttackableAI.onActionThink` still runs. Its
     // `thinkActive` scans, forgets, walks home, follows the leader and wanders
     // and only skips the attack order; its `thinkAttack` still runs the leash.
     // The friendly and summon AIs are not walked here: they stay off.
-    let core_ai_off = core_ai_disabled(world, npc_oid);
-    // A stunned/asleep/paralyzed mob does nothing at all — Java's `isDisabled()`
-    // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
-    // (it can attack an adjacent target); the movement primitives refuse the
-    // chase leg on their own.
-    if game_loop::skills::abnormal::is_blocked_from_actions(world, npc_oid) {
-        return;
+    if friendly || summon {
+        if me.has::<components::combat::CoreAiDisabled>() {
+            return None;
+        }
+        return Some(if friendly {
+            Mind::Friendly
+        } else {
+            Mind::Summon
+        });
     }
-    // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
-    if npc.friendly_ai(&world.data) {
-        if core_ai_off {
-            return;
-        }
-        super::friendly::think(world, npc_oid);
-        return;
-    }
-    // Only the Attackable subtree has this AI; the slice narrows to monsters —
-    // plus town `Guard`s (Java `Guard extends Attackable`, so they run this same
-    // AI; they're what hunts PKs) and stationed siege guards (`Defender`) while
-    // their castle's siege runs, which use the same scan/attack/chase to defend
-    // against attackers. Both facts are memoized on the `Npc` core — no
-    // template lookup on the every-NPC-every-second path.
-    // A summon (`Servitor`/`Pet` templates, outside the Attackable subtree)
-    // runs its own `SummonAI` below, so it passes this gate too: without it a
-    // real summon never followed, fetched, walked up to an ordered skill or
-    // dropped a dead target (only the tests' Monster-typed summons did).
-    let summon = world
-        .objects
-        .has_component::<components::summons::ServitorOf>(&npc_oid);
-    if !summon
-        && !npc.attackable_ai(&world.data)
-        && !(npc.is_defender(&world.data)
-            && game_loop::siege::active_siege_guard_residence(world, npc_oid).is_some())
-    {
-        return;
-    }
-    // A servitor runs `SummonAI`, not `AttackableAI`: it trails its owner
-    // instead of scanning for prey, and only fights what its owner points it
-    // at. Once ordered, the ordinary attack think below drives it — "attack the
-    // most-hated" is the right behaviour once the order has seeded the list.
-    if summon {
-        if core_ai_off {
-            return;
-        }
-        // A fetch errand outranks trailing the owner, so it thinks first and
-        // suppresses the follow while it is running.
-        if game_loop::servitor::pet_pickup_think(world, npc_oid) {
-            return;
-        }
-        // `SummonAI.thinkCast`: an ordered skill it is still walking up to
-        // cast outranks both the follow and the attack.
-        if game_loop::servitor::summon_cast_think(world, npc_oid) {
-            return;
-        }
-        game_loop::servitor::servitor_follow_tick(world, npc_oid);
-        if world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .is_some_and(|ai| ai.intention == NpcIntention::Attack)
-        {
-            think_attack(world, npc_oid);
-        }
-        return;
-    }
-    let Some(ai) = world.objects.get_component::<NpcAi>(&npc_oid) else {
-        return;
-    };
-    match ai.intention {
-        NpcIntention::Active => think_active(world, npc_oid),
-        NpcIntention::Attack => think_attack(world, npc_oid),
+    match me.get::<NpcAi>()?.intention {
+        NpcIntention::Active => Some(Mind::Active),
+        NpcIntention::Attack => Some(Mind::Attack),
         // `AttackableAI.onEvtThink`'s switch has no `AI_INTENTION_MOVE_TO`
         // case: a mob committed to a destination walk (today, a feared one)
         // thinks about nothing until it arrives. Without this arm the very
         // next think tick would re-issue a chase and cancel the flight.
-        NpcIntention::MoveTo => {}
+        NpcIntention::MoveTo => None,
+    }
+}
+
+/// A servitor runs `SummonAI`, not `AttackableAI`: it trails its owner instead
+/// of scanning for prey, and only fights what its owner points it at. Once
+/// ordered, the ordinary attack think drives it — "attack the most-hated" is
+/// the right behaviour once the order has seeded the list.
+fn think_summon(world: &mut World, npc_oid: i32) {
+    // A fetch errand outranks trailing the owner, so it thinks first and
+    // suppresses the follow while it is running.
+    if game_loop::servitor::pet_pickup_think(world, npc_oid) {
+        return;
+    }
+    // `SummonAI.thinkCast`: an ordered skill it is still walking up to
+    // cast outranks both the follow and the attack.
+    if game_loop::servitor::summon_cast_think(world, npc_oid) {
+        return;
+    }
+    game_loop::servitor::servitor_follow_tick(world, npc_oid);
+    if world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .is_some_and(|ai| ai.intention == NpcIntention::Attack)
+    {
+        think_attack(world, npc_oid);
     }
 }
 
@@ -182,20 +196,15 @@ pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
 /// `AttackableAI.thinkActive`: tick `_globalAggro` toward 0, scan the aggro
 /// range, pick the most hated, or drift back home.
 pub(super) fn think_active(world: &mut World, npc_oid: i32) {
-    let (aggressive, aggro_range) = {
-        let npc_id = world
-            .objects
-            .get_component::<npc::Npc>(&npc_oid)
-            .expect("caller checked")
-            .npc_id;
-        let ai = world
-            .objects
-            .get_component_mut::<NpcAi>(&npc_oid)
-            .expect("caller checked");
-        if ai.global_aggro != 0 {
-            ai.global_aggro += if ai.global_aggro < 0 { 1 } else { -1 };
-        }
-        let t = world.data.npc_data.get(npc_id);
+    // What the first half needs of the mob itself, in one lookup.
+    let me = world.objects.object(&npc_oid).expect("caller checked");
+    let core = me.get::<npc::Npc>().expect("caller checked");
+    let is_guard = core.is_guard(&world.data);
+    let region = me.get::<components::space::RegionCell>().map(|r| r.0);
+    let old_global_aggro = me.get::<NpcAi>().expect("caller checked").global_aggro;
+    let global_aggro = old_global_aggro - old_global_aggro.signum();
+    let (aggressive, fake_aggressive, aggro_range) = {
+        let t = core.template(&world.data);
         // Java `npc.isAggressive()`: the explicit flag, not aggroRange —
         // nearly every passive mob in the datapack has an aggroRange too.
         //
@@ -216,24 +225,29 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         // on this dist, a champion never seeds hate from the scan — it stands
         // where it spawned until something hits it, which is what stops a 10×-HP
         // mob from ambushing a passer-by.
-        let champion_passive = world.cfg.champion.enable
-            && world.cfg.champion.passive
-            && world
-                .objects
-                .get_component::<npc::Npc>(&npc_oid)
-                .is_some_and(|n| n.champion);
+        let champion_passive =
+            world.cfg.champion.enable && world.cfg.champion.passive && core.champion;
+        // Java `Monster.isAggressive()`: a monster under the `PASSIVE` flag
+        // (Veil 106, Requiem 1049) stops aggroing whatever its template says
+        // (G34 S3).
+        let hostile = t.is_some_and(|t| t.is_monster() && t.is_aggressive)
+            && !game_loop::skills::abnormal::is_pacified(me);
         (
-            t.map(|t| t.is_monster() && t.is_aggressive && t.aggro_range > 0)
-                .unwrap_or(false)
-                && !champion_passive
-                // Java `Monster.isAggressive()`'s second term: a monster under
-                // the `PASSIVE` flag (Veil 106, Requiem 1049) stops aggroing
-                // whatever its template says (G34 S3).
-                && !game_loop::skills::abnormal::is_pacified(world, npc_oid),
-            t.map(|t| t.aggro_range).unwrap_or(0),
+            hostile && t.is_some_and(|t| t.aggro_range > 0) && !champion_passive,
+            // `if (npc.isFakePlayer() && npc.isAggressive())`: a fake player
+            // picks its own fights, and none of the scans below run for it.
+            hostile
+                && t.is_some_and(|t| t.fake_player.is_some())
+                && game_loop::npc::fake_player::is_fake(world, npc_oid),
+            t.map_or(0, |t| t.aggro_range),
         )
     };
-    let Some(region) = position::region_cell_of(world, npc_oid) else {
+    if global_aggro != old_global_aggro
+        && let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid)
+    {
+        ai.global_aggro = global_aggro;
+    }
+    let Some(region) = region else {
         return;
     };
 
@@ -247,22 +261,9 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // straight out of its calm window. Java's `return` also sits *inside* that
     // block, so a calm mob falls through to the idle branches below and keeps
     // drifting/random-walking home rather than standing frozen over its list.
-    let global_aggro = world
-        .objects
-        .get_component::<NpcAi>(&npc_oid)
-        .map(|ai| ai.global_aggro)
-        .unwrap_or(0);
-
-    // `if (npc.isFakePlayer() && npc.isAggressive())`: a fake player picks its
-    // own fights, and none of the scans below run for it.
-    let fake_aggressive = game_loop::npc::fake_player::is_fake(world, npc_oid)
-        && world
-            .objects
-            .get_component::<npc::Npc>(&npc_oid)
-            .and_then(|n| n.template(&world.data))
-            .is_some_and(|t| t.is_monster() && t.is_aggressive)
-        && !game_loop::skills::abnormal::is_pacified(world, npc_oid);
-    // With a drop list (`FakePlayerCanPickup`) it goes after its loot instead.
+    //
+    // An aggressive fake player with a drop list (`FakePlayerCanPickup`) goes
+    // after its loot instead.
     if fake_aggressive
         && global_aggro >= 0
         && !game_loop::npc::fake_player::think_pickup(world, npc_oid)
@@ -332,13 +333,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // *only* way a guard aggros a player, since the generic scan above is
     // monster-only (see the `is_monster()` note there).
     // Like every other scan it waits out the calm window (`_globalAggro >= 0`).
-    if global_aggro >= 0
-        && !fake_aggressive
-        && world
-            .objects
-            .get_component::<npc::Npc>(&npc_oid)
-            .is_some_and(|n| n.is_guard(&world.data))
-    {
+    if global_aggro >= 0 && !fake_aggressive && is_guard {
         guard_aggro_scan(world, npc_oid, region);
         // With `GuardAttackAggroMob`, the aggressive monsters around it too.
         super::perception::guard_mob_scan(world, npc_oid, region);
@@ -396,21 +391,26 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // "Chance to forget attackers after some time": at full HP and MP, a mob
     // that someone has attacked (`getAttackByList()`, the damage tally here)
     // drops its whole list on a 1-in-500 roll.
-    let full = world
-        .objects
-        .get_component::<components::stats::Vitals>(&npc_oid)
-        .is_some_and(|v| v.cur_hp >= f64::from(v.max_hp) && v.cur_mp >= f64::from(v.max_mp));
-    let attacked = world
-        .objects
-        .get_component::<AggroList>(&npc_oid)
-        .is_some_and(|a| a.0.values().any(|i| i.damage > 0.0));
-    if full && attacked && world.roll(FORGET_ATTACKERS_RATE) == 0 {
+    let may_forget = world.objects.object(&npc_oid).is_some_and(|me| {
+        let attacked = me
+            .get::<AggroList>()
+            .is_some_and(|a| a.0.values().any(|i| i.damage > 0.0));
+        attacked
+            && me
+                .get::<components::stats::Vitals>()
+                .is_some_and(|v| v.cur_hp >= f64::from(v.max_hp) && v.cur_mp >= f64::from(v.max_mp))
+    });
+    if may_forget && world.roll(FORGET_ATTACKERS_RATE) == 0 {
         super::clear_aggro(world, npc_oid);
     }
 
     // `if (!npc.canReturnToSpawnPoint()) return;` — ahead of walking home, the
     // minion follow and the random walk alike.
-    if !npc::spawn_scripts::returns_home(world, npc_oid) {
+    let Some(me) = world.objects.object(&npc_oid) else {
+        return;
+    };
+    let activity = me.get::<npc::spawn_scripts::SpawnActivity>();
+    if activity.is_some_and(|a| !a.return_home) {
         return;
     }
 
@@ -420,10 +420,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // put — after the walk home below, which a corpse only stops with
     // `AttackablesCampPlayerCorpses` (False on the dist) — and neither follows
     // its leader nor wanders.
-    let target = world
-        .objects
-        .get_component::<NpcAi>(&npc_oid)
-        .map_or(0, |ai| ai.target);
+    let target = me.get::<NpcAi>().map_or(0, |ai| ai.target);
     let dead_player_target = target != 0
         && world.objects.has_component::<data::model::Player>(&target)
         && helpers::is_alike_dead(world, target);
@@ -431,10 +428,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // A minion has no spawn of its own (`MinionList.initializeNpc` never sets
     // one), so it neither walks home nor wanders: it keeps to its leader while
     // the leader lives, and otherwise stands.
-    if let Some(&npc::minions::MinionOf(leader)) = world
-        .objects
-        .get_component::<npc::minions::MinionOf>(&npc_oid)
-    {
+    if let Some(&npc::minions::MinionOf(leader)) = me.get::<npc::minions::MinionOf>() {
         let leader_alive = world
             .objects
             .get_component::<components::stats::Vitals>(&leader)
@@ -450,40 +444,27 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
     // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).
     let max_drift = world.cfg.npc.max_drift_range as f64;
-    let (x, y, z, spawn, moving, can_move, random_walk) = {
-        let npc = &world
-            .objects
-            .get_component::<npc::Npc>(&npc_oid)
-            .expect("npc");
-        let pos = world
-            .objects
-            .get_component::<components::space::Position>(&npc_oid)
-            .expect("caller checked");
-        let t = npc.template(&world.data);
-        let can_move = t.map(|t| t.can_move).unwrap_or(false);
-        // Java `isRandomWalkingEnabled()`: the template flag (minions/walking-
-        // route targets that clear it at runtime aren't in the monster slice).
-        //
-        // `RaidBoss.onSpawn` turns it off after `Npc.onSpawn` has set it from
-        // the template, so a raid boss never wanders. `GrandBoss.onSpawn`
-        // turns it off *before* `super.onSpawn()`, which sets it back from
-        // the template: Java's grand bosses wander though the code means them
-        // not to (J, fixed: neither does).
-        let random_walk = t.map(|t| t.random_walk && !t.is_raid()).unwrap_or(false);
-        // `ai/others/Spawns/NoRandomActivity` can clear it per NPC.
-        let random_walk = npc::spawn_scripts::random_walk_enabled(world, npc_oid, random_walk);
-        (
-            pos.x,
-            pos.y,
-            pos.z,
-            npc.spawn_loc,
-            world
-                .objects
-                .has_component::<components::space::Movement>(&npc_oid),
-            can_move,
-            random_walk,
-        )
-    };
+    let core = me.get::<npc::Npc>().expect("npc");
+    let &components::space::Position { x, y, z, .. } = me
+        .get::<components::space::Position>()
+        .expect("caller checked");
+    let spawn = core.spawn_loc;
+    let moving = me.has::<components::space::Movement>();
+    let t = core.template(&world.data);
+    let can_move = t.is_some_and(|t| t.can_move);
+    // Java `isRandomWalkingEnabled()`: the template flag (minions/walking-
+    // route targets that clear it at runtime aren't in the monster slice).
+    //
+    // `RaidBoss.onSpawn` turns it off after `Npc.onSpawn` has set it from
+    // the template, so a raid boss never wanders. `GrandBoss.onSpawn`
+    // turns it off *before* `super.onSpawn()`, which sets it back from
+    // the template: Java's grand bosses wander though the code means them
+    // not to (J, fixed: neither does).
+    //
+    // `ai/others/Spawns/NoRandomActivity` can clear it per NPC.
+    let random_walk = activity.map_or(t.is_some_and(|t| t.random_walk && !t.is_raid()), |a| {
+        a.random_walk
+    });
     if !can_move || moving {
         return;
     }
