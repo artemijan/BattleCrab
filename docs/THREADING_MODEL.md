@@ -305,8 +305,20 @@ pets):
 | 300 | 1.0 ms | 3.0 ms | 457 packets, 13.5 KB a second | 4.0 MB a second |
 | 500 | 2.3 ms | 5.2 ms | 745 packets, 21.7 KB a second | 10.9 MB a second |
 
-The game thread has room to spare; what grows with the square of the crowd is
-the number of packets, which the network threads encrypt and write one by one.
+What grows with the square of the crowd is the number of packets, and that
+benchmark leaves their way to the sockets out. `cargo bench -p gameserver
+--bench send` measures it, with the crowd's packets over loopback TCP
+(16-core Mac, 2026-12-26; CPU of all threads, encryption on):
+
+| 500 clients, 37,500 packets a tick | Cores | In `send` on the game thread |
+|---|---|---|
+| Each written as it comes | 4.1 | 19 ms a tick |
+| Gathered for 10 ms after a write (`connection::OUT_GATHER`) | 1.1 | 3.5 ms a tick |
+| The whole tick's in one go | 0.3 | 8–10 ms a tick |
+
+The cipher is not the cost: 15 ns a packet, 0.5 ms a tick for all 500. The
+socket writes and the task wakeups are, so a connection that has just written
+lets packets gather for up to 10 ms. A lone packet still goes out at once.
 
 ---
 

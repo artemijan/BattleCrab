@@ -337,3 +337,10 @@ Watch: `conditions::eval` is at 298, so a new condition arm needs its own functi
 | Benchmark | `benches/mass_pvp.rs`: whole ticks under a fight of 100, 300 and 500 players. The tick's steps moved to `game_loop::run_tick_steps`, which the live loop and the benchmark share. Numbers in `docs/THREADING_MODEL.md` §6 |
 | Bench fix | Benches read the NPC facts stored at spawn, as production does, not the template on every read (`FACTS_FROM_TEMPLATE`) |
 | Tried, no gain | Thin link-time optimization |
+
+### Round M14 (2026-12-26): the send path
+
+| Area | Result |
+|---|---|
+| Socket writes | After a write a connection gathers packets for 10 ms (`connection::OUT_GATHER`): 500 players in one fight cost 4.1 → 1.1 cores, and the game thread's `send` calls 19 → 3.5 ms a tick. Up to 10 ms more delay in a crowd, none for a lone packet |
+| Benchmark | `benches/send.rs`: the real accept loop and connection tasks over loopback, clients in a child process. Encryption is 15 ns a packet, not worth touching |

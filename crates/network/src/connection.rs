@@ -42,6 +42,12 @@ const OUT_BATCH_SOFT_LIMIT: usize = 32 * 1024;
 /// connection for the rest of the session.
 const OUT_BATCH_KEEP_CAPACITY: usize = 8 * 1024;
 
+/// After a write, packets gather this long before the next one. A lone packet
+/// still goes out at once; in a crowd, where one arrives every few
+/// milliseconds, each would otherwise cost every onlooker's task a wakeup and a
+/// socket write of its own (`benches/send.rs`).
+const OUT_GATHER: Duration = Duration::from_millis(10);
+
 /// The handshake-relevant config, resolved once from `ServerConfig`.
 pub struct NetworkConfig {
     pub packet_encryption: bool,
@@ -291,8 +297,15 @@ async fn handle(
         .enable_packet_rate_limit
         .then(|| PacketRateLimiter::new(cfg.security.max_packets_per_second));
 
+    // Runs while packets gather (`OUT_GATHER`). The queue is not polled then,
+    // so the game thread's sends wake nobody.
+    let gather = tokio::time::sleep(Duration::ZERO);
+    tokio::pin!(gather);
+    let mut gathering = false;
+
     let result = loop {
         tokio::select! {
+            () = &mut gather, if gathering => gathering = false,
             frame = read_frame(&mut read, MAX_PAYLOAD) => {
                 match frame {
                     Ok(Some(payload)) => {
@@ -330,7 +343,7 @@ async fn handle(
                     Err(e) => break Err(e),            // framing/IO error
                 }
             }
-            out = out_rx.recv() => {
+            out = out_rx.recv(), if !gathering => {
                 match out {
                     Some(first) => {
                         out_depth.fetch_sub(1, Ordering::Relaxed);
@@ -386,6 +399,11 @@ async fn handle(
                         // One add per socket write, not per packet: `batched`
                         // packets rode this one write_all.
                         note_outbound_batch(&stats, batched, out_batch.len());
+                        // A batch cut short by the soft limit goes on at once.
+                        if out_batch.len() < OUT_BATCH_SOFT_LIMIT {
+                            gather.as_mut().reset(tokio::time::Instant::now() + OUT_GATHER);
+                            gathering = true;
+                        }
                         // Keep the steady-state buffer small: only a burst
                         // should hold a large allocation, and only until the
                         // next one.
