@@ -36,6 +36,9 @@ const result = await Bun.build({
   outdir,
   target: "browser",
   minify: true,
+  // `import()` gets its own file: three.js (the landing page's 3D crab) is not
+  // part of what every page loads.
+  splitting: true,
   sourcemap: sourcemap ? "linked" : "none",
   // Without this React bundles its development build — bigger, and with dev-only
   // warnings and slower reconciliation.

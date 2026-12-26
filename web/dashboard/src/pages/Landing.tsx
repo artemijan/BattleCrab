@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 
-import logoSmall from "../../assets/logo-420.webp";
-import logo from "../../assets/logo.webp";
+import { BattleCrab } from "../components/BattleCrab";
 import { Button, Panel, cx } from "../components/ui";
 import { GITHUB_ISSUES_URL, GITHUB_NEW_ISSUE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../lib/links";
 import { RATES } from "../lib/rates";
@@ -18,7 +17,7 @@ import { STATUS } from "../lib/status";
  */
 function ProjectStatus() {
   return (
-    <section className="animate-rise">
+    <section className="animate-rise mt-4">
       <Panel className="p-6 sm:p-7">
         {/* The next milestone and its chip are not repeated here: each phase
             below already carries its own, two lines away. */}
@@ -165,21 +164,8 @@ export function Landing() {
 
   return (
     <div className="pb-8">
-      <section className="animate-rise py-10 text-center sm:py-16">
-        {/* The full artwork gets the hero, where it has room to read; the header
-            and favicon use the flat L2R mark instead (see assets/favicon.svg).
-            eager + fetchpriority because this is the LCP element. */}
-        <img
-          src={logo}
-          srcSet={`${logoSmall} 420w, ${logo} 761w`}
-          sizes="(max-width: 640px) 260px, 340px"
-          width={761}
-          height={711}
-          alt="BattleCrab — Lineage 2 Rust server"
-          loading="eager"
-          fetchPriority="high"
-          className="mx-auto mb-6 h-auto w-65 drop-shadow-[0_18px_40px_rgba(0,44,92,0.35)] sm:w-85"
-        />
+      <section className="animate-rise pb-10 text-center sm:pb-16">
+        <BattleCrab className="-mx-4 mb-4 sm:mx-0" />
 
         <p
           className="mb-4 inline-flex items-center gap-2 rounded-full border border-(--surface-border)
@@ -194,15 +180,10 @@ export function Landing() {
           {STATUS.phase} — open to everyone
         </p>
 
-        <h1 className="mx-auto max-w-3xl text-balance text-5xl font-black leading-[1.05] tracking-tight sm:text-6xl">
-          The world of{" "}
-          <span className="bg-linear-to-br from-brand-500 to-brand-300 bg-clip-text text-transparent dark:from-brand-200 dark:to-brand-400">
-            Lineage II
-          </span>
-          , made our own.
-        </h1>
+        {/* The page still needs a heading for screen readers and search engines. */}
+        <h1 className="sr-only">BattleCrab</h1>
 
-        <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-(--text-muted)">
+        <p className="mx-auto max-w-xl text-pretty text-lg text-(--text-muted)">
           {/* The phase is in the badge directly above and spelled out in the
               status panel below — a third mention in between is just noise. */}
           BattleCrab is a custom server built on the Lineage II Salvation chronicle, written from
@@ -256,7 +237,7 @@ export function Landing() {
                 ? "Download the Salvation client below and log in with one of your game accounts."
                 : "Create your account, download the Salvation client below and log in with it."}
             </p>
-            {/* Both clients, with the step-by-step (and why Windows and macOS warn) one click away
+            {/* Every platform, with the step-by-step (and why Windows and macOS warn) one click away
                 on /download rather than crammed in here. */}
             <div className="mt-3 rounded-xl border border-(--surface-border) p-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -266,6 +247,9 @@ export function Landing() {
                 <a href={MAC_DMG_URL}>
                   <Button variant="secondary">Download for Mac</Button>
                 </a>
+                <Link to="/download#linux">
+                  <Button variant="ghost">Linux: coming soon</Button>
+                </Link>
                 <Link to="/download">
                   <Button variant="ghost">How to install</Button>
                 </Link>

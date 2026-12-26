@@ -1,18 +1,9 @@
 import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import { Button, Panel, cx } from "../components/ui";
 import { GITHUB_NEW_ISSUE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../lib/links";
-
-type Platform = "mac" | "win" | "other";
-
-/** A best guess for which card goes first; both are always shown. */
-function detectPlatform(): Platform {
-  if (typeof navigator === "undefined") return "other";
-  const ua = navigator.userAgent;
-  if (/Windows/i.test(ua)) return "win";
-  if (/Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad/i.test(ua)) return "mac";
-  return "other";
-}
+import { PLATFORMS, type Platform, detectPlatform, platformFromHash } from "../lib/platform";
 
 function Steps({ children }: { children: ReactNode }) {
   return <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm/relaxed">{children}</ol>;
@@ -31,120 +22,159 @@ function Key({ children }: { children: ReactNode }) {
   return <span className="font-semibold text-(--text)">{children}</span>;
 }
 
-function WindowsCard({ suggested }: { suggested: boolean }) {
+function WindowsCard() {
   return (
-    <section id="windows">
-      <Panel strong={suggested} className="animate-rise p-6 sm:p-7">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="min-w-56 flex-1">
-            <h2 className="text-xl font-bold">
-              Windows
-              {suggested && <SuggestedChip />}
-            </h2>
-            <p className="mt-1 text-sm text-(--text-muted)">
-              Windows 10 (version 1607) or 11, 64-bit · a DirectX 12 graphics card · about 10 GB
-              free space. Installer about 75 MB.
-            </p>
-          </div>
-          <a href={WIN_SETUP_URL}>
-            <Button className="px-6 py-3">Download for Windows</Button>
-          </a>
+    <Panel strong className="animate-rise p-6 sm:p-7">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-56 flex-1">
+          <h2 className="text-xl font-bold">Windows</h2>
+          <p className="mt-1 text-sm text-(--text-muted)">
+            Windows 10 (version 1607) or 11, 64-bit · a DirectX 12 graphics card · about 10 GB free
+            space. Installer about 75 MB.
+          </p>
         </div>
+        <a href={WIN_SETUP_URL}>
+          <Button className="px-6 py-3">Download for Windows</Button>
+        </a>
+      </div>
 
-        <h3 className="mt-6 font-semibold">Installing</h3>
-        <Steps>
-          <li>
-            Download <Key>BattleCrabSetup.exe</Key> with the button above. If your browser says the
-            file "isn't commonly downloaded", keep it: in Edge open the <Key>…</Key> menu next to
-            the download → <Key>Keep</Key> → <Key>Show more</Key> → <Key>Keep anyway</Key>; in
-            Chrome click <Key>Keep</Key>.
-          </li>
-          <li>
-            Open the file. Windows may show a blue <Key>"Windows protected your PC"</Key> window.
-            Click <Key>More info</Key>, then <Key>Run anyway</Key>.
-          </li>
-          <li>
-            Follow the installer: <Key>Next</Key>, choose a folder (the default is fine),{" "}
-            <Key>Install</Key>. No administrator rights are needed. Only if your PC lacks the
-            Microsoft Visual C++ runtime does Windows ask once for permission to install it — answer{" "}
-            <Key>Yes</Key>.
-          </li>
-          <li>
-            Leave <Key>Launch BattleCrab</Key> ticked and click <Key>Finish</Key>. BattleCrab
-            downloads the game (about 9 GB) and starts it. You'll find it in the Start menu and on
-            the desktop.
-          </li>
-        </Steps>
+      <h3 className="mt-6 font-semibold">Installing</h3>
+      <Steps>
+        <li>
+          Download <Key>BattleCrabSetup.exe</Key> with the button above. If your browser says the
+          file "isn't commonly downloaded", keep it: in Edge open the <Key>…</Key> menu next to the
+          download → <Key>Keep</Key> → <Key>Show more</Key> → <Key>Keep anyway</Key>; in Chrome
+          click <Key>Keep</Key>.
+        </li>
+        <li>
+          Open the file. Windows may show a blue <Key>"Windows protected your PC"</Key> window.
+          Click <Key>More info</Key>, then <Key>Run anyway</Key>.
+        </li>
+        <li>
+          Follow the installer: <Key>Next</Key>, choose a folder (the default is fine),{" "}
+          <Key>Install</Key>. No administrator rights are needed. Only if your PC lacks the
+          Microsoft Visual C++ runtime does Windows ask once for permission to install it — answer{" "}
+          <Key>Yes</Key>.
+        </li>
+        <li>
+          Leave <Key>Launch BattleCrab</Key> ticked and click <Key>Finish</Key>. BattleCrab
+          downloads the game (about 9 GB) and starts it. You'll find it in the Start menu and on the
+          desktop.
+        </li>
+      </Steps>
 
-        <Hint title="Updates and uninstalling">
-          BattleCrab checks for updates every time you open it and downloads only what changed. To
-          remove it, go to Settings → Apps → Installed apps → BattleCrab → Uninstall; you can choose
-          whether to delete the downloaded game data too.
-        </Hint>
-        <Hint title="My antivirus blocked it">
-          Some antivirus programs are wary of any new program they haven't seen before. If yours
-          quarantines BattleCrab, restore it and add an exception for the BattleCrab folder (by
-          default <code className="text-xs">%LOCALAPPDATA%\Programs\BattleCrab</code>).
-        </Hint>
-      </Panel>
-    </section>
+      <Hint title="Updates and uninstalling">
+        BattleCrab checks for updates every time you open it and downloads only what changed. To
+        remove it, go to Settings → Apps → Installed apps → BattleCrab → Uninstall; you can choose
+        whether to delete the downloaded game data too.
+      </Hint>
+      <Hint title="My antivirus blocked it">
+        Some antivirus programs are wary of any new program they haven't seen before. If yours
+        quarantines BattleCrab, restore it and add an exception for the BattleCrab folder (by
+        default <code className="text-xs">%LOCALAPPDATA%\Programs\BattleCrab</code>).
+      </Hint>
+    </Panel>
   );
 }
 
-function MacCard({ suggested }: { suggested: boolean }) {
+function MacCard() {
   return (
-    <section id="mac">
-      <Panel strong={suggested} className="animate-rise p-6 sm:p-7">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="min-w-56 flex-1">
-            <h2 className="text-xl font-bold">
-              Mac
-              {suggested && <SuggestedChip />}
-            </h2>
-            <p className="mt-1 text-sm text-(--text-muted)">
-              Apple silicon (M1 or newer) · macOS 14 or later · about 10 GB free space. Disk image
-              about 140 MB.
-            </p>
-          </div>
-          <a href={MAC_DMG_URL}>
-            <Button className="px-6 py-3">Download for Mac</Button>
-          </a>
+    <Panel strong className="animate-rise p-6 sm:p-7">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-56 flex-1">
+          <h2 className="text-xl font-bold">Mac</h2>
+          <p className="mt-1 text-sm text-(--text-muted)">
+            Apple silicon (M1 or newer) · macOS 14 or later · about 10 GB free space. Disk image
+            about 140 MB.
+          </p>
         </div>
+        <a href={MAC_DMG_URL}>
+          <Button className="px-6 py-3">Download for Mac</Button>
+        </a>
+      </div>
 
-        <h3 className="mt-6 font-semibold">Installing</h3>
-        <Steps>
-          <li>
-            Open the downloaded <Key>BattleCrab.dmg</Key> and drag <Key>BattleCrab</Key> onto{" "}
-            <Key>Applications</Key>.
-          </li>
-          <li>
-            Open BattleCrab from Applications. macOS says{" "}
-            <Key>"Apple could not verify BattleCrab"</Key> — click <Key>Done</Key>.
-          </li>
-          <li>
-            Open <Key>System Settings → Privacy &amp; Security</Key>, scroll down to Security and
-            click <Key>Open Anyway</Key> next to BattleCrab. Confirm with your password or Touch ID.
-          </li>
-          <li>
-            BattleCrab downloads the game (about 9 GB) and starts it. From then on it opens
-            normally.
-          </li>
-        </Steps>
+      <h3 className="mt-6 font-semibold">Installing</h3>
+      <Steps>
+        <li>
+          Open the downloaded <Key>BattleCrab.dmg</Key> and drag <Key>BattleCrab</Key> onto{" "}
+          <Key>Applications</Key>.
+        </li>
+        <li>
+          Open BattleCrab from Applications. macOS says{" "}
+          <Key>"Apple could not verify BattleCrab"</Key> — click <Key>Done</Key>.
+        </li>
+        <li>
+          Open <Key>System Settings → Privacy &amp; Security</Key>, scroll down to Security and
+          click <Key>Open Anyway</Key> next to BattleCrab. Confirm with your password or Touch ID.
+        </li>
+        <li>
+          BattleCrab downloads the game (about 9 GB) and starts it. From then on it opens normally.
+        </li>
+      </Steps>
 
-        <Hint title="Updates and uninstalling">
-          BattleCrab checks for updates every time you open it and downloads only what changed. To
-          remove it, drag BattleCrab from Applications to the Trash.
-        </Hint>
-      </Panel>
-    </section>
+      <Hint title="Updates and uninstalling">
+        BattleCrab checks for updates every time you open it and downloads only what changed. To
+        remove it, drag BattleCrab from Applications to the Trash.
+      </Hint>
+    </Panel>
   );
 }
 
-function SuggestedChip() {
+/** Holds the place until there is a Linux client. */
+function LinuxCard() {
   return (
-    <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 align-middle text-[11px] font-medium text-emerald-600 dark:text-emerald-300">
-      Your system
-    </span>
+    <Panel strong className="animate-rise p-6 sm:p-7">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-56 flex-1">
+          <h2 className="text-xl font-bold">Linux</h2>
+          <p className="mt-1 text-sm text-(--text-muted)">
+            The Linux client isn't ready yet. When it is, the download will be here.
+          </p>
+        </div>
+        <Button className="px-6 py-3" disabled>
+          Coming soon
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+const CARDS: Record<Platform, () => ReactNode> = {
+  windows: WindowsCard,
+  mac: MacCard,
+  linux: LinuxCard,
+};
+
+/**
+ * All three systems, always visible, so everyone sees what is supported. They
+ * are links to a `#hash`, which makes each system's page shareable.
+ */
+function PlatformPicker({ selected, own }: { selected: Platform; own: Platform | null }) {
+  return (
+    <nav aria-label="Your system" className="grid grid-cols-3 gap-2 sm:gap-3">
+      {PLATFORMS.map((p) => {
+        const active = p.id === selected;
+        return (
+          <Link
+            key={p.id}
+            to={`#${p.id}`}
+            replace
+            aria-current={active ? "true" : undefined}
+            className={cx(
+              "rounded-2xl border px-2 py-4 text-center transition-colors duration-200 sm:px-4",
+              active
+                ? "border-accent-400 bg-(--surface-strong)"
+                : "border-(--surface-border) bg-(--surface) hover:bg-(--surface-strong)",
+            )}
+          >
+            <span className="block text-base font-bold sm:text-lg">{p.name}</span>
+            <span className="mt-0.5 block text-xs text-(--text-muted)">
+              {p.id === own && p.id !== "linux" ? "Your system" : p.note}
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -181,8 +211,11 @@ function WhyWarnings() {
 }
 
 export function Download() {
-  const platform = detectPlatform();
-  const macFirst = platform === "mac";
+  const { hash } = useLocation();
+  const own = detectPlatform(navigator.userAgent);
+  // A phone has no client of its own; most of its owners play on Windows.
+  const selected = platformFromHash(hash) ?? own ?? "windows";
+  const Card = CARDS[selected];
 
   return (
     <div className="pb-8">
@@ -196,14 +229,17 @@ export function Download() {
         </p>
       </section>
 
-      <div className={cx("flex gap-4", macFirst ? "flex-col-reverse" : "flex-col")}>
-        <WindowsCard suggested={platform === "win"} />
-        <MacCard suggested={platform === "mac"} />
-      </div>
+      <PlatformPicker selected={selected} own={own} />
 
       <div className="mt-4">
-        <WhyWarnings />
+        <Card key={selected} />
       </div>
+
+      {selected !== "linux" && (
+        <div className="mt-4">
+          <WhyWarnings />
+        </div>
+      )}
 
       <p className="mt-6 text-center text-xs text-(--text-faint)">
         Stuck somewhere?{" "}
