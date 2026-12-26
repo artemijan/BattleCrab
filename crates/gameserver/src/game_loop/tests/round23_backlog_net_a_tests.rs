@@ -1,5 +1,4 @@
-//! Round 23 backlog, first half of "Network/packets"
-//! (`parity-audit-2026-12-24-round23-backlog-net-a.md`). Deterministic: no
+//! Round 23 backlog, first half of "Network/packets". Deterministic: no
 //! roll, no wall clock.
 
 use super::*;

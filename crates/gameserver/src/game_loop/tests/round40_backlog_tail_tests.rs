@@ -1,5 +1,4 @@
-//! Round 40 backlog, AI/cast tail
-//! (`parity-audit-2026-12-24-round40-backlog-tail.md`). Deterministic: no
+//! Round 40 backlog, AI/cast tail. Deterministic: no
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;

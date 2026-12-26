@@ -1,5 +1,4 @@
-//! Round 19 parity: admin batch A2 — stats, items, skills
-//! (`docs/salvation/parity-audit-2026-12-24-round19-admin-stats-items-skills.md`).
+//! Round 19 parity: admin batch A2 — stats, items, skills.
 
 use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;

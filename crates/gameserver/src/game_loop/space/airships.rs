@@ -22,7 +22,7 @@
 //! two its position is read off the line, so a captain can turn or stop it
 //! mid-flight. Clan airships are `clan_airships`.
 //!
-//! Java bug fixed here (docs/PLAN_SALVATION.md):
+//! Java bug fixed here:
 //! - **F54** `AirShipGludioGracia` looks for a dock's Flight Device once and
 //!   keeps the answer, even "none": a device not yet spawned at the first
 //!   announcement silenced that dock for good. The device is looked up at

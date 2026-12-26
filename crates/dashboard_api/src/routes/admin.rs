@@ -13,8 +13,7 @@
 //!
 //! Every mutation logs who did what to whom, because with shared `accessLevel
 //! = 100` accounts the audit trail in the journal is all the attribution there
-//! is. (A real audit table is deferred with the rest of the storage decision,
-//! DASHBOARD.md §7.)
+//! is. (There is no audit table: DASHBOARD.md §16.5.)
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};

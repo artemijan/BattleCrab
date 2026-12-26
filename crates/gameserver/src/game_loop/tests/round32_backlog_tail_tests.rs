@@ -1,5 +1,4 @@
-//! Round 32 backlog, path-search/login-skill tail
-//! (`parity-audit-2026-12-24-round32-backlog-tail.md`). Deterministic: no
+//! Round 32 backlog, path-search/login-skill tail. Deterministic: no
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::round31_backlog_tail_tests::{

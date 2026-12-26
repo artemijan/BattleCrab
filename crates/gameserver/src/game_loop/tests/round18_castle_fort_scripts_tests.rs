@@ -1,7 +1,6 @@
 //! Round 18: the castle and fortress scripts and the clan services
 //! (`CastleChamberlain`, `CastleDoorManager`, `WyvernManager`, `ClanTrader`,
-//! `ClanMaster`, the `Defender` click;
-//! `parity-audit-2026-12-24-round18-castle-fort-scripts.md`).
+//! `ClanMaster`, the `Defender` click).
 
 use super::*;
 use crate::game_loop::siege::treasury::{add_to_treasury_no_tax, treasury};

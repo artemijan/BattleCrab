@@ -10,7 +10,7 @@
 //! raid a click could be called. The button on Eubina's page is Rotoeh's, and
 //! showed Rotoeh's refusal.
 //!
-//! Round 20 (`parity-audit-2026-12-24-round20-dragon-valley-small-areas.md`):
+//! Round 20:
 //! the Vortex's raids and the Altar's bosses appear as ones summoned; Theorn's
 //! light wins on the high rolls, and only his last payment names the player.
 

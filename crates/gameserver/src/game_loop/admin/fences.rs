@@ -1,7 +1,7 @@
 //! `AdminFence` — put up a fence where the GM stands, open, close, hide or
 //! remove it, list them all and go to one.
 //!
-//! Java bugs fixed here (docs/PLAN_SALVATION.md, **F267**): the list links
+//! Java bugs fixed here (**F267**): the list links
 //! every page but the last, so the eleventh fence cannot be reached. After a
 //! removal it is empty when that page has gone. A fence without a name is
 //! called "null". `//gofence` goes to any object.

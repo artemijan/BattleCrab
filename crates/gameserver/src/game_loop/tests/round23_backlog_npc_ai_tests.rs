@@ -1,5 +1,4 @@
-//! Round 23 backlog, NPC/AI slice
-//! (`parity-audit-2026-12-24-round23-backlog-npc-ai.md`).
+//! Round 23 backlog, NPC/AI slice.
 
 use super::*;
 use data::model::PlayerIntent;

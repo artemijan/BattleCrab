@@ -1,5 +1,4 @@
-//! Round 22 parity: quests batch 10, mixed leftovers 60–99
-//! (`docs/salvation/parity-audit-2026-12-24-round22-quests-b10-mixed-leftovers.md`).
+//! Round 22 parity: quests batch 10, mixed leftovers 60–99.
 
 use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
 use super::tauti_tests::give_quest;

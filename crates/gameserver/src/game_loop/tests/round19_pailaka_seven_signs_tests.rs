@@ -1,7 +1,6 @@
 //! Round 19 parity: the instances of scripts batch 6 (Pailakas, the Seven
 //! Signs, the past, the Nursery, the class-transfer instances), on the real
-//! templates and htmls. See
-//! `docs/salvation/parity-audit-2026-12-24-round19-pailaka-seven-signs.md`.
+//! templates and htmls.
 
 use super::*;
 use crate::game_loop::space::instances;

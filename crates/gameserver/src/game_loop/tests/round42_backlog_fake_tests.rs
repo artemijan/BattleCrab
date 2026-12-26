@@ -1,7 +1,6 @@
 //! Round 42 backlog, "fake" slice: the fake-player subsystem with
 //! `EnableFakePlayers` on, and the secondary-auth window asked for before
-//! the PIN rows are in
-//! (`docs/salvation/parity-audit-2026-12-24-round42-backlog-fake.md`).
+//! the PIN rows are in.
 //! Deterministic: the world rng is seeded and every answer drawn from it is
 //! checked against its whole set.
 

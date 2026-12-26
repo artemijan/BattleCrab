@@ -1,5 +1,4 @@
-//! Round 51 backlog, UCTower and Door damage tail
-//! (`parity-audit-2026-12-24-round51-backlog-ai.md`): `UCTower.reduceCurrentHp`
+//! Round 51 backlog, UCTower and Door damage tail: `UCTower.reduceCurrentHp`
 //! in full, `Artefact.reduceCurrentHp`, `Door.reduceCurrentHp`'s wall gate and
 //! `DoorStatus`, and `Door.isAutoAttackable` for a script-attackable door.
 //! Deterministic: no roll and no wall clock is read.

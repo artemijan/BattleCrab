@@ -1,6 +1,5 @@
 //! Round 21 parity: admin batch A4 — grand bosses, Gracia seeds, Olympiad,
-//! cursed weapons, events, fight calculator and the quest editors
-//! (`docs/salvation/parity-audit-2026-12-24-round21-admin-bosses-events-quests.md`).
+//! cursed weapons, events, fight calculator and the quest editors.
 
 use super::*;
 

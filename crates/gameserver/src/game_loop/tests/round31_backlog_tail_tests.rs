@@ -1,5 +1,4 @@
-//! Round 31 backlog, stop-move/login tail
-//! (`parity-audit-2026-12-24-round31-backlog-tail.md`). Deterministic: no
+//! Round 31 backlog, stop-move/login tail. Deterministic: no
 //! roll is drawn, no wall clock.
 
 use super::*;

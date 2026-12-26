@@ -1,5 +1,5 @@
 //! Round 20: the seasonal events, Saving Santa, birthdays, the Ceremony of
-//! Chaos and TvT (`parity-audit-2026-12-24-round20-events-ceremony-of-chaos.md`).
+//! Chaos and TvT.
 //! No test reads the wall clock: the event dates and the reuse waits run on
 //! `world.forced_now_millis`.
 

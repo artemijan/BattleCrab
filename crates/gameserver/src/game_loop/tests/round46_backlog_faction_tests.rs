@@ -1,8 +1,7 @@
 //! Round 46 backlog, "faction" slice: the rest of the Good-vs-Evil custom
 //! (`Custom/FactionSystem.ini`, `EnableFactionSystem = False` on the dist) —
 //! the PvP legs, the kill check, the base respawn, the chat split, Unstuck,
-//! the login colours and balance, the starting point and the faction manager
-//! (`docs/salvation/parity-audit-2026-12-24-round46-backlog-faction.md`).
+//! the login colours and balance, the starting point and the faction manager.
 //! Each test runs the system off first: nothing changes on the dist.
 //! Deterministic: the one roll (the scrambled general chat) comes from a
 //! seeded world rng and is asserted only on what it keeps.

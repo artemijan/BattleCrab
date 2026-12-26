@@ -4,7 +4,7 @@
 # and no function may grow past it. When you split one of the biggest
 # functions, lower the number to the new maximum (find it with the threshold
 # set to 1: `cargo clippy --workspace --all-targets` lists every function with
-# its value). Never raise them. See docs/maintainability.md.
+# its value). Never raise them. See docs/CONVENTIONS.md.
 
 # 300 since round M9 (was 869, 951 before M2). Three functions carry
 # `#[expect(clippy::too_many_lines)]` with a reason, because each is one list

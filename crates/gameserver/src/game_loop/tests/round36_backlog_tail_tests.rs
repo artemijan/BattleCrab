@@ -1,5 +1,4 @@
-//! Round 36 backlog, intention tail
-//! (`parity-audit-2026-12-24-round36-backlog-tail.md`). Deterministic: no
+//! Round 36 backlog, intention tail. Deterministic: no
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::melee_variants_tests::{ATTACKER, CID, SWORD_ID, equip, melee_world};

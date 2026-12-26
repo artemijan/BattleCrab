@@ -9,7 +9,7 @@
 //! [`loginlink`].
 //!
 //! The `network` crate may depend on `data` and `db` (and external crates); it
-//! never names `geo` or `gameserver` (docs/maintainability.md).
+//! never names `geo` or `gameserver` (docs/CONVENTIONS.md).
 
 pub mod cipher;
 pub mod client_packets;

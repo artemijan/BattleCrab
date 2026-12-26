@@ -1,6 +1,5 @@
 //! Round 41 backlog, "misc" slice: character creation, inventory grid slots,
-//! `//quest_info`'s listener order and the login link
-//! (`docs/salvation/parity-audit-2026-12-24-round41-backlog-misc.md`).
+//! `//quest_info`'s listener order and the login link.
 //! Deterministic: no roll, the clock pinned where it is read.
 
 use super::*;

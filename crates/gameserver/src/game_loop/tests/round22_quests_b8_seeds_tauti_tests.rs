@@ -1,6 +1,5 @@
 //! Round 22 parity: quests batch 8 (Seeds, Guillotine Fortress, Tauti, the
-//! soul bottles). See
-//! `docs/salvation/parity-audit-2026-12-24-round22-quests-b8-seeds-tauti.md`.
+//! soul bottles).
 
 use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;

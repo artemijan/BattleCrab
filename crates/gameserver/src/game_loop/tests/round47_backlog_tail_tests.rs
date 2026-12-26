@@ -1,5 +1,4 @@
-//! Round 47 backlog, NoPvP, fake-player and starting-location tail
-//! (`parity-audit-2026-12-24-round47-backlog-tail.md`). Deterministic: no
+//! Round 47 backlog, NoPvP, fake-player and starting-location tail. Deterministic: no
 //! roll decides an assertion, and no wall clock is read.
 
 use super::*;

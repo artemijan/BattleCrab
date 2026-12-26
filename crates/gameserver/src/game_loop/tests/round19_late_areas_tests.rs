@@ -1,6 +1,5 @@
 //! Round 19: the late areas — Four Sepulchers, Venom, the Seed of
-//! Annihilation's Maguens, Krateis' Cube's respawn
-//! (`parity-audit-2026-12-24-round19-late-areas.md`).
+//! Annihilation's Maguens, Krateis' Cube's respawn.
 
 use super::area_scripts_tests::{FS_HALL, fs_party, fs_world};
 use super::arena_event_tests::{clock, cube};

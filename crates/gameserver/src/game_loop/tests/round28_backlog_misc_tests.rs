@@ -1,5 +1,4 @@
-//! Round 28 backlog: macros, quests and admin
-//! (docs/salvation/parity-audit-2026-12-24-round28-backlog-misc.md).
+//! Round 28 backlog: macros, quests and admin.
 
 use super::freya_line_tests::{beside, seconds};
 use super::level_82_tests::{ERMIAN, by_the_soldier, memo, press, take_up};

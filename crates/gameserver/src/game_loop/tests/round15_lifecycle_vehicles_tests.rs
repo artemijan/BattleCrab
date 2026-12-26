@@ -1,5 +1,4 @@
-//! Round 15 parity audit: server lifecycle, login link, vehicles, schedules
-//! (`docs/salvation/parity-audit-2026-12-24-round15-lifecycle-vehicles.md`).
+//! Round 15 parity audit: server lifecycle, login link, vehicles, schedules.
 
 use super::*;
 

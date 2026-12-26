@@ -1,5 +1,4 @@
-//! Round 7 of the parity audit, quests batch 2: levels 76–84
-//! (docs/salvation/parity-audit-2026-12-23-round7-quests-b.md).
+//! Round 7 of the parity audit, quests batch 2: levels 76–84.
 
 use super::super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::super::tauti_tests::give_quest;

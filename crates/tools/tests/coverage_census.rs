@@ -448,9 +448,6 @@ fn deferral_markers_match_the_recorded_inventory() {
     // Byte-sorted, as `BTreeMap` yields them. This list *is* the inventory —
     // there is no prose half of it to drift out of sync, deliberately. A gap
     // recorded here should also be described at the site that defers it.
-    // (`docs/DEFERRALS.md` was the human-readable half until 2026-08-07, when
-    // the last marker closed and the file was deleted; it is recoverable with
-    // `git log --diff-filter=D -- docs/DEFERRALS.md`.)
     //
     // Two families live here. Milestone tags (`G<N>`) are deferrals recorded
     // against a shipped milestone's gate. Topic tags (lowercase) are the ones

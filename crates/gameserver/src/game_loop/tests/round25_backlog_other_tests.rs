@@ -1,5 +1,4 @@
-//! Round 25 backlog, "other" slice
-//! (`docs/salvation/parity-audit-2026-12-24-round25-backlog-other.md`).
+//! Round 25 backlog, "other" slice.
 //! Deterministic: no roll, no wall clock.
 
 use super::*;

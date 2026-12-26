@@ -1,5 +1,5 @@
 //! Round 22 parity: quests batch 9, the Exalted road and the Atelia/Kamael
-//! story (docs/salvation/parity-audit-2026-12-24-round22-quests-b9-exalted-atelia.md).
+//! story.
 
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::give_quest;

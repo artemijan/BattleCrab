@@ -1,5 +1,4 @@
-//! Round 14 parity audit: zones and the world grid
-//! (`docs/salvation/parity-audit-2026-12-24-round14-zones-world.md`).
+//! Round 14 parity audit: zones and the world grid.
 
 use super::*;
 

@@ -5,8 +5,7 @@
 <h1 align="center">L2R</h1>
 
 <p align="center">
-  A Rust rewrite of the <b>L2J Mobius Salvation</b> Lineage 2 server —
-  L2J, but in Rust.
+  A Lineage 2 <b>Salvation</b> server (protocol 140) written in Rust.
 </p>
 
 <p align="center">
@@ -16,343 +15,65 @@
 
 ---
 
-## A port, not a fork
+L2R is a login server, a game server and a web dashboard. It follows the
+behaviour of [L2J Mobius](https://l2jmobius.org) Salvation and works with an
+existing Mobius setup:
 
-This is a 1:1 port of [L2J Mobius](https://l2jmobius.org) Salvation
-(`L2J_Mobius_05.0_Salvation`, protocol 140). That Java server is the reference
-implementation, and it is the ground truth for every behavioural question.
+- **Same config files:** the `.ini` files under `dist/game/config` and
+  `dist/login/config`, with the same keys and defaults.
+- **Same datapack:** the XML and HTML under `dist/game/data`.
+- **Same database schema:** an existing SQLite database is adopted, not
+  converted. PostgreSQL works too.
+- **Same protocol:** unmodified clients connect.
 
-**It is backward compatible with your existing Mobius setup:**
+## Quick start
 
-- **The same config files.** Every `.ini` under `dist/game/config` and
-  `dist/login/config` is read with Java's `PropertiesParser` semantics, keys and
-  defaults included — point this server at a Mobius config directory and it
-  behaves as that config says.
-- **The same datapack.** The XML, HTML and SQL under `dist/` are consumed
-  unchanged. They are treated as the specification: when the port disagrees with
-  the data, the port is wrong.
-- **The same database schema.** Same tables, same column names (`charId`,
-  `accessLevel` — verbatim, not modernised), so an existing database is adopted
-  rather than migrated.
-- **The same wire protocol.** Unmodified clients connect, and the Rust login
-  server has been verified interoperating with the *unmodified Java game
-  server*.
-
-Environment variables override any config value. The variable name is derived
-from the **config file's path** plus the uppercased key, so
-`dist/login/config/Database.ini`'s `URL` is
-`DIST_LOGIN_CONFIG_DATABASE_URL` — see
-[the table below](#2-know-where-the-database-is-looked-for) for the three that
-matter.
-
-> **`main` is the Salvation server.** The earlier Interlude Classic server, the
-> one live on battlecrab.com, is frozen on the
-> [`interlude`](https://github.com/artemijan/BattleCrab/tree/interlude) branch
-> (tag `interlude-final`) and deploys from there. The move is recorded in
-> [docs/PLAN_SALVATION.md](docs/PLAN_SALVATION.md).
-
-## Status
-
-**The port is done. The project is in its testing phase.**
-
-| Component | Status |
-|---|---|
-| Login server | ✅ **Ported** — feature-complete, interop-verified against the unmodified Java game server |
-| Game server | ✅ **Ported** — all milestones G0–G34 complete: world, combat, skills & effects, quests, clans, sieges, olympiad, grand bosses, instances, pets & summons, fishing, events, mail & community board, and the GM command system |
-| Now | 🧪 **Testing & fixing** — playing the server, finding where it diverges from Java, fixing what turns up |
-
-"Ported" means each milestone's gate was met and verified against the Java
-server on the same database and client. Narrow behaviours deliberately skipped
-inside shipped features are marked in the code and counted — **one** remains
-(`TODO(antharas-cc)`), and a test fails the build if a new one appears without
-being recorded.
-
-**What the testing phase is.** No further subsystems are planned; the backlog is
-now defects. Work arrives one of three ways — someone plays
-[battlecrab.com](https://battlecrab.com) and reports something, a systematic
-sweep diffs one axis of the port (formulas, effect handlers, targeting, rolls,
-rewards, persistence) against the Java tree, or a
-[GitHub issue](https://github.com/artemijan/BattleCrab/issues) is filed — and
-leaves as a fix with a test that fails without it. Bug reports and reproduction
-steps are the most useful contribution right now.
-
-What the server deliberately does *not* do — off-chronicle content, dropped
-subsystems, and how a deliberate gap is recorded so it cannot be forgotten — is
-[docs/SCOPE.md](docs/SCOPE.md).
-
-## Documentation
-
-| | |
-|---|---|
-| **[Threading model](docs/THREADING_MODEL.md)** | How the server is threaded, why single-owner rather than locks, and what it costs — with diagrams |
-| **[Java → Rust decisions](docs/JAVA_TO_RUST_CHALLENGES.md)** | Every place Java relies on something Rust lacks — inheritance, a GC'd object graph, runtime-compiled scripts — and what was decided |
-| **[Project layout](docs/PROJECT_LAYOUT.md)** | Where code lives, where new code goes, and the conventions |
-| **[Scope](docs/SCOPE.md)** | What this server deliberately does not do, and how a deliberate gap stays recorded |
-| **[Logging & audit](docs/LOGGING.md)** | Diagnostics that may drop, audit records that may not, metrics — where each lands and how to read it |
-| [All documentation](docs/README.md) | Index, including the database, security and the dashboard design |
-
-## Architecture in one paragraph
-
-One dedicated **game thread** owns all mutable world state; tokio handles the
-sockets, a dedicated thread owns SQLite, a path worker owns pathfinding, and
-everything talks to the game thread over channels — no locks in game logic. Game
-objects live in an **ECS** (via the standalone `bevy_ecs` crate): an object is an
-entity whose data sits in components packed into contiguous archetype tables, so
-the per-tick systems (regen, movement, AI) sweep them as dense linear scans
-instead of pointer-chasing a map. The loop runs at a 100 ms tick and warns when
-one overruns. Full reasoning, diagrams and trade-offs in
-[THREADING_MODEL.md](docs/THREADING_MODEL.md).
-
-## Workspace
-
-- `crates/commons` — shared infrastructure (network core, L2 crypto, config, SQLite), reused by both servers
-- `crates/loginserver` — the login server binary
-- `crates/gameserver` — the game server binary: world, tick loop, handlers, scripts, boot
-- `crates/data` — the game server's static data and types: datapack loaders, config, domain model
-- `crates/geo` — the game server's geodata and pathfinding
-- `crates/db` — the game server's DB thread
-- `crates/network` — the game server's packets, connections and login-server link
-- `crates/entities` — SeaORM entities for every table, plus the shared repositories
-- `crates/migration` — the schema as migrations, and the `l2r-migrate` binary
-- `crates/tools` — census and parity tests over the datapack
-- `crates/fake_client` — a scripted game client that plays text scenarios against a server
-- `crates/dashboard_api` + `web/dashboard` — the web dashboard and its API
-
-## How to run
-
-The whole stack locally: login server, game server, dashboard API, and the web
-dashboard. Four processes over **one SQLite file** — that shared file is the
-only integration point between them, and there is no sync layer.
-
-```
-        L2 client ──▶ loginserver :2106 ──┐
-                                          │  registers over :9014
-        L2 client ──▶ gameserver  :7777 ──┘
-                            │
-                            ▼
-                      salvation.db  ◀── dashboard_api :8080 ◀── SPA :3000
-```
-
-**You need:** a Rust toolchain (edition 2024), and [Bun](https://bun.sh) for the
-dashboard SPA. Nothing else — the database is a file, and the datapack is in
-this repository.
-
-### 0. Build
+You need a Rust toolchain. The database is a file, and the datapack is in this
+repository.
 
 ```sh
 cargo build --release
-cd web/dashboard && bun install && cd ../..
-```
-
-Use `--release` for anything you intend to play on: a debug game server boots in
-about 16 s and ticks far slower under load.
-
-### 1. Create the database
-
-```sh
-./target/release/l2r-migrate up -u jdbc:sqlite:salvation.db
-```
-
-Running it against an existing database is safe — every statement is
-`IF NOT EXISTS`, so it records the migrations as applied and changes nothing.
-See [docs/DATABASE.md](docs/DATABASE.md) for fresh installs, adopting a live
-database, adding a migration and regenerating entities.
-
-### 2. Know where the database is looked for
-
-> **The one thing that will bite you.** A *relative* SQLite `URL` is resolved
-> against the **executable's directory**, not your shell's working directory.
-> That is deliberate — in a deployment all binaries sit next to the database, so
-> one URL string is correct for every one of them. But running out of a repo
-> checkout, `./target/release/gameserver` looks for
-> `target/release/salvation.db`, does not find it, and **silently
-> creates an empty one** (SQLite creates rather than fails). The symptom is
-> "no such table" at runtime, or a login that accepts nobody.
-
-Two ways to avoid it. Either put the database next to the binaries, or — better
-while developing — pass an absolute path. Each process derives its override name
-from its **config file's path**, so the three prefixes differ:
-
-| Process | Environment variable |
-|---|---|
-| `loginserver` | `DIST_LOGIN_CONFIG_DATABASE_URL` |
-| `gameserver` | `CONFIG_DATABASE_URL` |
-| `dashboard_api` | `DIST_GAME_CONFIG_DASHBOARD_URL` |
-
-```sh
 export DB="jdbc:sqlite:$PWD/salvation.db?journal_mode=WAL&busy_timeout=5000"
-```
+./target/release/l2r-migrate up -u "$DB"
 
-(The game server's prefix is short because it loads its config *relative to the
-datapack root*, so the name stays the same whether you start from the repo root
-or from inside `dist/game`. Any key works this way, not just `URL` — the
-variable is the prefix plus the uppercased ini key, so `GameserverPort` becomes
-`CONFIG_SERVER_GAMESERVERPORT=7778`.)
-
-### 3. Login server — terminal 1
-
-```sh
+# terminal 1, from the repository root
 DIST_LOGIN_CONFIG_DATABASE_URL="$DB" ./target/release/loginserver
+
+# terminal 2 (set DB there too)
+CONFIG_DATABASE_URL="$DB" ./target/release/gameserver
 ```
 
-Run it **from the repository root**: it reads
-`dist/login/config/Server.ini` and `Database.ini` by those exact relative paths. It listens on
-**2106** for game clients and **9014** for game servers to register on.
+Then point a Salvation client at `127.0.0.1`. Creating accounts, the dashboard,
+ports, config overrides and common problems are in
+**[docs/RUNNING.md](docs/RUNNING.md)**.
 
-### 4. Game server — terminal 2
+## How it works
 
-```sh
-CONFIG_DATABASE_URL="$DB" \
-CONFIG_SERVER_LOGINHOST=127.0.0.1 \
-  ./target/release/gameserver
-```
+One **game thread** owns the whole world and runs a 100 ms tick. Network,
+database and pathfinding run on other threads and talk to it over channels, so
+game logic has no locks. Game objects are stored in an ECS (`bevy_ecs`). The
+details are in [docs/THREADING_MODEL.md](docs/THREADING_MODEL.md).
 
-It finds the datapack at `dist/game` automatically and listens on **7777**.
-`LoginHost` in the shipped `Server.ini` points at a LAN address, so override it
-to `127.0.0.1` for an all-local run — otherwise the log fills with
-`LoginServer not available, trying to reconnect...`. Keep the datapack
-elsewhere with `DATAPACK_ROOT=/srv/l2/dist/game` (neither binary ever changes
-its working directory).
+## Documentation
 
-### 5. Dashboard API — terminal 3
+| Read this | To learn |
+|---|---|
+| **[Conventions](docs/CONVENTIONS.md)** | **Start here before changing the game server:** where code goes, the rules, tests and checks |
+| [Running](docs/RUNNING.md) | Running everything locally, ports, config overrides, connecting a client |
+| [Threading model](docs/THREADING_MODEL.md) | The game thread, the tick, and what may not run on it |
+| [Scope](docs/SCOPE.md) | What the server leaves out on purpose, and what cannot be finished |
+| [Database](docs/DATABASE.md) | Migrations, backups, restoring, PostgreSQL |
+| [Security](docs/SECURITY.md) | Flood and abuse protection, and the known gap |
+| [Logging](docs/LOGGING.md) | Diagnostic logs, audit records, metrics |
+| [Monitoring](docs/MONITORING.md) | Metrics charts, log search, live client list, alerts |
+| [Dashboard](docs/DASHBOARD.md) | How the website and its API work, accounts, the admin panel |
 
-```sh
-DIST_GAME_CONFIG_DASHBOARD_URL="$DB" ./target/release/dashboard_api
-```
+## Contributing
 
-Listens on **8080** (`dist/game/config/Dashboard.ini`). It refuses to start if
-the database is missing its tables, rather than 500ing on every request later.
+Bug reports with steps to reproduce are the most useful help:
+[open an issue](https://github.com/artemijan/BattleCrab/issues). For code, read
+the [conventions](docs/CONVENTIONS.md) first.
 
-Two things differ between debug and release builds. A **release** build will not
-boot without a session signing key:
+## License
 
-```sh
-export DASHBOARD_SESSION_SECRET=$(openssl rand -hex 32)
-```
-
-A debug build falls back to a fixed non-secret key and warns, so `cargo run`
-needs no environment. And a release build bakes the built SPA into the binary,
-while a debug build reads it off disk — so in debug you can browse the whole
-site on <http://localhost:8080> as long as `web/dashboard/dist` exists
-(`bun run build`). Email is optional: with no `DASHBOARD_SMTP_*` variables set,
-password-reset and verification links are written to the log instead of sent.
-
-### 6. Web dashboard — terminal 4
-
-```sh
-cd web/dashboard && bun run dev
-```
-
-Serves the SPA with hot reload on <http://localhost:3000> and proxies `/api/*`
-to the API on 8080, so the browser sees a single origin and CORS never applies
-locally. If the API is not running you get a 502 whose body says so.
-
-For production the SPA is built (`bun run build`) and served by `dashboard_api`
-itself — one origin, one process.
-
-### Ports
-
-| Port | Process | For |
-|---:|---|---|
-| 2106 | loginserver | game clients |
-| 9014 | loginserver | game-server registration |
-| 7777 | gameserver | game clients |
-| 8080 | dashboard_api | HTTP API (+ the SPA) |
-| 3000 | bun dev server | the SPA, with hot reload |
-
-### Connecting a client
-
-Point a Salvation (protocol 140) client at the login server and log in. Which address the
-login server hands back for the game server comes from
-`dist/game/config/ipconfig.xml` — for an all-local setup that wants to be
-`127.0.0.1`. Accounts are registered through the dashboard: this dist ships
-`AutoCreateAccounts` in `dist/login/config/Server.ini` as **False**, so an
-unknown login is refused. For a local test server it can be set to `True`, and
-an unknown login then creates the account.
-
-#### macOS client: overriding the server address
-
-The macOS client (`BattleCrab.app`) takes the login server's address on the
-command line, so it can be pointed at a local or test server without editing
-its files. Replace `IP` with the login server's address:
-
-```sh
-open -a BattleCrab --args -L2LoginHost=IP
-```
-
-or run the binary directly:
-
-```sh
-/Applications/BattleCrab.app/Contents/MacOS/BattleCrab -L2LoginHost=IP
-```
-
-## Testing
-
-Two ways: the suite below, and `fake-client`, which logs in over the network and
-plays text scenarios — see
-**[`crates/fake_client/scenarios/README.md`](crates/fake_client/scenarios/README.md)**.
-
-The suite runs under [cargo-nextest](https://nexte.st) — ~3,700 tests:
-
-```sh
-cargo install cargo-nextest --locked   # once
-cargo nextest run                        # whole workspace
-cargo nextest run -p gameserver          # just the game server
-cargo nextest run -p gameserver stealth  # substring filter
-cargo nextest run --profile ci           # retries + JUnit (see .config/nextest.toml)
-```
-
-nextest runs each test in its own process, which **isolates tests from each
-other's global state** — the game-server suite used to hang under plain
-`cargo test` because a few integration tests mutate process-global state (the
-current directory, a PID-named temp DB). The `.config/nextest.toml` `default`
-profile also **terminates any test that runs past ~2 minutes**, so a single
-deadlocked test is reported as a `TIMEOUT` failure instead of wedging the run.
-
-Per-test processes have one cost: nothing is shared, so every test that wants
-the real datapack parses it again — 627 ms for `SkillData`, 1.15 s for a whole
-`GameData`, on ~170 tests. The unit-test fixtures therefore go through
-[`data::snapshot`](crates/data/src/snapshot.rs), which parses once,
-writes the parsed catalogue to `target/dist-snapshots/` as postcard, and lets
-every later process decode it (627 ms → 85 ms). The snapshot's file name hashes
-the datapack *and* the sources that decide its encoding, so editing either
-misses rather than decoding stale bytes, and every failure path falls back to
-parsing — it can cost time, never correctness. The cache is `#[cfg(test)]`: the
-server always parses the datapack it was pointed at. Delete `target/` if you
-ever want to prove a run from cold.
-
-Tests that need a database build a fresh one with the migrations, so the suite
-runs the same on a fresh clone, in a `git worktree` and in CI. Plain
-`cargo test` still works for a single filtered test, but prefer nextest for
-anything broad.
-
-`e2e_create::full_login_to_character_create` — the full path (login server →
-game server: create, relogin, restart, re-select, re-enter, logout, DB
-assertions) — runs green in the ordinary suite.
-
-It spent months timing out, and two recorded diagnoses were both wrong before a
-per-packet trace found the real one: the post-restart `CharacterSelect` was
-being swallowed by the **CharacterSelect flood protector** (`FloodProtector.ini`
-interval 30 ticks = 3 s), so the scripted client blocked forever on a
-`CharSelected` that was never coming. Server behaviour was retail-faithful
-throughout; the fix was to wait the window out. The lesson generalises: **a
-silent no-reply is what a flood-protector rejection looks like** — check
-`flood::action_for_opcode` before suspecting the session machinery.
-
-## Linting & formatting
-
-- **Rust**: `cargo fmt` (rustfmt, default style) and `cargo clippy --workspace --all-targets -- -D warnings`.
-  Pre-existing stylistic lints are grandfathered in `[workspace.lints.clippy]` (root `Cargo.toml`) —
-  delete an entry there, fix what surfaces, and commit both together to burn the list down.
-- **Frontend**: [Biome](https://biomejs.dev) (formatter + linter in one binary) — `cd web/dashboard`
-  then `bun run lint` / `bun run format`. Config in `web/dashboard/biome.json`.
-- **Tailwind classes**: `eslint-plugin-better-tailwindcss` (`bun run lint:tw`, config in
-  `web/dashboard/eslint.config.js`) — conflicting/duplicate/unknown classes and canonical forms
-  (`text-(--x)` over `text-[var(--x)]`). ESLint exists in the repo for these rules only.
-- **Pre-commit hook** runs both, scoped to what is staged. Activate once per clone:
-
-  ```
-  git config core.hooksPath .githooks
-  ```
-
-  Bypass in an emergency with `git commit --no-verify`.
+See [LICENSE.md](LICENSE.md).

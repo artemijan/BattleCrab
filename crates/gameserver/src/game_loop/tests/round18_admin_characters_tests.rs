@@ -1,5 +1,4 @@
-//! Round 18 parity: admin batch A1 — characters and moderation
-//! (`docs/salvation/parity-audit-2026-12-24-round18-admin-characters.md`).
+//! Round 18 parity: admin batch A1 — characters and moderation.
 
 use super::*;
 

@@ -1,5 +1,4 @@
-//! Round 23 backlog: items and data
-//! (`docs/salvation/parity-audit-2026-12-24-round23-backlog-items-data.md`).
+//! Round 23 backlog: items and data.
 
 use super::*;
 

@@ -1,5 +1,4 @@
-//! Round 16 parity audit: admin, moderation, services, infrastructure
-//! (`docs/salvation/parity-audit-2026-12-24-round16-admin-services.md`).
+//! Round 16 parity audit: admin, moderation, services, infrastructure.
 
 use super::petition_tests::petition_body;
 use super::*;

@@ -1,5 +1,5 @@
 //! Round 17 parity audit: map, info and premium packets (core-network batch
-//! 13, second half; `docs/salvation/parity-audit-2026-12-24-round17-map-info-premium-packets.md`).
+//! 13, second half).
 
 use super::*;
 

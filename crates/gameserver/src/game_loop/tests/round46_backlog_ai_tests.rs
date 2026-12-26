@@ -1,5 +1,4 @@
-//! Round 46 backlog, swing/summon tail
-//! (`parity-audit-2026-12-24-round46-backlog-ai.md`). Deterministic: every
+//! Round 46 backlog, swing/summon tail. Deterministic: every
 //! roll is forced, and no wall clock is read.
 
 use super::*;

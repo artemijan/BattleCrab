@@ -1,7 +1,6 @@
 //! Round 21: the voiced commands' internals — `ChatAdmin`, the `ChatGeneral`
 //! split, `Offline`'s registration, `Banking`, `Premium`, and `AutoPlay`'s
-//! panel, pages and login/logout listeners
-//! (`parity-audit-2026-12-24-round21-voiced-commands.md`).
+//! panel, pages and login/logout listeners.
 
 use super::*;
 use crate::game_loop::automation::play;

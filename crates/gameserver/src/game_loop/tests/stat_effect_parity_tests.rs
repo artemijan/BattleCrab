@@ -1,6 +1,5 @@
 //! Parity round 11: the typed stat effects of `build/stats.rs`, checked
-//! against L2J_Mobius 368d1d560b0
-//! (`docs/salvation/parity-audit-2026-12-23-round11-stat-effects.md`).
+//! against L2J_Mobius 368d1d560b0.
 
 use super::*;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};

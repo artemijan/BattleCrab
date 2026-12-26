@@ -1,5 +1,4 @@
-//! Round 27 backlog, NPC/combat slice
-//! (`parity-audit-2026-12-24-round27-backlog-npc-combat.md`). Deterministic:
+//! Round 27 backlog, NPC/combat slice. Deterministic:
 //! no roll is left unpinned, no wall clock.
 
 use super::*;

@@ -1,5 +1,4 @@
-//! Round 6 parity (quests below 10000, the top start levels): the tests of
-//! the fixes in `docs/salvation/parity-audit-2026-12-23-round6-quests-c.md`,
+//! Round 6 parity (quests below 10000, the top start levels),
 //! on the real templates and htmls.
 
 use super::super::talking_island_tests::{PLAYER, npc_here, ti_world};

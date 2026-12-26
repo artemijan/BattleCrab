@@ -1,5 +1,4 @@
-//! Round 27 backlog: the admin slice
-//! (`docs/salvation/parity-audit-2026-12-24-round27-backlog-admin.md`).
+//! Round 27 backlog: the admin slice.
 
 use super::*;
 

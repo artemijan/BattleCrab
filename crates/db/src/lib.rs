@@ -19,7 +19,7 @@
 //!   as `commands`.
 //!
 //! The `db` crate may depend on `data` and `entities` (and external crates);
-//! it never names `geo`, `network` or `gameserver` (docs/maintainability.md).
+//! it never names `geo`, `network` or `gameserver` (docs/CONVENTIONS.md).
 
 use std::thread::JoinHandle;
 

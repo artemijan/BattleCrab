@@ -1,5 +1,5 @@
 //! Round 22 parity: quests batch 11 — Balthus Knights, Herphah, Best Choice,
-//! Blacksmith's Soul (`docs/salvation/parity-audit-2026-12-24-round22-quests-b11-balthus.md`).
+//! Blacksmith's Soul.
 
 use super::ertheia_tests::npc_log_counts;
 use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};

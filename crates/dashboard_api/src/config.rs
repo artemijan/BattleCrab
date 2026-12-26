@@ -321,9 +321,7 @@ impl DashboardConfig {
 
             registration_enabled: p.get_bool("RegistrationEnabled", true),
             min_password_length: p.get_int("MinPasswordLength", 8) as usize,
-            // The client's login box caps out well before the column does; see
-            // DASHBOARD.md §12 open question 5 — confirm against the real
-            // client before launch.
+            // The client's login box caps out well before the column does.
             max_password_length: p.get_int("MaxPasswordLength", 45) as usize,
             max_login_length: p.get_int("MaxLoginLength", 45) as usize,
             // `.max(1)`: zero would make the feature unreachable while looking

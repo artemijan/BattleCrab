@@ -121,8 +121,7 @@ pub async fn find_by_name(db: &DatabaseConnection, name: &str) -> ApiResult<Opti
 /// Player count for the public status endpoint.
 ///
 /// Caveat worth remembering: this reads persisted `online` flags, so a hard
-/// crash can leave them set — it says nothing about whether the process is up
-/// (DASHBOARD.md §12 open question 3).
+/// crash can leave them set — it says nothing about whether the process is up.
 pub async fn online_count(db: &DatabaseConnection) -> ApiResult<i64> {
     let count = Entity::find()
         .filter(Column::Online.ne(0))

@@ -9,7 +9,7 @@
 //! ends when the mentee awakens or passes level 85 (graduation), or when either
 //! side cancels it; both leave the mentor a penalty before the next mentee.
 //!
-//! Java bugs fixed here (`docs/PLAN_SALVATION.md`):
+//! Java bugs fixed here:
 //! * F103: the mentor's skills are taken away once their last mentee goes.
 //!   Java tests `getMentees(id) == null`, which an empty list never is.
 //! * F104: the graduation message to the mentee names the mentor, not the

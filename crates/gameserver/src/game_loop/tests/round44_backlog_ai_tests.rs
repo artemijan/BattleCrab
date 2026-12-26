@@ -1,5 +1,4 @@
-//! Round 44 backlog, despawn/stun tail
-//! (`parity-audit-2026-12-24-round44-backlog-ai.md`). Deterministic: no roll
+//! Round 44 backlog, despawn/stun tail. Deterministic: no roll
 //! is drawn that decides an outcome, and no wall clock is read.
 
 use super::shift_click_tests::target_of;

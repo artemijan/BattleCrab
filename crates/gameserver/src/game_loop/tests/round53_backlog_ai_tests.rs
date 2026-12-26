@@ -1,5 +1,4 @@
-//! Round 53 backlog, script HP-hit tail
-//! (`parity-audit-2026-12-24-round53-backlog-ai.md`): the scripts whose Java
+//! Round 53 backlog, script HP-hit tail: the scripts whose Java
 //! calls `reduceCurrentHp` now make the same three-argument blow, the Golem
 //! Generator's vaccine asks for the caster's target, and `//kill` clears and
 //! restores an NPC's invul flag around its blow while `//kill_menu` does not.

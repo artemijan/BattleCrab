@@ -50,7 +50,7 @@ server each time the page asks the dashboard (§6, §10).
 
 Each server samples **itself** every 5 s into an in-memory ring. `dashboard_api` polls each server
 over an internal channel on loopback or a private network (the same idea as
-`loginserver::status_channel`, and the control channel DASHBOARD.md §16.6 describes) and is the
+`loginserver::status_channel`) and is the
 **sole writer** to a dedicated `metrics.db`.
 
 | Alternative | Why not |
@@ -449,7 +449,7 @@ Rates are computed client-side as each `sum` bucket over its own `intervalMs` (�
 refetches about once per bucket, never faster than the poll interval.
 
 **Charts are hand-rolled SVG** (`components/LineChart.tsx`, arithmetic in `lib/chart.ts`). There is
-no chart dependency, consistent with DASHBOARD.md §8.2 (§9 item 4).
+no chart dependency (§9 item 4).
 
 - **Rendering:** drawn at the container's measured pixel width (ResizeObserver) rather than through
   a scaled viewBox, so strokes and labels stay crisp. Static: no transitions or filters, within the
@@ -588,8 +588,7 @@ with the datapack.
    its monitor channel (§6), so the dashboard reads no other machine's disk.
 3. **Gaps when the dashboard is down.** The server-side ring (§4) covers a deploy. A longer outage
    leaves a hole in the chart, which is the honest rendering rather than an interpolated one.
-4. **No chart library.** Charts are hand-rolled SVG (§6a), in keeping with `docs/DASHBOARD.md`
-   §8.2's habit of minimizing dependencies, and static SVG stays inside the mobile GPU budget.
+4. **No chart library.** Charts are hand-rolled SVG (§6a), to keep dependencies few, and static SVG stays inside the mobile GPU budget.
 5. **Login and game on separate machines.** Supported on a trusted private network: every channel
    between the dashboard and the servers may bind a private-network address, and nothing wider
    (§4's bind rule). Metrics, the client list, kicks, status and log search then all work across

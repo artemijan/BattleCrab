@@ -1,5 +1,4 @@
-//! Round 42 backlog, follow tail
-//! (`parity-audit-2026-12-24-round42-backlog-ai.md`). Deterministic: rolls
+//! Round 42 backlog, follow tail. Deterministic: rolls
 //! are forced where a swing draws them, no wall clock is read.
 
 use super::*;

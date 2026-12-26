@@ -98,9 +98,7 @@ pub fn client_ip(headers: &HeaderMap, peer: &std::net::SocketAddr) -> String {
 }
 
 /// Account names must survive the round trip into the game client's login box.
-/// Restricting to ASCII alphanumerics keeps us inside what the client accepts;
-/// see DASHBOARD.md §12 open question 5 — this needs confirming against a
-/// real client before launch, and is deliberately conservative until then.
+/// Restricting to ASCII alphanumerics keeps us inside what the client accepts.
 pub fn validate_login(login: &str, config: &DashboardConfig) -> ApiResult<String> {
     let normalized = accounts::normalize_login(login);
 

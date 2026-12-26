@@ -14,7 +14,7 @@
 //! - is attackable by whoever may attack its summoner;
 //! - vanishes after `despawnDelay`.
 //!
-//! Java bugs fixed here (docs/PLAN_SALVATION.md):
+//! Java bugs fixed here:
 //! - **F45** `Doppelganger.doAttack` and `Trap.doAttack` call
 //!   `sendDamageMessage` on top of the one `reduceCurrentHp` already sends,
 //!   so every hit was announced twice. The port sends it once (traps already

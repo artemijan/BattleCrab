@@ -1,5 +1,4 @@
-//! Round 45 backlog, respawn and saved-move tail
-//! (`parity-audit-2026-12-24-round45-backlog-ai.md`). Deterministic: no roll
+//! Round 45 backlog, respawn and saved-move tail. Deterministic: no roll
 //! decides an outcome, and no wall clock is read.
 
 use super::*;

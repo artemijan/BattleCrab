@@ -1,5 +1,4 @@
-//! Round 15: residences, vehicles, minigames and the seasonal frame
-//! (`parity-audit-2026-12-24-round15-residences-minigames-seasonal.md`).
+//! Round 15: residences, vehicles, minigames and the seasonal frame.
 
 use super::*;
 use crate::game_loop::activities::monster_race;

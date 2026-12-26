@@ -1,80 +1,54 @@
-# Scope — what this server deliberately does not do
+# Scope
 
-The port is complete. This file records what was **decided against**, so that an
-absent feature is not mistaken for unfinished work, and so a future audit does
-not re-derive an answer that already exists.
+What this server leaves out on purpose, so that a missing feature is not taken
+for a bug.
 
-The rule these decisions follow: *a shipped config file proves nothing on its
-own*. Check that Java parses **and** consumes a key before calling its absence a
-gap — `Custom/PcCafe.ini` looks authoritative and is dead in Java itself
-(`Config.java` never opens it; the live PC-cafe keys are in `PremiumSystem.ini`).
+It is a **Salvation** server (protocol 140). Content of earlier and later
+chronicles is not here, even where Mobius still carries leftovers of it:
+territory war, siegable clan halls and Seven Signs, for example.
 
-## Chronicle
+## Left out
 
-This is a **Salvation** server (protocol 140). What belongs to an earlier or a
-later chronicle is not ported. Salvation's Java still carries some of it, dead:
-
-| Not ported | Why |
+| Feature | Why |
 |---|---|
-| Territory war, siegable clan halls | Gone from the game by Salvation. |
-| Seven Signs (`SSQZone`, 41 zones) | Same. |
+| MariaDB | SQLite by default, or [PostgreSQL](DATABASE.md#postgresql) |
+| The Swing server window | The server has no screen |
+| Mobius' `tools/` | Not needed to run a server |
+| Loading scripts at run time (`//script_load`, `//quest_reload`, `//script_dir`) | Scripts are compiled into the server |
+| Forums on the community board | This datapack uses its own board |
+| Mobius' `Custom/*.ini` extras that are switched off here, such as offline play and weddings | Only the ones this datapack turns on are built |
 
-What is open rather than decided against is in
-[PLAN_SALVATION.md](PLAN_SALVATION.md).
+Switched off by the configuration, as in Mobius: the prime shop, the PC Café, the
+Lucky Game, VIP attendance, the secondary password, `.lang` and
+`.changepassword`.
 
-## Dropped by decision
+## Quests that cannot be finished
 
-| Not ported | Why |
+The datapack or the Mobius scripts lack something these need:
+
+| Quest | What is missing |
 |---|---|
-| The MariaDB backend | SQLite by default, PostgreSQL as an option. See [DATABASE.md](DATABASE.md#postgresql). |
-| The Java Swing server UI | A GUI on a headless server process. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #10. |
-| Java's `tools/` tree | Not ported. |
-| Runtime script loading (`//script_load`, `//quest_reload`, `//script_dir`) | Architecturally N/A: scripts are compiled in, so there is no runtime loader to drive. See [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) #3. |
+| 465 | Nothing frees a Fairy Citizen (32923), so no Mark of Friendship is given |
+| 482, 483, 10353 | Kyuori, Ende and Rieyi spawn nowhere |
+| 10876, 10882, 10883 | No source for the stew, the storybooks and the two bosses |
 
-## Mobius `Custom/*.ini`
+## Settings with no effect
 
-The Mobius `config/Custom/*` features are out of scope **except any this dist
-enables**. The audit ran: all 17 features enabled here are ported, consumed and
-tested. The three whose consumers are least obvious, recorded so the next audit
-need not re-derive them: L2Walker protection in `game_loop/social/chat/`, the
-private-store spacing rule in `game_loop/commerce/private_store.rs`, and the
-boss spawn announcement in `model/npc.rs`. Fourteen further `Custom/*` files are
-genuinely disabled on this dist and stay out — among them `FakePlayers.ini` and
-`OfflinePlay.ini`.
-
-## Measured, and correctly out of scope
-
-Not gaps — an audit reached these and they are off-chronicle, config-disabled,
-or unimplemented in Java too:
-
-the prime shop, the PC Café, the Lucky Game, VIP attendance and the secondary
-password (the configuration turns each off), and 13 base opcodes that are `null` in
-Java's own enum (`SOCIAL_ACTION`, `CHANGE_MOVE_TYPE`, `CHANGE_WAIT_TYPE`,
-`REQUEST_EVALUATE`, `REQUEST_MAGIC_LIST`, `NET_PING`, `REQUEST_SSQ_STATUS`,
-`REQUEST_BUY_PROCURE` among them). `.lang` and `.changepassword` are disabled in this
-dist's config. The 17 `quests/not_done` classes load in Java and do nothing, so
-their absence *is* parity.
+These keys in `Rates.ini` are read but do nothing yet: `RateInstanceXp`,
+`RateInstanceSp`, `RateInstancePartyXp`, `RateInstancePartySp`, and
+`BossDropEnable`, `BossDropMinLevel`, `BossDropMaxLevel`, `BossDropList`.
 
 ## The level cap
 
-`MaximumPlayerLevel` is read and immediately incremented in Java
-(`PLAYER_MAXIMUM_LEVEL++`), so the shipped `110` reaches `ExperienceData` as 111
-and `MAX_LEVEL` names the row *above* the highest attainable level. The port
-does the same arithmetic (`data/experience.rs`): `experience.xml` declares
-`maxLevel="110"` and `maxPetLevel="110"`, so players and pets both stop at 110,
-and the level-111 row only bounds the exp.
+Players and pets stop at level 110. As in Java, `MaximumPlayerLevel` is raised
+by one when it is read: level 111 in `experience.xml` only marks where 110 ends.
 
-## How a gap is recorded
+## Tests that guard this
 
-A behaviour deliberately skipped inside a shipped feature gets a
-`TODO(<tag>)` comment **at the exact spot**, naming what the Java source does.
-The inventory of those markers is an assertion, not prose:
-`crates/tools/tests/coverage_census.rs::deferral_markers_match_the_recorded_inventory`
-fails the build when a marker is added without being recorded, or closed without
-being removed. It currently expects none: the last markers were closed on
-2026-12-21.
+In `crates/tools/tests/`:
 
-The same shape guards persistence:
-`crates/tools/tests/persistence_census.rs` holds the list of tables Java writes
-and this server does not, and fails the moment the db layer starts writing one
-of them.
+- `deferral_markers_match_the_recorded_inventory` lists every `TODO(<tag>)` in
+  the code, today none. It fails when one is added or removed without updating
+  the list.
+- `persistence_census.rs` lists the tables and columns Java writes and this
+  server does not.

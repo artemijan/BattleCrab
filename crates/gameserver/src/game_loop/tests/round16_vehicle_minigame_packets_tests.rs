@@ -1,5 +1,4 @@
-//! Round 16 parity audit: vehicles, mini-games and events packets
-//! (`docs/salvation/parity-audit-2026-12-24-round16-vehicle-minigame-packets.md`).
+//! Round 16 parity audit: vehicles, mini-games and events packets.
 
 use super::*;
 

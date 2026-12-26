@@ -33,8 +33,7 @@ env:
 
 jobs:
   # The tests are compiled once into a nextest archive, then run in four
-  # shards side by side (`--partition hash:i/4`); see
-  # docs/test-suite-optimization.md, plan A. Debug info is off on CI: the big
+  # shards side by side (`--partition hash:i/4`). Debug info is off on CI: the big
   # test binaries link much faster, and a failure's backtrace keeps function
   # names (only line numbers are lost).
   build-test:
@@ -129,7 +128,7 @@ jobs:
   # Source-only gates, side by side with the build so they add nothing to the
   # critical path: duplicated code (`cargo dupes check` against dupes.toml and
   # .dupes-ignore.toml) and unused dependencies (`cargo shear`). Neither
-  # compiles anything. See docs/maintainability.md.
+  # compiles anything. See docs/CONVENTIONS.md.
   source-checks:
     name: Dupes & shear
     runs-on: ubuntu-latest
@@ -163,7 +162,7 @@ jobs:
 
   # What the pre-commit hook checks, for commits that skipped it: formatting,
   # and clippy with every warning an error, which includes the function-size
-  # ratchets (docs/maintainability.md). The toolchain is pinned: a newer
+  # ratchets (docs/CONVENTIONS.md). The toolchain is pinned: a newer
   # clippy brings new lints, and with `-D warnings` the runner image's next
   # update would fail a push that changed nothing. Raise it together with the
   # local toolchain. No cache on purpose: the repository's 10 GB are full, and

@@ -6,7 +6,7 @@
 //!
 //! They sit in `World.static_regions` beside the static objects.
 //!
-//! Java bugs fixed here (docs/PLAN_SALVATION.md, **F267**): the upper fences
+//! Java bugs fixed here (**F267**): the upper fences
 //! have object ids of their own, which nobody is told to forget when they
 //! walk away. What a closed fence bars: see `geo::fences`.
 

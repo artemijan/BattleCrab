@@ -1,7 +1,6 @@
 //! Round 12 parity (scripts-handlers batch 8): the NPC bypass handlers, the
 //! retail board tabs, the user commands, the daily missions and the
-//! punishment handlers. See
-//! `docs/salvation/parity-audit-2026-12-23-round12-bypass-board-commands.md`.
+//! punishment handlers.
 
 use super::*;
 

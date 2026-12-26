@@ -1,6 +1,5 @@
 //! Round 14 parity: pet templates, crests, the recruitment board's boot load,
-//! the duel status broadcast and clan hall defaults
-//! (`parity-audit-2026-12-24-round14-pets-clans-daily.md`).
+//! the duel status broadcast and clan hall defaults.
 
 use super::*;
 

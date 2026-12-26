@@ -17,7 +17,7 @@
 //!   flips gets 2 Block Checker Coins, and the winning side's two best get 8
 //!   and 5 more. A tie pays nothing.
 //!
-//! Java bugs fixed here (docs/PLAN_SALVATION.md):
+//! Java bugs fixed here:
 //! - **F49** a side emptying in the lobby, before any match, ran `EndEvent`:
 //!   everyone still queued lost their buffs and was teleported out. Only a
 //!   running match ends now.

@@ -1,5 +1,4 @@
-//! Round 24 backlog, first half of "Other"
-//! (`docs/salvation/parity-audit-2026-12-24-round24-backlog-other-a.md`).
+//! Round 24 backlog, first half of "Other".
 
 use super::*;
 

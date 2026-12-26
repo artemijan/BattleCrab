@@ -1,5 +1,4 @@
-//! Round 30 backlog, arrival/UserInfo tail
-//! (`parity-audit-2026-12-24-round30-backlog-tail.md`). Deterministic: no
+//! Round 30 backlog, arrival/UserInfo tail. Deterministic: no
 //! roll is drawn, no wall clock.
 
 use super::round29_backlog_userinfo_tests::char_info_pending;

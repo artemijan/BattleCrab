@@ -1,5 +1,4 @@
-//! Round 20 parity: monster behaviours, servitor NPCs, spawns and vehicles
-//! (`parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md`).
+//! Round 20 parity: monster behaviours, servitor NPCs, spawns and vehicles.
 
 use super::boats_tests::dock;
 use super::boats_tests::wp;

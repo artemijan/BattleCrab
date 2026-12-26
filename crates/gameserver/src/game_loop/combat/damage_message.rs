@@ -11,7 +11,7 @@
 //! `EVADED` popup) never run and are not ported.
 //!
 //! `OlympiadGameManager.notifyCompetitorDamage` is not ported yet: the port's
-//! matches keep no per-competitor damage tally to feed (R22 in docs/PLAN_SALVATION.md).
+//! matches keep no per-competitor damage tally to feed (R22).
 
 use super::DamageHit;
 use crate::game_loop::world::World;

@@ -1,5 +1,4 @@
-//! Round 43 backlog, follow tail
-//! (`parity-audit-2026-12-24-round43-backlog-ai.md`). Deterministic: no roll
+//! Round 43 backlog, follow tail. Deterministic: no roll
 //! is drawn that decides an outcome, and no wall clock is read.
 
 use super::*;

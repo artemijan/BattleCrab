@@ -2,8 +2,7 @@
 //! `Guard.isAutoAttackable` for a monster, `CreatureAI.onActionDeath`'s walk,
 //! `callSkill`'s per-target consequences for player casters only,
 //! `AnnouncePkPvP`, `Guard.onAction`'s fake first-click attack — and the fake
-//! players' loot (`FakePlayerCanDropItems` / `FakePlayerCanPickup`)
-//! (`docs/salvation/parity-audit-2026-12-24-round44-backlog-npc.md`).
+//! players' loot (`FakePlayerCanDropItems` / `FakePlayerCanPickup`).
 //! Deterministic: the one drop roll runs on a seeded RNG.
 
 use super::*;

@@ -1,6 +1,4 @@
-//! Round 7 parity (quests batch 1: Kekropus' letters 40–76, 10736, 10737):
-//! the tests of the fixes in
-//! `docs/salvation/parity-audit-2026-12-23-round7-quests-a.md`, on the real
+//! Round 7 parity (quests batch 1: Kekropus' letters 40–76, 10736, 10737), on the real
 //! templates and htmls.
 
 use super::super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};

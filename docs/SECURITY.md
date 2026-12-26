@@ -1,7 +1,11 @@
 # Flood / abuse protection
 
 The anti-abuse layers this server runs, and the one gap left open.
-Written 2026-08-04.
+
+The website has its own: passwords and sessions in [DASHBOARD.md](DASHBOARD.md)
+§5, admin limits in §16.2, bot protection in §17. The servers' internal channels
+have no password; the address they listen on protects them
+([MONITORING.md](MONITORING.md) §4).
 
 ## The layers, from the outside in
 

@@ -1,6 +1,5 @@
 //! Round 22 parity: quests batch 5, the classic chains at 40–64 — Temple and
-//! Shadow Fox, Nikola 183–191, the Ice Merchant, the outlaw hunts
-//! (`docs/salvation/parity-audit-2026-12-24-round22-quests-b5-classic-chains.md`).
+//! Shadow Fox, Nikola 183–191, the Ice Merchant, the outlaw hunts.
 
 use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
 use super::tauti_tests::give_quest;

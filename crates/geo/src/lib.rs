@@ -12,7 +12,7 @@
 //! out in the `.l2j` on-disk format. Fences are in [`fences`].
 //!
 //! The `geo` crate may depend on `data` only (and external crates); it never
-//! names `db`, `network` or `gameserver` (docs/maintainability.md).
+//! names `db`, `network` or `gameserver` (docs/CONVENTIONS.md).
 
 pub mod doors;
 pub mod fences;

@@ -1,5 +1,4 @@
-//! Round 21 parity: admin batch A4 — residences and clans
-//! (`docs/salvation/parity-audit-2026-12-24-round21-admin-residences-clans.md`).
+//! Round 21 parity: admin batch A4 — residences and clans.
 
 use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;

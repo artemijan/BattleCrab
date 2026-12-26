@@ -1,6 +1,6 @@
 //! Round 14 parity (core-ai B4): auto play / auto use, the flood gates'
 //! refusal replies and double charges, and the bypass registry's lower-cased
-//! lookup. See `docs/salvation/parity-audit-2026-12-24-round14-automation-handlers-flood.md`.
+//! lookup.
 
 use super::flood_tests::set_flood_config;
 use super::*;

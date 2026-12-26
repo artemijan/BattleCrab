@@ -464,7 +464,7 @@ enum Blocked {
 /// A keyboard walk checks the geodata always, and one that runs into
 /// anything is put back where the server last agreed it stood.
 ///
-/// Java bug fixed here (docs/PLAN_SALVATION.md, **F268**): the wall stops
+/// Java bug fixed here (**F268**): the wall stops
 /// return "arrived" but keep `_move`, so the player counts as moving until
 /// the next order, and the far stop tells no client. Here every stop ends the
 /// move and sends `StopMove`.

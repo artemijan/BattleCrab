@@ -1,5 +1,4 @@
-//! Round 23 backlog, Network/packets second half
-//! (`parity-audit-2026-12-24-round23-backlog-net-b`).
+//! Round 23 backlog, Network/packets second half.
 
 use super::round15_party_window_rooms_tests::create_room_body;
 use super::*;

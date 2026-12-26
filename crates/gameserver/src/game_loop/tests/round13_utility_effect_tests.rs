@@ -1,5 +1,4 @@
-//! Round 13 parity audit, utility effects (`build/utility.rs`): the fixes
-//! from `docs/salvation/parity-audit-2026-12-23-round13-utility-effects.md`.
+//! Round 13 parity audit, utility effects (`build/utility.rs`).
 
 use super::*;
 use data::model::components::space::{Position, ZoneFlags};

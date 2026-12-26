@@ -44,7 +44,8 @@ l2r-migrate reset   --yes -u …    # roll all the way back
 l2r-migrate up -u jdbc:sqlite:salvation.db
 ```
 
-That creates all 107 tables and their indexes, and seeds the 13 grand-boss rows. Add the one row the login server
+That creates all tables and indexes and the starting rows. Some tables belong to
+features this server does not have, and stay empty. Add the one row the login server
 needs to know about a game server — either through the server's own
 registration handshake, or by hand:
 
@@ -100,10 +101,14 @@ the new shape.
 ## Regenerating entities
 
 Entities live in `crates/entities/src/entity`, one module per table. They are
-generated, not hand-written — the type fixes live in
-`tools/normalize_entities.py`, so a correction survives the next regeneration:
+generated, not hand-written. For one new table it is easier to write the module
+in the shape of its neighbours: `schema_parity.rs` checks it. To regenerate them
+all you need the script that fixes the types, which is no longer in the tree;
+the first command takes it from history:
 
 ```bash
+git show 42551abf7^:tools/normalize_entities.py > /tmp/normalize_entities.py
+
 # 1. a throwaway database with the current schema
 rm -f /tmp/schema.db
 cargo run -p migration -- up -u sqlite:///tmp/schema.db
@@ -111,7 +116,7 @@ cargo run -p migration -- up -u sqlite:///tmp/schema.db
 # 2. generate, then re-type from the declared column types
 cargo install sea-orm-cli --version 2.0.0        # once
 sea-orm-cli generate entity -u "sqlite:///tmp/schema.db?mode=ro" -o /tmp/gen --with-serde none
-python3 tools/normalize_entities.py /tmp/schema.db /tmp/gen crates/entities/src/entity
+python3 /tmp/normalize_entities.py /tmp/schema.db /tmp/gen crates/entities/src/entity
 ```
 
 Why the second step exists: `sea-orm-cli` infers Rust types from SQLite's
@@ -157,12 +162,6 @@ step, `l2r-migrate down -n 1`; to go back to a known-good file, stop the
 services and restore the copy. Note that rolling back
 `m20260801_000003_master_accounts` **drops every master account** — they have no
 `login`, and the pre-dashboard schema has nowhere to put them.
-
-## Which tables are in use
-
-All 107 are created; the Rust server currently reads or writes 57 of them. The
-rest belong to features that are not ported yet (forums, offline trade, instance
-timers, …) and exist so that porting one of them needs no schema work.
 
 ## PostgreSQL
 

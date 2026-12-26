@@ -1,5 +1,4 @@
-//! Round 26 backlog, movement slice
-//! (`parity-audit-2026-12-24-round26-backlog-movement.md`).
+//! Round 26 backlog, movement slice.
 
 use super::geo_vertical_tests::observe_paths;
 use super::skills_tests::fly::install_fence_region;

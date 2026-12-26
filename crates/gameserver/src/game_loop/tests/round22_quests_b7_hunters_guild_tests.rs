@@ -1,6 +1,5 @@
 //! Round 22, quests batch 7 (Hunters' Guild, Garden of Genesis, the Orbis
-//! and Spezion story): the fixes of
-//! `docs/salvation/parity-audit-2026-12-24-round22-quests-b7-hunters-guild.md`.
+//! and Spezion story).
 
 use super::hunters_guild_tests::{MATE, mate_on};
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};

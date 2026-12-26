@@ -1,6 +1,5 @@
 //! Round 21 parity: the GM shift-click windows, the user actions and the
-//! `voice` bypass
-//! (`docs/salvation/parity-audit-2026-12-24-round21-shiftclick-user-actions.md`).
+//! `voice` bypass.
 
 use super::shift_click_tests::shift_click;
 use super::*;

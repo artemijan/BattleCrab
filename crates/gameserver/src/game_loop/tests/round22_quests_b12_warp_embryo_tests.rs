@@ -1,5 +1,5 @@
 //! Round 22 parity: quests batch 12 — Dimensional Warp, Annihilated Plains,
-//! Embryo, Teredor (`docs/salvation/parity-audit-2026-12-24-round22-quests-b12-warp-embryo.md`).
+//! Embryo, Teredor.
 
 use super::penny_missions_tests::page;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};

@@ -1,5 +1,4 @@
-//! Round 29 backlog, AI/quest leftovers
-//! (`parity-audit-2026-12-24-round29-backlog-leftovers.md`). Deterministic:
+//! Round 29 backlog, AI/quest leftovers. Deterministic:
 //! no roll is left unpinned, no wall clock.
 
 use super::*;

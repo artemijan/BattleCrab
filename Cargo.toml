@@ -29,7 +29,7 @@ bytes = "1.12.1"
 rustc-hash = "2.1.3"
 # Pinned to the version SeaORM 2 links: the two must agree or `SqlitePool`
 # from `commons::db` and the one inside a `DatabaseConnection` become different
-# types (docs/PLAN_ORM_MIGRATION.md §2). Raw sqlx survives only until the last
+# types. Raw sqlx survives only until the last
 # hand-written query is ported.
 sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "macros"] }
 # The ORM. `default-features = false` drops the chrono/uuid/decimal value types
@@ -191,6 +191,6 @@ field_reassign_with_default = "allow"
 # Module files are `foo.rs` next to a `foo/` folder, never `foo/mod.rs` (round M7).
 mod_module_files = "warn"
 # Ratchets on function size. The thresholds are in clippy.toml: lower them
-# as big functions get split, never raise them (docs/maintainability.md).
+# as big functions get split, never raise them (docs/CONVENTIONS.md).
 too_many_lines = "warn"
 cognitive_complexity = "warn"

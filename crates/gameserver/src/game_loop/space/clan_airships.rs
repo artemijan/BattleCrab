@@ -18,7 +18,7 @@
 //! flies at 5% speed. An empty ship away from a dock disappears within 10 s
 //! (checked from its first minute). Energy Star Stones put fuel back.
 //!
-//! Java bugs fixed here (docs/PLAN_SALVATION.md):
+//! Java bugs fixed here:
 //! - **F55** `AirShipManager.removeAirShip` writes the licence's fuel to the
 //!   database *before* copying the ship's fuel into it, so the database
 //!   always held the previous flight's fuel. The port stores the ship's.

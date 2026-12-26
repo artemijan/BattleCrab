@@ -1,5 +1,4 @@
-//! Round 52 backlog, script reduceCurrentHp messages
-//! (`parity-audit-2026-12-24-round52-backlog-ai.md`): a script's
+//! Round 52 backlog, script reduceCurrentHp messages: a script's
 //! `npc.reduceCurrentHp(amount, attacker, null)` runs the whole three-argument
 //! `Creature.reduceCurrentHp` — the attacker's `sendDamageMessage`, the
 //! `Summon`/`Doppelganger` received-damage line — and the `onAttack` it

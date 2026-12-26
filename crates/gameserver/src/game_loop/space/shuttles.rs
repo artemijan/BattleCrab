@@ -9,7 +9,7 @@
 //! ferries and airships and are where the lift is. Java does not count a lift
 //! among what forbids bookmarks, couple actions or enchanting.
 //!
-//! Java bugs fixed here (docs/PLAN_SALVATION.md):
+//! Java bugs fixed here:
 //! - **F266** The way off is any point the client names, however far: a free
 //!   teleport to anywhere. It must be as near as the way on (1000). Who
 //!   teleports away from a lift stays in its list of passengers, and can never

@@ -2,8 +2,7 @@
 //! legs of `Guard.isAutoAttackable` / `Guard.onAction` (and
 //! `Player.isAutoAttackable`'s `Guard` arm) behind `FactionSystem.ini`, and the
 //! skill-see scan for a decoy, totem, trap or Incarnation caster, centred on
-//! the player and crediting the support hate to the player behind it
-//! (`docs/salvation/parity-audit-2026-12-24-round45-backlog-npc.md`).
+//! the player and crediting the support hate to the player behind it.
 //! Deterministic: nothing here rolls.
 
 use super::*;

@@ -1,6 +1,6 @@
 //! `org.l2jmobius.gameserver.model.World` — the single owner of all mutable
 //! game state. Exactly one thread (the game thread) ever touches it, so it holds
-//! no locks (THREADING_MODEL §1, challenge #2).
+//! no locks (THREADING_MODEL §1).
 //!
 //! Through G2 it carries the tick counter, the scheduler, the connected-client
 //! sessions, and the login-link bookkeeping. Object registries, the region grid,

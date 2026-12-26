@@ -1,6 +1,5 @@
 //! Round 8 of the parity audit, quests batch 3: Ertheia, Queen Navari's
-//! letters and the Seal line
-//! (docs/salvation/parity-audit-2026-12-23-round8-quests.md).
+//! letters and the Seal line.
 
 use super::super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::super::tauti_tests::give_quest;

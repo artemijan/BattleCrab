@@ -1,5 +1,4 @@
-//! Round 15 parity: party window, party rooms and adena distribution
-//! (`parity-audit-2026-12-24-round15-party-window-rooms`).
+//! Round 15 parity: party window, party rooms and adena distribution.
 
 use super::*;
 

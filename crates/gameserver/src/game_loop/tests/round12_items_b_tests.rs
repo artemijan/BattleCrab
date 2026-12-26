@@ -1,7 +1,6 @@
 //! Parity round 12, items B: `Item.isAvailable()` on the item rows, the
 //! condition classes' `isPlayer()` gates, `Item.pickupMe`'s multisell reset
 //! and the mana a newly created shadow item starts with.
-//! (docs/salvation/parity-audit-2026-12-23-round12-items-b.md)
 
 use super::*;
 use commons::network::PacketReader;

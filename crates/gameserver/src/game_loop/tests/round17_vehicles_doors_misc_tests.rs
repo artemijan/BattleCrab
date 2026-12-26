@@ -1,7 +1,6 @@
 //! Round 17: vehicles, doors, minigames and the remaining player tasks
 //! (`Door`, `DoorStat`, `RaceManager`, `BroadcastingTower`, Krateis' Cube,
-//! the Underground Coliseum, `IllegalPlayerActionTask`;
-//! `parity-audit-2026-12-24-round17-vehicles-doors-misc.md`).
+//! the Underground Coliseum, `IllegalPlayerActionTask`).
 
 use super::arena_event_tests::{Rx, clock, coliseum, cube, fight};
 use super::*;

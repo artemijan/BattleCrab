@@ -1,5 +1,4 @@
-//! Round 25 backlog: the quests slice
-//! (docs/salvation/parity-audit-2026-12-24-round25-backlog-quests.md).
+//! Round 25 backlog: the quests slice.
 
 use super::freya_line_tests::{beside, seconds};
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};

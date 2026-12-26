@@ -6,7 +6,7 @@
 //! ([`store`]).
 //!
 //! May depend on `commons`, `entities` and external crates only; never on
-//! `geo`, `db`, `network` or `gameserver` (docs/maintainability.md).
+//! `geo`, `db`, `network` or `gameserver` (docs/CONVENTIONS.md).
 
 pub mod action_data;
 pub mod admin_data;

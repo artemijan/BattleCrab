@@ -1,5 +1,4 @@
-//! Round 24 backlog: items, skills and data
-//! (`docs/salvation/parity-audit-2026-12-24-round24-backlog-items-skills.md`).
+//! Round 24 backlog: items, skills and data.
 
 use super::*;
 

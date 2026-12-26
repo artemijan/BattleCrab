@@ -1,5 +1,4 @@
-//! Round 24 backlog, NPC/AI slice
-//! (`parity-audit-2026-12-24-round24-backlog-npc-ai.md`).
+//! Round 24 backlog, NPC/AI slice.
 
 use super::*;
 use crate::game_loop::npc;

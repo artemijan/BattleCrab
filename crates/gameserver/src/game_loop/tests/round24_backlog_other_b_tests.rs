@@ -1,5 +1,4 @@
-//! Round 24 backlog, second half of "Other"
-//! (`docs/salvation/parity-audit-2026-12-24-round24-backlog-other-b.md`).
+//! Round 24 backlog, second half of "Other".
 
 use super::flood_tests::set_flood_config;
 use super::*;

@@ -1,5 +1,4 @@
-//! Round 23 backlog: the quests slice
-//! (docs/salvation/parity-audit-2026-12-24-round23-backlog-quests.md).
+//! Round 23 backlog: the quests slice.
 
 use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::tauti_tests::give_quest;

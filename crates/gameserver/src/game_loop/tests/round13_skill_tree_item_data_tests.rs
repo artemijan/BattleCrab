@@ -1,5 +1,5 @@
 //! Round 13 parity: skill trees, enchanting, item systems, talisman
-//! sub-levels (`docs/salvation/parity-audit-2026-12-23-round13-skill-trees-item-data.md`).
+//! sub-levels.
 //!
 //! The loader tests read the real dist files; the game-loop tests drive the
 //! paths the audit fixed.

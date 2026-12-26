@@ -1,5 +1,4 @@
-//! Round 23, the backlog's bosses/instances lines
-//! (`parity-audit-2026-12-24-round23-backlog-bosses.md`). Deterministic:
+//! Round 23, the backlog's bosses/instances lines. Deterministic:
 //! every roll that matters is forced.
 
 use super::tvt_tests::fighting_arena;

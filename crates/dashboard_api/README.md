@@ -19,8 +19,9 @@ export DASHBOARD_SESSION_SECRET="$(openssl rand -hex 32)"
 #    which embeds dist/ into the binary.
 cd web/dashboard && bun install && bun run build && cd -
 
-# 3. Run from the repo root, so the relative DB path in Dashboard.ini resolves.
-cargo run -p dashboard_api
+# 3. Run it, with the full path of the database (see below).
+DIST_GAME_CONFIG_DASHBOARD_URL="jdbc:sqlite:$PWD/salvation.db?journal_mode=WAL&busy_timeout=5000" \
+  cargo run -p dashboard_api
 ```
 
 `cargo build` never requires Bun: `build.rs` creates the (gitignored) `web/dashboard/dist`
@@ -48,22 +49,19 @@ It must also stay stable across restarts. Changing it invalidates every session 
 outstanding reset link, which makes rotation the deliberate "log everyone out" switch.
 
 `deploy-dashboard.sh` writes it to a chmod-600 env file on the server, loaded by the systemd unit
-via `EnvironmentFile=`, so it appears neither in the unit (`systemctl cat`) nor in the repo. Apply
-the same rule to the SMTP password when D3 lands.
+via `EnvironmentFile=`, so it appears neither in the unit (`systemctl cat`) nor in the repo.
 
 ### The database path is the thing that goes wrong
 
-`URL` is relative to the **working directory**, and the database is gitignored — so it exists in
-your main checkout but *not* in a fresh git worktree. Start the server from the wrong directory and
-you are pointing at a file that isn't there.
+A relative `URL` is resolved against the folder of the **executable**, not the one you are in. Run
+from a checkout, that is `target/debug/`, where there is no database. Set an absolute path.
 
 The server now refuses to start in both failure modes, naming the absolute path it tried:
 
-- **File missing** — it will not create one. Run from the directory holding the real
-  `salvation.db`, or set an absolute path:
+- **File missing** — it will not create one. Set an absolute path:
   `DIST_GAME_CONFIG_DASHBOARD_URL="jdbc:sqlite:/abs/path/salvation.db?journal_mode=WAL&busy_timeout=5000"`.
 - **File present but not the game DB** (no `accounts`/`characters`) — typically a 4 KB empty file
-  left behind by an earlier run from the wrong directory. Delete it and fix the path.
+  left behind by an earlier run with the wrong path. Delete it and fix the path.
 
 Both used to be silent: `commons::db::init` opens with `create_if_missing(true)`, so a wrong path
 produced an empty database and every request then failed with `no such table: characters` — a
@@ -96,11 +94,10 @@ The proxy keeps everything same-origin so the session cookie behaves exactly as 
 ## Tests
 
 ```bash
-cargo test -p dashboard_api
+cargo nextest run -p dashboard_api
 ```
 
-31 unit tests plus 14 integration tests that drive the real axum router against an in-memory SQLite
-DB using the shipped `accounts`/`characters` DDL. The most important one is
+Unit tests, and integration tests that drive the real axum router. The most important one is
 `register_stores_the_hash_the_game_client_expects` — it is the acceptance test for the whole
 design.
 
@@ -148,13 +145,13 @@ Password-reset and email-verification links are delivered by `mail.rs` over SMTP
 
 | Setting | Where | Example |
 | --- | --- | --- |
-| `SmtpHost` | `Dashboard.ini` | `email-smtp.eu-west-1.amazonaws.com` |
-| `SmtpPort` | `Dashboard.ini` | `587` |
-| `SmtpFrom` | `Dashboard.ini` | `BattleCrab <no-reply@battlecrab.com>` |
+| `DASHBOARD_SMTP_HOST` | environment | `email-smtp.eu-west-1.amazonaws.com` |
+| `DASHBOARD_SMTP_PORT` | environment | `587` |
+| `DASHBOARD_SMTP_FROM` | environment | `BattleCrab <no-reply@battlecrab.com>` |
 | `DASHBOARD_SMTP_USERNAME` | environment | SES SMTP username |
 | `DASHBOARD_SMTP_PASSWORD` | environment | SES SMTP password |
 
-Leave `SmtpHost` empty to disable sending: links are written to the log instead, which is how local
+Leave `DASHBOARD_SMTP_HOST` unset to disable sending: links are written to the log instead, which is how local
 development works without an SES account. The server warns at boot when email is off.
 
 Things that will bite you, roughly in the order they usually do:
@@ -165,5 +162,5 @@ Things that will bite you, roughly in the order they usually do:
 2. **The endpoint is `email-smtp.`, not `smtp.`** — `email-smtp.<region>.amazonaws.com`.
 3. **The sandbox blocks real players.** A new SES account can only send *to* verified addresses, at
    200/day and 1/second. Request production access before opening registration.
-4. **`SmtpFrom` must be a verified identity** in SES — in production as well as in the sandbox.
+4. **`DASHBOARD_SMTP_FROM` must be a verified identity** in SES — in production as well as in the sandbox.
 5. **The port picks the TLS mode**: 587/25/2587 STARTTLS, 465/2465 TLS from the first byte.

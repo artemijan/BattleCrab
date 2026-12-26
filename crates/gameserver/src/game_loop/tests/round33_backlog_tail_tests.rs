@@ -1,5 +1,4 @@
-//! Round 33 backlog, talk-stop/offline-trader tail
-//! (`parity-audit-2026-12-24-round33-backlog-tail.md`). Deterministic: no
+//! Round 33 backlog, talk-stop/offline-trader tail. Deterministic: no
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;

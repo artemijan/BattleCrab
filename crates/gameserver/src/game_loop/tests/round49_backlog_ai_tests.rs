@@ -1,5 +1,4 @@
-//! Round 49 backlog, Attackable target tail
-//! (`parity-audit-2026-12-24-round49-backlog-ai.md`): the NPC cast abort on
+//! Round 49 backlog, Attackable target tail: the NPC cast abort on
 //! `FORGET_OBJECT`, the minion idle-buff loop, `Npc.isAutoAttackable`'s
 //! summon arm, and `getHating`'s write-back behind `isAutoAttackable`.
 //! Deterministic: every draw has a single candidate, and no wall clock is

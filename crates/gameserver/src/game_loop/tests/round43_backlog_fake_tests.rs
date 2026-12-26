@@ -1,8 +1,7 @@
 //! Round 43 backlog, "fake" slice: the fake players' combat — who may attack
 //! them, the PvP flags both ways, the kill rewards, their shots, the aggro
 //! picks of `AttackableAI.thinkActive`, the bot report — and that all of it
-//! stays inert with `EnableFakePlayers` off
-//! (`docs/salvation/parity-audit-2026-12-24-round43-backlog-fake.md`).
+//! stays inert with `EnableFakePlayers` off.
 //! Deterministic: nothing here rolls.
 
 use super::*;

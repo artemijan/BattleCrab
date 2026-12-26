@@ -9,10 +9,7 @@ codebase, why game logic reads like straight-line code, and why the port could
 translate Java handlers one-for-one without inheriting Java's 275 `synchronized`
 blocks.
 
-This document describes the model **as built**. The Java implementation it
-replaces is summarised in §3 and inventoried in the appendix; the object-graph
-decisions it rests on are in
-[JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md).
+Code comments cite the section numbers here, so they do not change.
 
 ---
 
@@ -247,9 +244,6 @@ These are enforced by structure and checked in review.
 
 ## 5. Trade-offs
 
-Honest ledger. The wins are structural; the remaining costs are real, and the
-ones that could be engineered away have been — see the retired list at the end
-of this section.
 
 ### What this buys
 
@@ -258,7 +252,7 @@ of this section.
 | **No locks in game logic** | No deadlocks, no lock ordering, no `Arc<Mutex<>>` noise. Handlers read like the Java they came from. |
 | **Deterministic ordering** | Systems run in the same order every tick. A whole class of Java races cannot occur, and reproducing a bug does not depend on thread interleaving. |
 | **Per-client packet ordering guaranteed** | Strictly more correct than Java, which loses ordering under load. |
-| **Tests are simple and fast** | A test builds a `World`, calls the system, asserts. No async runtime, no synchronization, no flakiness — which is how the suite reaches ~3,700 tests. |
+| **Tests are simple and fast** | A test builds a `World`, calls the system, asserts. No async runtime, no synchronization, no flakiness. |
 | **Parallelism where it pays** | Crypto, serialization, pathfinding and SQLite all run off the game thread, on all cores. |
 
 ### What it costs
@@ -268,16 +262,6 @@ of this section.
 | **One core for logic** | The ceiling is a single thread's throughput. It is now *measured* rather than guessed — `tick_busy_micros` gauges every tick's busy time against the 100 ms budget, and an overrun warning names the slowest steps — and the heavy work is already elsewhere; but it is a real ceiling, and the scaling path in §6 is not built. |
 | **Mid-handler DB reads had to be restructured** | Java calls JDBC inline in a handler; here that would block the world. Those sites split into request → continue-on-reply. This is **the one place** the port had to restructure logic rather than translate it, and it is a genuine porting hazard: the Java code reads as if the value is available now. (The *latency* of the split is no longer tick-quantized — the DB reply wakes the sleeping loop, so the continuation runs the moment the row arrives.) |
 | **A slow system stalls everything** | There is no preemption. One pathological loop delays every player, not just the one who triggered it. The per-step timings say *which* system it was, but cannot make it cheaper. |
-
-### Costs retired
-
-Rows this table used to carry, and what removed them:
-
-| | |
-|---|---|
-| ~~Up to one tick of added latency~~ | The tick sleep became a blocking receive on the unified event channel (§2): a packet, DB row or path reply is handled the moment it arrives instead of waiting out the remainder of the 100 ms. |
-| ~~No backpressure yet~~ | Both directions are pressure-managed (rule 3): Java's outbound `DropPackets` policy is ported, and the inbound in-flight permit cap — which Java itself lacks — bounds a flooder's memory. |
-| ~~`bevy_ecs` parallelism paid for but unused~~ | Compiled out: `default-features = false, features = ["std"]` drops the `async_executor` task pool, `bevy_reflect` and backtrace machinery from the build entirely. |
 
 ---
 
@@ -327,7 +311,7 @@ lets packets gather for up to 10 ms. A lone packet still goes out at once.
 `World`'s object registries are an **ECS** (Entity–Component–System) built on the
 standalone [`bevy_ecs`](https://crates.io/crates/bevy_ecs) crate — no other part
 of Bevy is used, and the crate itself is compiled `std`-only (no parallel
-executor, no reflection; §5 "costs retired").
+executor, no reflection).
 
 Instead of each game object being one large struct in a map, an object is an
 *entity* (an id) whose data lives in *components*. Components of the same shape
@@ -346,55 +330,3 @@ exactly the movers and casters rather than 34.9k idle NPCs.
 The component split itself is `crates/data/src/store.rs` (the
 `object_id → Entity` index; `Entity` never leaves that file) and
 `crates/data/src/model/components/`.
-
----
-
-## Appendix — the Java threading model this replaces
-
-Kept because every design choice above is a reaction to a row in these tables,
-and because a system here that ports a Java task manager has to match its rate.
-
-### Thread inventory of the running Java game server
-
-| Threads | Source | What runs there |
-|---|---|---|
-| AIO group, `max(2, cores−2)` | `ConnectionHandler` | socket I/O, decrypt, packet parse, encrypt, serialize |
-| Instant pool, `2 × cores` | `ThreadPool.INSTANT_POOL` | **client packet handlers — the game logic itself** |
-| Scheduled pool, `4 × cores` | `ThreadPool.SCHEDULED_POOL` | ~300 `schedule*` sites: cast completion, respawns, buff expiry, autosave |
-| High-priority scheduled pool, `scheduled/4` | `ThreadPool.HIGH_PRIORITY_SCHEDULED_POOL` | movement, AI think, attack ticks |
-| `GameTimeTaskManager` | dedicated thread, 100 ms loop | game-time ticks, day/night |
-| `LoginServerThread` | dedicated thread, blocking socket | game↔login link |
-| Swing EDT | `gameserver/ui` | the GUI — dropped, see [SCOPE.md](SCOPE.md) |
-
-Game logic therefore runs concurrently on four pools at once, guarded by 275
-`synchronized` sites, `ConcurrentHashMap`s and `volatile`s.
-
-### The task managers — Java is already tick-based, just multi-threaded
-
-`gameserver/taskmanager/*` is the discovery that shaped §2: per-creature work is
-**not** event-driven, it is fixed-rate sweeps over sharded sets. Each of these
-collapses into one system called from the single game loop at the same rate.
-
-| Task manager | Rate | Work |
-|---|---|---|
-| `MovementTaskManager` | 100 ms | `updatePosition()` over pools of ≤1000 moving creatures |
-| `AttackableThinkTaskManager` | 1 s | AI `onEvtThink()` for active monsters |
-| `CreatureAttackTaskManager` | 100 ms | attack hit/abort timing |
-| `CreatureFollowTaskManager` | 500/1000 ms | follow logic |
-| `AttackStanceTaskManager`, `PvpFlagTaskManager` | 1 s | combat stance timeout, PvP flag decay |
-| `DecayTaskManager`, `RespawnTaskManager`, `CreatureSeeTaskManager`, item timers, autosave | 1–10 s | corpse decay, respawns, aggro-range "see", item mana/lifetime |
-| `BuyListTaskManager` | 50 ms / 60 s | shop restock + persistence |
-
-### What the Java model does not guarantee
-
-Latent defects of that design, not features to preserve — each is answered by a
-rule in §4:
-
-- **No per-client packet ordering under load.** Two packets from one client can
-  execute concurrently or out of order.
-- **No inbound backpressure.** The instant pool's queue is unbounded.
-- **Races by design.** Creature sets are iterated while being mutated; stats are
-  read without locks. Tolerated because the JVM keeps them memory-safe.
-- **Reentrant-lock dependency.** Nested `synchronized` on one object is
-  everywhere (`doDie` → listeners → back into the creature) — which is precisely
-  what a per-object-lock port would have turned into deadlocks.

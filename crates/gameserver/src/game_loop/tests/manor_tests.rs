@@ -1576,7 +1576,7 @@ fn the_manor_manager_greets_its_lord() {
     assert_ne!(plain, lord);
 }
 
-// --- Parity audit 4 (docs/salvation/parity-audit-2026-12-23-round4-manor.md) --
+// --- Parity audit 4 --
 
 /// A `RequestBuySeed` body: `manorId, count, [seedId, count]*`.
 fn buy_seed_body(manor_id: i32, lines: &[(i32, i64)]) -> Vec<u8> {

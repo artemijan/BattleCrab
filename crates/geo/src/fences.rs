@@ -3,7 +3,7 @@
 //! while the server runs, so the list sits behind a lock the path worker
 //! reads too.
 //!
-//! Java bug fixed here (docs/PLAN_SALVATION.md, **F267**): `crossLinePart`
+//! Java bug fixed here (**F267**): `crossLinePart`
 //! takes a side of the fence for an endless line, and the crossing for good if
 //! either coordinate lies within the fence. A line past a corner is thus
 //! barred, though it never touches the fence. Here it must cross a side.

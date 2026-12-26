@@ -1,5 +1,4 @@
-//! Round 38 backlog, `useMagic`/`doCast` split
-//! (`parity-audit-2026-12-24-round38-backlog-tail.md`). Deterministic: no
+//! Round 38 backlog, `useMagic`/`doCast` split. Deterministic: no
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::round37_backlog_tail_tests::arrive_and_think;

@@ -1,5 +1,4 @@
-//! Round 48 backlog, Attackable tail
-//! (`parity-audit-2026-12-24-round48-backlog-ai.md`): `NpcAi.target` cleared
+//! Round 48 backlog, Attackable tail: `NpcAi.target` cleared
 //! where Java clears an `Attackable`'s `_target`, the walk home's living-target
 //! leg, and `Npc.isAutoAttackable` for an `Attackable` asker. Deterministic:
 //! no roll decides an assertion, and no wall clock is read.

@@ -1,6 +1,5 @@
 //! Round 9 of the parity audit, quests batch 4: Seven Signs, Rafforty's line
-//! to Freya, Beast Farm
-//! (docs/salvation/parity-audit-2026-12-23-round9-quests.md).
+//! to Freya, Beast Farm.
 
 use super::super::freya_line_tests::{beside, inner, stand_by};
 use super::super::level_81_tests::created;

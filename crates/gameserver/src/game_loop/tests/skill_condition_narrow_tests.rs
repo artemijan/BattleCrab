@@ -354,7 +354,7 @@ fn not_affected_by_skill_refuses_while_the_buff_is_on() {
 }
 
 // ---------------------------------------------------------------------------
-// Parity round 10 (`parity-audit-2026-12-23-round10-skill-conditions.md`)
+// Parity round 10
 // ---------------------------------------------------------------------------
 
 /// The message a condition sends on its own behalf, through the real

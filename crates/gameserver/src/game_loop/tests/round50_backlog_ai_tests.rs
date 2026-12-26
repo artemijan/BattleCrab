@@ -1,5 +1,4 @@
-//! Round 50 backlog, `isAutoAttackable` class tail
-//! (`parity-audit-2026-12-24-round50-backlog-ai.md`): `VillageMaster`,
+//! Round 50 backlog, `isAutoAttackable` class tail: `VillageMaster`,
 //! `SiegeFlag` and `UCTower`, then the sweep over every `instance/*.java`
 //! override (`Tower`, `Artefact`, `Defender`, `FortCommander`, `FriendlyMob`,
 //! `Npc`'s `isTargetable`, and the `canBeAttacked` answers). Deterministic:

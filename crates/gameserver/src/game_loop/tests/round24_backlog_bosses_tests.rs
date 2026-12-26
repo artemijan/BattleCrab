@@ -1,5 +1,4 @@
-//! Round 24 backlog: bosses and instances
-//! (`parity-audit-2026-12-24-round24-backlog-bosses.md`).
+//! Round 24 backlog: bosses and instances.
 
 use super::clan_hall_tests::mk_clan;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};

@@ -1,5 +1,5 @@
 //! Round 19 parity: the Crystal Caverns, the Altar of Shilen, the chambers and
-//! the dimensions (`docs/salvation/parity-audit-2026-12-24-round19-caverns-chambers.md`).
+//! the dimensions.
 
 use super::ai_others_tests::first_talk;
 use super::crystal_caverns_tests::{MATE, arrive, enter, pass, seven, stand, step_to};

@@ -12,7 +12,7 @@
 //! those first seen from afar. The traps of the Garden of Genesis were gone
 //! before their spell was cast.
 //!
-//! Round 20 (`parity-audit-2026-12-24-round20-dragon-valley-small-areas.md`):
+//! Round 20:
 //! the risen knights and the called dead go for the killing player, as Java's
 //! `killer` is, not for a summon; they, and the Fury Kikus, appear as ones
 //! summoned (`isSummonSpawn`).

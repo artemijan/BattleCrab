@@ -4,7 +4,7 @@
 //! table, shutdown and small utilities.
 //!
 //! The bottom of the workspace: depends on external crates only, never on
-//! another workspace crate (docs/maintainability.md).
+//! another workspace crate (docs/CONVENTIONS.md).
 
 pub mod audit;
 pub mod config;

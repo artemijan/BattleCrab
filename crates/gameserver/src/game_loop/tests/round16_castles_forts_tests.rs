@@ -1,5 +1,5 @@
 //! Round 16: castles and fortresses (`Castle`, `Tower`, `Defender`,
-//! `FortCommander`, `FortLogistics`; `parity-audit-2026-12-24-round16-castles-forts.md`).
+//! `FortCommander`, `FortLogistics`).
 
 use super::*;
 use crate::game_loop::siege::treasury;

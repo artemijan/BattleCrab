@@ -1,5 +1,4 @@
-//! Round 24 backlog, Network/packets second half
-//! (`parity-audit-2026-12-24-round24-backlog-net-b`).
+//! Round 24 backlog, Network/packets second half.
 
 use super::round14_npc_dialogs_messages_tests::npc_say_ids;
 use super::*;

@@ -1,6 +1,5 @@
 //! Round 17 parity audit: beauty shop, nicknames, contacts, petitions and the
-//! GM view packets (network batch 13, first half)
-//! (`docs/salvation/parity-audit-2026-12-24-round17-beauty-contacts-gm-packets.md`).
+//! GM view packets (network batch 13, first half).
 
 use super::*;
 
