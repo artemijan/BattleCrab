@@ -551,7 +551,6 @@
 			<drop>
 				<item id="6680" min="1" max="1" chance="1.161" /> <!-- Sealed Draconic Leather Armor -->
 				<item id="6371" min="1" max="1" chance="0.3" /> <!-- Demon Splinter -->
-				<item id="3936" min="1" max="1" chance="12.64" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="6707" min="15" max="45" chance="6.228" /> <!-- Sealed Draconic Leather Armor Part -->
 				<item id="6695" min="12" max="36" chance="2.905" /> <!-- Demon Splinter Blade -->
 				<item id="6578" min="1" max="1" chance="1.15" /> <!-- Blessed Scroll: Enchant Armor (S-grade) -->

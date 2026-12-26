@@ -2582,9 +2582,6 @@
 				<group chance="60">
 					<item id="1538" min="1" max="30" chance="100" /> <!-- Blessed Scroll of Escape -->
 				</group>
-				<group chance="60">
-					<item id="3936" min="1" max="10" chance="100" /> <!-- Blessed Scroll of Resurrection -->
-				</group>
 				<group chance="100">
 					<item id="57" min="9000000" max="11000000" chance="100" /> <!-- Adena -->
 				</group>

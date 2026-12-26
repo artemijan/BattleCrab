@@ -399,7 +399,6 @@
 			<drop>
 				<item id="57" min="6" max="13" chance="70" /> <!-- Adena -->
 				<item id="1061" min="1" max="1" chance="1.819" /> <!-- Major Healing Potion -->
-				<item id="737" min="1" max="1" chance="0.3" /> <!-- Scroll of Resurrection -->
 				<item id="36546" min="1" max="1" chance="0.3" /> <!-- Weapon Fragment (Low-grade) -->
 				<!-- Also drops herbs. -->
 				<item id="8600" min="1" max="1" chance="10" /> <!-- Herb of Life -->
@@ -476,7 +475,6 @@
 			<drop>
 				<item id="911" min="1" max="1" chance="0.3" /> <!-- Magic Necklace -->
 				<item id="57" min="10" max="23" chance="70" /> <!-- Adena -->
-				<item id="737" min="1" max="1" chance="0.3" /> <!-- Scroll of Resurrection -->
 				<!-- Also drops herbs. -->
 				<item id="8600" min="1" max="1" chance="10" /> <!-- Herb of Life -->
 				<item id="8601" min="1" max="1" chance="8" /> <!-- Major Herb of Life -->

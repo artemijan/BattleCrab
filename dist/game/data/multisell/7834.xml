@@ -11,12 +11,6 @@
 	</item>
 	<item>
 		<!-- Nebulite Orb -->
-		<ingredient count="15" id="4364" />
-		<!-- Scroll of Resurrection -->
-		<production count="1" id="737" />
-	</item>
-	<item>
-		<!-- Nebulite Orb -->
 		<ingredient count="20" id="4364" />
 		<!-- Alacrity Potion -->
 		<production count="1" id="735" />

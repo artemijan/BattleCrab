@@ -4,10 +4,6 @@
 		<npc>32153</npc> <!-- Franco -->
 	</npcs>
 	<item>
-		<ingredient id="27593" count="10" /> <!-- Daily Coin -->
-		<production id="33518" count="1" /> <!-- Blessed Scroll of Resurrection -->
-	</item>
-	<item>
 		<ingredient id="27593" count="4" /> <!-- Daily Coin -->
 		<production id="33640" count="1" /> <!-- Blessed Scroll of Escape -->
 	</item>

@@ -4721,7 +4721,6 @@
 			<drop>
 				<item id="6680" min="1" max="1" chance="1.604" /> <!-- Sealed Draconic Leather Armor -->
 				<item id="6367" min="1" max="1" chance="0.75" /> <!-- Angel Slayer -->
-				<item id="3936" min="1" max="1" chance="17.67" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="6707" min="15" max="45" chance="8.904" /> <!-- Sealed Draconic Leather Armor Part -->
 				<item id="6691" min="12" max="36" chance="3.987" /> <!-- Angel Slayer Blade -->
 				<item id="6578" min="1" max="1" chance="1.611" /> <!-- Blessed Scroll: Enchant Armor (S-grade) -->

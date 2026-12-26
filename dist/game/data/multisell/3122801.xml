@@ -35,12 +35,6 @@
 	</item>
 	<item>
 		<!-- Event - Medal -->
-		<ingredient count="667" id="6392" />
-		<!-- Blessed Scroll of Resurrection -->
-		<production count="1" id="3936" />
-	</item>
-	<item>
-		<!-- Event - Medal -->
 		<ingredient count="25" id="6392" />
 		<!-- Scroll: Enchant Armor (D-Grade) -->
 		<production count="1" id="956" />

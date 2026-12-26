@@ -67,7 +67,7 @@
 	</enchant>
 
 	<!-- Scroll: Enchant Cloak - Legendary -->
-	<enchant id="28594" minEnchant="10" maxEnchant="20">
+	<enchant id="28594" minEnchant="10" maxEnchant="12">
 		<item id="28589" />
 		<item id="28590" />
 		<item id="28591" />
@@ -75,7 +75,7 @@
 	</enchant>
 
 	<!-- Scroll: Ancient Cloak - Legendary -->
-	<enchant id="28595" minEnchant="7" maxEnchant="20" bonusRate="10">
+	<enchant id="28595" minEnchant="7" maxEnchant="12" bonusRate="10">
 		<item id="28589" />
 		<item id="28590" />
 		<item id="28591" />
@@ -83,36 +83,36 @@
 	</enchant>
 
 	<!-- Scrolls: Enchant Weapon -->
-	<enchant id="729" targetGrade="A" />
-	<enchant id="947" targetGrade="B" />
-	<enchant id="951" targetGrade="C" />
-	<enchant id="955" targetGrade="D" />
-	<enchant id="959" targetGrade="S" />
-	<enchant id="17526" targetGrade="R" />
+	<enchant id="729" targetGrade="A" maxEnchant="18" />
+	<enchant id="947" targetGrade="B" maxEnchant="18" />
+	<enchant id="951" targetGrade="C" maxEnchant="18" />
+	<enchant id="955" targetGrade="D" maxEnchant="18" />
+	<enchant id="959" targetGrade="S" maxEnchant="18" />
+	<enchant id="17526" targetGrade="R" maxEnchant="18" />
 
 	<!-- Scrolls: Enchant Armor -->
-	<enchant id="730" targetGrade="A" />
-	<enchant id="948" targetGrade="B" />
-	<enchant id="952" targetGrade="C" />
-	<enchant id="956" targetGrade="D" scrollGroupId="0" /> <!-- Default scroll groups binding. -->
-	<enchant id="960" targetGrade="S" />
-	<enchant id="17527" targetGrade="R" />
+	<enchant id="730" targetGrade="A" maxEnchant="12" />
+	<enchant id="948" targetGrade="B" maxEnchant="12" />
+	<enchant id="952" targetGrade="C" maxEnchant="12" />
+	<enchant id="956" targetGrade="D" scrollGroupId="0" maxEnchant="12" /> <!-- Default scroll groups binding. -->
+	<enchant id="960" targetGrade="S" maxEnchant="12" />
+	<enchant id="17527" targetGrade="R" maxEnchant="12" />
 
 	<!-- Blessed Scrolls: Enchant Weapon -->
-	<enchant id="6569" targetGrade="A" />
-	<enchant id="6571" targetGrade="B" />
-	<enchant id="6573" targetGrade="C" />
-	<enchant id="6575" targetGrade="D" />
-	<enchant id="6577" targetGrade="S" />
-	<enchant id="19447" targetGrade="R" />
+	<enchant id="6569" targetGrade="A" maxEnchant="18" />
+	<enchant id="6571" targetGrade="B" maxEnchant="18" />
+	<enchant id="6573" targetGrade="C" maxEnchant="18" />
+	<enchant id="6575" targetGrade="D" maxEnchant="18" />
+	<enchant id="6577" targetGrade="S" maxEnchant="18" />
+	<enchant id="19447" targetGrade="R" maxEnchant="18" />
 
 	<!-- Blessed Scrolls: Enchant Armor -->
-	<enchant id="6570" targetGrade="A" />
-	<enchant id="6572" targetGrade="B" />
-	<enchant id="6574" targetGrade="C" />
-	<enchant id="6576" targetGrade="D" />
-	<enchant id="6578" targetGrade="S" />
-	<enchant id="19448" targetGrade="R" />
+	<enchant id="6570" targetGrade="A" maxEnchant="12" />
+	<enchant id="6572" targetGrade="B" maxEnchant="12" />
+	<enchant id="6574" targetGrade="C" maxEnchant="12" />
+	<enchant id="6576" targetGrade="D" maxEnchant="12" />
+	<enchant id="6578" targetGrade="S" maxEnchant="12" />
+	<enchant id="19448" targetGrade="R" maxEnchant="12" />
 
 	<!-- Not used anymore. -->
 	<!-- Crystal Scrolls: Enchant Weapon -->
@@ -129,18 +129,18 @@
 	<!-- <enchant id="962" targetGrade="S" bonusRate="100" /> -->
 
 	<!-- Weapon Enchant Scrolls -->
-	<enchant id="22006" targetGrade="D" bonusRate="10" />
-	<enchant id="22007" targetGrade="C" bonusRate="10" />
-	<enchant id="22008" targetGrade="B" bonusRate="10" />
-	<enchant id="22009" targetGrade="A" bonusRate="10" />
-	<enchant id="20517" targetGrade="S" bonusRate="10" />
+	<enchant id="22006" targetGrade="D" bonusRate="10" maxEnchant="18" />
+	<enchant id="22007" targetGrade="C" bonusRate="10" maxEnchant="18" />
+	<enchant id="22008" targetGrade="B" bonusRate="10" maxEnchant="18" />
+	<enchant id="22009" targetGrade="A" bonusRate="10" maxEnchant="18" />
+	<enchant id="20517" targetGrade="S" bonusRate="10" maxEnchant="18" />
 	
 	<!-- Armor Enchant Scrolls -->
-	<enchant id="22010" targetGrade="D" bonusRate="10" />
-	<enchant id="22011" targetGrade="C" bonusRate="10" />
-	<enchant id="22012" targetGrade="B" bonusRate="10" />
-	<enchant id="22013" targetGrade="A" bonusRate="10" />
-	<enchant id="20518" targetGrade="S" bonusRate="10" />
+	<enchant id="22010" targetGrade="D" bonusRate="10" maxEnchant="12" />
+	<enchant id="22011" targetGrade="C" bonusRate="10" maxEnchant="12" />
+	<enchant id="22012" targetGrade="B" bonusRate="10" maxEnchant="12" />
+	<enchant id="22013" targetGrade="A" bonusRate="10" maxEnchant="12" />
+	<enchant id="20518" targetGrade="S" bonusRate="10" maxEnchant="12" />
 
 	<!-- Ancient Weapon Enchant Crystal -->
 	<enchant id="22014" targetGrade="B" maxEnchant="16" bonusRate="10" />
@@ -149,20 +149,20 @@
 	<enchant id="22427" targetGrade="R" maxEnchant="12" bonusRate="100" />
 	
 	<!-- Ancient Armor Enchant Crystal -->
-	<enchant id="22016" targetGrade="B" maxEnchant="16" bonusRate="10" />
-	<enchant id="22017" targetGrade="A" maxEnchant="16" bonusRate="10" />
-	<enchant id="20520" targetGrade="S" maxEnchant="16" bonusRate="10" />
+	<enchant id="22016" targetGrade="B" maxEnchant="12" bonusRate="10" />
+	<enchant id="22017" targetGrade="A" maxEnchant="12" bonusRate="10" />
+	<enchant id="20520" targetGrade="S" maxEnchant="12" bonusRate="10" />
 	<enchant id="22430" targetGrade="R" maxEnchant="7" bonusRate="100" />
 
 	<!-- Divine Weapon Enchant Crystal -->
-	<enchant id="22018" targetGrade="B" bonusRate="100" />
-	<enchant id="22019" targetGrade="A" bonusRate="100" />
-	<enchant id="20521" targetGrade="S" bonusRate="100" />
+	<enchant id="22018" targetGrade="B" bonusRate="100" maxEnchant="18" />
+	<enchant id="22019" targetGrade="A" bonusRate="100" maxEnchant="18" />
+	<enchant id="20521" targetGrade="S" bonusRate="100" maxEnchant="18" />
 	
 	<!-- Divine Armor Enchant Crystal -->
-	<enchant id="22020" targetGrade="B" bonusRate="100" />
-	<enchant id="22021" targetGrade="A" bonusRate="100" />
-	<enchant id="20522" targetGrade="S" bonusRate="100" />
+	<enchant id="22020" targetGrade="B" bonusRate="100" maxEnchant="12" />
+	<enchant id="22021" targetGrade="A" bonusRate="100" maxEnchant="12" />
+	<enchant id="20522" targetGrade="S" bonusRate="100" maxEnchant="12" />
 
 	<!-- Scroll: Enchant Weapon of Destruction -->
 	<enchant id="22221" targetGrade="S" maxEnchant="15" />
@@ -246,7 +246,7 @@
 	</enchant>
 
 	<!-- Event - Herdsman's Love Scroll Event -->
-	<enchant id="15381" maxEnchant="16">
+	<enchant id="15381" maxEnchant="12">
 		<item id="15383" /> <!-- Weaver's Multi-colored Clothes (7-day limited period) -->
 		<item id="15384" /> <!-- Weaver's Multi-colored Clothes (30-day limited period) -->
 		<item id="15385" /> <!-- Weaver's Multi-colored Clothes (60-day limited period) -->
@@ -260,7 +260,7 @@
 	</enchant>
 
 	<!-- Event - Vitality Belt Enchant Scroll -->
-	<enchant id="15382" maxEnchant="50">
+	<enchant id="15382" maxEnchant="12">
 		<item id="15393" /> <!-- Vitality Belt (7-day limited period) -->
 		<item id="15394" /> <!-- Vitality Belt (30-day limited period) -->
 		<item id="15395" /> <!-- Vitality Belt (60-day limited period) -->
@@ -274,7 +274,7 @@
 	</enchant>
 
 	<!-- Weapon enhancing scroll exclusive for PC cafe -->
-	<enchant id="15346" targetGrade="S">
+	<enchant id="15346" targetGrade="S" maxEnchant="18">
 		<item id="15313" /> <!-- Player Commendation - Forgotten Blade (Player Recommendation Weapon) -->
 		<item id="15314" /> <!-- Player Commendation - Basalt Battlehammer (Player Recommendation Weapon) -->
 		<item id="15315" /> <!-- Player Commendation - Imperial Staff (Player Recommendation Weapon) -->
@@ -290,7 +290,7 @@
 		<item id="15325" /> <!-- Player Commendation - Sarunga (Player Recommendation Weapon) -->
 		<item id="15326" /> <!-- Player Commendation - Tallum Blade *Dark Legion's Edge (Player Recommendation Weapon) -->
 	</enchant>
-	<enchant id="15347" targetGrade="A">
+	<enchant id="15347" targetGrade="A" maxEnchant="18">
 		<item id="13210" /> <!-- Player Commendation - Sirra's Blade (Player Commendation Weapon) -->
 		<item id="13211" /> <!-- Player Commendation - Sword of Ipos (Player Commendation Weapon) -->
 		<item id="13212" /> <!-- Player Commendation - Barakiel's Axe (Player Commendation Weapon) -->
@@ -307,7 +307,7 @@
 		<item id="13223" /> <!-- Player Commendation - Durendal (Player Commendation Weapon) -->
 		<item id="13224" /> <!-- Player Commendation - Screaming Vengeance (Player Commendation Weapon) -->
 	</enchant>
-	<enchant id="15348" targetGrade="B">
+	<enchant id="15348" targetGrade="B" maxEnchant="18">
 		<item id="13194" /> <!-- Player Commendation - Damascus Sword (Player Commendation Weapon) -->
 		<item id="13195" /> <!-- Player Commendation - Lance (Player Commendation Weapon) -->
 		<item id="13196" /> <!-- Player Commendation - Deadman's Glory (Player Commendation Weapon) -->
@@ -325,7 +325,7 @@
 		<item id="13208" /> <!-- Player Commendation - Dismantler (Player Commendation Weapon) -->
 		<item id="13209" /> <!-- Player Commendation - Hell Hound (Player Commendation Weapon) -->
 	</enchant>
-	<enchant id="15349" targetGrade="C">
+	<enchant id="15349" targetGrade="C" maxEnchant="18">
 		<item id="13178" /> <!-- Player Commendation - Samurai Long Sword (Player Commendation Weapon) -->
 		<item id="13179" /> <!-- Player Commendation - Ghost's Wand (Player Commendation Weapon) -->
 		<item id="13180" /> <!-- Player Commendation - Ghoul's Wand (Player Commendation Weapon) -->
@@ -343,7 +343,7 @@
 		<item id="13192" /> <!-- Player Commendation - Ecliptic Axe (Player Commendation Weapon) -->
 		<item id="13193" /> <!-- Player Commendation - Dwarven Hammer (Player Commendation Weapon) -->
 	</enchant>
-	<enchant id="15350" targetGrade="D">
+	<enchant id="15350" targetGrade="D" maxEnchant="18">
 		<item id="13163" /> <!-- Player Commendation - Bastard*Crimson Sword (Player Commendation Weapon) -->
 		<item id="13164" /> <!-- Player Commendation - Claymore (Player Commendation Weapon) -->
 		<item id="13165" /> <!-- Player Commendation - Bonebreaker (Player Commendation Weapon) -->
@@ -362,129 +362,129 @@
 	</enchant>
 
 	<!-- Blessed Scrolls: Enchant Weapon -->
-	<enchant id="17255" targetGrade="A" />
-	<enchant id="17257" targetGrade="B" />
-	<enchant id="17259" targetGrade="C" />
-	<enchant id="17261" targetGrade="D" />
-	<enchant id="17263" targetGrade="S" />
+	<enchant id="17255" targetGrade="A" maxEnchant="18" />
+	<enchant id="17257" targetGrade="B" maxEnchant="18" />
+	<enchant id="17259" targetGrade="C" maxEnchant="18" />
+	<enchant id="17261" targetGrade="D" maxEnchant="18" />
+	<enchant id="17263" targetGrade="S" maxEnchant="18" />
 
 	<!-- Blessed Scrolls: Enchant Armor -->
-	<enchant id="17256" targetGrade="A" />
-	<enchant id="17258" targetGrade="B" />
-	<enchant id="17260" targetGrade="C" />
-	<enchant id="17262" targetGrade="D" />
-	<enchant id="17264" targetGrade="S" />
+	<enchant id="17256" targetGrade="A" maxEnchant="12" />
+	<enchant id="17258" targetGrade="B" maxEnchant="12" />
+	<enchant id="17260" targetGrade="C" maxEnchant="12" />
+	<enchant id="17262" targetGrade="D" maxEnchant="12" />
+	<enchant id="17264" targetGrade="S" maxEnchant="12" />
 
 	<!-- Scrolls: Enchant Weapon -->
-	<enchant id="22306" targetGrade="S" />
-	<enchant id="22307" targetGrade="A" />
+	<enchant id="22306" targetGrade="S" maxEnchant="18" />
+	<enchant id="22307" targetGrade="A" maxEnchant="18" />
 
 	<!-- Scrolls: Enchant Armor -->
-	<enchant id="22308" targetGrade="S" />
-	<enchant id="22309" targetGrade="A" />
+	<enchant id="22308" targetGrade="S" maxEnchant="12" />
+	<enchant id="22309" targetGrade="A" maxEnchant="12" />
 
 	<!-- Blessed Scrolls: Enchant Weapon -->
-	<enchant id="22314" targetGrade="S" />
-	<enchant id="22316" targetGrade="A" />
-	<enchant id="22317" targetGrade="B" />
-	<enchant id="22341" targetGrade="C" />
+	<enchant id="22314" targetGrade="S" maxEnchant="18" />
+	<enchant id="22316" targetGrade="A" maxEnchant="18" />
+	<enchant id="22317" targetGrade="B" maxEnchant="18" />
+	<enchant id="22341" targetGrade="C" maxEnchant="18" />
 
 	<!-- Blessed Scrolls: Enchant Armor -->
-	<enchant id="22315" targetGrade="S" />
-	<enchant id="22318" targetGrade="A" />
-	<enchant id="22319" targetGrade="B" />
+	<enchant id="22315" targetGrade="S" maxEnchant="12" />
+	<enchant id="22318" targetGrade="A" maxEnchant="12" />
+	<enchant id="22319" targetGrade="B" maxEnchant="12" />
 
 	<!-- Scrolls: Enchant Weapon -->
-	<enchant id="22320" targetGrade="A" />
-	<enchant id="22321" targetGrade="B" />
-	<enchant id="22342" targetGrade="C" />
-	<enchant id="22344" targetGrade="D" />
+	<enchant id="22320" targetGrade="A" maxEnchant="18" />
+	<enchant id="22321" targetGrade="B" maxEnchant="18" />
+	<enchant id="22342" targetGrade="C" maxEnchant="18" />
+	<enchant id="22344" targetGrade="D" maxEnchant="18" />
 
 	<!-- Scrolls: Enchant Armor -->
-	<enchant id="22322" targetGrade="A" />
-	<enchant id="22323" targetGrade="B" />
-	<enchant id="22343" targetGrade="C" />
-	<enchant id="22345" targetGrade="D" />
+	<enchant id="22322" targetGrade="A" maxEnchant="12" />
+	<enchant id="22323" targetGrade="B" maxEnchant="12" />
+	<enchant id="22343" targetGrade="C" maxEnchant="12" />
+	<enchant id="22345" targetGrade="D" maxEnchant="12" />
 
 	<!-- Scrolls: Enchant Weapon -->
-	<enchant id="22425" targetGrade="R" bonusRate="10" />
+	<enchant id="22425" targetGrade="R" bonusRate="10" maxEnchant="18" />
 	<!-- Ancient Scrolls: Enchant Weapon -->
 	<enchant id="22426" targetGrade="R" maxEnchant="15" bonusRate="10" />
-	<enchant id="23342" targetGrade="R" bonusRate="10" />
+	<enchant id="23342" targetGrade="R" bonusRate="10" maxEnchant="18" />
 
 	<!-- Heavenly Scrolls: Enchant Weapon -->
-	<enchant id="23343" targetGrade="R" maxEnchantFighter="12" maxEnchantMagic="7" bonusRate="100" />
+	<enchant id="23343" targetGrade="R" maxEnchantFighter="12" maxEnchantMagic="7" bonusRate="100" maxEnchant="18" />
 
 	<!-- Scrolls: Enchant Armor -->
-	<enchant id="22428" targetGrade="R" bonusRate="10" />
+	<enchant id="22428" targetGrade="R" bonusRate="10" maxEnchant="12" />
 	<!-- Ancient Scrolls: Enchant Armor -->
-	<enchant id="22429" targetGrade="R" maxEnchant="15" bonusRate="10" />
-	<enchant id="23344" targetGrade="R" bonusRate="10" />
+	<enchant id="22429" targetGrade="R" maxEnchant="12" bonusRate="10" />
+	<enchant id="23344" targetGrade="R" bonusRate="10" maxEnchant="12" />
 
 	<!-- Heavenly Scrolls: Enchant Armor -->
 	<enchant id="23345" targetGrade="R" maxEnchant="7" bonusRate="100" />
 
 	<!-- Event - Scrolls: Enchant Weapon -->
-	<enchant id="22550" targetGrade="A" />
-	<enchant id="22552" targetGrade="B" />
-	<enchant id="22554" targetGrade="C" />
-	<enchant id="22556" targetGrade="D" />
-	<enchant id="22558" targetGrade="S" />
-	<enchant id="22560" targetGrade="R" />
+	<enchant id="22550" targetGrade="A" maxEnchant="18" />
+	<enchant id="22552" targetGrade="B" maxEnchant="18" />
+	<enchant id="22554" targetGrade="C" maxEnchant="18" />
+	<enchant id="22556" targetGrade="D" maxEnchant="18" />
+	<enchant id="22558" targetGrade="S" maxEnchant="18" />
+	<enchant id="22560" targetGrade="R" maxEnchant="18" />
 
-	<enchant id="34066" targetGrade="A" />
-	<enchant id="34068" targetGrade="B" />
-	<enchant id="34070" targetGrade="C" />
-	<enchant id="34072" targetGrade="D" />
-	<enchant id="34074" targetGrade="S" />
-	<enchant id="34076" targetGrade="R" />
+	<enchant id="34066" targetGrade="A" maxEnchant="18" />
+	<enchant id="34068" targetGrade="B" maxEnchant="18" />
+	<enchant id="34070" targetGrade="C" maxEnchant="18" />
+	<enchant id="34072" targetGrade="D" maxEnchant="18" />
+	<enchant id="34074" targetGrade="S" maxEnchant="18" />
+	<enchant id="34076" targetGrade="R" maxEnchant="18" />
 
-	<enchant id="34782" targetGrade="S" />
-	<enchant id="34783" targetGrade="R" />
+	<enchant id="34782" targetGrade="S" maxEnchant="12" />
+	<enchant id="34783" targetGrade="R" maxEnchant="12" />
 	
 	<!-- Event - Scrolls: Enchant Armor -->
-	<enchant id="22551" targetGrade="A" />
-	<enchant id="22553" targetGrade="B" />
-	<enchant id="22555" targetGrade="C" />
-	<enchant id="22557" targetGrade="D" />
-	<enchant id="22559" targetGrade="S" />
-	<enchant id="22561" targetGrade="R" />
+	<enchant id="22551" targetGrade="A" maxEnchant="12" />
+	<enchant id="22553" targetGrade="B" maxEnchant="12" />
+	<enchant id="22555" targetGrade="C" maxEnchant="12" />
+	<enchant id="22557" targetGrade="D" maxEnchant="12" />
+	<enchant id="22559" targetGrade="S" maxEnchant="12" />
+	<enchant id="22561" targetGrade="R" maxEnchant="12" />
 
-	<enchant id="34067" targetGrade="A" />
-	<enchant id="34069" targetGrade="B" />
-	<enchant id="34071" targetGrade="C" />
-	<enchant id="34073" targetGrade="D" />
-	<enchant id="34075" targetGrade="S" />
-	<enchant id="34077" targetGrade="R" />
+	<enchant id="34067" targetGrade="A" maxEnchant="12" />
+	<enchant id="34069" targetGrade="B" maxEnchant="12" />
+	<enchant id="34071" targetGrade="C" maxEnchant="12" />
+	<enchant id="34073" targetGrade="D" maxEnchant="12" />
+	<enchant id="34075" targetGrade="S" maxEnchant="12" />
+	<enchant id="34077" targetGrade="R" maxEnchant="12" />
 
-	<enchant id="34784" targetGrade="S" />
-	<enchant id="34785" targetGrade="R" />
+	<enchant id="34784" targetGrade="S" maxEnchant="18" />
+	<enchant id="34785" targetGrade="R" maxEnchant="18" />
 
 	<!-- Event - Blessed Scrolls: Enchant Weapon -->
-	<enchant id="23596" targetGrade="R" />
-	<enchant id="34786" targetGrade="S" />
-	<enchant id="34787" targetGrade="R" />
+	<enchant id="23596" targetGrade="R" maxEnchant="18" />
+	<enchant id="34786" targetGrade="S" maxEnchant="12" />
+	<enchant id="34787" targetGrade="R" maxEnchant="12" />
 
 	<!-- Event - Blessed Scrolls: Enchant Armor -->
-	<enchant id="23597" targetGrade="R" />
-	<enchant id="34788" targetGrade="S" />
-	<enchant id="34789" targetGrade="R" />
+	<enchant id="23597" targetGrade="R" maxEnchant="12" />
+	<enchant id="34788" targetGrade="S" maxEnchant="18" />
+	<enchant id="34789" targetGrade="R" maxEnchant="18" />
 
 	<!-- Campaign - Scrolls: Enchant Weapon -->
-	<enchant id="33519" targetGrade="R" />
+	<enchant id="33519" targetGrade="R" maxEnchant="18" />
 
 	<!-- Campaign - Scrolls: Enchant Armor -->
-	<enchant id="33520" targetGrade="R" />
+	<enchant id="33520" targetGrade="R" maxEnchant="12" />
 
 	<!-- Premium User - Scrolls: Enchant Weapon -->
-	<enchant id="22627" targetGrade="R" />
+	<enchant id="22627" targetGrade="R" maxEnchant="18" />
 	<!-- Premium User - Blessed Scrolls: Enchant Weapon -->
-	<enchant id="22647" targetGrade="R" />
+	<enchant id="22647" targetGrade="R" maxEnchant="18" />
 
 	<!-- Premium User - Scrolls: Enchant Armor -->
-	<enchant id="22628" targetGrade="R" />
+	<enchant id="22628" targetGrade="R" maxEnchant="12" />
 	<!-- Premium User - Blessed Scrolls: Enchant Armor -->
-	<enchant id="22648" targetGrade="R" />
+	<enchant id="22648" targetGrade="R" maxEnchant="12" />
 
 	<!-- Scroll: Enchant Power Shirt -->
 	<enchant id="22904" maxEnchant="10">
@@ -653,42 +653,42 @@
 	</enchant>
 
 	<!-- Scrolls: Enchant Weapon -->
-	<enchant id="23410" targetGrade="R" />
-	<enchant id="23411" targetGrade="S" />
-	<enchant id="23412" targetGrade="A" />
-	<enchant id="23413" targetGrade="B" />
-	<enchant id="23414" targetGrade="C" />
-	<enchant id="23415" targetGrade="D" />
+	<enchant id="23410" targetGrade="R" maxEnchant="18" />
+	<enchant id="23411" targetGrade="S" maxEnchant="18" />
+	<enchant id="23412" targetGrade="A" maxEnchant="18" />
+	<enchant id="23413" targetGrade="B" maxEnchant="18" />
+	<enchant id="23414" targetGrade="C" maxEnchant="18" />
+	<enchant id="23415" targetGrade="D" maxEnchant="18" />
 
-	<enchant id="26350" targetGrade="A" />
-	<enchant id="26352" targetGrade="S" />
+	<enchant id="26350" targetGrade="A" maxEnchant="18" />
+	<enchant id="26352" targetGrade="S" maxEnchant="18" />
 	
 	<!-- Scrolls: Enchant Armor -->
-	<enchant id="23416" targetGrade="R" />
-	<enchant id="23417" targetGrade="S" />
-	<enchant id="23418" targetGrade="A" />
-	<enchant id="23419" targetGrade="B" />
-	<enchant id="23420" targetGrade="C" />
-	<enchant id="23421" targetGrade="D" />
+	<enchant id="23416" targetGrade="R" maxEnchant="12" />
+	<enchant id="23417" targetGrade="S" maxEnchant="12" />
+	<enchant id="23418" targetGrade="A" maxEnchant="12" />
+	<enchant id="23419" targetGrade="B" maxEnchant="12" />
+	<enchant id="23420" targetGrade="C" maxEnchant="12" />
+	<enchant id="23421" targetGrade="D" maxEnchant="12" />
 
-	<enchant id="26351" targetGrade="A" />
-	<enchant id="26353" targetGrade="S" />
+	<enchant id="26351" targetGrade="A" maxEnchant="12" />
+	<enchant id="26353" targetGrade="S" maxEnchant="12" />
 
 	<!-- Blessed Scrolls: Enchant Weapon -->
-	<enchant id="23422" targetGrade="R" />
-	<enchant id="23423" targetGrade="S" />
-	<enchant id="23424" targetGrade="A" />
-	<enchant id="23425" targetGrade="B" />
-	<enchant id="23426" targetGrade="C" />
-	<enchant id="23427" targetGrade="D" />
+	<enchant id="23422" targetGrade="R" maxEnchant="18" />
+	<enchant id="23423" targetGrade="S" maxEnchant="18" />
+	<enchant id="23424" targetGrade="A" maxEnchant="18" />
+	<enchant id="23425" targetGrade="B" maxEnchant="18" />
+	<enchant id="23426" targetGrade="C" maxEnchant="18" />
+	<enchant id="23427" targetGrade="D" maxEnchant="18" />
 
 	<!-- Blessed Scrolls: Enchant Armor -->
-	<enchant id="23428" targetGrade="R" />
-	<enchant id="23429" targetGrade="S" />
-	<enchant id="23430" targetGrade="A" />
-	<enchant id="23431" targetGrade="B" />
-	<enchant id="23432" targetGrade="C" />
-	<enchant id="23433" targetGrade="D" />
+	<enchant id="23428" targetGrade="R" maxEnchant="12" />
+	<enchant id="23429" targetGrade="S" maxEnchant="12" />
+	<enchant id="23430" targetGrade="A" maxEnchant="12" />
+	<enchant id="23431" targetGrade="B" maxEnchant="12" />
+	<enchant id="23432" targetGrade="C" maxEnchant="12" />
+	<enchant id="23433" targetGrade="D" maxEnchant="12" />
 
 	<!-- Divine Scrolls: Enchant Weapon -->
 	<enchant id="23731" targetGrade="A" maxEnchant="4" bonusRate="100" />
@@ -709,50 +709,50 @@
 	<enchant id="23742" targetGrade="R" maxEnchant="4" bonusRate="100" />
 
 	<!-- Weapon Destiny Enchant Scrolls -->
-	<enchant id="33455" targetGrade="D" />
-	<enchant id="33456" targetGrade="C" />
-	<enchant id="33457" targetGrade="B" />
-	<enchant id="33458" targetGrade="A" />
-	<enchant id="33459" targetGrade="S" />
+	<enchant id="33455" targetGrade="D" maxEnchant="18" />
+	<enchant id="33456" targetGrade="C" maxEnchant="18" />
+	<enchant id="33457" targetGrade="B" maxEnchant="18" />
+	<enchant id="33458" targetGrade="A" maxEnchant="18" />
+	<enchant id="33459" targetGrade="S" maxEnchant="18" />
 
 	<!-- Armor Destiny Enchant Scrolls -->
-	<enchant id="33460" targetGrade="D" />
-	<enchant id="33461" targetGrade="C" />
-	<enchant id="33462" targetGrade="B" />
-	<enchant id="33463" targetGrade="A" />
-	<enchant id="33464" targetGrade="S" />
+	<enchant id="33460" targetGrade="D" maxEnchant="12" />
+	<enchant id="33461" targetGrade="C" maxEnchant="12" />
+	<enchant id="33462" targetGrade="B" maxEnchant="12" />
+	<enchant id="33463" targetGrade="A" maxEnchant="12" />
+	<enchant id="33464" targetGrade="S" maxEnchant="12" />
 
 	<!-- Giant's Scroll: Enchant Weapon -->
-	<enchant id="33806" targetGrade="D" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33807" targetGrade="C" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33808" targetGrade="B" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33809" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33810" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33811" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="36163" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" />
+	<enchant id="33806" targetGrade="D" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="33807" targetGrade="C" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="33808" targetGrade="B" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="33809" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="33810" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="33811" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="36163" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
 
-	<enchant id="36386" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="36387" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="36388" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" />
+	<enchant id="36386" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="36387" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
+	<enchant id="36388" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="18" />
 
 	<!-- Giant's Scroll: Enchant Armor -->
-	<enchant id="33812" targetGrade="D" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33813" targetGrade="C" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33814" targetGrade="B" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33815" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33816" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="33817" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="36164" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" />
+	<enchant id="33812" targetGrade="D" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="33813" targetGrade="C" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="33814" targetGrade="B" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="33815" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="33816" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="33817" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="36164" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
 
-	<enchant id="36389" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="36390" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" />
-	<enchant id="36391" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" />
+	<enchant id="36389" targetGrade="R" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="36390" targetGrade="S" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
+	<enchant id="36391" targetGrade="A" randomEnchantMin="1" randomEnchantMax="3" maxEnchant="12" />
 
 	<!-- Blessed Giant's Scroll: Enchant Weapon -->
-	<enchant id="36283" targetGrade="R" />
+	<enchant id="36283" targetGrade="R" maxEnchant="18" />
 
 	<!-- Blessed Giant's Scroll: Enchant Armor -->
-	<enchant id="36284" targetGrade="R" />
+	<enchant id="36284" targetGrade="R" maxEnchant="12" />
 	
 	<!-- Practice Weapon Enchant Scroll -->
 	<enchant id="48171" targetGrade="R" maxEnchant="7" bonusRate="100">
@@ -906,7 +906,7 @@
 	<support id="40232" targetGrade="R" minEnchant="3" maxEnchant="15" bonusRate="20" />
 
 	<!-- Freya's Lucky Enchant Stone Armor -->
-	<support id="40233" targetGrade="R" minEnchant="3" maxEnchant="15" bonusRate="30" />
+	<support id="40233" targetGrade="R" minEnchant="3" maxEnchant="12" bonusRate="30" />
 
 	<!-- High-grade Lucky Enchant Stone Weapon -->
 	<support id="45439" targetGrade="R" minEnchant="3" maxEnchant="9" bonusRate="20" />
@@ -920,10 +920,10 @@
 	<support id="23774" targetGrade="R" minEnchant="10" maxEnchant="15" bonusRate="7" />
 
 	<!-- Improved Lucky Enchant Stone Armor -->
-	<support id="23775" targetGrade="D" minEnchant="10" maxEnchant="15" bonusRate="35" />
-	<support id="23776" targetGrade="C" minEnchant="10" maxEnchant="15" bonusRate="27" />
-	<support id="23777" targetGrade="B" minEnchant="10" maxEnchant="15" bonusRate="23" />
-	<support id="23778" targetGrade="A" minEnchant="10" maxEnchant="15" bonusRate="18" />
-	<support id="23779" targetGrade="S" minEnchant="10" maxEnchant="15" bonusRate="15" />
-	<support id="23780" targetGrade="R" minEnchant="10" maxEnchant="15" bonusRate="10" />
+	<support id="23775" targetGrade="D" minEnchant="10" maxEnchant="12" bonusRate="35" />
+	<support id="23776" targetGrade="C" minEnchant="10" maxEnchant="12" bonusRate="27" />
+	<support id="23777" targetGrade="B" minEnchant="10" maxEnchant="12" bonusRate="23" />
+	<support id="23778" targetGrade="A" minEnchant="10" maxEnchant="12" bonusRate="18" />
+	<support id="23779" targetGrade="S" minEnchant="10" maxEnchant="12" bonusRate="15" />
+	<support id="23780" targetGrade="R" minEnchant="10" maxEnchant="12" bonusRate="10" />
 </list>

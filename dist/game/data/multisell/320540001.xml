@@ -55,10 +55,4 @@
 		<!-- Lesser Healing Potion -->
 		<production count="3" id="1060" />
 	</item>
-	<item>
-		<!-- Remnants of Old Dwarves' Dreams -->
-		<ingredient count="6" id="8514" />
-		<!-- Scroll of Resurrection -->
-		<production count="1" id="737" />
-	</item>
 </list>

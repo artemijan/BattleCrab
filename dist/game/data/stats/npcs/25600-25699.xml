@@ -2295,7 +2295,6 @@
 				<item id="6369" min="1" max="1" chance="0.3" /> <!-- Dragon Hunter Axe -->
 				<item id="6579" min="1" max="1" chance="0.3" /> <!-- Arcana Mace -->
 				<item id="6684" min="1" max="1" chance="0.3" /> <!-- Sealed Major Arcana Robe -->
-				<item id="3936" min="1" max="1" chance="12.88" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="6690" min="2" max="6" chance="5.857" /> <!-- Imperial Staff Head -->
 				<item id="6693" min="3" max="9" chance="4.967" /> <!-- Dragon Hunter Axe Blade -->
 				<item id="6697" min="3" max="9" chance="4.194" /> <!-- Arcana Mace Head -->
@@ -2362,7 +2361,6 @@
 				<item id="6684" min="1" max="1" chance="0.75" /> <!-- Sealed Major Arcana Robe -->
 				<item id="6364" min="1" max="1" chance="0.3" /> <!-- Forgotten Blade -->
 				<item id="6372" min="1" max="1" chance="0.3" /> <!-- Heaven's Divider -->
-				<item id="3936" min="1" max="1" chance="12.93" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="6696" min="2" max="6" chance="9.743" /> <!-- Heaven's Divider Edge -->
 				<item id="6711" min="18" max="54" chance="3.708" /> <!-- Sealed Major Arcana Robe Part -->
 				<item id="6688" min="14" max="42" chance="1.703" /> <!-- Forgotten Blade Edge -->
@@ -2729,7 +2727,6 @@
 				<item id="6370" min="1" max="1" chance="0.3" /> <!-- Saint Spear -->
 				<item id="6705" min="6" max="18" chance="32.73" /> <!-- Sealed Imperial Crusader Shield Fragment -->
 				<item id="6694" min="1" max="1" chance="28.62" /> <!-- Saint Spear Blade -->
-				<item id="3936" min="1" max="1" chance="13.04" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="6706" min="10" max="30" chance="12.94" /> <!-- Sealed Imperial Crusader Helmet Pattern -->
 				<item id="6710" min="16" max="48" chance="8.179" /> <!-- Sealed Draconic Leather Helmet Pattern -->
 				<item id="6714" min="22" max="66" chance="5.8" /> <!-- Sealed Major Arcana Circlet Pattern -->
@@ -2801,7 +2798,6 @@
 				<item id="6370" min="1" max="1" chance="0.3" /> <!-- Saint Spear -->
 				<item id="6705" min="6" max="18" chance="32.73" /> <!-- Sealed Imperial Crusader Shield Fragment -->
 				<item id="6694" min="1" max="1" chance="28.62" /> <!-- Saint Spear Blade -->
-				<item id="3936" min="1" max="1" chance="13.04" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="6706" min="10" max="30" chance="12.94" /> <!-- Sealed Imperial Crusader Helmet Pattern -->
 				<item id="6710" min="16" max="48" chance="8.179" /> <!-- Sealed Draconic Leather Helmet Pattern -->
 				<item id="6714" min="22" max="66" chance="5.8" /> <!-- Sealed Major Arcana Circlet Pattern -->
@@ -4088,7 +4084,6 @@
 				<item id="9515" min="1" max="1" chance="1.265" /> <!-- Sealed Dynasty Gaiters -->
 				<item id="9514" min="1" max="1" chance="0.75" /> <!-- Sealed Dynasty Breastplate -->
 				<item id="10223" min="1" max="1" chance="0.3" /> <!-- Icarus Spitter -->
-				<item id="3936" min="1" max="1" chance="16.7" /> <!-- Blessed Scroll of Resurrection -->
 				<item id="9531" min="24" max="72" chance="4.479" /> <!-- Sealed Dynasty Gaiters Piece -->
 				<item id="9530" min="52" max="156" chance="2.034" /> <!-- Sealed Dynasty Breastplate Piece -->
 				<item id="6578" min="1" max="1" chance="1.507" /> <!-- Blessed Scroll: Enchant Armor (S-grade) -->

@@ -90,10 +90,6 @@
 		<production id="34614" count="14" />
 	</item>
 	<item>
-		<ingredient id="49783" count="50" />
-		<production id="3936" count="1" /> <!-- Blessed Scroll Resurrection -->
-	</item>
-	<item>
 		<ingredient id="49783" count="60" />
 		<production id="46740" count="1" /> <!-- Reward Fishing Rod (30 - Days) -->
 	</item>

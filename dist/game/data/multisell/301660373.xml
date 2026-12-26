@@ -34,12 +34,6 @@
 		<production count="10" id="735" />
 	</item>
 	<item>
-		<!-- Moon Dust -->
-		<ingredient count="8" id="6023" />
-		<!-- Scroll of Resurrection -->
-		<production count="10" id="737" />
-	</item>
-	<item>
 		<!-- Draconic Essence -->
 		<ingredient count="1" id="6027" />
 		<!-- Recipe: Sealed Avadon Gloves (60%) -->

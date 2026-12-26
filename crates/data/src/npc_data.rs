@@ -1626,13 +1626,13 @@ mod tests {
     }
 
     /// The one dist file with `<group chance>` drops (29000-29099.xml).
-    /// Scarlet van Halisha (29047) is its first grouped npc: 19 groups, the
+    /// Scarlet van Halisha (29047) is its first grouped npc: 18 groups, the
     /// first `<group chance="30">` holding one item.
     #[test]
     fn grouped_drops_parse() {
         let data = dist::npcs();
         let t = data.get(29047).expect("npc 29047");
-        assert_eq!(t.drop_groups.len(), 19);
+        assert_eq!(t.drop_groups.len(), 18);
         let group = &t.drop_groups[0];
         assert_eq!(group.chance, 30.0);
         assert_eq!(group.items.len(), 1);
