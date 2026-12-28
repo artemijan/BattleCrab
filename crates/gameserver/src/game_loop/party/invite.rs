@@ -4,8 +4,7 @@
 // Pending requests (Java `PartyRequest` / `_activeRequester`)
 // ---------------------------------------------------------------------------
 
-use super::PARTY_REQUEST_TIMEOUT_TICKS;
-use super::REQUEST_TIMEOUT_TICKS;
+use super::PARTY_INVITE_GRACE_TICKS;
 use super::add_party_member;
 use super::find_player_by_name;
 use crate::game_loop::character::requests;
@@ -139,6 +138,10 @@ pub(crate) fn handle_request_timeout(world: &mut World, object_id: i32, seq: u64
     let Some(req) = take_slot(world, object_id, partner) else {
         return;
     };
+    // Java lets it lapse in silence; the inviter is told as for a decline.
+    if !req.answerer && matches!(req.kind, RequestKind::PartyInvite { .. }) {
+        send_to_player(world, object_id, server_packets::join_party(0));
+    }
     // An answered-side timeout for a never-attached fresh party drops it
     // (Java leaks the object to GC; our map needs the explicit remove).
     if req.answerer
@@ -335,6 +338,8 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
         &[SmParam::Text(player_name_or_empty(world, target))],
     );
 
+    let timeout_secs = world.cfg.character.party_invite_timeout_secs;
+    let timeout_ticks = timeout_secs as u64 * 10 + PARTY_INVITE_GRACE_TICKS;
     match world.objects.get_component::<PartyRef>(&requestor).copied() {
         None => {
             // `createNewParty`: the Party exists from the invite on, but the
@@ -351,19 +356,23 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
             let seq = world.next_request_seq();
             let mut party = Party::new(requestor, rule, seq);
             party.pending_invitation = true;
-            party.pending_invite_expiry_tick = world.tick + REQUEST_TIMEOUT_TICKS;
+            party.pending_invite_expiry_tick = world.tick + timeout_ticks;
             world.parties.insert(party_id, party);
             install_request(
                 world,
                 requestor,
                 target,
                 RequestKind::PartyInvite { party_id },
-                PARTY_REQUEST_TIMEOUT_TICKS,
+                timeout_ticks,
             );
             send_to_player(
                 world,
                 target,
-                server_packets::ask_join_party(&player_name_or_empty(world, requestor), rule.id()),
+                server_packets::ask_join_party(
+                    &player_name_or_empty(world, requestor),
+                    rule.id(),
+                    timeout_secs,
+                ),
             );
         }
         Some(PartyRef(party_id)) => {
@@ -389,11 +398,11 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
                     requestor,
                     target,
                     RequestKind::PartyInvite { party_id },
-                    PARTY_REQUEST_TIMEOUT_TICKS,
+                    timeout_ticks,
                 );
                 if let Some(party) = world.parties.get_mut(&party_id) {
                     party.pending_invitation = true;
-                    party.pending_invite_expiry_tick = world.tick + REQUEST_TIMEOUT_TICKS;
+                    party.pending_invite_expiry_tick = world.tick + timeout_ticks;
                 }
                 send_to_player(
                     world,
@@ -401,6 +410,7 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
                     server_packets::ask_join_party(
                         &player_name_or_empty(world, requestor),
                         rule.id(),
+                        timeout_secs,
                     ),
                 );
             } else {
@@ -488,20 +498,15 @@ pub(crate) fn handle_request_answer_join_party(world: &mut World, client_id: u32
                 &[SmParam::PlayerName(player_name_or_empty(world, player))],
             );
         }
-        // A declined first invite dissolves the embryo party: Java's
-        // `party.getMemberCount() == 1` → `removePartyMember(requestor,
-        // NONE)`. With the leader as the only member that is `disbandParty`
-        // (unless `AltLeavePartyLeader` lets a leader leave without
-        // disbanding), so the inviter reads "The party has dispersed", and
-        // either way their party window is cleared.
+        // A declined first invite dissolves the embryo party. Java runs it
+        // through `disbandParty`, so the inviter also reads "The party has
+        // dispersed"; left out here: there never was a party to them. Their
+        // party window is cleared either way.
         if world
             .parties
             .get(&party_id)
             .is_some_and(|p| p.members.len() == 1)
         {
-            if !world.cfg.character.alt_leave_party_leader {
-                send_sm_to_player(world, requestor, sm_ids::THE_PARTY_HAS_DISPERSED, &[]);
-            }
             send_to_player(
                 world,
                 requestor,

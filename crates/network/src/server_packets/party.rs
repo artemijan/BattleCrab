@@ -58,12 +58,15 @@ fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
     }
 }
 
-/// `serverpackets/AskJoinParty`.
-pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32) -> Vec<u8> {
+/// `serverpackets/AskJoinParty`, plus the seconds the invite waits for its
+/// answer: our client shows them as a bar; a client that does not know the
+/// field ignores it.
+pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32, timeout_secs: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ASK_JOIN_PARTY);
     w.write_string(requestor_name);
     w.write_i32(loot_rule_id);
+    w.write_i32(timeout_secs);
     w.into_bytes()
 }
 

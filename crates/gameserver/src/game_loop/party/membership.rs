@@ -459,6 +459,14 @@ pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
     if let Some(req) = clear_linked_request(world, object_id) {
         // A vanished inviter's embryo party dies with the invite.
         if let RequestKind::PartyInvite { party_id } = req.kind {
+            // A vanished invitee can no longer answer: the inviter is told as
+            // for a decline and may invite again at once.
+            if req.answerer {
+                send_to_player(world, req.other, server_packets::join_party(0));
+                if let Some(party) = world.parties.get_mut(&party_id) {
+                    party.pending_invitation = false;
+                }
+            }
             drop_party_if_unborn(world, party_id);
         }
     }

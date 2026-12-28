@@ -629,17 +629,14 @@ pub(crate) fn deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
     }
     let text = || [SmParam::Text(name.to_string())];
     match kind {
-        DenyKind::Party => {
-            let id = if world
-                .objects
-                .has_component::<data::model::components::social::PartyRef>(&oid)
-            {
-                sm_ids::THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY
-            } else {
-                sm_ids::THE_PARTY_HAS_DISPERSED
-            };
-            helpers::send_sm_to_player(world, oid, id, &[]);
-        }
+        // Java tells an inviter without a party "The party has dispersed"; as
+        // for a real player's decline, there was none.
+        DenyKind::Party => helpers::send_sm_to_player(
+            world,
+            oid,
+            sm_ids::THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY,
+            &[],
+        ),
         DenyKind::Trade => helpers::send_sm_to_player(
             world,
             oid,

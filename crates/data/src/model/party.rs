@@ -74,7 +74,7 @@ pub struct Party {
     pub members: Vec<i32>,
     pub distribution: LootRule,
     /// An `AskJoinParty` is outstanding (`_pendingInvitation`); expires
-    /// `REQUEST_TIMEOUT` (15 s) after it was sent without an answer.
+    /// with the invite itself (`PartyInviteTimeout`) when left unanswered.
     pub pending_invitation: bool,
     pub pending_invite_expiry_tick: u64,
     /// `_itemLastLoot` — the by-turn loot cursor.

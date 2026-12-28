@@ -18,11 +18,13 @@ use network::server_packets::{self, PartyMemberView};
 
 use crate::game_loop::world::World;
 
-/// `Player.REQUEST_TIMEOUT` (15 s) in ticks — the `_pendingInvitation`
-/// expiry and the friend-invite request timeout.
+/// `Player.REQUEST_TIMEOUT` (15 s) in ticks — the clan and alliance invite
+/// timeout.
 pub(crate) const REQUEST_TIMEOUT_TICKS: u64 = 15 * 10;
-/// `PartyRequest.scheduleTimeout(30 * 1000)` in ticks.
-const PARTY_REQUEST_TIMEOUT_TICKS: u64 = 30 * 10;
+/// How much longer than the time shown to the invited player a party invite
+/// stays open, in ticks: their client declines when its bar runs out, and that
+/// answer must still find the invite for the inviter to hear of it.
+const PARTY_INVITE_GRACE_TICKS: u64 = 10;
 /// `PARTY_POSITION_BROADCAST_INTERVAL` (12 s) in ticks.
 const POSITION_BROADCAST_TICKS: u64 = 12 * 10;
 /// `PARTY_DISTRIBUTION_TYPE_REQUEST_TIMEOUT` (15 s) in ticks.

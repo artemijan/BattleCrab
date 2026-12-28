@@ -220,7 +220,7 @@ fn the_requests_play_out_against_a_fake_player() {
     );
     assert_eq!(
         deny_after(&mut world, &mut rx),
-        vec![sm(sm_ids::THE_PARTY_HAS_DISPERSED, &[])]
+        vec![sm(sm_ids::THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY, &[])]
     );
 
     let mut w = PacketWriter::new();

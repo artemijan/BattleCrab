@@ -221,6 +221,7 @@ fn party_invite_accept_builds_party_and_windows() {
         let mut r = commons::network::PacketReader::new(&b_pkts[0][1..]);
         assert_eq!(r.read_string().unwrap(), "P3001");
         assert_eq!(r.read_i32().unwrap(), 1, "Random loot rule echoed");
+        assert_eq!(r.read_i32().unwrap(), 30, "default answer time");
     }
     assert!(world.objects.has_component::<PendingRequest>(&3001));
     assert!(world.objects.has_component::<PendingRequest>(&3002));
@@ -283,6 +284,46 @@ fn party_invite_accept_builds_party_and_windows() {
     );
 }
 
+/// `PartyInviteTimeout` reaches the invited client, a decline sent as its bar
+/// runs out is still heard, and an invite left unanswered goes after that.
+#[test]
+fn party_invite_timeout_is_the_configured_one() {
+    let (mut world, ..) = test_world();
+    world.cfg.character.party_invite_timeout_secs = 5;
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let invite = [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat();
+    drain(&mut b_rx);
+    on_packet(&mut world, 1, invite.clone());
+    let ask = drain(&mut b_rx)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::ASK_JOIN_PARTY)
+        .expect("AskJoinParty");
+    let mut r = commons::network::PacketReader::new(&ask[1..]);
+    r.read_string().unwrap();
+    r.read_i32().unwrap();
+    assert_eq!(r.read_i32().unwrap(), 5, "the configured seconds");
+
+    advance_ticks(&mut world, 5 * 10);
+    drain(&mut a_rx);
+    on_packet(
+        &mut world,
+        2,
+        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(0)].concat(),
+    );
+    assert!(
+        has_opcode(&drain(&mut a_rx), server_packets::opcodes::JOIN_PARTY),
+        "the decline at the end of the bar reaches the inviter"
+    );
+
+    on_packet(&mut world, 1, invite);
+    assert!(world.objects.has_component::<PendingRequest>(&3002));
+    advance_ticks(&mut world, 5 * 10 + 10);
+    assert!(!world.objects.has_component::<PendingRequest>(&3001));
+    assert!(!world.objects.has_component::<PendingRequest>(&3002));
+    assert!(world.parties.is_empty(), "the unborn party is dropped");
+}
+
 /// Declining the first invite answers JoinParty(0) and dissolves the embryo
 /// party; guards: target busy (SM 153 via second inviter), target already in
 /// a party (SM 160), non-leader invites (SM 154).
@@ -330,6 +371,11 @@ fn party_invite_decline_and_guards() {
         0,
         "declined"
     );
+    assert!(
+        !ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::THE_PARTY_HAS_DISPERSED),
+        "there was no party to disperse"
+    );
     assert!(world.parties.is_empty(), "embryo party dissolved");
     assert!(!world.objects.has_component::<PartyRef>(&3001));
 
@@ -362,8 +408,8 @@ fn party_invite_decline_and_guards() {
     );
 }
 
-/// An unanswered invite times out after 30 s: both request slots clear and
-/// the embryo party is dropped.
+/// An unanswered invite times out after 30 s and the 1 s left for the client's
+/// own decline: both request slots clear and the embryo party is dropped.
 #[test]
 fn party_invite_timeout_drops_embryo_party() {
     let (mut world, ..) = test_world();
@@ -377,10 +423,42 @@ fn party_invite_timeout_drops_embryo_party() {
         [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
     );
     assert_eq!(world.parties.len(), 1);
-    advance_ticks(&mut world, 301);
+    drain(&mut a_rx);
+    advance_ticks(&mut world, 311);
+    assert_eq!(
+        drain(&mut a_rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::JOIN_PARTY)
+            .count(),
+        1,
+        "the inviter is told once"
+    );
     assert!(!world.objects.has_component::<PendingRequest>(&3001));
     assert!(!world.objects.has_component::<PendingRequest>(&3002));
     assert!(world.parties.is_empty(), "unanswered embryo party dropped");
+}
+
+/// An invitee who leaves the world unanswered: the inviter is told as for a
+/// decline and can invite again.
+#[test]
+fn party_invitee_leaving_tells_the_inviter() {
+    let (mut world, ..) = test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+    );
+    drain(&mut a_rx);
+    world.clients.remove(&2);
+    store_and_remove_player(&mut world, 3002);
+    assert!(has_opcode(
+        &drain(&mut a_rx),
+        server_packets::opcodes::JOIN_PARTY
+    ));
+    assert!(!world.objects.has_component::<PendingRequest>(&3001));
+    assert!(world.parties.is_empty());
 }
 
 /// Leaving a 2-member party disbands it (SM 203 + window clear on both).

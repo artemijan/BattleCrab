@@ -2625,3 +2625,15 @@ reason = "manor seed and crop lists: the same shape; each fills its own packet e
 [[ignore]]
 fingerprint = "d20ebd48484f0e4c"
 reason = "manor seed and crop lists: the same shape; each fills its own packet entry from its own data"
+
+[[ignore]]
+fingerprint = "f74719104e1e6279"
+reason = "server packets: the same field layout; each has its own opcode and fields"
+
+[[ignore]]
+fingerprint = "50a050667bedccd7"
+reason = "server packets: the same field layout; each has its own opcode and fields"
+
+[[ignore]]
+fingerprint = "06093c1143134a4b"
+reason = "server packets: the same field layout; each has its own opcode and fields"
