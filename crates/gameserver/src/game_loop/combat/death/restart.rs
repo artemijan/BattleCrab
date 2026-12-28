@@ -789,10 +789,6 @@ pub(crate) fn teleport_player_headed(
     {
         pos.heading = heading;
     }
-    let heading = world
-        .objects
-        .get_component::<Position>(&player_oid)
-        .map_or(0, |p| p.heading);
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
     // broadcasts for the region they left).
@@ -803,7 +799,7 @@ pub(crate) fn teleport_player_headed(
     helpers::send_to_player(
         world,
         player_oid,
-        server_packets::ex_teleport_to_location_activate(player_oid, x, y, z, heading),
+        server_packets::ex_teleport_to_location_activate(player_oid),
     );
     // Java: `if (!isPlayer() || client.isDetached()) onTeleported()` — with no
     // client to answer `Appearing`, the teleport is completed inline. Offline

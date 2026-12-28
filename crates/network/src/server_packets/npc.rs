@@ -278,7 +278,8 @@ pub fn npc_info(
     let mut b = Blocks::new(&title, &t.name);
 
     b.add(T::Attackable);
-    b.add(T::Relations);
+    // Java's always-zero `Relations` and `PetEvolutionId` are left out: the
+    // mask tells the client they are not there.
     b.add(T::Id);
     b.add(T::Position);
     b.add(T::StopMode);
@@ -378,7 +379,6 @@ pub fn npc_info(
     if clan_block.is_some() {
         b.add(T::Clan);
     }
-    b.add(T::PetEvolutionId);
     if npc.pvp_flag > 0 {
         b.add(T::PvpFlag);
     }
@@ -419,7 +419,6 @@ pub fn npc_info(
     // Block 1.
     w.write_u8(b.init_size as u8);
     w.write_u8(u8::from(t.is_attackable_class() && t.type_name != "Guard"));
-    w.write_i32(0); // relations
     if b.contains(T::Title) {
         w.write_string(&title);
     }
@@ -451,7 +450,7 @@ pub fn npc_info(
     w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
     w.write_u8(speeds.running as u8); // MOVE_MODE
     // Java's write order through here: SWIM_OR_FLY, TEAM, ENCHANT, FLYING,
-    // CLONE, PET_EVOLUTION_ID, DISPLAY_EFFECT. The client reads them
+    // CLONE, DISPLAY_EFFECT. The client reads them
     // positionally, so the order matters more than the individual fields.
     if b.contains(T::SwimOrFly) {
         // `isInsideZone(WATER) ? 1 : isFlying() ? 2 : 0`
@@ -469,7 +468,6 @@ pub fn npc_info(
     if b.contains(T::CloneObj) {
         w.write_i32(npc.clone_object_id); // the player the clone looks like
     }
-    w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::DisplayEffect) {
         w.write_i32(npc.display_effect);
     }
@@ -922,7 +920,9 @@ pub fn pet_status_update(v: &PetStatusView) -> Vec<u8> {
     w.write_i64(v.exp);
     w.write_i64(v.exp_this_level);
     w.write_i64(v.exp_next_level);
-    w.write_i32(1); // Java: "TODO: Find me!"
+    // Why it was sent: 3 shows the MP gained, 5 the experience gained, and
+    // anything else only refreshes the window.
+    w.write_i32(1);
     w.into_bytes()
 }
 
@@ -1253,10 +1253,10 @@ mod tests {
     use commons::network::PacketWriter;
 
     /// `NpcInfo` byte layout, hand-computed against the Java constructor +
-    /// `writeImpl` (no client capture available for NPCs yet, unlike the
+    /// `writeImpl`, less the two always-zero components we leave out (no client capture available for NPCs yet, unlike the
     /// UserInfo test — the mask math is shared with that byte-verified path).
     #[test]
-    fn npc_info_layout_matches_java() {
+    fn npc_info_layout() {
         let mut t = data::npc_data::default_template(30001);
         t.name = "Gina".into();
         t.server_side_name = true;
@@ -1287,15 +1287,14 @@ mod tests {
         w.write_i32(0x4000_0001);
         w.write_u8(0); // no summon animation
         w.write_i16(37);
-        // Components: Id, Attackable, Relations, Name, Position, Heading,
+        // Components: Id, Attackable, Name, Position, Heading,
         // AtkCastSpeed | SpeedMultiplier, StopMode, MoveMode (+ pre-set
-        // 0x0C/0x0D) | PetEvolutionId (+ pre-set 0x14/0x15) | CurrentHp,
+        // 0x0C/0x0D) | the pre-set 0x14/0x15 | CurrentHp,
         // CurrentMp, MaxHp, MaxMp | VisualState(37).
-        w.write_bytes(&[0xFD, 0xBC, 0x1C, 0xF0, 0x04]);
-        w.write_u8(5); // init size: attackable(1) + relations(4)
+        w.write_bytes(&[0xDD, 0xBC, 0x0C, 0xF0, 0x04]);
+        w.write_u8(1); // init size: attackable(1)
         w.write_u8(0); // Folk is not in the Attackable subtree
-        w.write_i32(0); // relations
-        w.write_i16(69); // block 2 size
+        w.write_i16(65); // block 2 size
         w.write_i32(1_030_001); // display id + 1000000
         w.write_i32(100);
         w.write_i32(200);
@@ -1307,7 +1306,6 @@ mod tests {
         w.write_f32(1.0); // attack speed multiplier
         w.write_u8(1); // stop mode: alive
         w.write_u8(0); // move mode: walking
-        w.write_i32(0); // pet evolution id
         w.write_i32(100); // cur hp
         w.write_i32(50); // cur mp
         w.write_i32(100); // max hp
@@ -1413,8 +1411,8 @@ mod tests {
 
     /// `EnableRandomEnchantEffect`: an NPC whose weapon glows adds Java's
     /// `ENCHANT` block (component 0x10 → high bit of mask byte 2) and writes
-    /// the level between `MOVE_MODE` and `PET_EVOLUTION_ID`. Same NPC as
-    /// [`npc_info_layout_matches_java`], so the diff is only the glow.
+    /// the level between `MOVE_MODE` and the hit points. Same NPC as
+    /// [`npc_info_layout`], so the diff is only the glow.
     #[test]
     fn npc_info_carries_the_weapon_enchant_glow() {
         let mut t = data::npc_data::default_template(30001);
@@ -1448,11 +1446,10 @@ mod tests {
         w.write_i16(37);
         // Byte 2 gains 0x80 over the no-glow layout: ENCHANT is component
         // 0x10, i.e. bit 0 of byte 2, and the mask order is reversed.
-        w.write_bytes(&[0xFD, 0xBC, 0x9C, 0xF0, 0x04]);
-        w.write_u8(5);
+        w.write_bytes(&[0xDD, 0xBC, 0x8C, 0xF0, 0x04]);
+        w.write_u8(1);
         w.write_u8(0);
-        w.write_i32(0);
-        w.write_i16(73); // block 2 size: 69 + the 4-byte ENCHANT block
+        w.write_i16(69); // block 2 size: 65 + the 4-byte ENCHANT block
         w.write_i32(1_030_001);
         w.write_i32(100);
         w.write_i32(200);
@@ -1464,8 +1461,7 @@ mod tests {
         w.write_f32(1.0);
         w.write_u8(1); // stop mode
         w.write_u8(0); // move mode
-        w.write_i32(12); // ENCHANT — before pet evolution id, like Java
-        w.write_i32(0); // pet evolution id
+        w.write_i32(12); // ENCHANT
         w.write_i32(100);
         w.write_i32(50);
         w.write_i32(100);
@@ -1535,7 +1531,7 @@ mod tests {
     /// `NpcInfo` reports the **live** attack/cast speeds (`getStat()`) and
     /// the two animation multipliers — a hasted mob swings at its real
     /// cadence; the template base was sent before. Same NPC as
-    /// [`npc_info_layout_matches_java`], whose offsets these are.
+    /// [`npc_info_layout`], whose offsets these are.
     #[test]
     fn npc_info_reports_live_speeds_and_multipliers() {
         let mut t = data::npc_data::default_template(30001);
@@ -1575,10 +1571,10 @@ mod tests {
         );
         let int = |at: usize| i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
         let float = |at: usize| f32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
-        assert_eq!((int(41), int(45)), (666, 500), "p/m atk spd");
-        assert_eq!(float(49), 1.5, "movement multiplier");
+        assert_eq!((int(37), int(41)), (666, 500), "p/m atk spd");
+        assert_eq!(float(45), 1.5, "movement multiplier");
         assert_eq!(
-            float(53),
+            float(49),
             (666.0f64 / 333.0) as f32,
             "attack speed multiplier"
         );
@@ -1615,8 +1611,8 @@ mod tests {
                 &[],
                 None,
             );
-            // Header 13 bytes, then block 1 (size byte + 5), then block 2's size.
-            i16::from_le_bytes(pkt[19..21].try_into().unwrap())
+            // Header 13 bytes, then block 1 (size byte + 1), then block 2's size.
+            i16::from_le_bytes(pkt[15..17].try_into().unwrap())
         };
         assert_eq!(block2("Ги"), block2("Gi"));
     }

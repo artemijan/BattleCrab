@@ -69,7 +69,7 @@ pub fn snoop(
     w.write_u8(opcodes::SNOOP);
     w.write_i32(snooped_object_id);
     w.write_string(snooped_name);
-    w.write_i32(0); // Java writes an unknown 0 here
+    w.write_i32(0); // `CreatureID`: the snoop window reads it but never uses it
     w.write_i32(chat_type.client_id());
     w.write_string(speaker_name);
     w.write_string(text);

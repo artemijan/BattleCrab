@@ -170,8 +170,7 @@ pub(crate) fn write_item_row(
         -9999
     });
     w.write_u8(u8::from(available)); // `isAvailable()`: 0 draws it red
-    w.write_u8(0); // protocol 140
-    w.write_u8(0); // protocol 140
+    w.write_i16(0); // security lock state: the client's `SecurityLock` (unsupported)
     if augmented {
         w.write_i32(item.augment_option1);
         w.write_i32(item.augment_option2);

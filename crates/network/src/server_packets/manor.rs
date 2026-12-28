@@ -101,6 +101,8 @@ pub struct CropSettingEntry {
     pub reward2_item_id: i32,
     /// `Seed.getCropLimit` — the max buys the owner may set next period.
     pub crop_limit: i32,
+    /// `DefaultCropPrice`: the crop's reference price.
+    pub crop_default_price: i32,
     pub crop_min_price: i32,
     pub crop_max_price: i32,
     pub current: Option<(i64, i64, u8)>,
@@ -123,7 +125,7 @@ pub fn ex_show_crop_setting(manor_id: i32, crops: &[CropSettingEntry]) -> Vec<u8
         w.write_u8(1);
         w.write_i32(c.reward2_item_id);
         w.write_i32(c.crop_limit);
-        w.write_i32(0); // Java "???"
+        w.write_i32(c.crop_default_price); // `DefaultCropPrice` (Java writes 0)
         w.write_i32(c.crop_min_price);
         w.write_i32(c.crop_max_price);
         let (cur_buy, cur_price, cur_reward) = c.current.unwrap_or((0, 0, 0));
@@ -205,7 +207,7 @@ pub fn ex_show_seed_info(
     w.write_i16(opcodes::EX_SHOW_SEED_INFO);
     w.write_u8(u8::from(hide_buttons)); // hide "Seed Purchase" button
     w.write_i32(manor_id);
-    w.write_i32(0); // unknown
+    w.write_i32(0); // unused: the client reads this int and drops it
     let Some(seeds) = seeds else {
         w.write_i32(0);
         return w.into_bytes();

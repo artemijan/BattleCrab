@@ -58,6 +58,7 @@ pub(super) fn crop_setting_entries(
                 reward1_item_id: seed.reward1,
                 reward2_item_id: seed.reward2,
                 crop_limit: seed.limit_crops * rate,
+                crop_default_price: price,
                 crop_min_price: (price as f64 * 0.6) as i32,
                 crop_max_price: price * 10,
                 current: world

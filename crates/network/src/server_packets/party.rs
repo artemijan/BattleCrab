@@ -106,7 +106,7 @@ pub fn party_small_window_all(
     w.write_u8(others.len() as u8);
     for m in others {
         write_party_member(&mut w, m);
-        w.write_u8(1); // unk
+        w.write_u8(1); // unused: the client drops this byte and the race
         w.write_i16(m.race as i16);
         write_summons(&mut w, &m.summons);
     }

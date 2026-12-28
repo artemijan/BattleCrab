@@ -217,11 +217,11 @@ fn npc_general_say_carries_1250() {
 /// with its own size, effect and fade fields.
 #[test]
 fn styled_screen_message_layout() {
-    let p = server_packets::ex_show_screen_message_styled("Go!", 2, 5000, 0, true, true);
+    let p = server_packets::ex_show_screen_message_styled("Go!", 2, 5000, 1, true, true);
     let int = |i: usize| i32::from_le_bytes(p[3 + 4 * i..7 + 4 * i].try_into().unwrap());
-    // type, sysMessageId, position, unk1, size, unk2, unk3, effect, time, fade, npcString
+    // type, sysMessageId, position, font size, font type, colour, shadow, effect, time, fade, npcString
     let fields: Vec<i32> = (0..11).map(int).collect();
-    assert_eq!(fields, vec![1, -1, 2, 0, 0, 0, 0, 1, 5000, 1, -1]);
+    assert_eq!(fields, vec![1, -1, 2, 1, 0, 0, 0, 1, 5000, 1, -1]);
     let mut r = commons::network::PacketReader::new(&p[47..]);
     assert_eq!(r.read_string().as_deref(), Some("Go!"));
 }

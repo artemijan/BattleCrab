@@ -501,7 +501,7 @@ fn the_defender_list_is_sent_on_request() {
     crate::game_loop::siege::handle_request_siege_defender_list(&mut world, 5, &list_body(CASTLE));
 
     let pkt = take_packet(&mut rx, 0xCB).expect("defender list sent");
-    // Layout: opcode(1) + castleId,0,valid,0 (16) → the clan count at offset 17.
+    // Layout: opcode(1) + castleId,0,pages,page (16) → the clan count at offset 17.
     let count = i32::from_le_bytes(pkt[17..21].try_into().unwrap());
     assert_eq!(count, 2, "the owner plus the one pending defender");
 }
@@ -1022,34 +1022,31 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
 // Third parity audit: registration packets and the headquarters cast
 // ---------------------------------------------------------------------------
 
-/// Audit 2.2: `SiegeDefenderList`'s third int is `(_owner != null) &&
-/// castle.isTimeRegistrationOver()` — whether the owner's hour is fixed — not
-/// the attacker/defender deadline.
+/// `SiegeDefenderList`'s third and fourth ints are the page count and this
+/// page (Engine.dll 0x2033d5f0: page 0 starts the list, the last page ends
+/// it), whoever owns the castle and whether or not the hour is fixed. Java
+/// writes its "registration is over" flag as the page count.
 #[test]
-fn the_defender_list_flags_the_fixed_hour() {
+fn the_defender_list_is_one_page() {
     let (mut world, mut rx) = world_with_leader();
-    world.clans.get_mut(&10).unwrap().castle_id = CASTLE;
-    let valid = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
-        let _ = take_packet(rx, 0);
-        crate::game_loop::siege::handle_request_siege_defender_list(world, 5, &list_body(CASTLE));
-        let pkt = take_packet(rx, 0xCB).expect("defender list sent");
-        i32::from_le_bytes(pkt[9..13].try_into().unwrap())
-    };
-    let set_over = |world: &mut World, over: bool| {
+    for (owned, over) in [(true, false), (true, true), (false, true)] {
+        world.clans.get_mut(&10).unwrap().castle_id = if owned { CASTLE } else { 0 };
         world
             .castles
             .iter_mut()
             .find(|c| c.id == CASTLE)
             .unwrap()
             .time_registration_over = over;
-    };
-    set_over(&mut world, false);
-    assert_eq!(valid(&mut world, &mut rx), 0, "the owner may still pick");
-    set_over(&mut world, true);
-    assert_eq!(valid(&mut world, &mut rx), 1, "the hour is fixed");
-    // An NPC castle writes 0 whatever the window says.
-    world.clans.get_mut(&10).unwrap().castle_id = 0;
-    assert_eq!(valid(&mut world, &mut rx), 0, "no owner");
+        let _ = take_packet(&mut rx, 0);
+        crate::game_loop::siege::handle_request_siege_defender_list(
+            &mut world,
+            5,
+            &list_body(CASTLE),
+        );
+        let pkt = take_packet(&mut rx, 0xCB).expect("defender list sent");
+        let int = |at: usize| i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
+        assert_eq!((int(9), int(13)), (1, 0), "owned {owned}, over {over}");
+    }
 }
 
 /// Audit 2.3: a clanless player's `RequestJoinSiege` fails `hasAccess` first

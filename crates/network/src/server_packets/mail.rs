@@ -124,19 +124,29 @@ pub fn ex_reply_received_post(
     }
     w.write_i32(message.id);
     w.write_i32(message.is_locked() as i32);
-    w.write_i32(0); // unknown, Java writes a literal 0
+    w.write_i32(message.returned as i32); // `Returnd` (Java writes a literal 0)
     w.write_string(sender_name);
     w.write_string(&message.subject);
     w.write_string(&message.content);
     write_attachments(&mut w, items);
     w.write_i64(message.req_adena);
-    w.write_i32(message.has_attachments as i32);
-    w.write_i32(message.returned as i32);
+    // `ReturnAble`: what `RequestRejectPostAttachment` accepts, and never a
+    // mail that already came back.
+    let returnable = message.has_attachments && !message.mail_type.is_system() && !message.returned;
+    w.write_i32(returnable as i32);
+    // `SenderId`: the npc whose name heads an `Npc` mail; every other type
+    // shows its name another way and ignores this. Clients released before
+    // 2026-12-27 read the returned flag here, as Java writes it.
+    w.write_i32(if message.mail_type == MailType::Npc {
+        message.sender_id
+    } else {
+        message.returned as i32
+    });
     w.into_bytes()
 }
 
 /// `ExReplySentPost` (0xFE 0xAE) — one opened outbox message. Note the layout
-/// differs from the inbox twin: no "unknown" int after `locked`.
+/// differs from the inbox twin: no `Returnd` int after `locked`.
 pub fn ex_reply_sent_post(
     message_id: i32,
     locked: bool,
@@ -149,7 +159,7 @@ pub fn ex_reply_sent_post(
     returned: bool,
 ) -> Vec<u8> {
     let mut w = ex(opcodes::EX_SHOW_SENT_POST);
-    w.write_i32(0); // Java's "GOD" placeholder, always 0 here
+    w.write_i32(0); // `Sentbysystem`: a player's own mail is always `Regular`
     w.write_i32(message_id);
     w.write_i32(locked as i32);
     w.write_string(receiver_name);
@@ -157,8 +167,8 @@ pub fn ex_reply_sent_post(
     w.write_string(content);
     write_attachments(&mut w, items);
     w.write_i64(req_adena);
-    w.write_i32(has_attachments as i32);
-    w.write_i32(returned as i32);
+    w.write_i32(has_attachments as i32); // can still be cancelled
+    w.write_i32(returned as i32); // past the end of what the client reads
     w.into_bytes()
 }
 

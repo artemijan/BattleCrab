@@ -409,7 +409,7 @@ pub fn gm_view_pledge_info(
     w.write_string(&clan.ally_name);
     w.write_i32(clan.ally_crest_id);
     w.write_i32(i32::from(standing.at_war));
-    w.write_i32(0); // T3 unknown
+    w.write_i32(0); // `JoinDominionWarID`: territory wars are not in this chronicle
     w.write_i32(clan.members.len() as i32);
     for m in &clan.members {
         let online = objects.has_component::<data::model::Player>(&m.char_id);
@@ -418,11 +418,12 @@ pub fn gm_view_pledge_info(
         w.write_i32(m.class_id);
         w.write_i32(m.sex);
         w.write_i32(m.race);
-        // Protocol 140 writes the online object id as a byte, so only its low
-        // eight bits reach the client, as in Java.
-        w.write_u8(if online { m.char_id as u8 } else { 0 });
-        w.write_i32((m.sponsor != 0) as i32);
-        w.write_i32(0);
+        // The client reads `d` id, `d` active, `c` unused here. Java writes
+        // the id as a byte and two ints after it: the same nine bytes, but
+        // the id and the active flag arrive scrambled.
+        w.write_i32(if online { m.char_id } else { 0 }); // `ID`: 0 is offline
+        w.write_i32(i32::from(online)); // `MemberActive`
+        w.write_u8(0); // unused
     }
     w.into_bytes()
 }
@@ -599,13 +600,13 @@ pub fn surrender_pledge_war(pledge_name: &str, player_name: &str) -> Vec<u8> {
 
 /// Port of `serverpackets/AskJoinAlly` — the alliance-invite dialog on the
 /// target clan leader's screen: the inviter's object id, their alliance's
-/// name, an unknown string Java writes as null, and the inviter's name.
+/// name, a string the client reads and drops, and the inviter's name.
 pub fn ask_join_ally(requestor_oid: i32, requestor_name: &str, ally_name: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ASK_JOIN_ALLIANCE);
     w.write_i32(requestor_oid);
     w.write_string(ally_name);
-    w.write_string(""); // unknown — Java writes null
+    w.write_string(""); // unused: the client reads this string and drops it
     w.write_string(requestor_name);
     w.into_bytes()
 }

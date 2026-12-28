@@ -16,7 +16,7 @@ use commons::network::PacketWriter;
 use super::{PAPERDOLL_ORDER, opcodes};
 use data::GameData;
 use data::model::PlayerView;
-use data::model::inventory::ItemInstance;
+use data::model::inventory::{ItemInstance, PaperdollSlot};
 
 /// Port of `serverpackets/GMViewCharacterInfo` (0x95) — the GM's read-only
 /// twin of `UserInfo`, flat rather than block-masked.
@@ -144,16 +144,26 @@ pub fn gm_view_character_info(
     w.write_i16(p.rec_left as i16);
     w.write_i16(p.rec_have as i16);
     w.write_i32(p.class_id);
-    w.write_i32(0); // "special effects? circles around player..."
+    w.write_i32(0); // unused: the client reads this int and drops it
     w.write_i32(pvitals.max_cp);
     w.write_i32(pvitals.cur_cp as i32);
-    w.write_u8(speeds.running as u8);
-    w.write_u8(321u32 as u8); // Java's literal 321, truncated to a byte
+    // From here to the pledge type the client reads the fields `CharInfo`
+    // has, in its order. Java writes others of the same sizes (running, a
+    // literal 321, pledge class, then name and title colour at the end).
+    w.write_u8(if p.is_mounted() {
+        0
+    } else {
+        inventory.paperdoll_enchant_level(PaperdollSlot::RHand) as u8
+    }); // the weapon's enchant glow
+    w.write_u8(p.team);
+    // The large crest's place. Clients released before 2026-12-27 read the
+    // pledge class here, as Java writes it, and no client of ours shows the
+    // crest in this window.
     w.write_i32(i32::from(p.pledge_class));
     w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted));
     w.write_u8(u8::from(p.is_hero));
-    w.write_i32(p.name_color);
-    w.write_i32(p.title_color);
+    w.write_i32(i32::from(p.pledge_class));
+    w.write_i32(p.pledge_type);
     // `getAttackElement` and its value, then the six defences.
     let attack_element = data::model::attributes::attack_element(v.mods);
     w.write_i16(attack_element.map_or(-2, |el| el.index() as i16));

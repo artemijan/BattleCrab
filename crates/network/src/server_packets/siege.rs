@@ -107,18 +107,16 @@ pub struct DefenderEntry {
 
 /// `serverpackets/SiegeDefenderList` (`CASTLE_SIEGE_DEFENDER_LIST`, 0xCB) — the
 /// owner's defender-management list (owner + confirmed + pending defenders).
-pub fn siege_defender_list(
-    castle_id: i32,
-    valid_registration: bool,
-    defenders: &[DefenderEntry],
-) -> Vec<u8> {
+pub fn siege_defender_list(castle_id: i32, defenders: &[DefenderEntry]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::CASTLE_SIEGE_DEFENDER_LIST);
     w.write_i32(castle_id);
-    w.write_i32(0); // unknown
-    w.write_i32(valid_registration as i32);
-    w.write_i32(0); // unknown
-    w.write_i32(defenders.len() as i32);
+    w.write_i32(0); // unused: the client reads this int and drops it
+    // One page holds every clan. Java writes its "registration is over" flag
+    // as the page count; the client ends the list on 0 pages as on 1.
+    w.write_i32(1); // pages
+    w.write_i32(0); // this page, from 0
+    w.write_i32(defenders.len() as i32); // unused
     w.write_i32(defenders.len() as i32);
     for d in defenders {
         w.write_i32(d.clan_id);

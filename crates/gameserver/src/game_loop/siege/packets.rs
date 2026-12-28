@@ -411,11 +411,7 @@ fn send_defender_list(world: &World, client_id: u32, castle_id: i32) {
         }
     }
 
-    // `(_owner != null) && castle.isTimeRegistrationOver()` — the owner has
-    // fixed the hour (or its window closed), not the attacker/defender
-    // deadline.
-    let valid_registration = owner_id != 0 && !can_pick_siege_time(world, castle_id);
-    let pkt = server_packets::siege_defender_list(castle_id, valid_registration, &entries);
+    let pkt = server_packets::siege_defender_list(castle_id, &entries);
     send_to_client(world, client_id, pkt);
 }
 

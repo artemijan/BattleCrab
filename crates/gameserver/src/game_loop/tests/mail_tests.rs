@@ -698,7 +698,7 @@ fn opening_an_inbox_message_marks_it_read_without_a_badge() {
     r.read_i32().unwrap(); // mail type
     assert_eq!(r.read_i32().unwrap(), 77);
     r.read_i32().unwrap(); // locked
-    r.read_i32().unwrap(); // unknown
+    assert_eq!(r.read_i32().unwrap(), 0, "not a returned mail");
     assert_eq!(r.read_string().unwrap(), "P3001", "sender name");
     assert_eq!(r.read_string().unwrap(), "read me");
     assert_eq!(r.read_string().unwrap(), "body");
@@ -707,6 +707,37 @@ fn opening_an_inbox_message_marks_it_read_without_a_badge() {
     assert!(ex_body_of(&pkts, opcodes::EX_CHANGE_POST_STATE).is_some());
     // Java sends `ExUnReadMailCount` only at login and on arrival (round 23).
     assert!(ex_body_of(&pkts, opcodes::EX_UN_READ_MAIL_COUNT).is_none());
+}
+
+/// The opened mail's flags sit where the client reads them: `Returnd` after
+/// `locked`, then `ReturnAble` and `SenderId` at the end.
+#[test]
+fn an_opened_mail_says_whether_it_came_back_or_can_be_returned() {
+    let flags = |returned: bool, has_attachments: bool, mail_type: MailType| {
+        let mut m = data::model::mail::Message::new_system_mail(
+            5,
+            3002,
+            String::new(),
+            String::new(),
+            mail_type,
+            0,
+        );
+        m.returned = returned;
+        m.has_attachments = has_attachments;
+        m.sender_id = 3001;
+        let p = server_packets::ex_reply_received_post(&m, "", &[]);
+        let int = |at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+        (int(3 + 12), int(p.len() - 8), int(p.len() - 4))
+    };
+    assert_eq!(flags(false, true, MailType::Regular), (0, 1, 0));
+    assert_eq!(
+        flags(false, false, MailType::Regular),
+        (0, 0, 0),
+        "no items"
+    );
+    assert_eq!(flags(true, true, MailType::Regular), (1, 0, 1), "came back");
+    assert_eq!(flags(false, true, MailType::PrimeShopGift), (0, 0, 0));
+    assert_eq!(flags(false, false, MailType::Npc), (0, 0, 3001), "the npc");
 }
 
 #[test]

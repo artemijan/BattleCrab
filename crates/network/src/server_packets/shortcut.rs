@@ -30,10 +30,10 @@ pub fn shortcut_init(
         match sc.kind {
             ShortcutType::Item => {
                 w.write_i32(sc.id);
-                w.write_i32(1); // enabled
+                w.write_i32(1); // character type
                 w.write_i32(sc.shared_reuse_group);
-                w.write_i32(0);
-                w.write_i32(0);
+                w.write_i32(0); // reuse time left
+                w.write_i32(0); // reuse total: 0 starts no cooldown
                 write_shortcut_item_tail(&mut w, item_tail(sc.id));
             }
             ShortcutType::Skill => {
@@ -41,15 +41,15 @@ pub fn shortcut_init(
                 w.write_i16(sc.level as i16);
                 w.write_i16(sc.sub_level as i16);
                 w.write_i32(sc.shared_reuse_group);
-                w.write_u8(0); // C5
-                w.write_i32(1); // C6
+                w.write_u8(0); // `ShowCount`
+                w.write_i32(1); // character type
             }
             ShortcutType::Action
             | ShortcutType::Macro
             | ShortcutType::Recipe
             | ShortcutType::Bookmark => {
                 w.write_i32(sc.id);
-                w.write_i32(1); // C6
+                w.write_i32(1); // character type
             }
             // Java's switch has no NONE arm — nothing more is written.
             ShortcutType::None => {}
@@ -74,8 +74,8 @@ pub fn shortcut_register(
             w.write_i32(sc.id);
             w.write_i32(sc.character_type);
             w.write_i32(sc.shared_reuse_group);
-            w.write_i32(0); // unknown
-            w.write_i32(0); // unknown
+            w.write_i32(0); // reuse time left
+            w.write_i32(0); // reuse total: 0 starts no cooldown
             write_shortcut_item_tail(&mut w, item_tail(sc.id));
         }
         ShortcutType::Skill => {
@@ -83,10 +83,10 @@ pub fn shortcut_register(
             w.write_i16(sc.level as i16);
             w.write_i16(sc.sub_level as i16);
             w.write_i32(sc.shared_reuse_group);
-            w.write_u8(0); // C5
+            w.write_u8(0); // `ShowCount`
             w.write_i32(sc.character_type);
-            w.write_i32(0); // if 1 - can't use
-            w.write_i32(0); // reuse delay ?
+            w.write_i32(0); // `SecurityLockable`
+            w.write_i32(0); // `SecurityLock`
         }
         ShortcutType::Action
         | ShortcutType::Macro

@@ -121,7 +121,7 @@ pub fn teleport_to_location(object_id: i32, x: i32, y: i32, z: i32, heading: i32
     w.write_i32(z);
     w.write_i32(0); // fade 0, instant 1
     w.write_i32(heading);
-    w.write_i32(0); // unknown
+    w.write_i32(0); // the client's `TeleportType`
     w.into_bytes()
 }
 
@@ -165,23 +165,14 @@ pub fn fly_to_location_timed(
 /// finished" packet `Creature.teleToLocation` sends to the player right
 /// after `setXYZ`. Without it the client never leaves the black loading
 /// screen (it does not act on `TeleportToLocation` alone).
-pub fn ex_teleport_to_location_activate(
-    object_id: i32,
-    x: i32,
-    y: i32,
-    z: i32,
-    heading: i32,
-) -> Vec<u8> {
+///
+/// Only the object id is sent, which our client compares with its own. Java
+/// repeats the whole `TeleportToLocation` body; nothing reads the rest.
+pub fn ex_teleport_to_location_activate(object_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_TELEPORT_TO_LOCATION_ACTIVATE);
     w.write_i32(object_id);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(0); // unknown (not instance id)
-    w.write_i32(heading);
-    w.write_i32(0); // unknown
     w.into_bytes()
 }
 
@@ -214,12 +205,12 @@ pub fn ex_fly_move(
     w.write_i16(opcodes::EX_FLY_MOVE);
     w.write_i32(object_id);
     w.write_i32(sayune_type);
-    w.write_i32(0); // ??
+    w.write_i32(0); // height (the client only logs it)
     w.write_i32(map_id);
     w.write_i32(locations.len() as i32);
     for &(id, x, y, z) in locations {
         w.write_i32(id);
-        w.write_i32(0); // ??
+        w.write_i32(0); // unused: stored with the point, never read back
         w.write_i32(x);
         w.write_i32(y);
         w.write_i32(z);

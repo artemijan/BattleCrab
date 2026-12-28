@@ -1371,10 +1371,6 @@ fingerprint = "aca292ef285bcb2a"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "9bc4616f3a092377"
-reason = "each script sets its own movie variable (TI_YESEGIRA_MOVIE, TI_presentation_movie)"
-
-[[ignore]]
 fingerprint = "1bbc40e09dc5ce06"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
@@ -2617,3 +2613,15 @@ reason = "Same shape, different question: item_id_of returns the instance's item
 [[ignore]]
 fingerprint = "de7796f38c851122"
 reason = "admin page pair: the same call with the active or the passive page flag"
+
+[[ignore]]
+fingerprint = "97cf9bb985e007f2"
+reason = "server packets: the same field layout; each has its own opcode and fields"
+
+[[ignore]]
+fingerprint = "52757707ecc20565"
+reason = "manor seed and crop lists: the same shape; each fills its own packet entry from its own data"
+
+[[ignore]]
+fingerprint = "d20ebd48484f0e4c"
+reason = "manor seed and crop lists: the same shape; each fills its own packet entry from its own data"

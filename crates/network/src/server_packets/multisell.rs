@@ -26,6 +26,10 @@ use data::multisell_data::{MultisellList, PAGE_SIZE};
 /// then power and the six defences at 0.
 pub const NO_ATTRIBUTES: [i16; 8] = [-2, 0, 0, 0, 0, 0, 0, 0];
 
+/// The list's flag bits: 1 `ShowEnsoul`, 2 `KeepEnsoul`, 4 `KeepEnchant`,
+/// 8 `ShapeShift`, 16 `VariationItem`, 32 `ShowAll`. Java always sends 32.
+const FLAG_SHOW_ALL: i32 = 32;
+
 /// Port of `serverpackets/MultiSellList`. `index` is the first **row** of this
 /// page (0, 40, 80, …). Mirrors Java's page math: `size = min(PAGE_SIZE,
 /// rows - index)`, `finished` when this page reaches the end.
@@ -50,16 +54,16 @@ pub fn multi_sell_list(
 
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::MULTI_SELL_LIST);
-    w.write_u8(0); // Helios
+    w.write_u8(0); // `Repeat`
     w.write_i32(list.list_id);
-    w.write_u8(0); // GOD unknown
+    w.write_u8(0); // `ShowType`
     w.write_i32(1 + (index / PAGE_SIZE) as i32); // page, from 1
     w.write_i32(finished as i32);
     w.write_i32(PAGE_SIZE as i32);
     w.write_i32(size as i32);
-    w.write_u8(0); // Grand Crusade
+    w.write_u8(0); // `ShowVariationItem`
     w.write_u8(list.is_chance_multisell as u8);
-    w.write_i32(32); // Helios — always 32
+    w.write_i32(FLAG_SHOW_ALL);
 
     for i in 0..size {
         let row_index = index + i;

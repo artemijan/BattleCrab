@@ -10,7 +10,7 @@ use super::opcodes;
 pub fn my_target_selected(target_object_id: i32, color: i16) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::MY_TARGET_SELECTED);
-    w.write_i32(1); // Grand Crusade
+    w.write_i32(1); // 1 a target, 0 clears it
     w.write_i32(target_object_id);
     w.write_i16(color);
     w.write_i32(0);

@@ -8,6 +8,7 @@ use super::opcodes;
 
 /// Port of `serverpackets/Earthquake` — a localised screen-shake centred on
 /// `(x, y, z)`. Broadcast to the caster's surrounding regions.
+/// Java's trailing int is left out: no client uses it.
 pub fn earthquake(x: i32, y: i32, z: i32, intensity: i32, duration: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EARTHQUAKE);
@@ -16,7 +17,6 @@ pub fn earthquake(x: i32, y: i32, z: i32, intensity: i32, duration: i32) -> Vec<
     w.write_i32(z);
     w.write_i32(intensity);
     w.write_i32(duration);
-    w.write_i32(0); // Unknown
     w.into_bytes()
 }
 
@@ -56,9 +56,9 @@ pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> 
 ///
 /// The `MULTILANG_ENABLE` localisation branch is skipped (off by default), so
 /// this is the plain `writeImpl`: the fixed field block then, since
-/// `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`, `size`,
-/// `effect`, `fade`, and the three `unk`s are the `(text, time)` constructor's
-/// defaults (all 0/false). For a client-side string see
+/// `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`; the
+/// font, colour, shadow, effect and fade fields are the `(text, time)`
+/// constructor's defaults (all 0/false). For a client-side string see
 /// [`ex_show_screen_message_npc_string`].
 pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
     let mut w = screen_message_header(position, time, -1, false);
@@ -84,11 +84,11 @@ pub fn ex_show_screen_message_styled(
     w.write_i32(1); // type
     w.write_i32(-1); // sysMessageId
     w.write_i32(position);
-    w.write_i32(0); // unk1
-    w.write_i32(size);
-    w.write_i32(0); // unk2
-    w.write_i32(0); // unk3
-    w.write_i32(i32::from(show_effect));
+    w.write_i32(size); // FontSize
+    w.write_i32(0); // FontType
+    w.write_i32(0); // MsgColor: 0 is drawn white
+    w.write_i32(0); // ShadowType
+    w.write_i32(i32::from(show_effect)); // BackgroundType
     w.write_i32(time);
     w.write_i32(i32::from(fade));
     w.write_i32(-1); // npcString
@@ -111,11 +111,11 @@ fn screen_message_header(
     w.write_i32(2); // type
     w.write_i32(-1); // sysMessageId
     w.write_i32(position);
-    w.write_i32(0); // unk1
-    w.write_i32(0); // size
-    w.write_i32(0); // unk2
-    w.write_i32(0); // unk3
-    w.write_i32(i32::from(effect));
+    w.write_i32(0); // FontSize
+    w.write_i32(0); // FontType
+    w.write_i32(0); // MsgColor: 0 is drawn white
+    w.write_i32(0); // ShadowType
+    w.write_i32(i32::from(effect)); // BackgroundType
     w.write_i32(time);
     w.write_i32(0); // fade (false)
     w.write_i32(npc_string_id);
