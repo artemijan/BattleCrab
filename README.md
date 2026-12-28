@@ -13,6 +13,15 @@
   create an account and jump in.
 </p>
 
+> [!IMPORTANT]
+> The `main` branch is the live **BattleCrab** server, with its own custom rates,
+> shops and rules. If you want the original **Salvation** server, clone the
+> `salvation` branch instead:
+>
+> ```sh
+> git clone -b salvation https://github.com/artemijan/BattleCrab.git
+> ```
+
 ---
 
 L2R is a login server, a game server and a web dashboard. It follows the
