@@ -14,7 +14,6 @@ use super::{
     ai::bosses::queen_shyeed, ai::bosses::ramona, ai::bosses::trasken, ai::others::energy_seeds,
     ai::others::provisional_halls, ai::others::servitors::sin_eater, custom::faction_system,
     events::saving_santa, events::seasonal_events, instances::pailaka_injured_dragon,
-    quests::q10320_lets_go_to_the_central_square,
 };
 use crate::game_loop::script_hooks::ScriptHooks;
 use crate::game_loop::world::World;
@@ -50,10 +49,7 @@ pub(crate) static HOOKS: ScriptHooks = ScriptHooks {
     admin_gracia_seeds: energy_seeds::admin_gracia_seeds,
     who_spawns: harnak_ruins::who_spawns,
     may_stand: enchanted_megaliths::may_stand,
-    player_create_listeners: &[
-        q10320_lets_go_to_the_central_square::on_player_create,
-        ye_segira_teleport_device::on_player_create,
-    ],
+    player_create_listeners: &[ye_segira_teleport_device::on_player_create],
     long_time_event_started,
     on_faction_call,
 };

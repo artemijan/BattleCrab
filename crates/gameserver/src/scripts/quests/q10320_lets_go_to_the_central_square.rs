@@ -2,10 +2,12 @@
 //! `dist/game/data/scripts/quests/Q10320_LetsGoToTheCentralSquare/`, the first
 //! step of Talking Island's newbie chain.
 //!
-//! Pantheon sends the player to Theodore in the central square. A new
-//! non-Ertheia character is flagged (`TI_presentation_movie`) at creation;
-//! the first walk into the square's movie zone plays the island's
-//! presentation, the "quest accepted" cut when the quest is under way.
+//! Pantheon sends the player to Theodore in the central square.
+//!
+//! Not ported on purpose: Java flags a new non-Ertheia character
+//! (`TI_presentation_movie`) and plays the island's presentation movie (101 /
+//! 102) on the first walk into the square's zone (200034). Nothing in the
+//! quest depends on it.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -15,26 +17,9 @@ pub const QUEST_NAME: &str = "Q10320_LetsGoToTheCentralSquare";
 const PANTHEON: i32 = 32972;
 const THEODORE: i32 = 32975;
 
-/// `TALKING_ISLAND_PRESENTATION_MOVIE_ZONE`.
-const MOVIE_ZONE: i32 = 200034;
-/// `Movie.SI_ILLUSION_01_QUE` / `SI_ILLUSION_02_QUE`.
-const SI_ILLUSION_01_QUE: i32 = 101;
-const SI_ILLUSION_02_QUE: i32 = 102;
-
 const MAX_LEVEL: i32 = 20;
-const MOVIE_VAR: &str = "TI_presentation_movie";
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
-
-/// `onPlayerCreate` (`ON_PLAYER_CREATE`, global): the variables a new
-/// character of `race` starts with.
-pub fn on_player_create(race: i32) -> Vec<(String, String)> {
-    if race == ERTHEIA {
-        Vec::new()
-    } else {
-        vec![(MOVIE_VAR.to_string(), "true".to_string())]
-    }
-}
 
 pub struct Q10320LetsGoToTheCentralSquare;
 
@@ -53,9 +38,6 @@ impl QuestScript for Q10320LetsGoToTheCentralSquare {
     }
     fn talk_npcs(&self) -> &[i32] {
         &[PANTHEON, THEODORE]
-    }
-    fn enter_zone_ids(&self) -> &[i32] {
-        &[MOVIE_ZONE]
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -120,20 +102,5 @@ impl QuestScript for Q10320LetsGoToTheCentralSquare {
             "32975-03.html"
         };
         Some(html.to_string())
-    }
-
-    fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, _zone_id: i32) {
-        if ctx.player != creature || ctx.player_var(MOVIE_VAR).as_deref() != Some("true") {
-            return;
-        }
-        if ctx.player_level() <= MAX_LEVEL {
-            let movie = if ctx.has_qs() && ctx.is_started() {
-                SI_ILLUSION_02_QUE
-            } else {
-                SI_ILLUSION_01_QUE
-            };
-            ctx.play_movie(creature, movie);
-        }
-        ctx.unset_player_var(MOVIE_VAR);
     }
 }

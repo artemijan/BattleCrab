@@ -56,29 +56,14 @@ pub(super) fn complete(world: &mut World, quest: &str) {
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
 }
 
-/// A new non-Ertheia character is flagged for the presentation movie, which
-/// plays once, on the first walk into the square.
+/// The island's presentation movie is left out on purpose: the first walk into
+/// the square starts none, also for a character flagged before it was removed.
 #[test]
-fn q10320_presentation_movie_plays_once() {
-    use crate::scripts::quests::q10320_lets_go_to_the_central_square::on_player_create;
-    assert_eq!(
-        on_player_create(0),
-        vec![("TI_presentation_movie".to_string(), "true".to_string())]
-    );
-    assert!(on_player_create(6).is_empty(), "no movie for an Ertheia");
-
+fn q10320_plays_no_presentation_movie() {
     let (mut world, _rx) = ti_world(1);
     game_loop::helpers::set_player_var(&mut world, PLAYER, "TI_presentation_movie", "true");
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 200034);
-    assert!(
-        world.objects.has_component::<InMovie>(&PLAYER),
-        "the movie plays"
-    );
-    assert_eq!(
-        game_loop::helpers::player_var(&world, PLAYER, "TI_presentation_movie"),
-        None,
-        "and is spent"
-    );
+    assert!(!world.objects.has_component::<InMovie>(&PLAYER));
 }
 
 /// Pantheon to Theodore (10320), Theodore to Shannon (10321). Over level 20
