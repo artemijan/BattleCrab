@@ -5,7 +5,7 @@ use crate::game_loop::helpers::stat_mul;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::effects::handle_buff_expire;
 use data::model::skill::Skill;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 
@@ -78,16 +78,11 @@ fn resist_buff_pumps_a_multiplier() {
     let (mut world, _db, _l) = cast_test_world();
     let resist = base_skill(
         9400,
-        vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::ResistAbnormalDebuff,
-            mode: StatModifierType::Per,
-            amount: -50.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::ResistAbnormalDebuff,
+            StatModifierType::Per,
+            -50.0,
+        ))],
     );
     world.data.skill_data.insert_for_test(resist);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -160,16 +155,11 @@ fn blocked_abnormal_types_cannot_land() {
     let stat = |id: i32, abnormal: &str| {
         let mut s = base_skill(
             id,
-            vec![SkillEffect::StatModifier(StatModifierEffect {
-                stat: Stat::PhysicalAttack,
-                mode: StatModifierType::Per,
-                amount: 10.0,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            })],
+            vec![SkillEffect::StatModifier(stat_modifier(
+                Stat::PhysicalAttack,
+                StatModifierType::Per,
+                10.0,
+            ))],
         );
         s.abnormal_type = abnormal.into();
         s
@@ -233,16 +223,11 @@ fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     ] {
         let mut s = base_skill(
             id,
-            vec![SkillEffect::StatModifier(StatModifierEffect {
-                stat: Stat::PhysicalAttack,
-                mode: StatModifierType::Per,
-                amount: 5.0,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            })],
+            vec![SkillEffect::StatModifier(stat_modifier(
+                Stat::PhysicalAttack,
+                StatModifierType::Per,
+                5.0,
+            ))],
         );
         s.abnormal_type = abnormal.into();
         world.data.skill_data.insert_for_test(s);

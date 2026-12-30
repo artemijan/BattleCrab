@@ -18,28 +18,20 @@ fn sayune_zone(map_id: i32) -> Zone {
     Zone {
         id: 0,
         name: format!("Sayune_{map_id}"),
-        kind: ZoneKind::Sayune,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -100,
-                x2: 100,
-                y1: -100,
-                y2: 100,
-            },
-            min_z: -100,
-            max_z: 100,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: map_id,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            ZoneKind::Sayune,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -100,
+                    x2: 100,
+                    y1: -100,
+                    y2: 100,
+                },
+                min_z: -100,
+                max_z: 100,
+            },
+        )
     }
 }
 

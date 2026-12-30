@@ -11,7 +11,6 @@ use data::item_data::kinds::{CrystalType, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::{AttackTraits, DefenceTraits};
-use data::model::skill::effects::StatModifierEffect;
 use data::model::skill::traits::TraitType;
 use data::model::stats::{Stat, StatModifierType};
 use data::option_data::OptionEntry;
@@ -42,16 +41,11 @@ fn defence_trait(world: &World, oid: i32, t: TraitType) -> Option<f64> {
 fn trait_option(id: i32) -> OptionEntry {
     OptionEntry {
         id,
-        effects: vec![StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Diff,
-            amount: 100.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        }],
+        effects: vec![stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Diff,
+            100.0,
+        )],
         attack_traits: vec![(TraitType::Sleep, 0.2)],
         defence_traits: vec![(TraitType::Hold, 0.1)],
         ..Default::default()

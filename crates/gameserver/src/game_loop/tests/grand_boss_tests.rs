@@ -14,15 +14,11 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     world.grand_bosses.insert(
         QUEEN,
         model::grand_boss::GrandBoss {
-            boss_id: QUEEN,
             loc_x: -21610,
             loc_y: 181594,
             loc_z: -5734,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
             status: ALIVE,
+            ..test_grand_boss(QUEEN)
         },
     );
     (world, db, l)
@@ -54,15 +50,11 @@ fn grand_bosses_spawn_when_their_data_arrives() {
         &mut world,
         DbEvent::GrandBossesLoaded {
             bosses: vec![model::grand_boss::GrandBoss {
-                boss_id: QUEEN,
                 loc_x: -21610,
                 loc_y: 181594,
                 loc_z: -5734,
-                heading: 0,
-                respawn_time: 0,
-                current_hp: 0.0,
-                current_mp: 0.0,
                 status: ALIVE,
+                ..test_grand_boss(QUEEN)
             }],
         },
     );
@@ -314,15 +306,11 @@ fn simple_boss_world(
     world.grand_bosses.insert(
         boss_id,
         model::grand_boss::GrandBoss {
-            boss_id,
             loc_x: x,
             loc_y: y,
             loc_z: z,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
             status: ALIVE,
+            ..test_grand_boss(boss_id)
         },
     );
     (world, db, l)
@@ -359,15 +347,10 @@ fn a_cinematic_boss_spawns_silently() {
     world.grand_bosses.insert(
         ANTHARAS,
         model::grand_boss::GrandBoss {
-            boss_id: ANTHARAS,
             loc_x: 185708,
             loc_y: 114298,
             loc_z: -8221,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
+            ..test_grand_boss(ANTHARAS)
         },
     );
     let mut rx = ingame_player(&mut world, 9, 5001, 185708, 114298, -8221);

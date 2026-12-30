@@ -638,7 +638,6 @@ fn enter_world_sends_static_object_info_nearby() {
 /// and an attacker whose access level has `allowPeaceAttack` is let through.
 #[test]
 fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
-    use data::model::components::summons::ServitorOf;
     let (mut world, ..) = admin_world();
     insert_zone(
         &mut world,
@@ -658,21 +657,7 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
     }
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
-    world.set_summon_owner(
-        summon,
-        ServitorOf {
-            owner_object_id: 3003,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(summon, servitor_of(3003));
     assert!(world.data.admin.access_level(100).allow_peace_attack);
 
     assert!(zones::is_inside_peace_zone(&world, 3001, 3003), "the owner");

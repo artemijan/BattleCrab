@@ -383,7 +383,7 @@ fn superhaste_maxmp_doubles_mp() {
 #[test]
 fn passive_max_mp_skill_boosts_mp_at_login() {
     use data::model::components::stats::StatModifiers;
-    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::effects::SkillEffect;
     use data::model::skill::target::OperateType;
     use data::model::stats::{Stat, StatModifierType};
 
@@ -391,16 +391,11 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
     // A passive skill that doubles MaxMp (+100%), like a stacked mage MP passive.
     let mut s = passive_clan_test_skill(9001);
     s.operate_type = OperateType::Passive;
-    s.effects = vec![SkillEffect::StatModifier(StatModifierEffect {
-        stat: Stat::MaxMp,
-        mode: StatModifierType::Per,
-        amount: 100.0,
-        armor_condition: 0,
-        weapon_condition: 0,
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
-    })];
+    s.effects = vec![SkillEffect::StatModifier(stat_modifier(
+        Stat::MaxMp,
+        StatModifierType::Per,
+        100.0,
+    ))];
     world.data.skill_data.insert_for_test(s);
 
     let t = world.data.player_templates.get(0).cloned().unwrap();
@@ -432,7 +427,7 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
 fn clan_skills_move_max_hp_mp_cp() {
     use data::model::clan::Clan;
     use data::model::components::stats::{PlayerVitals, StatModifiers};
-    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::effects::SkillEffect;
     use data::model::stats::{Stat, StatModifierType};
     use data::pledge_skill_tree::PledgeSkillLearn;
 
@@ -459,16 +454,7 @@ fn clan_skills_move_max_hp_mp_cp() {
         s.effects = effs
             .into_iter()
             .map(|(stat, mode, amount)| {
-                SkillEffect::StatModifier(StatModifierEffect {
-                    stat,
-                    mode,
-                    amount,
-                    armor_condition: 0,
-                    weapon_condition: 0,
-                    qualifier: None,
-                    two_handed: false,
-                    hp_percent: 0,
-                })
+                SkillEffect::StatModifier(stat_modifier(stat, mode, amount))
             })
             .collect();
         world.data.skill_data.insert_for_test(s);

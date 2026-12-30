@@ -65,15 +65,8 @@ fn raid_info_lists_a_living_grand_boss() {
         world.grand_bosses.insert(
             id,
             data::model::grand_boss::GrandBoss {
-                boss_id: id,
-                loc_x: 0,
-                loc_y: 0,
-                loc_z: 0,
-                heading: 0,
-                respawn_time: 0,
-                current_hp: 0.0,
-                current_mp: 0.0,
                 status,
+                ..test_grand_boss(id)
             },
         );
     }

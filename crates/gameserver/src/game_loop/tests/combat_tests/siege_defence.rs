@@ -740,20 +740,6 @@ fn a_bought_trap_arms_with_its_flame_tower() {
         world.data.zone_data.insert(Zone {
             id,
             name: format!("trap_{id}"),
-            kind: ZoneKind::Damage,
-            territory: Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1: 0,
-                    x2: 10,
-                    y1: 0,
-                    y2: 10,
-                },
-                min_z: -10,
-                max_z: 10,
-            },
-            castle_id: 0,
-            clan_hall_id: 0,
-            effect: None,
             damage: Some(DamageZoneParams {
                 hp_per_tick: 100,
                 mp_per_tick: 0,
@@ -762,13 +748,20 @@ fn a_bought_trap_arms_with_its_flame_tower() {
                 enabled: false,
                 castle_id: 3,
             }),
-            swamp: None,
-            condition: None,
-            mother_tree: None,
             sayune_map_id: -1,
-            sayune_shut: false,
-            rules: Default::default(),
-            teleport: None,
+            ..test_zone(
+                ZoneKind::Damage,
+                Territory {
+                    form: data::spawn_data::ZoneForm::Cuboid {
+                        x1: 0,
+                        x2: 10,
+                        y1: 0,
+                        y2: 10,
+                    },
+                    min_z: -10,
+                    max_z: 10,
+                },
+            )
         });
     }
     world

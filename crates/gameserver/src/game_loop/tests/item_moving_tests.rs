@@ -105,20 +105,7 @@ fn the_item_a_cast_consumes_cannot_be_dropped() {
     let cast = |world: &mut World, skill_id: i32| {
         world.objects.add_components(
             &P,
-            data::model::components::combat::Casting(data::model::CastState {
-                skill_id,
-                skill_level: 1,
-                skill_sub_level: 0,
-                target_object_id: P,
-                seq: 1,
-                launched: false,
-                cancel_ms: 0,
-                cool_ms: 0,
-                trigger_item_object_id: 0,
-                item_potion: false,
-                targets: None,
-                shift: false,
-            }),
+            data::model::components::combat::Casting(cast_of(skill_id, P)),
         );
     };
     cast(&mut world, 12012);
@@ -215,23 +202,9 @@ fn the_warehouse_needs_its_keeper_in_reach() {
 
     stand_at_warehouse_keeper(&mut world, P, NPC_OID);
     // A cast in progress fails `canInteract` too.
-    world.objects.add_components(
-        &P,
-        data::model::components::combat::Casting(data::model::CastState {
-            skill_id: 3,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: P,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
+    world
+        .objects
+        .add_components(&P, data::model::components::combat::Casting(cast_of(3, P)));
     deposit(&mut world, &[(adena, 100)]);
     assert_eq!(warehoused(&world, ADENA_ID), 0);
     world

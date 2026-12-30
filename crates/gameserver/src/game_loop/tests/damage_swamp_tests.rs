@@ -26,19 +26,10 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_damage".into(),
-        kind: ZoneKind::Damage,
-        territory: test_territory(),
         castle_id: p.castle_id,
-        clan_hall_id: 0,
-        effect: None,
         damage: Some(p),
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(ZoneKind::Damage, test_territory())
     });
     refresh_zone_masks(world);
 }
@@ -47,19 +38,10 @@ fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_swamp".into(),
-        kind: ZoneKind::Swamp,
-        territory: test_territory(),
         castle_id: p.castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
         swamp: Some(p),
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(ZoneKind::Swamp, test_territory())
     });
 }
 

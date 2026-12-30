@@ -120,7 +120,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
     use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
     use data::item_data::template::{ItemStats, ItemTemplate};
     use data::model::inventory::Inventory;
-    use data::model::skill::effects::StatModifierEffect;
+
     use data::model::stats::{Stat, StatModifierType};
     use data::option_data::OptionEntry;
 
@@ -198,16 +198,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
     // …and two options: +200 P.Def flat, and +100 P.Atk flat.
     let option = |id: i32, stat: Stat, amount: f64| OptionEntry {
         id,
-        effects: vec![StatModifierEffect {
-            stat,
-            mode: StatModifierType::Diff,
-            amount,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        }],
+        effects: vec![stat_modifier(stat, StatModifierType::Diff, amount)],
         ..Default::default()
     };
     world

@@ -730,14 +730,8 @@ fn npc_weapon_mastery_needs_the_template_weapon() {
         .set_weapon_type_for_test(SWORD, data::item_data::kinds::WeaponType::Sword);
     let mut mastery = passive_clan_test_skill(9403);
     mastery.effects = vec![SkillEffect::StatModifier(StatModifierEffect {
-        stat: Stat::PhysicalAttack,
-        mode: StatModifierType::Diff,
-        amount: 50.0,
-        armor_condition: 0,
         weapon_condition: data::item_data::kinds::WeaponType::Sword.mask_bit(),
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
+        ..stat_modifier(Stat::PhysicalAttack, StatModifierType::Diff, 50.0)
     })];
     world.data.skill_data.insert_for_test(mastery);
 

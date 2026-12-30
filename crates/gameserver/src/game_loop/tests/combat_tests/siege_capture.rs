@@ -402,28 +402,21 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
     let tax_zone = |castle_id: i32| Zone {
         id: 0,
         name: format!("test_tax_{castle_id}"),
-        kind: ZoneKind::Tax,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -500,
-                x2: 500,
-                y1: -500,
-                y2: 500,
-            },
-            min_z: -1000,
-            max_z: 1000,
-        },
         castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            ZoneKind::Tax,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -500,
+                    x2: 500,
+                    y1: -500,
+                    y2: 500,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     };
     world.data.zone_data.insert(tax_zone(3));
     insert_zone(&mut world, ZoneKind::Peace, -500, 500, -500, 500);

@@ -31,20 +31,7 @@ const Q10859: &str = "Q10859_OwnTheEarthAndTheHeavens";
 
 pub(super) fn superion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
-    world.grand_bosses.insert(
-        HELIOS,
-        model::grand_boss::GrandBoss {
-            boss_id: HELIOS,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
-        },
-    );
+    world.grand_bosses.insert(HELIOS, test_grand_boss(HELIOS));
     world.cfg.grand_boss.helios_min_players = 14;
     for member in RAID {
         set_level(&mut world, member, 102);

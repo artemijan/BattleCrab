@@ -21,20 +21,7 @@ const Q10841: &str = "Q10841_DeepInsideAteliaFortress";
 
 fn fortress() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
-    world.grand_bosses.insert(
-        KELBIM,
-        model::grand_boss::GrandBoss {
-            boss_id: KELBIM,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
-        },
-    );
+    world.grand_bosses.insert(KELBIM, test_grand_boss(KELBIM));
     world.cfg.grand_boss.kelbim_min_players = 14;
     let door = test_door(DOOR, data::door_data::DoorOpenMethod::None);
     crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);

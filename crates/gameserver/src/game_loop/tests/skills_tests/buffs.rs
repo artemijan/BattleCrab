@@ -14,7 +14,7 @@ use super::*;
 #[test]
 fn learn_and_cast_buff_skill_applies_and_expires() {
     use model::skill::Skill;
-    use model::skill::effects::{SkillEffect, StatModifierEffect};
+    use model::skill::effects::SkillEffect;
     use model::skill::target::{AffectObject, AffectScope};
     use model::stats::{Stat, StatModifierType};
 
@@ -139,16 +139,11 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalDefence,
-            mode: StatModifierType::Per,
-            amount: 8.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalDefence,
+            StatModifierType::Per,
+            8.0,
+        ))],
     });
 
     let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);

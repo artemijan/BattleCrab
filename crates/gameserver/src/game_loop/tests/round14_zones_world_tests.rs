@@ -14,28 +14,20 @@ fn zone(kind: ZoneKind) -> Zone {
     Zone {
         id: 0,
         name: format!("r14_{kind:?}"),
-        kind,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -1000,
-                x2: 1000,
-                y1: -1000,
-                y2: 1000,
-            },
-            min_z: -1000,
-            max_z: 1000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        teleport: None,
-        rules: Default::default(),
+        ..test_zone(
+            kind,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -1000,
+                    x2: 1000,
+                    y1: -1000,
+                    y2: 1000,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     }
 }
 

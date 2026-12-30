@@ -86,20 +86,7 @@ fn a_casting_npc_ignores_its_movement_tick_arrival() {
     mob_on_a_chase_leg(&mut world);
     world.objects.add_components(
         &MOB,
-        data::model::components::combat::Casting(data::model::CastState {
-            skill_id: 4001,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: ME,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
+        data::model::components::combat::Casting(cast_of(4001, ME)),
     );
     drain(&mut rx);
 

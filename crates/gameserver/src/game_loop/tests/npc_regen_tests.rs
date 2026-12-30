@@ -214,16 +214,7 @@ fn regen_buffs_move_an_npcs_rate() {
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 500.0);
     world.vitals_mut(oid).cur_mp = 100.0;
-    let effect = |stat, mode, amount| data::model::skill::effects::StatModifierEffect {
-        stat,
-        mode,
-        amount,
-        armor_condition: 0,
-        weapon_condition: 0,
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
-    };
+    let effect = |stat, mode, amount| stat_modifier(stat, mode, amount);
     world.objects.add_components(
         &oid,
         data::model::components::skills::Buffs(vec![

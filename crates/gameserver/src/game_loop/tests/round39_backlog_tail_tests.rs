@@ -6,7 +6,7 @@ use data::model::PlayerIntent;
 use data::model::components::combat::{AttackState, Casting, Intent, QueuedAction};
 use data::model::components::skills::SkillBook;
 use data::model::skill::Skill;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 use network::server_packets::opcodes;
@@ -32,16 +32,11 @@ fn toggle(id: i32) -> Skill {
         activate_rate: -1,
         reuse_delay_group: -1,
         can_be_dispelled: true,
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalDefence,
-            mode: StatModifierType::Per,
-            amount: 10.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalDefence,
+            StatModifierType::Per,
+            10.0,
+        ))],
         ..Default::default()
     }
 }

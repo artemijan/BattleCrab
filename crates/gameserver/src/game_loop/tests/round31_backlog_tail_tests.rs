@@ -107,20 +107,7 @@ fn a_casting_player_s_arrival_sends_no_stop_move() {
     let mut rx = player_on_a_chase_leg(&mut world);
     world.objects.add_components(
         &ME,
-        data::model::components::combat::Casting(data::model::CastState {
-            skill_id: 4001,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: MOB,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
+        data::model::components::combat::Casting(cast_of(4001, MOB)),
     );
     drain(&mut rx);
 

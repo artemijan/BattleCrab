@@ -122,23 +122,9 @@ fn arrival_does_not_think_while_the_mob_is_casting() {
     ai::npc_ai_tick(&mut world);
     assert!(world.objects.has_component::<Movement>(&MOB));
 
-    world.objects.add_components(
-        &MOB,
-        Casting(model::CastState {
-            skill_id: 1,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: PLAYER,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
+    world
+        .objects
+        .add_components(&MOB, Casting(cast_of(1, PLAYER)));
 
     assert!(
         walk_until_arrival(&mut world, false).is_some(),

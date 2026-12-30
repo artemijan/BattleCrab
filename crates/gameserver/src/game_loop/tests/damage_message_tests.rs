@@ -5,7 +5,7 @@
 use super::*;
 use crate::game_loop::helpers;
 use data::model::components::player::AdminFlags;
-use data::model::components::summons::{CubicOf, PetOf, ServitorOf};
+use data::model::components::summons::{CubicOf, PetOf};
 use server_packets::{SmParam, sm_ids};
 
 const ATTACKER: i32 = 4201;
@@ -229,21 +229,7 @@ fn a_missed_swing_sends_no_line() {
 
 fn own_summon(world: &mut World, owner: i32, pet: bool) {
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 100, 0, 0);
-    world.set_summon_owner(
-        SUMMON,
-        ServitorOf {
-            owner_object_id: owner,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(SUMMON, servitor_of(owner));
     if pet {
         world.objects.add_components(
             &SUMMON,

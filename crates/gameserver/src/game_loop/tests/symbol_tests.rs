@@ -57,18 +57,11 @@ fn aura_skill() -> Skill {
         abnormal_level: 1,
         abnormal_type: "MULTI_DEBUFF".into(),
         magic_type: 2,
-        effects: vec![SkillEffect::StatModifier(
-            model::skill::effects::StatModifierEffect {
-                stat: Stat::RunSpeed,
-                mode: StatModifierType::Per,
-                amount: -50.0,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            },
-        )],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::RunSpeed,
+            StatModifierType::Per,
+            -50.0,
+        ))],
         ..Default::default()
     }
 }

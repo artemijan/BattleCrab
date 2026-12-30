@@ -96,19 +96,12 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
         .data
         .instance_templates
         .insert_for_test(InstanceTemplate {
-            id: frintezza::TEMPLATE_ID,
             name: Some("Last Imperial Tomb".into()),
             max_worlds: 5,
             duration_min: 120,
             empty_destroy_min: 5,
             enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(-88015, -141153, -9168, 0)],
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
             exit: ExitType::Origin,
             doors: DOORS
                 .map(|id| data::instance_data::TemplateDoor {
@@ -141,6 +134,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 room("room2_part1"),
                 room("room2_part2"),
             ],
+            ..test_instance(frintezza::TEMPLATE_ID)
         });
 }
 

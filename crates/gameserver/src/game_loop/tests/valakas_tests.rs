@@ -30,15 +30,11 @@ pub(super) fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkC
     world.grand_bosses.insert(
         VALAKAS,
         model::grand_boss::GrandBoss {
-            boss_id: VALAKAS,
             loc_x: IN_LAIR.0,
             loc_y: IN_LAIR.1,
             loc_z: IN_LAIR.2,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
             status: FIGHTING,
+            ..test_grand_boss(VALAKAS)
         },
     );
     (world, db, l)
@@ -627,7 +623,6 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
 /// as if he had struck himself (`onAttack(..., isSummon)` judges the owner).
 #[test]
 fn a_summons_hit_from_outside_kills_its_owner() {
-    use data::model::components::summons::ServitorOf;
     const SUMMON: i32 = PLAYER + 50;
     let (mut world, _db, _l) = valakas_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -644,21 +639,7 @@ fn a_summons_hit_from_outside_kills_its_owner() {
     add_test_npc(
         &mut world, SUMMON, 12077, "Servitor", 5, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2,
     );
-    world.set_summon_owner(
-        SUMMON,
-        ServitorOf {
-            owner_object_id: PLAYER,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(SUMMON, servitor_of(PLAYER));
     put_player_at(&mut world, 0, 0, 0);
 
     let verdict = crate::game_loop::npc::bosses::valakas::on_valakas_attacked(

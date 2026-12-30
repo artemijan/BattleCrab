@@ -98,21 +98,10 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
         .data
         .instance_templates
         .insert_for_test(InstanceTemplate {
-            id: template_id,
             name: Some("Test Instance".into()),
-            max_worlds: -1,
-            duration_min: -1,
-            empty_destroy_min: 0,
             enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(5000, 5000, 100, 0)],
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![],
             groups: vec![
                 SpawnGroup {
                     name: "default".into(),
@@ -155,6 +144,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                     }],
                 },
             ],
+            ..test_instance(template_id)
         });
 }
 
@@ -222,25 +212,15 @@ fn seed_door_template(world: &mut World) {
 
 fn door_template_with_door(template_id: i32) -> InstanceTemplate {
     InstanceTemplate {
-        id: template_id,
         name: Some("Doored".into()),
-        max_worlds: -1,
-        duration_min: -1,
-        empty_destroy_min: 0,
         enter_type: data::instance_data::EnterType::Fixed,
         enter_locations: vec![(1000, 1000, 0, 0)],
-        conditions: Vec::new(),
-        reenter: Vec::new(),
-        reenter_type: Default::default(),
-        remove_buffs: false,
-        is_pvp: false,
-        params: Default::default(),
         exit: ExitType::Origin,
         doors: vec![data::instance_data::TemplateDoor {
             id: TEST_DOOR_ID,
             open_by_default: None,
         }],
-        groups: vec![],
+        ..test_instance(template_id)
     }
 }
 

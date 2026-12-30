@@ -287,15 +287,8 @@ fn insert_orfen_alive(world: &mut World) {
     world.grand_bosses.insert(
         ORFEN,
         model::grand_boss::GrandBoss {
-            boss_id: ORFEN,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
             status: crate::game_loop::npc::bosses::grand_boss::ALIVE,
+            ..test_grand_boss(ORFEN)
         },
     );
 }
@@ -445,18 +438,8 @@ fn a_casting_riba_iren_does_not_heal() {
     world.objects.add_components(
         &minion,
         model::components::combat::Casting(data::model::CastState {
-            skill_id: 9007,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: 0,
-            seq: 1,
             launched: true,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
+            ..cast_of(9007, 0)
         }),
     );
     crate::game_loop::npc::bosses::orfen::on_riba_iren_attacked(&mut world, minion);

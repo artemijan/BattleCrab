@@ -19,28 +19,21 @@ fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone
     Zone {
         id: 0,
         name: format!("test_{kind:?}"),
-        kind,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -1000,
-                x2: 1000,
-                y1: -1000,
-                y2: 1000,
-            },
-            min_z: -1000,
-            max_z: 1000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
         mother_tree,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            kind,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -1000,
+                    x2: 1000,
+                    y1: -1000,
+                    y2: 1000,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     }
 }
 

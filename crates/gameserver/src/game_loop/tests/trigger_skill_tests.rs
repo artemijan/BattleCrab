@@ -34,7 +34,7 @@ fn trigger_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// triggers (a plain 60s stat buff, so "did it fire" is just "is the buff up").
 fn install(world: &mut World, effect: SkillEffect) {
     use data::model::skill::Skill;
-    use data::model::skill::effects::StatModifierEffect;
+
     use data::model::skill::target::OperateType;
     use data::model::stats::{Stat, StatModifierType};
     let base = |id: i32, effects: Vec<SkillEffect>, abnormal_time: i32, op: OperateType| Skill {
@@ -54,16 +54,11 @@ fn install(world: &mut World, effect: SkillEffect) {
         .insert_for_test(base(CARRIER, vec![effect], 0, OperateType::Passive));
     world.data.skill_data.insert_for_test(base(
         TRIGGERED,
-        vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Diff,
-            amount: 10.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Diff,
+            10.0,
+        ))],
         60,
         OperateType::Active,
     ));
@@ -288,7 +283,7 @@ fn a_self_hit_never_triggers() {
 /// skill below takes, with `edit` applied on top.
 fn pump(world: &mut World, id: i32, level: i32, edit: impl FnOnce(&mut data::model::skill::Skill)) {
     use data::model::skill::Skill;
-    use data::model::skill::effects::StatModifierEffect;
+
     use data::model::stats::StatModifierType;
     let mut s = Skill {
         id,
@@ -298,16 +293,11 @@ fn pump(world: &mut World, id: i32, level: i32, edit: impl FnOnce(&mut data::mod
         abnormal_time: 60,
         abnormal_level: level,
         abnormal_type: format!("TRIG{id}"),
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Diff,
-            amount: 10.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Diff,
+            10.0,
+        ))],
         ..Default::default()
     };
     edit(&mut s);

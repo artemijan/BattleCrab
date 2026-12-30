@@ -202,19 +202,10 @@ const GUARD: i32 = 30_001;
 
 fn template(id: i32) -> InstanceTemplate {
     InstanceTemplate {
-        id,
         name: Some("Round 15".into()),
-        max_worlds: -1,
-        duration_min: -1,
         empty_destroy_min: -1,
         enter_type: EnterType::Fixed,
         enter_locations: vec![(1000, 1000, 0, 0)],
-        conditions: Vec::new(),
-        reenter: Vec::new(),
-        reenter_type: Default::default(),
-        remove_buffs: false,
-        is_pvp: false,
-        params: Default::default(),
         exit: ExitType::Origin,
         doors: vec![TemplateDoor {
             id: DOOR_ID,
@@ -240,6 +231,7 @@ fn template(id: i32) -> InstanceTemplate {
                 spawn_animation: false,
             }],
         }],
+        ..test_instance(id)
     }
 }
 

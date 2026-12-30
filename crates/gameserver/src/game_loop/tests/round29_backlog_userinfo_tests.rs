@@ -6,7 +6,7 @@
 use super::*;
 use crate::game_loop::stats::{night_stats, options, passive_skills};
 use data::enums::UserInfoType;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::option_data::OptionEntry;
 
 /// The mask bytes `broadcastModifiedStats` builds: SLOTS + ENCHANTLEVEL and
@@ -119,16 +119,11 @@ fn an_option_sends_the_blocks_it_moves() {
     let (mut world, ..) = test_world();
     world.data.options.insert_for_test(OptionEntry {
         id: 92_901,
-        effects: vec![StatModifierEffect {
-            stat: Stat::MaxHp,
-            mode: data::model::stats::StatModifierType::Diff,
-            amount: 100.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        }],
+        effects: vec![stat_modifier(
+            Stat::MaxHp,
+            data::model::stats::StatModifierType::Diff,
+            100.0,
+        )],
         ..Default::default()
     });
     let mut rx = ingame_player(&mut world, 1, OID, 0, 0, 0);

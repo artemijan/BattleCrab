@@ -1,0 +1,115 @@
+//! The plainest value of types with many fields. A test writes the fields it is
+//! about: `GrandBoss { status: 1, ..test_grand_boss(BOSS) }`.
+
+use super::*;
+use data::instance_data::{EnterType, ExitType, InstanceTemplate};
+use data::model::CastState;
+use data::model::components::summons::ServitorOf;
+use data::model::grand_boss::GrandBoss;
+use data::model::skill::effects::StatModifierEffect;
+use data::model::stats::StatModifierType;
+use data::zone_data::{Zone, ZoneKind};
+
+pub(crate) fn test_grand_boss(boss_id: i32) -> GrandBoss {
+    GrandBoss {
+        boss_id,
+        loc_x: 0,
+        loc_y: 0,
+        loc_z: 0,
+        heading: 0,
+        respawn_time: 0,
+        current_hp: 0.0,
+        current_mp: 0.0,
+        status: 0,
+    }
+}
+
+/// A servitor that costs nothing and never expires.
+pub(crate) fn servitor_of(owner_object_id: i32) -> ServitorOf {
+    ServitorOf {
+        owner_object_id,
+        reference_skill: 0,
+        expires_at_tick: u64::MAX,
+        life_time_secs: 0,
+        following: false,
+        defending: false,
+        consume_item_id: 0,
+        consume_item_count: 0,
+        next_consume_tick: u64::MAX,
+        summon_points: 0,
+    }
+}
+
+/// A cast of level 1 under way, not launched yet.
+pub(crate) fn cast_of(skill_id: i32, target_object_id: i32) -> CastState {
+    CastState {
+        skill_id,
+        skill_level: 1,
+        skill_sub_level: 0,
+        target_object_id,
+        seq: 1,
+        launched: false,
+        cancel_ms: 0,
+        cool_ms: 0,
+        trigger_item_object_id: 0,
+        item_potion: false,
+        targets: None,
+        shift: false,
+    }
+}
+
+/// A modifier without a condition.
+pub(crate) fn stat_modifier(stat: Stat, mode: StatModifierType, amount: f64) -> StatModifierEffect {
+    StatModifierEffect {
+        stat,
+        mode,
+        amount,
+        armor_condition: 0,
+        weapon_condition: 0,
+        qualifier: None,
+        two_handed: false,
+        hp_percent: 0,
+    }
+}
+
+/// An empty instance without limits, entered at 5000, 5000.
+pub(crate) fn test_instance(id: i32) -> InstanceTemplate {
+    InstanceTemplate {
+        id,
+        name: None,
+        max_worlds: -1,
+        duration_min: -1,
+        empty_destroy_min: 0,
+        enter_type: EnterType::Fixed,
+        enter_locations: vec![(5000, 5000, 100, 0)],
+        exit: ExitType::Origin,
+        doors: Vec::new(),
+        groups: Vec::new(),
+        conditions: Vec::new(),
+        reenter: Vec::new(),
+        reenter_type: Default::default(),
+        remove_buffs: false,
+        is_pvp: false,
+        params: Default::default(),
+    }
+}
+
+pub(crate) fn test_zone(kind: ZoneKind, territory: Territory) -> Zone {
+    Zone {
+        id: 1,
+        name: String::new(),
+        kind,
+        territory,
+        castle_id: 0,
+        clan_hall_id: 0,
+        effect: None,
+        damage: None,
+        swamp: None,
+        condition: None,
+        mother_tree: None,
+        sayune_map_id: 0,
+        sayune_shut: false,
+        teleport: None,
+        rules: Default::default(),
+    }
+}

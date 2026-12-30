@@ -939,28 +939,20 @@ pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkComman
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 200221,
         name: "royal_rush_script_1".into(),
-        kind: data::zone_data::ZoneKind::Script,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: 179000,
-                x2: 192000,
-                y1: -87000,
-                y2: -84000,
-            },
-            min_z: -8000,
-            max_z: -6000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            data::zone_data::ZoneKind::Script,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: 179000,
+                    x2: 192000,
+                    y1: -87000,
+                    y2: -84000,
+                },
+                min_z: -8000,
+                max_z: -6000,
+            },
+        )
     });
     for id in [
         crate::game_loop::activities::four_sepulchers::CONQUEROR_MANAGER,

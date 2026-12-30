@@ -293,23 +293,9 @@ fn set_moving(world: &mut World, oid: i32) {
     );
 }
 fn set_casting(world: &mut World, oid: i32) {
-    world.objects.add_components(
-        &oid,
-        Casting(model::CastState {
-            skill_id: NUKE,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: PLAYER,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
+    world
+        .objects
+        .add_components(&oid, Casting(cast_of(NUKE, PLAYER)));
 }
 #[test]
 fn a_fighter_mob_does_not_cast_while_moving() {

@@ -395,18 +395,11 @@ fn channeled_skill(level: i32) -> Skill {
         abnormal_level: level,
         abnormal_type: "PHYSICAL_STANCE".into(),
         magic_type: 2,
-        effects: vec![SkillEffect::StatModifier(
-            model::skill::effects::StatModifierEffect {
-                stat: Stat::PhysicalAttack,
-                mode: model::stats::StatModifierType::Diff,
-                amount: (5 * level) as f64,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            },
-        )],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            model::stats::StatModifierType::Diff,
+            (5 * level) as f64,
+        ))],
         ..Default::default()
     }
 }

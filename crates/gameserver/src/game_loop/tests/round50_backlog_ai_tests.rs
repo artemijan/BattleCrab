@@ -25,21 +25,7 @@ fn world_with_me() -> World {
 
 fn add_summon(world: &mut World) {
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 50, 50, 0);
-    world.set_summon_owner(
-        SUMMON,
-        data::model::components::summons::ServitorOf {
-            owner_object_id: ME,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(SUMMON, servitor_of(ME));
 }
 
 /// `VillageMaster.isAutoAttackable`: `attacker.isMonster()` → true, like a

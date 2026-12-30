@@ -7,7 +7,7 @@ use super::*;
 use data::model::components::skills::Buffs;
 use data::model::formulas::land_rate::calc_attribute_bonus;
 use data::model::skill::active_buff::ActiveBuff;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{OperateType, TargetType};
 use data::model::skill::{BuffSlot, Skill};
 use data::model::stats::{Element, Stat, StatModifierType};
@@ -150,16 +150,7 @@ fn fire_resistance_reduces_and_surrender_restores() {
             abnormal_type: "SURRENDER".into(),
             abnormal_level: 1,
             slot: BuffSlot::Uncapped,
-            effects: vec![StatModifierEffect {
-                stat: Stat::FireRes,
-                mode: StatModifierType::Diff,
-                amount: -80.0,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            }],
+            effects: vec![stat_modifier(Stat::FireRes, StatModifierType::Diff, -80.0)],
             ..test_buff()
         }]),
     );

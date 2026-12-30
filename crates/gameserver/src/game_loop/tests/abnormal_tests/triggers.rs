@@ -511,11 +511,11 @@ fn dance_of_shadows_cancels_itself_on_a_listed_magic_type() {
     let has = |world: &World| has_buff(world, CASTER, 9418);
 
     // A cast whose magicType is *not* listed changes nothing.
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(7, 0));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(7, 0));
     assert!(!has(&world), "an unlisted magicType does not fire it");
 
     // One that is listed does.
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(2, 0));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(2, 0));
     assert!(has(&world), "a listed magicType fires the trigger");
 }
 
@@ -535,7 +535,7 @@ fn magic_type_trigger(skill_id: i32, target_type: TargetType) -> SkillEffect {
 
 /// The finished cast as the event carries it: only its id and magic type
 /// matter to the handler.
-fn cast_of(magic_type: i32, id: i32) -> model::skill::Skill {
+fn cast_skill(magic_type: i32, id: i32) -> model::skill::Skill {
     model::skill::Skill {
         id,
         magic_type,
@@ -592,10 +592,10 @@ fn level_of(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
 #[test]
 fn magic_type_replace_restarts_the_buff() {
     let (mut world, _db, _l) = magic_type_world(magic_type_trigger(9418, TargetType::Self_));
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 0));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
     let first = expiry_of(&world, CASTER, 9418).expect("first fire lands");
     world.tick += 50;
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 0));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
     assert_eq!(
         expiry_of(&world, CASTER, 9418),
         Some(first + 50),
@@ -615,7 +615,7 @@ fn magic_type_replace_restarts_the_buff() {
         let higher = world.data.skill_data.get(9418, 2).unwrap().clone();
         crate::game_loop::skills::cast::trigger_cast(&mut world, CASTER, CASTER, higher);
         assert_eq!(level_of(&world, CASTER, 9418), Some(2));
-        effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 0));
+        effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
         assert_eq!(
             level_of(&world, CASTER, 9418),
             Some(kept),
@@ -638,7 +638,7 @@ fn magic_type_scale_to_steps_up_to_the_cap() {
     });
     let mut seen = Vec::new();
     for _ in 0..4 {
-        effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 0));
+        effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
         seen.push(crate::game_loop::skills::effects::maybe_buff_level(
             &world, CASTER, 9418,
         ));
@@ -651,7 +651,7 @@ fn magic_type_scale_to_steps_up_to_the_cap() {
 #[test]
 fn magic_type_ignores_common_skills() {
     let (mut world, _db, _l) = magic_type_world(magic_type_trigger(9418, TargetType::Self_));
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 4270));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 4270));
     assert!(
         !has_buff(&world, CASTER, 9418),
         "CommonSkill casts are ignored"
@@ -664,7 +664,7 @@ fn magic_type_ignores_common_skills() {
 fn magic_type_default_target_is_the_casts_target() {
     let (mut world, _db, _l) = magic_type_world(magic_type_trigger(9418, TargetType::Target));
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-    effects::fire_magic_type_triggers(&mut world, CASTER, NPC_OID, &cast_of(1, 0));
+    effects::fire_magic_type_triggers(&mut world, CASTER, NPC_OID, &cast_skill(1, 0));
     assert!(
         has_buff(&world, NPC_OID, 9418),
         "lands on the cast's target"
@@ -807,19 +807,19 @@ fn by_skill_fires_on_its_cast_skill_only() {
         replace: true,
     };
     let (mut world, _db, _l) = magic_type_world(by_skill(0));
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 556));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 556));
     assert!(
         !has_buff(&world, CASTER, 9418),
         "another skill fires nothing"
     );
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(7, 555));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(7, 555));
     assert!(
         has_buff(&world, CASTER, 9418),
         "its cast skill fires it, any magicType"
     );
 
     let (mut world, _db, _l) = magic_type_world(by_skill(2));
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 555));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 555));
     assert!(
         !has_buff(&world, CASTER, 9418),
         "level 1 is not castSkillLevel 2"

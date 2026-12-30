@@ -3,27 +3,12 @@
 use super::*;
 
 use data::model::components::social::RequestKind;
-use data::model::components::summons::{PetOf, ServitorOf, SummonRef};
+use data::model::components::summons::{PetOf, SummonRef};
 use network::server_packets::{opcodes, sm_ids};
 
 const OWNER: i32 = 3001;
 const PET: i32 = 7101;
 const SERVITOR: i32 = 7102;
-
-fn servitor_of(owner: i32) -> ServitorOf {
-    ServitorOf {
-        owner_object_id: owner,
-        reference_skill: 0,
-        expires_at_tick: u64::MAX,
-        life_time_secs: 0,
-        following: false,
-        defending: false,
-        consume_item_id: 0,
-        consume_item_count: 0,
-        next_consume_tick: u64::MAX,
-        summon_points: 0,
-    }
-}
 
 /// `PartySmallWindowAll`'s summon rows: a pet writes its own level and its own
 /// (here: unset) name, a servitor its template's level and name.

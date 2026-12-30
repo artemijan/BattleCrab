@@ -59,16 +59,8 @@ fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
     world.set_summon_owner(
         PET,
         ServitorOf {
-            owner_object_id: ME,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
             following: true,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
+            ..servitor_of(ME)
         },
     );
     let tf = world.data.transforms.get(111).expect("transform 111");

@@ -775,28 +775,21 @@ fn a_headquarters_needs_an_hq_zone() {
         Zone {
             id: 0,
             name: name.into(),
-            kind,
-            territory: Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1,
-                    x2,
-                    y1: -500,
-                    y2: 500,
-                },
-                min_z: -1000,
-                max_z: 1000,
-            },
             castle_id,
-            clan_hall_id: 0,
-            effect: None,
-            damage: None,
-            swamp: None,
-            condition: None,
-            mother_tree: None,
             sayune_map_id: -1,
-            sayune_shut: false,
-            rules: Default::default(),
-            teleport: None,
+            ..test_zone(
+                kind,
+                Territory {
+                    form: data::spawn_data::ZoneForm::Cuboid {
+                        x1,
+                        x2,
+                        y1: -500,
+                        y2: 500,
+                    },
+                    min_z: -1000,
+                    max_z: 1000,
+                },
+            )
         }
     }
 
@@ -1016,28 +1009,21 @@ fn the_headquarters_cast_is_refused_up_front() {
         Zone {
             id: 0,
             name: name.into(),
-            kind,
-            territory: Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1,
-                    x2,
-                    y1: -500,
-                    y2: 500,
-                },
-                min_z: -1000,
-                max_z: 1000,
-            },
             castle_id: CASTLE,
-            clan_hall_id: 0,
-            effect: None,
-            damage: None,
-            swamp: None,
-            condition: None,
-            mother_tree: None,
             sayune_map_id: -1,
-            sayune_shut: false,
-            rules: Default::default(),
-            teleport: None,
+            ..test_zone(
+                kind,
+                Territory {
+                    form: data::spawn_data::ZoneForm::Cuboid {
+                        x1,
+                        x2,
+                        y1: -500,
+                        y2: 500,
+                    },
+                    min_z: -1000,
+                    max_z: 1000,
+                },
+            )
         }
     }
 

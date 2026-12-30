@@ -953,23 +953,7 @@ fn every_busy_state_refuses_a_custom_action() {
     let states: [(&str, fn(&mut World)); 10] = [
         ("nothing", |_| {}),
         ("casting", |w| {
-            w.objects.add_components(
-                &ME,
-                Casting(model::CastState {
-                    skill_id: 1068,
-                    skill_level: 1,
-                    skill_sub_level: 0,
-                    target_object_id: ME,
-                    seq: 1,
-                    launched: false,
-                    cancel_ms: 0,
-                    cool_ms: 0,
-                    trigger_item_object_id: 0,
-                    item_potion: false,
-                    targets: None,
-                    shift: false,
-                }),
-            );
+            w.objects.add_components(&ME, Casting(cast_of(1068, ME)));
         }),
         ("pvp flag", |w| {
             let expires_tick = w.tick + 100;

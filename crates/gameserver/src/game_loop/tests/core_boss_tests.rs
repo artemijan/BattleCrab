@@ -21,15 +21,11 @@ fn core_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     world.grand_bosses.insert(
         CORE,
         model::grand_boss::GrandBoss {
-            boss_id: CORE,
             loc_x: 17726,
             loc_y: 108299,
             loc_z: -6488,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
             status: ALIVE,
+            ..test_grand_boss(CORE)
         },
     );
     (world, db, l)

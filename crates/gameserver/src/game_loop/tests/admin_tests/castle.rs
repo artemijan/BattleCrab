@@ -17,29 +17,19 @@ fn admin_grandboss_status_panel_and_actions() {
     world.grand_bosses.insert(
         29001,
         GrandBoss {
-            boss_id: 29001,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
             current_hp: 1.0,
             current_mp: 1.0,
-            status: 0,
+            ..test_grand_boss(29001)
         },
     );
     world.grand_bosses.insert(
         29068,
         GrandBoss {
-            boss_id: 29068,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
             respawn_time: 1_700_000_000_000,
             current_hp: 1.0,
             current_mp: 1.0,
             status: 3,
+            ..test_grand_boss(29068)
         },
     );
     let mut rx = ingame_player_access(&mut world, 1, 6440, 100);

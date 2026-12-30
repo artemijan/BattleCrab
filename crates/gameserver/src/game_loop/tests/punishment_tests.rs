@@ -43,28 +43,20 @@ fn add_jail_zone(world: &mut World) {
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_jail".into(),
-        kind: ZoneKind::Jail,
-        territory: Territory {
-            form: ZoneForm::Cuboid {
-                x1: JAIL_IN.0 - 2000,
-                x2: JAIL_IN.0 + 2000,
-                y1: JAIL_IN.1 - 2000,
-                y2: JAIL_IN.1 + 2000,
-            },
-            min_z: -4000,
-            max_z: 0,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            ZoneKind::Jail,
+            Territory {
+                form: ZoneForm::Cuboid {
+                    x1: JAIL_IN.0 - 2000,
+                    x2: JAIL_IN.0 + 2000,
+                    y1: JAIL_IN.1 - 2000,
+                    y2: JAIL_IN.1 + 2000,
+                },
+                min_z: -4000,
+                max_z: 0,
+            },
+        )
     });
 }
 

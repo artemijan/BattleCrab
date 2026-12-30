@@ -89,23 +89,9 @@ fn disable_skill_locks_known_skills_while_it_lasts() {
 }
 
 fn casting(world: &mut World, oid: i32, skill_id: i32) {
-    world.objects.add_components(
-        &oid,
-        Casting(data::model::CastState {
-            skill_id,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: PLAYER,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
+    world
+        .objects
+        .add_components(&oid, Casting(cast_of(skill_id, PLAYER)));
 }
 
 /// `breakCast` stops only a magic skill: Wind Strike (1177) breaks, Power

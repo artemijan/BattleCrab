@@ -113,7 +113,7 @@ pub(crate) fn own_castle(world: &mut World, castle_id: i32) {
 /// a passive with one flat +PAtk stat effect, so applying it both lands a
 /// passive buff and (via the shared pipeline) moves a supported stat.
 pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
-    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::effects::SkillEffect;
     use data::model::stats::{Stat, StatModifierType};
     Skill {
         effect_names: Vec::new(),
@@ -208,16 +208,11 @@ pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Diff,
-            amount: 10.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Diff,
+            10.0,
+        ))],
     }
 }
 
@@ -227,7 +222,7 @@ pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
 /// apply. Permanent (`abnormal_time = -1`), one +5% PAtk stat modifier standing
 /// in for the full six-effect aura.
 pub(crate) fn clan_advent_test_skill() -> Skill {
-    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::effects::SkillEffect;
     use data::model::stats::{Stat, StatModifierType};
     Skill {
         effect_names: Vec::new(),
@@ -322,16 +317,11 @@ pub(crate) fn clan_advent_test_skill() -> Skill {
         self_effects: Vec::new(),
         pve_effects: Vec::new(),
         pvp_effects: Vec::new(),
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Per,
-            amount: 5.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Per,
+            5.0,
+        ))],
     }
 }
 

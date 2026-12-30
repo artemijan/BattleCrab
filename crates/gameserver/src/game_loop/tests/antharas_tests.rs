@@ -887,17 +887,7 @@ fn a_dead_antharas_stores_three_and_still_respawns() {
     // The simple bosses keep the two-state pair.
     world.grand_bosses.insert(
         crate::game_loop::npc::bosses::core_boss::CORE,
-        model::grand_boss::GrandBoss {
-            boss_id: crate::game_loop::npc::bosses::core_boss::CORE,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
-        },
+        test_grand_boss(crate::game_loop::npc::bosses::core_boss::CORE),
     );
     crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(
         &mut world,

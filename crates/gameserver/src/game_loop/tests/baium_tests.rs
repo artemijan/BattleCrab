@@ -458,15 +458,12 @@ fn insert_baium(world: &mut World, status: i32) {
     world.grand_bosses.insert(
         BAIUM,
         model::grand_boss::GrandBoss {
-            boss_id: BAIUM,
             loc_x: 116_033,
             loc_y: 17_447,
             loc_z: 10_107,
             heading: 40_188,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
             status,
+            ..test_grand_boss(BAIUM)
         },
     );
 }
@@ -923,28 +920,20 @@ fn insert_zone(world: &mut World) {
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 70051,
         name: "baium_no_restart".into(),
-        kind: data::zone_data::ZoneKind::NoRestart,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: 113_000,
-                x2: 118_000,
-                y1: 14_000,
-                y2: 19_000,
-            },
-            min_z: 10_061,
-            max_z: 11_061,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            data::zone_data::ZoneKind::NoRestart,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: 113_000,
+                    x2: 118_000,
+                    y1: 14_000,
+                    y2: 19_000,
+                },
+                min_z: 10_061,
+                max_z: 11_061,
+            },
+        )
     });
 }
 

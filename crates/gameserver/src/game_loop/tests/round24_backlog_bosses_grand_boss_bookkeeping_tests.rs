@@ -15,15 +15,13 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     world.grand_bosses.insert(
         QUEEN,
         model::grand_boss::GrandBoss {
-            boss_id: QUEEN,
             loc_x: -21610,
             loc_y: 181594,
             loc_z: -5734,
-            heading: 0,
-            respawn_time: 0,
             current_hp: 4_000.0,
             current_mp: 10.0,
             status: ALIVE,
+            ..test_grand_boss(QUEEN)
         },
     );
     (world, db, l)

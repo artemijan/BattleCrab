@@ -91,16 +91,7 @@ fn vitality_recovers_only_in_a_peace_zone() {
 
 fn dex_buff(id: i32, with_speed_bonus: bool) -> Skill {
     let m = |stat: Stat, amount: f64| {
-        SkillEffect::StatModifier(data::model::skill::effects::StatModifierEffect {
-            stat,
-            mode: StatModifierType::Diff,
-            amount,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })
+        SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Diff, amount))
     };
     let mut effects = vec![m(Stat::StatDex, 60.0)];
     if with_speed_bonus {

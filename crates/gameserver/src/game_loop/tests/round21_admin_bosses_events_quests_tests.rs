@@ -50,15 +50,10 @@ fn boss_row(world: &mut World, boss_id: i32, status: i32) {
     world.grand_bosses.insert(
         boss_id,
         GrandBoss {
-            boss_id,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
             current_hp: 1.0,
             current_mp: 1.0,
             status,
+            ..test_grand_boss(boss_id)
         },
     );
 }

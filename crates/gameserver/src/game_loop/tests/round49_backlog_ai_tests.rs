@@ -24,23 +24,9 @@ const BUFF_B: i32 = 49_002;
 
 /// A cast by `npc` aimed at `target`, not yet launched.
 fn casting_at(world: &mut World, npc: i32, target: i32) {
-    world.objects.add_components(
-        &npc,
-        Casting(data::model::CastState {
-            skill_id: 4001,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: target,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
+    world
+        .objects
+        .add_components(&npc, Casting(cast_of(4001, target)));
 }
 
 const FAR_X: i32 = 3 * 2048 + 100;
@@ -177,25 +163,10 @@ fn the_minion_idle_buff_tries_every_buff_the_random_walk_only_the_first() {
 }
 
 fn summon_world() -> World {
-    use data::model::components::summons::ServitorOf;
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, SUMMON, 12077, "Servitor", 5, 50, 50, 0);
-    world.set_summon_owner(
-        SUMMON,
-        ServitorOf {
-            owner_object_id: ME,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(SUMMON, servitor_of(ME));
     world
 }
 

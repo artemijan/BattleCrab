@@ -26,20 +26,9 @@ const Q10453: &str = "Q10453_StoppingTheWindDragon";
 
 fn altar() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
-    world.grand_bosses.insert(
-        LINDVIOR,
-        model::grand_boss::GrandBoss {
-            boss_id: LINDVIOR,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
-        },
-    );
+    world
+        .grand_bosses
+        .insert(LINDVIOR, test_grand_boss(LINDVIOR));
     world.cfg.grand_boss.lindvior_min_players = 14;
     for member in RAID {
         set_level(&mut world, member, 99);

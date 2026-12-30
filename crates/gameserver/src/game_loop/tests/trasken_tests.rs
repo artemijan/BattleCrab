@@ -35,15 +35,10 @@ fn cave() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     world.grand_bosses.insert(
         TRASKEN,
         model::grand_boss::GrandBoss {
-            boss_id: TRASKEN,
             loc_x: CENTER.0,
             loc_y: CENTER.1,
             loc_z: CENTER.2,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
+            ..test_grand_boss(TRASKEN)
         },
     );
     world.cfg.grand_boss.trasken_min_players = 14;

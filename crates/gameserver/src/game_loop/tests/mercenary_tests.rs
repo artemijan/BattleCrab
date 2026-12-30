@@ -26,28 +26,21 @@ fn siege_zone(castle_id: i32) -> Zone {
     Zone {
         id: 0,
         name: format!("test_siege_{castle_id}"),
-        kind: ZoneKind::Siege,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -2000,
-                x2: 2000,
-                y1: -2000,
-                y2: 2000,
-            },
-            min_z: -2000,
-            max_z: 2000,
-        },
         castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            ZoneKind::Siege,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -2000,
+                    x2: 2000,
+                    y1: -2000,
+                    y2: 2000,
+                },
+                min_z: -2000,
+                max_z: 2000,
+            },
+        )
     }
 }
 
@@ -251,11 +244,13 @@ fn posting_needs_the_owning_clan_and_the_privilege() {
     for (who, clan_id, privs, may) in [
         ("an outsider", 0, CS_MERCENARIES, false),
         ("a member without it", CLAN, !CS_MERCENARIES, false),
+        ("another clan's member", CLAN + 1, CS_MERCENARIES, false),
         ("a member with it", CLAN, CS_MERCENARIES, true),
     ] {
         let (mut world, mut rx) = merc_world(5);
         // The leader has every privilege, so somebody else leads.
         world.clans.get_mut(&CLAN).unwrap().leader_id = LORD + 1;
+        world.clans.insert(CLAN + 1, test_clan(CLAN + 1, LORD + 2));
         if let Some(p) = world.objects.get_component_mut::<Player>(&LORD) {
             p.clan_id = clan_id;
             p.clan_privs = privs;

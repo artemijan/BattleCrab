@@ -84,19 +84,9 @@ fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_effect_zone".into(),
-        kind: ZoneKind::Effect,
-        territory: test_territory(),
-        castle_id: 0,
-        clan_hall_id: 0,
         effect: Some(p),
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(ZoneKind::Effect, test_territory())
     });
     refresh_zone_masks(world);
 }

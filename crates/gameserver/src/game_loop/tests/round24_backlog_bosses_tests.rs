@@ -6,7 +6,6 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, ti_world};
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::ai::areas::rune::rune_castle::venom;
-use data::model::components::summons::ServitorOf;
 
 fn alive(world: &World, id: i32) -> Vec<i32> {
     let all = world.npcs_with_id(id).iter().copied();
@@ -50,21 +49,7 @@ fn venoms_gatekeeper_stays_away_until_venom_lives() {
 }
 
 fn make_servitor(world: &mut World, npc: i32, owner: i32) {
-    world.set_summon_owner(
-        npc,
-        ServitorOf {
-            owner_object_id: owner,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(npc, servitor_of(owner));
 }
 
 /// A summon walking into Apherus' shut prison is sent to town, as a player

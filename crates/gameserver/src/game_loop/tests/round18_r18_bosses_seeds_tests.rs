@@ -335,7 +335,7 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
     use super::valakas_tests::{VALAKAS_OID, full_hp, insert_valakas_skill, valakas_world};
     use crate::game_loop::npc::bosses::combat::BossCombat;
     use crate::game_loop::npc::bosses::valakas::VALAKAS;
-    use data::model::components::summons::ServitorOf;
+
     let (mut world, _db, _l) = valakas_world();
     let spot = (10_000, 10_000, 0);
     add_test_npc(
@@ -374,21 +374,7 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
         spot.1,
         spot.2,
     );
-    world.set_summon_owner(
-        summon,
-        ServitorOf {
-            owner_object_id: gm,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(summon, servitor_of(gm));
     insert_valakas_skill(&mut world, 4681, 40);
     world.force_rolls([0, 0]);
 

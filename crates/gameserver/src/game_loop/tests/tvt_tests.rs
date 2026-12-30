@@ -24,22 +24,11 @@ fn register_coliseum_template(world: &mut World) {
         .data
         .instance_templates
         .insert_for_test(InstanceTemplate {
-            id: 3049,
             name: Some("coliseum".into()),
-            max_worlds: -1,
-            duration_min: -1,
-            empty_destroy_min: 0,
             enter_type: data::instance_data::EnterType::None,
             enter_locations: Vec::new(),
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![],
-            groups: vec![],
+            ..test_instance(3049)
         });
 }
 
@@ -601,28 +590,20 @@ fn register_hq_zones(world: &mut World) {
         world.data.zone_data.insert(Zone {
             id: 0,
             name: name.into(),
-            kind: ZoneKind::Peace,
-            territory: Territory {
-                form: ZoneForm::Cuboid {
-                    x1,
-                    x2,
-                    y1: 46_000,
-                    y2: 47_000,
-                },
-                min_z: -4000,
-                max_z: -3000,
-            },
-            castle_id: 0,
-            clan_hall_id: 0,
-            effect: None,
-            damage: None,
-            swamp: None,
-            condition: None,
-            mother_tree: None,
             sayune_map_id: -1,
-            sayune_shut: false,
-            rules: Default::default(),
-            teleport: None,
+            ..test_zone(
+                ZoneKind::Peace,
+                Territory {
+                    form: ZoneForm::Cuboid {
+                        x1,
+                        x2,
+                        y1: 46_000,
+                        y2: 47_000,
+                    },
+                    min_z: -4000,
+                    max_z: -3000,
+                },
+            )
         });
     }
 }

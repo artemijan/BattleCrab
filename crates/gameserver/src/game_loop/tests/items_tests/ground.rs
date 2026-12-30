@@ -422,31 +422,24 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: "test_no_drop".into(),
-        kind: data::zone_data::ZoneKind::Condition,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -1000,
-                x2: 1000,
-                y1: -1000,
-                y2: 1000,
-            },
-            min_z: -1000,
-            max_z: 1000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
         condition: Some(data::zone_data::ConditionZoneParams {
             no_item_drop: true,
             no_bookmark: false,
         }),
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            data::zone_data::ZoneKind::Condition,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -1000,
+                    x2: 1000,
+                    y1: -1000,
+                    y2: 1000,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     });
     let ground_oid = world.next_npc_object_id;
 
@@ -498,18 +491,8 @@ fn drop_while_casting_a_known_skill_is_refused_by_name() {
     world.objects.add_components(
         &9300,
         Casting(model::CastState {
-            skill_id: WIND_STRIKE,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: 0,
             seq: 0,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
+            ..cast_of(WIND_STRIKE, 0)
         }),
     );
     let ground_oid = world.next_npc_object_id;

@@ -76,19 +76,9 @@ fn insert_tax_zone(world: &mut World, castle_id: i32) {
     world.data.zone_data.insert(Zone {
         id: 0,
         name: format!("test_tax_{castle_id}"),
-        kind: ZoneKind::Tax,
-        territory: test_territory(),
         castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(ZoneKind::Tax, test_territory())
     });
 }
 
@@ -674,28 +664,21 @@ fn the_rented_functions_speed_up_recovery_in_the_castle() {
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "gludio_castle".into(),
-        kind: ZoneKind::Castle,
-        territory: Territory {
-            form: ZoneForm::Cuboid {
-                x1: -100,
-                x2: 100,
-                y1: -100,
-                y2: 100,
-            },
-            min_z: -1000,
-            max_z: 1000,
-        },
         castle_id: GLUDIO,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            ZoneKind::Castle,
+            Territory {
+                form: ZoneForm::Cuboid {
+                    x1: -100,
+                    x2: 100,
+                    y1: -100,
+                    y2: 100,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     });
     crate::game_loop::siege::treasury::update_castle_function(
         &mut world,

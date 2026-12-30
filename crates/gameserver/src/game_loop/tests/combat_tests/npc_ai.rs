@@ -534,7 +534,6 @@ fn a_backing_archer_holds_a_move_to_intention() {
 /// (`Summon.isAutoAttackable` is its owner's answer).
 #[test]
 fn an_aggressive_monster_aggros_a_summon_in_range() {
-    use data::model::components::summons::ServitorOf;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();
@@ -545,21 +544,7 @@ fn an_aggressive_monster_aggros_a_summon_in_range() {
     let _a_rx = ingame_caster(&mut world, 1, 3001, 2000, 0);
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 0, 0, 0);
-    world.set_summon_owner(
-        summon,
-        ServitorOf {
-            owner_object_id: 3001,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(summon, servitor_of(3001));
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 150, 0, 0);
     world.comp_mut::<NpcAi>(npc_oid).global_aggro = 0;

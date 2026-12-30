@@ -236,28 +236,20 @@ fn she_clears_her_nest_and_rears_up() {
     world.data.zone_data.insert(data::zone_data::Zone {
         id: queen_ant::NEST_ZONE,
         name: "nest".into(),
-        kind: data::zone_data::ZoneKind::Script,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -23_000,
-                x2: -20_000,
-                y1: 180_000,
-                y2: 183_000,
-            },
-            min_z: -7_000,
-            max_z: -5_000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            data::zone_data::ZoneKind::Script,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -23_000,
+                    x2: -20_000,
+                    y1: 180_000,
+                    y2: 183_000,
+                },
+                min_z: -7_000,
+                max_z: -5_000,
+            },
+        )
     });
     let _inside_rx = ingame_player(&mut world, 1, INSIDE, -21_000, 181_000, -5_700);
     let mut rx = ingame_player(

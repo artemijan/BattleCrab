@@ -23,18 +23,7 @@ fn the_summon_index_follows_the_summon() {
     let start = cell_of(&world, SUMMON);
     assert!(seen_from(&world, start).is_empty(), "a plain NPC so far");
 
-    let link = data::model::components::summons::ServitorOf {
-        owner_object_id: OWNER,
-        reference_skill: 0,
-        expires_at_tick: u64::MAX,
-        life_time_secs: 0,
-        following: false,
-        defending: false,
-        consume_item_id: 0,
-        consume_item_count: 0,
-        next_consume_tick: u64::MAX,
-        summon_points: 0,
-    };
+    let link = servitor_of(OWNER);
     world.set_summon_owner(SUMMON, link);
     assert_eq!(seen_from(&world, start), [SUMMON]);
 

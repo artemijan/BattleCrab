@@ -28,20 +28,7 @@ const LEONA: i32 = 31595;
 
 fn at_the_wormhole() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
-    world.grand_bosses.insert(
-        BELETH,
-        model::grand_boss::GrandBoss {
-            boss_id: BELETH,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
-        },
-    );
+    world.grand_bosses.insert(BELETH, test_grand_boss(BELETH));
     world.cfg.grand_boss.beleth_min_players = 14;
     for door in DOORS {
         let template = world.data.door_data.get(door).unwrap().clone();

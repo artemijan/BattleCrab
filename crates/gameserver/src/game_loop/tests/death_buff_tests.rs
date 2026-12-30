@@ -73,16 +73,11 @@ fn buff_skill(id: i32, effects: Vec<SkillEffect>, stay_after_death: bool) -> Ski
 
 fn death_buff_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
-    let pump = SkillEffect::StatModifier(model::skill::effects::StatModifierEffect {
-        stat: Stat::PhysicalAttack,
-        mode: StatModifierType::Per,
-        amount: 8.0,
-        armor_condition: 0,
-        weapon_condition: 0,
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
-    });
+    let pump = SkillEffect::StatModifier(stat_modifier(
+        Stat::PhysicalAttack,
+        StatModifierType::Per,
+        8.0,
+    ));
     world
         .data
         .skill_data

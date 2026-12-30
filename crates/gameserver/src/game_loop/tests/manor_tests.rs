@@ -961,19 +961,9 @@ fn insert_tax_zone_for(world: &mut World, castle_id: i32) {
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_tax_{castle_id}"),
-        kind: data::zone_data::ZoneKind::Tax,
-        territory: test_territory(),
         castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(data::zone_data::ZoneKind::Tax, test_territory())
     });
 }
 

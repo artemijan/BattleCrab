@@ -15,25 +15,17 @@ const LEADER: i32 = 3002;
 const MOB: i32 = NPC_OID;
 const SUMMON: i32 = NPC_OID + 1;
 
-fn servitor_of(owner: i32) -> ServitorOf {
+fn following_servitor(owner: i32) -> ServitorOf {
     ServitorOf {
-        owner_object_id: owner,
-        reference_skill: 0,
-        expires_at_tick: u64::MAX,
-        life_time_secs: 0,
         following: true,
-        defending: false,
-        consume_item_id: 0,
-        consume_item_count: 0,
-        next_consume_tick: u64::MAX,
-        summon_points: 0,
+        ..servitor_of(owner)
     }
 }
 
 /// A servitor for `PLAYER`, linked both ways.
 fn give_servitor(world: &mut World, npc_id: i32) {
     add_test_npc(world, SUMMON, npc_id, "Servitor", 40, 50, 0, 0);
-    world.set_summon_owner(SUMMON, servitor_of(PLAYER));
+    world.set_summon_owner(SUMMON, following_servitor(PLAYER));
     world.objects.add_components(
         &PLAYER,
         SummonRef {

@@ -17,22 +17,12 @@ const TEST_TEMPLATE: i32 = 920;
 /// ORIGIN exit.
 pub(super) fn instance_template(id: i32) -> InstanceTemplate {
     InstanceTemplate {
-        id,
         name: Some("Config Test".into()),
-        max_worlds: -1,
-        duration_min: -1,
         empty_destroy_min: 5,
         enter_type: data::instance_data::EnterType::Fixed,
         enter_locations: vec![(5000, 5000, 100, 0)],
-        conditions: Vec::new(),
-        reenter: Vec::new(),
-        reenter_type: Default::default(),
-        remove_buffs: false,
-        is_pvp: false,
-        params: Default::default(),
         exit: ExitType::Origin,
-        doors: vec![],
-        groups: vec![],
+        ..test_instance(id)
     }
 }
 

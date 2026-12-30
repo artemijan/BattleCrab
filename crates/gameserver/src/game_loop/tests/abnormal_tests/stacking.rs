@@ -14,18 +14,11 @@ const OTHER: i32 = 2003;
 /// A self buff of abnormal type `PA_UP` adding `amount` P. Atk.
 fn pa_up(id: i32, level: i32, amount: f64) -> Skill {
     let mut s = cc_skill(id, SkillEffect::Root, "PA_UP");
-    s.effects = vec![SkillEffect::StatModifier(
-        model::skill::effects::StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Diff,
-            amount,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        },
-    )];
+    s.effects = vec![SkillEffect::StatModifier(stat_modifier(
+        Stat::PhysicalAttack,
+        StatModifierType::Diff,
+        amount,
+    ))];
     s.effect_point = 100;
     s.is_debuff = false;
     s.abnormal_level = level;

@@ -8,7 +8,7 @@ use data::model::components::combat::{
 };
 use data::model::components::skills::SkillBook;
 use data::model::skill::Skill;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 use network::server_packets::opcodes;
@@ -126,16 +126,11 @@ fn a_toggle_s_reuse_is_the_raw_delay_with_no_time_stamp() {
         reuse_delay: 5_000,
         reuse_delay_group: -1,
         can_be_dispelled: true,
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalDefence,
-            mode: StatModifierType::Per,
-            amount: 10.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalDefence,
+            StatModifierType::Per,
+            10.0,
+        ))],
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(skill.clone());

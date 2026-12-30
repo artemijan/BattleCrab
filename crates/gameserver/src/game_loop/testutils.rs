@@ -1,6 +1,7 @@
 //! What the game loop's tests share. `docs/CONVENTIONS.md` lists the modules.
 
 mod access;
+mod bases;
 mod carried;
 mod clans;
 mod datapack;
@@ -14,6 +15,7 @@ pub(super) mod story;
 mod time;
 mod world;
 
+pub(super) use bases::*;
 pub(super) use carried::*;
 pub(super) use clans::*;
 pub(super) use datapack::*;

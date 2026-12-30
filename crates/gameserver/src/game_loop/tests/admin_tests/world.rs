@@ -41,22 +41,13 @@ fn admin_instance_detail_lists_live_instances() {
         .data
         .instance_templates
         .insert_for_test(InstanceTemplate {
-            id: 900,
             name: Some("Test Arena".into()),
-            max_worlds: -1,
             duration_min: 30,
             empty_destroy_min: 5,
             enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(100, 200, 300, 0)],
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![],
-            groups: vec![],
+            ..test_instance(900)
         });
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900)
         .expect("template");
@@ -109,22 +100,11 @@ fn admin_instancecreate_enters_the_gm() {
         .data
         .instance_templates
         .insert_for_test(InstanceTemplate {
-            id: 901,
             name: Some("Solo".into()),
-            max_worlds: -1,
-            duration_min: -1,
-            empty_destroy_min: 0,
             enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(1000, 2000, 300, 0)],
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![],
-            groups: vec![],
+            ..test_instance(901)
         });
     let mut rx = ingame_player_access(&mut world, 1, 6441, 100);
     drain(&mut rx);
@@ -971,22 +951,13 @@ fn admin_instancedestroy_warns_the_players_inside() {
         .data
         .instance_templates
         .insert_for_test(InstanceTemplate {
-            id: 902,
             name: Some("Doomed Arena".into()),
-            max_worlds: -1,
             duration_min: 60,
             empty_destroy_min: 5,
             enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(100, 200, 300, 0)],
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![],
-            groups: vec![],
+            ..test_instance(902)
         });
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902)
         .expect("template");
@@ -1031,28 +1002,20 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     world.data.zone_data.insert(Zone {
         id: 4242,
         name: "test_visual".into(),
-        kind: ZoneKind::Peace,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid {
-                x1: -100,
-                x2: 100,
-                y1: -100,
-                y2: 100,
-            },
-            min_z: -1000,
-            max_z: 1000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            ZoneKind::Peace,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid {
+                    x1: -100,
+                    x2: 100,
+                    y1: -100,
+                    y2: 100,
+                },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     });
     drain(&mut gm_rx);
 

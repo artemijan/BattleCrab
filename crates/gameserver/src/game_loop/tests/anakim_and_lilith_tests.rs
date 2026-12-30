@@ -52,20 +52,9 @@ pub(super) const CASES: [Case; 2] = [
 
 pub(super) fn at_the_gate(case: &Case) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
-    world.grand_bosses.insert(
-        case.boss,
-        model::grand_boss::GrandBoss {
-            boss_id: case.boss,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
-            heading: 0,
-            respawn_time: 0,
-            current_hp: 0.0,
-            current_mp: 0.0,
-            status: 0,
-        },
-    );
+    world
+        .grand_bosses
+        .insert(case.boss, test_grand_boss(case.boss));
     world.cfg.grand_boss.anakim.min_players = 14;
     world.cfg.grand_boss.lilith.min_players = 14;
     for member in RAID {

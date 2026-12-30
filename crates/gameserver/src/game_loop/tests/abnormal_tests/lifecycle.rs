@@ -132,23 +132,9 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
 
     // Mid-ritual: shrugged off before any roll.
     effects::handle_buff_expire(&mut world, victim, 9452);
-    world.objects.add_components(
-        &victim,
-        Casting(model::CastState {
-            skill_id: 9451,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: victim,
-            seq: 1,
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
+    world
+        .objects
+        .add_components(&victim, Casting(cast_of(9451, victim)));
     world.clear_forced_rolls();
     world.force_rolls([0; 8]);
     effects::apply_skill_effects(&mut world, CASTER, victim, &stun);

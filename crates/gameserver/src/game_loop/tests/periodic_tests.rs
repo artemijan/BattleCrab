@@ -8,7 +8,7 @@ use crate::game_loop::character::sit_stand;
 use crate::game_loop::helpers::stat_mul;
 use data::model::components::stats::PlayerVitals;
 use data::model::skill::Skill;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 
@@ -248,16 +248,11 @@ fn heal_effect_scales_received_healing() {
     // A -50% HealEffect (like Touch of Death's -30 PER, exaggerated).
     world.data.skill_data.insert_for_test(periodic_skill(
         9520,
-        vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::HealEffect,
-            mode: StatModifierType::Per,
-            amount: -50.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::HealEffect,
+            StatModifierType::Per,
+            -50.0,
+        ))],
         false,
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);

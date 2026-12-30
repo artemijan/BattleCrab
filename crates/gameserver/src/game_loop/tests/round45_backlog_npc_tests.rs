@@ -6,7 +6,7 @@
 //! Deterministic: nothing here rolls.
 
 use super::*;
-use data::model::components::summons::{ServitorOf, SummonerRef};
+use data::model::components::summons::SummonerRef;
 use data::model::npc::{NpcAi, NpcIntention};
 
 const ME: i32 = 3001;
@@ -153,21 +153,7 @@ fn a_summons_support_skill_hates_the_summon() {
     use crate::game_loop::skills::cast::{skill_see_react, skill_see_scan};
     let (mut world, _rx) = skill_see_world();
     add_test_npc(&mut world, SUMMON, SUMMON_ID, "Servitor", 80, 0, -1_200, 0);
-    world.set_summon_owner(
-        SUMMON,
-        ServitorOf {
-            owner_object_id: ME,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(SUMMON, servitor_of(ME));
     let scan = skill_see_scan(&world, SUMMON).expect("the owner is behind it");
     skill_see_react(&mut world, SUMMON, scan, &heal(), &[ME]);
     assert_eq!(hate_on(&world, MOB, SUMMON), 150.0);

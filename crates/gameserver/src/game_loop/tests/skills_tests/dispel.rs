@@ -253,7 +253,7 @@ mod dispel_by_category {
     use super::*;
     use model::components::skills::Buffs;
     use model::skill::Skill;
-    use model::skill::effects::{DispelSlot, SkillEffect, StatModifierEffect};
+    use model::skill::effects::{DispelSlot, SkillEffect};
     use model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
     use model::stats::{Stat, StatModifierType};
 
@@ -358,16 +358,7 @@ mod dispel_by_category {
     }
 
     fn stat_buff(stat: Stat, amount: f64) -> SkillEffect {
-        SkillEffect::StatModifier(StatModifierEffect {
-            stat,
-            mode: StatModifierType::Diff,
-            amount,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })
+        SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Diff, amount))
     }
 
     /// `BUFF` slot: dances are tried before ordinary buffs (Java's

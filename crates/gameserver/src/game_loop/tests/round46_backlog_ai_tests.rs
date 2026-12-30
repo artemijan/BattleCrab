@@ -22,16 +22,8 @@ fn own_servitor(world: &mut World, owner: i32, x: i32, y: i32) {
     world.set_summon_owner(
         SUMMON,
         ServitorOf {
-            owner_object_id: owner,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
             following: true,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
+            ..servitor_of(owner)
         },
     );
     world.objects.add_components(

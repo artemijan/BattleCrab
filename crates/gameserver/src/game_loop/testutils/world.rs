@@ -390,23 +390,15 @@ pub(crate) fn insert_zone(
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_{kind:?}"),
-        kind,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
-            min_z: -1000,
-            max_z: 1000,
-        },
-        castle_id: 0,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            kind,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     });
 }
 
@@ -421,23 +413,16 @@ pub(crate) fn insert_siege_zone(
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_siege_{castle_id}"),
-        kind: data::zone_data::ZoneKind::Siege,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
-            min_z: -1000,
-            max_z: 1000,
-        },
         castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            data::zone_data::ZoneKind::Siege,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     });
 }
 
@@ -454,23 +439,16 @@ pub(crate) fn insert_hq_zone(
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_hq_{castle_id}"),
-        kind: data::zone_data::ZoneKind::Hq,
-        territory: Territory {
-            form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
-            min_z: -1000,
-            max_z: 1000,
-        },
         castle_id,
-        clan_hall_id: 0,
-        effect: None,
-        damage: None,
-        swamp: None,
-        condition: None,
-        mother_tree: None,
         sayune_map_id: -1,
-        sayune_shut: false,
-        rules: Default::default(),
-        teleport: None,
+        ..test_zone(
+            data::zone_data::ZoneKind::Hq,
+            Territory {
+                form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+                min_z: -1000,
+                max_z: 1000,
+            },
+        )
     });
 }
 

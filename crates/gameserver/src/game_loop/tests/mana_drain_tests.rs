@@ -255,7 +255,7 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     use crate::game_loop::skills::abnormal::has_buff;
     use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
     use data::model::skill::Skill;
-    use data::model::skill::effects::StatModifierEffect;
+
     use data::model::skill::target::OperateType;
     use data::model::stats::{Stat, StatModifierType};
 
@@ -276,16 +276,11 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
         abnormal_level: 1,
         abnormal_type: "NAP".into(),
         removed_on_damage: true,
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Diff,
-            amount: 1.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Diff,
+            1.0,
+        ))],
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(nap.clone());

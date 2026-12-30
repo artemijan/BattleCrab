@@ -6,7 +6,7 @@ use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::game_loop::skills::affect::targets_affected;
 use data::model::skill::Skill;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 
@@ -58,16 +58,11 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
         is_debuff: true,
         stay_after_death: false,
         delete_abnormal_on_leave: false,
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalDefence,
-            mode: StatModifierType::Per,
-            amount: -10.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalDefence,
+            StatModifierType::Per,
+            -10.0,
+        ))],
         ..Default::default()
     }
 }
@@ -279,7 +274,7 @@ fn party_mates_are_friends() {
 fn a_summons_own_target_is_not_a_friend() {
     use crate::game_loop::skills::affect::passes_affect_object;
     use data::model::components::combat::Casting;
-    use data::model::components::summons::ServitorOf;
+
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let (aimed, bystander) = (2002, 2003);
@@ -287,21 +282,7 @@ fn a_summons_own_target_is_not_a_friend() {
     let _out3 = ingame_caster(&mut world, 3, bystander, 120, 0);
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 100, 0, 0);
-    world.set_summon_owner(
-        summon,
-        ServitorOf {
-            owner_object_id: CASTER,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(summon, servitor_of(CASTER));
     let not_friend =
         |world: &World, who| passes_affect_object(world, summon, who, AffectObject::NotFriend);
     assert!(!not_friend(&world, aimed), "nobody is aimed at yet");
@@ -309,18 +290,8 @@ fn a_summons_own_target_is_not_a_friend() {
     world.objects.add_components(
         &summon,
         Casting(data::model::CastState {
-            skill_id: 9007,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: aimed,
-            seq: 1,
             launched: true,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
+            ..cast_of(9007, aimed)
         }),
     );
     assert!(not_friend(&world, aimed), "the summon's own target");
@@ -1137,23 +1108,8 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
 
 /// A servitor of `owner` at `(x, 0)`, as `ServitorOf` makes one.
 fn round11_servitor(world: &mut World, oid: i32, owner: i32, x: i32) {
-    use data::model::components::summons::ServitorOf;
     add_test_npc(world, oid, 12077, "Servitor", 5, x, 0, 0);
-    world.set_summon_owner(
-        oid,
-        ServitorOf {
-            owner_object_id: owner,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(oid, servitor_of(owner));
 }
 
 /// `Single.java` asks the affect object about the target: a NOT_FRIEND nuke

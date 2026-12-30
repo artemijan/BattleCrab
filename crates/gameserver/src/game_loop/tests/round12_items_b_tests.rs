@@ -7,7 +7,6 @@ use commons::network::PacketReader;
 use data::item_cond::{Cond, CondMessage, ItemCondition};
 use data::item_data::kinds::ItemKind;
 use data::item_data::template::ItemTemplate;
-use data::model::components::summons::ServitorOf;
 
 const ITEM_LIST: u8 = 0x11;
 const INVENTORY_UPDATE: u8 = 0x21;
@@ -146,21 +145,7 @@ fn gated(world: &mut World, item_id: i32, node: Cond) -> ItemTemplate {
 fn summon(world: &mut World) -> i32 {
     const SUMMON: i32 = 7_700_001;
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 100, 0, 0);
-    world.set_summon_owner(
-        SUMMON,
-        ServitorOf {
-            owner_object_id: PLAYER,
-            reference_skill: 0,
-            expires_at_tick: u64::MAX,
-            life_time_secs: 0,
-            following: false,
-            defending: false,
-            consume_item_id: 0,
-            consume_item_count: 0,
-            next_consume_tick: u64::MAX,
-            summon_points: 0,
-        },
-    );
+    world.set_summon_owner(SUMMON, servitor_of(PLAYER));
     SUMMON
 }
 

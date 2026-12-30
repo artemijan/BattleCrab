@@ -263,14 +263,8 @@ fn move_type_effects_route_to_their_own_map() {
     model::stat_finalize::apply_modifier(
         &mut mods,
         &StatModifierEffect {
-            stat: Stat::RegenerateHpRate,
-            mode: StatModifierType::Diff,
-            amount: 1.9,
-            armor_condition: 0,
-            weapon_condition: 0,
             qualifier: Some(model::stats::StatQualifier::MoveType(MoveType::Running)),
-            two_handed: false,
-            hp_percent: 0,
+            ..stat_modifier(Stat::RegenerateHpRate, StatModifierType::Diff, 1.9)
         },
     );
     assert!(
@@ -345,14 +339,8 @@ fn a_learned_passive_folds_into_the_map_of_its_kind() {
             level: 1,
             operate_type,
             effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-                stat: STAT,
-                mode,
-                amount: 50.0,
-                armor_condition: 0,
-                weapon_condition: 0,
                 qualifier,
-                two_handed: false,
-                hp_percent: 0,
+                ..stat_modifier(STAT, mode, 50.0)
             })],
             ..Default::default()
         });

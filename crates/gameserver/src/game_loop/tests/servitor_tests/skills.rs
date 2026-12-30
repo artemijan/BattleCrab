@@ -437,18 +437,11 @@ fn sharing_skill(id: i32, shared: bool, is_debuff: bool) -> Skill {
         shared_with_summon: shared,
         is_debuff,
         // A stat pump so the buff is a real continuous entry, not a bare flag.
-        effects: vec![SkillEffect::StatModifier(
-            model::skill::effects::StatModifierEffect {
-                stat: Stat::PhysicalAttack,
-                mode: model::stats::StatModifierType::Per,
-                amount: 8.0,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            },
-        )],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            model::stats::StatModifierType::Per,
+            8.0,
+        ))],
         ..Default::default()
     }
 }

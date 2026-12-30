@@ -216,7 +216,7 @@ pub(crate) fn cast_test_base_skill() -> data::model::skill::Skill {
 /// Seed [`cast_test_world`]'s castable skills, each `..base`.
 pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::skill::Skill) {
     use data::model::skill::Skill;
-    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::effects::SkillEffect;
     use data::model::stats::{Stat, StatModifierType};
 
     data.skill_data.insert_for_test(Skill {
@@ -256,16 +256,11 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         abnormal_time: 20,
         abnormal_level: 1,
         abnormal_type: "PA_UP".into(),
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalAttack,
-            mode: StatModifierType::Per,
-            amount: 8.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalAttack,
+            StatModifierType::Per,
+            8.0,
+        ))],
         ..base.clone()
     });
     // Power Strike 3 — the canonical physical attack skill (`magic_type: 0`).
@@ -317,18 +312,7 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
             Stat::SwimWalkSpeed,
         ]
         .into_iter()
-        .map(|stat| {
-            SkillEffect::StatModifier(StatModifierEffect {
-                stat,
-                mode: StatModifierType::Per,
-                amount: -20.0,
-                armor_condition: 0,
-                weapon_condition: 0,
-                qualifier: None,
-                two_handed: false,
-                hp_percent: 0,
-            })
-        })
+        .map(|stat| SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Per, -20.0)))
         .collect(),
         ..base.clone()
     });
@@ -396,16 +380,11 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         hit_time: 10_000,
         abnormal_time: 20,
         abnormal_type: "PD_UP".into(),
-        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
-            stat: Stat::PhysicalDefence,
-            mode: StatModifierType::Per,
-            amount: 8.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        })],
+        effects: vec![SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalDefence,
+            StatModifierType::Per,
+            8.0,
+        ))],
         ..base.clone()
     });
     // Venomous Poison — a *monster* skill, seeded here because quest 421's
@@ -488,16 +467,11 @@ pub(crate) fn arm_reuse(world: &mut World, oid: i32, key: i32, reuse: model::Ski
 }
 
 pub(crate) fn test_stat_modifier_effect() -> model::skill::effects::StatModifierEffect {
-    model::skill::effects::StatModifierEffect {
-        stat: Stat::PhysicalAttack,
-        mode: model::stats::StatModifierType::Per,
-        amount: 1.2,
-        armor_condition: 0,
-        weapon_condition: 0,
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
-    }
+    stat_modifier(
+        Stat::PhysicalAttack,
+        model::stats::StatModifierType::Per,
+        1.2,
+    )
 }
 
 pub(crate) fn learn_skill(world: &mut World, oid: i32, skill: &Skill) {

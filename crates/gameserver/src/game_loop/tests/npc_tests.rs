@@ -1276,16 +1276,7 @@ fn npc_stat_mod(
     mode: data::model::stats::StatModifierType,
     amount: f64,
 ) -> data::model::skill::effects::StatModifierEffect {
-    data::model::skill::effects::StatModifierEffect {
-        stat,
-        mode,
-        amount,
-        armor_condition: 0,
-        weapon_condition: 0,
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
-    }
+    stat_modifier(stat, mode, amount)
 }
 
 /// Round 8: the NPC finalizers Java runs and the port skipped or rounded.

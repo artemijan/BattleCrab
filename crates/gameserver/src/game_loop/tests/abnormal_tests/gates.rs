@@ -264,18 +264,11 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
     world.data.combat_caps.max_buff_count = 2; // small enough to observe
     world.data.combat_caps.max_dance_count = 1;
     let mut boost = cc_skill(9361, SkillEffect::Root, "SLOT_BOOST");
-    boost.effects = vec![SkillEffect::StatModifier(
-        model::skill::effects::StatModifierEffect {
-            stat: Stat::MaxBuffSlots,
-            mode: StatModifierType::Diff,
-            amount: 2.0,
-            armor_condition: 0,
-            weapon_condition: 0,
-            qualifier: None,
-            two_handed: false,
-            hp_percent: 0,
-        },
-    )];
+    boost.effects = vec![SkillEffect::StatModifier(stat_modifier(
+        Stat::MaxBuffSlots,
+        StatModifierType::Diff,
+        2.0,
+    ))];
     boost.effect_point = 100;
     boost.is_debuff = false;
     world.data.skill_data.insert_for_test(boost);
