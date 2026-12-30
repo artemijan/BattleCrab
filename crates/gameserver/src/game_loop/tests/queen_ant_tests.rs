@@ -47,7 +47,7 @@ fn spawn_nurse(world: &mut World, oid: i32, master: i32) {
 /// reads as "not wounded" and makes the whole assertion vacuous. Wound by
 /// fraction instead.
 fn wound_to_half(world: &mut World, oid: i32) -> f64 {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = v.max_hp as f64 / 2.0;
     v.cur_hp
 }
@@ -150,11 +150,7 @@ fn killing_the_larva_frees_the_nurses_for_the_queen() {
     let larva = find_npc_object_id(&mut world, LARVA).unwrap();
 
     let wounded = wound_to_half(&mut world, QUEEN_OID);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&larva)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(larva).dead = true;
 
     queen_ant::handle_heal_tick(&mut world, QUEEN_OID);
     for _ in 0..60 {
@@ -335,14 +331,7 @@ fn the_larva_is_removed_when_the_queen_dies() {
 fn the_leash_resets_a_dragged_queen() {
     use data::model::npc::AggroList;
 
-    let has_hate = |world: &World, oid: i32| {
-        !world
-            .objects
-            .get_component::<AggroList>(&oid)
-            .unwrap()
-            .0
-            .is_empty()
-    };
+    let has_hate = |world: &World, oid: i32| !world.comp::<AggroList>(oid).0.is_empty();
 
     // Far from home (0,0,0 vs ~-21610,181594): the leash fires.
     let (mut world, _db, _l) = queen_world();
@@ -379,11 +368,7 @@ fn the_leash_resets_a_dragged_queen() {
 fn the_heal_beat_stops_when_the_queen_dies() {
     let (mut world, _db, _l) = queen_world();
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&QUEEN_OID)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(QUEEN_OID).dead = true;
 
     let before = world.scheduler.len();
     queen_ant::handle_heal_tick(&mut world, QUEEN_OID);
@@ -468,7 +453,7 @@ fn an_overlevelled_player_entering_her_range_is_cursed() {
 
     // Exactly 8 above: nothing, not even a roll.
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.level = 48;
         p.class_id = 0; // Human Fighter
     }
@@ -526,7 +511,7 @@ fn an_overlevelled_mage_entering_her_range_is_silenced() {
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     add_test_npc(&mut world, QUEEN_OID + 1, NURSE, "Monster", 40, 60, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.level = 60;
         p.class_id = 10; // Human Mystic
     }

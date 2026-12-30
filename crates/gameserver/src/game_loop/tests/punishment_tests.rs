@@ -6,7 +6,6 @@ use super::*;
 
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::scheduler::ScheduledTask;
-use data::model::components::space::Position;
 use data::model::punishment as punishment_models;
 use data::spawn_data::{Territory, ZoneForm};
 use data::zone_data::{Zone, ZoneKind};
@@ -70,7 +69,7 @@ fn add_jail_zone(world: &mut World) {
 }
 
 fn pos_xy(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -89,7 +88,7 @@ fn jail_teleports_marks_and_persists() {
     assert!(applied);
 
     // Flag set at once; teleported into the prison two seconds later.
-    assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert!(world.player(3001).jailed);
     assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near_jail(&world, 3001);
@@ -139,7 +138,7 @@ fn unjail_releases_teleports_out_and_deletes() {
     drain_db(&mut db_rx);
 
     assert!(punishment::unjail_character(&mut world, 3001));
-    assert!(!world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert!(!world.player(3001).jailed);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near(&world, 3001, JAIL_OUT);
     assert!(!world.punishments.has_punishment(
@@ -165,13 +164,13 @@ fn a_timed_jail_expires_and_releases_the_player() {
 
     // One minute → an expiry timer is armed.
     punishment::jail_character(&mut world, 3001, 1, "r".into(), "gm".into());
-    assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert!(world.player(3001).jailed);
     drain_db(&mut db_rx);
 
     // 60 s = 600 ticks, plus a margin, firing tasks each tick.
     advance_ticks(&mut world, 700);
 
-    assert!(!world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert!(!world.player(3001).jailed);
     assert_near(&world, 3001, JAIL_OUT);
     assert!(!world.punishments.has_punishment(
         "3001",
@@ -196,11 +195,7 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     let inside = (JAIL_IN.0 + 1500, JAIL_IN.1);
     let mut out = ingame_player(&mut world, 1, 3001, inside.0, inside.1, -2984);
     // Mark jailed directly (jail_character would teleport; we want to place them).
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(3001).jailed = true;
     drain(&mut out);
 
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
@@ -209,7 +204,7 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     assert!(texts(&drain(&mut out)).is_empty());
 
     {
-        let p = world.objects.get_component_mut::<Position>(&3001).unwrap();
+        let p = world.position_mut(3001);
         p.x = 50_000;
         p.y = 50_000;
     }
@@ -288,7 +283,7 @@ fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
     let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
 
     punishment::on_enter_world(&mut world, 1, 3001);
-    assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert!(world.player(3001).jailed);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near_jail(&world, 3001);
 }
@@ -420,19 +415,11 @@ fn chat_ban_blocks_chat_but_a_dot_command_slips_through() {
     drain(&mut b_rx);
 
     // Ordinary general chat is swallowed — the in-range bystander hears nothing.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("hello", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("hello", 0, None));
     assert!(drain(&mut b_rx).is_empty(), "chat-banned speech is blocked");
 
     // A `.`-prefixed message bypasses the ban (Java `_text.charAt(0) != '.'`).
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".hi", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".hi", 0, None));
     assert!(
         !drain(&mut b_rx).is_empty(),
         "a dot command is not chat-blocked"
@@ -447,11 +434,7 @@ fn chat_ban_blocks_chat_but_a_dot_command_slips_through() {
     ));
     assert!(!punishment::is_chat_banned(&world, 3001));
     drain(&mut a_rx);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("free now", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("free now", 0, None));
     assert!(!drain(&mut b_rx).is_empty(), "speech works after unban");
 }
 
@@ -541,11 +524,11 @@ fn illegal_action_jail_books_a_timed_jail_punishment() {
         punishment_models::IllegalActionPunishment::Jail,
     );
     assert!(
-        !world.objects.get_component::<Player>(&3001).unwrap().jailed,
+        !world.player(3001).jailed,
         "not jailed until the task fires"
     );
     advance_ticks(&mut world, 51);
-    assert!(world.objects.get_component::<Player>(&3001).unwrap().jailed);
+    assert!(world.player(3001).jailed);
     // `JailZone.onEnter`'s teleport runs 2 s after the jail is applied.
     advance_ticks(&mut world, 20);
     assert_near_jail(&world, 3001);
@@ -575,14 +558,7 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
     );
     // The access-level drop is immediate (Java does it in the constructor):
     // character to −1 (persisted) and the account relayed to the login server.
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .access_level,
-        -1
-    );
+    assert_eq!(world.player(3001).access_level, -1);
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         DbCommand::SetAccessLevel {

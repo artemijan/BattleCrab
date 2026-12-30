@@ -3,7 +3,6 @@
 //! `RefuelAirship`, Lekon), from Salvation's Java.
 
 use super::*;
-use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::clan_airships::{self, DOCKS, LICENSE, STARSTONE};
 use data::model::boat::InVehicle;
@@ -68,11 +67,7 @@ fn event(f: &mut Fixture, event: &str) -> Option<String> {
 }
 
 pub(super) fn ship_state(world: &World, ship: i32) -> AirShip {
-    world
-        .objects
-        .get_component::<AirShip>(&ship)
-        .unwrap()
-        .clone()
+    world.comp::<AirShip>(ship).clone()
 }
 
 fn the_ship(world: &World) -> Option<i32> {
@@ -117,7 +112,7 @@ fn walk_on_deck(f: &mut Fixture, ship: i32, to: (i32, i32, i32)) {
     for v in [ship, to.0, to.1, to.2, 0, 0, 0] {
         w.write_i32(v);
     }
-    on_packet(&mut f.world, 1, ex_packet(0x20, &w.into_bytes()));
+    send_ex(&mut f.world, 1, 0x20, &w.into_bytes());
 }
 
 fn steer(f: &mut Fixture, command: i32, p1: i32, p2: i32) {
@@ -125,7 +120,7 @@ fn steer(f: &mut Fixture, command: i32, p1: i32, p2: i32) {
     for v in [command, p1, p2] {
         w.write_i32(v);
     }
-    on_packet(&mut f.world, 1, ex_packet(0x35, &w.into_bytes()));
+    send_ex(&mut f.world, 1, 0x35, &w.into_bytes());
 }
 
 /// Aboard, at the helm, holding it.
@@ -261,21 +256,13 @@ fn taking_the_helm() {
     assert_eq!(ship_state(&f.world, ship).captain, 0);
 
     walk_on_deck(&mut f, ship, (0x16e, 0, 0x6b));
-    f.world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .sitting = true;
+    f.world.player_mut(LEADER).sitting = true;
     clan_airships::airship_action(&mut f.world, LEADER, 1);
     assert!(has_sm(
         &drain(&mut f.rx),
         sm_ids::YOU_CANNOT_CONTROL_THE_HELM_WHILE_IN_A_SITTING_POSITION
     ));
-    f.world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .sitting = false;
+    f.world.player_mut(LEADER).sitting = false;
 
     clan_airships::airship_action(&mut f.world, LEADER, 1);
     assert_eq!(ship_state(&f.world, ship).captain, LEADER);
@@ -340,11 +327,7 @@ fn a_dock_destination_costs_fuel_and_jumps() {
         .get_component_mut::<AirShip>(&ship)
         .unwrap()
         .fuel = 10;
-    f.world
-        .objects
-        .get_component_mut::<AirShip>(&ship)
-        .unwrap()
-        .dock_id = DOCKS[NORTH].zone_id;
+    f.world.comp_mut::<AirShip>(ship).dock_id = DOCKS[NORTH].zone_id;
     drain(&mut f.rx);
     steer(&mut f, 4, 1, 0);
     assert!(has_sm(
@@ -399,11 +382,7 @@ fn landing_with_riders_sets_them_down_and_keeps_the_fuel() {
     run_until(&mut f, |w| {
         ship_state(w, ship).path.is_none() && !airships::is_moving(w, ship)
     });
-    f.world
-        .objects
-        .get_component_mut::<AirShip>(&ship)
-        .unwrap()
-        .fuel = 321;
+    f.world.comp_mut::<AirShip>(ship).fuel = 321;
     drain_db(&mut f.db);
     // Fly back into the North dock.
     let land = DOCKS[NORTH].arrival[1];
@@ -429,11 +408,7 @@ fn fuel_burns_and_an_empty_tank_crawls() {
     let mut f = fixture();
     let ship = summoned_and_docked(&mut f);
     event(&mut f, "board");
-    f.world
-        .objects
-        .get_component_mut::<AirShip>(&ship)
-        .unwrap()
-        .fuel = 45;
+    f.world.comp_mut::<AirShip>(ship).fuel = 45;
     drain(&mut f.rx);
     let before = f.world.tick;
     let seen = run_until(&mut f, |w| ship_state(w, ship).fuel < 45);
@@ -466,11 +441,7 @@ fn energy_star_stones_refuel_from_on_board() {
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 3);
 
     event(&mut f, "board");
-    f.world
-        .objects
-        .get_component_mut::<AirShip>(&ship)
-        .unwrap()
-        .fuel = 500;
+    f.world.comp_mut::<AirShip>(ship).fuel = 500;
     drain(&mut f.rx);
     items::handle_use_item(&mut f.world, 1, &use_item_body(STONE_OID));
     advance_ticks(&mut f.world, 20);
@@ -536,11 +507,7 @@ fn lekon_sells_the_license() {
         &licence(&mut f),
         "already have a Airship Summon License"
     ));
-    f.world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_leader = false;
+    f.world.player_mut(LEADER).clan_leader = false;
     assert!(says(&licence(&mut f), "Only a Clan Leader"));
 }
 

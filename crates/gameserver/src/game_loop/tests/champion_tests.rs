@@ -253,11 +253,11 @@ fn incoming_damage_is_divided_by_champion_hp() {
     world.cfg.champion = champion_on();
     add_test_npc(&mut world, MOB, 90_010, "Monster", 40, 0, 0, 0);
 
-    let full = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let full = world.vitals(MOB).cur_hp;
 
     // Plain mob first: 50 damage removes 50 HP.
     combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
-    let plain_after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let plain_after = world.vitals(MOB).cur_hp;
     assert!(
         (full - plain_after - 50.0).abs() < 0.001,
         "a normal mob takes the full hit"
@@ -270,7 +270,7 @@ fn incoming_damage_is_divided_by_champion_hp() {
         .unwrap()
         .champion = true;
     combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
-    let champ_after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let champ_after = world.vitals(MOB).cur_hp;
     assert!(
         (plain_after - champ_after - 5.0).abs() < 0.001,
         "ChampionHp = 10 → 50 damage costs 5 HP (took {})",
@@ -287,15 +287,11 @@ fn the_damage_divisor_respects_the_master_gate() {
     world.cfg.champion = champion_on();
     world.cfg.champion.enable = false;
     add_test_npc(&mut world, MOB, 90_011, "Monster", 40, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<Npc>(MOB).champion = true;
 
-    let before = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let before = world.vitals(MOB).cur_hp;
     combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
-    let after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let after = world.vitals(MOB).cur_hp;
     assert!(
         (before - after - 50.0).abs() < 0.001,
         "the flag alone must not divide damage"
@@ -310,15 +306,11 @@ fn a_zero_champion_hp_disables_the_division() {
     world.cfg.champion = champion_on();
     world.cfg.champion.hp = 0;
     add_test_npc(&mut world, MOB, 90_012, "Monster", 40, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<Npc>(MOB).champion = true;
 
-    let before = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let before = world.vitals(MOB).cur_hp;
     combat::npc_receive_damage(&mut world, MOB, KILLER, 30.0, combat::DamageHit::SKILL);
-    let after = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let after = world.vitals(MOB).cur_hp;
     assert!(
         (before - after - 30.0).abs() < 0.001 && after.is_finite(),
         "no division, no NaN"
@@ -381,11 +373,7 @@ fn npc_info_carries_the_red_team_only_with_the_aura_on() {
     };
 
     let plain = build(&world);
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<Npc>(MOB).champion = true;
     let champ = build(&world);
     assert_ne!(
         plain, champ,
@@ -427,11 +415,7 @@ fn npc_info_title_survives_with_the_show_npc_decorations_on() {
     world.cfg.champion = champion_on();
     world.cfg.npc.show_npc_level = true;
     add_test_npc(&mut world, MOB, 90_020, "Monster", 40, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<Npc>(MOB).champion = true;
 
     let v = model::npc::NpcView::of(&world.objects, MOB).expect("a live mob");
     let t = v.npc.template(&world.data).expect("its template");
@@ -490,19 +474,10 @@ fn champion_passive_stops_the_aggro_scan() {
     // the attack loop instead of the aggro scan, so the assert below would hold
     // no matter what the champion gate did. (It did exactly that until a
     // sabotage run caught it.)
-    world
-        .objects
-        .get_component_mut::<AggroList>(&MOB)
-        .unwrap()
-        .0
-        .clear();
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<AggroList>(MOB).0.clear();
+    world.comp_mut::<Npc>(MOB).champion = true;
     {
-        let ai = world.objects.get_component_mut::<NpcAi>(&MOB).unwrap();
+        let ai = world.comp_mut::<NpcAi>(MOB);
         ai.global_aggro = 0;
         ai.intention = NpcIntention::Active;
     }
@@ -541,17 +516,9 @@ fn a_champion_kill_skips_vitality_unless_the_flag_is_set() {
             reward_items: Vec::new(),
             ..champion_on()
         };
-        world
-            .objects
-            .get_component_mut::<Player>(&KILLER)
-            .unwrap()
-            .vitality_points = 10_000;
+        world.player_mut(KILLER).vitality_points = 10_000;
         add_test_npc(&mut world, MOB, 40001, "Monster", 5, 30, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Npc>(&MOB)
-            .unwrap()
-            .champion = champion;
+        world.comp_mut::<Npc>(MOB).champion = champion;
         // Exp is shared by damage dealt.
         add_hate(&mut world, MOB, KILLER, 100.0, 100.0);
         slay(&mut world, KILLER, MOB);
@@ -630,30 +597,18 @@ fn a_champion_multiplies_the_quest_item_payout() {
 
         add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
         let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .level = 71;
-        handle_request_bypass_to_server(
+        world.player_mut(PLAYER).level = 71;
+        bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {quest}"));
+        bypass(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_Script {quest}")),
-        );
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_Script {quest} 31521-03.htm")),
+            &format!("npc_{NPC_OID}_Script {quest} 31521-03.htm"),
         );
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "quest started");
 
         let mob = NPC_OID + 1;
         add_test_npc(&mut world, mob, THERMAL_BUFFALO, "Monster", 71, 30, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Npc>(&mob)
-            .unwrap()
-            .champion = champion;
+        world.comp_mut::<Npc>(mob).champion = champion;
         world.force_roll(0); // give_item_randomly roll_f64 → hit
         crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
         item_count(&world, PLAYER, BUFFALO_MEAT)
@@ -687,29 +642,17 @@ fn the_quest_item_multiplier_respects_the_master_gate() {
 
     add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .level = 71;
-    handle_request_bypass_to_server(
+    world.player_mut(PLAYER).level = 71;
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {quest}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {quest}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {quest} 31521-03.htm")),
+        &format!("npc_{NPC_OID}_Script {quest} 31521-03.htm"),
     );
 
     let mob = NPC_OID + 1;
     add_test_npc(&mut world, mob, THERMAL_BUFFALO, "Monster", 71, 30, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Npc>(&mob)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<Npc>(mob).champion = true;
     world.force_roll(0);
     crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(
@@ -741,18 +684,10 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
     let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0)
         .expect("the mob spawned");
     assert!(
-        world
-            .objects
-            .get_component::<Npc>(&oid)
-            .expect("a live mob")
-            .champion,
+        world.comp::<Npc>(oid).champion,
         "spawn_npc_entity must run Attackable.onRespawn's lottery"
     );
-    let p_atk = world
-        .objects
-        .get_component::<CombatStats>(&oid)
-        .expect("its stats")
-        .p_atk;
+    let p_atk = world.comp::<CombatStats>(oid).p_atk;
     let plain = model::npc_stats::npc_finalized_stats(
         &world.data,
         &t,
@@ -773,11 +708,7 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
     let plain_oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0)
         .expect("the second mob spawned");
     assert!(
-        !world
-            .objects
-            .get_component::<Npc>(&plain_oid)
-            .expect("a live mob")
-            .champion,
+        !world.comp::<Npc>(plain_oid).champion,
         "ChampionFrequency = 0 → never a champion"
     );
 }

@@ -5,7 +5,7 @@ use super::*;
 use crate::game_loop::combat::death;
 use crate::game_loop::space::water;
 use data::model::components::space::WaterTask;
-use data::model::components::stats::{Speeds, Vitals};
+use data::model::components::stats::Speeds;
 use data::zone_data::ZoneKind;
 
 /// A `Speeds` with distinct land/swim values, so a slot mix-up is visible.
@@ -76,7 +76,7 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
     insert_zone(&mut world, ZoneKind::Water, 5000, 6000, -500, 500);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        let v = world.vitals_mut(3001);
         v.max_hp = 500;
         v.cur_hp = 500.0;
     }
@@ -117,7 +117,7 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
         water::drown_tick(&mut world);
     }
     assert_eq!(
-        world.objects.get_component::<Vitals>(&3001).unwrap().cur_hp,
+        world.vitals(3001).cur_hp,
         500.0,
         "no damage before the gauge empties"
     );
@@ -127,14 +127,10 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
         world.tick += 1;
         water::drown_tick(&mut world);
     }
-    let v = *world.objects.get_component::<Vitals>(&3001).unwrap();
+    let v = *world.vitals(3001);
     assert_eq!(v.cur_hp, 485.0, "3 beats × (500/100) HP");
     assert_eq!(
-        world
-            .objects
-            .get_component::<PlayerVitals>(&3001)
-            .unwrap()
-            .cur_cp,
+        world.comp::<PlayerVitals>(3001).cur_cp,
         100.0,
         "`directlyToHp` — CP does not soak drowning damage, or a full CP bar \
          would let you hold your breath forever"
@@ -170,16 +166,12 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
         .find(|p| p[0] == 0x6b)
         .expect("SetupGauge blanking the breath bar");
     assert_eq!(i32::from_le_bytes(gauge[9..13].try_into().unwrap()), 0);
-    let hp = world.objects.get_component::<Vitals>(&3001).unwrap().cur_hp;
+    let hp = world.vitals(3001).cur_hp;
     for _ in 0..30 {
         world.tick += 1;
         water::drown_tick(&mut world);
     }
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&3001).unwrap().cur_hp,
-        hp,
-        "no beats after surfacing"
-    );
+    assert_eq!(world.vitals(3001).cur_hp, hp, "no beats after surfacing");
 }
 
 /// `Player.doDie` calls `stopWaterTask()` — a corpse on the seabed does not
@@ -214,12 +206,12 @@ fn allow_water_off_still_slows_you_down() {
     insert_zone(&mut world, ZoneKind::Water, -1000, 1000, -1000, 1000);
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
-        let s = world.objects.get_component_mut::<Speeds>(&3001).unwrap();
+        let s = world.comp_mut::<Speeds>(3001);
         s.run_spd = 120.0;
         s.swim_run_spd = 50.0;
     }
     zones::revalidate_zone(&mut world, 3001, true);
-    let speeds = *world.objects.get_component::<Speeds>(&3001).unwrap();
+    let speeds = *world.comp::<Speeds>(3001);
     assert!(speeds.swimming);
     assert_eq!(speeds.move_speed(), 50.0);
     assert!(
@@ -244,11 +236,7 @@ fn castle_zone_is_the_exception_to_the_water_movement_branch() {
 
     insert_zone(&mut world, ZoneKind::Castle, -1000, 1000, -1000, 1000);
     assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&3001)
-            .unwrap()
-            .swimming,
+        world.comp::<Speeds>(3001).swimming,
         "the speed branch has no castle exception"
     );
     assert!(
@@ -274,10 +262,7 @@ fn a_long_swim_click_is_clamped_to_700_units() {
     zones::revalidate_zone(&mut world, 3001, true);
 
     handle_move_to_location(&mut world, 1, &move_body((3500, 0, -700), (0, 0, 0), 1));
-    let mv = world
-        .objects
-        .get_component::<Movement>(&3001)
-        .expect("the swim move started");
+    let mv = world.comp::<Movement>(3001);
     assert_eq!(
         (mv.0.dest_x, mv.0.dest_y, mv.0.dest_z),
         (700, 0, -140),
@@ -345,11 +330,7 @@ fn the_breath_stat_extends_the_gauge() {
     // the call site free to keep reading the old constant — the first draft of
     // this test did exactly that and survived its own sabotage.
     water::start_water_task(&mut world, oid);
-    let due = world
-        .objects
-        .get_component::<WaterTask>(&oid)
-        .expect("task armed")
-        .next_damage_tick;
+    let due = world.comp::<WaterTask>(oid).next_damage_tick;
     assert_eq!(
         due - world.tick,
         600_000 / 100,

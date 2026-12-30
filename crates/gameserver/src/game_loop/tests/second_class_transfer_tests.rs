@@ -39,24 +39,15 @@ fn certification_world(start_of_fate_done: bool) -> (World, UnboundedReceiver<by
     set_level_race_class(&mut world, PLAYER, 40, HUMAN, WARRIOR);
     // The payout's exp recomputes the level from the total.
     let exp = world.data.experience.exp_for_level(40);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .exp = exp;
+    world.player_mut(PLAYER).exp = exp;
     if start_of_fate_done {
-        world
-            .objects
-            .get_component_mut::<Quests>(&PLAYER)
-            .unwrap()
-            .0
-            .insert(
-                Q10331.to_string(),
-                QuestState {
-                    state: state::COMPLETED,
-                    vars: Default::default(),
-                },
-            );
+        world.comp_mut::<Quests>(PLAYER).0.insert(
+            Q10331.to_string(),
+            QuestState {
+                state: state::COMPLETED,
+                vars: Default::default(),
+            },
+        );
     }
     (world, rx)
 }
@@ -67,19 +58,11 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
 }
 
 fn event(world: &mut World, npc: i32, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {Q10360} {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {Q10360} {event}"));
 }
 
 fn talk(world: &mut World, npc: i32) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {Q10360}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {Q10360}"));
 }
 
 fn page(file: &str, npc: i32) -> String {
@@ -239,18 +222,13 @@ fn joels_first_talk_shows_his_page_until_the_quest_is_done() {
     first_talk(&mut world, PLAYER, joel);
     assert_eq!(any_html(&mut rx), page("33516.html", joel));
 
-    world
-        .objects
-        .get_component_mut::<Quests>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(
-            Q10360.to_string(),
-            QuestState {
-                state: state::COMPLETED,
-                vars: Default::default(),
-            },
-        );
+    world.comp_mut::<Quests>(PLAYER).0.insert(
+        Q10360.to_string(),
+        QuestState {
+            state: state::COMPLETED,
+            vars: Default::default(),
+        },
+    );
     first_talk(&mut world, PLAYER, joel);
     assert_eq!(
         any_html(&mut rx),

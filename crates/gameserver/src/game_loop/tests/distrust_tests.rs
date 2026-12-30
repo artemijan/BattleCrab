@@ -8,7 +8,6 @@
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
 use data::model::components::combat::DistrustTarget;
-use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -56,15 +55,9 @@ fn forced(world: &World, oid: i32) -> Option<i32> {
 
 /// Aggro `npc` onto the caster, the way the debuff's landing would.
 fn hate_caster(world: &mut World, npc: i32) {
+    world.comp_mut::<NpcAi>(npc).intention = NpcIntention::Attack;
     world
-        .objects
-        .get_component_mut::<NpcAi>(&npc)
-        .unwrap()
-        .intention = NpcIntention::Attack;
-    world
-        .objects
-        .get_component_mut::<AggroList>(&npc)
-        .unwrap()
+        .comp_mut::<AggroList>(npc)
         .0
         .entry(CASTER)
         .or_default()
@@ -87,11 +80,7 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
     );
 
     hate_caster(&mut world, A);
-    let caster_hp = world
-        .objects
-        .get_component::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_hp;
+    let caster_hp = world.vitals(CASTER).cur_hp;
     // Every roll of the fight is pinned low, so each swing lands: the walk
     // leaves room for a handful of swings, and left to chance they all miss
     // about once in a hundred runs.
@@ -108,11 +97,7 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
         "the neighbour was hit by the distrusted mob"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&CASTER)
-            .unwrap()
-            .cur_hp,
+        world.vitals(CASTER).cur_hp,
         caster_hp,
         "and the caster was left alone"
     );
@@ -159,7 +144,7 @@ fn a_dead_forced_target_sends_the_mob_active() {
     add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
     add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
     land(&mut world, A);
-    world.objects.get_component_mut::<Vitals>(&B).unwrap().dead = true;
+    world.vitals_mut(B).dead = true;
 
     hate_caster(&mut world, A);
     advance_moving(&mut world, ai::NPC_THINK_PERIOD);

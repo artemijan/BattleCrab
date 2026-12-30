@@ -7,7 +7,6 @@
 use super::*;
 
 use data::model::components::combat::TargetRef;
-use data::model::components::space::Position;
 use geo::{NSWE_ALL, NSWE_NORTH, synthetic_region};
 
 const DIST: &str = data::DIST_GAME;
@@ -32,7 +31,7 @@ fn geo_world(heading: i32) -> (World, UnboundedReceiver<bytes::Bytes>, (i32, i32
     install_region(&mut world);
     let rx = ingame_player_access(&mut world, 1, 7970, 100);
     {
-        let pos = world.objects.get_component_mut::<Position>(&7970).unwrap();
+        let pos = world.position_mut(7970);
         pos.x = 100;
         pos.y = 100;
         pos.z = 0;
@@ -70,7 +69,7 @@ fn geoedit_panel_resolves_every_cell_button() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("geoedit"));
+    gm(&mut world, 1, "geoedit");
     let html = board_html(&drain(&mut rx));
 
     assert!(
@@ -140,16 +139,12 @@ fn slot_cells(rendered: &str) -> rustc_hash::FxHashMap<(i32, i32), (i32, i32)> {
 fn geoedit_panel_rotates_with_heading() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin("geoedit"));
+    gm(&mut world, 1, "geoedit");
     let facing_north = board_html(&drain(&mut rx));
 
     // Heading 16384 = due east (Java's `getPlayerDirection` == 1).
-    world
-        .objects
-        .get_component_mut::<Position>(&7970)
-        .unwrap()
-        .heading = 16384;
-    on_packet(&mut world, 1, build_admin("geoedit"));
+    world.position_mut(7970).heading = 16384;
+    gm(&mut world, 1, "geoedit");
     let facing_east = board_html(&drain(&mut rx));
 
     let north = slot_cells(&facing_north);
@@ -186,7 +181,7 @@ fn cell_panel_buttons_edit_and_reopen() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin(&format!("ge {gx} {gy}")));
+    gm(&mut world, 1, &format!("ge {gx} {gy}"));
     let html = board_html(&drain(&mut rx));
     assert!(
         html.contains(&format!("admin_dn {gx} {gy}")),
@@ -198,7 +193,7 @@ fn cell_panel_buttons_edit_and_reopen() {
     );
 
     // Fire the button the panel just drew.
-    on_packet(&mut world, 1, build_admin(&format!("dn {gx} {gy}")));
+    gm(&mut world, 1, &format!("dn {gx} {gy}"));
     let after = drain(&mut rx);
     assert!(
         !world.geo.check_nearest_nswe(gx, gy, 0, NSWE_NORTH),
@@ -219,7 +214,7 @@ fn long_form_edits_own_cell_without_the_panel() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("geodisablenorth"));
+    gm(&mut world, 1, "geodisablenorth");
     let pkts = drain(&mut rx);
     assert!(
         !world.geo.check_nearest_nswe(gx, gy, 0, NSWE_NORTH),
@@ -233,11 +228,7 @@ fn long_form_edits_own_cell_without_the_panel() {
     assert_eq!(count_system_messages(&pkts), 0, "and no chat line");
 
     // And it takes an explicit cell like Java's optional geoX/geoY pair.
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("geodisableeast {} {gy}", gx + 5)),
-    );
+    gm(&mut world, 1, &format!("geodisableeast {} {gy}", gx + 5));
     assert!(
         !world.geo.check_nearest_nswe(gx + 5, gy, 0, geo::NSWE_EAST),
         "explicit coordinates are honoured"
@@ -256,9 +247,9 @@ fn geosave_writes_the_edited_region() {
     world.geoedit_path = dir.to_string_lossy().to_string();
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("geodisablenorth"));
+    gm(&mut world, 1, "geodisablenorth");
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin("geosave"));
+    gm(&mut world, 1, "geosave");
     assert!(
         drain(&mut rx)
             .iter()
@@ -288,7 +279,7 @@ fn path_find_reports_route_target_and_config() {
     let (mut world, mut rx, _) = geo_world(0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("path_find"));
+    gm(&mut world, 1, "path_find");
     assert!(
         drain(&mut rx)
             .iter()
@@ -299,7 +290,7 @@ fn path_find_reports_route_target_and_config() {
     // Target a second player a few cells east; the route is a straight walk.
     let _victim = ingame_player(&mut world, 2, 7971, 500, 100, 0);
     world.objects.add_components(&7970, TargetRef(Some(7971)));
-    on_packet(&mut world, 1, build_admin("path_find"));
+    gm(&mut world, 1, "path_find");
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter().any(|p| contains_utf16(p, "x:")),
@@ -311,7 +302,7 @@ fn path_find_reports_route_target_and_config() {
     );
 
     world.path_finding = 0;
-    on_packet(&mut world, 1, build_admin("path_find"));
+    gm(&mut world, 1, "path_find");
     assert!(
         drain(&mut rx)
             .iter()

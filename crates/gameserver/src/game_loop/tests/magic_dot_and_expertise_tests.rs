@@ -38,19 +38,14 @@ fn magical_damage_over_time_ticks_a_magic_hit() {
         world.data.skill_data.insert_for_test(skill.clone());
         effects::apply_skill_effects(&mut world, PLAYER, NPC_OID, &skill);
         {
-            let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+            let v = world.vitals_mut(NPC_OID);
             (v.max_hp, v.cur_hp) = (1_000_000, 1_000_000.0);
         }
         // High rolls: no magic failure, the top of the random spread.
         world.force_rolls(std::iter::repeat_n(99, 50));
         let chain = effects::damage::tick_chain(&world, NPC_OID, 9830);
         effects::handle_dam_over_time_tick(&mut world, PLAYER, NPC_OID, 9830, 1, chain);
-        1_000_000.0
-            - world
-                .objects
-                .get_component::<Vitals>(&NPC_OID)
-                .unwrap()
-                .cur_hp
+        1_000_000.0 - world.vitals(NPC_OID).cur_hp
     };
     let (low, high) = (tick_damage(50.0), tick_damage(100.0));
     assert!(low > 0.0, "{low}");
@@ -82,10 +77,7 @@ fn wear(world: &mut World, items: &[i32]) {
 }
 
 fn penalty(world: &World) -> (i32, i32) {
-    let p = world
-        .objects
-        .get_component::<ExpertisePenalty>(&PLAYER)
-        .unwrap();
+    let p = world.comp::<ExpertisePenalty>(PLAYER);
     (p.weapon, p.armor)
 }
 

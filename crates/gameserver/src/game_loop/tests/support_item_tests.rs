@@ -115,12 +115,7 @@ fn charm_of_courage_grade_band_and_death() {
     crate::game_loop::combat::death::player_do_die(&mut world, PLAYER, 0);
     assert!(!charmed(&world), "death spends it");
     assert!(
-        world
-            .objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap()
-            .revive_request
-            .is_none(),
+        world.player(PLAYER).revive_request.is_none(),
         "no offer outside a siege"
     );
 }
@@ -224,9 +219,7 @@ fn the_login_check_tops_the_pomanders_up() {
     assert_eq!(learned.len(), 2);
     for id in &learned {
         world
-            .objects
-            .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
-            .unwrap()
+            .comp_mut::<data::model::components::skills::SkillBook>(PLAYER)
             .0
             .insert(*id, 1);
     }

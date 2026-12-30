@@ -28,7 +28,7 @@ fn world() -> World {
 }
 
 fn player_mut(world: &mut World, oid: i32) -> &mut Player {
-    world.objects.get_component_mut::<Player>(&oid).unwrap()
+    world.player_mut(oid)
 }
 
 fn passes(world: &World, target: i32, cond: C) -> bool {
@@ -40,11 +40,7 @@ fn passes(world: &World, target: i32, cond: C) -> bool {
 fn op_need_agathion_wants_one_out() {
     let mut world = world();
     assert!(!passes(&world, 0, C::OpNeedAgathion));
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&CASTER)
-        .unwrap()
-        .agathion_id = 13553;
+    world.player_mut(CASTER).agathion_id = 13553;
     assert!(passes(&world, 0, C::OpNeedAgathion));
     assert!(!check_for_test(&world, MOB, 0, &[C::OpNeedAgathion]));
 }
@@ -126,12 +122,7 @@ fn class_and_skill_checks() {
         "not a player"
     );
 
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9100, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9100, 1);
     let knows = |ids: Vec<i32>| C::CheckSkillList {
         skill_ids: ids,
         affect: AffectType::Caster,
@@ -389,11 +380,7 @@ fn a_flying_form_transforms_only_in_gracia() {
         passes(&world, CASTER, C::CanTransform { transform_id: -1 }),
         "no transformId, no location leg"
     );
-    world
-        .objects
-        .get_component_mut::<Position>(&CASTER)
-        .unwrap()
-        .x = -170_000;
+    world.position_mut(CASTER).x = -170_000;
     assert!(passes(&world, CASTER, C::CanTransform { transform_id: 8 }));
 }
 

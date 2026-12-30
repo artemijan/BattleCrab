@@ -18,21 +18,13 @@ fn alliance_master_talk_opens_the_menu_without_a_clan() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .clan_id,
-        0,
-        "fixture player is clanless"
-    );
+    assert_eq!(world.player(3001).clan_id, 0, "fixture player is clanless");
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script AllianceMaster")),
+        &format!("npc_{NPC_OID}_Script AllianceMaster"),
     );
 
     let html = drain(&mut rx)
@@ -63,17 +55,13 @@ fn alliance_master_gates_every_page_but_the_menu_on_having_a_clan() {
         let (mut world, _db_rx, _link_rx) = quest_test_world();
         add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 70, 100, 0, 0);
         let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&3001)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(3001).clan_id = clan_id;
         drain(&mut rx);
 
-        handle_request_bypass_to_server(
+        bypass(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_Script AllianceMaster {requested}")),
+            &format!("npc_{NPC_OID}_Script AllianceMaster {requested}"),
         );
 
         let html = drain(&mut rx)

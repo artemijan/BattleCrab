@@ -7,7 +7,6 @@ use crate::game_loop::space::boats;
 use data::model::boat::{
     Boat, DockSchedule, DwellStage, Fare, InVehicle, RouteDef, RouteId, VehiclePathPoint,
 };
-use data::model::components::space::Position;
 
 /// Scan `packets` for a ferry `CreatureSay` (SAY2, `ChatType::Boat`) carrying
 /// `msg_id` in its message-id slot (opcode, i32 objId=0, i32 chatType,
@@ -76,7 +75,7 @@ fn ferry_cycles_through_its_waypoints() {
     let boat = spawn_on(&mut world, test_route());
 
     let pos = |w: &World| -> (i32, i32) {
-        let p = w.objects.get_component::<Position>(&boat).unwrap();
+        let p = w.position(boat);
         (p.x, p.y)
     };
 
@@ -197,7 +196,7 @@ fn dock_dwell_announces_each_stage_then_departs() {
 
     let boat = spawn_on(&mut world, route(test_dock_sched()));
 
-    let moving = |w: &World| w.objects.get_component::<Boat>(&boat).unwrap().moving;
+    let moving = |w: &World| w.comp::<Boat>(boat).moving;
 
     // Spawns anchored at the harbor and immediately shouts its arrival stage.
     assert!(!moving(&world), "anchored on arrival");
@@ -218,7 +217,7 @@ fn dock_dwell_announces_each_stage_then_departs() {
     assert!(boat_announced(&p, 7004), "\"leaving now\" stage broadcast");
     assert!(moving(&world), "ferry set sail after the last stage");
     assert_eq!(
-        world.objects.get_component::<Boat>(&boat).unwrap().leg,
+        world.comp::<Boat>(boat).leg,
         0,
         "departed toward the next leg (index 0)"
     );
@@ -275,21 +274,14 @@ fn departing_ferry_collects_tickets_and_ousts_stowaways() {
 
     // Advance through the dwell (300 ms + final stage) → departure charges fare.
     advance_ticks(&mut world, 5);
-    assert!(
-        world.objects.get_component::<Boat>(&boat).unwrap().moving,
-        "ferry departed"
-    );
+    assert!(world.comp::<Boat>(boat).moving, "ferry departed");
 
     // The ticket-holder rode on, their ticket consumed.
     assert!(
         world.objects.get_component::<InVehicle>(&100).is_some(),
         "paying passenger rode on"
     );
-    let tickets_left = world
-        .objects
-        .get_component::<Inventory>(&100)
-        .unwrap()
-        .count_of(BOAT_TICKET);
+    let tickets_left = world.bag(100).count_of(BOAT_TICKET);
     assert_eq!(tickets_left, 0, "the ticket was collected");
 
     // The stowaway was put ashore.
@@ -297,7 +289,7 @@ fn departing_ferry_collects_tickets_and_ousts_stowaways() {
         world.objects.get_component::<InVehicle>(&200).is_none(),
         "stowaway removed from the boat"
     );
-    let pos = world.objects.get_component::<Position>(&200).unwrap();
+    let pos = world.position(200);
     assert_eq!((pos.x, pos.y), (900, 900), "stowaway teleported ashore");
 }
 
@@ -314,7 +306,7 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
 
     // Walk across the deck: seat origin (0,0,0) → (50, -20, 0).
     boats::move_in_vehicle(&mut world, 100, boat, (50, -20, 0), (0, 0, 0));
-    let iv = world.objects.get_component::<InVehicle>(&100).unwrap();
+    let iv = world.comp::<InVehicle>(100);
     assert_eq!(
         (iv.seat_x, iv.seat_y, iv.seat_z),
         (50, -20, 0),
@@ -322,7 +314,7 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
     );
     // The world position stays the boat's (1000,1000): Java's deck walk
     // only moves `_inVehiclePosition`.
-    let pos = world.objects.get_component::<Position>(&100).unwrap();
+    let pos = world.position(100);
     assert_eq!(
         (pos.x, pos.y),
         (1000, 1000),
@@ -336,7 +328,7 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
 
     // A zero-length move is a stop request → StopMoveInVehicle, seat unchanged.
     boats::move_in_vehicle(&mut world, 100, boat, (50, -20, 0), (50, -20, 0));
-    let iv = world.objects.get_component::<InVehicle>(&100).unwrap();
+    let iv = world.comp::<InVehicle>(100);
     assert_eq!(
         (iv.seat_x, iv.seat_y),
         (50, -20),
@@ -392,10 +384,7 @@ fn in_transit_arrival_shout_fires_while_sailing_then_stops_once_docked() {
     // Drain the arrival dwell shout; advance through the 100 ms dwell → depart.
     let _ = drain(&mut rx);
     advance_ticks(&mut world, 2);
-    assert!(
-        world.objects.get_component::<Boat>(&boat).unwrap().moving,
-        "ferry is sailing"
-    );
+    assert!(world.comp::<Boat>(boat).moving, "ferry is sailing");
 
     // ~200 ms into the voyage the in-transit shout fires (still sailing).
     advance_ticks(&mut world, 3);
@@ -436,18 +425,14 @@ fn a_stop_on_deck_updates_the_seat_and_heading() {
     }
     on_packet(&mut world, 1, body);
 
-    let iv = world.objects.get_component::<InVehicle>(&100).unwrap();
+    let iv = world.comp::<InVehicle>(100);
     assert_eq!(
         (iv.seat_x, iv.seat_y, iv.seat_z),
         (40, -15, 0),
         "seat moved"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&100)
-            .unwrap()
-            .heading,
+        world.position(100).heading,
         12345,
         "and the heading was committed"
     );
@@ -477,7 +462,7 @@ fn a_stop_on_deck_for_the_wrong_boat_is_ignored() {
     }
     on_packet(&mut world, 1, body);
 
-    let iv = world.objects.get_component::<InVehicle>(&100).unwrap();
+    let iv = world.comp::<InVehicle>(100);
     assert_eq!((iv.seat_x, iv.seat_y), (7, 7), "the seat is untouched");
     assert!(drain(&mut rx).is_empty(), "and nothing is broadcast");
 }
@@ -489,7 +474,7 @@ fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
     let (mut world, _tx, _db, _l) = test_world();
     let boat = spawn_on(&mut world, test_route());
     let (bx, by) = {
-        let p = world.objects.get_component::<Position>(&boat).unwrap();
+        let p = world.position(boat);
         (p.x, p.y)
     };
     let mut rx = ingame_player(&mut world, 1, 100, bx + 200_000, by, -3600);
@@ -532,7 +517,7 @@ fn a_ferry_sailing_out_of_view_is_removed() {
     // Sail the dwell and the leg out of the player's view.
     for _ in 0..20_000 {
         advance_ticks(&mut world, 1);
-        let at = world.objects.get_component::<Position>(&boat).unwrap().x;
+        let at = world.position(boat).x;
         if at == far {
             break;
         }

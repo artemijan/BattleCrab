@@ -96,7 +96,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
         })
     ));
     {
-        let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+        let inv = world.bag(3001);
         assert!(
             inv.paperdoll_slot_of(9001).is_none(),
             "not equipped mid-cast"
@@ -111,7 +111,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             .has_component::<model::components::combat::PendingEquip>(&3001),
         "queue consumed"
     );
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.paperdoll_slot_of(9001).is_some(),
         "sword equipped at cast end"
@@ -265,7 +265,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
         (9002, 502, 0),
         "LEar cleared, REar untouched"
     );
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.paperdoll_slot_of(9001).is_none(),
         "first earring actually unequipped"
@@ -395,7 +395,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         0,
         "destroying the worn sword must clear the client's RHand slot"
     );
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.paperdoll_slot_of(SWORD_OID).is_none() && inv.count_of(SWORD) == 0,
         "sword gone from both the paperdoll and the bag"
@@ -788,7 +788,7 @@ fn equipping_gear_updates_max_hp_mp() {
     use data::item_data::SLOT_NECK;
     use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
     use data::item_data::template::{ItemStats, ItemTemplate};
-    use data::model::components::stats::Vitals;
+
     use data::model::inventory::Inventory;
     use data::model::stats::Stat;
 
@@ -867,19 +867,19 @@ fn equipping_gear_updates_max_hp_mp() {
         inv.add_item(&data.item_data, 9003, 520, 1);
     }
 
-    let base_max_mp = world.objects.get_component::<Vitals>(&3001).unwrap().max_mp;
+    let base_max_mp = world.vitals(3001).max_mp;
 
     // Equip → Max MP rises by exactly the item's flat bonus.
     items::handle_use_item(&mut world, 1, &use_item_body(9003));
     assert_eq!(
-        world.objects.get_component::<Vitals>(&3001).unwrap().max_mp,
+        world.vitals(3001).max_mp,
         base_max_mp + 100,
         "equipping +100 MP jewelry raises Max MP by 100"
     );
 
     // Unequip → Max MP falls back, and current MP is clamped to the new max.
     items::handle_use_item(&mut world, 1, &use_item_body(9003));
-    let v = world.objects.get_component::<Vitals>(&3001).unwrap();
+    let v = world.vitals(3001);
     assert_eq!(v.max_mp, base_max_mp, "unequipping restores base Max MP");
     assert!(
         v.cur_mp <= v.max_mp as f64,
@@ -960,7 +960,7 @@ fn enchanted_armour_adds_its_max_hp_bonus() {
             inv.set_item_enchant(obj, enchant);
         }
         crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, 8901);
-        world.objects.get_component::<Vitals>(&8901).unwrap().max_hp as f64
+        world.vitals(8901).max_hp as f64
     };
 
     let plain = max_hp_at(&mut world, 0);
@@ -1002,13 +1002,13 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
     let obj = item_oid(&world, 8902, NECKLACE);
     items::use_equipable_item(&mut world, 1, 8902, obj);
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(&mut world, 8902);
-    let plain = world.objects.get_component::<Vitals>(&8902).unwrap().max_hp;
+    let plain = world.vitals(8902).max_hp;
 
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8902) {
         inv.set_item_enchant(obj, 12);
     }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(&mut world, 8902);
-    let enchanted = world.objects.get_component::<Vitals>(&8902).unwrap().max_hp;
+    let enchanted = world.vitals(8902).max_hp;
 
     assert_eq!(plain, enchanted, "a +12 necklace grants no HP");
 }
@@ -1028,30 +1028,18 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4800_0000..0x4800_0200;
     let _rx = ingame_player(&mut world, 1, 8903, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&8903)
-        .unwrap()
-        .entered_world = true;
+    world.player_mut(8903).entered_world = true;
     let oids = CHARMS.map(|id| {
         inventory::add_inventory_item(&mut world, 8903, id, 1).unwrap();
         item_oid(&world, 8903, id)
     });
-    let worn = |world: &World, slot| {
-        world
-            .objects
-            .get_component::<Inventory>(&8903)
-            .unwrap()
-            .paperdoll_object_id(slot)
-    };
+    let worn = |world: &World, slot| world.bag(8903).paperdoll_object_id(slot);
 
     items::use_equipable_item(&mut world, 1, 8903, oids[0]);
     assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0, "no slot is open");
 
     world
-        .objects
-        .get_component_mut::<StatModifiers>(&8903)
-        .unwrap()
+        .comp_mut::<StatModifiers>(8903)
         .add
         .insert(Stat::AgathionSlots, 2.0);
     for oid in oids {
@@ -1112,17 +1100,11 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     .into();
     world.id_pool = 0x4800_0000..0x4800_0200;
     let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&8904)
-        .unwrap()
-        .entered_world = true;
+    world.player_mut(8904).entered_world = true;
     // Set by hand, so the rebuild a charm's passives cause drops it again.
     let open_two = |world: &mut World| {
         world
-            .objects
-            .get_component_mut::<StatModifiers>(&8904)
-            .unwrap()
+            .comp_mut::<StatModifiers>(8904)
             .add
             .insert(Stat::AgathionSlots, 2.0);
     };
@@ -1132,9 +1114,7 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     });
     let granted = |world: &World| {
         let mut v: Vec<(i32, i32)> = world
-            .objects
-            .get_component::<OptionSkills>(&8904)
-            .unwrap()
+            .comp::<OptionSkills>(8904)
             .0
             .iter()
             .map(|(&id, &level)| (id, level))
@@ -1149,11 +1129,7 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     }
     assert_eq!(granted(&world), vec![(701, 1), (702, 1), (704, 1)]);
 
-    world
-        .objects
-        .get_component_mut::<Inventory>(&8904)
-        .unwrap()
-        .set_item_enchant(first, 4);
+    world.bag_mut(8904).set_item_enchant(first, 4);
     crate::game_loop::items::agathion::on_enchant_change(&mut world, 8904, first, 0);
     assert_eq!(granted(&world), vec![(701, 2), (702, 5), (704, 1)]);
 
@@ -1174,21 +1150,13 @@ fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
     let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
     inventory::add_inventory_item(&mut world, 8904, WOODEN_ARROW, 10).unwrap();
     let arrows = item_oid(&world, 8904, WOODEN_ARROW);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&8904)
-        .unwrap()
-        .equip_ammunition(arrows);
+    world.bag_mut(8904).equip_ammunition(arrows);
 
     for index in [PaperdollSlot::LHand as i32, 37, -1] {
         items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());
     }
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8904)
-            .unwrap()
-            .paperdoll_object_id(PaperdollSlot::LHand),
+        world.bag(8904).paperdoll_object_id(PaperdollSlot::LHand),
         arrows
     );
 }

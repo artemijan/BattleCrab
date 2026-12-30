@@ -43,11 +43,7 @@ fn fake_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn whisper(world: &mut World, to: &str, line: &str) {
-    on_packet(
-        world,
-        1,
-        [vec![cop::SAY2], say2_body(line, 2, Some(to))].concat(),
-    );
+    send(world, 1, cop::SAY2, say2_body(line, 2, Some(to)));
 }
 
 /// `ChatWhisper`'s fake branch: the sender gets the `->Evi` echo (mask 0 and
@@ -97,11 +93,7 @@ fn can_you_see_me() {
     let answer = parse_creature_say(&out[0]).3;
     assert!(["i am not blind", "of course i can", "yes"].contains(&answer.as_str()));
 
-    world
-        .objects
-        .get_component_mut::<Position>(&EVI_OID)
-        .unwrap()
-        .x = 5_000;
+    world.position_mut(EVI_OID).x = 5_000;
     whisper(&mut world, "Evi", "can you see me");
     drain(&mut rx);
     advance_ticks(&mut world, 151);
@@ -311,11 +303,7 @@ fn the_requests_play_out_against_a_fake_player() {
 #[test]
 fn a_fake_player_out_of_reach() {
     let (mut world, mut rx) = fake_world();
-    world
-        .objects
-        .get_component_mut::<Position>(&EVI_OID)
-        .unwrap()
-        .x = 300;
+    world.position_mut(EVI_OID).x = 300;
     let mut w = PacketWriter::new();
     w.write_string("Evi");
     w.write_i32(0);
@@ -339,11 +327,7 @@ fn a_fake_player_out_of_reach() {
 #[test]
 fn recommending_a_fake_player() {
     let (mut world, mut rx) = fake_world();
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&ME)
-        .unwrap()
-        .rec_left = 3;
+    world.player_mut(ME).rec_left = 3;
     crate::game_loop::combat::target::set_ref(&mut world, ME, Some(EVI_OID));
     crate::game_loop::character::reco::handle_request_vote_new(&mut world, 1, &int_body(EVI_OID));
     let out = drain(&mut rx);
@@ -352,14 +336,7 @@ fn recommending_a_fake_player() {
         &[text("Evi"), SmParam::Int(2)]
     )));
     assert!(out.contains(&server_packets::ex_vote_system_info(2, 0)));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<data::model::Player>(&ME)
-            .unwrap()
-            .rec_left,
-        2
-    );
+    assert_eq!(world.player(ME).rec_left, 2);
 }
 
 /// `RequestSendPost` to a talkable fake player: "has blocked you".

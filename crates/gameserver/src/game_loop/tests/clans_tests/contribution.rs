@@ -85,54 +85,27 @@ fn info_and_reward() {
     contribution::increase(&mut world, A, 50);
     helpers_set(&mut world, A, CLAN_CONTRIBUTION_PREVIOUS, 9);
     drain(&mut a);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_INFO, &[1]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[1]);
     assert_eq!(info(&drain(&mut a)), Some(vec![50, 50, 2000, -1, 0, 1300]));
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_INFO, &[0]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[0]);
     assert_eq!(info(&drain(&mut a)).unwrap()[0], 9);
 
     // Total 50 < 100: silent.
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
     assert!(drain(&mut a).is_empty());
 
     helpers_set(&mut world, A, CLAN_CONTRIBUTION_TOTAL, 100);
     for n in 1..=5 {
-        on_packet(
-            &mut world,
-            1,
-            ex_packet(exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]),
-        );
+        send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
         let pkts = drain(&mut a);
         assert!(info(&pkts).is_some());
-        assert_eq!(
-            world.objects.get_component::<Player>(&A).unwrap().fame,
-            300 * n
-        );
+        assert_eq!(world.player(A).fame, 300 * n);
     }
     // After five claims the tier is computed: 15000 × 5, 10600 + 200.
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_INFO, &[1]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[1]);
     let i = info(&drain(&mut a)).unwrap();
     assert_eq!((i[2], i[5]), (75_000, 10_800));
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
     let texts: Vec<String> = drain(&mut a)
         .iter()
         .filter_map(|p| system_message_text(p))
@@ -154,11 +127,7 @@ fn rank_lists_online_and_offline_members() {
     let (mut world, _db, mut a, _b) = setup();
     contribution::increase(&mut world, B, 4);
     drain(&mut a);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_RANK, &[1]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[1]);
     let pkts = drain(&mut a);
     let p = pkts
         .iter()
@@ -184,11 +153,7 @@ fn rank_lists_online_and_offline_members() {
     assert_eq!((rows[1].2, rows[1].3), (4, 4));
     assert_eq!((rows[2].2, rows[2].3), (7, 40));
 
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_RANK, &[0]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[0]);
     let pkts = drain(&mut a);
     let p = pkts
         .iter()
@@ -277,11 +242,7 @@ fn member_removal_clears_only_the_leaver() {
 #[test]
 fn rank_with_an_odd_cycle_writes_previous_scores() {
     let (mut world, _db, mut a, _b) = setup();
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_CONTRIBUTION_RANK, &[2]),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[2]);
     let pkts = drain(&mut a);
     let p = pkts
         .iter()

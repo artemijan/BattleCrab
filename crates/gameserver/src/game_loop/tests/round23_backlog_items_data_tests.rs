@@ -32,12 +32,7 @@ fn adena_past_the_cap_earns_what_fits_then_fails() {
         &out,
         sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT
     ));
-    let held = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .adena()
-    };
+    let held = |w: &World| w.bag(PLAYER).adena();
     assert_eq!(held(&world), 1_000);
 
     inventory::give_item_with_earned_message(&mut world, 1, PLAYER, 57, 10);
@@ -56,14 +51,7 @@ fn a_short_non_stackable_destroy_takes_nothing() {
     assert!(!inventory::destroy_item_by_item_id(
         &mut world, PLAYER, 1, 2
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .count_of(1),
-        1
-    );
+    assert_eq!(world.bag(PLAYER).count_of(1), 1);
     assert!(has_sm(&drain(&mut rx), sm_ids::INCORRECT_ITEM_COUNT_2));
 }
 
@@ -136,9 +124,7 @@ fn an_npc_drop_keeps_its_stamp() {
         crate::game_loop::items::ground_items::DropSource::Npc,
     );
     let stamp = world
-        .objects
-        .get_component::<data::model::components::commerce::GroundItem>(&oid)
-        .unwrap()
+        .comp::<data::model::components::commerce::GroundItem>(oid)
         .drop_time_ms;
     assert!(stamp > 0, "a real stamp, not -1");
 
@@ -155,9 +141,7 @@ fn an_npc_drop_keeps_its_stamp() {
         crate::game_loop::items::ground_items::DropSource::Player,
     );
     let stamp = world
-        .objects
-        .get_component::<data::model::components::commerce::GroundItem>(&oid)
-        .unwrap()
+        .comp::<data::model::components::commerce::GroundItem>(oid)
         .drop_time_ms;
     assert_eq!(stamp, -1, "a protected player drop");
 }
@@ -189,11 +173,7 @@ fn arrows_are_worn_by_use() {
         inventory::add_inventory_item(&mut world, PLAYER, item_id, 10).unwrap();
         let oid = item_oid(&world, PLAYER, item_id);
         on_packet(&mut world, 1, use_item_packet(oid));
-        let left_hand = world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .paperdoll_item_id(PaperdollSlot::LHand);
+        let left_hand = world.bag(PLAYER).paperdoll_item_id(PaperdollSlot::LHand);
         assert_eq!(left_hand, if worn { item_id } else { 0 }, "item {item_id}");
     }
 }

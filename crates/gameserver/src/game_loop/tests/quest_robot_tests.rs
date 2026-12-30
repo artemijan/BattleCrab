@@ -228,11 +228,7 @@ impl Robot {
         use data::enums::Faction;
         let own = self.script.name();
         let names = self.world.quests.names();
-        let quests = self
-            .world
-            .objects
-            .get_component_mut::<Quests>(&PLAYER)
-            .unwrap();
+        let quests = self.world.comp_mut::<Quests>(PLAYER);
         for name in names {
             // The fallen angel is asked for by one of the two, never both.
             let other = match self.script.id() {
@@ -256,11 +252,7 @@ impl Robot {
         ] {
             add_points(&mut self.world, PLAYER, faction, 10_000_000);
         }
-        self.world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .is_noble = true;
+        self.world.player_mut(PLAYER).is_noble = true;
         for &(quest, item, count) in GIFTS {
             if quest == self.script.id() {
                 give_item(&mut self.world, PLAYER, 90_000 + item, item, count);
@@ -270,11 +262,7 @@ impl Robot {
         if self.find_body() {
             return true;
         }
-        let quests = self
-            .world
-            .objects
-            .get_component_mut::<Quests>(&PLAYER)
-            .unwrap();
+        let quests = self.world.comp_mut::<Quests>(PLAYER);
         for name in UNDER_WAY {
             let qs = quests.0.entry(name.to_string()).or_default();
             if name != own {
@@ -324,10 +312,7 @@ impl Robot {
     }
 
     fn player(&mut self) -> &mut Player {
-        self.world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
+        self.world.player_mut(PLAYER)
     }
 
     /// Everything else a quest may wait for: matches, fish, talk on the world
@@ -347,11 +332,7 @@ impl Robot {
             );
         }
         for knife in [45645, 47890] {
-            world
-                .objects
-                .get_component_mut::<Inventory>(&PLAYER)
-                .unwrap()
-                .set_item_enchant_level(knife, 7);
+            world.bag_mut(PLAYER).set_item_enchant_level(knife, 7);
         }
         let raid = npc_here(world, 29001);
         for _ in 0..120 {
@@ -407,11 +388,7 @@ impl Robot {
                     game_loop::npc::death::despawn_npc_by_oid(&mut self.world, oid);
                     if lets {
                         let exp = self.world.data.experience.exp_for_level(level);
-                        self.world
-                            .objects
-                            .get_component_mut::<Player>(&PLAYER)
-                            .unwrap()
-                            .exp = exp;
+                        self.world.player_mut(PLAYER).exp = exp;
                         return true;
                     }
                 }
@@ -436,7 +413,7 @@ impl Robot {
     }
 
     fn snapshot(&self) -> String {
-        let quests = self.world.objects.get_component::<Quests>(&PLAYER).unwrap();
+        let quests = self.world.comp::<Quests>(PLAYER);
         let mut vars: Vec<_> = quests
             .0
             .get(self.script.name())
@@ -488,7 +465,7 @@ impl Robot {
             .remove_component::<data::model::components::space::InMovie>(&PLAYER);
         self.world.objects.add_components(&PLAYER, LastFolkNpc(npc));
         self.listen();
-        handle_request_bypass_to_server(&mut self.world, 1, &bypass_body(command));
+        bypass(&mut self.world, 1, command);
         self.listen()
             .iter()
             .find_map(|p| decode_any_html(p))

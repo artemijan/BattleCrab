@@ -11,7 +11,7 @@ use crate::game_loop::space::falling::{self, SAFE_FALL_HEIGHT};
 use crate::game_loop::space::position::requests::handle_validate_position;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::FallingDamage;
-use data::model::components::stats::{StatModifiers, Vitals};
+use data::model::components::stats::StatModifiers;
 use data::model::stats::Stat;
 
 /// Enough drop to be a fall, with room to spare over the 333 safe height.
@@ -22,7 +22,7 @@ const DROP: i32 = 1333;
 fn faller(world: &mut World, max_hp: i32) -> UnboundedReceiver<bytes::Bytes> {
     install_wall_region(world);
     let rx = ingame_player(world, 1, 4001, 1000, 1000, 0);
-    let v = world.objects.get_component_mut::<Vitals>(&4001).unwrap();
+    let v = world.vitals_mut(4001);
     v.max_hp = max_hp;
     v.cur_hp = max_hp as f64;
     rx
@@ -57,28 +57,21 @@ fn a_fall_beyond_the_safe_height_costs_hp_after_the_delay() {
     assert_eq!(pkt[0], server_packets::opcodes::VALIDATE_LOCATION);
 
     // `calcFallDam` = fallHeight × maxHp / 1000 = 1333 × 1000 / 1000.
-    let armed = world
-        .objects
-        .get_component::<FallingDamage>(&4001)
-        .expect("damage armed");
+    let armed = world.comp::<FallingDamage>(4001);
     assert_eq!(armed.damage, 1333);
     assert_eq!(
-        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
+        world.vitals(4001).cur_hp,
         1000.0,
         "no HP comes off on the report itself"
     );
 
     advance(&mut world, 14);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
-        1000.0,
-        "still airborne at 1.4 s"
-    );
+    assert_eq!(world.vitals(4001).cur_hp, 1000.0, "still airborne at 1.4 s");
 
     advance(&mut world, 1);
     // Clamped to `getCurrentHp() - 1`: 1333 > 999, so the fall leaves 1 HP.
     assert_eq!(
-        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
+        world.vitals(4001).cur_hp,
         1.0,
         "a fall never kills — `min(damage, currentHp - 1)`"
     );
@@ -178,11 +171,7 @@ fn the_safe_height_is_the_base_class_template_value() {
             .is_none(),
         "a drop of the class's 180 is not a fall"
     );
-    world
-        .objects
-        .get_component_mut::<Position>(&4001)
-        .unwrap()
-        .z = 0;
+    world.position_mut(4001).z = 0;
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -181, 0));
     assert!(
         world
@@ -206,7 +195,7 @@ fn position_reports_are_swallowed_while_a_fall_is_in_progress() {
     let (mut world, ..) = test_world();
     let mut rx = faller(&mut world, 1000);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        let speeds = world.comp_mut::<Speeds>(4001);
         speeds.run_spd = 120.0;
         speeds.running = true;
     }
@@ -220,7 +209,7 @@ fn position_reports_are_swallowed_while_a_fall_is_in_progress() {
     // server straight onto the client.
     world.tick += 1;
     handle_validate_position(&mut world, 1, &validate_position_body(1400, 1000, -DROP, 0));
-    let pos = *world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = *world.position(4001);
     assert_eq!(
         (pos.x, pos.y),
         (1000, 1000),
@@ -238,7 +227,7 @@ fn position_reports_are_swallowed_while_a_fall_is_in_progress() {
     world.tick += 10;
     handle_validate_position(&mut world, 1, &validate_position_body(1400, 1000, -DROP, 0));
     assert_eq!(
-        world.objects.get_component::<Position>(&4001).unwrap().x,
+        world.position(4001).x,
         1400,
         "the latch expires after FALLING_VALIDATION_DELAY"
     );
@@ -308,11 +297,7 @@ fn disabling_the_config_stops_the_damage_but_not_the_position_handling() {
         "the client is still pushed back above ground"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<FallingDamage>(&4001)
-            .expect("the task is still armed")
-            .damage,
+        world.comp::<FallingDamage>(4001).damage,
         0,
         "…with nothing to apply"
     );
@@ -321,16 +306,10 @@ fn disabling_the_config_stops_the_damage_but_not_the_position_handling() {
     // in, while the validation window is open.
     world.tick += 1;
     handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, -DROP, 0));
-    assert_eq!(
-        world.objects.get_component::<Position>(&4001).unwrap().x,
-        1000
-    );
+    assert_eq!(world.position(4001).x, 1000);
 
     advance(&mut world, 20);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
-        1000.0
-    );
+    assert_eq!(world.vitals(4001).cur_hp, 1000.0);
 }
 
 /// The damage is computed **once**, on the report that opens the fall
@@ -346,24 +325,14 @@ fn a_continuing_fall_reprices_nothing_and_only_defers_the_clock() {
     drain(&mut rx);
 
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -400, 0));
-    let first = *world
-        .objects
-        .get_component::<FallingDamage>(&4001)
-        .expect("armed");
+    let first = *world.comp::<FallingDamage>(4001);
     assert_eq!(first.damage, 4000, "400 × 10000 / 1000");
 
     // A second report, past the validation window, reporting a much deeper Z.
     world.tick += 11;
-    world
-        .objects
-        .get_component_mut::<Position>(&4001)
-        .unwrap()
-        .z = 0;
+    world.position_mut(4001).z = 0;
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -5000, 0));
-    let second = *world
-        .objects
-        .get_component::<FallingDamage>(&4001)
-        .expect("still armed");
+    let second = *world.comp::<FallingDamage>(4001);
     assert_eq!(second.damage, 4000, "the price is not recomputed");
     assert_eq!(
         second.due_tick,
@@ -386,13 +355,7 @@ fn death_flight_and_water_are_not_falls() {
         let (mut world, ..) = test_world();
         let _rx = faller(&mut world, 1000);
         match case {
-            "dead" => {
-                world
-                    .objects
-                    .get_component_mut::<Vitals>(&4001)
-                    .unwrap()
-                    .dead = true
-            }
+            "dead" => world.vitals_mut(4001).dead = true,
             "flying" => {
                 // `MountType.WYVERN` — `Player::is_flying`'s only source here.
                 world
@@ -444,11 +407,7 @@ fn an_invulnerable_player_discards_the_pending_fall() {
     );
 
     advance(&mut world, 15);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
-        1000.0,
-        "invul takes nothing"
-    );
+    assert_eq!(world.vitals(4001).cur_hp, 1000.0, "invul takes nothing");
     assert!(
         world
             .objects
@@ -470,15 +429,11 @@ fn the_teleport_protection_spares_a_fall() {
 
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -DROP, 0));
     let until = world.tick + 1000;
-    world
-        .objects
-        .get_component_mut::<Player>(&4001)
-        .unwrap()
-        .teleport_protect_end_tick = until;
+    world.player_mut(4001).teleport_protect_end_tick = until;
 
     advance(&mut world, 15);
     assert_eq!(
-        world.objects.get_component::<Vitals>(&4001).unwrap().cur_hp,
+        world.vitals(4001).cur_hp,
         1000.0,
         "a protected landing takes nothing"
     );

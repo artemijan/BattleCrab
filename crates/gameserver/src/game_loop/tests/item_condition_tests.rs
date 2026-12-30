@@ -55,15 +55,13 @@ fn world_with_gated_item(
 
 fn is_equipped(world: &World, item_object_id: i32) -> bool {
     world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
+        .bag(PLAYER)
         .paperdoll_slot_of(item_object_id)
         .is_some()
 }
 
 fn set_player(world: &mut World, f: impl FnOnce(&mut Player)) {
-    f(world.objects.get_component_mut::<Player>(&PLAYER).unwrap());
+    f(world.player_mut(PLAYER));
 }
 
 /// The gate itself: a race-locked item is not worn, and the refusal is the
@@ -321,10 +319,7 @@ fn a_stripped_enchanted_item_gets_the_enchant_wording() {
     let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     {
-        let inv = world
-            .objects
-            .get_component_mut::<Inventory>(&PLAYER)
-            .unwrap();
+        let inv = world.bag_mut(PLAYER);
         inv.set_item_enchant(ITEM_OID, 5);
     }
     drain(&mut rx);

@@ -11,7 +11,6 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
 use crate::scripts::ai::areas::rune::rune_castle::venom;
 use data::model::components::skills::DisabledSkills;
-use data::model::components::stats::Vitals;
 use data::model::event::KrateisClock;
 
 fn alive(world: &World, id: i32) -> Vec<i32> {
@@ -54,11 +53,7 @@ fn the_sepulchers_let_people_in_at_five_to_the_hour() {
         &mut world, 31925, FS_HALL.0, FS_HALL.1, -7218, 0,
     )
     .unwrap();
-    world
-        .objects
-        .get_component_mut::<data::model::npc::Npc>(&keeper)
-        .unwrap()
-        .script_value = 1;
+    world.comp_mut::<data::model::npc::Npc>(keeper).script_value = 1;
 
     assert!(matches!(
         fs::try_enter(&mut world, MANAGER, 5001, SIX_TO),
@@ -68,11 +63,7 @@ fn the_sepulchers_let_people_in_at_five_to_the_hour() {
         fs::try_enter(&mut world, MANAGER, 5001, FIVE_TO),
         fs::EnterOutcome::Ok
     ));
-    let opened = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&keeper)
-        .unwrap()
-        .script_value;
+    let opened = world.comp::<data::model::npc::Npc>(keeper).script_value;
     assert_eq!(opened, 0, "the gatekeeper opens again");
     // The chest comes on the hour, five minutes on.
     advance_ticks(&mut world, 5 * 60 * 10 - 5);
@@ -89,11 +80,7 @@ fn a_cleared_second_room_may_fill_again() {
     fs::spawn_next_wave(&mut world, 1);
     let first = alive(&world, 18120);
     assert_eq!(first.len(), 1);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&first[0])
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(first[0]).dead = true;
     world.force_rolls([0]);
     fs::handle_wave_check(&mut world, 1);
     assert_eq!(alive(&world, 18120).len(), 1, "the room fills again");
@@ -106,7 +93,7 @@ fn a_cleared_second_room_may_fill_again() {
 fn a_hall_boss_pays_goblets_by_each_members_own_quest() {
     let (mut world, _rxs) = sepulcher();
     for oid in [5001, 5002, 5003, 5004] {
-        let p = world.objects.get_component_mut::<Position>(&oid).unwrap();
+        let p = world.position_mut(oid);
         (p.x, p.y, p.z) = (FS_HALL.0, FS_HALL.1, -7218);
     }
     // 5003 has no quest under way; 5004 already has the goblet.
@@ -160,7 +147,7 @@ fn the_cube_raises_the_fallen_by_the_respawn_shares() {
         }
     }
     assert!(!is_dead(&world, b), "up");
-    let v = world.objects.get_component::<Vitals>(&b).unwrap();
+    let v = world.vitals(b);
     let share = world.cfg.character.respawn_restore_hp / 100.0;
     assert!(share < 0.9);
     let max = f64::from(v.max_hp);
@@ -202,24 +189,12 @@ fn venom_teleports_only_in_a_siege_and_goes_back_wounded() {
     venom::on_siege_start(&mut world, 8);
     assert!(!locked(&world, prisoner, 4995) && !locked(&world, prisoner, 4996));
 
-    let max = world
-        .objects
-        .get_component::<Vitals>(&prisoner)
-        .unwrap()
-        .max_hp;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&prisoner)
-        .unwrap()
-        .cur_hp = f64::from(max) / 2.0;
+    let max = world.vitals(prisoner).max_hp;
+    world.vitals_mut(prisoner).cur_hp = f64::from(max) / 2.0;
     world.sieges.get_mut(&8).unwrap().in_progress = false;
     venom::on_siege_finish(&mut world, 8);
     assert_eq!(alive(&world, 29054), vec![prisoner], "the same Venom");
-    let hp = world
-        .objects
-        .get_component::<Vitals>(&prisoner)
-        .unwrap()
-        .cur_hp;
+    let hp = world.vitals(prisoner).cur_hp;
     assert!(hp < f64::from(max), "still wounded");
     assert!(locked(&world, prisoner, 4995));
 }
@@ -251,9 +226,6 @@ fn a_maguen_appears_as_one_summoned() {
     let nemo = npc_here(&mut world, 32735);
     event(&mut world, nemo, "Nemo", "summonMaguen");
     let maguen = alive(&world, 18839)[0];
-    let npc = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&maguen)
-        .unwrap();
+    let npc = world.comp::<data::model::npc::Npc>(maguen);
     assert!(npc.show_summon_animation);
 }

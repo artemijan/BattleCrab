@@ -6,7 +6,6 @@ use crate::game_loop::automation::use_items;
 
 use data::model::components::combat::{Casting, TargetRef};
 use data::model::components::player::AutoPlaySettings;
-use data::model::components::stats::Vitals;
 
 const PLAYER: i32 = 3001;
 
@@ -40,10 +39,11 @@ fn set(world: &mut World, f: impl FnOnce(&mut AutoPlaySettings)) {
 fn the_panel_toggles_each_setting() {
     let (mut world, mut rx) = play_world();
     let play = |world: &mut World, arg: &str| {
-        on_packet(
+        send(
             world,
             1,
-            [vec![cop::SAY2], say2_body(&format!(".play {arg}"), 0, None)].concat(),
+            cop::SAY2,
+            say2_body(&format!(".play {arg}"), 0, None),
         );
     };
 
@@ -119,11 +119,7 @@ fn a_dead_target_is_released() {
         Some(4001)
     );
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&4001)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(4001).dead = true;
     add_mob(&mut world, 4002, 20002, 400, 0);
     crate::game_loop::automation::play::tick(&mut world);
     assert_eq!(
@@ -336,7 +332,7 @@ fn use_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         });
     }
     {
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         v.max_hp = 1000;
         v.cur_hp = 1000.0;
     }
@@ -413,11 +409,7 @@ fn the_potion_drinks_below_the_threshold() {
         1
     );
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp = 500.0;
+    world.vitals_mut(PLAYER).cur_hp = 500.0;
     use_items::tick(&mut world);
     assert_eq!(
         world
@@ -448,12 +440,7 @@ fn a_peace_zone_stops_items_and_buffs() {
         )],
         ..Default::default()
     });
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(BUFF_SKILL, 1);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(BUFF_SKILL, 1);
     set(&mut world, |s| s.active = true);
     world.objects.add_components(
         &PLAYER,
@@ -464,9 +451,7 @@ fn a_peace_zone_stops_items_and_buffs() {
         },
     );
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(PLAYER)
         .mask |= data::zone_data::ZoneKind::Peace.bit();
 
     let shots = |world: &World| {
@@ -485,9 +470,7 @@ fn a_peace_zone_stops_items_and_buffs() {
     assert!(!buffing(&world), "nor buffs");
 
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(PLAYER)
         .mask &= !data::zone_data::ZoneKind::Peace.bit();
     use_items::tick(&mut world);
     assert_eq!(shots(&world), 1, "a shot outside");
@@ -509,10 +492,7 @@ fn unknown_skills_are_forgotten() {
     const KNOWN_BUFF: i32 = 1068;
     const KNOWN_ATTACK: i32 = 16;
     let (mut world, _rx) = use_world();
-    let book = world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap();
+    let book = world.comp_mut::<SkillBook>(PLAYER);
     book.0.insert(KNOWN_BUFF, 1);
     book.0.insert(KNOWN_ATTACK, 1);
     set(&mut world, |s| s.active = true);
@@ -531,11 +511,7 @@ fn unknown_skills_are_forgotten() {
 }
 
 fn play(world: &mut World, text: &str) {
-    on_packet(
-        world,
-        1,
-        [vec![cop::SAY2], say2_body(text, 0, None)].concat(),
-    );
+    send(world, 1, cop::SAY2, say2_body(text, 0, None));
 }
 
 /// `.playskills <page> <id>` files a skill without a negative effect under buffs and
@@ -556,12 +532,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
             effect_point,
             ..Default::default()
         });
-        world
-            .objects
-            .get_component_mut::<SkillBook>(&PLAYER)
-            .unwrap()
-            .0
-            .insert(id, 1);
+        world.comp_mut::<SkillBook>(PLAYER).0.insert(id, 1);
     }
 
     play(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
@@ -627,10 +598,11 @@ fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
 
     let (mut world, mut rx) = play_world();
     let play = |world: &mut World, arg: &str| {
-        on_packet(
+        send(
             world,
             1,
-            [vec![cop::SAY2], say2_body(&format!(".play {arg}"), 0, None)].concat(),
+            cop::SAY2,
+            say2_body(&format!(".play {arg}"), 0, None),
         );
     };
     world.cfg.character.player_spawn_protection = 600;
@@ -641,11 +613,7 @@ fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
     assert!(is_auto_playing(&world, PLAYER));
     assert!(!spawn_protection::is_protected(&world, PLAYER));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .teleporting = true;
+    world.player_mut(PLAYER).teleporting = true;
     game_loop::death::handle_appearing(&mut world, 1);
     assert!(!is_auto_playing(&world, PLAYER), "stopped on arrival");
     drain(&mut rx);

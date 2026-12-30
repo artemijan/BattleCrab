@@ -7,13 +7,12 @@ use super::level_74_to_79_tests::kill_until;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use data::model::components::social::Quests;
-use data::model::components::space::Position;
 
 const MATE: i32 = 7402;
 
 /// A party mate holding `quest` at `cond`, standing `offset` from the player.
 fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     let (x, y, z) = (p.x + offset, p.y, p.z);
     let _rx = ingame_player(world, 2, MATE, x, y, z);
     set_level(world, MATE, 80);
@@ -27,9 +26,7 @@ fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
 
 pub(super) fn new_day(world: &mut World, quest: &str) {
     world
-        .objects
-        .get_component_mut::<Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<Quests>(PLAYER)
         .0
         .get_mut(quest)
         .unwrap()

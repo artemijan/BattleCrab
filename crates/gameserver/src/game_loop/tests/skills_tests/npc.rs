@@ -9,7 +9,6 @@ use super::*;
 /// "the target is not spoiled", and passes on the caster's own spoil.
 #[test]
 fn npc_body_spoil_gate_only_for_sweeper() {
-    use model::components::space::Position;
     use model::skill::Skill;
     use model::skill::effects::SkillEffect;
     use model::skill::target::TargetType;
@@ -19,11 +18,7 @@ fn npc_body_spoil_gate_only_for_sweeper() {
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40778, "Monster", 5, 50, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(npc_oid).dead = true;
 
     let corpse_burst = Skill {
         id: 1155,
@@ -43,8 +38,8 @@ fn npc_body_spoil_gate_only_for_sweeper() {
         effects: vec![SkillEffect::Sweeper, SkillEffect::ConsumeBody],
         ..Default::default()
     };
-    let caster = world.objects.get_component::<Player>(&3001).unwrap();
-    let pos = *world.objects.get_component::<Position>(&3001).unwrap();
+    let caster = world.player(3001);
+    let pos = *world.position(3001);
 
     assert_eq!(
         resolve_cast_target(
@@ -72,11 +67,7 @@ fn npc_body_spoil_gate_only_for_sweeper() {
         [sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED],
         "Sweeper is refused on an unspoiled corpse at cast time"
     );
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&npc_oid)
-        .unwrap()
-        .spoiler_object_id = 3001;
+    world.comp_mut::<model::npc::Npc>(npc_oid).spoiler_object_id = 3001;
     assert!(
         check(&world).is_ok(),
         "the caster's own spoil passes the Sweeper gate"

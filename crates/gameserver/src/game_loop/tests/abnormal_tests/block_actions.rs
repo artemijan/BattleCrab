@@ -234,17 +234,9 @@ fn a_stun_mid_swing_drops_the_hit_that_was_already_in_flight() {
 
     // The wiring: a swing arms the attacker's counter, and the stun bumps it.
     do_auto_attack(&mut world, VICTIM, CASTER);
-    let queued = world
-        .objects
-        .get_component::<AttackState>(&VICTIM)
-        .expect("a swing arms the attack state")
-        .swing_seq;
+    let queued = world.comp::<AttackState>(VICTIM).swing_seq;
     land(&mut world, STUN_ID, VICTIM);
-    let after_stun = world
-        .objects
-        .get_component::<AttackState>(&VICTIM)
-        .unwrap()
-        .swing_seq;
+    let after_stun = world.comp::<AttackState>(VICTIM).swing_seq;
     assert_ne!(
         after_stun, queued,
         "the stun aborts the swing — Java's `abortAttack()` inside `startStunning`"
@@ -386,12 +378,7 @@ fn aoe_stun_blocks_the_whole_cluster() {
     world.data.skill_data.insert_for_test(aoe);
 
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9302, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9302, 1);
 
     let (a, b) = (NPC_OID, NPC_OID + 1);
     add_test_npc(&mut world, a, 20001, "Monster", 5, 100, 0, 0);
@@ -436,12 +423,7 @@ fn mute_blocks_magic_and_physical_mute_blocks_the_rest() {
     physical.is_debuff = false;
     world.data.skill_data.insert_for_test(physical);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(PHYSICAL, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(PHYSICAL, 1);
     // Whether the cast starts; it is dropped again for the next try.
     let casts = |world: &mut World, skill: i32| {
         use_magic(world, CID, CASTER, skill, false, false);

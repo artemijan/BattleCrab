@@ -6,7 +6,6 @@ use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::model::components::commerce::RecipeBook;
 use data::model::components::skills::SkillBook;
-use data::model::inventory::Inventory;
 use data::recipe_data::{RecipeHolder, RecipeProduct};
 
 const MATERIAL: i32 = 1869; // Iron Ore (stackable)
@@ -161,12 +160,7 @@ fn install_fixtures(world: &mut World) {
 }
 
 fn learn_skill(world: &mut World, oid: i32, skill_id: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&oid)
-        .unwrap()
-        .0
-        .insert(skill_id, 1);
+    world.comp_mut::<SkillBook>(oid).0.insert(skill_id, 1);
 }
 
 /// Using a recipe item registers it and consumes the item.
@@ -183,19 +177,13 @@ fn using_recipe_item_registers_recipe() {
 
     assert!(
         world
-            .objects
-            .get_component::<RecipeBook>(&3001)
-            .unwrap()
+            .comp::<RecipeBook>(3001)
             .dwarven
             .contains(&RECIPE_LIST),
         "recipe registered"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(RECIPE_ITEM),
+        world.bag(3001).count_of(RECIPE_ITEM),
         0,
         "recipe item consumed"
     );
@@ -220,23 +208,10 @@ fn learn_refused_without_craft_ability() {
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
     assert!(
-        world
-            .objects
-            .get_component::<RecipeBook>(&3001)
-            .unwrap()
-            .dwarven
-            .is_empty(),
+        world.comp::<RecipeBook>(3001).dwarven.is_empty(),
         "not registered"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(RECIPE_ITEM),
-        1,
-        "recipe item kept"
-    );
+    assert_eq!(world.bag(3001).count_of(RECIPE_ITEM), 1, "recipe item kept");
     let out = drain(&mut rx);
     assert!(has_sm(&out, server_packets::sm_ids::THE_RECIPE_CANNOT_BE_REGISTERED_YOU_DO_NOT_HAVE_THE_ABILITY_TO_CREATE_ITEMS));
 }
@@ -249,19 +224,14 @@ fn self_craft_success_consumes_and_rewards() {
     install_fixtures(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     learn_skill(&mut world, 3001, 172);
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(RECIPE_LIST);
+    world.comp_mut::<RecipeBook>(3001).dwarven.push(RECIPE_LIST);
     give_item(&mut world, 3001, 9001, MATERIAL, 10);
     let mp0 = pvit(&world, 3001).cur_mp;
     drain(&mut rx);
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 1, "product crafted");
     assert_eq!(inv.count_of(MATERIAL), 8, "2 materials consumed");
     assert_eq!(pvit(&world, 3001).cur_mp, mp0 - 30.0, "MP consumed");
@@ -283,18 +253,14 @@ fn self_craft_success_consumes_and_rewards() {
 fn a_product_into_a_full_bag_is_dropped() {
     let (mut world, ..) = cast_test_world();
     let mut rx = self_crafter(&mut world, RECIPE_LIST);
-    let used = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .unwrap()
-        .non_quest_size(&world.data.item_data) as i32;
+    let used = world.bag(3001).non_quest_size(&world.data.item_data) as i32;
     world.cfg.character.inventory_max_no_dwarf = used;
     world.cfg.character.inventory_max_dwarf = used;
     drain(&mut rx);
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 0, "not in the bag");
     let mut grounded = false;
     world
@@ -315,19 +281,14 @@ fn self_craft_missing_material_aborts() {
     install_fixtures(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     learn_skill(&mut world, 3001, 172);
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(RECIPE_LIST);
+    world.comp_mut::<RecipeBook>(3001).dwarven.push(RECIPE_LIST);
     give_item(&mut world, 3001, 9001, MATERIAL, 1); // need 2, only 1
     let mp0 = pvit(&world, 3001).cur_mp;
     drain(&mut rx);
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 0, "nothing crafted");
     assert_eq!(inv.count_of(MATERIAL), 1, "material not consumed");
     assert_eq!(pvit(&world, 3001).cur_mp, mp0, "MP not consumed");
@@ -346,9 +307,7 @@ fn self_craft_failure_consumes_materials_no_product() {
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     learn_skill(&mut world, 3001, 172);
     world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
+        .comp_mut::<RecipeBook>(3001)
         .dwarven
         .push(RECIPE_LIST_FAIL);
     give_item(&mut world, 3001, 9001, MATERIAL, 10);
@@ -357,7 +316,7 @@ fn self_craft_failure_consumes_materials_no_product() {
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 0, "no product on failure");
     assert_eq!(inv.count_of(MATERIAL), 8, "materials still consumed");
     let out = drain(&mut rx);
@@ -376,9 +335,7 @@ fn self_craft_draws_from_the_product_group() {
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     learn_skill(&mut world, 3001, 172);
     world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
+        .comp_mut::<RecipeBook>(3001)
         .dwarven
         .push(RECIPE_LIST_RARE);
     give_item(&mut world, 3001, 9001, MATERIAL, 10);
@@ -388,7 +345,7 @@ fn self_craft_draws_from_the_product_group() {
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST_RARE, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(
         inv.count_of(RARE_PRODUCT),
         1,
@@ -407,12 +364,7 @@ fn manufacture_store_craft_for_customer() {
     let mut m_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // manufacturer
     let mut c_rx = ingame_caster(&mut world, 2, 3002, 20, 0); // customer nearby
     learn_skill(&mut world, 3001, 172);
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(RECIPE_LIST);
+    world.comp_mut::<RecipeBook>(3001).dwarven.push(RECIPE_LIST);
     give_item(&mut world, 3002, 9101, MATERIAL, 10); // customer holds materials
     give_item(&mut world, 3002, 9102, 57, 5000); // customer adena
     let mp0 = pvit(&world, 3001).cur_mp;
@@ -432,19 +384,11 @@ fn manufacture_store_craft_for_customer() {
 
     crafting::handle_shop_make_item(&mut world, 2, &shop_request(3001, RECIPE_LIST, 1000));
 
-    let cust = world.objects.get_component::<Inventory>(&3002).unwrap();
+    let cust = world.bag(3002);
     assert_eq!(cust.count_of(PRODUCT), 1, "product delivered to customer");
     assert_eq!(cust.count_of(MATERIAL), 8, "customer materials consumed");
     assert_eq!(cust.adena(), 4000, "customer paid 1000 adena");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .adena(),
-        1000,
-        "manufacturer received fee"
-    );
+    assert_eq!(world.bag(3001).adena(), 1000, "manufacturer received fee");
     assert!(
         world.unsaved_moves.take(3001).contains(&3002),
         "saved together"
@@ -484,12 +428,7 @@ fn a_manufacture_craft_at_a_stale_price_is_refused() {
     let _m_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _c_rx = ingame_caster(&mut world, 2, 3002, 20, 0);
     learn_skill(&mut world, 3001, 172);
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(RECIPE_LIST);
+    world.comp_mut::<RecipeBook>(3001).dwarven.push(RECIPE_LIST);
     give_item(&mut world, 3002, 9101, MATERIAL, 10);
     give_item(&mut world, 3002, 9102, 57, 5000);
     crafting::handle_list_set(
@@ -503,7 +442,7 @@ fn a_manufacture_craft_at_a_stale_price_is_refused() {
 
     crafting::handle_shop_make_item(&mut world, 2, &shop_request(3001, RECIPE_LIST, 900));
 
-    let cust = world.objects.get_component::<Inventory>(&3002).unwrap();
+    let cust = world.bag(3002);
     assert_eq!(cust.count_of(PRODUCT), 0);
     assert_eq!(cust.count_of(MATERIAL), 10);
     assert_eq!(cust.adena(), 5000);
@@ -513,12 +452,7 @@ fn self_crafter(world: &mut World, recipe_id: i32) -> UnboundedReceiver<bytes::B
     install_fixtures(world);
     let rx = ingame_caster(world, 1, 3001, 0, 0);
     learn_skill(world, 3001, 172);
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(recipe_id);
+    world.comp_mut::<RecipeBook>(3001).dwarven.push(recipe_id);
     give_item(world, 3001, 9001, MATERIAL, 10);
     rx
 }
@@ -531,9 +465,7 @@ fn a_crafting_critical_doubles_the_product() {
     let (mut world, ..) = cast_test_world();
     let mut rx = self_crafter(&mut world, RECIPE_LIST);
     world
-        .objects
-        .get_component_mut::<StatModifiers>(&3001)
-        .unwrap()
+        .comp_mut::<StatModifiers>(3001)
         .add
         .insert(data::model::stats::Stat::CraftingCritical, 5.4);
     // No luck, success, critical (5.4 > 5), product.
@@ -542,7 +474,7 @@ fn a_crafting_critical_doubles_the_product() {
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 2);
     assert!(has_sm(
         &drain(&mut rx),
@@ -560,18 +492,14 @@ fn lady_luck_saves_a_hopeless_craft() {
     let (mut world, ..) = cast_test_world();
     world.data.skill_data = data::dist::skills_owned();
     let mut rx = self_crafter(&mut world, RECIPE_LIST_FAIL);
-    world
-        .objects
-        .get_component_mut::<BaseStats>(&3001)
-        .unwrap()
-        .luc = 10;
+    world.comp_mut::<BaseStats>(3001).luc = 10;
     // Lucky (0 < 3.448), then the critical roll and the product draw.
     world.force_rolls([0, 99, 0]);
     drain(&mut rx);
 
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 1, "0% recipe, crafted anyway");
     assert!(has_sm(
         &drain(&mut rx),
@@ -587,7 +515,7 @@ fn lady_luck_saves_a_hopeless_craft() {
         .cur_mp = 100.0;
     world.force_rolls([0, 99, 0]);
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 2, "lucky again within the 1.5 s");
 
     // An unlucky roll fails as the recipe says.
@@ -650,19 +578,13 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
 
     // Fill the book to the config base limit with unrelated ids.
     let base = world.cfg.character.dwarf_recipe_limit;
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven = (100..100 + base).collect();
+    world.comp_mut::<RecipeBook>(3001).dwarven = (100..100 + base).collect();
     drain(&mut rx);
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
     assert!(
         !world
-            .objects
-            .get_component::<RecipeBook>(&3001)
-            .unwrap()
+            .comp::<RecipeBook>(3001)
             .dwarven
             .contains(&RECIPE_LIST),
         "refused at the base limit"
@@ -681,9 +603,7 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
     items::handle_use_item(&mut world, 1, &use_item_body(9002));
     assert!(
         world
-            .objects
-            .get_component::<RecipeBook>(&3001)
-            .unwrap()
+            .comp::<RecipeBook>(3001)
             .dwarven
             .contains(&RECIPE_LIST),
         "registered once the passive raises the limit past the book's current size"
@@ -713,12 +633,7 @@ fn user_info_advertises_crystallize() {
         let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
         let before = build(&world);
 
-        world
-            .objects
-            .get_component_mut::<SkillBook>(&OID)
-            .unwrap()
-            .0
-            .insert(skill_id, 1);
+        world.comp_mut::<SkillBook>(OID).0.insert(skill_id, 1);
         let after = build(&world);
 
         assert_eq!(before.len(), after.len(), "same packet shape");
@@ -765,11 +680,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
 
     // --- the large clan crest: Java `getClanCrestLargeId` shows it only for
     // a clan holding a castle or a clan hall ---
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(OID).clan_id = 77;
     world.clans.insert(77, {
         let mut c = test_clan(77, OID);
         c.crest_large_id = 0x0A0B_0C0D;
@@ -793,7 +704,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
 
     // --- raid-boss points ---
     {
-        let p = world.objects.get_component_mut::<Player>(&OID).unwrap();
+        let p = world.player_mut(OID);
         p.fame = 0x0102_0304;
         p.raidboss_points = 0x1112_1314;
     }
@@ -809,11 +720,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
 
     // --- the cursed-weapon stage: the last byte of INVENTORY_LIMIT ---
     let stage = |world: &World| *block(world, UserInfoType::InventoryLimit).last().unwrap();
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8190;
+    world.player_mut(OID).cursed_weapon_equipped_id = 8190;
     assert_eq!(
         stage(&world),
         0,
@@ -844,12 +751,7 @@ fn the_manufacture_browse_back_button_resends_the_list() {
     let _m_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut c_rx = ingame_caster(&mut world, 2, 3002, 20, 0);
     learn_skill(&mut world, 3001, 172);
-    world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
-        .dwarven
-        .push(RECIPE_LIST);
+    world.comp_mut::<RecipeBook>(3001).dwarven.push(RECIPE_LIST);
     crafting::handle_list_set(
         &mut world,
         1,
@@ -959,9 +861,7 @@ fn general_manufacture_opens_the_common_workshop_for_a_dwarf() {
     let mut rx = self_crafter(&mut world, RECIPE_LIST);
     install_common_recipe(&mut world);
     world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
+        .comp_mut::<RecipeBook>(3001)
         .common
         .push(RECIPE_LIST_COMMON);
     crafting::handle_list_set(
@@ -1006,11 +906,7 @@ fn general_manufacture_checks_only_alike_dead() {
     assert_eq!(kind, 1);
     assert!(book.is_empty() && shop.is_empty());
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(3001).dead = true;
     crafting::open_general_manufacture(&mut world, 1);
     let out = drain(&mut rx);
     assert!(has_opcode(&out, server_packets::opcodes::ACTION_FAIL));
@@ -1030,9 +926,7 @@ fn the_manufacture_setup_without_create_item_keeps_the_dwarven_type() {
     install_common_recipe(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world
-        .objects
-        .get_component_mut::<RecipeBook>(&3001)
-        .unwrap()
+        .comp_mut::<RecipeBook>(3001)
         .common
         .push(RECIPE_LIST_COMMON);
     crafting::handle_list_set(

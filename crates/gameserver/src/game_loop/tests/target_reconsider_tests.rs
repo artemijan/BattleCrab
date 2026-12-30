@@ -4,7 +4,6 @@
 use super::*;
 
 use data::model::components::combat::Casting;
-use data::model::components::stats::Vitals;
 use data::model::npc::NpcIntention;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -133,15 +132,12 @@ fn scene(world: &mut World, companion_id: Option<i32>, companion_oid: i32, compa
     add_test_npc(world, HEALER, HEALER_ID, "Monster", 20, 0, 0, 0);
     if let Some(cid) = companion_id {
         add_test_npc(world, companion_oid, cid, "Monster", 20, companion_x, 0, 0);
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&companion_oid)
-            .unwrap();
+        let v = world.vitals_mut(companion_oid);
         v.max_hp = 1000;
         v.cur_hp = 1000.0;
     }
     {
-        let v = world.objects.get_component_mut::<Vitals>(&HEALER).unwrap();
+        let v = world.vitals_mut(HEALER);
         v.max_hp = 1000;
         v.max_mp = 500;
         v.cur_hp = 1000.0;
@@ -152,7 +148,7 @@ fn scene(world: &mut World, companion_id: Option<i32>, companion_oid: i32, compa
 }
 
 fn wound(world: &mut World, oid: i32, cur_hp: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.max_hp = 1000;
     v.cur_hp = cur_hp;
 }
@@ -256,7 +252,7 @@ fn a_wounded_player_is_never_healed() {
     scene(&mut world, None, ALLY, 0);
     wound(&mut world, HEALER, 500.0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         v.cur_hp = 1.0; // far worse off than the healer
     }
 
@@ -304,7 +300,7 @@ fn a_healthy_pack_casts_no_heal() {
         "the buff step casts"
     );
 
-    let casting = &world.objects.get_component::<Casting>(&HEALER).unwrap().0;
+    let casting = &world.comp::<Casting>(HEALER).0;
     assert_eq!(
         casting.skill_id, BUFF_SKILL,
         "a full-HP pack gets the buff, never the heal"

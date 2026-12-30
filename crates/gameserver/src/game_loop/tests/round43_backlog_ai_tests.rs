@@ -7,7 +7,6 @@ use data::model::PlayerIntent;
 use data::model::components::combat::{
     AiTarget, CastTargetLastSeen, Casting, Immobilized, MoveToIntent, QueuedAction,
 };
-use data::model::components::space::Position;
 use data::model::skill::Skill;
 use data::model::skill::effect_flag;
 use data::model::skill::effects::SkillEffect;
@@ -24,7 +23,7 @@ fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
 }
 
 fn set_x(world: &mut World, oid: i32, x: i32) {
-    world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
+    world.position_mut(oid).x = x;
 }
 
 fn hold(world: &mut World, intent: PlayerIntent, target: i32) {
@@ -100,11 +99,7 @@ fn an_out_of_view_attacker_of_a_dead_npc_forgets_it() {
         },
         npc_oid,
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(npc_oid).dead = true;
 
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);
 
@@ -214,12 +209,7 @@ fn an_out_of_view_running_cast_is_stopped_by_its_launch() {
     // Cast from inside the range; the region cell stays cell 0.
     set_x(&mut world, ME, NPC_X - 300);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    let seq = world
-        .objects
-        .get_component::<Casting>(&ME)
-        .expect("the cast started")
-        .0
-        .seq;
+    let seq = world.comp::<Casting>(ME).0.seq;
     set_x(&mut world, ME, HOLDER_X);
 
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, npc_oid);

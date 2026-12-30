@@ -3,17 +3,11 @@
 
 use super::*;
 
-use data::model::Player;
-
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 
 fn is_noble(world: &World) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .is_noble
+    world.player(PLAYER).is_noble
 }
 
 /// Register a two-skill noble tree so the grant/remove is observable without
@@ -67,7 +61,7 @@ fn nobless_survives_a_class_that_is_not_the_base_class() {
     let (mut world, _db, _l) = noble_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.class_id = 10; // away from base_class_id
     }
 

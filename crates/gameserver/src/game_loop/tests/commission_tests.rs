@@ -83,10 +83,11 @@ fn register_body(oid: i32, price: i64, count: i64, duration: i32, discount: i16)
 
 fn register(f: &mut Fixture, price: i64, count: i64, duration: i32, discount: i16) -> Vec<Vec<u8>> {
     let body = register_body(ORE_OID, price, count, duration, discount);
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_REGISTER, &body),
+        exop::REQUEST_COMMISSION_REGISTER,
+        &body,
     );
     drain(&mut f.seller_rx)
 }
@@ -132,27 +133,25 @@ fn registering_lists_part_of_a_stack_and_charges_the_fee() {
     )));
 
     // The form remembers the registration for the item id.
-    let infos = f
-        .world
-        .objects
-        .get_component::<LastCommissionInfos>(&SELLER)
-        .unwrap();
+    let infos = f.world.comp::<LastCommissionInfos>(SELLER);
     assert_eq!(infos.0.get(&ORE), Some(&(1000, 4, 1)));
     let mut w = PacketWriter::new();
     w.write_i32(ORE_OID);
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_INFO, &w.into_bytes()),
+        exop::REQUEST_COMMISSION_INFO,
+        &w.into_bytes(),
     );
     let out = drain(&mut f.seller_rx);
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_INFO), 1);
 
     // The seller's own listings.
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_REGISTERED_ITEM, &[]),
+        exop::REQUEST_COMMISSION_REGISTERED_ITEM,
+        &[],
     );
     let out = drain(&mut f.seller_rx);
     assert_eq!(
@@ -195,10 +194,11 @@ fn a_registration_needs_a_price_over_the_floor_and_fewer_than_ten_listings() {
 
     give_item(&mut f.world, SELLER, 9810, ORE, 1);
     let body = register_body(9810, 2000, 1, 0, 0);
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_REGISTER, &body),
+        exop::REQUEST_COMMISSION_REGISTER,
+        &body,
     );
     let out = drain(&mut f.seller_rx);
     assert!(has_sm(
@@ -264,20 +264,22 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
     drain_db(&mut f.db_rx);
 
     // Not one's own.
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_BUY_ITEM, &id_body(id)),
+        exop::REQUEST_COMMISSION_BUY_ITEM,
+        &id_body(id),
     );
     assert!(has_sm(
         &drain(&mut f.seller_rx),
         sm_ids::ITEM_PURCHASE_HAS_FAILED
     ));
 
-    on_packet(
+    send_ex(
         &mut f.world,
         BUYER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_BUY_INFO, &id_body(id)),
+        exop::REQUEST_COMMISSION_BUY_INFO,
+        &id_body(id),
     );
     assert_eq!(
         first_int(
@@ -286,10 +288,11 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
         ),
         1
     );
-    on_packet(
+    send_ex(
         &mut f.world,
         BUYER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_BUY_ITEM, &id_body(id)),
+        exop::REQUEST_COMMISSION_BUY_ITEM,
+        &id_body(id),
     );
     let out = drain(&mut f.buyer_rx);
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_BUY_ITEM), 1);
@@ -321,10 +324,11 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
     ));
 
     // Gone now.
-    on_packet(
+    send_ex(
         &mut f.world,
         BUYER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_BUY_ITEM, &id_body(id)),
+        exop::REQUEST_COMMISSION_BUY_ITEM,
+        &id_body(id),
     );
     assert!(has_sm(
         &drain(&mut f.buyer_rx),
@@ -337,10 +341,11 @@ fn a_buyer_short_of_adena_gets_nothing() {
     let mut f = fixture();
     register(&mut f, 5000, 4, 0, 0);
     let id = only_listing(&f.world).commission_id;
-    on_packet(
+    send_ex(
         &mut f.world,
         BUYER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_BUY_ITEM, &id_body(id)),
+        exop::REQUEST_COMMISSION_BUY_ITEM,
+        &id_body(id),
     );
     let out = drain(&mut f.buyer_rx);
     assert!(has_sm(&out, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA));
@@ -356,19 +361,21 @@ fn the_seller_takes_a_listing_down() {
     let id = only_listing(&f.world).commission_id;
 
     // Only the seller may.
-    on_packet(
+    send_ex(
         &mut f.world,
         BUYER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_DELETE, &id_body(id)),
+        exop::REQUEST_COMMISSION_DELETE,
+        &id_body(id),
     );
     let out = drain(&mut f.buyer_rx);
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_DELETE), 0);
     assert_eq!(f.world.commission.items.len(), 1);
 
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_DELETE, &id_body(id)),
+        exop::REQUEST_COMMISSION_DELETE,
+        &id_body(id),
     );
     let out = drain(&mut f.seller_rx);
     assert!(has_sm(
@@ -442,15 +449,12 @@ fn the_window_closes_away_from_a_commission_manager() {
     f.world
         .objects
         .add_components(&SELLER, LastFolkNpc(MANAGER));
-    f.world
-        .objects
-        .get_component_mut::<Position>(&SELLER)
-        .unwrap()
-        .x = 2000;
-    on_packet(
+    f.world.position_mut(SELLER).x = 2000;
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST, &[]),
+        exop::REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST,
+        &[],
     );
     assert!(got(&drain(&mut f.seller_rx), opcodes::EX_CLOSE_COMMISSION));
 }
@@ -458,17 +462,18 @@ fn the_window_closes_away_from_a_commission_manager() {
 #[test]
 fn the_manager_opens_the_window_and_lists_what_can_be_sold() {
     let mut f = fixture();
-    handle_request_bypass_to_server(
+    bypass(
         &mut f.world,
         SELLER_CID,
-        &bypass_body(&format!("npc_{MANAGER}_show_commission")),
+        &format!("npc_{MANAGER}_show_commission"),
     );
     assert!(got(&drain(&mut f.seller_rx), opcodes::EX_SHOW_COMMISSION));
 
-    on_packet(
+    send_ex(
         &mut f.world,
         SELLER_CID,
-        ex_packet(exop::REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST, &[]),
+        exop::REQUEST_COMMISSION_REGISTRABLE_ITEM_LIST,
+        &[],
     );
     let out = drain(&mut f.seller_rx);
     let lists: Vec<&Vec<u8>> = out
@@ -492,10 +497,11 @@ fn the_search_filters_by_category_grade_and_name() {
         w.write_i32(0);
         w.write_i32(grade);
         w.write_string(query);
-        on_packet(
+        send_ex(
             &mut f.world,
             BUYER_CID,
-            ex_packet(exop::REQUEST_COMMISSION_LIST, &w.into_bytes()),
+            exop::REQUEST_COMMISSION_LIST,
+            &w.into_bytes(),
         );
         first_int(
             &drain(&mut f.buyer_rx),

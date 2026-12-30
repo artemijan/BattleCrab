@@ -156,12 +156,7 @@ const A_CID: u32 = 1;
 const B_CID: u32 = 2;
 
 fn duel_name(world: &World, oid: i32) -> String {
-    world
-        .objects
-        .get_component::<data::model::Player>(&oid)
-        .unwrap()
-        .name
-        .clone()
+    world.player(oid).name.clone()
 }
 
 /// Once the duel is live, a duellist's status update reaches the opponent as
@@ -173,7 +168,7 @@ fn a_duellists_bars_reach_the_opponent() {
     let mut oa = ingame_caster(&mut world, A_CID, A, 0, 0);
     let mut ob = ingame_caster(&mut world, B_CID, B, 100, 0);
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
@@ -206,11 +201,7 @@ fn a_duellists_bars_reach_the_opponent() {
     drain(&mut ob);
 
     // The panel follows a CP or HP move (round 16: not an MP-only one).
-    world
-        .objects
-        .get_component_mut::<Vitals>(&A)
-        .unwrap()
-        .cur_hp -= 10.0;
+    world.vitals_mut(A).cur_hp -= 10.0;
     crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(
         drain(&mut ob)

@@ -12,7 +12,6 @@ use crate::game_loop::space::position::pos_of;
 use data::model::components::combat::TargetRef;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InMovie;
-use data::model::components::stats::Vitals;
 
 const Q195: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
 const Q196: &str = "Q00196_SevenSignsSealOfTheEmperor";
@@ -59,7 +58,7 @@ fn movie(world: &mut World) -> Option<i32> {
 /// The item from the bag, used on `target`, and its cast over.
 fn use_on(world: &mut World, item: i32, target: i32) {
     let object = {
-        let bag = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+        let bag = world.bag(PLAYER);
         bag.items()
             .iter()
             .find(|i| i.item_id == item)
@@ -78,11 +77,7 @@ fn bow(world: &mut World, target: i32) {
     world
         .objects
         .add_components(&PLAYER, TargetRef(Some(target)));
-    on_packet(
-        world,
-        1,
-        [vec![cop::REQUEST_ACTION_USE], action_use_body(26)].concat(),
-    );
+    send(world, 1, cop::REQUEST_ACTION_USE, action_use_body(26));
 }
 
 #[test]
@@ -638,11 +633,7 @@ fn the_nursery() {
         }
     };
     clear(&mut world);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .dead = false;
+    world.vitals_mut(PLAYER).dead = false;
     pass(&mut world, left as u64 + 1);
     assert!(monsters(&world).is_empty());
     assert_eq!(var(&world, tie, "GAME_STAGE"), 2);

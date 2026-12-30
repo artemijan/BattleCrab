@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::game_loop::combat::DamageHit;
-use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::components::stats::PlayerVitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
@@ -22,31 +22,18 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn set_hp(world: &mut World, hp: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals_mut(PLAYER);
     (v.max_hp, v.cur_hp) = (5000, hp);
-    let p = world
-        .objects
-        .get_component_mut::<PlayerVitals>(&PLAYER)
-        .unwrap();
+    let p = world.comp_mut::<PlayerVitals>(PLAYER);
     p.cur_cp = 0.0;
 }
 
 fn hp(world: &World) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp
+    world.vitals(PLAYER).cur_hp
 }
 
 fn max_hp(world: &World) -> f64 {
-    f64::from(
-        world
-            .objects
-            .get_component::<Vitals>(&PLAYER)
-            .unwrap()
-            .max_hp,
-    )
+    f64::from(world.vitals(PLAYER).max_hp)
 }
 
 fn buffed(world: &World, id: i32) -> bool {
@@ -139,22 +126,18 @@ fn shillien_protection_cheats_one_death() {
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
     assert!(buffed(&world, SHILLIEN_PROTECTION));
     set_hp(&mut world, 100.0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_mp = 1.0;
+    world.vitals_mut(PLAYER).cur_mp = 1.0;
 
     hit(&mut world, 500.0, DamageHit::default());
     assert!(!buffed(&world, SHILLIEN_PROTECTION));
-    let v = world.objects.get_component::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals(PLAYER);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, f64::from(v.max_hp));
     assert_eq!(v.cur_mp, f64::from(v.max_mp));
 
     set_hp(&mut world, 100.0);
     hit(&mut world, 500.0, DamageHit::default());
-    assert!(world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
+    assert!(world.vitals(PLAYER).dead);
 }
 
 /// Round 8 (J): the percent legs are a share of the recoverable pool. Java's
@@ -179,7 +162,7 @@ fn a_partial_cheat_death_restores_its_share() {
     set_hp(&mut world, 100.0);
 
     hit(&mut world, 500.0, DamageHit::default());
-    let v = world.objects.get_component::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals(PLAYER);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, 3500.0);
 }

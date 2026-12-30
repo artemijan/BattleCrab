@@ -7,7 +7,6 @@
 
 use super::*;
 use crate::game_loop::quests::QuestCtx;
-use data::model::components::stats::Vitals;
 use network::server_packets::sm_ids;
 
 const ME: i32 = 5201;
@@ -24,7 +23,7 @@ fn ctx(world: &mut World, player: i32) -> QuestCtx<'_> {
 }
 
 fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
+    world.vitals(oid).cur_hp
 }
 
 /// `attacker.sendDamageMessage(this, null, (int) amount, false, false)`: a

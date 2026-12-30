@@ -71,11 +71,7 @@ fn eilhalder_comes_only_at_night() {
     area::eilhalder_on_day_night_change(&mut world, true);
     let boss = living(&world, area::EILHALDER);
     assert_eq!(boss.len(), 1, "night: he walks");
-    world
-        .objects
-        .get_component_mut::<Vitals>(&boss[0])
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(boss[0]).dead = true;
 
     area::eilhalder_on_day_night_change(&mut world, false);
     assert!(
@@ -151,11 +147,7 @@ fn two_frightened_orcs_whimper_each() {
         "the second orc's timer is not refused for the first one's"
     );
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&second)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(second).cur_hp = 1.0;
     quests::notify_attack(&mut world, PLAYER, second, 18807, None, false, 1.0);
     assert_eq!(script_value(&world, second), 2, "the bribe");
     assert!(has_script_timer(
@@ -233,7 +225,7 @@ fn merlot_takes_the_crystal_he_pays_for() {
     let (mut world, mut rx) = world_of(99);
     let merlot = npc_here(&mut world, 34018);
     give_item(&mut world, PLAYER, 999_402, 45610, 1);
-    let sp = |w: &World| w.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    let sp = |w: &World| w.player(PLAYER).sp;
     let before = sp(&world);
 
     event(&mut world, merlot, "Merlot", "give_coin");

@@ -9,7 +9,6 @@ use super::*;
 
 use data::enchant_skill_groups::EnchantSkillCost;
 use data::model::components::skills::SkillEnchants;
-use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{OperateType, TargetType};
@@ -80,21 +79,12 @@ fn enchanter(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     install_enchant_data(world);
     // The gate reads `SIXTH_CLASS_GROUP` off CategoryData; the fixture
     // player's class id must be a member.
-    let class_id = world
-        .objects
-        .get_component::<Player>(&CASTER)
-        .unwrap()
-        .class_id;
+    let class_id = world.player(CASTER).class_id;
     world
         .data
         .categories
         .insert_for_test("SIXTH_CLASS_GROUP", &[class_id]);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(SKILL, 40);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(SKILL, 40);
     if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
         p.sp = 100_000;
     }
@@ -149,20 +139,20 @@ fn a_successful_enchant_applies_and_casts_stronger() {
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 100, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&mob).unwrap();
+        let v = world.vitals_mut(mob);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
-    let sp_before = world.objects.get_component::<Player>(&CASTER).unwrap().sp;
+    let sp_before = world.player(CASTER).sp;
     let adena_before = count_of(&world, CASTER, ADENA);
 
     // Baseline damage at +0 (pinned RNG tape, same as the attribute tests).
-    let hp0 = world.objects.get_component::<Vitals>(&mob).unwrap().cur_hp;
+    let hp0 = world.vitals(mob).cur_hp;
     world.force_rolls([0, 0, 0, 0]);
     let plain = world.data.skill_data.get(SKILL, 40).unwrap().clone();
     effects::apply_skill_effects(&mut world, CASTER, mob, &plain);
     world.clear_forced_rolls();
-    let base_damage = hp0 - world.objects.get_component::<Vitals>(&mob).unwrap().cur_hp;
+    let base_damage = hp0 - world.vitals(mob).cur_hp;
 
     enchant(&mut world, 0, 1001, 0); // NORMAL, roll 0 ≤ 90 → success
     assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "+1 landed");
@@ -176,20 +166,16 @@ fn a_successful_enchant_applies_and_casts_stronger() {
         adena_before - 500,
         "the adena holder too"
     );
-    assert_eq!(
-        world.objects.get_component::<Player>(&CASTER).unwrap().sp,
-        sp_before - 1000,
-        "SP paid"
-    );
+    assert_eq!(world.player(CASTER).sp, sp_before - 1000, "SP paid");
 
     // The cast pipeline resolves the +1 variant: same tape, bigger hit.
-    let hp1 = world.objects.get_component::<Vitals>(&mob).unwrap().cur_hp;
+    let hp1 = world.vitals(mob).cur_hp;
     world.force_rolls([0, 0, 0, 0]);
     use_magic_on(&mut world, CID, CASTER, SKILL, false, false, Some(mob));
     // The nuke has hit_time 0 → launch/finish next ticks.
     advance_ticks(&mut world, 12);
     world.clear_forced_rolls();
-    let enchanted_damage = hp1 - world.objects.get_component::<Vitals>(&mob).unwrap().cur_hp;
+    let enchanted_damage = hp1 - world.vitals(mob).cur_hp;
     assert!(
         enchanted_damage > base_damage * 5.0,
         "the +1 variant's power 11 beats the base power 1: {enchanted_damage} vs {base_damage}"
@@ -243,7 +229,7 @@ fn a_missing_item_refuses_a_later_step() {
         &mut world, CID, CASTER, CODEX, left
     ));
     let adena_before = count_of(&world, CASTER, ADENA);
-    let sp_before = world.objects.get_component::<Player>(&CASTER).unwrap().sp;
+    let sp_before = world.player(CASTER).sp;
     drain(&mut out);
 
     enchant(&mut world, 0, 1002, 0);
@@ -253,11 +239,7 @@ fn a_missing_item_refuses_a_later_step() {
         adena_before,
         "no adena taken"
     );
-    assert_eq!(
-        world.objects.get_component::<Player>(&CASTER).unwrap().sp,
-        sp_before,
-        "no SP taken"
-    );
+    assert_eq!(world.player(CASTER).sp, sp_before, "no SP taken");
     let pkts = drain(&mut out);
     assert!(has_sm(
         &pkts,
@@ -457,11 +439,7 @@ fn sp_is_checked_before_the_items_are_taken() {
     ));
     assert_eq!(count_of(&world, CASTER, CODEX), 10, "the codex is kept");
     assert_eq!(count_of(&world, CASTER, ADENA), 100_000, "the fee is kept");
-    assert_eq!(
-        world.objects.get_component::<Player>(&CASTER).unwrap().sp,
-        10,
-        "SP untouched"
-    );
+    assert_eq!(world.player(CASTER).sp, 10, "SP untouched");
 }
 
 /// An unenchanted skill only goes to the first step of a route, and a route
@@ -543,21 +521,12 @@ fn the_class_gate_refuses_lower_classes() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     install_enchant_data(&mut world);
-    let class_id = world
-        .objects
-        .get_component::<Player>(&CASTER)
-        .unwrap()
-        .class_id;
+    let class_id = world.player(CASTER).class_id;
     world
         .data
         .categories
         .insert_for_test("FOURTH_CLASS_GROUP", &[class_id]);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(SKILL, 40);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(SKILL, 40);
     if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
         p.sp = 100_000;
     }
@@ -614,28 +583,20 @@ fn enchant_refused_while_busy() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .selling_buffs = true;
+    world.player_mut(CASTER).selling_buffs = true;
     enchant(&mut world, 0, 1001, 0); // the roll would succeed if it got that far
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "sell-buff store refusal");
     assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing consumed");
 
     {
-        let p = world.objects.get_component_mut::<Player>(&CASTER).unwrap();
+        let p = world.player_mut(CASTER);
         p.selling_buffs = false;
         p.transform_id = 101;
     }
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "transformed refusal");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .transform_id = 0;
+    world.player_mut(CASTER).transform_id = 0;
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(
         sub_of(&world, CASTER, SKILL),

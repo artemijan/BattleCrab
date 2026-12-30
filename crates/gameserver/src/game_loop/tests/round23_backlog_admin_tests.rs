@@ -66,15 +66,10 @@ fn setskill_is_session_only() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     stub_skill(&mut world, 90_001, 1);
     stub_skill(&mut world, 90_002, 3);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&GM)
-        .unwrap()
-        .0
-        .insert(90_002, 1);
+    world.comp_mut::<SkillBook>(GM).0.insert(90_002, 1);
     gm_cmd(&mut world, "setskill 90001 1");
     gm_cmd(&mut world, "setskill 90002 3");
-    let book = &world.objects.get_component::<SkillBook>(&GM).unwrap().0;
+    let book = &world.comp::<SkillBook>(GM).0;
     assert_eq!(book.get(&90_001), Some(&1));
     assert_eq!(book.get(&90_002), Some(&3));
     let saved = crate::game_loop::net::build_save_data(&world, GM)
@@ -95,10 +90,7 @@ fn a_fixed_speed_is_not_clamped() {
     let cap = world.cfg.character.max_run_speed;
     aim(&mut world, PL);
     gm_cmd(&mut world, &format!("setparam runSpd {}", cap + 200.0));
-    assert_eq!(
-        world.objects.get_component::<Speeds>(&PL).unwrap().run_spd,
-        cap + 200.0
-    );
+    assert_eq!(world.comp::<Speeds>(PL).run_spd, cap + 200.0);
 }
 
 /// `//gmspeed N` fixes every speed stat at the template base × N.
@@ -106,27 +98,13 @@ fn a_fixed_speed_is_not_clamped() {
 fn gmspeed_fixes_the_template_speed() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     aim(&mut world, PL);
-    let base = world
-        .objects
-        .get_component::<Speeds>(&PL)
-        .unwrap()
-        .base_walk_spd;
+    let base = world.comp::<Speeds>(PL).base_walk_spd;
     gm_cmd(&mut world, "gmspeed 2");
-    let mods = world.objects.get_component::<StatModifiers>(&PL).unwrap();
+    let mods = world.comp::<StatModifiers>(PL);
     assert_eq!(mods.fixed.get(&Stat::WalkSpeed), Some(&(base * 2.0)));
-    assert_eq!(
-        world.objects.get_component::<Speeds>(&PL).unwrap().walk_spd,
-        base * 2.0
-    );
+    assert_eq!(world.comp::<Speeds>(PL).walk_spd, base * 2.0);
     gm_cmd(&mut world, "gmspeed 0");
-    assert!(
-        world
-            .objects
-            .get_component::<StatModifiers>(&PL)
-            .unwrap()
-            .fixed
-            .is_empty()
-    );
+    assert!(world.comp::<StatModifiers>(PL).fixed.is_empty());
 }
 
 /// An id `World.findObject` cannot find is Java's NPE, nothing said. J,
@@ -146,16 +124,8 @@ fn delete_item_of_an_unknown_id_has_no_owner() {
 #[test]
 fn an_announcement_reaches_the_snooper() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    world
-        .objects
-        .get_component_mut::<Player>(&PL)
-        .unwrap()
-        .snoop_listeners = vec![GM];
-    world
-        .objects
-        .get_component_mut::<Player>(&GM)
-        .unwrap()
-        .snooped = vec![PL];
+    world.player_mut(PL).snoop_listeners = vec![GM];
+    world.player_mut(GM).snooped = vec![PL];
     gm_cmd(&mut world, "announce hello");
     let out = drain(&mut gm);
     let snoops: Vec<&Vec<u8>> = out
@@ -278,21 +248,9 @@ fn setclass_clears_the_learned_skills() {
     let bundle = Player::from_char(&world.data, &chr);
     let _rx = ingame_bundle(&mut world, 1, vec![], bundle);
     set_level_race_class(&mut world, GM, 20, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&GM)
-        .unwrap()
-        .0
-        .insert(90_003, 1);
+    world.comp_mut::<SkillBook>(GM).0.insert(90_003, 1);
     aim(&mut world, GM);
     gm_cmd_confirmed(&mut world, "setclass 1");
     assert_eq!(player(&world, GM).class_id, 1);
-    assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&GM)
-            .unwrap()
-            .0
-            .contains_key(&90_003)
-    );
+    assert!(!world.comp::<SkillBook>(GM).0.contains_key(&90_003));
 }

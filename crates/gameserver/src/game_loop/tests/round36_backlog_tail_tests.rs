@@ -5,7 +5,7 @@ use super::melee_variants_tests::{ATTACKER, CID, SWORD_ID, equip, melee_world};
 use super::*;
 use data::model::PlayerIntent;
 use data::model::components::combat::{AttackDormant, Intent};
-use data::model::components::space::{Following, PathWait, Position, RegionCell};
+use data::model::components::space::{Following, PathWait, RegionCell};
 use network::server_packets::opcodes;
 
 const ME: i32 = 36_101;
@@ -31,7 +31,7 @@ fn walking(world: &mut World, oid: i32) {
 }
 
 fn xy(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -108,11 +108,7 @@ fn a_dead_attack_target_stops_the_chase() {
         },
     );
     walking(&mut world, ME);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&FOLK)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(FOLK).dead = true;
 
     crate::game_loop::combat::player_combat_tick(&mut world);
 
@@ -194,11 +190,7 @@ fn a_cast_refused_for_mp_goes_idle() {
             target_object_id: 3002,
         }),
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(3001).cur_mp = 0.0;
     drain(&mut a_rx);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));

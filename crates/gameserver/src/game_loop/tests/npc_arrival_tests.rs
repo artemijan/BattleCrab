@@ -26,7 +26,7 @@ fn mob_chasing_player(world: &mut World, mob_at: (i32, i32)) {
     add_test_npc(world, MOB, MOB_ID, "Monster", 20, mob_at.0, mob_at.1, 0);
     add_hate(world, MOB, PLAYER, 100.0, 100.0);
     let tick = world.tick;
-    let ai = world.objects.get_component_mut::<NpcAi>(&MOB).unwrap();
+    let ai = world.comp_mut::<NpcAi>(MOB);
     ai.intention = NpcIntention::Attack;
     ai.global_aggro = 0;
     // Far out, so the attack-timeout branch never pre-empts the chase.
@@ -98,12 +98,7 @@ fn a_mob_attacks_on_the_tick_it_arrives_in_range() {
         "the mob swung the moment it arrived, without waiting for the 1 s AI think"
     );
     assert!(
-        world
-            .objects
-            .get_component::<AttackState>(&MOB)
-            .unwrap()
-            .attack_end_tick
-            > arrival_tick,
+        world.comp::<AttackState>(MOB).attack_end_tick > arrival_tick,
         "the swing was started on the arrival tick, not left over from earlier"
     );
     let packets = drain(&mut rx);

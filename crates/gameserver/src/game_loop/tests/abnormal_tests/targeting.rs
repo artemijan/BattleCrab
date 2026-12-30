@@ -28,7 +28,7 @@ fn target_cancel_clears_the_target_and_aborts() {
     world.force_rolls([0, 0]);
     land(&mut world, TCANCEL_ID, VICTIM);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        world.comp::<TargetRef>(VICTIM).0,
         None,
         "the target is dropped"
     );
@@ -51,14 +51,10 @@ fn zero_chance_target_cancel_does_nothing() {
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
 
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&VICTIM)
-        .unwrap()
-        .0 = Some(NPC_OID);
+    world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
     land(&mut world, 9315, VICTIM);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        world.comp::<TargetRef>(VICTIM).0,
         Some(NPC_OID),
         "a 0% target-cancel leaves the target alone"
     );
@@ -83,11 +79,7 @@ fn an_invincible_target_ignores_target_cancel() {
         let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
         let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-        world
-            .objects
-            .get_component_mut::<TargetRef>(&VICTIM)
-            .unwrap()
-            .0 = Some(NPC_OID);
+        world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
 
         // A buff whose only relevant property is its abnormal type.
         world
@@ -98,7 +90,7 @@ fn an_invincible_target_ignores_target_cancel() {
 
         land(&mut world, TCANCEL_ID, VICTIM);
         assert_eq!(
-            world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+            world.comp::<TargetRef>(VICTIM).0,
             Some(NPC_OID),
             "{abnormal} vetoes the cancel"
         );
@@ -115,11 +107,7 @@ fn target_cancel_slides_off_a_much_higher_level_target() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&VICTIM)
-        .unwrap()
-        .0 = Some(NPC_OID);
+    world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
     // `cc_skill` carries `magic_level: 0` and the fixture chance is 100, so the
     // threshold is `0 + 100 - level`: put the victim past it.
     world
@@ -130,7 +118,7 @@ fn target_cancel_slides_off_a_much_higher_level_target() {
 
     land(&mut world, TCANCEL_ID, VICTIM);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        world.comp::<TargetRef>(VICTIM).0,
         Some(NPC_OID),
         "a level-100 target keeps its mark against a magic-level-0 skill"
     );
@@ -150,11 +138,7 @@ fn a_trait_resistance_lowers_the_target_cancel_chance() {
         let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
         let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-        world
-            .objects
-            .get_component_mut::<TargetRef>(&VICTIM)
-            .unwrap()
-            .0 = Some(NPC_OID);
+        world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
         // Give the cancel a trait the victim can resist.
         let mut skill = world.data.skill_data.get(TCANCEL_ID, 1).unwrap().clone();
         skill.trait_type = TraitType::Shock;
@@ -166,7 +150,7 @@ fn a_trait_resistance_lowers_the_target_cancel_chance() {
         // stops landing.
         world.force_rolls([60]);
         effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0
+        world.comp::<TargetRef>(VICTIM).0
     };
 
     assert_eq!(cancel(false), None, "unresisted, the cancel lands");
@@ -188,28 +172,21 @@ fn an_element_resistance_lowers_the_target_cancel_chance() {
         let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
         let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
-        world
-            .objects
-            .get_component_mut::<TargetRef>(&VICTIM)
-            .unwrap()
-            .0 = Some(NPC_OID);
+        world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
         let mut skill = world.data.skill_data.get(TCANCEL_ID, 1).unwrap().clone();
         skill.attribute_type = Some(Element::Fire);
         skill.attribute_value = 20;
         world.data.skill_data.insert_for_test(skill.clone());
         if resist {
             // A heavy fire resistance drags `calcAttributeBonus` below 1.
-            let mods = world
-                .objects
-                .get_component_mut::<model::components::stats::StatModifiers>(&VICTIM)
-                .unwrap();
+            let mods = world.comp_mut::<model::components::stats::StatModifiers>(VICTIM);
             *mods.add.entry(Stat::FireRes).or_insert(0.0) += 300.0;
         }
         // `calcAttributeBonus` floors at 0.75, so the resisted threshold is
         // ~74 against ~99 unresisted — a roll of 80 separates them.
         world.force_rolls([80]);
         effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0
+        world.comp::<TargetRef>(VICTIM).0
     };
 
     assert_eq!(cancel(false), None, "unresisted, the cancel lands");
@@ -242,13 +219,9 @@ fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     // What a click on the mob selects, from nothing selected.
     let click = |world: &mut World| {
-        world
-            .objects
-            .get_component_mut::<TargetRef>(&CASTER)
-            .unwrap()
-            .0 = None;
+        world.comp_mut::<TargetRef>(CASTER).0 = None;
         handle_action(world, CID, &action_body(NPC_OID, 0));
-        world.objects.get_component::<TargetRef>(&CASTER).unwrap().0
+        world.comp::<TargetRef>(CASTER).0
     };
 
     for (skill, bearer, why) in [
@@ -292,11 +265,7 @@ fn targeting_effects_drop_the_selections_they_forbid() {
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
 
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&VICTIM)
-        .unwrap()
-        .0 = Some(NPC_OID);
+    world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
     world.objects.add_components(
         &VICTIM,
         Intent(model::PlayerIntent::Attack {
@@ -305,7 +274,7 @@ fn targeting_effects_drop_the_selections_they_forbid() {
     );
     land(&mut world, 9327, VICTIM);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        world.comp::<TargetRef>(VICTIM).0,
         None,
         "the disabled player lets go of the mob"
     );
@@ -315,14 +284,10 @@ fn targeting_effects_drop_the_selections_they_forbid() {
     );
 
     effects::handle_buff_expire(&mut world, VICTIM, 9327);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&VICTIM)
-        .unwrap()
-        .0 = Some(CASTER);
+    world.comp_mut::<TargetRef>(VICTIM).0 = Some(CASTER);
     land(&mut world, 9328, CASTER);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0,
+        world.comp::<TargetRef>(VICTIM).0,
         None,
         "nobody keeps an untargetable player selected"
     );
@@ -553,18 +518,9 @@ fn the_others_target_type_refuses_the_caster_with_its_own_message() {
     world.data.skill_data.insert_for_test(stance);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(STANCE, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(STANCE, 1);
     let mut cast_on = |target: i32| {
-        world
-            .objects
-            .get_component_mut::<TargetRef>(&CASTER)
-            .unwrap()
-            .0 = Some(target);
+        world.comp_mut::<TargetRef>(CASTER).0 = Some(target);
         drain(&mut out);
         use_magic(&mut world, CID, CASTER, STANCE, false, false);
         (

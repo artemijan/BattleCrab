@@ -188,18 +188,8 @@ fn a_cast_pays_its_fame_and_refuses_without_it() {
     s.fame_point_consume = 3000;
     world.data.skill_data.insert_for_test(s);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let fame = |world: &World| {
-        world
-            .objects
-            .get_component::<model::Player>(&CASTER)
-            .unwrap()
-            .fame
-    };
-    world
-        .objects
-        .get_component_mut::<model::Player>(&CASTER)
-        .unwrap()
-        .fame = 5000;
+    let fame = |world: &World| world.player(CASTER).fame;
+    world.player_mut(CASTER).fame = 5000;
 
     let famed = skill_by_id(&world, FAMED, 1).unwrap();
     crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &famed, CASTER);
@@ -229,20 +219,11 @@ fn a_cast_pays_its_clan_reputation_and_refuses_without_it() {
     s.clan_rep_consume = 300;
     world.data.skill_data.insert_for_test(s);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(COSTLY, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(COSTLY, 1);
     let mut clan = test_clan(CLAN, CASTER);
     clan.reputation_score = 500;
     world.clans.insert(CLAN, clan);
-    world
-        .objects
-        .get_component_mut::<model::Player>(&CASTER)
-        .unwrap()
-        .clan_id = CLAN;
+    world.player_mut(CASTER).clan_id = CLAN;
     drain(&mut out);
 
     use_magic(&mut world, CID, CASTER, COSTLY, false, false);
@@ -496,11 +477,7 @@ fn a_buff_does_not_land_on_the_dead_unless_it_stays_after_death() {
     lasting.stay_after_death = true;
     world.data.skill_data.insert_for_test(lasting);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(CASTER).dead = true;
 
     land(&mut world, MIGHT, CASTER);
     land(&mut world, 9415, CASTER);

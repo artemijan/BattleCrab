@@ -26,10 +26,7 @@ fn add_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
     if !world.objects.has_component::<StatModifiers>(&oid) {
         world.objects.add_components(&oid, StatModifiers::default());
     }
-    let mods = world
-        .objects
-        .get_component_mut::<StatModifiers>(&oid)
-        .unwrap();
+    let mods = world.comp_mut::<StatModifiers>(oid);
     *mods.add.entry(stat).or_insert(0.0) += amount;
 }
 
@@ -68,11 +65,7 @@ fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
     assert_eq!(before - hp_cp(&world, VICTIM), 30.0, "capped on the player");
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&ATTACKER)
-        .unwrap()
-        .access_level = 70;
+    world.player_mut(ATTACKER).access_level = 70;
     let before = hp(&world, NPC_OID);
     hit(&mut world, ATTACKER, NPC_OID, 40.0);
     assert_eq!(before - hp(&world, NPC_OID), 40.0, "a GM is not capped");
@@ -135,11 +128,7 @@ fn a_gm_without_give_damage_deals_none() {
             give_damage: false,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&ATTACKER)
-        .unwrap()
-        .access_level = 80;
+    world.player_mut(ATTACKER).access_level = 80;
 
     let before = hp(&world, NPC_OID);
     hit(&mut world, ATTACKER, NPC_OID, 40.0);

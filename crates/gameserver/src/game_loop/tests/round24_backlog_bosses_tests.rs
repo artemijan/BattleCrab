@@ -111,10 +111,7 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     let mut leader_at = |x: i32| {
         let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 22_786, x, SPOT.1, SPOT.2, 0)
             .expect("spawned");
-        let n = world
-            .objects
-            .get_component_mut::<data::model::npc::Npc>(&oid)
-            .unwrap();
+        let n = world.comp_mut::<data::model::npc::Npc>(oid);
         n.display_effect = 2;
         n.vars.insert("dines".to_string(), 1);
         oid
@@ -127,20 +124,13 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     // The fire's first beat, 1 s after its spawn: 30 s + 0, then 1 of 2 or 4
     // — it goes out. The rolls are pinned for that tick alone.
     advance_world(&mut world, 9);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&busy)
-        .unwrap()
-        .intention = NpcIntention::Attack;
+    world.comp_mut::<NpcAi>(busy).intention = NpcIntention::Attack;
     world.force_rolls([0, 1]);
     advance_world(&mut world, 1);
     world.clear_forced_rolls();
     assert!(!is_dead(&world, fire));
     let dines = |oid: i32| {
-        let n = world
-            .objects
-            .get_component::<data::model::npc::Npc>(&oid)
-            .unwrap();
+        let n = world.comp::<data::model::npc::Npc>(oid);
         (n.vars.get("dines").copied().unwrap_or(0), n.display_effect)
     };
     assert_eq!(dines(idle), (0, 2), "not dining; the sign stays up");

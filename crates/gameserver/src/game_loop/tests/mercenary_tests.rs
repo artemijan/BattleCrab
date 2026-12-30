@@ -155,15 +155,7 @@ fn a_confirmed_ticket_posts_a_mercenary() {
     assert_eq!(posted.len(), 1);
     assert_eq!(posted[0].npc_id, GUARD_NPC, "the guard the ticket names");
     assert_ne!(posted[0].ticket_oid, 0, "the ticket marks the spot");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&LORD)
-            .unwrap()
-            .count_of(TICKET),
-        4,
-        "one ticket spent"
-    );
+    assert_eq!(world.bag(LORD).count_of(TICKET), 4, "one ticket spent");
 }
 
 /// Declining leaves everything as it was — Java destroys the item only on the
@@ -178,11 +170,7 @@ fn a_declined_ticket_is_kept() {
 
     assert!(world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&LORD)
-            .unwrap()
-            .count_of(TICKET),
+        world.bag(LORD).count_of(TICKET),
         5,
         "the ticket is still in the bag"
     );
@@ -327,7 +315,7 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     // and calls the siege off without an attacker.
     world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     place(&mut world);
-    let spot = *world.objects.get_component::<Position>(&LORD).unwrap();
+    let spot = *world.position(LORD);
 
     let before = npc_count(&mut world, GUARD_NPC);
     crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);

@@ -55,12 +55,7 @@ fn pet_with_potions(
 }
 
 fn potions_left(world: &World) -> i64 {
-    world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .count_of(PET_POTION)
+    world.comp::<PetInventory>(OWNER).0.count_of(PET_POTION)
 }
 
 /// The pet drinks: the owner is told, one potion is spent, and the item's
@@ -193,9 +188,7 @@ fn a_loaded_pet_takes_the_weight_penalty() {
     assert!(penalty(&world).overloaded, "and overloaded");
     assert_eq!(
         world
-            .objects
-            .get_component::<Buffs>(&pet)
-            .unwrap()
+            .comp::<Buffs>(pet)
             .0
             .iter()
             .filter(|a| a.skill_id == 4270)

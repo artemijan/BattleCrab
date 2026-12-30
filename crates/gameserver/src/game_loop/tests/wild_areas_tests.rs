@@ -13,7 +13,6 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
-use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
@@ -125,7 +124,7 @@ fn the_recruits_drill_and_scatter() {
     npc_do_die(&mut world, chief, PLAYER);
     pass(&mut world, 3);
     let home = |world: &World, oid: i32| {
-        let npc = world.objects.get_component::<Npc>(&oid).unwrap();
+        let npc = world.comp::<Npc>(oid);
         let (x, y, _) = pos_of(world, oid).unwrap();
         (x, y) == (npc.spawn_loc.0, npc.spawn_loc.1)
     };
@@ -233,7 +232,7 @@ fn the_stakato_leader_feeds_on_its_pack() {
     let mut fed = false;
     for _ in 0..200 {
         strike(&mut world, leader, 0.1);
-        let v = world.objects.get_component::<Vitals>(&leader).unwrap();
+        let v = world.vitals(leader);
         if v.cur_hp > f64::from(v.max_hp) * 0.15 {
             fed = true;
             break;
@@ -332,7 +331,7 @@ fn golems_statues_and_graves() {
 
     let statue = npc_here(&mut world, 22917);
     let rhand = |world: &World| {
-        let npc = world.objects.get_component::<Npc>(&statue).unwrap();
+        let npc = world.comp::<Npc>(statue);
         npc.rhand_override
     };
     assert_eq!(rhand(&world), None);

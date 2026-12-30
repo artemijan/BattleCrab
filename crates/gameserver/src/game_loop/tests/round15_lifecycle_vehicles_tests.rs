@@ -4,7 +4,6 @@ use super::*;
 
 use crate::game_loop::space::boats;
 use data::model::boat::{RouteDef, VehiclePathPoint};
-use data::model::components::space::Position;
 use network::loginlink::status;
 use network::server_packets::{opcodes, sm_ids};
 
@@ -97,7 +96,7 @@ fn the_last_minute_lists_the_server_down_and_an_abort_restores_it() {
     assert_eq!(world.login.server_status, status::STATUS_DOWN);
 
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("server_abort"));
+    gm(&mut world, 1, "server_abort");
     assert!(world.pending_shutdown.is_none());
     assert_eq!(
         pushed_statuses(&mut link_rx),
@@ -261,16 +260,14 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
     );
     // 8000 units at 200/s: 40 s. Halfway, both are near x 5000.
     advance_ticks(&mut world, 200);
-    let bx = world.objects.get_component::<Position>(&boat).unwrap().x;
-    let px = world.objects.get_component::<Position>(&9506).unwrap().x;
-    let pz = world.objects.get_component::<Position>(&9506).unwrap().z;
+    let bx = world.position(boat).x;
+    let px = world.position(9506).x;
+    let pz = world.position(9506).z;
     assert!((4800..=5200).contains(&bx), "the ferry is mid-leg at {bx}");
     assert_eq!(px, bx, "the rider is where the ferry is");
     assert_eq!(
         world
-            .objects
-            .get_component::<data::model::components::space::RegionCell>(&9506)
-            .unwrap()
+            .comp::<data::model::components::space::RegionCell>(9506)
             .0,
         data::model::region::region_of(px, 1000, pz),
         "the rider's region went with the ship"
@@ -287,11 +284,7 @@ fn a_ferry_faces_by_javas_heading_formula() {
         schedules: vec![],
     });
     let boat = boats::spawn_boat(&mut world, route, 0);
-    let heading = world
-        .objects
-        .get_component::<Position>(&boat)
-        .unwrap()
-        .heading;
+    let heading = world.position(boat).heading;
     assert_eq!(
         heading,
         data::model::movement::calculate_heading(99_000.0, -1.0)

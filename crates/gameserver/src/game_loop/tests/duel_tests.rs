@@ -4,7 +4,6 @@
 use super::*;
 
 use crate::game_loop::combat::duel::{self, DuelResult};
-use data::model::Player;
 use data::model::components::social::DuelRef;
 
 const A: i32 = 2001;
@@ -28,7 +27,7 @@ fn duelists(
     let a = ingame_caster(world, A_CID, A, 0, 0);
     let b = ingame_caster(world, B_CID, B, 100, 0);
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
@@ -36,12 +35,7 @@ fn duelists(
 }
 
 fn name_of(world: &World, oid: i32) -> String {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .name
-        .clone()
+    world.player(oid).name.clone()
 }
 
 fn challenge(world: &mut World, from_cid: u32, target: i32) {
@@ -179,7 +173,7 @@ fn low_hp_refuses_the_duel() {
     let (mut world, _db, _l) = cast_test_world();
     let (mut oa, _ob) = duelists(&mut world);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&B).unwrap();
+        let v = world.vitals_mut(B);
         v.cur_hp = v.max_hp as f64 * 0.4;
     }
     drain(&mut oa);
@@ -214,7 +208,7 @@ fn already_dueling_refuses() {
 fn out_of_range_refuses() {
     let (mut world, _db, _l) = cast_test_world();
     let (mut oa, _ob) = duelists(&mut world);
-    world.objects.get_component_mut::<Position>(&B).unwrap().x = 9000;
+    world.position_mut(B).x = 9000;
     drain(&mut oa);
 
     challenge(&mut world, A_CID, B);
@@ -304,10 +298,10 @@ fn losing_blow_does_not_kill() {
     advance_ticks(&mut world, TO_START);
 
     // A blow far exceeding B's remaining CP and HP.
-    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 100.0;
+    let huge = world.vitals(B).max_hp as f64 * 100.0;
     combat::apply_physical_damage(&mut world, A, B, huge, combat::DamageHit::default());
 
-    let v = world.objects.get_component::<Vitals>(&B).unwrap();
+    let v = world.vitals(B);
     assert!(!v.dead, "the duel loser is not killed");
     assert_eq!(v.cur_hp, 1.0, "stopped at 1 HP");
     let id = *world
@@ -320,7 +314,7 @@ fn losing_blow_does_not_kill() {
     advance_ticks(&mut world, TO_DECIDED_END);
     assert!(world.duels.is_empty(), "the duel ended");
     // Restored on the way out.
-    let v = world.objects.get_component::<Vitals>(&B).unwrap();
+    let v = world.vitals(B);
     assert_eq!(v.cur_hp, v.max_hp as f64, "the loser is restored");
 }
 
@@ -334,21 +328,14 @@ fn a_blow_cp_soaks_is_no_defeat() {
     challenge(&mut world, A_CID, B);
     answer(&mut world, B_CID, true);
     advance_ticks(&mut world, TO_START);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&B)
-        .unwrap()
-        .cur_hp = 10.0;
+    world.vitals_mut(B).cur_hp = 10.0;
     {
-        let pv = world.objects.get_component_mut::<PlayerVitals>(&B).unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(B);
         (pv.max_cp, pv.cur_cp) = (1000, 1000.0);
     }
 
     combat::player_receive_damage(&mut world, B, A, 500.0);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&B).unwrap().cur_hp,
-        10.0
-    );
+    assert_eq!(world.vitals(B).cur_hp, 10.0);
     let d = world.duels.values().next().expect("the duel goes on");
     assert_eq!(d.winner_team, 0);
     assert!(d.defeated.is_empty());
@@ -364,10 +351,10 @@ fn a_monsters_lethal_blow_is_a_duel_defeat() {
     answer(&mut world, B_CID, true);
     advance_ticks(&mut world, TO_START);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
-    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 100.0;
+    let huge = world.vitals(B).max_hp as f64 * 100.0;
 
     combat::player_receive_damage(&mut world, B, NPC_OID, huge);
-    let v = world.objects.get_component::<Vitals>(&B).unwrap();
+    let v = world.vitals(B);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, 1.0);
     assert_eq!(world.duels.values().next().unwrap().winner_team, 1);
@@ -382,15 +369,12 @@ fn a_defeated_duellist_takes_no_more_player_damage() {
     challenge(&mut world, A_CID, B);
     answer(&mut world, B_CID, true);
     advance_ticks(&mut world, TO_START);
-    let huge = world.objects.get_component::<Vitals>(&B).unwrap().max_hp as f64 * 100.0;
+    let huge = world.vitals(B).max_hp as f64 * 100.0;
     combat::player_receive_damage(&mut world, B, A, huge);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&B).unwrap().cur_hp,
-        1.0
-    );
+    assert_eq!(world.vitals(B).cur_hp, 1.0);
 
     combat::player_receive_damage(&mut world, B, A, huge);
-    let v = world.objects.get_component::<Vitals>(&B).unwrap();
+    let v = world.vitals(B);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, 1.0, "the second blow was dropped");
 }
@@ -437,7 +421,7 @@ fn drifting_apart_cancels() {
     advance_ticks(&mut world, TO_START);
     drain(&mut oa);
 
-    world.objects.get_component_mut::<Position>(&B).unwrap().x = 50_000;
+    world.position_mut(B).x = 50_000;
     advance_ticks(&mut world, 20);
 
     assert!(world.duels.is_empty(), "the duel was cancelled");
@@ -472,7 +456,7 @@ fn duel_end_restores_the_preduel_snapshot() {
     let (_a_rx, _b_rx) = duelists(&mut world);
     // A stands at 60 % HP / 40 % MP before accepting.
     let (hp60, mp40) = {
-        let v = world.objects.get_component_mut::<Vitals>(&A).unwrap();
+        let v = world.vitals_mut(A);
         v.cur_hp = v.max_hp as f64 * 0.6;
         v.cur_mp = v.max_mp as f64 * 0.4;
         (v.cur_hp, v.cur_mp)
@@ -484,16 +468,16 @@ fn duel_end_restores_the_preduel_snapshot() {
 
     // The fight wears both down.
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = 1.0;
         v.cur_mp = 1.0;
     }
     duel::end_duel(&mut world, duel_id, DuelResult::Timeout);
 
-    let v = world.objects.get_component::<Vitals>(&A).unwrap();
+    let v = world.vitals(A);
     assert_eq!(v.cur_hp, hp60, "A is back at the 60 % HP they accepted at");
     assert_eq!(v.cur_mp, mp40, "…and the 40 % MP");
-    let vb = world.objects.get_component::<Vitals>(&B).unwrap();
+    let vb = world.vitals(B);
     assert_eq!(
         vb.cur_hp, vb.max_hp as f64,
         "B accepted at full and comes back full"
@@ -512,14 +496,14 @@ fn duel_end_restores_the_preduel_snapshot() {
 #[test]
 fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     use data::model::components::social::PartyRef;
-    use data::model::components::space::{InstanceId, Position};
+    use data::model::components::space::InstanceId;
     let (mut world, ..) = test_world();
     let _ra = ingame_caster(&mut world, 1, 2001, 0, 0);
     let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);
     let mut rb = ingame_caster(&mut world, 3, 2003, 100, 0);
     let _rb2 = ingame_caster(&mut world, 4, 2004, 150, 0);
     for oid in [2001, 2002, 2003, 2004] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
@@ -574,11 +558,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
             Some(inst),
             "{oid} scoped into the arena"
         );
-        assert_eq!(
-            world.objects.get_component::<Position>(&oid).unwrap().x,
-            x,
-            "{oid} at its team's end"
-        );
+        assert_eq!(world.position(oid).x, x, "{oid} at its team's end");
     }
 
     // 20 s grace + the remaining 3 countdown seconds → the fight is live.
@@ -589,10 +569,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     // A knocks out 2004 while 2003 still stands: no winner yet.
     let capped = duel::duel_lethal_guard(&mut world, 2004, 1e9);
     assert!(capped, "the blow is capped, never lethal");
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&2004).unwrap().cur_hp,
-        1.0
-    );
+    assert_eq!(world.vitals(2004).cur_hp, 1.0);
     assert_eq!(world.duels[&duel_id].winner_team, 0, "2003 still stands");
     // The last of team B falls: team A wins.
     assert!(duel::duel_lethal_guard(&mut world, 2003, 1e9));
@@ -607,11 +584,11 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
         assert!(!world.objects.has_component::<DuelRef>(&oid));
         assert!(!world.objects.has_component::<InstanceId>(&oid));
         assert_eq!(
-            world.objects.get_component::<Position>(&oid).unwrap().x,
+            world.position(oid).x,
             x,
             "{oid} teleported back where they stood"
         );
-        let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+        let v = world.vitals(oid);
         assert_eq!(v.cur_hp, v.max_hp as f64, "{oid} vitals restored");
     }
 }
@@ -625,7 +602,7 @@ fn a_member_surrender_forfeits_the_whole_party_duel() {
     let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);
     let _rb = ingame_caster(&mut world, 3, 2003, 100, 0);
     for oid in [2001, 2002, 2003] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }

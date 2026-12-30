@@ -160,19 +160,11 @@ fn magical_damage_debuff_modifier_needs_a_debuff() {
 }
 
 fn set_charges(world: &mut World, n: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .charges = n;
+    world.player_mut(CASTER).charges = n;
 }
 
 fn charges(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&CASTER)
-        .unwrap()
-        .charges
+    world.player(CASTER).charges
 }
 
 /// `PhysicalSoulDamage` spends `min(soulMaxConsumeCount, charges)` from the

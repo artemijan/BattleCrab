@@ -14,7 +14,6 @@ use crate::scripts::ai::areas::parnassus::crystal_caverns::{
 };
 use data::model::components::player::AdminFlags;
 use data::model::components::space::Movement;
-use data::model::components::stats::Vitals;
 
 const PORTAL: &str = "EntrancePortalToCrystalCaverns";
 const ALTAR: &str = "AltarOfShilen";
@@ -228,17 +227,9 @@ fn the_emerald_square() {
     // Mends itself.
     pass(&mut world, 1);
     let second = cannon(&world, 2);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&second)
-        .unwrap()
-        .cur_hp = 300_000.0;
+    world.vitals_mut(second).cur_hp = 300_000.0;
     pass(&mut world, 30);
-    let mended = world
-        .objects
-        .get_component::<Vitals>(&second)
-        .unwrap()
-        .cur_hp;
+    let mended = world.vitals(second).cur_hp;
     assert!((313_000.0..325_000.0).contains(&mended), "{mended}");
 
     // Help comes by the minute: the second cannon's at two, three and four.
@@ -398,16 +389,8 @@ fn fire_and_traps() {
         }
     }
     world.objects.remove_component::<AdminFlags>(&PLAYER);
-    let whole = world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .max_hp;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp = f64::from(whole);
+    let whole = world.vitals(PLAYER).max_hp;
+    world.vitals_mut(PLAYER).cur_hp = f64::from(whole);
     let mut burnt = false;
     for _ in 0..40 {
         pass(&mut world, 1);
@@ -419,9 +402,7 @@ fn fire_and_traps() {
     let trap =
         game_loop::space::instances::spawn_npc(&mut world, id, 19011, at.0, at.1, at.2, 0).unwrap();
     world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&trap)
-        .unwrap()
+        .comp_mut::<model::npc::Npc>(trap)
         .vars
         .insert("TIMER_VAL".into(), 4);
     strike(&mut world, trap, 1.0);
@@ -565,11 +546,7 @@ fn the_altar_of_shilen() {
     assert!(door_open(&world, id, 25180007));
     let maliss = alive(&world, id, 25855)[0];
     let isadora = alive(&world, id, 25856)[0];
-    world
-        .objects
-        .get_component_mut::<Vitals>(&maliss)
-        .unwrap()
-        .cur_hp = 100_000.0;
+    world.vitals_mut(maliss).cur_hp = 100_000.0;
     stand(&mut world, PLAYER, (179_354, 12922, -12776));
     pass(&mut world, 180);
     assert!(health(&world, maliss) < 0.3);

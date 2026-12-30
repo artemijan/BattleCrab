@@ -218,7 +218,7 @@ fn world_with_leader() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.clans.insert(10, mk_clan(10, 5, 0, 0));
     world.clans.get_mut(&10).unwrap().leader_id = LEADER; // the player is the leader
     let rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
-    let p = world.objects.get_component_mut::<Player>(&LEADER).unwrap();
+    let p = world.player_mut(LEADER);
     p.clan_id = 10;
     p.clan_privs = 0; // leader, so privileges are implicit
     // `_db`/`_l` drop here; the world's db sends then no-op (best-effort, as in
@@ -320,11 +320,7 @@ fn the_owner_approves_a_pending_defender_through_the_packet() {
         "a fresh defender waits for the owner"
     );
     let mut rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = 20;
+    world.player_mut(LEADER).clan_id = 20;
 
     crate::game_loop::siege::handle_request_confirm_siege_waiting_list(
         &mut world,
@@ -354,11 +350,7 @@ fn the_owner_rejects_a_pending_defender_through_the_packet() {
         .unwrap()
         .add_clan(10, SiegeClanType::DefenderPending);
     let _rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = 20;
+    world.player_mut(LEADER).clan_id = 20;
 
     crate::game_loop::siege::handle_request_confirm_siege_waiting_list(
         &mut world,
@@ -388,11 +380,7 @@ fn a_non_owner_cannot_approve_defenders() {
         .unwrap()
         .add_clan(10, SiegeClanType::DefenderPending);
     let _rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = 20;
+    world.player_mut(LEADER).clan_id = 20;
 
     crate::game_loop::siege::handle_request_confirm_siege_waiting_list(
         &mut world,
@@ -485,11 +473,7 @@ fn world_with_castle_owner() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.clans.insert(10, mk_clan(10, 5, CASTLE, 0)); // clan 10 owns CASTLE
     world.clans.get_mut(&10).unwrap().leader_id = LEADER;
     let rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = 10;
+    world.player_mut(LEADER).clan_id = 10;
     // Open the window (default is closed).
     world
         .castles
@@ -635,18 +619,10 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     let _d = ingame_player(&mut world, 1, DEF, x, y, z);
     let _a = ingame_player(&mut world, 2, ATK, x, y, z);
     for oid in [DEF, ATK] {
-        world.objects.get_component_mut::<Position>(&oid).unwrap().z = z;
+        world.position_mut(oid).z = z;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&DEF)
-        .unwrap()
-        .clan_id = 500;
-    world
-        .objects
-        .get_component_mut::<Player>(&ATK)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(DEF).clan_id = 500;
+    world.player_mut(ATK).clan_id = 700;
 
     // No siege yet: neither button.
     assert!(!die_options(&world, DEF).to_castle);
@@ -709,11 +685,7 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
         die_options(&world, OID).to_village,
         "canRevive() && !isPendingRevive()"
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .revive_request = None;
+    world.player_mut(OID).revive_request = None;
 
     // Owning a castle lights the castle button anywhere on the map.
     world
@@ -760,10 +732,7 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
             // Round 9: the flag is `isSweepActive()`, loot actually waiting.
             // A plundered mob keeps what Plunder left rather than rolling
             // its spoil list again at death, which pins the loot here.
-            let npc = world
-                .objects
-                .get_component_mut::<model::npc::Npc>(&MOB)
-                .unwrap();
+            let npc = world.comp_mut::<model::npc::Npc>(MOB);
             npc.spoiler_object_id = KILLER;
             npc.plundered = true;
             npc.sweep_items = loot;
@@ -854,11 +823,7 @@ fn a_headquarters_needs_an_hq_zone() {
     world.data.npc_data.insert_for_test(t);
 
     let mut rx = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = CLAN;
+    world.player_mut(LEADER).clan_id = CLAN;
     let mut clan = mk_clan(CLAN, 5, 0, 0);
     clan.leader_id = LEADER;
     world.clans.insert(CLAN, clan);
@@ -961,11 +926,7 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     for (client, oid) in [(1, FIGHTER), (2, ONLOOKER)] {
         let _rx = ingame_player(&mut world, client, oid, POS.0, POS.1, POS.2);
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&FIGHTER)
-        .unwrap()
-        .siege_side = CASTLE;
+    world.player_mut(FIGHTER).siege_side = CASTLE;
     let mut siege = Siege::new(CASTLE);
     siege.in_progress = true;
     world.sieges.insert(CASTLE, siege);
@@ -1025,11 +986,7 @@ fn the_defender_list_is_one_page() {
 #[test]
 fn a_clanless_join_request_is_not_authorized() {
     let (mut world, mut rx) = world_with_leader();
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = 0;
+    world.player_mut(LEADER).clan_id = 0;
     drain(&mut rx);
 
     crate::game_loop::siege::handle_request_join_siege(&mut world, 5, &join_body(CASTLE, 1, 1));
@@ -1100,11 +1057,7 @@ fn the_headquarters_cast_is_refused_up_front() {
     let _l_rx = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
     let _m_rx = ingame_player(&mut world, 2, MEMBER, 200, 0, 0);
     for oid in [LEADER, MEMBER] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = CLAN;
+        world.player_mut(oid).clan_id = CLAN;
     }
     let mut clan = mk_clan(CLAN, 5, 0, 0);
     clan.leader_id = LEADER;
@@ -1141,11 +1094,7 @@ fn the_headquarters_cast_is_refused_up_front() {
         matches!(verdict(&world, LEADER), Verdict::NotHere),
         "not outside the HQ patch"
     );
-    world
-        .objects
-        .get_component_mut::<Position>(&LEADER)
-        .unwrap()
-        .x = 200;
+    world.position_mut(LEADER).x = 200;
     assert!(
         matches!(verdict(&world, LEADER), Verdict::Ok),
         "on the patch"

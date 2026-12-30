@@ -9,7 +9,6 @@
 use super::*;
 
 use data::model::Player;
-use data::model::components::space::Position;
 use data::zone_data::{MotherTreeParams, Zone, ZoneKind};
 
 const PLAYER: i32 = 9701;
@@ -71,11 +70,7 @@ fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
         }),
     ));
     let inside = hp_regen_rate(&world, PLAYER);
-    let level = world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .level;
+    let level = world.player(PLAYER).level;
     let expected =
         2.0 * movement_regen_multiplier(move_type_of(&world, PLAYER)) * (f64::from(level) + 89.0)
             / 100.0;
@@ -117,14 +112,7 @@ fn a_no_store_zone_refuses_a_private_store() {
         server_packets::sm_ids::YOU_CANNOT_OPEN_A_PRIVATE_STORE_HERE
     ));
     assert!(out.contains(&server_packets::action_failed()));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap()
-            .store_type,
-        0
-    );
+    assert_eq!(world.player(PLAYER).store_type, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -170,14 +158,10 @@ fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     assert!(ok(&world), "on foot, anywhere");
 
     const MOUNT_WYVERN: u8 = 2;
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .mount_type = MOUNT_WYVERN;
+    world.player_mut(PLAYER).mount_type = MOUNT_WYVERN;
     assert!(ok(&world), "a wyvern is a mount, not a flying form");
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.mount_type = 0;
         p.transform_flying = true;
     }
@@ -197,11 +181,7 @@ fn the_landing_zone_is_geometric() {
     use data::model::skill::condition::SkillCondition;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .transform_flying = true;
+    world.player_mut(PLAYER).transform_flying = true;
     world
         .data
         .zone_data
@@ -211,11 +191,7 @@ fn the_landing_zone_is_geometric() {
     };
     assert!(ok(&world), "inside");
 
-    world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap()
-        .x = 5000;
+    world.position_mut(PLAYER).x = 5000;
     assert!(!ok(&world), "outside");
 }
 
@@ -270,20 +246,8 @@ fn a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted() {
 fn leaving_a_no_landing_zone_cancels_the_dismount() {
     let (mut world, ..) = test_world();
     let _rx = wyvern_rider_in_no_landing(&mut world);
-    world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap()
-        .x = 5000;
+    world.position_mut(PLAYER).x = 5000;
     zones::revalidate_zone(&mut world, PLAYER, true);
     advance_ticks(&mut world, 60);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PLAYER)
-            .unwrap()
-            .mount_type,
-        2,
-        "still on the wyvern"
-    );
+    assert_eq!(world.player(PLAYER).mount_type, 2, "still on the wyvern");
 }

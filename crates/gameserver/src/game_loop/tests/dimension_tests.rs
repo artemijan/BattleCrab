@@ -35,11 +35,7 @@ fn squad(n: i32) -> (World, Vec<Rx>, i32) {
                 &mut world, client, id, SPOT.0, SPOT.1, SPOT.2,
             ));
         }
-        world
-            .objects
-            .get_component_mut::<data::model::Player>(&id)
-            .unwrap()
-            .class_id = 148;
+        world.player_mut(id).class_id = 148;
         set_level(&mut world, id, 99);
         give_item(&mut world, id, 992_000 + i as i32, CRYSTAL, 100);
     }
@@ -115,7 +111,7 @@ fn only_the_sixth_class_and_the_leader_enter_the_warp() {
     assert!(any_html(&mut all[0]).contains("have Awakened"));
     class(&mut world, 148);
     let ask = format!("npc_{resed}_Script {WARP} enterInstance");
-    handle_request_bypass_to_server(&mut world, 2, &bypass_body(&ask));
+    bypass(&mut world, 2, &ask);
     assert_eq!(instance_of(&world, MATE), 0);
     event(&mut world, resed, WARP, "enterInstance");
     let id = arrive(&mut world);

@@ -34,7 +34,7 @@ fn answer(world: &mut World, action: i32, answer: i32, requester: i32) {
     let mut b = action.to_le_bytes().to_vec();
     b.extend_from_slice(&answer.to_le_bytes());
     b.extend_from_slice(&requester.to_le_bytes());
-    on_packet(world, 2, ex_packet(exop::ANSWER_COUPLE_ACTION, &b));
+    send_ex(world, 2, exop::ANSWER_COUPLE_ACTION, &b);
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn accepting_plays_both_sides_facing_each_other() {
     assert!(subject_ids(&seen, server_packets::opcodes::SOCIAL_ACTION).contains(&A));
     assert!(subject_ids(&seen, server_packets::opcodes::SOCIAL_ACTION).contains(&B));
     // B faces A: due west.
-    let heading = world.objects.get_component::<Position>(&B).unwrap().heading;
+    let heading = world.position(B).heading;
     assert_eq!(
         heading,
         data::model::movement::calculate_heading(-50.0, 0.0)
@@ -193,17 +193,13 @@ fn party_of_three() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
 fn divide(world: &mut World, client: u32, adena_oid: i32, count: i64) {
     let mut b = adena_oid.to_le_bytes().to_vec();
     b.extend_from_slice(&count.to_le_bytes());
-    on_packet(world, client, ex_packet(exop::REQUEST_DIVIDE_ADENA, &b));
+    send_ex(world, client, exop::REQUEST_DIVIDE_ADENA, &b);
 }
 
 #[test]
 fn the_leader_splits_adena_evenly() {
     let (mut world, mut rxs) = party_of_three();
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_DIVIDE_ADENA_START, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_DIVIDE_ADENA_START, &[]);
     for rx in &mut rxs {
         assert!(has_sm(&drain(rx), sm_ids::ADENA_DISTRIBUTION_HAS_STARTED));
     }
@@ -230,11 +226,7 @@ fn the_leader_splits_adena_evenly() {
 #[test]
 fn only_the_leader_may_start() {
     let (mut world, mut rxs) = party_of_three();
-    on_packet(
-        &mut world,
-        2,
-        ex_packet(exop::REQUEST_DIVIDE_ADENA_START, &[]),
-    );
+    send_ex(&mut world, 2, exop::REQUEST_DIVIDE_ADENA_START, &[]);
     assert!(has_sm(
         &drain(&mut rxs[1]),
         sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_A_PARTY_LEADER
@@ -246,11 +238,7 @@ fn no_party_no_split() {
     let (mut world, ..) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, A, 0, 0, 0);
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_DIVIDE_ADENA_START, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_DIVIDE_ADENA_START, &[]);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_IN_AN_ALLIANCE_OR_PARTY
@@ -260,11 +248,7 @@ fn no_party_no_split() {
 #[test]
 fn a_member_leaving_cancels() {
     let (mut world, mut rxs) = party_of_three();
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_DIVIDE_ADENA_START, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_DIVIDE_ADENA_START, &[]);
     let pid = crate::game_loop::party::command_channel::party_id_of(&world, A).unwrap();
     world
         .parties
@@ -290,19 +274,11 @@ fn a_member_leaving_cancels() {
 #[test]
 fn anyone_in_it_can_cancel() {
     let (mut world, mut rxs) = party_of_three();
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_DIVIDE_ADENA_START, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_DIVIDE_ADENA_START, &[]);
     for rx in &mut rxs {
         drain(rx);
     }
-    on_packet(
-        &mut world,
-        3,
-        ex_packet(exop::REQUEST_DIVIDE_ADENA_CANCEL, &[0]),
-    );
+    send_ex(&mut world, 3, exop::REQUEST_DIVIDE_ADENA_CANCEL, &[0]);
     for rx in &mut rxs {
         assert!(
             drain(rx)

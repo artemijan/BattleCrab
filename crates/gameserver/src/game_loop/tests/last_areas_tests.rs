@@ -64,13 +64,7 @@ fn the_energies_of_the_seed_change_places() {
     let shown = |world: &World| -> Vec<i32> {
         furnaces
             .iter()
-            .map(|f| {
-                world
-                    .objects
-                    .get_component::<Npc>(f)
-                    .unwrap()
-                    .display_effect
-            })
+            .map(|f| world.comp::<Npc>(*f).display_effect)
             .collect()
     };
     for order in [0, 4] {
@@ -155,7 +149,7 @@ fn the_seed_has_its_escorts_ways_and_bomona() {
 fn collect(world: &mut World, maguen: i32) -> i32 {
     for _ in 0..40 {
         pass(world, 1);
-        let shows = world.objects.get_component::<Npc>(&maguen).unwrap();
+        let shows = world.comp::<Npc>(maguen);
         let colour = shows.display_effect;
         if (1..=3).contains(&colour) {
             quests::notify_skill_see(world, PLAYER, maguen, 18839, 9060, 1, &[], false);
@@ -210,17 +204,13 @@ fn plasmas_become_powers_or_explode() {
         event(&mut world, nemo, "Nemo", "summonMaguen");
         let maguen = alive(&world, 18839)[0];
         pass(&mut world, 1);
-        let npc = world.objects.get_component_mut::<Npc>(&maguen).unwrap();
+        let npc = world.comp_mut::<Npc>(maguen);
         npc.vars.insert("TEST_MAGUEN".to_string(), 0);
         // Whatever it shows is the one to collect, and the others follow it.
         let mut colour = 0;
         for _ in 0..20 {
             pass(&mut world, 1);
-            colour = world
-                .objects
-                .get_component::<Npc>(&maguen)
-                .unwrap()
-                .display_effect;
+            colour = world.comp::<Npc>(maguen).display_effect;
             if colour != 0 {
                 break;
             }
@@ -252,11 +242,7 @@ fn the_megaliths_go_from_stage_to_stage() {
     assert!(alive(&world, 23367).is_empty());
     let title = |world: &World| {
         let npc = alive(world, 23363)[0];
-        world
-            .objects
-            .get_component::<Npc>(&npc)
-            .unwrap()
-            .title_string
+        world.comp::<Npc>(npc).title_string
     };
     assert_ne!(title(&world), 1_802_416);
 
@@ -273,10 +259,7 @@ fn the_megaliths_go_from_stage_to_stage() {
     // Those killed now do not come back at the third stage. They are the
     // ones Operation Rescue (10456) asks for.
     let quest = "Q10456_OperationRescue";
-    let held = world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let held = world.comp_mut::<data::model::components::social::Quests>(PLAYER);
     let state = held.0.entry(quest.to_string()).or_default();
     state.state = data::model::quest::state::STARTED;
     state.vars.insert("cond".into(), "1".into());
@@ -497,14 +480,10 @@ fn the_dark_water_dragon_and_the_kindred() {
     }
     npc_do_die(&mut world, dragon, PLAYER);
     let kindred = alive(&world, 18482)[0];
-    let full = world
-        .objects
-        .get_component::<Vitals>(&kindred)
-        .unwrap()
-        .cur_hp;
+    let full = world.vitals(kindred).cur_hp;
     assert_eq!(alive(&world, 22270).len() + alive(&world, 22271).len(), 4);
     pass(&mut world, 4);
-    let now = world.objects.get_component::<Vitals>(&kindred).unwrap();
+    let now = world.vitals(kindred);
     assert!(now.cur_hp < full, "poisoned");
     // Healed all the time, he is saved.
     for _ in 0..120 {
@@ -543,15 +522,11 @@ fn the_succubi_speak() {
 fn theorn_pays_or_does_not() {
     let (mut world, mut rx) = world_of(99);
     let theorn = npc_here(&mut world, 33897);
-    let sp = |world: &World| world.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    let sp = |world: &World| world.player(PLAYER).sp;
     event(&mut world, theorn, "Theorn", "light_1");
     assert!(any_html(&mut rx).contains("basic funding"));
     give_item(&mut world, PLAYER, 999_300, 57, 1_000_000);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .sp = 2_000_000;
+    world.player_mut(PLAYER).sp = 2_000_000;
     event(&mut world, theorn, "Theorn", "light_5");
     assert_eq!(sp(&world), 2_000_000, "one after the other");
     world.force_roll(9);
@@ -639,19 +614,13 @@ fn the_improved_pets_buff_and_heal() {
     let template = world.data.pet_data.get(16034).cloned().unwrap();
     give_item(&mut world, PLAYER, 999_302, template.item_id, 1);
     let collar = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap()
+        .bag(PLAYER)
         .items()
         .iter()
         .find(|i| i.item_id == template.item_id)
         .unwrap()
         .object_id;
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .pending_pet_collar = Some(collar);
+    world.player_mut(PLAYER).pending_pet_collar = Some(collar);
     let pet = game_loop::servitor::summon_pet(&mut world, PLAYER).expect("summoned");
     assert_eq!(npc_id_of(&world, pet), Some(16034));
     pass(&mut world, 25);

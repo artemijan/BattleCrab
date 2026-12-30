@@ -8,7 +8,6 @@ use crate::game_loop::character::inventory;
 
 use data::item_data::ADENA_ID;
 use data::manor_data::Seed;
-use data::model::Player;
 use data::model::components::player::LastFolkNpc;
 use data::model::manor::{CropProcure, ManorMode, SeedProduction};
 use network::server_packets::sm_ids;
@@ -64,7 +63,7 @@ fn sow_then_harvest_yields_the_crop() {
 
     // The Seed item handler flags the mob (seed + seeder) before the Sow skill.
     {
-        let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+        let npc = world.comp_mut::<Npc>(NPC_OID);
         npc.seed_id = 5016;
         npc.seeder_object_id = 100;
     }
@@ -89,7 +88,7 @@ fn sow_then_harvest_yields_the_crop() {
     }
     assert_eq!(inv_count(&world, 5016), 1, "the Sow effect spent one seed");
     {
-        let npc = world.objects.get_component::<Npc>(&NPC_OID).unwrap();
+        let npc = world.comp::<Npc>(NPC_OID);
         assert!(npc.seeded, "the mob is now seeded");
         assert_eq!(
             npc.harvest_item,
@@ -112,12 +111,7 @@ fn sow_then_harvest_yields_the_crop() {
         "the harvester received the crop"
     );
     assert!(
-        world
-            .objects
-            .get_component::<Npc>(&NPC_OID)
-            .unwrap()
-            .harvest_item
-            .is_none(),
+        world.comp::<Npc>(NPC_OID).harvest_item.is_none(),
         "the crop can't be harvested twice"
     );
 }
@@ -127,7 +121,7 @@ fn sow_then_harvest_yields_the_crop() {
 #[test]
 fn harvest_refused_when_not_the_seeder() {
     use crate::game_loop::skills::effects::gathering::apply_harvesting;
-    use data::model::components::stats::Vitals;
+
     use data::model::npc::Npc;
 
     let (mut world, _rx) = chamberlain_world();
@@ -137,17 +131,13 @@ fn harvest_refused_when_not_the_seeder() {
     add_sowable_mob(&mut world, 45001, 10);
     // Already sown+seeded by player 100, and dead.
     {
-        let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+        let npc = world.comp_mut::<Npc>(NPC_OID);
         npc.seed_id = 5016;
         npc.seeder_object_id = 100;
         npc.seeded = true;
         npc.harvest_item = Some((5073, 1));
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&NPC_OID)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(NPC_OID).dead = true;
 
     // A different, real player (999, not the seeder) tries to harvest.
     let mut rx2 = ingame_player(&mut world, 2, 999, 0, 0, 0);
@@ -161,12 +151,7 @@ fn harvest_refused_when_not_the_seeder() {
         "Java tells the interloper why nothing happened"
     );
     assert!(
-        world
-            .objects
-            .get_component::<Npc>(&NPC_OID)
-            .unwrap()
-            .harvest_item
-            .is_some(),
+        world.comp::<Npc>(NPC_OID).harvest_item.is_some(),
         "the crop is left for the seeder"
     );
 }
@@ -466,11 +451,7 @@ fn manor_button_gates_on_ownership() {
     // Leader of a clan that owns Dion (castle 2), not Gludio (castle 1) → the
     // privilege check passes (leader) but ownership does not → refusal page.
     own_castle(&mut world, 2);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script CastleChamberlain manor"),
-    );
+    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
     let html = served_html(&mut rx).expect("a page is served to a non-owner");
     assert!(
         html.contains("not authorized"),
@@ -480,11 +461,7 @@ fn manor_button_gates_on_ownership() {
     // Now that same clan owns Gludio (castle 1 — the chamberlain 35100's
     // castle) → the console.
     world.clans.get_mut(&500).unwrap().castle_id = 1;
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script CastleChamberlain manor"),
-    );
+    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
     let html = served_html(&mut rx).expect("a page is served to the owner");
     assert!(
         html.contains("manor_menu_select"),
@@ -502,14 +479,10 @@ fn manor_button_gates_on_privilege() {
     // Demote player 100 from leader to a privilege-less member: ownership holds
     // but `CS_MANOR_ADMIN` does not.
     world.clans.get_mut(&500).unwrap().leader_id = 999;
-    let p = world.objects.get_component_mut::<Player>(&100).unwrap();
+    let p = world.player_mut(100);
     p.clan_privs = 0;
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script CastleChamberlain manor"),
-    );
+    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
     let html = served_html(&mut rx).expect("a page is served");
     assert!(
         html.contains("not authorized"),
@@ -526,11 +499,7 @@ fn manor_button_deactivated_when_disabled() {
     own_castle(&mut world, 1);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script CastleChamberlain manor"),
-    );
+    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
     let out = drain(&mut rx);
     assert!(
         !out.iter().any(|p| decode_any_html(p).is_some()),
@@ -561,11 +530,7 @@ fn manor_menu_select_request5_sends_default_info() {
     // chamberlain the player just clicked).
     world.objects.add_components(&100, LastFolkNpc(701));
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=5&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=5&state=-1&time=0");
     let pkt = default_info_packet(&mut rx).expect("ExShowManorDefaultInfo was sent");
     // [0xFE][0x25 0x00][hideButtons][count i32 LE]…
     let count = i32::from_le_bytes(pkt[4..8].try_into().unwrap());
@@ -581,11 +546,7 @@ fn manor_menu_select_gated_when_disabled() {
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
     world.objects.add_components(&100, LastFolkNpc(701));
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=5&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=5&state=-1&time=0");
     assert!(
         default_info_packet(&mut rx).is_none(),
         "no manor packet when the manor is disabled"
@@ -626,11 +587,7 @@ fn manor_menu_select_requests_3_and_4_send_live_state() {
     world.objects.add_components(&100, LastFolkNpc(701));
 
     // Request 3 → ExShowSeedInfo (0x23), one seed line.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=3&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=3&state=-1&time=0");
     let pkt = ex_packet(&mut rx, 0x23).expect("ExShowSeedInfo sent");
     // [0xFE][0x23 0x00][hide][manorId i32][unknown i32][count i32]…
     assert_eq!(i32::from_le_bytes(pkt[12..16].try_into().unwrap()), 1);
@@ -641,11 +598,7 @@ fn manor_menu_select_requests_3_and_4_send_live_state() {
     );
 
     // Request 4 → ExShowCropInfo (0x24), one crop line.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=4&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=4&state=-1&time=0");
     let pkt = ex_packet(&mut rx, 0x24).expect("ExShowCropInfo sent");
     assert_eq!(i32::from_le_bytes(pkt[12..16].try_into().unwrap()), 1);
     assert_eq!(
@@ -848,11 +801,7 @@ fn manor_setup_views_gated_by_period() {
     world.objects.add_components(&100, LastFolkNpc(701));
 
     // Approved (the default) → no setup window for request 7 or 8.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=7&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=7&state=-1&time=0");
     assert!(
         ex_packet(&mut rx, 0x26).is_none(),
         "no seed setting during approved period"
@@ -860,11 +809,7 @@ fn manor_setup_views_gated_by_period() {
 
     // Modifiable → the seed setup (0x26) and crop setup (0x2B) are sent.
     world.manor.set_mode(ManorMode::Modifiable);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=7&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=7&state=-1&time=0");
     let pkt = ex_packet(&mut rx, 0x26).expect("ExShowSeedSetting sent when modifiable");
     // [0xFE][0x26 0x00][manorId i32][size i32]…
     assert_eq!(
@@ -873,11 +818,7 @@ fn manor_setup_views_gated_by_period() {
         "one seed line"
     );
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=8&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=8&state=-1&time=0");
     assert!(
         ex_packet(&mut rx, 0x2B).is_some(),
         "ExShowCropSetting sent when modifiable"
@@ -1363,11 +1304,7 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
     world.manor.set_mode(ManorMode::Approved);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("manor")].concat(),
-    );
+    gm(&mut world, 1, "manor");
 
     let page = raw_html(&mut gm_rx).expect("the manor page");
     assert!(
@@ -1573,11 +1510,7 @@ fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn the_manor_manager_sells_its_castles_seeds() {
     let (mut world, mut rx) = manager_world();
     inventory::add_inventory_item(&mut world, 100, ADENA_ID, 777);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=1&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=1&state=-1&time=0");
     let pkt = plain_packet(&mut rx, 0xE9).expect("BuyListSeed");
     assert_eq!(i64::from_le_bytes(pkt[1..9].try_into().unwrap()), 777);
     assert_eq!(i32::from_le_bytes(pkt[13..17].try_into().unwrap()), 1);
@@ -1592,11 +1525,7 @@ fn the_manor_manager_sells_its_castles_seeds() {
 #[test]
 fn the_manor_manager_sells_only_its_own_seeds() {
     let (mut world, mut rx) = manager_world();
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=1&state=2&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=1&state=2&time=0");
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::HERE_YOU_CAN_BUY_ONLY_SEEDS_OF_S1_MANOR
@@ -1619,11 +1548,7 @@ fn the_manor_manager_lists_the_players_crops() {
         }],
     );
     inventory::add_inventory_item(&mut world, 100, 5073, 7);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=2&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=2&state=-1&time=0");
     let pkt = ex_packet(&mut rx, 0x2C).expect("ExShowSellCropList");
     assert_eq!(
         i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
@@ -1660,11 +1585,7 @@ fn the_manor_manager_lists_the_players_crops() {
 fn the_manor_manager_is_closed_for_maintenance() {
     let (mut world, mut rx) = manager_world();
     world.manor.set_mode(ManorMode::Maintenance);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("manor_menu_select?ask=1&state=-1&time=0"),
-    );
+    bypass(&mut world, 1, "manor_menu_select?ask=1&state=-1&time=0");
     let out = drain(&mut rx);
     assert!(has_sm(
         &out,
@@ -1679,15 +1600,11 @@ fn the_manor_manager_is_closed_for_maintenance() {
 fn the_manor_manager_greets_its_lord() {
     let (mut world, mut rx) = manager_world();
     world.data.root = data::dist::game_data().root.clone();
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("npc_702_Chat 0"));
+    bypass(&mut world, 1, "npc_702_Chat 0");
     let plain = served_html(&mut rx).expect("greeting");
     own_castle(&mut world, 1);
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .clan_leader = true;
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("npc_702_Chat 0"));
+    world.player_mut(100).clan_leader = true;
+    bypass(&mut world, 1, "npc_702_Chat 0");
     let lord = served_html(&mut rx).expect("lord's greeting");
     assert!(!plain.contains("manor_menu_select?ask=9"), "{plain}");
     assert_ne!(plain, lord);
@@ -1910,15 +1827,7 @@ fn taking_the_castle_resets_its_manor() {
         );
     }
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 1 takeCastle"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 1 takeCastle");
 
     for next in [false, true] {
         assert!(world.manor.seed_production(1, next).is_empty());
@@ -1937,11 +1846,7 @@ fn the_manor_admin_page_reports_a_disabled_manor() {
     world.manor.set_mode(ManorMode::Disabled);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("manor")].concat(),
-    );
+    gm(&mut world, 1, "manor");
 
     let page = raw_html(&mut gm_rx).expect("the manor page");
     assert!(
@@ -2197,7 +2102,7 @@ fn sowing_needs_the_seed_in_the_bag() {
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
     add_sowable_mob(&mut world, 45001, 10);
     {
-        let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+        let npc = world.comp_mut::<Npc>(NPC_OID);
         npc.seed_id = 5016;
         npc.seeder_object_id = 100;
     }
@@ -2206,7 +2111,7 @@ fn sowing_needs_the_seed_in_the_bag() {
 
     apply_sow(&mut world, 100, NPC_OID);
 
-    assert!(!world.objects.get_component::<Npc>(&NPC_OID).unwrap().seeded);
+    assert!(!world.comp::<Npc>(NPC_OID).seeded);
     assert_eq!(world.forced_rolls_len(), 1, "the roll was never reached");
     let ids = sm_ids_of(&drain(&mut rx));
     assert!(
@@ -2262,7 +2167,7 @@ fn a_far_out_of_band_sow_still_has_its_one_percent() {
         inventory::add_inventory_item(&mut world, 100, 5016, 1);
         add_sowable_mob(&mut world, 45001, 80);
         {
-            let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+            let npc = world.comp_mut::<Npc>(NPC_OID);
             npc.seed_id = 5016;
             npc.seeder_object_id = 100;
         }
@@ -2270,11 +2175,7 @@ fn a_far_out_of_band_sow_still_has_its_one_percent() {
 
         apply_sow(&mut world, 100, NPC_OID);
 
-        assert_eq!(
-            world.objects.get_component::<Npc>(&NPC_OID).unwrap().seeded,
-            sown,
-            "roll {roll}"
-        );
+        assert_eq!(world.comp::<Npc>(NPC_OID).seeded, sown, "roll {roll}");
         assert_eq!(inv_count(&world, 5016), 0, "the seed is spent either way");
     }
 }
@@ -2286,7 +2187,6 @@ fn sown_corpse_world(
     seeded: bool,
     harvest: i64,
 ) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    use data::model::components::stats::Vitals;
     use data::model::npc::Npc;
 
     let (mut world, mut rx) = chamberlain_world();
@@ -2295,22 +2195,14 @@ fn sown_corpse_world(
     add_stackable_item(&mut world, 5073, 50);
     add_sowable_mob(&mut world, 45001, level);
     {
-        let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+        let npc = world.comp_mut::<Npc>(NPC_OID);
         npc.seed_id = 5016;
         npc.seeder_object_id = 100;
         npc.seeded = seeded;
         npc.harvest_item = seeded.then_some((5073, harvest));
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&NPC_OID)
-        .unwrap()
-        .dead = true;
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .level = 10;
+    world.vitals_mut(NPC_OID).dead = true;
+    world.player_mut(100).level = 10;
     drain(&mut rx);
     (world, rx)
 }

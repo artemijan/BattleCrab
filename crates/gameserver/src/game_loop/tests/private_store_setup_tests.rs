@@ -35,11 +35,7 @@ fn sell_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
 }
 
 fn store_type(world: &World) -> u8 {
-    world
-        .objects
-        .get_component::<Player>(&OWNER)
-        .unwrap()
-        .store_type
+    world.player(OWNER).store_type
 }
 
 fn sell_items(world: &World) -> usize {
@@ -205,10 +201,7 @@ fn a_slot_overflow_clears_the_wanted_list() {
         &drain(&mut rx),
         sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED
     ));
-    let store = world
-        .objects
-        .get_component::<PrivateBuyStore>(&OWNER)
-        .unwrap();
+    let store = world.comp::<PrivateBuyStore>(OWNER);
     assert!(
         store.items.is_empty(),
         "Java clears the list before the slot check"

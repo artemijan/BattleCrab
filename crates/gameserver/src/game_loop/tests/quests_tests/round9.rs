@@ -281,9 +281,7 @@ fn b_q10295_altar_relic_comes_once_with_its_sound() {
 fn b_q10295_solinas_buttons_only_at_solina() {
     let (mut world, _rx) = b_in_monastery("1");
     world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::social::Quests>(PLAYER)
         .0
         .get_mut(B_Q10295)
         .unwrap()
@@ -324,9 +322,7 @@ const C_Q10288: &str = "Q10288_SecretMission";
 /// Sets `var` of the player's `quest` (made by `give_quest`).
 fn c_quest_var(world: &mut World, quest: &str, var: &str, value: &str) {
     world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::social::Quests>(PLAYER)
         .0
         .get_mut(quest)
         .unwrap()

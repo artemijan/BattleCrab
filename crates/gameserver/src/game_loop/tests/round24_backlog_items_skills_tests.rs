@@ -133,18 +133,14 @@ fn an_expired_look_sends_the_appearance_user_info() {
     world.data.item_data = dist::items_owned();
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     give_item(&mut world, PLAYER, 0x3100_0001, 80, 1);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_appearance(
-            0x3100_0001,
-            ItemAppearance {
-                visual_id: 2500,
-                stone_id: 0,
-                life_time: commons::util::now_millis() - 1,
-            },
-        );
+    world.bag_mut(PLAYER).set_item_appearance(
+        0x3100_0001,
+        ItemAppearance {
+            visual_id: 2500,
+            stone_id: 0,
+            life_time: commons::util::now_millis() - 1,
+        },
+    );
     drain(&mut rx);
     crate::game_loop::items::appearance::sweep(&mut world);
     let out = drain(&mut rx);
@@ -173,11 +169,7 @@ fn items_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn lhand(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .paperdoll_object_id(PaperdollSlot::LHand)
+    world.bag(PLAYER).paperdoll_object_id(PaperdollSlot::LHand)
 }
 
 /// `BowCrossRodListener` under `reloadEquippedItems`: a bow comes back with
@@ -199,11 +191,7 @@ fn a_reload_keeps_the_rod_s_lure() {
     let (mut world, _rx) = items_world();
     let lure = inventory::add_inventory_item(&mut world, PLAYER, 6519, 10).unwrap()[0];
     grant_and_equip(&mut world, PLAYER, 1, 6529);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .equip_ammunition(lure);
+    world.bag_mut(PLAYER).equip_ammunition(lure);
     items::reload_equipped_items(&mut world, 1, PLAYER);
     assert_eq!(lhand(&world), lure);
 }
@@ -233,9 +221,7 @@ fn a_freight_send_waits_for_the_preview() {
     inventory::add_inventory_item(&mut world, 9241, 10649, 10).unwrap();
     inventory::add_inventory_item(&mut world, 9241, 57, 5_000).unwrap();
     let feather = world
-        .objects
-        .get_component::<Inventory>(&9241)
-        .unwrap()
+        .bag(9241)
         .items()
         .iter()
         .find(|i| i.item_id == 10649)
@@ -251,12 +237,7 @@ fn a_freight_send_waits_for_the_preview() {
     w.write_i32(feather);
     w.write_i64(4);
     on_packet(&mut world, 1, w.into_bytes());
-    let held = |w: &World, id| {
-        w.objects
-            .get_component::<Inventory>(&9241)
-            .unwrap()
-            .count_of(id)
-    };
+    let held = |w: &World, id| w.bag(9241).count_of(id);
     assert_eq!(held(&world, 10649), 10, "nothing moved yet");
     assert_eq!(held(&world, 57), 5_000, "no fee yet");
     assert!(
@@ -297,9 +278,7 @@ fn a_restored_buff_coming_back_into_use_is_not_felt() {
         buff.passive = false;
         buff.hide_start_message = restored;
         world
-            .objects
-            .get_component_mut::<data::model::components::skills::Buffs>(&PLAYER)
-            .unwrap()
+            .comp_mut::<data::model::components::skills::Buffs>(PLAYER)
             .0
             .push(buff);
         drain(&mut rx);

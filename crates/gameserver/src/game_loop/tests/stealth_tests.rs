@@ -157,11 +157,7 @@ fn a_stealthed_pk_slips_past_a_guard() {
         .insert_for_test(aggressive_template(45002, "Guard"));
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB_OID, 45002, "Guard", 20, 300, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .reputation = -500;
+    world.player_mut(PLAYER).reputation = -500;
 
     // Unhidden first: the guard must actually want this PK.
     advance_world(&mut world, AGGRO_WARMUP);
@@ -178,11 +174,7 @@ fn a_stealthed_pk_slips_past_a_guard() {
         .insert_for_test(aggressive_template(45002, "Guard"));
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB_OID, 45002, "Guard", 20, 300, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .reputation = -500;
+    world.player_mut(PLAYER).reputation = -500;
     give_flag_buff(&mut world, PLAYER, 411, effect_flag::SILENT_MOVE);
 
     advance_world(&mut world, AGGRO_WARMUP);

@@ -8,7 +8,7 @@ use data::model::components::combat::{
     AiTarget, CastTargetLastSeen, Casting, Immobilized, Intent, MoveToIntent,
 };
 use data::model::components::skills::SkillBook;
-use data::model::components::space::{Following, MoveToPawnState, Position};
+use data::model::components::space::{Following, MoveToPawnState};
 use data::model::skill::Skill;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
@@ -23,7 +23,7 @@ fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
 }
 
 fn set_x(world: &mut World, oid: i32, x: i32) {
-    world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
+    world.position_mut(oid).x = x;
 }
 
 /// A rooted caster's Wind Strike on a monster at `x = 700`, which then
@@ -69,11 +69,7 @@ fn the_walk_to_a_gone_cast_target_is_a_follow_with_the_wider_band() {
 
     // The walk ended outside the strict reach but inside the band.
     let cast_range = world.data.skill_data.get(1177, 1).unwrap().cast_range;
-    let target_radius = world
-        .objects
-        .get_component::<CastTargetLastSeen>(&CASTER)
-        .unwrap()
-        .collision_radius;
+    let target_radius = world.comp::<CastTargetLastSeen>(CASTER).collision_radius;
     let own_radius = combat::combatant(&world, CASTER).unwrap().collision_radius;
     let reach = f64::from(cast_range) + own_radius + target_radius;
     crate::game_loop::space::position::stop_movement(&mut world, CASTER);
@@ -194,7 +190,7 @@ fn an_ordered_walk_survives_the_ai_target_s_forget() {
     let npc_oid = NPC_OID + 4_104;
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 200);
     world.objects.add_components(&CASTER, AiTarget(npc_oid));
-    let cur = *world.objects.get_component::<Position>(&CASTER).unwrap();
+    let cur = *world.position(CASTER);
     crate::game_loop::space::position::move_to::intention_move_to(
         &mut world,
         1,
@@ -220,7 +216,7 @@ fn a_walk_under_idle_is_stopped_by_the_ai_target_s_forget() {
     let npc_oid = NPC_OID + 4_105;
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 200);
     world.objects.add_components(&CASTER, AiTarget(npc_oid));
-    let cur = *world.objects.get_component::<Position>(&CASTER).unwrap();
+    let cur = *world.position(CASTER);
     crate::game_loop::space::position::move_to::start_move(
         &mut world,
         1,
@@ -247,7 +243,7 @@ fn another_intention_ends_move_to() {
     let mut rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let npc_oid = NPC_OID + 4_106;
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 600);
-    let cur = *world.objects.get_component::<Position>(&CASTER).unwrap();
+    let cur = *world.position(CASTER);
     crate::game_loop::space::position::move_to::intention_move_to(
         &mut world,
         1,
@@ -297,17 +293,8 @@ fn a_toggle_runs_trigger_cast_s_activate_skill() {
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(skill);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9411, 1);
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .charge_shot(ShotType::Spiritshots);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9411, 1);
+    world.player_mut(CASTER).charge_shot(ShotType::Spiritshots);
     drain(&mut rx);
 
     use_magic(&mut world, 1, CASTER, 9411, false, false);
@@ -315,11 +302,5 @@ fn a_toggle_runs_trigger_cast_s_activate_skill() {
     assert!(crate::game_loop::skills::abnormal::has_buff(
         &world, CASTER, 9411
     ));
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&CASTER)
-            .unwrap()
-            .is_charged_shot(ShotType::Spiritshots)
-    );
+    assert!(!world.player(CASTER).is_charged_shot(ShotType::Spiritshots));
 }

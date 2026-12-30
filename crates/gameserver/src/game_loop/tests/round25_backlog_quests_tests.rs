@@ -98,13 +98,7 @@ fn q454_a_struck_soldier_gasps() {
     const GASP: i32 = 1_620_046;
     let (mut world, mut rx) = ti_world(84);
     let soldier = beside(&mut world, SOLDIER);
-    let script_value = |world: &World| {
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&soldier)
-            .unwrap()
-            .script_value
-    };
+    let script_value = |world: &World| world.comp::<model::npc::Npc>(soldier).script_value;
     combat::npc_receive_damage(&mut world, soldier, PLAYER, 10.0, combat::DamageHit::SKILL);
     assert_eq!(script_value(&world), 0, "a skill is not an attack");
     drain(&mut rx);

@@ -43,7 +43,7 @@ fn attr_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn inv(world: &World) -> &Inventory {
-    world.objects.get_component::<Inventory>(&PLAYER).unwrap()
+    world.bag(PLAYER)
 }
 
 fn attr_of(world: &World, oid: i32, el: Element) -> Option<i32> {
@@ -54,9 +54,7 @@ fn attr_of(world: &World, oid: i32, el: Element) -> Option<i32> {
 
 fn set_attr(world: &mut World, oid: i32, el: Element, value: i32) {
     world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
+        .bag_mut(PLAYER)
         .attributes_mut(oid)
         .unwrap()
         .set(el, value);
@@ -237,10 +235,7 @@ fn a_stone_on_the_worn_weapon_moves_the_stats() {
     drain(&mut rx);
     world.forced_rolls.borrow_mut().push_back(0);
     use_stone(&mut world, MACE_OID, 1);
-    let mods = world
-        .objects
-        .get_component::<StatModifiers>(&PLAYER)
-        .unwrap();
+    let mods = world.comp::<StatModifiers>(PLAYER);
     assert_eq!(mods.item_elements.weapon, Some(Element::Fire));
     assert_eq!(mods.item_elements.power[Element::Fire.index()], 20.0);
     assert_eq!(
@@ -440,7 +435,7 @@ fn admin_setlw_sets_and_clears() {
     );
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("setlw fire 150"));
+    gm(&mut world, 1, "setlw fire 150");
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(150));
     assert_eq!(
         inv(&world)
@@ -451,7 +446,7 @@ fn admin_setlw_sets_and_clears() {
     );
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("setlw none 0"));
+    gm(&mut world, 1, "setlw none 0");
     assert!(
         inv(&world)
             .by_object_id(MACE_OID)
@@ -470,7 +465,7 @@ fn admin_setlw_sets_and_clears() {
         "the report, not the usage line"
     );
 
-    on_packet(&mut world, 1, build_admin("setlw fire 451"));
+    gm(&mut world, 1, "setlw fire 451");
     assert!(
         inv(&world)
             .by_object_id(MACE_OID)

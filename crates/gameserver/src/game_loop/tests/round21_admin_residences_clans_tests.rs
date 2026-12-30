@@ -4,7 +4,6 @@ use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;
 
 use data::model::components::combat::TargetRef;
-use data::model::components::space::Position;
 use network::server_packets::sm_ids;
 
 const GM: i32 = 8401;
@@ -304,13 +303,13 @@ fn clan_hall_give_take_and_teleport() {
         &mut world,
         "clanhall id=21 action=teleport actionVal=inside",
     );
-    let p = world.objects.get_component::<Position>(&GM).unwrap();
+    let p = world.position(GM);
     assert_eq!((p.x, p.y), (7000, 7000));
     gm_cmd(
         &mut world,
         "clanhall id=21 action=teleport actionVal=outside",
     );
-    let p = world.objects.get_component::<Position>(&GM).unwrap();
+    let p = world.position(GM);
     assert_eq!((p.x, p.y), (9000, 9000));
 }
 
@@ -418,11 +417,7 @@ fn clan_info_player_lookup_and_fields() {
 fn clan_changeleader_by_name_and_academy() {
     let (mut world, mut gm, _pl, mut other) = gm_and_players();
     clan(&mut world, 700, PL, &[PL, OTHER]);
-    world
-        .objects
-        .get_component_mut::<Player>(&OTHER)
-        .unwrap()
-        .lvl_joined_academy = 40;
+    world.player_mut(OTHER).lvl_joined_academy = 40;
 
     gm_cmd_confirmed(&mut world, "clan_changeleader P8403");
     assert_eq!(world.clans[&700].leader_id, PL);
@@ -431,11 +426,7 @@ fn clan_changeleader_by_name_and_academy() {
         vec![sm_ids::THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER]
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&OTHER)
-        .unwrap()
-        .lvl_joined_academy = 0;
+    world.player_mut(OTHER).lvl_joined_academy = 0;
     drain(&mut gm);
     gm_cmd_confirmed(&mut world, "clan_changeleader P8403");
     assert_eq!(world.clans[&700].leader_id, OTHER);

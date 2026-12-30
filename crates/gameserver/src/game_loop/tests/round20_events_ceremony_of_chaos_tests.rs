@@ -112,18 +112,10 @@ fn the_event_drop_goes_to_the_killing_blow() {
     let _other_rx = ingame_player(&mut world, 2, OTHER, x + 20, y, z);
     let level = world.data.npc_data.get(20_001).unwrap().level;
     for oid in [ME, OTHER] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .level = level;
+        world.player_mut(oid).level = level;
     }
     let wolf = beside(&mut world, 20_001);
-    let hp = world
-        .objects
-        .get_component::<model::components::stats::Vitals>(&wolf)
-        .unwrap()
-        .cur_hp;
+    let hp = world.vitals(wolf).cur_hp;
     game_loop::combat::npc_receive_damage(&mut world, wolf, ME, hp - 1.0, Default::default());
     game_loop::combat::npc_receive_damage(&mut world, wolf, OTHER, 5.0, Default::default());
     assert_eq!(count_of(&world, OTHER, EVENT_ITEM), 2, "the killer's");
@@ -136,14 +128,12 @@ fn alegria_appears_as_one_summoned() {
     let (mut world, _db, _rx) = setup();
     let gatekeeper = beside(&mut world, 30080);
     world.objects.add_components(&ME, LastFolkNpc(gatekeeper));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script CharacterBirthday"));
+    bypass(&mut world, 1, "Script CharacterBirthday");
     let alegria = world.npcs_with_id(32600).to_vec();
     assert_eq!(alegria.len(), 1);
     assert!(
         world
-            .objects
-            .get_component::<data::model::npc::Npc>(&alegria[0])
-            .unwrap()
+            .comp::<data::model::npc::Npc>(alegria[0])
             .show_summon_animation
     );
 }

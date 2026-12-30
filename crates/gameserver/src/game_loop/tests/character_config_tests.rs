@@ -188,11 +188,7 @@ fn the_summon_speed_cap_is_separate_from_the_players() {
         world.data.combat_caps.max_run_speed_summon = 130.0;
         world.data.combat_caps.run_spd_boost = boost;
         let summon = summon_servitor(&mut world, 3001, PANTHER, 1, 1200, 0, 0).expect("summoned");
-        world
-            .objects
-            .get_component::<Speeds>(&summon)
-            .expect("speeds")
-            .run_spd
+        world.comp::<Speeds>(summon).run_spd
     };
     let plain = run_speed(0.0);
     assert!(
@@ -543,10 +539,7 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
 
     crate::game_loop::items::enchant::over_enchant_sweep(&mut world, 3001);
 
-    let inv = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .expect("inventory");
+    let inv = world.bag(3001);
     assert!(
         inv.by_object_id(9_000_001).is_none(),
         "the over-enchanted sword is destroyed"
@@ -568,11 +561,7 @@ fn over_enchanted_owner(access_level: i32) -> (World, UnboundedReceiver<bytes::B
     world.data.enchant.max_weapon_enchant = 30;
     for (sword, enchant) in [(9_000_001, 31), (9_000_002, 30)] {
         give_item(&mut world, 3001, sword, SWORD, 1);
-        world
-            .objects
-            .get_component_mut::<Inventory>(&3001)
-            .unwrap()
-            .set_item_enchant(sword, enchant);
+        world.bag_mut(3001).set_item_enchant(sword, enchant);
     }
     drain(&mut rx);
     (world, rx)
@@ -587,7 +576,7 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
     let (mut world, mut rx) = over_enchanted_owner(0);
     world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Broadcast;
     on_packet(&mut world, 1, use_item_packet(9_000_001));
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_001).is_none(), "+31 is past 30");
     let pkts = drain(&mut rx);
     assert!(
@@ -603,7 +592,7 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
 
     // At the ceiling the item is left alone.
     on_packet(&mut world, 1, use_item_packet(9_000_002));
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_002).is_some(), "+30 is not past 30");
 }
 
@@ -614,7 +603,7 @@ fn a_gm_may_use_an_over_enchanted_item() {
 
     let (mut world, mut rx) = over_enchanted_owner(100);
     on_packet(&mut world, 1, use_item_packet(9_000_001));
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_001).is_some(), "the +31 sword stays");
     assert!(
         !texts(&drain(&mut rx))
@@ -638,7 +627,7 @@ fn a_gm_may_use_an_over_enchanted_item() {
 fn an_over_enchanted_item_brings_the_configured_punishment() {
     use data::model::punishment::IllegalActionPunishment;
 
-    let jailed = |world: &World| world.objects.get_component::<Player>(&3001).unwrap().jailed;
+    let jailed = |world: &World| world.player(3001).jailed;
 
     let (mut world, _rx) = over_enchanted_owner(0);
     world.cfg.general.default_punish = IllegalActionPunishment::Kick;
@@ -652,7 +641,7 @@ fn an_over_enchanted_item_brings_the_configured_punishment() {
     let (mut world, mut rx) = over_enchanted_owner(0);
     world.cfg.character.over_enchant_punishment = IllegalActionPunishment::None;
     on_packet(&mut world, 1, use_item_packet(9_000_001));
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.by_object_id(9_000_001).is_none(),
         "destroyed all the same"
@@ -743,10 +732,7 @@ fn armour_set_actives_are_granted_on_cooldown() {
         &[(OWN_REUSE, 1), (NO_REUSE, 1)],
     );
 
-    let reuses = world
-        .objects
-        .get_component::<Reuses>(&3001)
-        .expect("the stamp created the component");
+    let reuses = world.comp::<Reuses>(3001);
     assert_eq!(
         reuses.0.get(&OWN_REUSE).map(|r| r.total_ms),
         Some(5_000),
@@ -914,20 +900,13 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
 
     let level_after_flood = |world: &mut World, class_index: i32| {
         {
-            let p = world
-                .objects
-                .get_component_mut::<Player>(&3001)
-                .expect("player");
+            let p = world.player_mut(3001);
             p.class_index = class_index;
             p.level = 1;
             p.exp = 0;
         }
         crate::game_loop::death::add_exp_and_sp(world, 3001, 1e18, 0.0, false);
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .level
+        world.player(3001).level
     };
 
     assert_eq!(
@@ -956,12 +935,7 @@ fn fame_is_clamped_to_max_personal_fame_points() {
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let fame = |w: &World| {
-        w.objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .fame
-    };
+    let fame = |w: &World| w.player(3001).fame;
 
     // A 0 ceiling: the award is clamped straight back to zero.
     world.cfg.character.max_personal_fame_points = 0;
@@ -1004,10 +978,7 @@ fn a_character_stops_one_level_below_the_table() {
 
     crate::game_loop::death::add_exp_and_sp(&mut world, 3001, 1e18, 0.0, false);
 
-    let p = world
-        .objects
-        .get_component::<Player>(&3001)
-        .expect("player");
+    let p = world.player(3001);
     assert_eq!((p.level, p.exp), (20, 19_999));
 }
 
@@ -1020,25 +991,11 @@ fn setting_a_level_outright_is_clamped_to_the_cap() {
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     crate::game_loop::death::set_level(&mut world, 3001, 120);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .level,
-        20
-    );
+    assert_eq!(world.player(3001).level, 20);
 
     // The lower bound is Java's too — `setLevel` never goes below 1.
     crate::game_loop::death::set_level(&mut world, 3001, -5);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .level,
-        1
-    );
+    assert_eq!(world.player(3001).level, 1);
 }
 
 /// The shipped pair, `AutoLoot = False` with `AutoLootItemIds = 57`: adena

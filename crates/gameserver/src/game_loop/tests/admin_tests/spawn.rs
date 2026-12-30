@@ -23,15 +23,7 @@ fn list_spawns_finds_a_territory_spawned_npc() {
         &mut world, npc_oid, npc_id, "Monster", 1, 12_345, 23_456, 780,
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body(&format!("list_spawns {npc_id}")),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, &format!("list_spawns {npc_id}"));
 
     let lines = drain(&mut gm_rx);
     let texts: Vec<String> = lines
@@ -66,20 +58,9 @@ fn gospawn_teleports_to_the_listed_spawn() {
         &mut world, npc_oid, npc_id, "Monster", 1, 54_321, 65_432, 900,
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body(&format!("list_spawns {npc_id} 1")),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, &format!("list_spawns {npc_id} 1"));
 
-    let pos = *world
-        .objects
-        .get_component::<data::model::components::space::Position>(&7206)
-        .expect("gm position");
+    let pos = *world.position(7206);
     assert_eq!(
         (pos.x, pos.y),
         (54_321, 65_432),
@@ -106,23 +87,11 @@ fn spawnnight_and_spawnday_force_the_phase() {
         .spawns
         .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("spawnnight"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "spawnnight");
     assert_eq!(npc_count(&mut world, NIGHT_MOB), 1, "night half is up");
     assert_eq!(npc_count(&mut world, DAY_MOB), 0, "day half is not");
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("spawnday")].concat(),
-    );
+    gm(&mut world, 1, "spawnday");
     assert_eq!(npc_count(&mut world, DAY_MOB), 1, "they traded places");
     assert_eq!(npc_count(&mut world, NIGHT_MOB), 0);
 }
@@ -137,10 +106,7 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7203, 100);
     drain(&mut gm_rx);
 
-    let gm_pos = *world
-        .objects
-        .get_component::<data::model::components::space::Position>(&7203)
-        .expect("gm position");
+    let gm_pos = *world.position(7203);
     let npc_id = 90201;
     register_npc_kind(&mut world, npc_id, "Monster");
     world
@@ -179,24 +145,13 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
             }],
         });
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("respawnall"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "respawnall");
     // `respawnall` is `confirmDlg="true"` — answer "yes".
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
 
     let npc_infos = drain(&mut gm_rx)
@@ -224,7 +179,7 @@ fn admin_delete_despawns_targeted_npc() {
         .objects
         .add_components(&7601, TargetRef(Some(npc_oid)));
 
-    on_packet(&mut world, 1, build_admin("delete"));
+    gm(&mut world, 1, "delete");
     assert!(
         world
             .objects
@@ -247,7 +202,7 @@ fn admin_delete_without_npc_target_warns() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7603, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("delete"));
+    gm(&mut world, 1, "delete");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
         1,
@@ -264,7 +219,7 @@ fn admin_spawn_rejects_unknown_npc() {
     drain(&mut gm_rx);
 
     let next = world.next_npc_object_id;
-    on_packet(&mut world, 1, build_admin("spawn 99999"));
+    gm(&mut world, 1, "spawn 99999");
     let pkts = drain(&mut gm_rx);
     assert_eq!(count_system_messages(&pkts), 0, "no line");
     assert!(has_admin_html(&pkts), "the spawn menu");
@@ -281,14 +236,11 @@ fn admin_spawn_creates_npc_at_gm() {
     set_position(&mut world, 7604, (100, 200, 300));
 
     let npc_oid = world.next_npc_object_id;
-    on_packet(&mut world, 1, build_admin("spawn 81040"));
+    gm(&mut world, 1, "spawn 81040");
     assert_eq!(world.next_npc_object_id, npc_oid + 1, "one NPC spawned");
-    let npc = world
-        .objects
-        .get_component::<model::npc::Npc>(&npc_oid)
-        .expect("npc entity exists");
+    let npc = world.comp::<model::npc::Npc>(npc_oid);
     assert_eq!(npc.npc_id, 81040);
-    let pos = world.objects.get_component::<Position>(&npc_oid).unwrap();
+    let pos = world.position(npc_oid);
     assert_eq!((pos.x, pos.y, pos.z), (100, 200, 300), "spawned at the GM");
     assert!(
         drain(&mut gm_rx)
@@ -306,13 +258,9 @@ fn admin_spawnat_creates_npc_at_coords() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8912, 100);
     drain(&mut gm_rx);
     let npc_oid = world.next_npc_object_id;
-    on_packet(
-        &mut world,
-        1,
-        build_admin("spawnat 81040 -84000 244000 -3700"),
-    );
+    gm(&mut world, 1, "spawnat 81040 -84000 244000 -3700");
     assert_eq!(world.next_npc_object_id, npc_oid + 1, "one NPC spawned");
-    let pos = world.objects.get_component::<Position>(&npc_oid).unwrap();
+    let pos = world.position(npc_oid);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (-84000, 244000, -3700),
@@ -329,7 +277,7 @@ fn admin_spawn_without_args_does_not_panic() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("spawn"));
+    gm(&mut world, 1, "spawn");
     let pkts = drain(&mut gm_rx);
     assert!(
         has_admin_html(&pkts),
@@ -370,11 +318,7 @@ fn scan_range_is_a_3d_sphere() {
     scan_npc(&mut world, NPC_OID + 1, 5001, 200, 0, 2000); // 3D ~2010: out
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("scan")].concat(),
-    );
+    gm(&mut world, 1, "scan");
     let html = scan_html(&drain(&mut gm_rx));
     assert_eq!(
         html.matches("admin_move_to").count(),
@@ -397,11 +341,7 @@ fn scan_with_nothing_in_range_is_empty() {
     scan_npc(&mut world, NPC_OID, 5001, 3000, 0, 0); // beyond default 1000
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("scan")].concat(),
-    );
+    gm(&mut world, 1, "scan");
     let html = scan_html(&drain(&mut gm_rx));
     assert_eq!(html.matches("admin_move_to").count(), 0, "{html}");
 }
@@ -418,11 +358,7 @@ fn scan_paginates_at_fifteen_rows() {
     }
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("scan")].concat(),
-    );
+    gm(&mut world, 1, "scan");
     let html = scan_html(&drain(&mut gm_rx));
     assert_eq!(html.matches("admin_move_to").count(), 15, "{html}");
     assert!(html.contains("Page: 1/"), "pager rendered: {html}");
@@ -431,15 +367,7 @@ fn scan_paginates_at_fifteen_rows() {
         "next-page bypass: {html}"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("scan page=1"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "scan page=1");
     let html = scan_html(&drain(&mut gm_rx));
     assert_eq!(
         html.matches("admin_move_to").count(),
@@ -500,28 +428,22 @@ fn unspawnall_and_respawnall() {
     game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
 
     // Both commands are `confirmDlg="true"` — each is answered "yes".
-    on_packet(&mut world, 1, build_admin("unspawnall"));
-    on_packet(
+    gm(&mut world, 1, "unspawnall");
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert_eq!(npc_count(&mut world, 20001), 0, "all NPCs despawned");
     assert_eq!(npc_count(&mut world, 20002), 0, "all NPCs despawned");
 
-    on_packet(&mut world, 1, build_admin("respawnall"));
-    on_packet(
+    gm(&mut world, 1, "respawnall");
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert_eq!(npc_count(&mut world, 20002), 1, "the spawn line is back");
     assert_eq!(npc_count(&mut world, 20001), 0, "the GM's own is not");
@@ -571,7 +493,7 @@ fn show_quests_lists_the_target_npcs_scripts() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("show_quests 30001"));
+    gm(&mut world, 1, "show_quests 30001");
 
     let html = drain(&mut gm_rx)
         .iter()
@@ -602,7 +524,7 @@ fn admin_instance_spawns_lists_the_instances_npcs() {
     drain(&mut rx);
 
     // Not an instance id at all → Java's "Invalid instance number."
-    on_packet(&mut world, 1, build_admin("instance_spawns 0"));
+    gm(&mut world, 1, "instance_spawns 0");
     assert!(
         last_admin_html(&drain(&mut rx)).is_none(),
         "no page for a rejected id"
@@ -619,11 +541,7 @@ fn admin_instance_spawns_lists_the_instances_npcs() {
     }
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 100, 0, 0);
     world.instances.record_npc(instance_id, NPC_OID);
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("instance_spawns {instance_id}")),
-    );
+    gm(&mut world, 1, &format!("instance_spawns {instance_id}"));
     let page = last_admin_html(&drain(&mut rx)).expect("spawn page");
     assert!(page.contains(&format!("Spawns for {instance_id}")));
     assert!(page.contains("Imperial Guard"), "the live NPC is listed");
@@ -635,7 +553,7 @@ fn admin_instance_spawns_lists_the_instances_npcs() {
 
     // An id with no instance behind it.
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin("instance_spawns 999"));
+    gm(&mut world, 1, "instance_spawns 999");
     assert!(last_admin_html(&drain(&mut rx)).is_none());
 }
 
@@ -660,15 +578,7 @@ fn list_spawns_accepts_an_npc_name() {
         &mut world, npc_oid, npc_id, "Monster", 1, 31_337, 42_042, 100,
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("list_spawns Rotting Tree"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "list_spawns Rotting Tree");
 
     let texts: Vec<String> = drain(&mut gm_rx)
         .iter()
@@ -701,15 +611,7 @@ fn list_spawns_with_an_empty_quick_box_uses_the_target() {
     assert_eq!(current(&world, 7207), Some(npc_oid), "target selected");
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("list_spawns"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "list_spawns");
 
     let lines = drain(&mut gm_rx);
     let texts: Vec<String> = lines
@@ -743,20 +645,9 @@ fn gospawn_with_an_empty_quick_box_uses_the_target() {
     set_target(&mut world, 1, 7208, Some(npc_oid));
     assert_eq!(current(&world, 7208), Some(npc_oid), "target selected");
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("list_spawns 1"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "list_spawns 1");
 
-    let pos = *world
-        .objects
-        .get_component::<data::model::components::space::Position>(&7208)
-        .expect("gm position");
+    let pos = *world.position(7208);
     assert_eq!(
         (pos.x, pos.y),
         (250, 260),
@@ -778,15 +669,7 @@ fn spawn_with_an_empty_quick_box_clones_the_target() {
     set_target(&mut world, 1, 7209, Some(npc_oid));
     assert_eq!(current(&world, 7209), Some(npc_oid), "target selected");
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("spawn_monster"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "spawn_monster");
 
     assert_eq!(
         world.npcs_by_id.get(&npc_id).map_or(0, Vec::len),

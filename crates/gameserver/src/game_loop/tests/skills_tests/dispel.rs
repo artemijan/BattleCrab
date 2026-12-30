@@ -227,40 +227,18 @@ fn cure_poison_dispels_matching_poison_debuff() {
 
     // Land Poison lvl 1 (abnormalLevel 3) on the mob.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &poison1);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Buffs>(&npc_oid)
-            .unwrap()
-            .0
-            .len(),
-        1,
-        "poison landed"
-    );
+    assert_eq!(world.comp::<Buffs>(npc_oid).0.len(), 1, "poison landed");
 
     // Cure Poison lvl 1 dispels POISON up to level 3 → the debuff is removed.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &cure);
-    assert!(
-        world
-            .objects
-            .get_component::<Buffs>(&npc_oid)
-            .unwrap()
-            .0
-            .is_empty(),
-        "poison cured"
-    );
+    assert!(world.comp::<Buffs>(npc_oid).0.is_empty(), "poison cured");
 
     // A higher-level poison (lvl 4, abnormalLevel 7) is above Cure Poison lvl 1's
     // reach (POISON,3) and survives the cleanse.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &poison4);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &cure);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Buffs>(&npc_oid)
-            .unwrap()
-            .0
-            .len(),
+        world.comp::<Buffs>(npc_oid).0.len(),
         1,
         "a poison above the cure's dispel level is not removed",
     );
@@ -429,16 +407,7 @@ mod dispel_by_category {
             world.data.skill_data.insert_for_test(s.clone());
             effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None);
         }
-        assert_eq!(
-            world
-                .objects
-                .get_component::<Buffs>(&npc_oid)
-                .unwrap()
-                .0
-                .len(),
-            3,
-            "all three landed"
-        );
+        assert_eq!(world.comp::<Buffs>(npc_oid).0.len(), 3, "all three landed");
 
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);
 
@@ -481,16 +450,7 @@ mod dispel_by_category {
         world.data.skill_data.insert_for_test(debuff.clone());
         effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None);
         effects::apply_continuous_effects(&mut world, 3001, npc_oid, &debuff, None);
-        assert_eq!(
-            world
-                .objects
-                .get_component::<Buffs>(&npc_oid)
-                .unwrap()
-                .0
-                .len(),
-            2,
-            "both landed"
-        );
+        assert_eq!(world.comp::<Buffs>(npc_oid).0.len(), 2, "both landed");
 
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &cleanse);
 
@@ -537,9 +497,7 @@ mod dispel_by_category {
         stolen.sort();
         assert_eq!(stolen, vec![9001, 9002]);
         let expires = world
-            .objects
-            .get_component::<Buffs>(&3001)
-            .unwrap()
+            .comp::<Buffs>(3001)
             .0
             .iter()
             .find(|b| b.skill_id == 9001)

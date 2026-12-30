@@ -42,33 +42,24 @@ fn world_at(
     let rx = ingame_player(&mut world, 1, PLAYER, spot.0, spot.1, spot.2);
     set_level_race_class(&mut world, PLAYER, level, race, class_id);
     let exp = world.data.experience.exp_for_level(level);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .exp = exp;
+    world.player_mut(PLAYER).exp = exp;
     (world, rx)
 }
 
 fn set_quest(world: &mut World, quest: &str, cond: i32) {
     let mut vars = rustc_hash::FxHashMap::default();
     vars.insert("cond".to_string(), cond.to_string());
-    world
-        .objects
-        .get_component_mut::<Quests>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(
-            quest.to_string(),
-            QuestState {
-                state: state::STARTED,
-                vars,
-            },
-        );
+    world.comp_mut::<Quests>(PLAYER).0.insert(
+        quest.to_string(),
+        QuestState {
+            state: state::STARTED,
+            vars,
+        },
+    );
 }
 
 fn spawn_by(world: &mut World, npc_id: i32) -> i32 {
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 

@@ -44,7 +44,7 @@ fn own_servitor(world: &mut World, owner: i32, x: i32, y: i32) {
 }
 
 fn pos(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -119,7 +119,7 @@ fn a_new_swing_clears_the_cancel_marker() {
     );
     world.tick += 10;
     combat::do_auto_attack(&mut world, ME, NPC_OID);
-    let st = *world.objects.get_component::<AttackState>(&ME).unwrap();
+    let st = *world.comp::<AttackState>(ME);
     assert!(st.attack_end_tick > world.tick, "a swing started");
     assert!(!st.finish_cancelled);
 }
@@ -159,11 +159,7 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
         0,
         0,
     );
-    world
-        .objects
-        .get_component_mut::<Position>(&ORFEN_OID)
-        .unwrap()
-        .heading = 16_384;
+    world.position_mut(ORFEN_OID).heading = 16_384;
     own_servitor(&mut world, ME, 1_500, 0);
 
     world.force_roll(0);
@@ -172,26 +168,14 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
     );
     assert_eq!(pos(&world, SUMMON), (1_500, 0), "out of range: left alone");
 
-    world
-        .objects
-        .get_component_mut::<Position>(&SUMMON)
-        .unwrap()
-        .x = 600;
+    world.position_mut(SUMMON).x = 600;
     drain(&mut rx);
     world.force_rolls([0, 2]);
     crate::game_loop::npc::bosses::orfen::on_skill_seen(
         &mut world, ORFEN_OID, ME, true, SEEN_SKILL, 1,
     );
     assert_eq!(pos(&world, SUMMON), (0, 0), "pulled onto her");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&SUMMON)
-            .unwrap()
-            .heading,
-        16_384,
-        "with her heading"
-    );
+    assert_eq!(world.position(SUMMON).heading, 16_384, "with her heading");
     assert_eq!(pos(&world, ME), (1_200, 0), "the owner stays put");
     assert!(
         drain(&mut rx)
@@ -222,16 +206,8 @@ fn a_guard_notices_a_pks_summon() {
         let _rx = ingame_caster(&mut world, 1, ME, 900, 0);
         add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 0, 0, 0);
         own_servitor(&mut world, ME, 300, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&ME)
-            .unwrap()
-            .reputation = reputation;
-        world
-            .objects
-            .get_component_mut::<NpcAi>(&GUARD_OID)
-            .unwrap()
-            .global_aggro = 0;
+        world.player_mut(ME).reputation = reputation;
+        world.comp_mut::<NpcAi>(GUARD_OID).global_aggro = 0;
 
         ai::npc_ai_tick(&mut world);
 

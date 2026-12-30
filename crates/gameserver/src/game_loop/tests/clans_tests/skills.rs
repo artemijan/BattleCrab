@@ -80,11 +80,7 @@ fn give_clan_skills_grants_gates_and_persists() {
         },
     );
     for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
 
     let has_passive_buff = |world: &World, oid: i32, id: i32| {
@@ -243,11 +239,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
             blood_alliance_count: 0,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(3001).clan_id = clan_id;
     world.objects.add_components(
         &3001,
         ClanSkills(rustc_hash::FxHashMap::from_iter([(590, 1)])),
@@ -264,7 +256,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
         world.clans[&clan_id].skills.contains_key(&370),
         "clan skill kept"
     );
-    let leader_skills = world.objects.get_component::<ClanSkills>(&3001).unwrap();
+    let leader_skills = world.comp::<ClanSkills>(3001);
     assert!(
         !leader_skills.0.contains_key(&590),
         "residence skill reverted on the member"
@@ -352,7 +344,6 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
 /// Archmage's MP (Java applied it, Rust didn't recompute the vitals for it).
 #[test]
 fn superhaste_maxmp_doubles_mp() {
-    use data::model::components::stats::Vitals;
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
     use data::model::stats::{Stat, StatModifierType};
 
@@ -373,7 +364,7 @@ fn superhaste_maxmp_doubles_mp() {
     world.data.skill_data.insert_for_test(haste.clone());
 
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let max_mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().max_mp;
+    let max_mp = |world: &World| world.vitals(3001).max_mp;
     let base_mp = max_mp(&world);
     assert!(base_mp > 0);
 
@@ -440,7 +431,7 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
 #[test]
 fn clan_skills_move_max_hp_mp_cp() {
     use data::model::clan::Clan;
-    use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
+    use data::model::components::stats::{PlayerVitals, StatModifiers};
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
     use data::model::stats::{Stat, StatModifierType};
     use data::pledge_skill_tree::PledgeSkillLearn;
@@ -500,14 +491,14 @@ fn clan_skills_move_max_hp_mp_cp() {
 
     // Exact pre-buff maxima (empty modifier maps).
     let (base_hp, base_mp, base_cp) = {
-        let p = world.objects.get_component::<Player>(&3001).unwrap();
+        let p = world.player(3001);
         let t = world
             .data
             .player_templates
             .get(p.class_id)
             .cloned()
             .unwrap();
-        let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+        let inv = world.bag(3001);
         let none = StatModifiers::default();
         (
             model::max_vitals::calc_max_hp(
@@ -568,16 +559,12 @@ fn clan_skills_move_max_hp_mp_cp() {
             blood_alliance_count: 0,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(3001).clan_id = clan_id;
 
     clans::give_clan_skills(&mut world, clan_id, false);
 
-    let v = *world.objects.get_component::<Vitals>(&3001).unwrap();
-    let pv = *world.objects.get_component::<PlayerVitals>(&3001).unwrap();
+    let v = *world.vitals(3001);
+    let pv = *world.comp::<PlayerVitals>(3001);
     // MaxMp: two % buffs stack multiplicatively (2.0 * 1.5 = 3.0).
     assert_eq!(
         v.max_mp,
@@ -639,11 +626,7 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
         },
     );
     for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
 
     // Level 4: below the siege min level — the leader gets no siege skills.
@@ -750,11 +733,7 @@ fn clan_skills_reapply_on_member_login() {
             blood_alliance_count: 0,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(3001).clan_id = clan_id;
 
     // Simulate the leader's login → clan skills re-applied from the clan.
     clans::on_enter_world(&mut world, 1, 3001);
@@ -809,11 +788,7 @@ fn pledge_skill_has_info_but_no_learn() {
     drain_db(&mut db_rx);
 
     // No `learn_clan_skills` bypass.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_learn_clan_skills")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_learn_clan_skills"));
     assert!(
         !drain(&mut a_rx).iter().any(|p| is_ex(p, 0xFA)),
         "no pledge list"

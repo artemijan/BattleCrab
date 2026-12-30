@@ -32,11 +32,7 @@ fn clan_create_guards_and_success() {
         )
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 10;
+    world.player_mut(3001).level = 10;
 
     // Name with a space arrives as two tokens → invalid.
     create(&mut world, 1, "My clan");
@@ -72,18 +68,14 @@ fn clan_create_guards_and_success() {
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_MUST_WAIT_10_DAYS_BEFORE_CREATING_A_NEW_CLAN)
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_create_expiry_time = 0;
+    world.player_mut(3001).clan_create_expiry_time = 0;
 
     // Success.
     world.id_pool = 0x3000_0000..0x3000_0100;
     drain_db(&mut db_rx);
     create(&mut world, 1, "Myclan");
     let pkts = drain(&mut a_rx);
-    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    let p = world.player(3001);
     let clan_id = p.clan_id;
     assert_ne!(clan_id, 0);
     assert!(p.clan_leader);
@@ -131,11 +123,7 @@ fn clan_create_guards_and_success() {
 
     // Second player: the name is taken (case-insensitive).
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .level = 10;
+    world.player_mut(3002).level = 10;
     create(&mut world, 2, "MYCLAN");
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -306,11 +294,7 @@ fn clan_roster_notifications_and_chat() {
         },
     );
     for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
 
     // B "enters world": pledge window to B, online ping to A.
@@ -462,11 +446,7 @@ fn clan_invite_guards_decline_and_accept() {
             &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN
         )
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_join_expiry_time = 0;
+    world.player_mut(3002).clan_join_expiry_time = 0;
 
     // Clan under the post-oust penalty.
     world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = i64::MAX;
@@ -537,7 +517,7 @@ fn clan_invite_guards_decline_and_accept() {
     drain_db(&mut db_rx);
     clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(1));
 
-    let b = world.objects.get_component::<Player>(&3002).unwrap();
+    let b = world.player(3002);
     assert_eq!((b.clan_id, b.clan_privs, b.clan_leader), (5000, 0, false));
     assert!(world.clans[&5000].member(3002).is_some());
     let b_pkts = drain(&mut b_rx);
@@ -636,7 +616,7 @@ fn clan_withdraw_and_oust() {
 
     // Withdraw: penalty stamped, roster shrinks, both sides messaged.
     clans::handle_request_withdrawal_pledge(&mut world, 2);
-    let b = world.objects.get_component::<Player>(&3002).unwrap();
+    let b = world.player(3002);
     assert_eq!(b.clan_id, 0);
     assert!(b.clan_join_expiry_time > 0, "rejoin penalty stamped");
     assert!(world.clans[&5000].member(3002).is_none());
@@ -755,22 +735,8 @@ fn clan_dissolve_and_recover() {
     drain(&mut b_rx);
     clans::handle_clan_dissolve_task(&mut world, 5000);
     assert!(!world.clans.contains_key(&5000));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .clan_id,
-        0
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .clan_id,
-        0
-    );
+    assert_eq!(world.player(3001).clan_id, 0);
+    assert_eq!(world.player(3002).clan_id, 0);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::CLAN_HAS_DISPERSED)
@@ -879,7 +845,7 @@ fn dissolving_a_clan_spares_a_nobles_title() {
     drain_db(&mut db_rx);
 
     for (oid, noble) in [(3101, true), (3102, false)] {
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         p.is_noble = noble;
         p.title = "Titled".to_string();
     }
@@ -888,12 +854,12 @@ fn dissolving_a_clan_spares_a_nobles_title() {
     clans::handle_clan_dissolve_task(&mut world, 5100);
 
     assert_eq!(
-        world.objects.get_component::<Player>(&3101).unwrap().title,
+        world.player(3101).title,
         "Titled",
         "a noble keeps their title through the clan dissolving"
     );
     assert_eq!(
-        world.objects.get_component::<Player>(&3102).unwrap().title,
+        world.player(3102).title,
         "",
         "a non-noble still loses theirs"
     );
@@ -1095,26 +1061,22 @@ fn clan_invite_by_name() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
-            &ask_by_name_body("Nobody", 0),
-        ),
+        network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+        &ask_by_name_body("Nobody", 0),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
     );
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
-            &ask_by_name_body("P3002", 0),
-        ),
+        network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+        &ask_by_name_body("P3002", 0),
     );
     assert!(has_opcode(
         &drain(&mut b_rx),

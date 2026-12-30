@@ -81,20 +81,9 @@ fn admin_silence_toggles_refusal_mode() {
     let mut rx = ingame_player_access(&mut world, 1, 6471, 100);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("silence")].concat(),
-    );
+    gm(&mut world, 1, "silence");
     let pkts = drain(&mut rx);
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&6471)
-            .unwrap()
-            .silence,
-        "silence on"
-    );
+    assert!(world.comp::<AdminFlags>(6471).silence, "silence on");
     assert!(has_system_message(&pkts, 177), "MESSAGE_REFUSAL_MODE");
     assert_eq!(
         etc_status_mask(&pkts).map(|m| m & 1),
@@ -102,20 +91,9 @@ fn admin_silence_toggles_refusal_mode() {
         "EtcStatusUpdate refusal bit set"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("silence")].concat(),
-    );
+    gm(&mut world, 1, "silence");
     let pkts = drain(&mut rx);
-    assert!(
-        !world
-            .objects
-            .get_component::<AdminFlags>(&6471)
-            .unwrap()
-            .silence,
-        "silence off"
-    );
+    assert!(!world.comp::<AdminFlags>(6471).silence, "silence off");
     assert!(has_system_message(&pkts, 178), "MESSAGE_ACCEPTANCE_MODE");
     assert_eq!(
         etc_status_mask(&pkts).map(|m| m & 1),
@@ -136,22 +114,14 @@ fn admin_hide_sends_stealth_visual() {
         .objects
         .add_components(&6491, model::components::combat::TargetRef(Some(6491)));
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide on")].concat(),
-    );
+    gm(&mut world, 1, "hide on");
     assert_eq!(
         ave_effect_count(&drain(&mut rx)),
         Some(1),
         "STEALTH present when hidden"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide off")].concat(),
-    );
+    gm(&mut world, 1, "hide off");
     assert_eq!(
         ave_effect_count(&drain(&mut rx)),
         Some(0),
@@ -171,12 +141,10 @@ fn admin_gmspeed_sets_move_multiplier() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7103, 100);
     drain(&mut gm_rx);
-    let speeds = |world: &crate::game_loop::world::World| {
-        *world.objects.get_component::<Speeds>(&7103).unwrap()
-    };
+    let speeds = |world: &crate::game_loop::world::World| *world.comp::<Speeds>(7103);
     let base = speeds(&world).base_run_spd;
 
-    on_packet(&mut world, 1, build_admin("gmspeed 3"));
+    gm(&mut world, 1, "gmspeed 3");
     assert_eq!(
         speeds(&world).run_spd,
         base * 3.0,
@@ -184,7 +152,7 @@ fn admin_gmspeed_sets_move_multiplier() {
     );
     assert_eq!(speeds(&world).move_multiplier, 1.0);
 
-    on_packet(&mut world, 1, build_admin("gmspeed 1"));
+    gm(&mut world, 1, "gmspeed 1");
     assert_eq!(
         speeds(&world).run_spd,
         base,
@@ -195,12 +163,10 @@ fn admin_gmspeed_sets_move_multiplier() {
         "UserInfo (0x32) rebroadcast"
     );
 
-    on_packet(&mut world, 1, build_admin("gmspeed 0"));
+    gm(&mut world, 1, "gmspeed 0");
     assert!(
         world
-            .objects
-            .get_component::<data::model::components::stats::StatModifiers>(&7103)
-            .unwrap()
+            .comp::<data::model::components::stats::StatModifiers>(7103)
             .fixed
             .is_empty(),
         "boost 0 removes the fixed values"
@@ -223,20 +189,14 @@ fn admin_gmspeed_rejects_out_of_range() {
     let (mut world, ..) = admin_world();
     with_running_template(&mut world);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7107, 100);
-    let run_spd = |world: &World| {
-        world
-            .objects
-            .get_component::<Speeds>(&7107)
-            .unwrap()
-            .run_spd
-    };
-    on_packet(&mut world, 1, build_admin("gmspeed 3"));
+    let run_spd = |world: &World| world.comp::<Speeds>(7107).run_spd;
+    gm(&mut world, 1, "gmspeed 3");
     let tripled = run_spd(&world);
     assert_eq!(tripled, 345.0, "a value in range applies");
     drain(&mut gm_rx);
 
     for arg in ["99", "-1", "fast"] {
-        on_packet(&mut world, 1, build_admin(&format!("gmspeed {arg}")));
+        gm(&mut world, 1, &format!("gmspeed {arg}"));
         let lines: Vec<String> = drain(&mut gm_rx)
             .iter()
             .filter_map(|p| sysmsg_text(p))
@@ -256,14 +216,8 @@ fn admin_hide_toggles_visibility() {
     drain(&mut gm_rx);
     drain(&mut obs_rx);
 
-    on_packet(&mut world, 1, build_admin("hide on"));
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&7901)
-            .unwrap()
-            .hidden
-    );
+    gm(&mut world, 1, "hide on");
+    assert!(world.comp::<AdminFlags>(7901).hidden);
     assert!(
         drain(&mut obs_rx)
             .iter()
@@ -271,14 +225,8 @@ fn admin_hide_toggles_visibility() {
         "observer got DeleteObject for the hidden GM"
     );
 
-    on_packet(&mut world, 1, build_admin("hide off"));
-    assert!(
-        !world
-            .objects
-            .get_component::<AdminFlags>(&7901)
-            .unwrap()
-            .hidden
-    );
+    gm(&mut world, 1, "hide off");
+    assert!(!world.comp::<AdminFlags>(7901).hidden);
     assert!(
         drain(&mut obs_rx)
             .iter()
@@ -306,18 +254,12 @@ fn admin_superhaste_applies_and_persists() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8202, 100);
     drain(&mut gm_rx);
 
-    let base_spd = world
-        .objects
-        .get_component::<Speeds>(&8202)
-        .unwrap()
-        .run_spd;
-    on_packet(&mut world, 1, build_admin("superhaste 2"));
+    let base_spd = world.comp::<Speeds>(8202).run_spd;
+    gm(&mut world, 1, "superhaste 2");
 
     // The buff is present, permanent, and raised run speed.
     let buff = world
-        .objects
-        .get_component::<Buffs>(&8202)
-        .unwrap()
+        .comp::<Buffs>(8202)
         .0
         .iter()
         .find(|b| b.skill_id == 7029)
@@ -325,12 +267,7 @@ fn admin_superhaste_applies_and_persists() {
     let buff = buff.expect("super-haste buff applied");
     assert_eq!(buff.expires_at_tick, u64::MAX, "toggle buff is permanent");
     assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&8202)
-            .unwrap()
-            .run_spd
-            > base_spd,
+        world.comp::<Speeds>(8202).run_spd > base_spd,
         "run speed increased"
     );
 
@@ -339,9 +276,7 @@ fn admin_superhaste_applies_and_persists() {
     apply_due_tasks(&mut world);
     assert!(
         world
-            .objects
-            .get_component::<Buffs>(&8202)
-            .unwrap()
+            .comp::<Buffs>(8202)
             .0
             .iter()
             .any(|b| b.skill_id == 7029),
@@ -349,12 +284,10 @@ fn admin_superhaste_applies_and_persists() {
     );
 
     // //superhaste 0 clears it.
-    on_packet(&mut world, 1, build_admin("superhaste 0"));
+    gm(&mut world, 1, "superhaste 0");
     assert!(
         !world
-            .objects
-            .get_component::<Buffs>(&8202)
-            .unwrap()
+            .comp::<Buffs>(8202)
             .0
             .iter()
             .any(|b| b.skill_id == 7029),
@@ -426,7 +359,7 @@ fn admin_social_broadcasts_gesture() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8801, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("social 3"));
+    gm(&mut world, 1, "social 3");
     let pkts = drain(&mut gm_rx);
     let social = pkts
         .iter()
@@ -452,7 +385,7 @@ fn admin_social_rejects_out_of_range_action() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8802, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("social 1"));
+    gm(&mut world, 1, "social 1");
     let pkts = drain(&mut gm_rx);
     assert!(
         !pkts
@@ -472,12 +405,12 @@ fn admin_social_radius_affects_nearby_player() {
     drain(&mut gm_rx);
     drain(&mut other_rx);
     // Place both at the same spot so the other is in range and region-adjacent.
-    let pos = *world.objects.get_component::<Position>(&8803).unwrap();
+    let pos = *world.position(8803);
     if let Some(p) = world.objects.get_component_mut::<Position>(&8804) {
         *p = pos;
     }
 
-    on_packet(&mut world, 1, build_admin("social 3 500"));
+    gm(&mut world, 1, "social 3 500");
     assert!(
         drain(&mut other_rx).iter().any(|p| is_for(
             p,
@@ -496,7 +429,7 @@ fn admin_earthquake_broadcasts() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8805, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("earthquake 20 10"));
+    gm(&mut world, 1, "earthquake 20 10");
     let quake = drain(&mut gm_rx)
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::EARTHQUAKE)
@@ -515,7 +448,7 @@ fn admin_atmosphere_broadcasts_to_all() {
     drain(&mut gm_rx);
     drain(&mut other_rx);
 
-    on_packet(&mut world, 1, build_admin("atmosphere sky day 0"));
+    gm(&mut world, 1, "atmosphere sky day 0");
     assert!(
         drain(&mut other_rx)
             .iter()
@@ -531,11 +464,7 @@ fn admin_play_sound_plays() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8808, 100);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        build_admin("play_sound ItemSound.quest_middle"),
-    );
+    gm(&mut world, 1, "play_sound ItemSound.quest_middle");
     let pkts = drain(&mut gm_rx);
     assert!(
         pkts.iter()
@@ -552,7 +481,7 @@ fn admin_effect_broadcasts_msu() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8809, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("effect 1177 1 1"));
+    gm(&mut world, 1, "effect 1177 1 1");
     let pkts = drain(&mut gm_rx);
     let msu = pkts
         .iter()
@@ -584,41 +513,17 @@ fn admin_ave_abnormal_toggles_a_pinned_visual() {
     );
 
     // BIG_HEAD is client id 14.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("ave_abnormal BIG_HEAD"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "ave_abnormal BIG_HEAD");
     assert!(visual_effects(&world, 6481).contains(&14), "pinned on");
     drain(&mut rx);
 
     // Toggling the same name removes it.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("ave_abnormal BIG_HEAD"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "ave_abnormal BIG_HEAD");
     assert!(!visual_effects(&world, 6481).contains(&14), "pinned off");
     drain(&mut rx);
 
     // An unknown name changes nothing.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("ave_abnormal NOT_REAL"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "ave_abnormal NOT_REAL");
     assert!(
         visual_effects(&world, 6481).is_empty(),
         "an unknown effect name is rejected"
@@ -642,62 +547,17 @@ fn admin_setteam_sets_the_aura_color() {
     world.objects.add_components(&6491, TargetRef(Some(6491)));
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("setteam blue"),
-        ]
-        .concat(),
-    );
-    assert_eq!(
-        world.objects.get_component::<Player>(&6491).unwrap().team,
-        1
-    );
+    gm(&mut world, 1, "setteam blue");
+    assert_eq!(world.player(6491).team, 1);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("setteam red"),
-        ]
-        .concat(),
-    );
-    assert_eq!(
-        world.objects.get_component::<Player>(&6491).unwrap().team,
-        2
-    );
+    gm(&mut world, 1, "setteam red");
+    assert_eq!(world.player(6491).team, 2);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("setteam purple"),
-        ]
-        .concat(),
-    );
-    assert_eq!(
-        world.objects.get_component::<Player>(&6491).unwrap().team,
-        2,
-        "bad color leaves it"
-    );
+    gm(&mut world, 1, "setteam purple");
+    assert_eq!(world.player(6491).team, 2, "bad color leaves it");
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("setteam none"),
-        ]
-        .concat(),
-    );
-    assert_eq!(
-        world.objects.get_component::<Player>(&6491).unwrap().team,
-        0
-    );
+    gm(&mut world, 1, "setteam none");
+    assert_eq!(world.player(6491).team, 0);
 }
 
 /// `//para` freezes the target — the block-actions and movement gates both
@@ -718,11 +578,7 @@ fn admin_para_blocks_actions_until_unpara() {
         .add_components(&6492, model::components::combat::TargetRef(Some(6492)));
 
     assert!(!is_blocked_from_actions(&world, 6492));
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("para")].concat(),
-    );
+    gm(&mut world, 1, "para");
     assert!(
         is_blocked_from_actions(&world, 6492),
         "GM paralysis blocks actions"
@@ -740,11 +596,7 @@ fn admin_para_blocks_actions_until_unpara() {
         "PARALYZE visual pinned"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("unpara")].concat(),
-    );
+    gm(&mut world, 1, "unpara");
     assert!(!is_blocked_from_actions(&world, 6492), "released");
     assert!(
         !visual_effects(&world, 6492).contains(&11),
@@ -787,15 +639,7 @@ fn admin_settargetable_blocks_selection() {
     );
     set_target(&mut world, 2, 6494, None);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("settargetable"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "settargetable");
     handle_action(&mut world, 2, &click_gm);
     assert_eq!(
         world
@@ -808,15 +652,7 @@ fn admin_settargetable_blocks_selection() {
         "untargetable GM can't be selected"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("settargetable"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "settargetable");
     handle_action(&mut world, 2, &click_gm);
     assert_eq!(
         world
@@ -848,7 +684,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
     drain(&mut gm_rx);
     drain(&mut obs_rx);
 
-    on_packet(&mut world, 1, build_admin("invis_menu"));
+    gm(&mut world, 1, "invis_menu");
     assert!(
         world
             .objects
@@ -884,13 +720,9 @@ fn admin_invis_menu_hides_and_reserves_panel() {
         "no CharInfo leak to the observer while hidden"
     );
 
-    on_packet(&mut world, 1, build_admin("invis_menu"));
+    gm(&mut world, 1, "invis_menu");
     assert!(
-        !world
-            .objects
-            .get_component::<AdminFlags>(&7101)
-            .unwrap()
-            .hidden,
+        !world.comp::<AdminFlags>(7101).hidden,
         "second press unhides"
     );
     assert!(
@@ -917,15 +749,15 @@ fn vis_and_invis_are_sets_not_toggles() {
             .is_some_and(|f| f.hidden)
     };
 
-    on_packet(&mut world, 1, build_admin("vis"));
+    gm(&mut world, 1, "vis");
     assert!(!hidden(&world), "//vis while visible stays visible");
 
-    on_packet(&mut world, 1, build_admin("invis"));
+    gm(&mut world, 1, "invis");
     assert!(hidden(&world), "//invis hides");
-    on_packet(&mut world, 1, build_admin("invis"));
+    gm(&mut world, 1, "invis");
     assert!(hidden(&world), "//invis is idempotent");
 
-    on_packet(&mut world, 1, build_admin("visible"));
+    gm(&mut world, 1, "visible");
     assert!(!hidden(&world), "//visible unhides");
 }
 
@@ -942,7 +774,7 @@ fn setinvis_toggles_the_targeted_player() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
 
-    on_packet(&mut world, 1, build_admin("setinvis"));
+    gm(&mut world, 1, "setinvis");
     assert!(
         world
             .objects
@@ -960,7 +792,7 @@ fn setinvis_toggles_the_targeted_player() {
 
     // Vanishing cleared the GM's selection; pick the player again.
     world.objects.add_components(&7121, TargetRef(Some(7122)));
-    on_packet(&mut world, 1, build_admin("setinvis"));
+    gm(&mut world, 1, "setinvis");
     assert!(
         world
             .objects
@@ -984,7 +816,7 @@ fn ave_abnormal_without_args_serves_the_paged_effect_list() {
     let mut rx = ingame_player_access(&mut world, 1, 7501, 100);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("ave_abnormal"));
+    gm(&mut world, 1, "ave_abnormal");
     let page0 = drain(&mut rx)
         .iter()
         .filter_map(|p| decode_npc_html(p))
@@ -1009,7 +841,7 @@ fn ave_abnormal_without_args_serves_the_paged_effect_list() {
         page0.contains("bypass -h admin_ave_abnormal 1"),
         "next-page link is `<bypass> <page>`"
     );
-    on_packet(&mut world, 1, build_admin("ave_abnormal 1"));
+    gm(&mut world, 1, "ave_abnormal 1");
     let page1 = drain(&mut rx)
         .iter()
         .filter_map(|p| decode_npc_html(p))
@@ -1026,7 +858,7 @@ fn ave_abnormal_without_args_serves_the_paged_effect_list() {
 
     // A name still toggles, so the buttons work.
     world.objects.add_components(&7501, TargetRef(Some(7501)));
-    on_packet(&mut world, 1, build_admin("ave_abnormal AURA_BUFF"));
+    gm(&mut world, 1, "ave_abnormal AURA_BUFF");
     assert!(
         abnormal::visual_effects(&world, 7501).contains(&57),
         "clicking a button applies the effect"
@@ -1051,7 +883,7 @@ fn effects_panel_menu_commands_reserve_their_pages() {
 
     let click =
         |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, cmd: &str| -> String {
-            on_packet(world, 1, build_admin(cmd));
+            gm(world, 1, cmd);
             drain(rx)
                 .iter()
                 .filter_map(|p| decode_npc_html(p))
@@ -1087,7 +919,7 @@ fn effects_panel_menu_commands_reserve_their_pages() {
         "transform_menu opens the transform sub-page, not gm_menu"
     );
     // A non-menu command must NOT drag a page in.
-    on_packet(&mut world, 1, build_admin("para"));
+    gm(&mut world, 1, "para");
     assert!(
         drain(&mut rx)
             .iter()
@@ -1111,7 +943,7 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
     let mut rx = ingame_player_access(&mut world, 1, 7511, 100);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("ave_abnormal"));
+    gm(&mut world, 1, "ave_abnormal");
     let page0 = drain(&mut rx)
         .iter()
         .filter_map(|p| decode_npc_html(p))
@@ -1148,7 +980,7 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
     );
 
     // The final page is reachable and populated.
-    on_packet(&mut world, 1, build_admin("ave_abnormal 2"));
+    gm(&mut world, 1, "ave_abnormal 2");
     let last = drain(&mut rx)
         .iter()
         .filter_map(|p| decode_npc_html(p))
@@ -1179,21 +1011,11 @@ fn admin_gmspeed_scales_a_targeted_npc() {
         .add_components(&7110, TargetRef(Some(NPC_OID)));
     drain(&mut gm_rx);
 
-    let base_run = world
-        .objects
-        .get_component::<Speeds>(&NPC_OID)
-        .unwrap()
-        .base_run_spd;
-    let gm_run = |world: &World| {
-        world
-            .objects
-            .get_component::<Speeds>(&7110)
-            .unwrap()
-            .run_spd
-    };
+    let base_run = world.comp::<Speeds>(NPC_OID).base_run_spd;
+    let gm_run = |world: &World| world.comp::<Speeds>(7110).run_spd;
     let gm_before = gm_run(&world);
     assert!(gm_before > 0.0, "the GM has a speed to lose");
-    on_packet(&mut world, 1, build_admin("gmspeed 5"));
+    gm(&mut world, 1, "gmspeed 5");
     // `addFixedValue(stat, base × mult)`, as on a player.
     assert_eq!(
         world
@@ -1204,11 +1026,7 @@ fn admin_gmspeed_scales_a_targeted_npc() {
         "the NPC target is scaled"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&NPC_OID)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(NPC_OID).run_spd,
         base_run * 5.0,
         "its run speed fixed at template base × 5"
     );
@@ -1229,15 +1047,7 @@ fn para_sends_the_abnormal_visual_to_the_target() {
     drain(&mut victim_rx);
     world.objects.add_components(&7601, TargetRef(Some(7602)));
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("para_menu"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "para_menu");
 
     let effects = ave_effect_count(&drain(&mut victim_rx));
     assert_eq!(
@@ -1247,15 +1057,7 @@ fn para_sends_the_abnormal_visual_to_the_target() {
     );
 
     // …and lifting it tells them again, with the set back to empty.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("unpara_menu"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "unpara_menu");
     let effects = ave_effect_count(&drain(&mut victim_rx));
     assert_eq!(effects, Some(0), "and about it going away");
 }
@@ -1275,7 +1077,7 @@ fn effect_menu_button_broadcasts_the_msu_and_reserves_the_panel() {
     let mut rx = ingame_player_access(&mut world, 1, 8811, 100);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("effect_menu 1177 1 1"));
+    gm(&mut world, 1, "effect_menu 1177 1 1");
     let pkts = drain(&mut rx);
     let msu = pkts
         .iter()
@@ -1305,7 +1107,7 @@ fn effect_menu_without_a_skill_id_answers_the_usage_line() {
     let mut rx = ingame_player_access(&mut world, 1, 8812, 100);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("effect_menu"));
+    gm(&mut world, 1, "effect_menu");
     let pkts = drain(&mut rx);
     assert!(
         !pkts

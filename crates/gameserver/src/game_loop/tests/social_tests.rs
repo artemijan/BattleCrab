@@ -14,11 +14,7 @@ fn general_chat_is_scoped_to_1250_units() {
     drain(&mut b_rx);
     drain(&mut c_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("hello there", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("hello there", 0, None));
 
     let a_pkts = drain(&mut a_rx);
     assert_eq!(a_pkts.len(), 1, "speaker gets exactly the echo");
@@ -47,10 +43,11 @@ fn whisper_delivers_echoes_and_rejects_offline() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::SAY2], say2_body("psst", 2, Some("p3002"))].concat(),
+        cop::SAY2,
+        say2_body("psst", 2, Some("p3002")),
     );
 
     let b_pkts = drain(&mut b_rx);
@@ -67,10 +64,11 @@ fn whisper_delivers_echoes_and_rejects_offline() {
     assert_eq!(echo_name, "->P3002");
     assert_eq!(echo_tail, Some((0, 1)));
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::SAY2], say2_body("psst", 2, Some("nobody"))].concat(),
+        cop::SAY2,
+        say2_body("psst", 2, Some("nobody")),
     );
     let a_pkts = drain(&mut a_rx);
     assert_eq!(a_pkts.len(), 1);
@@ -92,33 +90,21 @@ fn shout_reaches_region_bucket_and_groupless_chats_reject() {
     drain(&mut a_rx);
     drain(&mut c_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("WTS stuff", 1, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("WTS stuff", 1, None));
     let c_pkts = drain(&mut c_rx);
     assert_eq!(c_pkts.len(), 1, "same (empty) map-region bucket");
     let (_, ty, _, _, _) = parse_creature_say(&c_pkts[0]);
     assert_eq!(ty, 1);
     drain(&mut a_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("anyone?", 3, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("anyone?", 3, None));
     let a_pkts = drain(&mut a_rx);
     assert_eq!(
         sm_id(&a_pkts[0]),
         server_packets::sm_ids::YOU_ARE_NOT_IN_A_PARTY
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("hi clan", 4, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("hi clan", 4, None));
     let a_pkts = drain(&mut a_rx);
     assert_eq!(
         sm_id(&a_pkts[0]),
@@ -126,11 +112,7 @@ fn shout_reaches_region_bucket_and_groupless_chats_reject() {
     );
 
     let long = "x".repeat(106);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(&long, 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(&long, 0, None));
     let a_pkts = drain(&mut a_rx);
     assert_eq!(
         sm_id(&a_pkts[0]),
@@ -150,7 +132,7 @@ fn relation_reflects_party_and_clan() {
     let (mut world, ..) = test_world();
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let snapshot = |w: &World, oid: i32| w.objects.get_component::<Player>(&oid).unwrap().clone();
+    let snapshot = |w: &World, oid: i32| w.player(oid).clone();
 
     // Solo, clanless → 0.
     assert_eq!(
@@ -160,7 +142,7 @@ fn relation_reflects_party_and_clan() {
 
     // Clan member + leader → 0x20 | 0x40.
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.clan_id = 7;
         p.clan_leader = true;
     }
@@ -204,10 +186,11 @@ fn party_invite_accept_builds_party_and_windows() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("p3002", 1)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("p3002", 1),
     );
     let a_pkts = drain(&mut a_rx);
     assert_eq!(
@@ -226,11 +209,7 @@ fn party_invite_accept_builds_party_and_windows() {
     assert!(world.objects.has_component::<PendingRequest>(&3001));
     assert!(world.objects.has_component::<PendingRequest>(&3002));
 
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(1)].concat(),
-    );
+    send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(1));
 
     let a_pkts = drain(&mut a_rx);
     assert!(
@@ -306,11 +285,7 @@ fn party_invite_timeout_is_the_configured_one() {
 
     advance_ticks(&mut world, 5 * 10);
     drain(&mut a_rx);
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(0)].concat(),
-    );
+    send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(0));
     assert!(
         has_opcode(&drain(&mut a_rx), server_packets::opcodes::JOIN_PARTY),
         "the decline at the end of the bar reaches the inviter"
@@ -338,15 +313,17 @@ fn party_invite_decline_and_guards() {
     drain(&mut c_rx);
 
     // A invites B; C tries to invite the busy B → SM 153 after the SM 105.
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 0),
     );
-    on_packet(
+    send(
         &mut world,
         3,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 0),
     );
     let c_sms = ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
@@ -356,11 +333,7 @@ fn party_invite_decline_and_guards() {
 
     // B declines: A gets JoinParty(0), the embryo party dies.
     drain(&mut a_rx);
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(0)].concat(),
-    );
+    send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(0));
     let a_pkts = drain(&mut a_rx);
     let jp = a_pkts
         .iter()
@@ -383,10 +356,11 @@ fn party_invite_decline_and_guards() {
     // player → SM 160.
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     drain(&mut b_rx);
-    on_packet(
+    send(
         &mut world,
         2,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3003", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3003", 0),
     );
     let b_sms = ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
@@ -394,10 +368,11 @@ fn party_invite_decline_and_guards() {
         "{b_sms:?}"
     );
     drain(&mut c_rx);
-    on_packet(
+    send(
         &mut world,
         3,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 0),
     );
     let c_sms = ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
@@ -417,10 +392,11 @@ fn party_invite_timeout_drops_embryo_party() {
     let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
     drain(&mut a_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 0),
     );
     assert_eq!(world.parties.len(), 1);
     drain(&mut a_rx);
@@ -445,10 +421,11 @@ fn party_invitee_leaving_tells_the_inviter() {
     let (mut world, ..) = test_world();
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 0),
     );
     drain(&mut a_rx);
     world.clients.remove(&2);
@@ -518,10 +495,11 @@ fn party_leadership_oust_and_change() {
 
     // New leader B ousts C → 2-member party disbands instead (the 2-left
     // rule), C sees the expelled SM.
-    on_packet(
+    send(
         &mut world,
         2,
-        [vec![cop::REQUEST_OUST_PARTY_MEMBER], name_body("P3003")].concat(),
+        cop::REQUEST_OUST_PARTY_MEMBER,
+        name_body("P3003"),
     );
     let c_pkts = drain(&mut c_rx);
     assert!(
@@ -536,10 +514,11 @@ fn party_leadership_oust_and_change() {
     drain(&mut a2_rx);
     drain(&mut b_rx);
     drain(&mut c_rx);
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_OUST_PARTY_MEMBER], name_body("P3002")].concat(),
+        cop::REQUEST_OUST_PARTY_MEMBER,
+        name_body("P3002"),
     );
     let b_pkts = drain(&mut b_rx);
     assert!(
@@ -564,10 +543,10 @@ fn party_leadership_oust_and_change() {
     // Change leader to C; a repeat naming the (new) leader → SM 1401 quirk
     // (sent to the requestor, who is no longer leader → silently ignored, so
     // name the current leader from the current leader instead).
-    on_packet(&mut world, 1, ex_packet(0x0C, &name_body("P3003")));
+    send_ex(&mut world, 1, 0x0C, &name_body("P3003"));
     assert_eq!(world.parties[&party_id].members, vec![3003, 3004]);
     drain(&mut c_rx);
-    on_packet(&mut world, 3, ex_packet(0x0C, &name_body("P3003")));
+    send_ex(&mut world, 3, 0x0C, &name_body("P3003"));
     let c_sms = ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
         c_sms.contains(&server_packets::sm_ids::SLOW_DOWN_YOU_ARE_ALREADY_THE_PARTY_LEADER),
@@ -589,7 +568,7 @@ fn party_loot_change_vote_and_timeout() {
     drain(&mut c_rx);
 
     // Leader proposes Random (1): members get the FE:C0 ask, leader SM 3135.
-    on_packet(&mut world, 1, ex_packet(0x75, &int_body(1)));
+    send_ex(&mut world, 1, 0x75, &int_body(1));
     assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::EX).contains(&0xC0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -597,8 +576,8 @@ fn party_loot_change_vote_and_timeout() {
     );
 
     // Both members agree → applied everywhere.
-    on_packet(&mut world, 2, ex_packet(0x76, &int_body(1)));
-    on_packet(&mut world, 3, ex_packet(0x76, &int_body(1)));
+    send_ex(&mut world, 2, 0x76, &int_body(1));
+    send_ex(&mut world, 3, 0x76, &int_body(1));
     let a_pkts = drain(&mut a_rx);
     assert!(
         ids_after_opcode(&a_pkts, server_packets::opcodes::EX).contains(&0xC1),
@@ -611,7 +590,7 @@ fn party_loot_change_vote_and_timeout() {
     assert_eq!(world.parties[&party_id].distribution, LootRule::Random);
 
     // Second proposal times out → cancelled, rule unchanged.
-    on_packet(&mut world, 1, ex_packet(0x75, &int_body(3)));
+    send_ex(&mut world, 1, 0x75, &int_body(3));
     drain(&mut a_rx);
     advance_ticks(&mut world, 151);
     let a_pkts = drain(&mut a_rx);
@@ -634,11 +613,7 @@ fn party_chat_reaches_members_only() {
     drain(&mut b_rx);
     drain(&mut c_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("inc mob", 3, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("inc mob", 3, None));
     let (_, ty, _, text, _) = parse_creature_say(&drain(&mut b_rx)[0]);
     assert_eq!((ty, text.as_str()), (3, "inc mob"));
     assert_eq!(drain(&mut a_rx).len(), 1, "speaker echo");
@@ -687,16 +662,13 @@ fn party_position_broadcast_ticks() {
     drain(&mut a_rx);
     drain(&mut b_rx);
     // Through the real flow so the broadcast task starts.
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 0)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 0),
     );
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(1)].concat(),
-    );
+    send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(1));
     drain(&mut a_rx);
     drain(&mut b_rx);
 
@@ -741,7 +713,7 @@ fn party_kill_splits_xp_and_sp() {
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     for oid in [3001, 3002] {
-        world.objects.get_component_mut::<Player>(&oid).unwrap().exp = 4000;
+        world.player_mut(oid).exp = 4000;
     }
 
     let npc_oid = NPC_OID + 21;
@@ -772,15 +744,15 @@ fn party_kill_splits_xp_and_sp() {
         pvit(&world, npc_oid).dead || world.objects.get_component::<Vitals>(&npc_oid).is_none(),
         "monster died"
     );
-    let a_exp = world.objects.get_component::<Player>(&3001).unwrap().exp;
-    let b_exp = world.objects.get_component::<Player>(&3002).unwrap().exp;
+    let a_exp = world.player(3001).exp;
+    let b_exp = world.player(3002).exp;
     assert_eq!(a_exp, 4000 + 1300, "killer: 2000 × 1.3 bonus × 25/50");
     assert_eq!(
         b_exp,
         4000 + 1300,
         "idle member gets the same equal-level share"
     );
-    let b_sp = world.objects.get_component::<Player>(&3002).unwrap().sp;
+    let b_sp = world.player(3002).sp;
     assert_eq!(b_sp, 65, "SP: 100 × 1.3 / 2");
 }
 
@@ -912,10 +884,11 @@ fn friend_invite_accept_and_whisper_mask() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_FRIEND_INVITE], name_body("p3002")].concat(),
+        cop::REQUEST_FRIEND_INVITE,
+        name_body("p3002"),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -926,14 +899,11 @@ fn friend_invite_accept_and_whisper_mask() {
         server_packets::opcodes::FRIEND_ADD_REQUEST
     ));
 
-    on_packet(
+    send(
         &mut world,
         2,
-        [
-            vec![cop::REQUEST_ANSWER_FRIEND_INVITE],
-            friend_answer_body(1),
-        ]
-        .concat(),
+        cop::REQUEST_ANSWER_FRIEND_INVITE,
+        friend_answer_body(1),
     );
     let a_pkts = drain(&mut a_rx);
     let a_sms = ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
@@ -958,16 +928,13 @@ fn friend_invite_accept_and_whisper_mask() {
         server_packets::opcodes::FRIEND_ADD_REQUEST_RESULT
     ));
 
-    let a_friends = world.objects.get_component::<Friends>(&3001).unwrap();
+    let a_friends = world.comp::<Friends>(3001);
     assert_eq!(a_friends.0.len(), 1);
     assert_eq!(
         (a_friends.0[0].char_id, a_friends.0[0].name.as_str()),
         (3002, "P3002")
     );
-    assert_eq!(
-        world.objects.get_component::<Friends>(&3002).unwrap().0[0].char_id,
-        3001
-    );
+    assert_eq!(world.comp::<Friends>(3002).0[0].char_id, 3001);
 
     let mut saw_insert = false;
     while let Ok(cmd) = db_rx.try_recv() {
@@ -979,11 +946,7 @@ fn friend_invite_accept_and_whisper_mask() {
     assert!(saw_insert, "friendship persisted");
 
     // Whisper now carries the friend relation bit (receiver's view).
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("hey", 2, Some("P3002"))].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("hey", 2, Some("P3002")));
     let (_, _, _, _, tail) = parse_creature_say(&drain(&mut b_rx)[0]);
     assert_eq!(tail, Some((0x01, 1)), "friend bit set");
 }
@@ -1004,10 +967,11 @@ fn friend_delete_and_messages() {
     let mut msg = PacketWriter::new();
     msg.write_string("meet at giran");
     msg.write_string("P3002");
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_SEND_FRIEND_MSG], msg.into_bytes()].concat(),
+        cop::REQUEST_SEND_FRIEND_MSG,
+        msg.into_bytes(),
     );
     let b_pkts = drain(&mut b_rx);
     let say = b_pkts
@@ -1023,21 +987,13 @@ fn friend_delete_and_messages() {
     // Delete: both lists + both clients + the DB pair, and the remover's
     // memo on the ex-friend (`CharInfoTable.removeFriendMemo`).
     world
-        .objects
-        .get_component_mut::<data::model::components::social::FriendMemos>(&3001)
-        .expect("memos")
+        .comp_mut::<data::model::components::social::FriendMemos>(3001)
         .0
         .insert(3002, "old note".into());
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::REQUEST_FRIEND_DEL], name_body("p3002")].concat(),
-    );
+    send(&mut world, 1, cop::REQUEST_FRIEND_DEL, name_body("p3002"));
     assert!(
         !world
-            .objects
-            .get_component::<data::model::components::social::FriendMemos>(&3001)
-            .expect("memos")
+            .comp::<data::model::components::social::FriendMemos>(3001)
             .0
             .contains_key(&3002),
         "the memo goes with the friendship"
@@ -1052,22 +1008,8 @@ fn friend_delete_and_messages() {
         &drain(&mut b_rx),
         server_packets::opcodes::FRIEND_REMOVE
     ));
-    assert!(
-        world
-            .objects
-            .get_component::<Friends>(&3001)
-            .unwrap()
-            .0
-            .is_empty()
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<Friends>(&3002)
-            .unwrap()
-            .0
-            .is_empty()
-    );
+    assert!(world.comp::<Friends>(3001).0.is_empty());
+    assert!(world.comp::<Friends>(3002).0.is_empty());
     let mut saw_delete = false;
     while let Ok(cmd) = db_rx.try_recv() {
         if let db::DbCommand::DeleteFriendPair { a, b } = cmd {
@@ -1081,20 +1023,17 @@ fn friend_delete_and_messages() {
     let mut msg = PacketWriter::new();
     msg.write_string("hello?");
     msg.write_string("P3002");
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_SEND_FRIEND_MSG], msg.into_bytes()].concat(),
+        cop::REQUEST_SEND_FRIEND_MSG,
+        msg.into_bytes(),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::THAT_PLAYER_IS_NOT_ONLINE)
     );
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::REQUEST_FRIEND_DEL], name_body("P3002")].concat(),
-    );
+    send(&mut world, 1, cop::REQUEST_FRIEND_DEL, name_body("P3002"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::C1_IS_NOT_ON_YOUR_FRIEND_LIST)
@@ -1115,12 +1054,7 @@ fn friend_login_logout_notifications() {
             level: 1,
             class_id: 0,
         };
-        world
-            .objects
-            .get_component_mut::<Friends>(&3001)
-            .unwrap()
-            .0
-            .push(p);
+        world.comp_mut::<Friends>(3001).0.push(p);
     }
     drain(&mut a_rx);
 
@@ -1200,11 +1134,7 @@ fn whisper_to_silenced_player_is_refused() {
     world.objects.add_components(&6482, f);
 
     // Whisper (chat type 2) to "P6482".
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body("hi", 2, Some("P6482"))].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body("hi", 2, Some("P6482")));
     let sender_pkts = drain(&mut sender_rx);
     assert!(
         has_system_message(&sender_pkts, 145),
@@ -1236,11 +1166,7 @@ fn the_online_command_counts_players() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut a_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".online", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".online", 0, None));
     let out = drain(&mut a_rx);
     assert_eq!(
         out.iter().filter_map(|p| sysmsg_text(p)).next().as_deref(),
@@ -1256,11 +1182,7 @@ fn the_online_command_counts_players() {
     let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
     drain(&mut a_rx);
     drain(&mut b_rx);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".online", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".online", 0, None));
     assert_eq!(
         drain(&mut a_rx)
             .iter()
@@ -1273,11 +1195,7 @@ fn the_online_command_counts_players() {
     // Flag off → not a command any more, so it goes out as ordinary chat.
     world.cfg.custom_misc.online_command = false;
     drain(&mut a_rx);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".online", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".online", 0, None));
     assert!(
         drain(&mut a_rx)
             .iter()
@@ -1297,14 +1215,11 @@ fn a_voiced_command_with_a_bad_item_link_is_dropped() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut a_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body(".online \u{8}Type=1 ID=999999 Color=0\u{8}", 0, None),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body(".online \u{8}Type=1 ID=999999 Color=0\u{8}", 0, None),
     );
     let out = drain(&mut a_rx);
     assert!(
@@ -1348,11 +1263,7 @@ fn banking_swaps_adena_for_goldbars() {
 
     // Broke: the shortfall is explained, nothing moves.
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".deposit", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".deposit", 0, None));
     assert!(
         drain(&mut rx)
             .iter()
@@ -1370,20 +1281,12 @@ fn banking_swaps_adena_for_goldbars() {
             .unwrap()
             .add_item(&data.item_data, 0x7000_0500, ADENA, 1_000_000);
     }
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".deposit", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".deposit", 0, None));
     assert_eq!(count(&world, GOLDBAR), 1, "a goldbar was minted");
     assert_eq!(count(&world, ADENA), 0, "and the adena spent");
 
     // …and back again.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".withdraw", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".withdraw", 0, None));
     assert_eq!(count(&world, GOLDBAR), 0);
     assert_eq!(
         count(&world, ADENA),
@@ -1404,23 +1307,21 @@ fn a_walker_whisper_kicks_the_sender() {
     drain(&mut a_rx);
 
     // General chat with a bot verb is left alone.
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::SAY2], say2_body("USESKILL 1177", 0, None)].concat(),
+        cop::SAY2,
+        say2_body("USESKILL 1177", 0, None),
     );
     assert!(world.clients.contains_key(&1), "still connected");
 
     // The same text whispered is an emulator giveaway — the punish task warns
     // at once and kicks 5 seconds later (Java `handleIllegalPlayerAction`).
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body("USESKILL 1177", 2, Some("P3002")),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body("USESKILL 1177", 2, Some("P3002")),
     );
     assert!(world.clients.contains_key(&1), "warned but not yet kicked");
     advance_ticks(&mut world, 51);
@@ -1607,7 +1508,7 @@ fn a_disallowed_race_cannot_be_created() {
         body[at..at + 4].copy_from_slice(&race.to_le_bytes());
         body[at + 4..at + 8].copy_from_slice(&i32::from(female).to_le_bytes());
         drain_db(&mut db_rx);
-        on_packet(world, 1, [vec![cop::CHARACTER_CREATE], body].concat());
+        send(world, 1, cop::CHARACTER_CREATE, body);
         match drain_db(&mut db_rx).as_slice() {
             [db::DbCommand::CreateCharacter { data, .. }] => Some((data.class_id, data.race)),
             [db::DbCommand::RefuseCharacterCreate { account, name, .. }] => {
@@ -1711,11 +1612,7 @@ fn a_pvp_kill_pays_the_killer() {
     // that block returns early in a PvP zone, which would have made
     // `DisableRewardsInPvpZones` dead config.
     world.cfg.pvp_reward.disable_in_pvp_zones = true;
-    world
-        .objects
-        .get_component_mut::<ZoneFlags>(&VICTIM)
-        .unwrap()
-        .mask |= data::zone_data::ZoneKind::Pvp.bit();
+    world.comp_mut::<ZoneFlags>(VICTIM).mask |= data::zone_data::ZoneKind::Pvp.bit();
     crate::game_loop::combat::pvp::pay_kill_reward(&mut world, KILLER, VICTIM);
     assert_eq!(paid(&world), 300_000, "no reward inside a PvP zone");
 
@@ -1753,46 +1650,21 @@ fn the_pvp_ladder_retitles_the_killer() {
         ],
     };
     let set_title = |w: &mut World, t: &str| {
-        w.objects.get_component_mut::<Player>(&3001).unwrap().title = t.to_string();
+        w.player_mut(3001).title = t.to_string();
     };
-    let title_of = |w: &World| {
-        w.objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .title
-            .clone()
-    };
+    let title_of = |w: &World| w.player(3001).title.clone();
 
     set_title(&mut world, "Mine");
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .pvp_kills = 1;
+    world.player_mut(3001).pvp_kills = 1;
     crate::game_loop::combat::pvp::update_pvp_title_and_color(&mut world, 3001, false);
     assert_eq!(title_of(&world), "Mine", "below the first rung, untouched");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .pvp_kills = 2;
+    world.player_mut(3001).pvp_kills = 2;
     crate::game_loop::combat::pvp::update_pvp_title_and_color(&mut world, 3001, false);
     assert_eq!(title_of(&world), "® Sergeant ®");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .title_color,
-        0x9C_9C_9C
-    );
+    assert_eq!(world.player(3001).title_color, 0x9C_9C_9C);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .pvp_kills = 99;
+    world.player_mut(3001).pvp_kills = 99;
     crate::game_loop::combat::pvp::update_pvp_title_and_color(&mut world, 3001, false);
     assert_eq!(
         title_of(&world),

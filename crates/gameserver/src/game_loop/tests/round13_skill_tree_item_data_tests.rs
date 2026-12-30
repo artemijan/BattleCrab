@@ -7,7 +7,6 @@
 use super::*;
 use crate::game_loop::items::{cursed_weapon, ground_items};
 use crate::game_loop::stats::passive_skills;
-use data::model::Player;
 use data::model::components::skills::{Buffs, OptionSkills, SkillBook};
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::stats::{Stat, StatModifierType};
@@ -222,10 +221,7 @@ fn a_talisman_pumps_its_own_variant() {
     items::use_equipable_item(&mut world, 1, PLAYER, oid);
     passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
 
-    let options = world
-        .objects
-        .get_component::<OptionSkills>(&PLAYER)
-        .unwrap();
+    let options = world.comp::<OptionSkills>(PLAYER);
     assert_eq!(options.0.get(&TALISMAN_SKILL), Some(&1));
     assert_eq!(options.sub_level(TALISMAN_SKILL), SUB_LEVEL);
     assert_eq!(
@@ -234,10 +230,7 @@ fn a_talisman_pumps_its_own_variant() {
     );
 
     items::use_equipable_item(&mut world, 1, PLAYER, oid);
-    let options = world
-        .objects
-        .get_component::<OptionSkills>(&PLAYER)
-        .unwrap();
+    let options = world.comp::<OptionSkills>(PLAYER);
     assert_eq!(options.sub_level(TALISMAN_SKILL), 0, "taken off");
     assert!(pumped_effects(&world, PLAYER, TALISMAN_SKILL).is_none());
 }
@@ -359,11 +352,7 @@ fn a_second_cursed_weapon_picked_up_disappears_with_an_announce() {
     let (mut world, mut db_rx) = cursed_world();
     let _k = ingame_player_access(&mut world, 1, 6103, 0);
     let mut picker = ingame_player_access(&mut world, 2, 6104, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&6104)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8689;
+    world.player_mut(6104).cursed_weapon_equipped_id = 8689;
     add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, 6103);
@@ -483,9 +472,7 @@ fn losing_nobless_ends_its_running_buffs() {
     crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, true);
     assert!(
         world
-            .objects
-            .get_component::<SkillBook>(&PLAYER)
-            .unwrap()
+            .comp::<SkillBook>(PLAYER)
             .0
             .contains_key(&NOBLESSE_BLESSING)
     );

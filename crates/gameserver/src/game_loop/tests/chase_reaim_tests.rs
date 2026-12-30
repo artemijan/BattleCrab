@@ -21,7 +21,7 @@
 
 use super::chase_parity_tests::swung;
 use super::*;
-use data::model::components::space::{Following, Movement, Position};
+use data::model::components::space::{Following, Movement};
 
 const PLAYER_OID: i32 = 3001;
 
@@ -119,26 +119,12 @@ fn a_re_aim_walks_toward_the_live_position() {
     let (mut world, mut rx) = attack_gremlin_at(2000, npc_oid, 0);
     drain(&mut rx);
     advance_world(&mut world, 5);
-    world
-        .objects
-        .get_component_mut::<Position>(&npc_oid)
-        .unwrap()
-        .y = 600;
+    world.position_mut(npc_oid).y = 600;
     advance_world(&mut world, 4);
-    let before_dest_y = world
-        .objects
-        .get_component::<Movement>(&PLAYER_OID)
-        .unwrap()
-        .0
-        .dest_y;
+    let before_dest_y = world.comp::<Movement>(PLAYER_OID).0.dest_y;
     assert_eq!(before_dest_y, 0, "tick 9: still the click's walk");
     advance_world(&mut world, 1);
-    let after_dest_y = world
-        .objects
-        .get_component::<Movement>(&PLAYER_OID)
-        .unwrap()
-        .0
-        .dest_y;
+    let after_dest_y = world.comp::<Movement>(PLAYER_OID).0.dest_y;
     assert!(
         after_dest_y > 500,
         "tick 10 re-aims at y 600 (got {after_dest_y})"
@@ -202,16 +188,8 @@ fn an_ended_walk_inside_the_slack_engages_off_the_grid() {
     assert!(!world.tick.is_multiple_of(5));
     drain(&mut rx);
     crate::game_loop::space::position::stop_movement(&mut world, PLAYER_OID);
-    let px = world
-        .objects
-        .get_component::<Position>(&PLAYER_OID)
-        .unwrap()
-        .x;
-    world
-        .objects
-        .get_component_mut::<Position>(&npc_oid)
-        .unwrap()
-        .x = px + 100;
+    let px = world.position(PLAYER_OID).x;
+    world.position_mut(npc_oid).x = px + 100;
     for _ in 0..4 {
         world.force_rolls([0, 0, 0, 99, 10]);
     }

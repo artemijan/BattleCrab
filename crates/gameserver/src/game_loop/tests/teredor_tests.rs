@@ -235,10 +235,7 @@ fn the_eggs_of_teredor_and_q460() {
     let mut seen = eggs_near(&world, id, nest, 500);
     assert!(seen.len() >= 2, "{}", seen.len());
     let broken = seen.pop().unwrap();
-    let vitals = world
-        .objects
-        .get_component_mut::<model::components::stats::Vitals>(&broken)
-        .unwrap();
+    let vitals = world.vitals_mut(broken);
     vitals.dead = true;
     assert!(alive(&world, id, AWAKENED).is_empty());
     walk_in(&mut world, beside);

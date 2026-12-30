@@ -13,16 +13,8 @@ fn queued_action_slot_is_last_click_wins() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(3001).run_spd = 100.0;
+    world.comp_mut::<Speeds>(3001).running = true;
 
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
@@ -49,10 +41,7 @@ fn queued_action_slot_is_last_click_wins() {
     // Cast end: the last click (move) replays; no second cast starts.
     advance_ticks(&mut world, 45);
     assert!(!world.objects.has_component::<Casting>(&3001));
-    let mv = world
-        .objects
-        .get_component::<Movement>(&3001)
-        .expect("move started at cast end");
+    let mv = world.comp::<Movement>(3001);
     assert_eq!((mv.0.dest_x, mv.0.dest_y), (600, 0));
 }
 
@@ -71,10 +60,7 @@ fn action_selects_switches_and_cancels_target() {
 
     handle_action(&mut world, 1, &action_body(3002, 0));
 
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(3002)
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(3002));
     // `Player.setTarget`: `ValidateLocation` for any creature but oneself,
     // and the target's (here empty) buff row every time.
     assert_eq!(
@@ -122,10 +108,7 @@ fn action_selects_switches_and_cancels_target() {
 
     // Cancel.
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        None
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, None);
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::TARGET_UNSELECTED,
@@ -139,10 +122,7 @@ fn action_selects_switches_and_cancels_target() {
     // Self-click: same select path as any other player target (Java
     // routes self-clicks through `PlayerAction` too).
     handle_action(&mut world, 1, &action_body(3001, 0));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(3001)
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(3001));
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MY_TARGET_SELECTED
@@ -214,16 +194,8 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
     // released with an explicit TargetUnselected *before* the DeleteObject
     // (Java `switchRegion` runs `setTarget(null)` first, and the self-directed
     // TargetUnselected is what clears this client's ground ring).
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&3001)
-        .unwrap()
-        .0 = Some(NPC_OID);
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 10;
+    world.comp_mut::<TargetRef>(3001).0 = Some(NPC_OID);
+    world.position_mut(3001).x = 10;
     visibility::update_region(&mut world, 3001);
     let packets = drain(&mut rx);
     let unselect_at = packets
@@ -248,18 +220,14 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
         NPC_OID
     );
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         None,
         "dangling NPC target dropped"
     );
 
     // Walk back into range: the NPC re-enters via NpcInfo only — no selection
     // packets, and the target stays dropped (the walk-away-and-back ring bug).
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 2 * 2048 + 10;
+    world.position_mut(3001).x = 2 * 2048 + 10;
     visibility::update_region(&mut world, 3001);
     let packets = drain(&mut rx);
     assert!(
@@ -276,7 +244,7 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
         "coming back must not touch target state"
     );
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         None,
         "target stays dropped after returning"
     );
@@ -293,10 +261,7 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(NPC_OID)
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(NPC_OID));
     assert_eq!(
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::VALIDATE_LOCATION
@@ -356,7 +321,7 @@ fn shift_click_npc_opens_view_window_when_alt_game_view_npc() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
 
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         Some(NPC_OID),
         "target set like NpcActionShift"
     );
@@ -399,7 +364,6 @@ fn the_npc_info_pages_read_the_templates_elements() {
 /// of their max MP, a tenth of it each effect tick.
 #[test]
 fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
-    use data::model::components::stats::Vitals;
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -412,12 +376,12 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     });
     world.data.npc_data.insert_for_test(t);
     let max_mp = {
-        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        let v = world.vitals_mut(3001);
         v.max_mp = 1000;
         v.cur_mp = 0.0;
         f64::from(v.max_mp)
     };
-    let mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().cur_mp;
+    let mp = |world: &World| world.vitals(3001).cur_mp;
 
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
     assert_eq!(mp(&world), 0.0, "nothing at once");
@@ -483,10 +447,7 @@ fn shift_click_npc_without_alt_game_view_npc_only_selects() {
 
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
 
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(NPC_OID)
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(NPC_OID));
     assert!(
         !drain(&mut rx)
             .iter()
@@ -512,7 +473,7 @@ fn gm_shift_click_npc_opens_admin_npc_info_window() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
 
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         Some(NPC_OID),
         "NpcActionShift sets the target before sending the html"
     );
@@ -675,11 +636,7 @@ fn npc_view_skills_page_lists_the_npcs_skills() {
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("NpcViewMod skills {NPC_OID}")),
-    );
+    bypass(&mut world, 1, &format!("NpcViewMod skills {NPC_OID}"));
 
     let html = drain(&mut rx)
         .iter()
@@ -726,11 +683,7 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
     );
     world.objects.add_components(&NPC_OID, list);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("NpcViewMod aggrolist {NPC_OID}")),
-    );
+    bypass(&mut world, 1, &format!("NpcViewMod aggrolist {NPC_OID}"));
 
     let html = drain(&mut rx)
         .iter()
@@ -762,7 +715,7 @@ fn npc_view_verbs_fall_back_to_the_current_target() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0)); // select it
     drain(&mut rx);
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("NpcViewMod skills"));
+    bypass(&mut world, 1, "NpcViewMod skills");
 
     assert!(
         drain(&mut rx)
@@ -817,10 +770,10 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("NpcViewMod dropList DROP {NPC_OID}")),
+        &format!("NpcViewMod dropList DROP {NPC_OID}"),
     );
 
     let pkts = drain(&mut rx);
@@ -865,11 +818,7 @@ fn action_on_far_npc_walks_in_then_opens_chat_window() {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 2000, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(3001).run_spd = 100.0;
 
     // First click: select (far away, selection itself isn't range-gated).
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
@@ -935,11 +884,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     // `npc_`-prefixed command on an in-range NPC whose verb has no handler
     // (log-drop): the `ActionFailed` terminator still arrives — Java sends it
     // from the `npc_` branch regardless of the outcome.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_NoSuchVerb")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_NoSuchVerb"));
     assert_eq!(
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL
@@ -949,11 +894,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     // A handled verb answers before that terminator: `Chat 0` sends the NPC's
     // dialog page (here the "text is missing" stub — this world has no html
     // root), then `showChatWindow`'s own `ActionFailed`, then the bypass's.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Chat 0")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Chat 0"));
     assert_eq!(
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::NPC_HTML_MESSAGE
@@ -969,7 +910,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     // Malformed `npc_` forms never act but still terminate: missing command
     // tail, non-numeric id, unknown object id.
     for cmd in ["npc_12345", "npc_x_y", "npc_999_Chat 0"] {
-        handle_request_bypass_to_server(&mut world, 1, &bypass_body(cmd));
+        bypass(&mut world, 1, cmd);
         assert_eq!(
             rx.try_recv().unwrap()[0],
             server_packets::opcodes::ACTION_FAIL,
@@ -980,14 +921,14 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
 
     // Empty and unknown bare commands drop silently (deviation: Java
     // disconnects on empty; unhandled prefixes only log there too).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(""));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("no_such_command"));
+    bypass(&mut world, 1, "");
+    bypass(&mut world, 1, "no_such_command");
     assert!(rx.try_recv().is_err());
 
     // Bare `Quest` with no LastFolkNpc (fresh player who never clicked an
     // NPC): dropped, no packets, no panic.
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    handle_request_bypass_to_server(&mut world, 2, &bypass_body("Script"));
+    bypass(&mut world, 2, "Script");
     assert!(rx2.try_recv().is_err());
 }
 
@@ -1028,11 +969,7 @@ fn chat_bypass_walks_merchant_dialog_pages() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     let landing = drain(&mut rx).iter().find_map(|p| decode_npc_html(p));
     // The trade button: the page it names.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Chat 2")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Chat 2"));
     let page = drain(&mut rx).iter().find_map(|p| decode_npc_html(p));
     let _ = std::fs::remove_dir_all(&root);
 
@@ -1059,16 +996,8 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
     let (mut world, ..) = test_world();
     let mut mover_rx = ingame_player(&mut world, 1, 6201, 0, 0, 0);
     let mut watcher_rx = ingame_player(&mut world, 2, 6202, 3000, 0, 0); // region (1,0)
-    world
-        .objects
-        .get_component_mut::<Speeds>(&6201)
-        .unwrap()
-        .run_spd = 500.0;
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&6202)
-        .unwrap()
-        .0 = Some(6201);
+    world.comp_mut::<Speeds>(6201).run_spd = 500.0;
+    world.comp_mut::<TargetRef>(6202).0 = Some(6201);
 
     // Walk west: region 0 → -1 → -2; (−1,0) is no longer adjacent to (1,0).
     handle_move_to_location(&mut world, 1, &move_body((-2500, 0, 0), (0, 0, 0), 1));
@@ -1117,7 +1046,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
     assert_eq!(arrival[0], server_packets::opcodes::MOVE_TO_LOCATION);
     assert_eq!(delete_object_id(rest.last().unwrap()), 6202);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&6202).unwrap().0,
+        world.comp::<TargetRef>(6202).0,
         None,
         "dangling target dropped"
     );
@@ -1235,11 +1164,7 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     let plain =
         game_loop::npc::spawn::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&plain)
-            .unwrap()
-            .enchant_effect,
+        world.comp::<model::npc::Npc>(plain).enchant_effect,
         3,
         "config off falls back to <equipment weaponEnchant>"
     );
@@ -1250,11 +1175,7 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     for _ in 0..60 {
         let oid =
             game_loop::npc::spawn::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
-        let e = world
-            .objects
-            .get_component::<model::npc::Npc>(&oid)
-            .unwrap()
-            .enchant_effect;
+        let e = world.comp::<model::npc::Npc>(oid).enchant_effect;
         assert!(
             (4..=21).contains(&e),
             "roll {e} outside Java's Rnd.get(4, 21)"
@@ -1323,7 +1244,7 @@ fn a_chance_location_line_spawns_where_its_roll_lands() {
     let idx = world.data.spawn_data.spawns.len() - 1;
     for _ in 0..5 {
         let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
-        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        let pos = world.position(oid);
         assert_eq!(pos.x, 2000);
     }
 }
@@ -1353,7 +1274,7 @@ fn a_territory_spawn_avoids_its_banned_territory() {
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     for _ in 0..20 {
         let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
-        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        let pos = world.position(oid);
         // `Rectangle.contains`: the banned square's far edge (x = 500) is
         // outside it, so 500 itself is a legal point (the old `> 500` failed
         // about one run in fifty, on CI once).
@@ -1377,7 +1298,7 @@ fn an_npc_spawns_at_its_whole_maximum() {
     (t.base_con, t.base_men) = (0, 0);
     world.data.npc_data.insert_for_test(t);
     let mob = game_loop::npc::spawn::spawn_npc_at(&mut world, 90303, 0, 0, 0, 0).expect("spawned");
-    let v = world.objects.get_component::<Vitals>(&mob).unwrap();
+    let v = world.vitals(mob);
     assert_eq!((v.max_hp, v.max_mp), (127, 40));
     assert_eq!((v.cur_hp, v.cur_mp), (127.0, 40.0));
 }
@@ -1549,10 +1470,7 @@ fn a_target_up_to_3000_away_in_z_can_be_selected() {
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 2000);
     let _c = ingame_player(&mut world, 3, 3003, 0, 0, 3500);
     game_loop::combat::target::set_target(&mut world, 1, 3001, Some(3002));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(3002)
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(3002));
     game_loop::combat::target::set_target(&mut world, 1, 3001, Some(3003));
     assert_eq!(
         world
@@ -1573,7 +1491,7 @@ fn action_refuses_bad_ids_and_other_instances() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut a_rx);
-    let target = |w: &World| w.objects.get_component::<TargetRef>(&3001).unwrap().0;
+    let target = |w: &World| w.comp::<TargetRef>(3001).0;
 
     handle_action(&mut world, 1, &action_body(3002, 2));
     assert_eq!(target(&world), None, "action id 2 selects nothing");
@@ -1646,18 +1564,18 @@ fn the_boot_pass_places_every_spawnable_line() {
     let &[guide] = world.npcs_with_id(GUIDE) else {
         panic!("one guide");
     };
-    let pos = world.objects.get_component::<Position>(&guide).unwrap();
+    let pos = world.position(guide);
     assert_eq!(
         (pos.x, pos.y, pos.z, pos.heading),
         (47_984, 186_832, -3480, 42_000)
     );
-    let cell = world.objects.get_component::<RegionCell>(&guide).unwrap();
+    let cell = world.comp::<RegionCell>(guide);
     assert_eq!(cell.0, region_of(47_984, 186_832, -3480));
 
     let mut indexed: Vec<i32> = Vec::new();
     for (region, ids) in world.npc_regions.iter() {
         for id in ids {
-            let cell = world.objects.get_component::<RegionCell>(id).unwrap();
+            let cell = world.comp::<RegionCell>(*id);
             assert_eq!(cell.0, region);
             indexed.push(*id);
         }

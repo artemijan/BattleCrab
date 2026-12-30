@@ -10,7 +10,6 @@
 use super::*;
 use crate::game_loop::space::position;
 
-use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
 
 const PLAYER: i32 = 3001;
@@ -28,7 +27,7 @@ fn place_dragged_mob(
 ) -> i32 {
     add_test_npc(world, MOB, MOB_ID, type_name, 20, at.0, at.1, 0);
     {
-        let npc = world.objects.get_component_mut::<Npc>(&MOB).unwrap();
+        let npc = world.comp_mut::<Npc>(MOB);
         npc.spawn_loc = home;
         npc.chase_range = chase_range;
     }
@@ -38,7 +37,7 @@ fn place_dragged_mob(
 }
 
 fn hurt(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = 10.0;
     v.cur_mp = 5.0;
 }
@@ -47,7 +46,7 @@ fn hurt(world: &mut World, oid: i32) {
 fn engage(world: &mut World, oid: i32) {
     add_hate(world, oid, PLAYER, 100.0, 100.0);
     let tick = world.tick;
-    let ai = world.objects.get_component_mut::<NpcAi>(&oid).unwrap();
+    let ai = world.comp_mut::<NpcAi>(oid);
     ai.intention = NpcIntention::Attack;
     ai.global_aggro = 0;
     // Well past this think, so the *leash* is what fires and not the
@@ -62,12 +61,7 @@ fn pos_of(world: &World, oid: i32) -> (i32, i32, i32) {
 /// The leash fired on `oid`: it holds a MOVE_TO intention and is moving to
 /// `home` (the test world has no geodata, so the leg ends on the point).
 fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
-        == NpcIntention::MoveTo
+    world.comp::<NpcAi>(oid).intention == NpcIntention::MoveTo
         && world
             .objects
             .get_component::<Movement>(&oid)
@@ -101,7 +95,7 @@ fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
 
     assert_eq!(pos_of(&world, MOB), (2000, 0, 0), "no teleport");
     assert!(walking_home(&world, MOB, (0, 0)), "MOVE_TO the spawn");
-    let v = world.objects.get_component::<Vitals>(&MOB).unwrap();
+    let v = world.vitals(MOB);
     assert_eq!(v.cur_hp, v.max_hp as f64, "healed to full HP");
     assert_eq!(v.cur_mp, v.max_mp as f64, "healed to full MP");
     assert_eq!(hate_count(&world, MOB), 0, "forgot every attacker");
@@ -121,7 +115,7 @@ fn a_mob_inside_the_leash_keeps_chasing() {
 
     assert_ne!(pos_of(&world, MOB), (0, 0, 0), "not sent home");
     assert_eq!(hate_count(&world, MOB), 1, "still hates the player");
-    let v = world.objects.get_component::<Vitals>(&MOB).unwrap();
+    let v = world.vitals(MOB);
     assert_eq!(v.cur_hp, 10.0, "not healed");
 }
 
@@ -248,11 +242,7 @@ fn restore_life_off_sends_the_mob_home_hurt() {
     ai::npc_ai_tick(&mut world);
 
     assert!(walking_home(&world, MOB, (0, 0)), "still goes home");
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp,
-        10.0,
-        "but keeps its wounds"
-    );
+    assert_eq!(world.vitals(MOB).cur_hp, 10.0, "but keeps its wounds");
 }
 
 /// `AggroDistanceCheckEnabled = False` turns the whole block off.
@@ -286,7 +276,7 @@ fn a_leashed_mob_stays_selected_while_it_walks_home() {
 
     assert!(walking_home(&world, MOB, (0, 0)));
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&PLAYER).unwrap().0,
+        world.comp::<TargetRef>(PLAYER).0,
         Some(MOB),
         "the puller keeps the mob selected"
     );
@@ -354,7 +344,7 @@ fn the_escort_returns_home_with_its_leader() {
             walking_home(&world, oid, (0, 0)),
             "minion walks to the leader's spawn point"
         );
-        let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+        let v = world.vitals(oid);
         assert_eq!(v.cur_hp, v.max_hp as f64, "minion healed to full");
         assert_eq!(hate_count(&world, oid), 0, "minion forgot its attacker");
     }
@@ -389,11 +379,7 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
     crate::game_loop::combat::death::restart::teleport_player(&mut world, PLAYER, 60_000, 0, 0);
     world.tick += 100;
     let tick = world.tick;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .attack_timeout_tick = tick - 1;
+    world.comp_mut::<NpcAi>(MOB).attack_timeout_tick = tick - 1;
     world.objects.add_components(
         &MOB,
         data::model::components::combat::AttackState {
@@ -411,12 +397,5 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
         "teleported onto its spawn (teleToLocation's z + 5)"
     );
     assert_eq!(hate_count(&world, MOB), 0, "forgot the attacker");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .intention,
-        NpcIntention::Active
-    );
+    assert_eq!(world.comp::<NpcAi>(MOB).intention, NpcIntention::Active);
 }

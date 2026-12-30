@@ -101,10 +101,7 @@ fn unlocking_a_chest_depends_on_the_level_band() {
             .is_some_and(|v| v.dead),
         "a box within the band is opened — which kills it"
     );
-    let npc = world
-        .objects
-        .get_component::<model::npc::Npc>(&in_band)
-        .expect("chest");
+    let npc = world.comp::<model::npc::Npc>(in_band);
     assert!(npc.special_drop, "and it rolls its own drop list");
     assert!(!npc.must_reward_exp_sp, "but pays no exp/sp");
 

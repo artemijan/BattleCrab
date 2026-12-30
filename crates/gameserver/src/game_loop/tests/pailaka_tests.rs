@@ -152,11 +152,7 @@ fn a_hidden_npc_is_shown_to_a_gm_alone() {
     let (mut world, mut rx) = hardy(50);
     const GM: i32 = 7_903;
     let mut gm_rx = ingame_player(&mut world, 2, GM, SPOT.0, SPOT.1, SPOT.2);
-    world
-        .objects
-        .get_component_mut::<Player>(&GM)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(GM).access_level = 100;
     let bloom = npc_here(&mut world, 18616);
     let described = |rx: &mut Rx| {
         drain(rx)
@@ -206,23 +202,11 @@ fn the_devils_isle() {
     set_position(&mut world, lematan, (x - 100, y, z));
     game_loop::space::visibility::update_npc_region(&mut world, kams);
     game_loop::space::visibility::update_npc_region(&mut world, lematan);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&kams)
-        .unwrap()
-        .cur_hp = 400.0;
+    world.vitals_mut(kams).cur_hp = 400.0;
     give_item(&mut world, PLAYER, 990_001, 13042, 1);
-    let full = world
-        .objects
-        .get_component::<Vitals>(&lematan)
-        .unwrap()
-        .cur_hp;
+    let full = world.vitals(lematan).cur_hp;
     strike(&mut world, keg, 0.9);
-    let left = world
-        .objects
-        .get_component::<Vitals>(&lematan)
-        .unwrap()
-        .cur_hp;
+    let left = world.vitals(lematan).cur_hp;
     assert!((500.0..=700.0).contains(&(full - left)), "{full} {left}");
     assert!(is_dead(&world, kams));
     assert_eq!(item_count(&world, PLAYER, 13046), 1, "F245: the scroll");
@@ -247,13 +231,7 @@ fn the_devils_isle() {
         })
     });
     assert!(fed, "they feed him");
-    let hp = |world: &World| {
-        world
-            .objects
-            .get_component::<Vitals>(&lematan)
-            .unwrap()
-            .cur_hp
-    };
+    let hp = |world: &World| world.vitals(lematan).cur_hp;
     let before = hp(&world);
     pass(&mut world, 20);
     assert!(hp(&world) > before);
@@ -478,11 +456,7 @@ pub(super) fn lords() -> (World, Rx, i32) {
     world.objects.add_components(&MATE, flags);
     super::packet_gap_tests::with_clan(&mut world, 77, &[PLAYER, MATE]);
     for member in [PLAYER, MATE] {
-        world
-            .objects
-            .get_component_mut::<Player>(&member)
-            .unwrap()
-            .clan_id = 77;
+        world.player_mut(member).clan_id = 77;
         give_quest(&mut world, member, Q727, "1");
     }
     let warden = npc_here(&mut world, 36403);

@@ -6,7 +6,6 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::npc::fake_player;
 use data::NpcData;
 use data::model::components::combat::PvpState;
-use data::model::components::space::Position;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::zone_data::ZoneKind;
 
@@ -85,7 +84,7 @@ fn a_no_pvp_zone_turns_a_running_siege_zone_off() {
 }
 
 fn move_to(world: &mut World, oid: i32, x: i32) {
-    world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
+    world.position_mut(oid).x = x;
     zones::revalidate_zone(world, oid, true);
 }
 
@@ -144,11 +143,7 @@ fn guard_world(guard_attack_aggro_mob: bool) -> World {
     add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 0, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 300, 0, 0);
     add_test_npc(&mut world, PASSIVE, PASSIVE_ID, "Monster", 20, 0, 300, 0);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&GUARD_OID)
-        .unwrap()
-        .global_aggro = 0;
+    world.comp_mut::<NpcAi>(GUARD_OID).global_aggro = 0;
     world
 }
 
@@ -185,11 +180,7 @@ fn a_guard_hunts_aggressive_monsters_only_with_the_key() {
 fn a_guard_taking_a_monster_draws_the_guards_around() {
     let mut world = guard_world(true);
     add_test_npc(&mut world, GUARD2_OID, GUARD_ID, "Guard", 20, -100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&GUARD2_OID)
-        .unwrap()
-        .global_aggro = 0;
+    world.comp_mut::<NpcAi>(GUARD2_OID).global_aggro = 0;
     ai::npc_ai_tick(&mut world);
     assert!(hate_on(&world, GUARD_OID, MOB) >= 10.0);
     assert!(hate_on(&world, GUARD2_OID, MOB) >= 10.0);
@@ -203,13 +194,9 @@ fn corpse_world(camp: bool, dead: bool) -> World {
     world.cfg.npc.attackables_camp_player_corpses = camp;
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
-    world.objects.get_component_mut::<Position>(&MOB).unwrap().x = 900;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .target = ME;
-    world.objects.get_component_mut::<Vitals>(&ME).unwrap().dead = dead;
+    world.position_mut(MOB).x = 900;
+    world.comp_mut::<NpcAi>(MOB).target = ME;
+    world.vitals_mut(ME).dead = dead;
     world
 }
 
@@ -220,7 +207,7 @@ fn a_mob_camps_a_corpse_only_with_the_key() {
     for camp in [false, true] {
         let mut world = corpse_world(camp, true);
         ai::npc_ai_tick(&mut world);
-        let ai = world.objects.get_component::<NpcAi>(&MOB).unwrap();
+        let ai = world.comp::<NpcAi>(MOB);
         assert_eq!(
             ai.intention == NpcIntention::MoveTo,
             !camp,
@@ -236,7 +223,7 @@ fn a_mob_camps_a_corpse_only_with_the_key() {
 fn a_minion_stays_by_its_dead_target() {
     for dead in [false, true] {
         let mut world = corpse_world(false, dead);
-        world.objects.get_component_mut::<Position>(&MOB).unwrap().x = 100;
+        world.position_mut(MOB).x = 100;
         add_test_npc(&mut world, LEADER, MOB_ID, "Monster", 20, 1_000, 0, 0);
         world
             .objects

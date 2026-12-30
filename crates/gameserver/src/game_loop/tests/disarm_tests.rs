@@ -8,7 +8,7 @@ use super::*;
 use commons::network::PacketWriter;
 use data::item_data::kinds::ItemKind;
 use data::item_data::{SLOT_L_HAND, SLOT_R_HAND};
-use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::inventory::PaperdollSlot;
 use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
@@ -17,11 +17,7 @@ const OTHER: i32 = 3002;
 const DISARM: i32 = 485;
 
 fn worn(world: &World, slot: PaperdollSlot) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .paperdoll_object_id(slot)
+    world.bag(PLAYER).paperdoll_object_id(slot)
 }
 
 fn use_item(world: &mut World, object_id: i32) {

@@ -43,12 +43,9 @@ fn grant(world: &mut World, oid: i32, skill: &Skill) {
 
 fn reset_pools(world: &mut World) {
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         (v.max_hp, v.cur_hp) = (5000, 4000.0);
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&oid)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(oid);
         pv.cur_cp = 0.0;
     }
 }
@@ -58,12 +55,9 @@ fn two_players() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) 
     let rx = ingame_caster(&mut world, 1, A, 0, 0);
     let _b = ingame_caster(&mut world, 2, B, 50, 0);
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         (v.max_hp, v.cur_hp) = (5000, 4000.0);
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&oid)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(oid);
         pv.cur_cp = 0.0;
     }
     (world, rx)
@@ -156,7 +150,7 @@ fn modify_vital_percent_is_a_share_of_the_max() {
 fn magical_damage_by_abnormal_slot_needs_the_abnormal() {
     let (mut world, _rx) = two_players();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+    let v = world.vitals_mut(NPC_OID);
     (v.max_hp, v.cur_hp) = (100_000, 100_000.0);
     let nuke = Skill {
         id: 9802,

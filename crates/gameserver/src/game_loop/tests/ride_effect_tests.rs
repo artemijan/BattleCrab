@@ -3,7 +3,6 @@
 //! the feed clock, and only a pet ride checks the siege zone.
 
 use super::*;
-use data::model::Player;
 
 const PLAYER: i32 = 3001;
 
@@ -16,7 +15,7 @@ fn ride_mounts_without_a_feed_clock() {
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let skill = dist::skills().get(49991, 1).unwrap().clone();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);
-    let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    let p = world.player(PLAYER);
     assert_eq!((p.mount_type, p.mount_npc_id), (1, 12526), "a strider");
     assert_eq!(p.mount_feed, 0, "no feed clock");
 }
@@ -30,12 +29,5 @@ fn a_pet_ride_starts_the_feed_clock() {
     assert!(crate::game_loop::admin::mounts::mount_player(
         &mut world, PLAYER, 12526, 1
     ));
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&PLAYER)
-            .unwrap()
-            .mount_feed
-            > 0
-    );
+    assert!(world.player(PLAYER).mount_feed > 0);
 }

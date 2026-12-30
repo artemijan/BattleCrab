@@ -200,18 +200,8 @@ fn an_augment_active_is_granted_castable_and_never_persisted() {
 fn the_skill_book_wins_over_an_option_granting_the_same_skill() {
     let (mut world, ..) = augment_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(ACTIVE, 7);
-    world
-        .objects
-        .get_component_mut::<OptionSkills>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(ACTIVE, 1);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(ACTIVE, 7);
+    world.comp_mut::<OptionSkills>(PLAYER).0.insert(ACTIVE, 1);
     assert_eq!(known_skill_level(&world, PLAYER, ACTIVE), Some(7));
 }
 
@@ -281,20 +271,15 @@ fn equipped_augments_are_reapplied_at_enter_world() {
 // ---------------------------------------------------------------------------
 
 fn arm_trigger(world: &mut World, kind: OptionSkillType, chance: f64) {
-    world
-        .objects
-        .get_component_mut::<OptionTriggers>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(
-            PROC,
-            OptionTrigger {
-                skill_id: PROC,
-                skill_level: 1,
-                chance,
-                kind,
-            },
-        );
+    world.comp_mut::<OptionTriggers>(PLAYER).0.insert(
+        PROC,
+        OptionTrigger {
+            skill_id: PROC,
+            skill_level: 1,
+            chance,
+            kind,
+        },
+    );
 }
 
 /// `ATTACK` fires on an ordinary hit and **not** on a critical; `CRITICAL` is
@@ -551,11 +536,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
         "granted while worn"
     );
 
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_enchant(item_oid, 1);
+    world.bag_mut(PLAYER).set_item_enchant(item_oid, 1);
 
     const LIST_ID: i32 = 990_501;
     world.data.multisells.insert_for_test(MultisellList {
@@ -628,23 +609,18 @@ fn admin_augment_sets_one_option_and_applies_it() {
     world.data.options.insert_for_test(active_option(4001));
     let item_oid = equip_augmented(&mut world, &mut rx, [4002, 4003]);
     let options = |w: &World| {
-        let i = *w
-            .objects
-            .get_component::<data::model::inventory::Inventory>(&PLAYER)
-            .unwrap()
-            .by_object_id(item_oid)
-            .unwrap();
+        let i = *w.bag(PLAYER).by_object_id(item_oid).unwrap();
         (i.augment_option1, i.augment_option2, i.augment_mineral)
     };
 
     // `confirmDlg="true"` in AdminCommands.xml: every `//augment` asks first.
     let augment = |world: &mut World, args: &str| {
-        on_packet(world, CID, build_admin(&format!("augment {args}")));
+        gm(world, CID, &format!("augment {args}"));
         let mut w = commons::network::PacketWriter::new();
         w.write_i32(server_packets::S1_3_MESSAGE_ID);
         w.write_i32(1);
         w.write_i32(0);
-        on_packet(world, CID, [vec![cop::DLG_ANSWER], w.into_bytes()].concat());
+        send(world, CID, cop::DLG_ANSWER, w.into_bytes());
     };
     augment(&mut world, "601 1 4001");
     assert_eq!(options(&world), (4001, 4003, 0), "slot 1 set, slot 2 kept");

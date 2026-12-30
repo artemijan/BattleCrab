@@ -91,11 +91,7 @@ fn q10857_map_pieces_take_no_champion_bonus() {
     world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
     give_quest(&mut world, PLAYER, Q10857, "2");
     let mob = npc_here(&mut world, 23774);
-    world
-        .objects
-        .get_component_mut::<data::model::npc::Npc>(&mob)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<data::model::npc::Npc>(mob).champion = true;
     // Every roll of the kill hits, the quest's included.
     world.force_rolls([0; 1000]);
     crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);

@@ -61,13 +61,10 @@ fn clones_look_like_the_summoner() {
     let infos = drain(&mut stranger);
     for &c in &clones {
         assert!(world.objects.has_component::<Doppelganger>(&c));
-        let pos = world.objects.get_component::<Position>(&c).unwrap();
+        let pos = world.position(c);
         // Each step is at most 20 on each axis from the last.
         assert!((pos.x - 30).abs() <= 60 && pos.y.abs() <= 60);
-        let npc = world
-            .objects
-            .get_component::<data::model::npc::Npc>(&c)
-            .unwrap();
+        let npc = world.comp::<data::model::npc::Npc>(c);
         assert_eq!(npc.clone_object_id, OWNER);
         let info = infos
             .iter()
@@ -108,22 +105,18 @@ fn clones_hit_the_target() {
             .objects
             .remove_component::<data::model::components::space::NpcFollow>(&c);
     }
-    let hp = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let hp = world.vitals(MOB).cur_hp;
     drain(&mut owner);
     advance_ticks(&mut world, 30);
-    assert!(world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp < hp);
+    assert!(world.vitals(MOB).cur_hp < hp);
     let out = drain(&mut owner);
     assert!(has_sm(&out, sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2));
 
     crate::game_loop::npc::relocate_npc(&mut world, MOB, 1500, 0, 0, 0);
     advance_ticks(&mut world, 10);
-    let hp = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let hp = world.vitals(MOB).cur_hp;
     advance_ticks(&mut world, 30);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp,
-        hp,
-        "nothing reaches 1500 away"
-    );
+    assert_eq!(world.vitals(MOB).cur_hp, hp, "nothing reaches 1500 away");
 }
 
 /// The clones go after `despawnDelay` (17 s).

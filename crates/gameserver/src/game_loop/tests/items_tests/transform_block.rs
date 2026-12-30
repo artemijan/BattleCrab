@@ -8,7 +8,7 @@ use crate::game_loop::tests::skill_shield_tests::gear;
 use data::item_data::SLOT_R_HAND;
 use data::item_data::kinds::ItemKind;
 use data::item_data::template::ItemTemplate;
-use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::inventory::PaperdollSlot;
 use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
@@ -44,12 +44,7 @@ fn wear_sword(world: &mut World) {
 }
 
 fn worn(world: &World) -> bool {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .paperdoll_slot_of(SWORD_OID)
-        .is_some()
+    world.bag(PLAYER).paperdoll_slot_of(SWORD_OID).is_some()
 }
 
 fn unequip_body() -> Vec<u8> {
@@ -75,7 +70,7 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
     let mut destroy = SCROLL_OID.to_le_bytes().to_vec();
     destroy.extend_from_slice(&1i64.to_le_bytes());
     items::handle_request_destroy_item(&mut world, 1, &destroy);
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     assert_eq!(inv.count_of(SCROLL), 1, "not destroyed");
     assert!(inv.can_manipulate_with_item_id(ADENA));
 
@@ -87,12 +82,12 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
 #[test]
 fn the_item_list_carries_the_block() {
     let (mut world, _rx) = setup();
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     let plain = network::enter_world::item_list(inv, &world.data, 2, &Default::default());
     assert_eq!(&plain[plain.len() - 2..], &[0, 0]);
 
     apply_transform(&mut world, PLAYER, FROG);
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     let blocked = network::enter_world::item_list(inv, &world.data, 2, &Default::default());
     let mut tail = 1i16.to_le_bytes().to_vec();
     tail.push(1); // WHITELIST
@@ -115,7 +110,7 @@ fn a_blacklist_set_after_a_whitelist_wins() {
         </transform></list>"#
     ));
     apply_transform(&mut world, PLAYER, 4244);
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     assert!(!inv.can_manipulate_with_item_id(SCROLL));
     assert!(
         inv.can_manipulate_with_item_id(SWORD),
@@ -131,9 +126,7 @@ fn the_unequip_gates() {
     wear_sword(&mut world);
 
     world
-        .objects
-        .get_component_mut::<data::model::components::combat::AttackState>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::combat::AttackState>(PLAYER)
         .attack_end_tick = world.tick + 10;
     drain(&mut rx);
     items::handle_request_un_equip_item(&mut world, 1, &unequip_body());

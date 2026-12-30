@@ -3,7 +3,6 @@
 
 use super::*;
 
-use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
@@ -178,7 +177,7 @@ fn the_zone_fires_on_its_own_reuse_not_every_sweep() {
         ..zone_skill(HEAL_ID, vec![SkillEffect::Heal { power: 10.0 }], "")
     });
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals_mut(PLAYER);
     v.max_hp = 1_000_000;
     v.cur_hp = 1.0;
     insert_effect_zone(&mut world, params(vec![(HEAL_ID, 1)]));
@@ -257,7 +256,7 @@ fn a_buff_zone_grants_its_buff_once_not_repeatedly() {
 
     sweep(&mut world, 30);
 
-    let buffs = world.objects.get_component::<Buffs>(&PLAYER).unwrap();
+    let buffs = world.comp::<Buffs>(PLAYER);
     let count = buffs.0.iter().filter(|b| b.skill_id == BUFF_ID).count();
     assert_eq!(count, 1, "the zone buff should be held once, not stacked");
 }
@@ -268,7 +267,7 @@ fn a_dead_player_is_skipped() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_effect_zone(&mut world, params(vec![(BURN_ID, 1)]));
     {
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         v.cur_hp = 1.0;
         v.dead = true;
     }
@@ -297,7 +296,7 @@ fn multiple_skills_all_land_in_one_tick() {
     sweep(&mut world, 20);
 
     assert!(hp(&world, PLAYER) < before, "the damage skill landed");
-    let buffs = world.objects.get_component::<Buffs>(&PLAYER).unwrap();
+    let buffs = world.comp::<Buffs>(PLAYER);
     assert!(
         buffs.0.iter().any(|b| b.skill_id == BUFF_ID),
         "and the buff skill landed too"
@@ -307,11 +306,7 @@ fn multiple_skills_all_land_in_one_tick() {
 /// Move `PLAYER` to `(x, 0)` and revalidate its zones, returning what its
 /// client was sent.
 fn walk_to(world: &mut World, out: &mut UnboundedReceiver<bytes::Bytes>, x: i32) -> Vec<Vec<u8>> {
-    world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&PLAYER)
-        .unwrap()
-        .x = x;
+    world.position_mut(PLAYER).x = x;
     crate::game_loop::space::zones::revalidate_zone(world, PLAYER, false);
     drain(out)
 }

@@ -101,7 +101,7 @@ fn cast_until_caught(world: &mut World) {
     // The rod taken off takes the bait with it.
     let rod = oid_of(world, 46738);
     items::handle_use_item(world, 1, &use_item_body(rod));
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     assert_eq!(
         inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::LHand),
         0

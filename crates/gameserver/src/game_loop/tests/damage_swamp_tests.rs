@@ -71,11 +71,7 @@ fn sweep(world: &mut World, n: u64) {
 }
 
 fn run_speed(world: &World) -> f64 {
-    world
-        .objects
-        .get_component::<Speeds>(&PLAYER)
-        .unwrap()
-        .run_spd
+    world.comp::<Speeds>(PLAYER).run_spd
 }
 
 // ---------------------------------------------------------------------------
@@ -168,11 +164,7 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
     });
     // Put the player in a clan that owns the castle.
     let clan_id = 700;
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(PLAYER).clan_id = clan_id;
     world.clans.insert(
         clan_id,
         Clan {
@@ -235,10 +227,7 @@ fn a_swamp_slows_the_player_down() {
 
     // Walk into it and revalidate.
     {
-        let pos = world
-            .objects
-            .get_component_mut::<Position>(&PLAYER)
-            .unwrap();
+        let pos = world.position_mut(PLAYER);
         pos.x = 0;
         pos.y = 0;
     }
@@ -270,10 +259,7 @@ fn leaving_the_swamp_restores_full_speed() {
         },
     );
     {
-        let pos = world
-            .objects
-            .get_component_mut::<Position>(&PLAYER)
-            .unwrap();
+        let pos = world.position_mut(PLAYER);
         pos.x = 0;
         pos.y = 0;
     }
@@ -281,10 +267,7 @@ fn leaving_the_swamp_restores_full_speed() {
     assert!(run_speed(&world) < normal);
 
     {
-        let pos = world
-            .objects
-            .get_component_mut::<Position>(&PLAYER)
-            .unwrap();
+        let pos = world.position_mut(PLAYER);
         pos.x = 5000;
         pos.y = 5000;
     }
@@ -308,10 +291,7 @@ fn a_castle_swamp_is_inert_outside_a_siege() {
         },
     );
     {
-        let pos = world
-            .objects
-            .get_component_mut::<Position>(&PLAYER)
-            .unwrap();
+        let pos = world.position_mut(PLAYER);
         pos.x = 0;
         pos.y = 0;
     }

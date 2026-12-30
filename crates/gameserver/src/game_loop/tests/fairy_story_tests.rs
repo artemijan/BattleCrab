@@ -132,7 +132,7 @@ fn q10302_and_the_old_roll_of_paper() {
     );
 
     let roll = {
-        let bag = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+        let bag = world.bag(PLAYER);
         bag.items()
             .iter()
             .find(|i| i.item_id == 34033)
@@ -224,7 +224,7 @@ fn q10304_for_forgotten_heroes() {
     drain(&mut rx);
     event(&mut world, izael, Q10304, "condition");
     assert!(any_html(&mut rx).contains("7 members"));
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     let (x, y, z) = (p.x, p.y, p.z);
     let mut members = vec![PLAYER];
     for i in 0..6 {

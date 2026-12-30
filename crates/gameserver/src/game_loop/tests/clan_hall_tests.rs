@@ -92,14 +92,10 @@ fn the_clan_info_page_names_the_clans_hall() {
     world.data.clan_halls = load_clan_halls(DIST).into();
     let mut rx = ingame_player_access(&mut world, 1, GM, 100);
     world.clans.insert(777, test_clan(777, GM));
-    world
-        .objects
-        .get_component_mut::<Player>(&GM)
-        .unwrap()
-        .clan_id = 777;
+    world.player_mut(GM).clan_id = 777;
     let mut page = |world: &mut World| {
         drain(&mut rx);
-        on_packet(world, 1, build_admin(&format!("clan_info {GM}")));
+        gm(world, 1, &format!("clan_info {GM}"));
         any_html(&mut rx)
     };
     assert!(!page(&mut world).contains("Onyx Hall"));
@@ -577,11 +573,7 @@ fn the_owning_clan_hears_about_the_overdue_lease() {
     let mut world = auction_world();
     world.clans.insert(10, mk_clan(10, 5));
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = 10;
+    world.player_mut(3001).clan_id = 10;
     world.clans.get_mut(&10).unwrap().members.push(member(3001));
     let now = commons::util::now_millis();
     own_hall(&mut world, ONYX, 10, now - 2 * DAY_MS);
@@ -597,11 +589,7 @@ fn the_owning_clan_hears_about_the_overdue_lease() {
     let mut world = auction_world();
     world.clans.insert(10, mk_clan(10, 5));
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = 10;
+    world.player_mut(3001).clan_id = 10;
     world.clans.get_mut(&10).unwrap().members.push(member(3001));
     own_hall(&mut world, ONYX, 10, now - 10 * DAY_MS);
     drain(&mut rx);
@@ -700,11 +688,7 @@ fn fund_inventory(world: &mut World, oid: i32, adena: i64) {
 }
 
 fn inv_adena(world: &World, oid: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .unwrap()
-        .count_of(ADENA_ID)
+    world.bag(oid).count_of(ADENA_ID)
 }
 
 /// The catalogue keeps each function's levels with their own price, rental time
@@ -898,16 +882,8 @@ fn banish_ejects_outsiders_but_not_members() {
     let (outsider, member) = (8400, 8401);
     let _r1 = ingame_player(&mut world, 11, outsider, inside.0, inside.1, inside.2);
     let _r2 = ingame_player(&mut world, 12, member, inside.0, inside.1, inside.2);
-    world
-        .objects
-        .get_component_mut::<Player>(&outsider)
-        .unwrap()
-        .clan_id = 999;
-    world
-        .objects
-        .get_component_mut::<Player>(&member)
-        .unwrap()
-        .clan_id = 100;
+    world.player_mut(outsider).clan_id = 999;
+    world.player_mut(member).clan_id = 100;
 
     // The test world turns the scatter off; Player.ini ships it on at 50.
     world.cfg.character.offset_on_teleport_enabled = true;
@@ -915,13 +891,13 @@ fn banish_ejects_outsiders_but_not_members() {
     world.force_rolls([0, 100]);
     crate::game_loop::clans::hall_auction::banish_others(&mut world, 23);
 
-    let op = world.objects.get_component::<Position>(&outsider).unwrap();
+    let op = world.position(outsider);
     assert_eq!(
         (op.x, op.y),
         (-14684 - 50, 125655 + 50),
         "the outsider was banished, scattered around the point"
     );
-    let mp = world.objects.get_component::<Position>(&member).unwrap();
+    let mp = world.position(member);
     assert_eq!((mp.x, mp.y), (inside.0, inside.1), "the member stayed put");
 }
 
@@ -965,11 +941,7 @@ fn a_member_in_their_own_hall_is_boosted() {
     let inside = (-14943, 125584, -3000);
     let member = 8500;
     let _r = ingame_player(&mut world, 13, member, inside.0, inside.1, inside.2);
-    world
-        .objects
-        .get_component_mut::<Player>(&member)
-        .unwrap()
-        .clan_id = 100;
+    world.player_mut(member).clan_id = 100;
 
     let (hp, mp) = clan_hall_regen_mult(&world, member);
     assert!((hp - 2.0).abs() < 1e-9, "HP boosted by value / 100 (F18)");
@@ -985,11 +957,7 @@ fn an_outsider_in_the_hall_is_not_boosted() {
     let inside = (-14943, 125584, -3000);
     let outsider = 8501;
     let _r = ingame_player(&mut world, 14, outsider, inside.0, inside.1, inside.2);
-    world
-        .objects
-        .get_component_mut::<Player>(&outsider)
-        .unwrap()
-        .clan_id = 999; // not the owner
+    world.player_mut(outsider).clan_id = 999; // not the owner
 
     assert_eq!(
         clan_hall_regen_mult(&world, outsider),
@@ -1062,7 +1030,6 @@ fn a_hall_teleport_moves_the_player() {
 // ---------------------------------------------------------------------------
 
 use crate::game_loop::clans::hall_function::{BuffCastOutcome, cast_hall_buff};
-use data::model::components::stats::Vitals;
 
 /// Build a world with a clan-hall manager NPC and a nearby player, plus a
 /// synthetic "Wind Walk" (4342_2) branded onto the Might buff template so it
@@ -1091,11 +1058,7 @@ fn buff_world(
 
     let npc = NPC_OID + 400;
     add_test_npc(&mut world, npc, 35447, "Merchant", 70, 100, 100, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc)
-        .unwrap()
-        .cur_mp = mp;
+    world.vitals_mut(npc).cur_mp = mp;
     let player = 8700;
     let _rx = ingame_player(&mut world, 16, player, 120, 100, 0);
     (world, db, l, npc, player)
@@ -1122,7 +1085,7 @@ fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
         "the player got the buff"
     );
     assert_eq!(
-        world.objects.get_component::<Vitals>(&npc).unwrap().cur_mp,
+        world.vitals(npc).cur_mp,
         200.0,
         "the manager's MP paid the 100 cost"
     );
@@ -1138,11 +1101,7 @@ fn a_hall_buff_needs_the_managers_mp() {
         BuffCastOutcome::NotEnoughMp
     );
     assert!(!player_has_buff(&world, player, 4342), "no buff applied");
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&npc).unwrap().cur_mp,
-        50.0,
-        "no MP spent on a refusal"
-    );
+    assert_eq!(world.vitals(npc).cur_mp, 50.0, "no MP spent on a refusal");
 }
 
 /// **The reuse timer blocks a second cast** (Java `npc.isSkillDisabled`).
@@ -1250,21 +1209,17 @@ fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, 
     let player = 8900;
     let _rx = ingame_player(&mut world, 18, player, 100, 100, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&player).unwrap();
+        let p = world.player_mut(player);
         p.clan_id = 42;
         p.exp = exp;
         p.lost_exp_on_death = lost;
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&player)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(player).dead = true;
 
     handle_request_restart_point(&mut world, 18, &1i32.to_le_bytes());
 
-    let p = world.objects.get_component::<Player>(&player).unwrap();
-    let pos = world.objects.get_component::<Position>(&player).unwrap();
+    let p = world.player(player);
+    let pos = world.position(player);
     (p.exp, p.lost_exp_on_death, (pos.x, pos.y, pos.z))
 }
 
@@ -1428,11 +1383,7 @@ fn manager_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Byt
     clan.members.push(member(MGR_PLAYER));
     world.clans.insert(MGR_CLAN, clan);
     let rx = ingame_player(&mut world, 1, MGR_PLAYER, 120, 100, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&MGR_PLAYER)
-        .unwrap()
-        .clan_id = MGR_CLAN;
+    world.player_mut(MGR_PLAYER).clan_id = MGR_CLAN;
     let now = commons::util::now_millis();
     own_hall(&mut world, ONYX, MGR_CLAN, now + 3 * DAY_MS);
     let npc = NPC_OID + 600;
@@ -1824,10 +1775,7 @@ fn join_clan_10(world: &mut World, level: i32, leader: bool) {
         clan.leader_id = AUCTION_PLAYER;
     }
     world.clans.insert(10, clan);
-    let p = world
-        .objects
-        .get_component_mut::<Player>(&AUCTION_PLAYER)
-        .unwrap();
+    let p = world.player_mut(AUCTION_PLAYER);
     p.clan_id = 10;
     p.clan_leader = leader;
 }

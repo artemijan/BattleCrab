@@ -109,7 +109,7 @@ fn wounded_mob(world: &mut World, remaining_hp: f64) -> i32 {
     {
         // Order matters: raise the pool before the current value, or a
         // "healthy" fixture ends up with cur_hp above max_hp and dies anyway.
-        let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+        let v = world.vitals_mut(NPC_OID);
         v.max_hp = v.max_hp.max(remaining_hp.ceil() as i32);
         v.cur_hp = remaining_hp;
     }
@@ -143,15 +143,15 @@ fn kill_for_exp(skill_id: i32, remaining_hp: f64) -> (i64, Vec<Vec<u8>>) {
     let (mut world, _db, _l) = overhit_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mob = wounded_mob(&mut world, remaining_hp);
-    let before = world.objects.get_component::<Player>(&CASTER).unwrap().exp;
+    let before = world.player(CASTER).exp;
     drain(&mut out);
 
     cast(&mut world, skill_id, mob);
     assert!(
-        world.objects.get_component::<Vitals>(&mob).unwrap().dead,
+        world.vitals(mob).dead,
         "the fixture blow must kill for over-hit to apply"
     );
-    let gained = world.objects.get_component::<Player>(&CASTER).unwrap().exp - before;
+    let gained = world.player(CASTER).exp - before;
     (gained, drain(&mut out))
 }
 
@@ -205,10 +205,7 @@ fn non_killing_blow_banks_nothing() {
     let mob = wounded_mob(&mut world, 100_000.0);
 
     cast(&mut world, WEAK_OVERHIT_SKILL, mob);
-    assert!(
-        !world.objects.get_component::<Vitals>(&mob).unwrap().dead,
-        "fixture survives the blow"
-    );
+    assert!(!world.vitals(mob).dead, "fixture survives the blow");
     assert!(
         world.objects.get_component::<Overhit>(&mob).is_none(),
         "a blow that didn't kill banks no over-hit"
@@ -232,7 +229,7 @@ fn any_blow_that_leaves_the_mob_standing_disarms_it() {
     );
 
     combat::npc_receive_damage(&mut world, mob, CASTER, 10.0, combat::DamageHit::default());
-    assert!(!world.objects.get_component::<Vitals>(&mob).unwrap().dead);
+    assert!(!world.vitals(mob).dead);
     assert!(
         world.objects.get_component::<Overhit>(&mob).is_none(),
         "the surviving mob is no over-hit"

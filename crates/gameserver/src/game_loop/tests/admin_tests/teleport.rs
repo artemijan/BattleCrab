@@ -10,8 +10,8 @@ fn admin_teleport_moves_gm_to_coords() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7104, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("teleport 100 200 300"));
-    let pos = *world.objects.get_component::<Position>(&7104).unwrap();
+    gm(&mut world, 1, "teleport 100 200 300");
+    let pos = *world.position(7104);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (100, 200, 305),
@@ -38,8 +38,8 @@ fn admin_recall_brings_player_to_gm() {
     drain(&mut other_rx);
 
     set_position(&mut world, 7105, (500, 600, 700));
-    on_packet(&mut world, 1, build_admin("recall P7106"));
-    let pos = *world.objects.get_component::<Position>(&7106).unwrap();
+    gm(&mut world, 1, "recall P7106");
+    let pos = *world.position(7106);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (500, 600, 705),
@@ -53,7 +53,6 @@ fn admin_recall_brings_player_to_gm() {
 /// demand a live target, which is what the `//teleto` alias used to do.
 #[test]
 fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
-    use model::components::space::Position;
     let (mut world, ..) = admin_world();
     // Java's `teleToLocation(loc, true)` scatters the arrival; with the
     // offset off the landing spot is exact.
@@ -73,8 +72,8 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
             .is_none_or(|t| t.0.is_none()),
         "GM has no target selected"
     );
-    on_packet(&mut world, 1, build_admin("goto_char_menu P7306"));
-    let pos = *world.objects.get_component::<Position>(&7305).unwrap();
+    gm(&mut world, 1, "goto_char_menu P7306");
+    let pos = *world.position(7305);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (1500, 1600, 1705),
@@ -84,8 +83,8 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     // A stale target must not win over the name argument either.
     set_position(&mut world, 7306, (2500, 2600, 2700));
     world.objects.add_components(&7305, TargetRef(Some(7305)));
-    on_packet(&mut world, 1, build_admin("goto_char_menu P7306"));
-    let pos = *world.objects.get_component::<Position>(&7305).unwrap();
+    gm(&mut world, 1, "goto_char_menu P7306");
+    let pos = *world.position(7305);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (2500, 2600, 2705),
@@ -99,12 +98,9 @@ fn admin_gonorth_moves_gm() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8909, 100);
     drain(&mut gm_rx);
-    let y0 = world.objects.get_component::<Position>(&8909).unwrap().y;
-    on_packet(&mut world, 1, build_admin("gonorth 200"));
-    assert_eq!(
-        world.objects.get_component::<Position>(&8909).unwrap().y,
-        y0 - 200
-    );
+    let y0 = world.position(8909).y;
+    gm(&mut world, 1, "gonorth 200");
+    assert_eq!(world.position(8909).y, y0 - 200);
 }
 
 /// The "Additional Movement Options" button on `teleports.htm` fires
@@ -120,7 +116,7 @@ fn admin_tele_opens_the_additional_movement_options_window() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("tele"));
+    gm(&mut world, 1, "tele");
     let out = drain(&mut gm_rx);
     let html = last_admin_html(&out).expect("a page came back");
     assert!(
@@ -145,23 +141,23 @@ fn teleto_mode_words_arm_the_click_to_move_latch() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8921, 100);
     drain(&mut gm_rx);
-    let mode = |w: &World| w.objects.get_component::<Player>(&8921).unwrap().tele_mode;
+    let mode = |w: &World| w.player(8921).tele_mode;
 
     assert_eq!(mode(&world), AdminTeleportType::Normal, "off by default");
 
-    on_packet(&mut world, 1, build_admin("instant_move"));
+    gm(&mut world, 1, "instant_move");
     assert_eq!(mode(&world), AdminTeleportType::Demonic);
     assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1, "ready line");
 
-    on_packet(&mut world, 1, build_admin("teleto sayune"));
+    gm(&mut world, 1, "teleto sayune");
     assert_eq!(mode(&world), AdminTeleportType::Sayune);
     assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1);
 
-    on_packet(&mut world, 1, build_admin("teleto charge"));
+    gm(&mut world, 1, "teleto charge");
     assert_eq!(mode(&world), AdminTeleportType::Charge);
     assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1);
 
-    on_packet(&mut world, 1, build_admin("teleto end"));
+    gm(&mut world, 1, "teleto end");
     assert_eq!(mode(&world), AdminTeleportType::Normal, "disarmed");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
@@ -183,18 +179,14 @@ fn bare_teleto_does_nothing() {
     drain(&mut other_rx);
     set_position(&mut world, 8923, (2500, 2600, 2700));
     world.objects.add_components(&8922, TargetRef(Some(8923)));
-    let start = *world.objects.get_component::<Position>(&8922).unwrap();
+    let start = *world.position(8922);
 
-    on_packet(&mut world, 1, build_admin("teleto"));
-    let pos = *world.objects.get_component::<Position>(&8922).unwrap();
+    gm(&mut world, 1, "teleto");
+    let pos = *world.position(8922);
     assert_eq!((pos.x, pos.y), (start.x, start.y), "nobody moved");
     assert_eq!(count_system_messages(&drain(&mut gm_rx)), 0, "no line");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8922)
-            .unwrap()
-            .tele_mode,
+        world.player(8922).tele_mode,
         AdminTeleportType::Normal,
         "no latch armed"
     );
@@ -210,21 +202,21 @@ fn admin_walk_walks_instead_of_teleporting() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8924, 100);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&8924).unwrap();
+        let speeds = world.comp_mut::<Speeds>(8924);
         speeds.run_spd = 120.0;
         speeds.running = true;
     }
     set_position(&mut world, 8924, (1000, 1000, 0));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("walk 1300 1000 0"));
+    gm(&mut world, 1, "walk 1300 1000 0");
 
     assert!(
         world.objects.has_component::<Movement>(&8924),
         "a walk is in flight"
     );
     assert_eq!(
-        world.objects.get_component::<Position>(&8924).unwrap().x,
+        world.position(8924).x,
         1000,
         "still at the start — it walks there, it does not jump"
     );
@@ -248,13 +240,13 @@ fn debug_panel_movement_toggle_draws_walk_line() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7961, 100);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&7961).unwrap();
+        let speeds = world.comp_mut::<Speeds>(7961);
         speeds.run_spd = 100.0;
         speeds.running = true;
     }
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("debug movement on"));
+    gm(&mut world, 1, "debug movement on");
     drain(&mut gm_rx);
 
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
@@ -286,13 +278,13 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     // Bare: Java's `substring(21)` throws into an empty catch — even with a
     // target selected, nothing happens.
     world.objects.add_components(&7811, TargetRef(Some(7811)));
-    on_packet(&mut world, 1, build_admin("goto_char_menu"));
+    gm(&mut world, 1, "goto_char_menu");
     let pkts = drain(&mut gm_rx);
     assert_eq!(count_system_messages(&pkts), 0, "no reply");
     assert!(!has_admin_html(&pkts), "no char-manage page");
 
     // A name nobody online carries → not online, and no page.
-    on_packet(&mut world, 1, build_admin("goto_char_menu Nobody"));
+    gm(&mut world, 1, "goto_char_menu Nobody");
     let pkts = drain(&mut gm_rx);
     assert!(
         has_system_message(
@@ -304,7 +296,7 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     assert!(!has_admin_html(&pkts), "no char-manage page");
 
     // Your own name is refused by message, but the page still re-opens.
-    on_packet(&mut world, 1, build_admin("goto_char_menu P7811"));
+    gm(&mut world, 1, "goto_char_menu P7811");
     let pkts = drain(&mut gm_rx);
     assert!(
         has_system_message(
@@ -324,7 +316,6 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
 /// `YOU_CANNOT_USE_THIS_ON_YOURSELF` — neither moves anybody.
 #[test]
 fn admin_teleportto_moves_the_gm_to_a_named_player() {
-    use model::components::space::Position;
     let (mut world, ..) = admin_world();
     // `teleToLocation(loc, true, …)` scatters; off to read the exact spot.
     world.cfg.character.offset_on_teleport_enabled = false;
@@ -332,11 +323,11 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7120, 100);
     let _target_rx = ingame_player(&mut world, 2, 7121, 50_000, 60_000, -3000);
     {
-        let p = world.objects.get_component_mut::<Player>(&7121).unwrap();
+        let p = world.player_mut(7121);
         p.name = "Wanda".into();
     }
     let gm_pos = |w: &World| {
-        let p = w.objects.get_component::<Position>(&7120).unwrap();
+        let p = w.position(7120);
         (p.x, p.y)
     };
     let start = gm_pos(&world);
@@ -347,7 +338,7 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     // so the refusal message is the only witness that the guard fired at all.
 
     // Unknown name: INVALID_TARGET, nobody moves.
-    on_packet(&mut world, 1, build_admin("teleportto Nobody"));
+    gm(&mut world, 1, "teleportto Nobody");
     assert_eq!(
         ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::INVALID_TARGET],
@@ -356,13 +347,8 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     assert_eq!(gm_pos(&world), start, "and moves nothing");
 
     // Own name: refused with Java's own message, not the success line.
-    let gm_name = world
-        .objects
-        .get_component::<Player>(&7120)
-        .unwrap()
-        .name
-        .clone();
-    on_packet(&mut world, 1, build_admin(&format!("teleportto {gm_name}")));
+    let gm_name = world.player(7120).name.clone();
+    gm(&mut world, 1, &format!("teleportto {gm_name}"));
     assert_eq!(
         ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF],
@@ -372,7 +358,7 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     assert_eq!(gm_pos(&world), start, "still put");
 
     // A real name: the GM lands on them.
-    on_packet(&mut world, 1, build_admin("teleportto Wanda"));
+    gm(&mut world, 1, "teleportto Wanda");
     assert_eq!(
         gm_pos(&world),
         (50_000, 60_000),
@@ -390,7 +376,7 @@ fn admin_instancezone_draws_the_reuse_page_for_a_named_player() {
     let mut victim_rx = ingame_player_access(&mut world, 2, 7404, 0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("instancezone P7404"));
+    gm(&mut world, 1, "instancezone P7404");
     let page = last_admin_html(&drain(&mut rx)).expect("instance page");
     assert!(page.contains("Character Instances"));
     assert!(
@@ -399,14 +385,14 @@ fn admin_instancezone_draws_the_reuse_page_for_a_named_player() {
     );
 
     // Offline / unknown name: two lines and no page.
-    on_packet(&mut world, 1, build_admin("instancezone Nobody"));
+    gm(&mut world, 1, "instancezone Nobody");
     let pkts = drain(&mut rx);
     assert!(last_admin_html(&pkts).is_none());
     assert_eq!(count_system_messages(&pkts), 2, "not-online + usage");
 
     // The clear tells both sides and redraws the GM's page.
     drain(&mut victim_rx);
-    on_packet(&mut world, 1, build_admin("instancezone_clear P7404 136"));
+    gm(&mut world, 1, "instancezone_clear P7404 136");
     assert!(
         count_system_messages(&drain(&mut victim_rx)) >= 1,
         "the player is told their reuse was cleared"

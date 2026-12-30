@@ -524,12 +524,7 @@ fn a_passive_rate_skill_actually_discounts_the_skill_it_names() {
     let (song_before, nuke_before) = (mp(&world, &song), mp(&world, &nuke));
     assert_eq!(song_before, 60, "sanity: the dist still prices it at 60");
 
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&7711)
-        .unwrap()
-        .0
-        .insert(INNER_RHYTHM, 1);
+    world.comp_mut::<SkillBook>(7711).0.insert(INNER_RHYTHM, 1);
     passive_skills::refresh_conditioned_passives(&mut world, 7711);
 
     assert_eq!(
@@ -580,8 +575,8 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
         // under the song's 60 anyway.
         death::set_level(&mut world, OID, 78);
         {
-            let max = world.objects.get_component::<Vitals>(&OID).unwrap().max_mp;
-            let v = world.objects.get_component_mut::<Vitals>(&OID).unwrap();
+            let max = world.vitals(OID).max_mp;
+            let v = world.vitals_mut(OID);
             v.cur_mp = max as f64;
         }
         crate::game_loop::admin::use_admin_command(
@@ -598,10 +593,10 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
                 false,
             );
         }
-        let before = world.objects.get_component::<Vitals>(&OID).unwrap().cur_mp;
+        let before = world.vitals(OID).cur_mp;
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(CHAMPION_SONG, false));
         advance_world(&mut world, 40); // hitTime 2500 ms
-        let after = world.objects.get_component::<Vitals>(&OID).unwrap().cur_mp;
+        let after = world.vitals(OID).cur_mp;
         before - after
     };
 
@@ -735,12 +730,7 @@ fn a_level_band_passive_follows_the_level() {
     world.data = dist::game_data_owned();
     let _rx = ingame_player_access(&mut world, 1, OID, 0);
     death::set_level(&mut world, OID, 19);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
-        .0
-        .insert(SANTAS_WEAPON, 1);
+    world.comp_mut::<SkillBook>(OID).0.insert(SANTAS_WEAPON, 1);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
     assert!(
         pumped(&world, OID, SANTAS_WEAPON),
@@ -768,15 +758,10 @@ fn a_remaining_hp_passive_follows_the_bar() {
     let (mut world, ..) = cast_test_world();
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
-        .0
-        .insert(HUNT_DYE, 1);
+    world.comp_mut::<SkillBook>(OID).0.insert(HUNT_DYE, 1);
 
     let at_hp = |world: &mut World, percent: f64| {
-        let v = world.objects.get_component_mut::<Vitals>(&OID).unwrap();
+        let v = world.vitals_mut(OID);
         v.cur_hp = f64::from(v.max_hp) * percent / 100.0;
         passive_skills::refresh_on_hp_change(world, OID);
         pumped(world, OID, HUNT_DYE)
@@ -825,9 +810,7 @@ fn an_abnormal_gated_passive_follows_the_stun() {
     };
     world.data.skill_data.insert_for_test(stun.clone());
     world
-        .objects
-        .get_component_mut::<SkillBook>(&CARRIER)
-        .unwrap()
+        .comp_mut::<SkillBook>(CARRIER)
         .0
         .insert(BINDING_COVER, 1);
     passive_skills::refresh_conditioned_passives(&mut world, CARRIER);
@@ -866,9 +849,7 @@ fn a_skill_list_passive_needs_one_of_its_skills() {
     let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
 
     world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
+        .comp_mut::<SkillBook>(OID)
         .0
         .insert(MOMENTUM_MASTER, 1);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
@@ -878,9 +859,7 @@ fn a_skill_list_passive_needs_one_of_its_skills() {
     );
 
     world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
+        .comp_mut::<SkillBook>(OID)
         .0
         .insert(TRIPLE_SONIC_SLASH, 1);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
@@ -896,17 +875,13 @@ fn a_skill_list_passive_needs_one_of_its_skills() {
     );
 
     world
-        .objects
-        .get_component_mut::<OptionSkills>(&OID)
-        .unwrap()
+        .comp_mut::<OptionSkills>(OID)
         .0
         .insert(TOPAZ_AUGMENT, 1);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
     assert!(!pumped(&world, OID, TOPAZ_AUGMENT), "no Topaz jewel: off");
     world
-        .objects
-        .get_component_mut::<OptionSkills>(&OID)
-        .unwrap()
+        .comp_mut::<OptionSkills>(OID)
         .0
         .insert(TOPAZ_SPIRITSHOT, 1);
     passive_skills::refresh_conditioned_passives(&mut world, OID);

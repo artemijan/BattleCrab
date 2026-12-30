@@ -24,9 +24,7 @@ const ADENA: i32 = 57;
 
 fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
     world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::social::Quests>(PLAYER)
         .0
         .get_mut(quest)
         .unwrap()

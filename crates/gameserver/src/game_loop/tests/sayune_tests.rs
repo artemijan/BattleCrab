@@ -54,11 +54,7 @@ fn sayune_world(map_id: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::
         .categories
         .insert_for_test("SIXTH_CLASS_GROUP", &[AWAKENED]);
     let rx = ingame_player(&mut world, CID, PLAYER, 5000, 5000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .class_id = class_id;
+    world.player_mut(PLAYER).class_id = class_id;
     (world, rx)
 }
 
@@ -68,7 +64,7 @@ fn walk_to(world: &mut World, xyz: (i32, i32, i32)) {
 }
 
 fn pos(world: &World) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y, p.z)
 }
 
@@ -188,11 +184,7 @@ fn the_jump_is_refused_while_chaotic_or_busy() {
     walk_to(&mut world, (0, 0, 0));
     drain(&mut rx);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .reputation = -1;
+    world.player_mut(PLAYER).reputation = -1;
     press_jump(&mut world);
     assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
     assert_eq!(
@@ -201,11 +193,7 @@ fn the_jump_is_refused_while_chaotic_or_busy() {
         "YOU_CANNOT_USE_SAYUNE_WHILE_IN_A_CHAOTIC_STATE"
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .reputation = 0;
+    world.player_mut(PLAYER).reputation = 0;
     world.objects.add_components(
         &PLAYER,
         data::model::components::commerce::EnchantRequest::default(),
@@ -247,11 +235,7 @@ fn skills_are_refused_inside_a_sayune_zone() {
         .categories
         .insert_for_test("SIXTH_CLASS_GROUP", &[AWAKENED]);
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .class_id = AWAKENED;
+    world.player_mut(PLAYER).class_id = AWAKENED;
     crate::game_loop::combat::target::set_ref(&mut world, PLAYER, Some(PLAYER));
     let casting = |world: &World| {
         world

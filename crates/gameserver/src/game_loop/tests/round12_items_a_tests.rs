@@ -85,10 +85,7 @@ fn a_bracelet_or_brooch_coming_off_takes_its_run_with_it() {
         assert!(slot_of(&world, PLAYER, oid).is_some(), "{oid} is worn");
     }
 
-    let inv = world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap();
+    let inv = world.bag_mut(PLAYER);
     let mut changed = inv.unequip_item(100);
     changed.sort_unstable();
     assert_eq!(
@@ -127,10 +124,7 @@ fn a_talisman_stays_while_the_bracelet_stays() {
         add(&mut world, PLAYER, oid, id);
         wear(&mut world, PLAYER, oid);
     }
-    let inv = world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap();
+    let inv = world.bag_mut(PLAYER);
     assert_eq!(inv.unequip_item(101), vec![101]);
     assert!(inv.paperdoll_slot_of(100).is_some(), "the bracelet stays");
 }
@@ -147,7 +141,7 @@ fn destroying_a_worn_bracelet_unequips_its_talismans() {
         wear(&mut world, PLAYER, oid);
     }
     crate::game_loop::items::destroy_item_by_object_id(&mut world, PLAYER, 100, 1);
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     assert!(inv.by_object_id(100).is_none(), "the bracelet is gone");
     assert!(inv.by_object_id(101).is_some(), "the talisman is kept");
     assert!(inv.paperdoll_slot_of(101).is_none(), "…but not worn");
@@ -224,11 +218,7 @@ fn a_hero_weapon_stays_off_anyone_but_a_hero() {
         "and is told there is no slot"
     );
 
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .is_hero = true;
+    world.player_mut(PLAYER).is_hero = true;
     crate::game_loop::items::use_equippable_item_now(&mut world, CID, PLAYER, 300);
     assert!(slot_of(&world, PLAYER, 300).is_some(), "a hero can");
 }
@@ -239,11 +229,7 @@ fn nothing_goes_on_while_a_store_is_open() {
     let (mut world, _db, _l) = items_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     add(&mut world, PLAYER, 300, SHORT_SWORD);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(PLAYER).store_type = 1;
     crate::game_loop::items::use_equippable_item_now(&mut world, CID, PLAYER, 300);
     assert_eq!(slot_of(&world, PLAYER, 300), None);
 }
@@ -259,10 +245,7 @@ fn destroying_by_id_takes_the_unworn_copy_first() {
     add(&mut world, PLAYER, 401, SHORT_SWORD);
     wear(&mut world, PLAYER, 400);
 
-    let inv = world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap();
+    let inv = world.bag_mut(PLAYER);
     inv.remove_item(SHORT_SWORD, 1);
     assert!(inv.by_object_id(401).is_none(), "the spare went");
     assert_eq!(

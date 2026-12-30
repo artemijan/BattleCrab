@@ -15,8 +15,8 @@ fn others_and_summon_targets_refuse_silently() {
     use crate::game_loop::skills::cast::target::SILENT_REFUSAL;
     let (mut world, _db, _l) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
-    let caster = world.objects.get_component::<Player>(&CASTER).unwrap();
-    let pos = *world.objects.get_component::<Position>(&CASTER).unwrap();
+    let caster = world.player(CASTER);
+    let pos = *world.position(CASTER);
     for target_type in [TargetType::Others, TargetType::Summon] {
         let skill = Skill {
             id: 426,
@@ -133,14 +133,7 @@ fn an_updated_skill_shortcut_is_a_player_slot() {
     });
     world.objects.add_components(&CASTER, shortcuts);
     game_loop::client::shortcuts::update_skill_shortcuts(&mut world, CASTER, 1177, 2, 0);
-    let sc = *world
-        .objects
-        .get_component::<Shortcuts>(&CASTER)
-        .unwrap()
-        .0
-        .values()
-        .next()
-        .unwrap();
+    let sc = *world.comp::<Shortcuts>(CASTER).0.values().next().unwrap();
     assert_eq!((sc.level, sc.character_type), (2, 1));
 }
 
@@ -160,7 +153,7 @@ fn recruit_rows_keep_the_last_seen_identity() {
         },
     );
     {
-        let p = world.objects.get_component_mut::<Player>(&CASTER).unwrap();
+        let p = world.player_mut(CASTER);
         p.level = 40;
         p.class_id = 1;
     }

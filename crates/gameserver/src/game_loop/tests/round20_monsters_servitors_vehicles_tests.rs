@@ -8,7 +8,6 @@ use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::boats;
 use data::model::boat::{Boat, DockSchedule, DwellStage, Fare, RouteDef, ShipSound};
 use data::model::components::combat::{CoreAiDisabled, Immobilized};
-use data::model::components::space::Position;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
 use std::sync::Arc;
 
@@ -44,16 +43,13 @@ fn a_polymorph_rises_twenty_up_with_five_hundred_hate() {
     register_npc_kind(&mut world, TRANSCENDER_2, "Monster");
     add_test_npc(&mut world, NPC_OID, TRANSCENDER_1, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 8830, 60, 0, 0);
-    let z = world.objects.get_component::<Position>(&NPC_OID).unwrap().z;
+    let z = world.position(NPC_OID).z;
 
     world.force_rolls([0, 0]);
     quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false, 1.0);
 
     let next = npc_of_id(&mut world, TRANSCENDER_2).expect("the next stage");
-    assert_eq!(
-        world.objects.get_component::<Position>(&next).unwrap().z,
-        z + 20
-    );
+    assert_eq!(world.position(next).z, z + 20);
     assert_eq!(hate_on(&world, next, 8830), Some(500.0));
     assert_eq!(
         world
@@ -208,11 +204,7 @@ fn gordon_goes_for_a_cursed_weapon_wielder() {
     add_test_npc(&mut world, NPC_OID, GORDON, "RaidBoss", 80, 0, 0, 0);
     let _a = ingame_player(&mut world, 1, 8840, 100, 0, 0);
     let _b = ingame_player(&mut world, 2, 8841, 120, 0, 0);
-    world
-        .objects
-        .get_component_mut::<model::Player>(&8840)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8190;
+    world.player_mut(8840).cursed_weapon_equipped_id = 8190;
 
     let script: Arc<dyn QuestScript> = Arc::new(crate::scripts::ai::others::combat_npcs::Gordon);
     for player in [8840, 8841] {
@@ -324,7 +316,7 @@ fn boat_said(packets: &[Vec<u8>], msg_id: i32) -> bool {
 }
 
 fn boat_pos(world: &World, boat: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&boat).unwrap();
+    let p = world.position(boat);
     (p.x, p.y)
 }
 

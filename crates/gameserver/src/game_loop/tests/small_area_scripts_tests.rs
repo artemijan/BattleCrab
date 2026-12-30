@@ -174,11 +174,7 @@ fn an_ertheia_meets_stronger_ones() {
     ] {
         let (mut world, _rx) = world_of(30);
         set_level_class(&mut world, PLAYER, 30, class);
-        world
-            .objects
-            .get_component_mut::<data::model::Player>(&PLAYER)
-            .unwrap()
-            .race = race;
+        world.player_mut(PLAYER).race = race;
         kill(&mut world, 20495, 20);
         let come = all(&mut world, &[barracks]).len();
         assert_eq!(come >= 8, race == 6, "{come}");
@@ -282,11 +278,7 @@ fn the_wisp_heals_and_fades() {
     };
     hurt(&mut world);
     pass(&mut world, 4);
-    let hp = world
-        .objects
-        .get_component::<data::model::components::stats::Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp;
+    let hp = world.vitals(PLAYER).cur_hp;
     assert!(hp > 19.0, "seven in a hundred: {hp}");
     stand(&mut world, PLAYER, (SPOT.0 + 9000, SPOT.1, SPOT.2));
     pass(&mut world, 8);

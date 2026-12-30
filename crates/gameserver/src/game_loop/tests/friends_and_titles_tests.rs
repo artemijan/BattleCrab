@@ -41,15 +41,13 @@ fn names(parts: &[&str]) -> Vec<u8> {
 #[test]
 fn a_memo_is_filtered_stored_and_shown() {
     let (mut world, mut db, mut a_rx, _b) = world_of_two();
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            exop::REQUEST_UPDATE_FRIEND_MEMO,
-            &names(&["P7952", "met <b>here</b>"]),
-        ),
+        exop::REQUEST_UPDATE_FRIEND_MEMO,
+        &names(&["P7952", "met <b>here</b>"]),
     );
-    let memo = world.objects.get_component::<FriendMemos>(&A).unwrap().0[&B].clone();
+    let memo = world.comp::<FriendMemos>(A).0[&B].clone();
     assert_eq!(memo, "met here");
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
@@ -67,19 +65,13 @@ fn a_memo_is_filtered_stored_and_shown() {
 fn a_memo_over_fifty_is_ignored() {
     let (mut world, mut db, _a, _b) = world_of_two();
     let long = "x".repeat(51);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_UPDATE_FRIEND_MEMO, &names(&["P7952", &long])),
+        exop::REQUEST_UPDATE_FRIEND_MEMO,
+        &names(&["P7952", &long]),
     );
-    assert!(
-        !world
-            .objects
-            .get_component::<FriendMemos>(&A)
-            .unwrap()
-            .0
-            .contains_key(&B)
-    );
+    assert!(!world.comp::<FriendMemos>(A).0.contains_key(&B));
     assert!(
         !drain_db(&mut db)
             .iter()
@@ -96,10 +88,11 @@ fn a_bypass_memo_is_dropped() {
 #[test]
 fn an_offline_detail_goes_through_the_db() {
     let (mut world, mut db, mut a_rx, _b) = world_of_two();
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_FRIEND_DETAIL_INFO, &names(&["offline"])),
+        exop::REQUEST_FRIEND_DETAIL_INFO,
+        &names(&["offline"]),
     );
     assert!(drain(&mut a_rx).is_empty());
     assert!(drain_db(&mut db).iter().any(|c| matches!(
@@ -133,20 +126,15 @@ fn an_offline_detail_goes_through_the_db() {
 fn contacts_add_refuse_and_delete() {
     let (mut world, mut db, mut a_rx, _b) = world_of_two();
     let add = |world: &mut World, name: &str| {
-        on_packet(
+        send_ex(
             world,
             1,
-            ex_packet(
-                exop::REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST,
-                &names(&[name]),
-            ),
+            exop::REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST,
+            &names(&[name]),
         )
     };
     add(&mut world, "P7952");
-    assert_eq!(
-        world.objects.get_component::<Contacts>(&A).unwrap().0,
-        vec!["P7952".to_string()]
-    );
+    assert_eq!(world.comp::<Contacts>(A).0, vec!["P7952".to_string()]);
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
         db::DbCommand::StoreContact {
@@ -170,33 +158,20 @@ fn contacts_add_refuse_and_delete() {
         &drain(&mut a_rx),
         sm_ids::THE_NAME_S1_DOESN_T_EXIST_PLEASE_TRY_ANOTHER_NAME
     ));
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            exop::REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST,
-            &names(&["P7952"]),
-        ),
+        exop::REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST,
+        &names(&["P7952"]),
     );
-    assert!(
-        world
-            .objects
-            .get_component::<Contacts>(&A)
-            .unwrap()
-            .0
-            .is_empty()
-    );
+    assert!(world.comp::<Contacts>(A).0.is_empty());
 }
 
 #[test]
 fn contacts_need_mail() {
     let (mut world, _db, mut a_rx, _b) = world_of_two();
     world.cfg.general.allow_mail = false;
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_EX_SHOW_CONTACT_LIST, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_EX_SHOW_CONTACT_LIST, &[]);
     assert!(drain(&mut a_rx).is_empty());
 }
 
@@ -211,17 +186,18 @@ fn the_color_title_item_buys_a_title() {
     w.write_i32(2);
     w.write_string("Brave");
     w.write_i32(COLOR_TITLE);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_CHANGE_NICKNAME_COLOR, &w.into_bytes()),
+        exop::REQUEST_CHANGE_NICKNAME_COLOR,
+        &w.into_bytes(),
     );
-    let p = world.objects.get_component::<Player>(&A).unwrap();
+    let p = world.player(A);
     assert_eq!((p.title.as_str(), p.title_color), ("Brave", 0x97F8FC));
     assert_eq!(count_of_item(&world, A, COLOR_TITLE), 0);
 
-    on_packet(&mut world, 1, ex_packet(exop::REQUEST_RESET_NICKNAME, &[]));
-    let p = world.objects.get_component::<Player>(&A).unwrap();
+    send_ex(&mut world, 1, exop::REQUEST_RESET_NICKNAME, &[]);
+    let p = world.player(A);
     assert_eq!((p.title.as_str(), p.title_color), ("", 0xFFFF77));
     assert!(has_opcode(
         &drain(&mut a_rx),
@@ -237,38 +213,27 @@ fn no_item_no_title() {
     w.write_i32(2);
     w.write_string("Brave");
     w.write_i32(COLOR_TITLE);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_CHANGE_NICKNAME_COLOR, &w.into_bytes()),
+        exop::REQUEST_CHANGE_NICKNAME_COLOR,
+        &w.into_bytes(),
     );
-    assert_eq!(world.objects.get_component::<Player>(&A).unwrap().title, "");
+    assert_eq!(world.player(A).title, "");
 }
 
 #[test]
 fn only_a_hero_writes_hero_words() {
     let (mut world, mut db, _a, _b) = world_of_two();
     let words = names(&["For glory"]);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_WRITE_HERO_WORDS, &words),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_WRITE_HERO_WORDS, &words);
     assert!(
         !drain_db(&mut db)
             .iter()
             .any(|c| matches!(c, db::DbCommand::UpdateHeroMessage { .. }))
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&A)
-        .unwrap()
-        .is_hero = true;
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_WRITE_HERO_WORDS, &words),
-    );
+    world.player_mut(A).is_hero = true;
+    send_ex(&mut world, 1, exop::REQUEST_WRITE_HERO_WORDS, &words);
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateHeroMessage { char_id: A, message } if message == "For glory"
@@ -285,11 +250,7 @@ fn matching_history_keeps_the_newest_hundred() {
     }
     assert_eq!(world.matching_rooms.history.len(), 100);
     assert_eq!(world.matching_rooms.history.front().unwrap().0, "Room 1");
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_PARTY_MATCHING_HISTORY, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_PARTY_MATCHING_HISTORY, &[]);
     let out = drain(&mut a_rx);
     let pkt = out
         .iter()

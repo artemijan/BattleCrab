@@ -30,14 +30,11 @@ fn gm_cmd(world: &mut World, line: &str) {
 /// A `confirmDlg="true"` command: issue it, then answer the dialog "yes".
 pub(crate) fn gm_cmd_confirmed(world: &mut World, line: &str) {
     gm_cmd(world, line);
-    on_packet(
+    send(
         world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
 }
 
@@ -46,7 +43,7 @@ fn aim(world: &mut World, at: i32) {
 }
 
 fn player(world: &World, oid: i32) -> &Player {
-    world.objects.get_component::<Player>(&oid).unwrap()
+    world.player(oid)
 }
 
 // --- AdminEditChar setters ----------------------------------------------------
@@ -280,7 +277,7 @@ fn accept_petition_with_a_responder_is_not_under_consultation() {
 #[test]
 fn targetsay_npc_uses_npc_general() {
     let (mut world, mut gm, _pl) = gm_and_player();
-    let at = *world.objects.get_component::<Position>(&7001).unwrap();
+    let at = *world.position(7001);
     add_test_npc(&mut world, 900_001, 47_001, "Monster", 10, at.x, at.y, at.z);
     aim(&mut world, 900_001);
     drain(&mut gm);

@@ -69,11 +69,7 @@ fn residential_skills_granted_on_login_and_stripped() {
     drain_db(&mut db_rx);
     let clan_id = 0x3000_0056;
     world.clans.insert(clan_id, owner_clan(clan_id, 3001, 3));
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(3001).clan_id = clan_id;
 
     clans::apply_clan_skills_to_member(&mut world, clan_id, 3001);
     assert!(
@@ -114,11 +110,7 @@ fn capturing_a_castle_moves_residential_skills() {
     world.clans.insert(500, owner_clan(500, 8002, 3));
     world.clans.insert(700, owner_clan(700, 8003, 0));
     for (oid, cid) in [(8002, 500), (8003, 700)] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = cid;
+        world.player_mut(oid).clan_id = cid;
     }
     // The defender already holds the skill (granted while owning).
     clans::give_residential_skills(&mut world, 8002, 3, 500);

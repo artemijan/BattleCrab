@@ -327,7 +327,6 @@ fn the_rates_arrive_and_leave_with_the_buff() {
 #[test]
 fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     use data::model::components::skills::SkillBook;
-    use data::model::components::stats::Vitals;
 
     let (mut world, _db, _l) = cast_test_world();
     let mut nuke = cost_skill(9520, 1, 40, 20_000);
@@ -337,17 +336,8 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     world.data.skill_data.insert_for_test(nuke.clone());
 
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9520, 1);
-    let mp_before = world
-        .objects
-        .get_component::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_mp;
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9520, 1);
+    let mp_before = world.vitals(CASTER).cur_mp;
 
     // Arcane Wisdom's −30 % on magic, plus a −50 % reuse on the same bucket.
     let song = rate_skill(
@@ -380,12 +370,7 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     );
     advance_ticks(&mut world, 60);
 
-    let spent = mp_before
-        - world
-            .objects
-            .get_component::<Vitals>(&CASTER)
-            .unwrap()
-            .cur_mp;
+    let spent = mp_before - world.vitals(CASTER).cur_mp;
     assert!(
         (spent - 28.0).abs() < 1e-6,
         "the 40 MP nuke cost 28, spent {spent}"
@@ -401,7 +386,6 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
 fn the_discount_makes_an_unaffordable_skill_castable() {
     use data::model::components::combat::Casting;
     use data::model::components::skills::SkillBook;
-    use data::model::components::stats::Vitals;
 
     let (mut world, _db, _l) = cast_test_world();
     let mut nuke = cost_skill(9522, 1, 60, 0);
@@ -411,21 +395,9 @@ fn the_discount_makes_an_unaffordable_skill_castable() {
     world.data.skill_data.insert_for_test(nuke);
 
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9522, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9522, 1);
     // The pool is 50 — less than the raw 60.
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&CASTER)
-            .unwrap()
-            .cur_mp,
-        50.0
-    );
+    assert_eq!(world.vitals(CASTER).cur_mp, 50.0);
     drain(&mut out);
 
     use_magic(&mut world, CID, CASTER, 9522, true, false);

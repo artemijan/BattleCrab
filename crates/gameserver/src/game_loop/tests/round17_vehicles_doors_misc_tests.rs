@@ -12,7 +12,6 @@ use crate::game_loop::siege::treasury;
 use data::door_data::DoorOpenMethod;
 use data::model::door::Door;
 use data::model::event::{ColiseumFighter, KrateisClock};
-use data::model::inventory::Inventory;
 use data::model::monster_race::{HistoryInfo, RaceState};
 use network::server_packets::sm_ids;
 
@@ -36,11 +35,7 @@ fn besieged_gate(show_hp: bool) -> (World, i32, Rx) {
 }
 
 fn hp(world: &World, door: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Door>(&door)
-        .unwrap()
-        .current_hp
+    world.comp::<Door>(door).current_hp
 }
 
 /// `DoorStat.getMaxHp` carries the castle upgrade into every reader: the
@@ -53,11 +48,7 @@ fn an_upgraded_gate_shows_its_upgraded_maximum() {
         crate::game_loop::npc::doors::door_max_hp_of(&world, door),
         2000
     );
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 1000;
+    world.comp_mut::<Door>(door).current_hp = 1000;
     assert_eq!(
         crate::game_loop::helpers::current_hp_percent(&world, door),
         50
@@ -90,11 +81,7 @@ fn only_a_gate_that_shows_its_hp_and_not_its_owners() {
     let mut clan = test_clan(500, OWNER);
     clan.castle_id = CASTLE;
     world2.clans.insert(500, clan);
-    world2
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .clan_id = 500;
+    world2.player_mut(OWNER).clan_id = 500;
     assert!(!crate::game_loop::siege::attackable_door(
         &world2, OWNER, door2
     ));
@@ -154,22 +141,8 @@ fn a_ferry_is_shown_facing_its_harbors_way() {
     let int = |at: usize| i32::from_le_bytes(shown[0][at..at + 4].try_into().unwrap());
     let (oid, heading) = (int(1), int(17));
     assert_ne!(heading, 0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<data::model::boat::Boat>(&oid)
-            .unwrap()
-            .heading,
-        heading
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&oid)
-            .unwrap()
-            .heading,
-        heading
-    );
+    assert_eq!(world.comp::<data::model::boat::Boat>(oid).heading, heading);
+    assert_eq!(world.position(oid).heading, heading);
 }
 
 fn race() -> (World, Rx) {
@@ -185,22 +158,12 @@ fn race() -> (World, Rx) {
 
 fn race_ticket(world: &mut World, race_id: i32, lane: i32) -> i32 {
     let oid = inventory::add_inventory_item(world, 100, 4443, 1).unwrap()[0];
-    world
-        .objects
-        .get_component_mut::<Inventory>(&100)
-        .unwrap()
-        .set_ticket_fields(oid, lane, race_id, 5);
+    world.bag_mut(100).set_ticket_fields(oid, lane, race_id, 5);
     oid
 }
 
 fn has_item(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Inventory>(&100)
-        .unwrap()
-        .items()
-        .iter()
-        .any(|i| i.object_id == oid)
+    world.bag(100).items().iter().any(|i| i.object_id == oid)
 }
 
 /// `CalculateWin`: "$s1 disappeared.", "You have earned $s1 adena.", and the
@@ -318,21 +281,10 @@ fn coliseum_towers_wear_their_team_and_a_fall_is_no_kill() {
             .tower
             .unwrap()
     });
-    let team = |world: &World, npc: i32| {
-        world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc)
-            .unwrap()
-            .team
-    };
+    let team = |world: &World, npc: i32| world.comp::<data::model::npc::Npc>(npc).team;
     assert_eq!((team(&world, teams[0]), team(&world, teams[1])), (1, 2));
 
-    let fighter = |world: &World, oid: i32| {
-        *world
-            .objects
-            .get_component::<ColiseumFighter>(&oid)
-            .unwrap()
-    };
+    let fighter = |world: &World, oid: i32| *world.comp::<ColiseumFighter>(oid);
     let room = fighter(&world, who[2]).room;
     assert!(room.is_some());
     player_do_die(&mut world, who[2], who[2]);

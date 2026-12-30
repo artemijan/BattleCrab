@@ -46,9 +46,7 @@ fn fergasons_count_is_sent_at_login() {
     let (mut world, mut rx) = ti_world(97);
     give_quest(&mut world, PLAYER, Q10594, "4");
     world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::social::Quests>(PLAYER)
         .0
         .get_mut(Q10594)
         .unwrap()

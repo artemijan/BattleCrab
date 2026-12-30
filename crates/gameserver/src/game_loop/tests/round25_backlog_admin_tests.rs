@@ -172,11 +172,7 @@ fn add_level_on_a_servitor_moves_its_stat() {
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let _rx = ingame_caster(&mut world, 1, OWNER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(OWNER).access_level = 100;
     let servitor =
         crate::game_loop::servitor::summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0)
             .unwrap();
@@ -189,19 +185,12 @@ fn add_level_on_a_servitor_moves_its_stat() {
         exp_for(&world, 20),
         "the summon effect's exp"
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(servitor).cur_hp = 1.0;
     gm_cmd(&mut world, "add_level 3");
-    let stat = *world
-        .objects
-        .get_component::<ServitorStat>(&servitor)
-        .unwrap();
+    let stat = *world.comp::<ServitorStat>(servitor);
     assert_eq!(stat.level, 4);
     assert_eq!(stat.exp, exp_for(&world, 4));
-    let v = world.objects.get_component::<Vitals>(&servitor).unwrap();
+    let v = world.vitals(servitor);
     assert_eq!(v.cur_hp, f64::from(v.max_hp), "refilled");
 }
 
@@ -247,13 +236,7 @@ fn undying_invis_and_ave_reach_npcs() {
     drain(&mut gm);
 
     gm_cmd(&mut world, "setundying");
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&npc)
-            .unwrap()
-            .undying
-    );
+    assert!(world.comp::<AdminFlags>(npc).undying);
     assert!(
         texts(&drain(&mut gm))
             .iter()
@@ -306,10 +289,10 @@ fn heal_skill(world: &mut World) -> i32 {
 fn cast_goes_through_do_cast_and_castnow_lands_at_once() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     let heal = heal_skill(&mut world);
-    let hp = |world: &World| world.objects.get_component::<Vitals>(&PL).unwrap().cur_hp;
+    let hp = |world: &World| world.vitals(PL).cur_hp;
     {
         // The fixture's player has no HP pool; a heal is capped at max HP.
-        let v = world.objects.get_component_mut::<Vitals>(&PL).unwrap();
+        let v = world.vitals_mut(PL);
         v.max_hp = 1000;
         v.cur_hp = 10.0;
     }
@@ -342,11 +325,7 @@ fn zone_check_names_the_castle_point() {
     let mut clan = test_clan(700, GM);
     clan.castle_id = 1;
     world.clans.insert(700, clan);
-    world
-        .objects
-        .get_component_mut::<Player>(&GM)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(GM).clan_id = 700;
     drain(&mut gm);
     gm_cmd(&mut world, "zone_check");
     let (x, y, z) = world.data.residence_restart_points[&1]

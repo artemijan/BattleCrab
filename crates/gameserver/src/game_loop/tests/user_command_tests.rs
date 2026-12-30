@@ -5,7 +5,6 @@
 use super::*;
 use crate::game_loop::client::user_commands;
 
-use data::model::Player;
 use data::model::clan::Clan;
 use data::model::party::LootRule;
 
@@ -135,11 +134,7 @@ fn clan_war_lists_exclude_mutual_wars() {
     world.clans.insert(10, mk_clan(10, "Mine", 0, ""));
     world.clans.insert(11, mk_clan(11, "Victim", 0, ""));
     world.clans.insert(12, mk_clan(12, "Mutual", 3, "TheAlly"));
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = 10;
+    world.player_mut(3001).clan_id = 10;
     let war = |a: i32, b: i32| ClanWar::new(a, b, ClanWarState::Declaration, 0);
     world.clan_wars.push(war(10, 11)); // one-directional
     world.clan_wars.push(war(10, 12)); // …and declared back below
@@ -174,11 +169,7 @@ fn clan_penalty_lists_active_penalties() {
 
     // A live re-join penalty shows with its expiry date.
     let expiry = commons::util::now_millis() + 86_400_000;
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_join_expiry_time = expiry;
+    world.player_mut(3001).clan_join_expiry_time = expiry;
     cmd(&mut world, 1, 100);
     let page = drain(&mut rx)
         .iter()
@@ -196,11 +187,7 @@ fn clan_penalty_lists_active_penalties() {
 fn my_birthday_reports_the_creation_date() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .create_date = "2026-07-05".to_string();
+    world.player_mut(3001).create_date = "2026-07-05".to_string();
     drain(&mut rx);
 
     cmd(&mut world, 1, 126);
@@ -246,11 +233,7 @@ fn olympiad_stat_needs_a_noble_target() {
         vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(3002).is_noble = true;
     cmd(&mut world, 1, 109);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
@@ -287,7 +270,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     });
     world.sieges.insert(1, siege);
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.clan_id = 10;
     }
 
@@ -301,7 +284,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
 
     // As a noble leader the report page comes back, listing the member.
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.is_noble = true;
         p.clan_leader = true;
     }

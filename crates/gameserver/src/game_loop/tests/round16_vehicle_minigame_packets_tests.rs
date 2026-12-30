@@ -6,7 +6,6 @@ use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::{boats, shuttles};
 use data::DIST_GAME;
 use data::model::boat::{DockSchedule, DwellStage, Fare, InVehicle, RouteDef, VehiclePathPoint};
-use data::model::components::space::Position;
 use data::zone_data::ZoneKind;
 use network::client_packets::ex_opcodes as exop;
 use network::server_packets::{opcodes, sm_ids};
@@ -106,7 +105,7 @@ fn a_rider_stands_where_the_ferry_is_not_at_the_seat() {
     drain(&mut rx);
 
     boats::board(&mut world, RIDER, boat, (20, 30, 0));
-    let p = *world.objects.get_component::<Position>(&RIDER).unwrap();
+    let p = *world.position(RIDER);
     assert_eq!((p.x, p.y, p.z), (1000, 1000, -3600));
     let packets = drain(&mut rx);
     let get_on = packets
@@ -137,7 +136,7 @@ fn boarding_refusals_answer_action_failed_and_reboarding_reseats() {
     assert_eq!(opcodes_of(&drain(&mut rx)), vec![opcodes::ACTION_FAIL]);
 
     boats::board(&mut world, RIDER, boat, (15, -5, 0));
-    let iv = *world.objects.get_component::<InVehicle>(&RIDER).unwrap();
+    let iv = *world.comp::<InVehicle>(RIDER);
     assert_eq!((iv.seat_x, iv.seat_y), (15, -5), "re-seated");
     assert!(has_opcode(&drain(&mut rx), opcodes::GET_ON_VEHICLE));
 }
@@ -178,7 +177,7 @@ fn stepping_off_checks_the_range_and_stops_on_deck_first() {
         ]
     );
     assert_eq!(ints(&packets[0], 1, 5), vec![RIDER, boat, 12, 34, 5]);
-    let p = *world.objects.get_component::<Position>(&RIDER).unwrap();
+    let p = *world.position(RIDER);
     assert_eq!((p.x, p.y), (1200, 1000));
 }
 
@@ -207,11 +206,7 @@ fn a_transformed_rider_cannot_walk_the_deck() {
     let boat = anchored_ferry(&mut world);
     boats::board(&mut world, RIDER, boat, (0, 0, 0));
     drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&RIDER)
-        .unwrap()
-        .transform_id = 105;
+    world.player_mut(RIDER).transform_id = 105;
 
     boats::move_in_vehicle(&mut world, RIDER, boat, (50, 0, 0), (0, 0, 0));
     let packets = drain(&mut rx);
@@ -223,7 +218,7 @@ fn a_transformed_rider_cannot_walk_the_deck() {
         sm_id(&packets[0]),
         sm_ids::YOU_CANNOT_POLYMORPH_WHILE_RIDING_A_BOAT
     );
-    let iv = *world.objects.get_component::<InVehicle>(&RIDER).unwrap();
+    let iv = *world.comp::<InVehicle>(RIDER);
     assert_eq!((iv.seat_x, iv.seat_y), (0, 0));
 }
 
@@ -301,9 +296,6 @@ fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
         ),
     );
     assert_eq!(opcodes_of(&drain(&mut rx)), vec![opcodes::ACTION_FAIL]);
-    let iv = *world
-        .objects
-        .get_component::<InVehicle>(&LIFT_RIDER)
-        .unwrap();
+    let iv = *world.comp::<InVehicle>(LIFT_RIDER);
     assert_eq!((iv.seat_x, iv.seat_y), (10, 10), "the seat stays");
 }

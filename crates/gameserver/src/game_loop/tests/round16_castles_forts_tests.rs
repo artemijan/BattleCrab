@@ -265,9 +265,7 @@ fn siege_guards_and_fortress_officers_never_idle_animate() {
         let oid = GUARD_OID + 10 + i as i32;
         add_test_npc(&mut world, oid, GUARD_ID + 1 + i as i32, kind, 20, 0, 0, 0);
         let animates = world
-            .objects
-            .get_component::<model::npc::Npc>(&oid)
-            .unwrap()
+            .comp::<model::npc::Npc>(oid)
             .random_animation(&world.data);
         assert_eq!(animates, kind == "Folk", "{kind}");
     }
@@ -308,19 +306,8 @@ fn an_upgraded_gate_comes_back_upgraded() {
         test_door(24190001, DoorOpenMethod::None),
     );
     treasury::set_door_upgrade(&mut world, 24190001, 2);
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 0;
+    world.comp_mut::<Door>(door).current_hp = 0;
 
     crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
-        2000
-    );
+    assert_eq!(world.comp::<Door>(door).current_hp, 2000);
 }

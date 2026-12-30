@@ -8,11 +8,7 @@ use data::model::skill::effects::SkillEffect;
 /// `FocusEnergy` passive that raises `MAX_MOMENTUM` (base 0) to 1 while a
 /// sword is equipped — with Long Sword (2) in hand.
 fn learn_sonic_focus(world: &mut World, oid: i32) {
-    let book = &mut world
-        .objects
-        .get_component_mut::<SkillBook>(&oid)
-        .unwrap()
-        .0;
+    let book = &mut world.comp_mut::<SkillBook>(oid).0;
     book.insert(8, 1);
     book.insert(992, 1);
     // `EquipWeapon` DUAL/DUALBLUNT/SWORD/BLUNT on both skills.
@@ -37,15 +33,7 @@ fn focus_momentum_builds_force_and_refuses_past_the_cap() {
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(8, false));
     advance_world(&mut world, 20); // hitTime 900 ms
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5501)
-            .unwrap()
-            .charges,
-        1,
-        "0 -> 1, the level-1 cap"
-    );
+    assert_eq!(world.player(5501).charges, 1, "0 -> 1, the level-1 cap");
     let packets = drain(&mut rx);
     assert!(
         has_system_message(
@@ -59,15 +47,7 @@ fn focus_momentum_builds_force_and_refuses_past_the_cap() {
     // it refuses outright (no charge change, same SM, no further gain).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(8, false));
     advance_world(&mut world, 20);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5501)
-            .unwrap()
-            .charges,
-        1,
-        "still capped at 1"
-    );
+    assert_eq!(world.player(5501).charges, 1, "still capped at 1");
 }
 
 /// Java's ten-minute Force decay (`ResetChargesTask`): charges clear on their
@@ -81,7 +61,7 @@ fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
     /// 600 000 ms at 100 ms a tick.
     const DECAY: u64 = 6_000;
 
-    let charges = |w: &World| w.objects.get_component::<Player>(&5541).unwrap().charges;
+    let charges = |w: &World| w.player(5541).charges;
     let gain = |w: &mut World| {
         handle_request_magic_skill_use(w, 1, &magic_skill_use_body(8, false));
         advance_world(w, 20);
@@ -108,11 +88,7 @@ fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
     let (mut world, _rx) = build();
     gain(&mut world);
     advance_world(&mut world, DECAY / 2);
-    world
-        .objects
-        .get_component_mut::<Player>(&5541)
-        .unwrap()
-        .charges = 0; // clear the cap so the next cast really charges
+    world.player_mut(5541).charges = 0; // clear the cap so the next cast really charges
     gain(&mut world);
     assert_eq!(charges(&world), 1, "recharged");
     advance_world(&mut world, DECAY / 2 + 100);
@@ -139,22 +115,18 @@ fn energy_attack_spends_charges_for_bonus_damage() {
         let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
         add_test_npc(&mut world, npc, 40001, "Monster", 5, 20, 0, 0);
         {
-            let p = world.objects.get_component_mut::<Player>(&CASTER).unwrap();
+            let p = world.player_mut(CASTER);
             p.level = 11; // levelMod (11 + 89) / 100 = 1
             p.charges = charges;
         }
         world
-            .objects
-            .get_component_mut::<model::components::stats::CombatStats>(&CASTER)
-            .unwrap()
+            .comp_mut::<model::components::stats::CombatStats>(CASTER)
             .p_atk = 200.0;
         world
-            .objects
-            .get_component_mut::<model::components::stats::CombatStats>(&npc)
-            .unwrap()
+            .comp_mut::<model::components::stats::CombatStats>(npc)
             .p_def = 100.0;
         {
-            let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+            let v = world.vitals_mut(npc);
             v.max_hp = 1_000_000;
             v.cur_hp = 1_000_000.0;
         }
@@ -175,11 +147,7 @@ fn energy_attack_spends_charges_for_bonus_damage() {
         effects::apply_skill_effects(&mut world, CASTER, npc, &skill);
         (
             1_000_000.0 - hp_of(&world, npc),
-            world
-                .objects
-                .get_component::<Player>(&CASTER)
-                .unwrap()
-                .charges,
+            world.player(CASTER).charges,
         )
     };
 

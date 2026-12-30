@@ -75,11 +75,7 @@ fn finish_phase_mp_shortfall_aborts_quietly() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(3001).cur_mp = 0.0;
 
     advance_ticks(&mut world, 45);
     // Launch fires normally (range fine), then the finish fails on MP.
@@ -179,9 +175,7 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     mana_burst.abnormal_type = "DC_MOD".into();
     mana_burst.passive = false;
     world
-        .objects
-        .get_component_mut::<data::model::components::skills::Buffs>(&3002)
-        .unwrap()
+        .comp_mut::<data::model::components::skills::Buffs>(3002)
         .0
         .push(mana_burst);
 
@@ -222,16 +216,8 @@ fn cast_discards_inflight_move() {
 
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(3001).run_spd = 100.0;
+    world.comp_mut::<Speeds>(3001).running = true;
 
     handle_move_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
     assert!(world.objects.has_component::<Movement>(&3001));
@@ -289,11 +275,7 @@ fn broadcast_is_scoped_to_surrounding_regions() {
     let _mover_rx = ingame_player(&mut world, 1, 6101, 0, 0, 0);
     let mut near_rx = ingame_player(&mut world, 2, 6102, 500, 500, 0);
     let mut far_rx = ingame_player(&mut world, 3, 6103, 10_000, 10_000, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&6101)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(6101).run_spd = 100.0;
 
     handle_move_to_location(&mut world, 1, &move_body((1000, 0, 0), (0, 0, 0), 1));
 
@@ -316,7 +298,6 @@ fn broadcast_is_scoped_to_surrounding_regions() {
 /// refused everyone.
 #[test]
 fn a_non_combat_transform_is_refused_a_walk_to_cast() {
-    use model::Player;
     const NON_COMBAT: i32 = 4245;
     const COMBAT: i32 = 4246;
 
@@ -330,11 +311,7 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
         let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         // A target far enough that the cast needs a walk.
         let _target_rx = ingame_caster(&mut world, 2, 3002, 5000, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&3001)
-            .unwrap()
-            .transform_id = transform_id;
+        world.player_mut(3001).transform_id = transform_id;
         // Granted by the form, so `RequestMagicSkillUse`'s "non transform
         // skills" gate lets it through to the walk-to-cast gate under test.
         world.objects.add_components(
@@ -379,18 +356,9 @@ fn a_charged_spiritshot_shortens_the_cast() {
     assert_eq!(skill.magic_type, 1, "the fixture skill must be magic");
 
     let factor = |charged: bool, world: &World| {
-        let p = world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player");
-        let base = world
-            .objects
-            .get_component::<BaseStats>(&3001)
-            .expect("base");
-        let mods = world
-            .objects
-            .get_component::<StatModifiers>(&3001)
-            .expect("mods");
+        let p = world.player(3001);
+        let base = world.comp::<BaseStats>(3001);
+        let mods = world.comp::<StatModifiers>(3001);
         formulas::timing::calc_skill_time_factor(p, base, mods, &world.data, skill, charged, None)
     };
 
@@ -405,18 +373,9 @@ fn a_charged_spiritshot_shortens_the_cast() {
     // its cancel time is not divided by cast speed either.
     let mut channeled = skill.clone();
     channeled.operate_type = data::model::skill::target::OperateType::Channeling;
-    let p = world
-        .objects
-        .get_component::<Player>(&3001)
-        .expect("player");
-    let base = world
-        .objects
-        .get_component::<BaseStats>(&3001)
-        .expect("base");
-    let mods = world
-        .objects
-        .get_component::<StatModifiers>(&3001)
-        .expect("mods");
+    let p = world.player(3001);
+    let base = world.comp::<BaseStats>(3001);
+    let mods = world.comp::<StatModifiers>(3001);
     assert_eq!(
         formulas::timing::calc_skill_time_factor(
             p,
@@ -510,11 +469,7 @@ fn a_non_combat_transform_refuses_class_skills() {
             <Female></Female>
         </transform></list>"#,
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .transform_id = 4245;
+    world.player_mut(3001).transform_id = 4245;
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
 

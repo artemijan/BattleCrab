@@ -12,16 +12,8 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&3001)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(3001).run_spd = 100.0;
+    world.comp_mut::<Speeds>(3001).running = true;
 
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
@@ -57,10 +49,7 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
         !world.objects.has_component::<QueuedAction>(&3001),
         "queue consumed"
     );
-    let mv = world
-        .objects
-        .get_component::<Movement>(&3001)
-        .expect("move started at cast end");
+    let mv = world.comp::<Movement>(3001);
     assert_eq!((mv.0.dest_x, mv.0.dest_y), (500, 0));
     let a_packets = drain(&mut a_rx);
     assert!(
@@ -100,9 +89,7 @@ fn move_click_mid_swing_defers_to_swing_end() {
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     drain(&mut a_rx);
     let swing_end = world
-        .objects
-        .get_component::<model::components::combat::AttackState>(&3001)
-        .unwrap()
+        .comp::<model::components::combat::AttackState>(3001)
         .attack_end_tick;
 
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
@@ -128,10 +115,7 @@ fn move_click_mid_swing_defers_to_swing_end() {
 
     let remaining = swing_end - world.tick;
     advance_ticks(&mut world, remaining);
-    let mv = world
-        .objects
-        .get_component::<Movement>(&3001)
-        .expect("move started at swing end");
+    let mv = world.comp::<Movement>(3001);
     assert_eq!((mv.0.dest_x, mv.0.dest_y), (500, 0));
     assert!(
         !world.objects.has_component::<Intent>(&3001),
@@ -150,16 +134,8 @@ fn move_to_location_interpolates_and_arrives() {
     let (mut world, ..) = test_world();
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
     let mut bystander_rx = ingame_player(&mut world, 2, 4002, 500, 500, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).running = true;
 
     handle_move_to_location(&mut world, 1, &move_body((1000, 0, 0), (0, 0, 0), 1));
 
@@ -176,12 +152,7 @@ fn move_to_location_interpolates_and_arrives() {
         server_packets::opcodes::MOVE_TO_LOCATION
     );
 
-    let total_ticks = world
-        .objects
-        .get_component::<Movement>(&4001)
-        .unwrap()
-        .0
-        .total_ticks;
+    let total_ticks = world.comp::<Movement>(4001).0.total_ticks;
     assert_eq!(
         total_ticks, 100,
         "distance 1000 / speed 100 * 10 ticks-per-sec"
@@ -190,7 +161,7 @@ fn move_to_location_interpolates_and_arrives() {
     // Half way: linear interpolation.
     world.tick += total_ticks / 2;
     crate::game_loop::space::movement::tick(&mut world);
-    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = world.position(4001);
     assert_eq!((pos.x, pos.y, pos.z), (500, 0, 0));
     assert!(world.objects.has_component::<Movement>(&4001));
 
@@ -198,13 +169,13 @@ fn move_to_location_interpolates_and_arrives() {
     // (`updatePosition` arrives only past 1), so it stands on the spot...
     world.tick += total_ticks / 2;
     crate::game_loop::space::movement::tick(&mut world);
-    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = world.position(4001);
     assert_eq!((pos.x, pos.y, pos.z), (1000, 0, 0));
     assert!(world.objects.has_component::<Movement>(&4001));
     // ...and arrives on the next update: move data cleared, no StopMove.
     world.tick += 1;
     crate::game_loop::space::movement::tick(&mut world);
-    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = world.position(4001);
     assert_eq!((pos.x, pos.y, pos.z), (1000, 0, 0));
     assert!(!world.objects.has_component::<Movement>(&4001));
 }
@@ -246,11 +217,7 @@ fn move_blocked_by_wall_defers_to_path_worker() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0); // cell 0
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
 
     // Click to cell 20 (x = 328), on the far side of the wall at cell 10:
     // the clamp to cell 9 (x = 152) shortens 320 → 144, well over 30.
@@ -279,11 +246,7 @@ fn move_destination_is_clamped_by_geodata() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 120, 8, 0); // cell 7
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
 
     // Click just past the wall (cell 11, x = 176; a click into the wall
     // cell itself is refused, as `isCompletelyBlocked`): clamped to cell 9
@@ -319,17 +282,9 @@ fn no_path_walks_up_to_the_obstacle() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
     handle_move_to_location(&mut world, 1, &move_body((328, 8, 0), (8, 8, 0), 1));
-    let seq = world
-        .objects
-        .get_component::<PathWait>(&4001)
-        .expect("the clamp hands the click to the path worker")
-        .seq;
+    let seq = world.comp::<PathWait>(4001).seq;
     while mover_rx.try_recv().is_ok() {}
 
     handle_path_result(
@@ -362,19 +317,10 @@ fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
     handle_move_to_location(&mut world, 1, &move_body((100, 8, 0), (8, 8, 0), 1));
     let (gtx, gty) = (world.geo.get_geo_x(100), world.geo.get_geo_y(8));
-    world
-        .objects
-        .get_component_mut::<Movement>(&4001)
-        .expect("the walk started")
-        .0
-        .geo_path = Some(GeoPath {
+    world.comp_mut::<Movement>(4001).0.geo_path = Some(GeoPath {
         points: vec![(50, 8, 0), (80, 8, 0), (100, 8, 0)],
         index: 0,
         accurate_tx: 100,
@@ -419,11 +365,7 @@ fn path_worker_round_trip_walks_around_wall() {
 
     // Player at cell (0, 1000) = (8, 16008); click to cell (20, 1000).
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 16008, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
     handle_move_to_location(&mut world, 1, &move_body((328, 16008, 0), (8, 16008, 0), 1));
     assert!(world.objects.has_component::<PathWait>(&4001));
 
@@ -478,7 +420,7 @@ fn path_worker_round_trip_walks_around_wall() {
         "route must complete"
     );
     assert!(advances >= 1, "route advances broadcast MoveToLocation");
-    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = world.position(4001);
     assert_eq!(
         (pos.x, pos.y),
         (328, 16008),
@@ -496,11 +438,7 @@ fn move_into_wall_from_adjacent_cell_is_cancelled() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 152, 8, 0); // cell 9
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
 
     handle_move_to_location(&mut world, 1, &move_body((168, 8, 0), (152, 8, 0), 1));
 
@@ -526,7 +464,7 @@ fn validate_position_reconciles_client_and_server() {
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        let speeds = world.comp_mut::<Speeds>(4001);
         speeds.run_spd = 600.0;
         speeds.running = true;
     }
@@ -537,17 +475,14 @@ fn validate_position_reconciles_client_and_server() {
 
     // Climb: z 0 → 300 with matching client-z history — trusted, silent.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 300, 0));
-    assert_eq!(
-        world.objects.get_component::<Position>(&4001).unwrap().z,
-        300
-    );
+    assert_eq!(world.position(4001).z, 300);
     assert!(rx.try_recv().is_err(), "no correction for a trusted climb");
 
     // Drift: diffSq 270400 ∈ (250000, 360000), within move speed (600) —
     // server answers ValidateLocation and stays put.
     handle_validate_position(&mut world, 1, &validate_position_body(1520, 1000, 300, 0));
     assert_eq!(
-        world.objects.get_component::<Position>(&4001).unwrap().x,
+        world.position(4001).x,
         1000,
         "server position kept on drift"
     );
@@ -558,13 +493,13 @@ fn validate_position_reconciles_client_and_server() {
     // Desync: 2000 units in one report — snap to the client, with z
     // pulled onto the geodata ground (server was above the client).
     handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, 0, 0));
-    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = world.position(4001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (3000, 1000, 0),
         "snapped, z on the geodata floor"
     );
-    let c = world.objects.get_component::<ClientPos>(&4001).unwrap();
+    let c = world.comp::<ClientPos>(4001);
     assert_eq!((c.x, c.y, c.z), (3000, 1000, 0));
 }
 
@@ -579,15 +514,11 @@ fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
     // Wyvern rider at z 1500 reports 2000 units east and 700 lower.
     let _rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 1500);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        let speeds = world.comp_mut::<Speeds>(4001);
         speeds.run_spd = 600.0;
         speeds.running = true;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&4001)
-        .unwrap()
-        .mount_type = 2;
+    world.player_mut(4001).mount_type = 2;
     // Set the server z outright: the old-z code would ground anything above 800.
     world
         .objects
@@ -595,7 +526,7 @@ fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
         .unwrap()
         .z = 1500;
     handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, 800, 0));
-    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = world.position(4001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (3000, 1000, 800),
@@ -606,18 +537,14 @@ fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
     // fall threshold, so the fall check stays out of it).
     let _rx = ingame_player(&mut world, 2, 4002, 1000, 1000, 300);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&4002).unwrap();
+        let speeds = world.comp_mut::<Speeds>(4002);
         speeds.swim_run_spd = 600.0;
         speeds.running = true;
         speeds.swimming = true;
     }
-    world
-        .objects
-        .get_component_mut::<Position>(&4002)
-        .unwrap()
-        .z = 300;
+    world.position_mut(4002).z = 300;
     handle_validate_position(&mut world, 2, &validate_position_body(3000, 1000, 100, 0));
-    let pos = world.objects.get_component::<Position>(&4002).unwrap();
+    let pos = world.position(4002);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (3000, 1000, 100),
@@ -649,7 +576,7 @@ fn validate_position_ignored_while_teleporting() {
 
     // The stale in-flight report from the old spot must not move the server.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
-    let pos = *world.objects.get_component::<Position>(&4001).unwrap();
+    let pos = *world.position(4001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (48765, 248461, -6155),
@@ -662,19 +589,13 @@ fn validate_position_ignored_while_teleporting() {
 
     // Appearing completes the teleport; afterwards reports count again.
     death::handle_appearing(&mut world, 1);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .teleporting
-    );
+    assert!(!world.player(4001).teleporting);
     handle_validate_position(
         &mut world,
         1,
         &validate_position_body(48765, 248461, -6160, 0),
     );
-    let c = world.objects.get_component::<ClientPos>(&4001).unwrap();
+    let c = world.comp::<ClientPos>(4001);
     assert_eq!(
         (c.x, c.y, c.z),
         (48765, 248461, -6160),
@@ -702,11 +623,7 @@ fn teleport_watchdog_off_by_default() {
     world.tick += 10_000; // ~16 minutes
     death::teleport_watchdog_tick(&mut world);
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .teleporting,
+        world.player(4001).teleporting,
         "still waiting on the client — the server never steps in"
     );
 }
@@ -733,22 +650,14 @@ fn teleport_watchdog_forces_completion_when_appearing_never_arrives() {
     world.tick += 599;
     death::teleport_watchdog_tick(&mut world);
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .teleporting,
+        world.player(4001).teleporting,
         "watchdog must not fire early"
     );
 
     world.tick += 1;
     death::teleport_watchdog_tick(&mut world);
     assert!(
-        !world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .teleporting,
+        !world.player(4001).teleporting,
         "watchdog completed the teleport (Java onTeleported)"
     );
     assert!(
@@ -859,7 +768,7 @@ fn retarget_mid_walk_keeps_cast_intent() {
             "re-target must not drop the cast intent"
         );
         assert_eq!(
-            world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+            world.comp::<TargetRef>(3001).0,
             Some(npc_b),
             "target switched to B"
         );
@@ -939,11 +848,7 @@ fn walk_to_cast_target_death_keeps_the_walk() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     assert!(world.objects.has_component::<Intent>(&3001));
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(npc_oid).dead = true;
     advance_world(&mut world, 1);
     assert!(
         world.objects.has_component::<Intent>(&3001),
@@ -1000,7 +905,7 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     for oid in [3001, 3002] {
-        let sp = world.objects.get_component_mut::<Speeds>(&oid).unwrap();
+        let sp = world.comp_mut::<Speeds>(oid);
         sp.run_spd = 100.0;
         sp.running = true;
     }
@@ -1033,7 +938,7 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
         world.objects.has_component::<Intent>(&3001),
         "the attack intention survives"
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z, pos.heading),
         (300, 0, 0, 16384),
@@ -1059,7 +964,7 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
 
     // The walk really is over: ticking does not creep toward the old target.
     advance_ticks(&mut world, 5);
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(pos.x, 300, "no drift after the stop");
 }
 
@@ -1072,7 +977,7 @@ fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     for oid in [3001, 3002] {
-        let sp = world.objects.get_component_mut::<Speeds>(&oid).unwrap();
+        let sp = world.comp_mut::<Speeds>(oid);
         sp.run_spd = 100.0;
         sp.running = true;
     }
@@ -1116,7 +1021,7 @@ fn a_stuck_report_while_standing_still_places_nobody() {
     body.extend_from_slice(&w.into_bytes());
     on_packet(&mut world, 1, body);
 
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (0, 0), "the player stays where it stood");
     assert!(
         !has_opcode(&drain(&mut a_rx), server_packets::opcodes::STOP_MOVE),
@@ -1235,11 +1140,7 @@ fn sitting_with_a_throne_targeted_sends_chair_sit() {
     );
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&3001)
-        .unwrap()
-        .0 = Some(THRONE_OID);
+    world.comp_mut::<TargetRef>(3001).0 = Some(THRONE_OID);
     drain(&mut rx);
     drain(&mut b_rx);
 
@@ -1314,11 +1215,7 @@ fn sitting_selects_the_seated_regen_multiplier() {
     world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let hp_gain = |world: &mut World| {
-        world
-            .objects
-            .get_component_mut::<Vitals>(&3001)
-            .unwrap()
-            .cur_hp = 1.0;
+        world.vitals_mut(3001).cur_hp = 1.0;
         run_regen_tick(world);
         hp_of(world, 3001) - 1.0
     };
@@ -1374,11 +1271,7 @@ fn a_shopkeeper_cannot_stand_while_the_store_is_open() {
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     crate::game_loop::character::sit_stand::sit_down(&mut world, 3001);
     advance_ticks(&mut world, 26);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(3001).store_type = 1;
 
     crate::game_loop::character::sit_stand::stand_up(&mut world, 3001);
     advance_ticks(&mut world, 26);
@@ -1484,11 +1377,7 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
         "no move started"
     );
     advance_world(&mut world, 5);
-    assert_eq!(
-        world.objects.get_component::<Position>(&3001).unwrap().x,
-        0,
-        "and no drift"
-    );
+    assert_eq!(world.position(3001).x, 0, "and no drift");
 
     // Positive control: on their feet again, the very same clicks work.
     crate::game_loop::character::sit_stand::stand_up(&mut world, 3001);
@@ -1591,11 +1480,7 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4101, 1000, 1000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&4101)
-        .unwrap()
-        .tele_mode = AdminTeleportType::Demonic;
+    world.player_mut(4101).tele_mode = AdminTeleportType::Demonic;
     drain(&mut rx);
 
     handle_move_to_location(
@@ -1604,7 +1489,7 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
         &move_body((1500, 1000, 0), (1000, 1000, 0), 1),
     );
 
-    let pos = *world.objects.get_component::<Position>(&4101).unwrap();
+    let pos = *world.position(4101);
     assert_eq!((pos.x, pos.y), (1500, 1000), "warped to the click");
     assert!(
         !world.objects.has_component::<Movement>(&4101),
@@ -1622,11 +1507,7 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
         "Java answers the consumed click with ActionFailed"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&4101)
-            .unwrap()
-            .tele_mode,
+        world.player(4101).tele_mode,
         AdminTeleportType::Normal,
         "one-shot latch"
     );
@@ -1657,11 +1538,7 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4102, 1000, 1000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&4102)
-        .unwrap()
-        .tele_mode = AdminTeleportType::Charge;
+    world.player_mut(4102).tele_mode = AdminTeleportType::Charge;
     drain(&mut rx);
 
     handle_move_to_location(
@@ -1670,7 +1547,7 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
         &move_body((1600, 1000, 0), (1000, 1000, 0), 1),
     );
 
-    let pos = *world.objects.get_component::<Position>(&4102).unwrap();
+    let pos = *world.position(4102);
     assert_eq!((pos.x, pos.y), (1600, 1000), "slid to the click");
     let out = drain(&mut rx);
     assert!(
@@ -1694,11 +1571,7 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
         "a slide, not a teleport — no loading screen"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&4102)
-            .unwrap()
-            .tele_mode,
+        world.player(4102).tele_mode,
         AdminTeleportType::Charge,
         "charge mode is sticky until //teleto end"
     );
@@ -1715,11 +1588,7 @@ fn sayune_tele_mode_jumps_and_disarms() {
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4103, 1000, 1000, 0);
     let mut onlooker_rx = ingame_player(&mut world, 2, 4105, 1100, 1000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&4103)
-        .unwrap()
-        .tele_mode = AdminTeleportType::Sayune;
+    world.player_mut(4103).tele_mode = AdminTeleportType::Sayune;
     drain(&mut rx);
     drain(&mut onlooker_rx);
 
@@ -1729,7 +1598,7 @@ fn sayune_tele_mode_jumps_and_disarms() {
         &move_body((1400, 1000, 0), (1000, 1000, 0), 1),
     );
 
-    let pos = *world.objects.get_component::<Position>(&4103).unwrap();
+    let pos = *world.position(4103);
     assert_eq!((pos.x, pos.y), (1400, 1000));
     let jump = server_packets::ex_fly_move(
         4103,
@@ -1756,7 +1625,7 @@ fn sayune_tele_mode_jumps_and_disarms() {
         drain(&mut onlooker_rx).iter().any(|p| p[..] == seen[..]),
         "the onlooker sees the jump"
     );
-    let gm = world.objects.get_component::<Player>(&4103).unwrap();
+    let gm = world.player(4103);
     assert_eq!(gm.tele_mode, AdminTeleportType::Normal, "one-shot latch");
     assert!(!gm.blink_active);
 }
@@ -1773,60 +1642,37 @@ fn a_slide_survives_the_clients_stale_position_report() {
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4104, 1000, 1000, 0);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&4104).unwrap();
+        let speeds = world.comp_mut::<Speeds>(4104);
         speeds.run_spd = 120.0;
         speeds.running = true;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&4104)
-        .unwrap()
-        .tele_mode = AdminTeleportType::Charge;
+    world.player_mut(4104).tele_mode = AdminTeleportType::Charge;
     handle_move_to_location(
         &mut world,
         1,
         &move_body((1400, 1000, 0), (1000, 1000, 0), 1),
     );
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&4104)
-            .unwrap()
-            .blink_active,
+        world.player(4104).blink_active,
         "the fly armed the blink guard"
     );
     drain(&mut rx);
 
     // The in-flight report from the old spot: swallowed, position kept.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
-    assert_eq!(
-        world.objects.get_component::<Position>(&4104).unwrap().x,
-        1400,
-        "the slide stands"
-    );
+    assert_eq!(world.position(4104).x, 1400, "the slide stands");
     // Java clears the guard 100 ms (one tick) after the swallowed report.
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&4104)
-            .unwrap()
-            .blink_active,
+        world.player(4104).blink_active,
         "the guard stays up until its 100 ms task"
     );
     advance_ticks(&mut world, 1);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&4104)
-            .unwrap()
-            .blink_active,
-        "guard spent"
-    );
+    assert!(!world.player(4104).blink_active, "guard spent");
 
     // Guard spent: a genuine desync snaps the server to the client again.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
     assert_eq!(
-        world.objects.get_component::<Position>(&4104).unwrap().x,
+        world.position(4104).x,
         1000,
         "ordinary out-of-sync handling is back"
     );
@@ -1836,7 +1682,7 @@ fn a_slide_survives_the_clients_stale_position_report() {
 /// or fence across the way at x 1000.
 fn walker_towards_x_1000(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     let mut rx = ingame_player(world, 1, 4001, 0, 0, 0);
-    let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+    let speeds = world.comp_mut::<Speeds>(4001);
     speeds.run_spd = 100.0;
     speeds.running = true;
     handle_move_to_location(world, 1, &move_body((2000, 0, 0), (0, 0, 0), 1));
@@ -1857,7 +1703,7 @@ fn walk_until_stopped(world: &mut World) -> i32 {
         !world.objects.has_component::<Movement>(&4001),
         "still walking"
     );
-    world.objects.get_component::<Position>(&4001).unwrap().x
+    world.position(4001).x
 }
 
 /// `Creature.updatePosition`: a door that shuts while a player walks towards
@@ -1940,7 +1786,7 @@ fn shut_door_at_x_1000(world: &mut World) {
 
 fn runner(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 1, 4001, 0, 0, 0);
-    let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+    let speeds = world.comp_mut::<Speeds>(4001);
     speeds.run_spd = 100.0;
     speeds.running = true;
     rx
@@ -1955,23 +1801,11 @@ fn a_keyboard_walk_into_a_door_goes_back_to_the_last_server_position() {
     shut_door_at_x_1000(&mut world);
     let _rx = runner(&mut world);
     handle_move_to_location(&mut world, 1, &move_body((2000, 0, 0), (0, 0, 0), 0));
-    let m = world.objects.get_component::<Movement>(&4001).unwrap();
+    let m = world.comp::<Movement>(4001);
     assert_eq!(m.0.dest_x, 2000, "not cut short at the door");
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .cursor_key_movement
-    );
+    assert!(world.player(4001).cursor_key_movement);
     assert_eq!(walk_until_stopped(&mut world), 0, "back at the start");
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .cursor_key_movement
-    );
+    assert!(!world.player(4001).cursor_key_movement);
 }
 
 /// F269: a keyboard walk that arrives leaves no keyboard mark behind for the
@@ -1982,13 +1816,7 @@ fn a_keyboard_walk_that_arrives_is_over() {
     let _rx = runner(&mut world);
     handle_move_to_location(&mut world, 1, &move_body((300, 0, 0), (0, 0, 0), 0));
     assert_eq!(walk_until_stopped(&mut world), 300);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .cursor_key_movement
-    );
+    assert!(!world.player(4001).cursor_key_movement);
 }
 
 /// `SitStand.onAction`: used on the move, the sit waits for the arrival and
@@ -2042,7 +1870,7 @@ fn a_player_past_a_shut_door_is_put_back_on_the_next_order() {
     crate::game_loop::space::position::set_position(&mut world, 4001, (1200, 0, 0));
     handle_move_to_location(&mut world, 1, &move_body((1500, 0, 0), (1200, 0, 0), 1));
     assert!(!world.objects.has_component::<Movement>(&4001));
-    let p = world.objects.get_component::<Position>(&4001).unwrap();
+    let p = world.position(4001);
     assert_eq!((p.x, p.y, p.z), (0, 0, 0));
     let out = drain(&mut rx);
     assert!(
@@ -2062,12 +1890,7 @@ fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
     let (mut world, ..) = test_world();
     shut_door_at_x_1000(&mut world);
     let _rx = runner(&mut world);
-    let last = |w: &World| {
-        w.objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .last_server_position
-    };
+    let last = |w: &World| w.player(4001).last_server_position;
     crate::game_loop::space::position::set_position(&mut world, 4001, (900, 0, 0));
     crate::game_loop::space::position::requests::handle_validate_position(
         &mut world,
@@ -2099,10 +1922,10 @@ fn a_flying_transform_flies() {
     crate::game_loop::space::position::set_position(&mut world, 4001, (-170_000, 0, 0));
     for (form, flies) in [(GROUND, false), (BIRD, true)] {
         crate::game_loop::admin::transforms::apply_transform_state(&mut world, 4001, form, false);
-        let p = world.objects.get_component::<Player>(&4001).unwrap();
+        let p = world.player(4001);
         assert_eq!((p.transform_id, p.is_flying()), (form, flies));
         crate::game_loop::admin::transforms::remove_transform_state(&mut world, 4001);
-        let p = world.objects.get_component::<Player>(&4001).unwrap();
+        let p = world.player(4001);
         assert!(!p.is_flying());
     }
 }
@@ -2129,21 +1952,9 @@ fn arriving_revalidates_the_zone() {
     let (mut world, ..) = test_world();
     insert_zone(&mut world, ZoneKind::Peace, 50, 1000, -1000, 1000);
     let _rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&4001)
-        .unwrap()
-        .run_spd = 100.0;
+    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
     zones::revalidate_zone(&mut world, 4001, true);
-    let peace = |world: &World| {
-        world
-            .objects
-            .get_component::<ZoneFlags>(&4001)
-            .unwrap()
-            .mask
-            & ZoneKind::Peace.bit()
-            != 0
-    };
+    let peace = |world: &World| world.comp::<ZoneFlags>(4001).mask & ZoneKind::Peace.bit() != 0;
     assert!(!peace(&world), "starts outside");
 
     handle_move_to_location(&mut world, 1, &move_body((80, 0, 0), (0, 0, 0), 1));
@@ -2204,16 +2015,8 @@ fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    world
-        .objects
-        .get_component_mut::<model::Player>(&3001)
-        .unwrap()
-        .level = 20;
-    world
-        .objects
-        .get_component_mut::<model::Player>(&3002)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8190;
+    world.player_mut(3001).level = 20;
+    world.player_mut(3002).cursed_weapon_equipped_id = 8190;
     // Selected first: the request on a selected target is the forced attack.
     set_target(&mut world, 1, 3001, Some(3002));
     drain(&mut rx);

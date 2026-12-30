@@ -320,10 +320,7 @@ fn beleth_times_his_chase_with_his_live_speed() {
     }
     appear(&mut world);
     {
-        let s = world
-            .objects
-            .get_component_mut::<model::components::stats::Speeds>(&beleth)
-            .unwrap();
+        let s = world.comp_mut::<model::components::stats::Speeds>(beleth);
         s.run_spd = 200.0;
         s.walk_spd = 200.0;
         s.move_multiplier = 1.0;

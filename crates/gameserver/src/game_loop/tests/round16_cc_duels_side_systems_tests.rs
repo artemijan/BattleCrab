@@ -36,15 +36,17 @@ fn three_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
 
 /// 3001 invites the party of `name`; the client `answer_cid` accepts.
 fn invite_and_accept(world: &mut World, name: &str, answer_cid: u32) {
-    on_packet(
+    send_ex(
         world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC, &name_body(name)),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body(name),
     );
-    on_packet(
+    send_ex(
         world,
         answer_cid,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &int_body(1)),
+        cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC,
+        &int_body(1),
     );
 }
 
@@ -61,25 +63,14 @@ fn sm_count(pkts: &[Vec<u8>], id: i16) -> usize {
 fn a_baron_with_clan_imperium_may_form_a_channel_without_a_clan() {
     let (mut world, ..) = test_world();
     let mut rxs = three_parties(&mut world);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&3001)
-        .unwrap()
-        .pledge_class = 5;
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&3001)
-        .unwrap()
-        .0
-        .insert(CLAN_IMPERIUM, 1);
+    world.player_mut(3001).pledge_class = 5;
+    world.comp_mut::<SkillBook>(3001).0.insert(CLAN_IMPERIUM, 1);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
-            &name_body("P3003"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body("P3003"),
     );
     assert!(
         drain(&mut rxs[2])
@@ -147,13 +138,11 @@ fn the_leader_cannot_oust_his_own_party() {
         drain(rx);
     }
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
-            &name_body("P3002"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
+        &name_body("P3002"),
     );
     let cc = world
         .command_channels
@@ -184,16 +173,11 @@ fn duellists(
     let a = ingame_caster(world, 1, A, 0, 0);
     let b = ingame_caster(world, 2, B, 100, 0);
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
-    let name = world
-        .objects
-        .get_component::<data::model::Player>(&B)
-        .unwrap()
-        .name
-        .clone();
+    let name = world.player(B).name.clone();
     let mut w = PacketWriter::new();
     w.write_string(&name);
     w.write_i32(0);
@@ -242,19 +226,11 @@ fn the_duel_panel_ignores_an_mp_only_change() {
             .any(|p| is_ex(p, opcodes::EX_DUEL_UPDATE_USER_INFO))
     };
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&A)
-        .unwrap()
-        .cur_mp -= 10.0;
+    world.vitals_mut(A).cur_mp -= 10.0;
     crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(!panel(&drain(&mut ob)), "MP alone: no panel");
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&A)
-        .unwrap()
-        .cur_hp -= 10.0;
+    world.vitals_mut(A).cur_hp -= 10.0;
     crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(panel(&drain(&mut ob)), "HP moved: the panel follows");
 
@@ -276,17 +252,8 @@ fn the_cube_does_not_answer_for_an_item_not_held() {
     world.data = dist::game_data_owned();
     world.id_pool = 0x4500_0000..0x4500_0100;
     let mut rx = ingame_player(&mut world, 1, ME, 83_400, 148_600, -3400);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&ME)
-        .unwrap()
-        .race = 6; // Ertheia
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&ME)
-        .unwrap()
-        .0
-        .insert(17943, 1);
+    world.player_mut(ME).race = 6; // Ertheia
+    world.comp_mut::<SkillBook>(ME).0.insert(17943, 1);
     drain(&mut rx);
 
     let mut w = PacketWriter::new();

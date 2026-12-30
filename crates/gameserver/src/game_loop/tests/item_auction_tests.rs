@@ -597,15 +597,17 @@ fn bidding_too_fast_is_told() {
         ),
     );
     drain(&mut rx);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_BID_ITEM_AUCTION, &bid_body(31113, 150_000)),
+        exop::REQUEST_BID_ITEM_AUCTION,
+        &bid_body(31113, 150_000),
     );
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_BID_ITEM_AUCTION, &bid_body(31113, 160_000)),
+        exop::REQUEST_BID_ITEM_AUCTION,
+        &bid_body(31113, 160_000),
     );
     let out = drain(&mut rx);
     assert!(

@@ -23,7 +23,7 @@ fn sub_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 }
 
 fn p(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&PLAYER).unwrap()
+    world.player(PLAYER)
 }
 
 // ---------------------------------------------------------------------------
@@ -192,12 +192,7 @@ use data::model::components::skills::SkillBook;
 /// Put a skill in the book that the class tree would never grant, standing in
 /// for one learned by hand from a trainer.
 fn learn_by_hand(world: &mut World, skill_id: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(skill_id, 3);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(skill_id, 3);
 }
 
 #[test]
@@ -299,19 +294,11 @@ fn set_henna(world: &mut World, slot: usize, dye: i32) {
         is_premium: false,
         skills: Vec::new(),
     });
-    world
-        .objects
-        .get_component_mut::<HennaSlots>(&PLAYER)
-        .unwrap()
-        .0[slot] = Some(dye);
+    world.comp_mut::<HennaSlots>(PLAYER).0[slot] = Some(dye);
 }
 
 fn henna(world: &World, slot: usize) -> Option<i32> {
-    world
-        .objects
-        .get_component::<HennaSlots>(&PLAYER)
-        .unwrap()
-        .0[slot]
+    world.comp::<HennaSlots>(PLAYER).0[slot]
 }
 
 fn add_shortcut(world: &mut World, slot: i32, id: i32) {
@@ -325,12 +312,7 @@ fn add_shortcut(world: &mut World, slot: i32, id: i32) {
         character_type: 1,
         shared_reuse_group: -1,
     };
-    world
-        .objects
-        .get_component_mut::<Shortcuts>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(slot, sc);
+    world.comp_mut::<Shortcuts>(PLAYER).0.insert(slot, sc);
 }
 
 fn shortcut_ids(world: &World) -> Vec<i32> {
@@ -534,12 +516,7 @@ fn a_class_switch_clears_skill_cooldowns() {
     set_active_class(&mut world, PLAYER, 1);
 
     assert!(
-        world
-            .objects
-            .get_component::<Reuses>(&PLAYER)
-            .unwrap()
-            .0
-            .is_empty(),
+        world.comp::<Reuses>(PLAYER).0.is_empty(),
         "cooldowns are wiped on a class switch, not carried or banked"
     );
 }
@@ -627,11 +604,7 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
         vitality_points: 0,
         dual,
     };
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .subclasses = vec![sub(1, 20, 55, false), sub(2, 30, 60, true)];
+    world.player_mut(PLAYER).subclasses = vec![sub(1, 20, 55, false), sub(2, 30, 60, true)];
     assert_eq!(rows(&world), [(0, 0, 5, 0), (1, 20, 55, 2), (2, 30, 60, 1)]);
 }
 
@@ -648,7 +621,7 @@ fn modify_subclass_wipes_the_slot_and_replaces_it() {
     add_subclass(&mut world, PLAYER, 3).unwrap();
     // Bank something under index 1 so the wipe is observable.
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.hennas_by_index.insert(1, vec![(1, 42)]);
         p.skills_by_index.insert(1, vec![(56, 1, 0)]);
     }
@@ -789,7 +762,7 @@ fn a_save_on_a_subclass_keeps_the_base_row_and_writes_the_slot() {
     add_subclass(&mut world, PLAYER, 3).unwrap();
     set_active_class(&mut world, PLAYER, 1);
     {
-        let pl = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let pl = world.player_mut(PLAYER);
         pl.level = 52;
         pl.exp = 123_456_789;
         pl.vitality_points = 777;
@@ -812,11 +785,7 @@ fn a_save_on_a_subclass_keeps_the_base_row_and_writes_the_slot() {
 fn each_slot_keeps_its_own_vitality() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .vitality_points = 1000;
+    world.player_mut(PLAYER).vitality_points = 1000;
     add_subclass(&mut world, PLAYER, 3).unwrap();
     set_active_class(&mut world, PLAYER, 1);
     assert_eq!(
@@ -824,11 +793,7 @@ fn each_slot_keeps_its_own_vitality() {
         data::model::MAX_VITALITY_POINTS,
         "a new subclass starts with a full pool"
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .vitality_points = 5;
+    world.player_mut(PLAYER).vitality_points = 5;
     set_active_class(&mut world, PLAYER, 0);
     assert_eq!(p(&world).vitality_points, 1000);
     set_active_class(&mut world, PLAYER, 1);
@@ -887,10 +852,7 @@ fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass_at(&mut world, PLAYER, 3, 2, true).unwrap();
     {
-        let vars = world
-            .objects
-            .get_component_mut::<PlayerVariables>(&PLAYER)
-            .unwrap();
+        let vars = world.comp_mut::<PlayerVariables>(PLAYER);
         vars.set_int(sc::ABILITY_POINTS_DUAL_CLASS, 4);
         vars.set_int(
             data::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
@@ -901,10 +863,7 @@ fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
     learn_by_hand(&mut world, 8001);
 
     assert!(modify_subclass(&mut world, PLAYER, 2, 4, true));
-    let vars = world
-        .objects
-        .get_component::<PlayerVariables>(&PLAYER)
-        .unwrap();
+    let vars = world.comp::<PlayerVariables>(PLAYER);
     assert_eq!(vars.get_int(sc::ABILITY_POINTS_DUAL_CLASS, -1), -1);
     assert_eq!(
         vars.get_int(
@@ -916,12 +875,7 @@ fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
     assert_eq!(p(&world).class_index, 2, "the replacement keeps the index");
     assert!(p(&world).is_dual_class_active());
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&PLAYER)
-            .unwrap()
-            .0
-            .contains_key(&8001),
+        !world.comp::<SkillBook>(PLAYER).0.contains_key(&8001),
         "the revelation skill is gone"
     );
 }

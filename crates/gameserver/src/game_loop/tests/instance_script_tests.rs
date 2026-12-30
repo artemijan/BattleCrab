@@ -90,13 +90,9 @@ pub(super) fn door_open(world: &World, instance_id: i32, door_id: i32) -> bool {
     let oid = *inst
         .doors
         .iter()
-        .find(|&&oid| world.objects.get_component::<Door>(&oid).unwrap().door_id == door_id)
+        .find(|&&oid| world.comp::<Door>(oid).door_id == door_id)
         .expect("door copy");
-    world
-        .objects
-        .get_component::<InstanceDoorOpen>(&oid)
-        .unwrap()
-        .0
+    world.comp::<InstanceDoorOpen>(oid).0
 }
 
 /// `ConditionLevel`: below `min` the whole group gets SM 2097 and nothing is
@@ -123,7 +119,7 @@ fn the_level_condition_gates_entry_and_the_world_opens_as_templated() {
             .map(|i| i.0),
         Some(id)
     );
-    let pos = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let pos = world.position(PLAYER);
     assert_eq!((pos.x, pos.y), (5000, 5000));
     assert!(door_open(&world, id, OPEN_DOOR), "openStatus default=open");
     assert!(
@@ -189,11 +185,7 @@ fn an_instance_spawn_line_respawns_into_its_world() {
     let before = mobs(&world);
     assert_eq!(before.len(), 3);
     let victim = before[0];
-    world
-        .objects
-        .get_component_mut::<Vitals>(&victim)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(victim).dead = true;
     crate::game_loop::npc::death::handle_npc_decay(&mut world, victim);
     assert_eq!(mobs(&world).len(), 2);
     advance_ticks(&mut world, 69);

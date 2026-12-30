@@ -31,11 +31,7 @@ fn make_noble(
 }
 
 fn ennoble(world: &mut World, object_id: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&object_id)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(object_id).is_noble = true;
 }
 
 /// Open the competition window with plenty of time left to register.
@@ -191,11 +187,7 @@ fn oly_manager_dialog_registers_via_bypass() {
     ennoble(&mut world, 100);
 
     // The join page substitutes the round / week / participant placeholders.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_700_Script OlyManager joinMatch"),
-    );
+    bypass(&mut world, 1, "npc_700_Script OlyManager joinMatch");
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -206,11 +198,7 @@ fn oly_manager_dialog_registers_via_bypass() {
     );
 
     // The register button enrolls the player and confirms.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_700_Script OlyManager register1v1"),
-    );
+    bypass(&mut world, 1, "npc_700_Script OlyManager register1v1");
     assert!(
         world.olympiad.non_class_registers.contains(&100),
         "registered via the NPC"
@@ -221,11 +209,7 @@ fn oly_manager_dialog_registers_via_bypass() {
     ));
 
     // The unregister button removes the player.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_700_Script OlyManager unregister"),
-    );
+    bypass(&mut world, 1, "npc_700_Script OlyManager unregister");
     assert!(
         !world.olympiad.is_registered(100),
         "unregistered via the NPC"
@@ -248,18 +232,14 @@ fn oly_manager_rejects_subclass() {
     open_games(&mut world);
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&100).unwrap();
+        let p = world.player_mut(100);
         p.class_id = 2;
         p.base_class_id = 2;
         p.level = 55;
         p.class_index = 1; // on a subclass
     }
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_700_Script OlyManager register1v1"),
-    );
+    bypass(&mut world, 1, "npc_700_Script OlyManager register1v1");
     assert!(
         !world.olympiad.is_registered(100),
         "subclass character not registered"
@@ -508,10 +488,7 @@ fn stage_match(
         let mut n = NobleStats::fresh(2, name.into(), DEFAULT_POINTS);
         n.points = pts;
         world.olympiad.nobles.insert(oid, n);
-        let v = world
-            .objects
-            .get_component_mut::<data::model::components::stats::Vitals>(&oid)
-            .unwrap();
+        let v = world.vitals_mut(oid);
         v.max_hp = 100;
         v.cur_hp = 100.0;
     }
@@ -598,15 +575,10 @@ fn the_damage_decides_a_bout_nobody_lost() {
 
 #[test]
 fn point_transfer_is_clamped() {
-    use data::model::components::stats::Vitals;
     let (mut world, _tx, _db, _l) = test_world();
     // Both nearly broke → min/5 rounds to 0, clamped up to 1.
     stage_match(&mut world, 100, 200, 3, 3);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&200)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(200).dead = true;
     run_to_verdict(&mut world);
     assert_eq!(
         world.olympiad.nobles[&100].points, 4,
@@ -664,14 +636,11 @@ fn olympiad_end_crowns_heroes_then_validation_starts_a_new_cycle() {
     // The crown alone grants nothing — Java's `computeNewHeroes` never calls
     // `setHero(true)`; the title comes from claiming it at the monument.
     assert!(
-        !world.objects.get_component::<Player>(&100).unwrap().is_hero,
+        !world.player(100).is_hero,
         "crowned but unclaimed carries no status"
     );
     crate::game_loop::olympiad::claim_hero(&mut world, 100);
-    assert!(
-        world.objects.get_component::<Player>(&100).unwrap().is_hero,
-        "claiming grants it"
-    );
+    assert!(world.player(100).is_hero, "claiming grants it");
 
     // Validation ends → new cycle, clean noble table.
     crate::game_loop::olympiad::handle_validation_end(&mut world);
@@ -712,10 +681,7 @@ fn heroes_persist_and_apply_on_login() {
     // On login the crowned character regains hero status.
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     crate::game_loop::olympiad::on_enter_world(&mut world, 100);
-    assert!(
-        world.objects.get_component::<Player>(&100).unwrap().is_hero,
-        "hero status re-applied on login"
-    );
+    assert!(world.player(100).is_hero, "hero status re-applied on login");
 
     // A fresh round re-crowns them; the count increments and is persisted.
     insert_noble(&mut world, 100, 88, 50, 15, 5);
@@ -757,9 +723,7 @@ fn round_end_banks_trade_points() {
     crate::game_loop::olympiad::handle_olympiad_end(&mut world);
 
     let banked = world
-        .objects
-        .get_component::<PlayerVariables>(&100)
-        .unwrap()
+        .comp::<PlayerVariables>(100)
         .get_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 0);
     assert_eq!(banked, 100, "hero (30) + rank-1 (60) + a match won (10)");
     assert_eq!(world.olympiad.nobles[&100].points, 0, "paid out once");
@@ -797,37 +761,29 @@ fn round_end_banks_offline_nobles_to_the_db() {
 #[test]
 fn point_mark_exchange_gives_marks_of_battle() {
     use data::model::components::player::PlayerVariables;
-    use data::model::inventory::Inventory;
+
     let (mut world, _db_rx, _link) = quest_test_world();
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 0, 0, 0);
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     world
-        .objects
-        .get_component_mut::<PlayerVariables>(&100)
-        .unwrap()
+        .comp_mut::<PlayerVariables>(100)
         .set_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 10);
 
     add_quest_items(&mut world, &[(45584, "Mark of Battle", true)]);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body("npc_700_Script OlyManager calculatePointsDone"),
+        "npc_700_Script OlyManager calculatePointsDone",
     );
 
     // 10 points × 20 marks = 200 Marks of Battle (45584); the bank is cleared.
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&100)
-            .unwrap()
-            .count_of(world.cfg.olympiad.comp_reward_item),
+        world.bag(100).count_of(world.cfg.olympiad.comp_reward_item),
         200
     );
     assert_eq!(
         world
-            .objects
-            .get_component::<PlayerVariables>(&100)
-            .unwrap()
+            .comp::<PlayerVariables>(100)
             .get_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 0),
         0,
         "banked points consumed"
@@ -858,10 +814,10 @@ fn equipment_reward_opens_the_multisell() {
         .categories
         .insert_for_test("SIXTH_SIGEL_GROUP", &[148]);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body("npc_700_Script OlyManager showEquipmentReward"),
+        "npc_700_Script OlyManager showEquipmentReward",
     );
 
     assert!(
@@ -911,32 +867,24 @@ fn point_exchange_refused_when_inventory_over_80_percent() {
             .add_item(&data.item_data, 9_000_100, 57, 1000); // adena (one slot)
     }
     world
-        .objects
-        .get_component_mut::<PlayerVariables>(&100)
-        .unwrap()
+        .comp_mut::<PlayerVariables>(100)
         .set_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 10);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body("npc_700_Script OlyManager calculatePointsDone"),
+        "npc_700_Script OlyManager calculatePointsDone",
     );
 
     // Refused: no marks, points untouched, the weight/slot message sent.
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&100)
-            .unwrap()
-            .count_of(world.cfg.olympiad.comp_reward_item),
+        world.bag(100).count_of(world.cfg.olympiad.comp_reward_item),
         0,
         "no marks while the bag is full"
     );
     assert_eq!(
         world
-            .objects
-            .get_component::<PlayerVariables>(&100)
-            .unwrap()
+            .comp::<PlayerVariables>(100)
             .get_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 0),
         10,
         "banked points preserved"
@@ -1003,36 +951,20 @@ fn monument_hero_claims_rewards() {
     );
 
     // Pick an Infinity weapon from the list.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes give_30392"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes give_30392");
     assert_eq!(
         inv_count(&world, 30392),
         1,
         "hero received the Infinity Shaper"
     );
     // A weapon id not on the list hands over nothing.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes give_9999"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes give_9999");
     assert_eq!(inv_count(&world, 9999), 0, "a non-list id gives nothing");
 
     // The circlet, once.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes heroCirclet"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes heroCirclet");
     assert_eq!(inv_count(&world, 6842), 1, "hero received the circlet");
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes heroCirclet"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes heroCirclet");
     assert_eq!(inv_count(&world, 6842), 1, "the circlet is not duplicated");
     drain(&mut rx);
 }
@@ -1058,26 +990,14 @@ fn monument_non_hero_is_refused() {
     };
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes give_30392"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes give_30392");
     assert_eq!(inv_count(&world, 30392), 0, "F259: no weapon either");
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes heroWeapon"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes heroWeapon");
     assert_eq!(any_html(&mut rx), page("weaponNo"));
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes heroCirclet"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes heroCirclet");
     assert_eq!(inv_count(&world, 6842), 0, "a non-hero gets no circlet");
     assert_eq!(any_html(&mut rx), page("circletNo"));
 }
@@ -1092,7 +1012,7 @@ fn monument_non_hero_is_refused() {
 #[test]
 fn olympiad_observer_round_trip() {
     use data::model::components::player::OlympiadObserver;
-    use data::model::components::space::{InstanceId, Position};
+    use data::model::components::space::InstanceId;
     let (mut world, _tx, _db, _l) = test_world();
     world.olympiad.in_comp_period = true;
     let _fighters = stage_match(&mut world, 100, 200, 10, 10);
@@ -1107,11 +1027,7 @@ fn olympiad_observer_round_trip() {
         "now observing"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<OlympiadObserver>(&300)
-            .unwrap()
-            .return_pos,
+        world.comp::<OlympiadObserver>(300).return_pos,
         (1000, 1000, 0),
         "the return point was saved"
     );
@@ -1120,7 +1036,7 @@ fn olympiad_observer_round_trip() {
         world.olympiad.stadiums.get(&0).copied(),
         "scoped into the stadium's instance"
     );
-    let pos = world.objects.get_component::<Position>(&300).unwrap();
+    let pos = world.position(300);
     assert_eq!((pos.x, pos.y), (-88077, -252849), "teleported to the stand");
     assert!(
         drain(&mut rx)
@@ -1142,7 +1058,7 @@ fn olympiad_observer_round_trip() {
     // is one of Java's four *scattering* teleports, so it lands within
     // `MaxOffsetOnTeleport` of where the spectator left rather than on it.
     let offset = world.cfg.character.teleport_offset();
-    let pos = world.objects.get_component::<Position>(&300).unwrap();
+    let pos = world.position(300);
     assert!(
         (pos.x - 1000).abs() <= offset && (pos.y - 1000).abs() <= offset,
         "teleported back within {offset} of (1000, 1000), got ({}, {})",
@@ -1192,11 +1108,7 @@ fn monument_hero_list_sends_ex_hero_list() {
         },
     );
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("npc_701_Script MonumentOfHeroes heroList"),
-    );
+    bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes heroList");
 
     let pkt = drain(&mut rx)
         .into_iter()
@@ -1293,7 +1205,7 @@ fn a_crowned_hero_has_no_status_until_they_claim_it() {
     // Logging in grants nothing while the crown is unclaimed.
     crate::game_loop::olympiad::on_enter_world(&mut world, 100);
     assert!(
-        !world.objects.get_component::<Player>(&100).unwrap().is_hero,
+        !world.player(100).is_hero,
         "an unclaimed crown carries no hero status"
     );
 
@@ -1306,10 +1218,7 @@ fn a_crowned_hero_has_no_status_until_they_claim_it() {
     crate::game_loop::olympiad::claim_hero(&mut world, 100);
 
     assert!(world.olympiad.is_hero(100), "claimed");
-    assert!(
-        world.objects.get_component::<Player>(&100).unwrap().is_hero,
-        "hero status granted"
-    );
+    assert!(world.player(100).is_hero, "hero status granted");
     assert_eq!(
         world.clans[&clan_id].reputation_score,
         before + world.cfg.feature.hero_points,
@@ -1508,11 +1417,7 @@ fn a_season_end_strips_the_old_heroes_hero_items() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     world.olympiad.heroes = vec![(100, 88)];
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .is_hero = true;
+    world.player_mut(100).is_hero = true;
     // Infinity Blade, worn, and a plain sword next to it.
     let blade = inventory::add_inventory_item(&mut world, 100, 6611, 1).unwrap()[0];
     inventory::add_inventory_item(&mut world, 100, 1, 1).unwrap();
@@ -1529,7 +1434,7 @@ fn a_season_end_strips_the_old_heroes_hero_items() {
     }
     world.olympiad.period = 0;
     crate::game_loop::olympiad::handle_olympiad_end(&mut world);
-    let inv = world.objects.get_component::<Inventory>(&100).unwrap();
+    let inv = world.bag(100);
     assert_eq!(inv.count_of(6611), 0, "the hero weapon is gone");
     assert_eq!(inv.paperdoll_slot_of(blade), None);
     assert_eq!(inv.count_of(1), 1, "other items stay");
@@ -1717,9 +1622,7 @@ fn a_raid_kill_reaches_a_nobles_hero_diary() {
         }
         add_test_npc(&mut world, boss, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
         world
-            .objects
-            .get_component_mut::<AggroList>(&boss)
-            .unwrap()
+            .comp_mut::<AggroList>(boss)
             .0
             .entry(oid)
             .or_default()

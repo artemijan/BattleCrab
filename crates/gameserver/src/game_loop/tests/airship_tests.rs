@@ -119,7 +119,7 @@ fn boarding_at_gludio_and_landing_in_gracia() {
     assert!(out.iter().any(|p| is_ex(p, GET_OFF)));
     let me = maybe_position(&f.world, RIDER).unwrap();
     assert_eq!((me.x, me.y), (-186563, 243590));
-    let a = f.world.objects.get_component::<AirShip>(&f.ship).unwrap();
+    let a = f.world.comp::<AirShip>(f.ship);
     assert_eq!(a.dock_id, 11);
 }
 
@@ -134,18 +134,14 @@ fn the_ship_returns_to_gludio() {
     );
     let at = maybe_position(&f.world, f.ship).unwrap();
     assert_eq!((at.x, at.y, at.z), (-149378, 252552, 198));
-    let a = f.world.objects.get_component::<AirShip>(&f.ship).unwrap();
+    let a = f.world.comp::<AirShip>(f.ship);
     assert_eq!((a.dock_id, a.oust), (10, (-149379, 255246, -80)));
 }
 
 #[test]
 fn boarding_refusals() {
     let mut f = fixture();
-    f.world
-        .objects
-        .get_component_mut::<Player>(&RIDER)
-        .unwrap()
-        .sitting = true;
+    f.world.player_mut(RIDER).sitting = true;
     drain(&mut f.rider);
     airships::board_from_device(&mut f.world, RIDER);
     assert!(!aboard(&f.world, RIDER));
@@ -153,11 +149,7 @@ fn boarding_refusals() {
         &drain(&mut f.rider),
         sm_ids::YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_SITTING
     ));
-    f.world
-        .objects
-        .get_component_mut::<Player>(&RIDER)
-        .unwrap()
-        .sitting = false;
+    f.world.player_mut(RIDER).sitting = false;
 
     // In flight there is nothing to board, and nothing is said.
     run_until(&mut f, 1);
@@ -206,13 +198,13 @@ fn walking_on_deck() {
         ex_packet(0x20, &w.into_bytes())
     };
     on_packet(&mut f.world, 1, walk(f.ship));
-    let v = *f.world.objects.get_component::<InVehicle>(&RIDER).unwrap();
+    let v = *f.world.comp::<InVehicle>(RIDER);
     assert_eq!((v.seat_x, v.seat_y, v.seat_z), (10, 20, 5));
     assert!(drain(&mut f.rider).iter().any(|p| is_ex(p, WALK_ON_DECK)));
 
     // Another ship id is refused.
     on_packet(&mut f.world, 1, walk(f.ship + 1));
-    let v = *f.world.objects.get_component::<InVehicle>(&RIDER).unwrap();
+    let v = *f.world.comp::<InVehicle>(RIDER);
     assert_eq!((v.seat_x, v.seat_y), (10, 20));
     assert!(
         drain(&mut f.rider)

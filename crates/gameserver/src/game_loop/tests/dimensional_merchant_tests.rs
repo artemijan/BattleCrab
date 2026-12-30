@@ -24,11 +24,7 @@ fn merchant_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) 
 }
 
 fn event(world: &mut World, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("Script DimensionalMerchant {event}")),
-    );
+    bypass(world, 1, &format!("Script DimensionalMerchant {event}"));
 }
 
 fn mailbox(world: &mut World, items: &[(i32, i32, i64)]) {
@@ -56,7 +52,7 @@ fn withdraw(world: &mut World, num: i32, char_id: i32, count: i64) {
     let mut b = num.to_le_bytes().to_vec();
     b.extend_from_slice(&char_id.to_le_bytes());
     b.extend_from_slice(&count.to_le_bytes());
-    on_packet(world, 1, ex_packet(exop::REQUEST_WITHDRAW_PREMIUM_ITEM, &b));
+    send_ex(world, 1, exop::REQUEST_WITHDRAW_PREMIUM_ITEM, &b);
 }
 
 #[test]
@@ -90,12 +86,7 @@ fn withdrawing_part_keeps_the_rest() {
     mailbox(&mut world, &[(4, 1060, 5)]);
     withdraw(&mut world, 4, PLAYER, 2);
     assert_eq!(count_of_item(&world, PLAYER, 1060), 2);
-    let left = world
-        .objects
-        .get_component::<PremiumItems>(&PLAYER)
-        .unwrap()
-        .0[&4]
-        .count;
+    let left = world.comp::<PremiumItems>(PLAYER).0[&4].count;
     assert_eq!(left, 3);
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
@@ -118,14 +109,7 @@ fn withdrawing_all_empties_the_mailbox() {
     let (mut world, mut db, mut rx, _npc) = merchant_world();
     mailbox(&mut world, &[(4, 1060, 5)]);
     withdraw(&mut world, 4, PLAYER, 5);
-    assert!(
-        world
-            .objects
-            .get_component::<PremiumItems>(&PLAYER)
-            .unwrap()
-            .0
-            .is_empty()
-    );
+    assert!(world.comp::<PremiumItems>(PLAYER).0.is_empty());
     assert!(
         drain_db(&mut db)
             .iter()
@@ -185,9 +169,7 @@ fn a_refused_withdraw_moves_nothing() {
         }
         assert_eq!(count_of_item(&world, PLAYER, 1060), 0, "{why}");
         let left: Vec<(i32, i64)> = world
-            .objects
-            .get_component::<PremiumItems>(&PLAYER)
-            .unwrap()
+            .comp::<PremiumItems>(PLAYER)
             .0
             .iter()
             .map(|(&num, item)| (num, item.count))

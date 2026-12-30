@@ -41,7 +41,7 @@ fn br_event_ranker_list_answers_zero_scores() {
     for v in [7i32, 1, 3] {
         body.extend_from_slice(&v.to_le_bytes());
     }
-    on_packet(&mut world, 1, ex_packet(exop::BR_EVENT_RANKER_LIST, &body));
+    send_ex(&mut world, 1, exop::BR_EVENT_RANKER_LIST, &body);
     let mut want = vec![sop::EX];
     want.extend_from_slice(&sop::EX_BR_LOAD_EVENT_TOP_RANKERS.to_le_bytes());
     for v in [7i32, 1, 0, 0, 0] {
@@ -87,11 +87,7 @@ fn the_wear_bypass_sends_the_try_on_list() {
             ],
         });
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Wear {WEAR_LIST}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Wear {WEAR_LIST}"));
 
     let mut w = PacketWriter::new();
     w.write_u8(sop::SHOP_PREVIEW_LIST);
@@ -112,11 +108,7 @@ fn the_wear_bypass_sends_the_try_on_list() {
 
     // Without `AllowWear` Java refuses the bypass itself.
     world.cfg.general.allow_wear = false;
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Wear {WEAR_LIST}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Wear {WEAR_LIST}"));
     assert!(!has_opcode(&drain(&mut rx), sop::SHOP_PREVIEW_LIST));
 }
 

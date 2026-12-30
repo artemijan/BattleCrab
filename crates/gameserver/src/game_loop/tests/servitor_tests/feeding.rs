@@ -14,7 +14,7 @@ fn restored_fed_is_clamped_to_max_meal() {
     put_saved(&mut world, saved_row(collar, 1, 0, 9_999, 42.0));
 
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!(pet.fed, 248, "clamped to level 1's max_meal");
 }
 
@@ -43,11 +43,7 @@ fn the_feed_tick_floors_at_zero() {
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 4;
+    world.comp_mut::<PetOf>(pet_oid).fed = 4;
 
     // The starving pet's 30 % roll to leave: held off.
     world.force_roll(99);
@@ -74,22 +70,13 @@ fn a_hungry_pet_eats_from_its_own_inventory() {
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 2);
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 100;
+    world.comp_mut::<PetOf>(pet_oid).fed = 100;
 
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
     // 100 - 10 burned = 90, hungry (< 136), so it eats one 100-point helping.
     assert_eq!(fed(&world, pet_oid), 190, "burned 10, then ate 100");
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_FOOD),
+        world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD),
         1,
         "exactly one helping consumed"
     );
@@ -109,12 +96,7 @@ fn a_full_pet_does_not_eat() {
 
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_FOOD),
+        world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD),
         2,
         "full pet leaves the stack alone"
     );
@@ -131,11 +113,7 @@ fn feeding_is_capped_at_max_meal() {
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 200;
+    world.comp_mut::<PetOf>(pet_oid).fed = 200;
 
     crate::game_loop::servitor::apply_feed(&mut world, pet_oid, 100);
     assert_eq!(
@@ -170,53 +148,23 @@ fn food_transfers_to_the_pet_and_back() {
     world.tick += 20; // past the Transaction flood protector
     crate::game_loop::servitor::handle_give_item_to_pet(&mut world, CID, &body);
 
+    assert_eq!(world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD), 3);
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_FOOD),
-        3
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&OWNER)
-            .unwrap()
-            .count_of(WOLF_FOOD),
+        world.bag(OWNER).count_of(WOLF_FOOD),
         2,
         "the owner keeps the remainder"
     );
 
     // And back again.
-    let pet_food_oid = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .items()[0]
-        .object_id;
+    let pet_food_oid = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let mut body = Vec::new();
     body.extend_from_slice(&pet_food_oid.to_le_bytes());
     body.extend_from_slice(&3i64.to_le_bytes());
     world.tick += 20; // past the Transaction flood protector
     crate::game_loop::servitor::handle_get_item_from_pet(&mut world, CID, &body);
+    assert_eq!(world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD), 0);
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_FOOD),
-        0
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&OWNER)
-            .unwrap()
-            .count_of(WOLF_FOOD),
+        world.bag(OWNER).count_of(WOLF_FOOD),
         5,
         "all five back with the owner"
     );
@@ -233,32 +181,14 @@ fn the_owner_can_feed_the_pet_by_hand() {
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 1);
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 50;
+    world.comp_mut::<PetOf>(pet_oid).fed = 50;
 
-    let food_oid = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .items()[0]
-        .object_id;
+    let food_oid = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let body = food_oid.to_le_bytes().to_vec();
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
 
     assert_eq!(fed(&world, pet_oid), 150, "hand-fed one helping");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_FOOD),
-        0
-    );
+    assert_eq!(world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD), 0);
 }
 
 /// A pet only eats its own species' food (Java `canEatFoodId`).
@@ -270,11 +200,7 @@ fn a_pet_refuses_food_it_does_not_eat() {
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 50;
+    world.comp_mut::<PetOf>(pet_oid).fed = 50;
 
     // A different item entirely, sitting in the pet's bag.
     insert_adena_template(&mut world);
@@ -292,12 +218,7 @@ fn a_pet_refuses_food_it_does_not_eat() {
 
     assert_eq!(fed(&world, pet_oid), 50, "bar untouched");
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(57),
+        world.comp::<PetInventory>(OWNER).0.count_of(57),
         1,
         "and the item is not consumed"
     );
@@ -320,7 +241,7 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
 
     // Drain the bar, then target the pet and fill it.
     {
-        let p = world.objects.get_component_mut::<PetOf>(&pet).unwrap();
+        let p = world.comp_mut::<PetOf>(pet);
         p.fed = 1;
     }
     // `use_admin_command` returns silently for a non-GM (Java `if (!isGM())`),
@@ -329,9 +250,7 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     // mean anything.
     world.data.admin = data::AdminData::load_from(DIST).into();
     world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
+        .player_mut(OWNER)
         // `AdminCommands.xml` puts `admin_fullfood` at accessLevel **100**
         // ("Master"), not 70 — a level-70 GM is refused.
         .access_level = 100;
@@ -339,7 +258,7 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     drain(&mut rx);
     crate::game_loop::admin::use_admin_command(&mut world, CID, "admin_fullfood", false);
 
-    let p = world.objects.get_component::<PetOf>(&pet).unwrap();
+    let p = world.comp::<PetOf>(pet);
     assert_eq!(p.fed, p.max_fed, "the bar is filled to max");
     let refused = server_packets::sm_ids::INVALID_TARGET;
     assert!(!has_system_message(&drain(&mut rx), refused));
@@ -382,14 +301,14 @@ fn dismount_stores_the_drained_feed_on_the_collar_row() {
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
     // A full gauge: a hungry pet cannot be mounted.
     let full = {
-        let p = world.objects.get_component_mut::<PetOf>(&pet).unwrap();
+        let p = world.comp_mut::<PetOf>(pet);
         p.fed = p.max_fed;
         p.fed
     };
 
     crate::game_loop::client::user_commands::mount(&mut world, CID, OWNER);
     {
-        let p = world.objects.get_component::<Player>(&OWNER).unwrap();
+        let p = world.player(OWNER);
         assert!(p.is_mounted(), "the wolf was ridden");
         assert_eq!(
             p.mount_collar_object_id, collar,
@@ -399,18 +318,14 @@ fn dismount_stores_the_drained_feed_on_the_collar_row() {
     }
 
     // The ride drains the gauge…
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .mount_feed = 37;
+    world.player_mut(OWNER).mount_feed = 37;
     crate::game_loop::admin::mounts::dismount(&mut world, OWNER);
 
-    let p = world.objects.get_component::<Player>(&OWNER).unwrap();
+    let p = world.player(OWNER);
     assert!(!p.is_mounted());
     assert_eq!(p.mount_collar_object_id, 0, "the link cleared");
     assert_eq!(
-        world.objects.get_component::<PlayerPets>(&OWNER).unwrap().0[&collar].fed,
+        world.comp::<PlayerPets>(OWNER).0[&collar].fed,
         37,
         "the drained gauge went back onto the pets row"
     );
@@ -431,7 +346,7 @@ fn a_starving_pet_ignores_its_owner() {
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
     world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
-    world.objects.get_component_mut::<PetOf>(&pet).unwrap().fed = 0;
+    world.comp_mut::<PetOf>(pet).fed = 0;
     drain(&mut rx);
 
     handle_pet_action(&mut world, CID, OWNER, "PetAttack", 0, false, false);
@@ -470,23 +385,14 @@ fn transfer_body(oid: i32, count: i64) -> Vec<u8> {
 }
 
 fn pet_food(world: &World) -> i64 {
-    world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .count_of(WOLF_FOOD)
+    world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD)
 }
 
 #[test]
 fn a_dead_pet_takes_nothing() {
     let (mut world, _db, _l) = servitor_world();
     let (pet_oid, food_oid, mut rx) = pet_with_food(&mut world);
-    world
-        .objects
-        .get_component_mut::<data::model::components::stats::Vitals>(&pet_oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(pet_oid).dead = true;
     drain(&mut rx);
     world.tick += 20;
     crate::game_loop::servitor::handle_give_item_to_pet(
@@ -534,23 +440,14 @@ fn giving_to_the_pet_too_fast_says_so() {
 fn an_item_travels_to_the_pet_and_back_whole() {
     let (mut world, _db, _l) = servitor_world();
     let (_pet_oid, food_oid, _rx) = pet_with_food(&mut world);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .set_item_enchant(food_oid, 3);
+    world.bag_mut(OWNER).set_item_enchant(food_oid, 3);
     world.tick += 20;
     crate::game_loop::servitor::handle_give_item_to_pet(
         &mut world,
         CID,
         &transfer_body(food_oid, 5),
     );
-    let in_pet = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .items()[0];
+    let in_pet = world.comp::<PetInventory>(OWNER).0.items()[0];
     assert_eq!(in_pet.enchant_level, 3);
     world.tick += 20;
     crate::game_loop::servitor::handle_get_item_from_pet(
@@ -558,12 +455,7 @@ fn an_item_travels_to_the_pet_and_back_whole() {
         CID,
         &transfer_body(in_pet.object_id, 5),
     );
-    let back = *world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
-        .first_of_item(WOLF_FOOD)
-        .unwrap();
+    let back = *world.bag(OWNER).first_of_item(WOLF_FOOD).unwrap();
     assert_eq!((back.count, back.enchant_level), (5, 3));
 }
 
@@ -603,18 +495,8 @@ fn a_pet_item_reuse_is_stamped_on_the_pet() {
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 2);
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 50;
-    let food_oid = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .items()[0]
-        .object_id;
+    world.comp_mut::<PetOf>(pet_oid).fed = 50;
+    let food_oid = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let body = food_oid.to_le_bytes().to_vec();
 
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
@@ -640,11 +522,7 @@ fn a_starving_pet_leaves_on_a_roll_under_30() {
     register_food(&mut world, 100);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 4;
+    world.comp_mut::<PetOf>(pet_oid).fed = 4;
     drain(&mut rx);
 
     world.force_roll(29);
@@ -668,11 +546,7 @@ fn a_starving_pet_that_stays_does_not_eat() {
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 2);
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 4;
+    world.comp_mut::<PetOf>(pet_oid).fed = 4;
     drain(&mut rx);
 
     world.force_roll(30);
@@ -680,15 +554,7 @@ fn a_starving_pet_that_stays_does_not_eat() {
 
     assert_eq!(pet_of(&world, OWNER), Some(pet_oid), "the pet stayed");
     assert_eq!(fed(&world, pet_oid), 0, "and did not eat");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_FOOD),
-        2
-    );
+    assert_eq!(world.comp::<PetInventory>(OWNER).0.count_of(WOLF_FOOD), 2);
     let out = drain(&mut rx);
     assert!(has_sm(
         &out,
@@ -715,11 +581,7 @@ fn a_hungry_pet_with_no_food_list_is_only_warned_about() {
     world.data.pet_data.insert_for_test(t);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 100;
+    world.comp_mut::<PetOf>(pet_oid).fed = 100;
     drain(&mut rx);
 
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
@@ -746,11 +608,7 @@ fn a_pet_eats_any_food_on_its_list() {
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 2);
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 100;
+    world.comp_mut::<PetOf>(pet_oid).fed = 100;
     drain(&mut rx);
 
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
@@ -778,15 +636,8 @@ fn hunger_halves_attack_speed_and_starving_halves_speed() {
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    let full = *world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap();
-    let full_run = world
-        .objects
-        .get_component::<Speeds>(&pet_oid)
-        .unwrap()
-        .run_spd;
+    let full = *world.comp::<CombatStats>(pet_oid);
+    let full_run = world.comp::<Speeds>(pet_oid).run_spd;
 
     // One tick takes it under 55 % of 248: hungry, not starving.
     world
@@ -796,18 +647,11 @@ fn hunger_halves_attack_speed_and_starving_halves_speed() {
         .fed = 140;
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
     assert_eq!(fed(&world, pet_oid), 130);
-    let hungry = *world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap();
+    let hungry = *world.comp::<CombatStats>(pet_oid);
     assert_eq!(hungry.p_atk_spd, full.p_atk_spd / 2);
     assert_eq!(hungry.m_atk_spd, full.m_atk_spd / 2);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&pet_oid)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(pet_oid).run_spd,
         full_run,
         "a hungry pet still runs at full speed"
     );
@@ -820,30 +664,13 @@ fn hunger_halves_attack_speed_and_starving_halves_speed() {
         .fed = 5;
     world.force_roll(99);
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&pet_oid)
-            .unwrap()
-            .run_spd,
-        full_run * 0.5
-    );
+    assert_eq!(world.comp::<Speeds>(pet_oid).run_spd, full_run * 0.5);
     drain(&mut rx);
 
     crate::game_loop::servitor::apply_feed(&mut world, pet_oid, 248);
-    let fed_again = *world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap();
+    let fed_again = *world.comp::<CombatStats>(pet_oid);
     assert_eq!(fed_again.p_atk_spd, full.p_atk_spd);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&pet_oid)
-            .unwrap()
-            .run_spd,
-        full_run
-    );
+    assert_eq!(world.comp::<Speeds>(pet_oid).run_spd, full_run);
     assert!(
         drain(&mut rx).iter().any(|p| is_ex(p, 0xBF)
             && p[3..7] == pet_oid.to_le_bytes()

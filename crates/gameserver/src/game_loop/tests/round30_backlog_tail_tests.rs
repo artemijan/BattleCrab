@@ -33,7 +33,7 @@ fn mob_on_a_chase_leg(world: &mut World) {
             ..Default::default()
         }),
     );
-    let ai = world.objects.get_component_mut::<NpcAi>(&MOB).unwrap();
+    let ai = world.comp_mut::<NpcAi>(MOB);
     ai.intention = NpcIntention::MoveTo;
     ai.target = ME;
     ai.pawn_offset = 40;
@@ -62,7 +62,7 @@ fn a_chase_leg_ending_on_the_movement_tick_sends_stop_move() {
 
     run_until_arrived(&mut world);
 
-    let ai = world.objects.get_component::<NpcAi>(&MOB).unwrap();
+    let ai = world.comp::<NpcAi>(MOB);
     assert_eq!(ai.pawn_offset, 0);
     assert_eq!(ai.intention, NpcIntention::Active);
     let pkts = drain(&mut rx);
@@ -105,7 +105,7 @@ fn a_casting_npc_ignores_its_movement_tick_arrival() {
 
     run_until_arrived(&mut world);
 
-    let ai = world.objects.get_component::<NpcAi>(&MOB).unwrap();
+    let ai = world.comp::<NpcAi>(MOB);
     assert_eq!(ai.pawn_offset, 40);
     assert_eq!(ai.intention, NpcIntention::MoveTo);
     assert!(

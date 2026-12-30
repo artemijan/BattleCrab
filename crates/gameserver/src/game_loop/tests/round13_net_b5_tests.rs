@@ -89,7 +89,7 @@ fn pet_info_divides_speeds_by_the_live_move_multiplier() {
         crate::game_loop::servitor::summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0)
             .expect("summoned");
     let expected = {
-        let s = world.objects.get_component_mut::<Speeds>(&summon).unwrap();
+        let s = world.comp_mut::<Speeds>(summon);
         s.running = true;
         s.swimming = false;
         s.base_run_spd = 100.0;
@@ -149,11 +149,7 @@ fn the_pc_cafe_counter_shows_on_entering_the_world() {
     assert_eq!(sent[0], server_packets::ex_pccafe_point_info_empty());
     assert_eq!(sent[0][3..], [0u8; 18], "every field zero, period 0");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .pccafe_points = 50;
+    world.player_mut(OWNER).pccafe_points = 50;
     crate::game_loop::character::pc_cafe::on_enter_world(&mut world, OWNER);
     let sent = pccafe_packets(&mut rx);
     assert_eq!(sent.len(), 1);
@@ -178,14 +174,11 @@ fn the_pc_cafe_counter_stays_hidden_while_disabled() {
 // ---------------------------------------------------------------------------
 
 fn answer(world: &mut World, message_id: i32, yes: bool) {
-    on_packet(
+    send(
         world,
         CID,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(message_id, i32::from(yes), 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(message_id, i32::from(yes), 0),
     );
 }
 
@@ -199,7 +192,7 @@ fn any_dialog_answer_settles_a_pending_mercenary_placement() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&OWNER).unwrap();
+        let p = world.player_mut(OWNER);
         p.pending_mercenary_ticket = Some(4321);
         p.summon_request = Some(data::model::SummonRequest {
             summoner_object_id: 5555,
@@ -214,7 +207,7 @@ fn any_dialog_answer_settles_a_pending_mercenary_placement() {
         server_packets::sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT as i32,
         false,
     );
-    let p = world.objects.get_component::<Player>(&OWNER).unwrap();
+    let p = world.player(OWNER);
     assert_eq!(p.pending_mercenary_ticket, None, "the listener ran");
     assert!(p.summon_request.is_none(), "and so did the dialog's branch");
 }
@@ -242,21 +235,13 @@ fn a_zone_save_waits_for_its_own_dialog() {
         false,
     );
     assert!(
-        world
-            .objects
-            .get_component::<ZoneBuilder>(&OWNER)
-            .unwrap()
-            .save_pending,
+        world.comp::<ZoneBuilder>(OWNER).save_pending,
         "another dialog's answer leaves the save pending"
     );
 
     answer(&mut world, server_packets::S1_3_MESSAGE_ID, false);
     assert!(
-        !world
-            .objects
-            .get_component::<ZoneBuilder>(&OWNER)
-            .unwrap()
-            .save_pending,
+        !world.comp::<ZoneBuilder>(OWNER).save_pending,
         "its own dialog's answer takes it"
     );
 }
@@ -276,11 +261,7 @@ fn enable_offline_with_a_store(world: &mut World) {
             locked: false,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(OWNER).store_type = 1;
 }
 
 /// `DlgAnswer`'s exit branch refuses `isInVehicle()` (a boat, airship or

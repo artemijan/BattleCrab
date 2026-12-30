@@ -68,7 +68,7 @@ fn q146_names_itself_by_block_640() {
     complete(&mut world, "Q00109_InSearchOfTheNest");
     let kahman = npc_here(&mut world, 31554);
     drain(&mut rx);
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(&format!("npc_{kahman}_Script")));
+    bypass(&mut world, 1, &format!("npc_{kahman}_Script"));
     let page = any_html(&mut rx);
     assert!(
         page.contains("Script Q00146_TheZeroHour\"><fstring>64001</fstring>"),
@@ -105,11 +105,7 @@ fn q144_finished_page_and_spent_officer() {
 
     give_quest(&mut world, PLAYER, Q144, "3");
     let officer = npc_here(&mut world, 32509);
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&officer)
-        .unwrap()
-        .script_value = 1;
+    world.comp_mut::<model::npc::Npc>(officer).script_value = 1;
     drain(&mut rx);
     event(&mut world, officer, Q144, "buff 0");
     assert!(served_any_html(&mut rx).is_none(), "no page once spent");
@@ -178,11 +174,7 @@ fn q10504_briefing_wants_the_stone() {
     // The first talk, stone in the bag, gives the quest its state.
     give_item(&mut world, PLAYER, 990_504, 3865, 1);
     talk(&mut world, theodric, Q10504);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .remove_item(3865, 1);
+    world.bag_mut(PLAYER).remove_item(3865, 1);
     drain(&mut rx);
     event(&mut world, theodric, Q10504, "30755-05.htm");
     assert!(served_any_html(&mut rx).is_none(), "no stone, no briefing");

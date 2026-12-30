@@ -48,15 +48,11 @@ fn orfen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// Put the player at a given 2D distance from Orfen.
 fn place_player_at(world: &mut World, dist: i32) {
-    world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap()
-        .x = dist;
+    world.position_mut(PLAYER).x = dist;
 }
 
 fn player_pos(world: &World) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y)
 }
 
@@ -123,15 +119,12 @@ fn orfen_relocates_once_at_half_health() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&ORFEN_OID)
-            .unwrap();
+        let v = world.vitals_mut(ORFEN_OID);
         v.cur_hp = v.max_hp as f64 * 0.4;
     }
 
     crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
-    let after_first = *world.objects.get_component::<Position>(&ORFEN_OID).unwrap();
+    let after_first = *world.position(ORFEN_OID);
     assert_eq!(
         (after_first.x, after_first.y),
         (43728, 17220),
@@ -146,11 +139,7 @@ fn orfen_relocates_once_at_half_health() {
         .x = 999;
     crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&ORFEN_OID)
-            .unwrap()
-            .x,
+        world.position(ORFEN_OID).x,
         999,
         "once per life, not once per hit"
     );
@@ -165,15 +154,7 @@ fn orfen_does_not_relocate_above_half_health() {
     place_player_at(&mut world, 5000); // out of drag range, isolating the test
 
     crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&ORFEN_OID)
-            .unwrap()
-            .x,
-        0,
-        "still home"
-    );
+    assert_eq!(world.position(ORFEN_OID).x, 0, "still home");
 }
 
 /// **Riba Iren heals Orfen when *it* is hurt, not when Orfen is** — the
@@ -185,7 +166,7 @@ fn riba_iren_heals_on_its_own_wounds() {
     let minion = ORFEN_OID + 1;
     add_test_npc(&mut world, minion, RIBA_IREN, "Monster", 50, 40, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&minion).unwrap();
+        let v = world.vitals_mut(minion);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
         v.cur_hp = v.max_hp as f64 * 0.4; // the *minion* is hurt
@@ -193,10 +174,7 @@ fn riba_iren_heals_on_its_own_wounds() {
     // Orfen is wounded too, so the heal has somewhere to land and the
     // assertion can measure it.
     let orfen_before = {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&ORFEN_OID)
-            .unwrap();
+        let v = world.vitals_mut(ORFEN_OID);
         v.cur_hp = v.max_hp as f64 / 2.0;
         v.cur_hp
     };
@@ -206,12 +184,7 @@ fn riba_iren_heals_on_its_own_wounds() {
         advance_ticks(&mut world, 1);
     }
     assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&ORFEN_OID)
-            .unwrap()
-            .cur_hp
-            > orfen_before,
+        world.vitals(ORFEN_OID).cur_hp > orfen_before,
         "the wounded minion healed Orfen"
     );
 }
@@ -225,15 +198,12 @@ fn a_healthy_riba_iren_does_not_heal_orfen() {
     let minion = ORFEN_OID + 1;
     add_test_npc(&mut world, minion, RIBA_IREN, "Monster", 50, 40, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&minion).unwrap();
+        let v = world.vitals_mut(minion);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0; // minion at full health
     }
     let orfen_before = {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&ORFEN_OID)
-            .unwrap();
+        let v = world.vitals_mut(ORFEN_OID);
         v.cur_hp = v.max_hp as f64 * 0.1; // Orfen nearly dead
         v.cur_hp
     };
@@ -243,11 +213,7 @@ fn a_healthy_riba_iren_does_not_heal_orfen() {
         advance_ticks(&mut world, 1);
     }
     assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&ORFEN_OID)
-            .unwrap()
-            .cur_hp,
+        world.vitals(ORFEN_OID).cur_hp,
         orfen_before,
         "a healthy minion ignores a dying master"
     );
@@ -259,14 +225,7 @@ fn a_healthy_riba_iren_does_not_heal_orfen() {
 fn the_leash_resets_a_dragged_orfen() {
     use data::model::npc::AggroList;
 
-    let has_hate = |world: &World, oid: i32| {
-        !world
-            .objects
-            .get_component::<AggroList>(&oid)
-            .unwrap()
-            .0
-            .is_empty()
-    };
+    let has_hate = |world: &World, oid: i32| !world.comp::<AggroList>(oid).0.is_empty();
 
     // Spawned at the origin → home is (0,0,0).
     let (mut world, _db, _l) = orfen_world();
@@ -292,7 +251,6 @@ fn the_leash_resets_a_dragged_orfen() {
 #[test]
 fn riba_faction_call_heals_half_dead_orfen() {
     use data::model::components::combat::Casting;
-    use data::model::components::stats::Vitals;
 
     let (mut world, _db, _l) = orfen_world();
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
@@ -306,10 +264,7 @@ fn riba_faction_call_heals_half_dead_orfen() {
 
     // Half-dead Orfen, roll 9 (>= chance 9): the 1-in-10 miss.
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&ORFEN_OID)
-            .unwrap();
+        let v = world.vitals_mut(ORFEN_OID);
         v.cur_hp = v.max_hp as f64 * 0.3;
     }
     world.force_roll(9);
@@ -373,7 +328,7 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
     let mut spots: Vec<(i32, i32)> = guards
         .iter()
         .map(|g| {
-            let p = world.objects.get_component::<Position>(g).unwrap();
+            let p = world.position(*g);
             (p.x, p.y)
         })
         .collect();
@@ -411,21 +366,16 @@ fn a_healed_orfen_leaves_the_nest_for_a_roaming_point() {
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
     crate::game_loop::npc::bosses::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
     world
-        .objects
-        .get_component_mut::<crate::game_loop::npc::bosses::orfen::OrfenState>(&ORFEN_OID)
-        .unwrap()
+        .comp_mut::<crate::game_loop::npc::bosses::orfen::OrfenState>(ORFEN_OID)
         .teleported = true;
     world.force_roll(1); // the second roaming point
 
     crate::game_loop::npc::bosses::orfen::handle_check(&mut world, ORFEN_OID);
 
-    let p = *world.objects.get_component::<Position>(&ORFEN_OID).unwrap();
+    let p = *world.position(ORFEN_OID);
     // teleToLocation's z + 5.
     assert_eq!((p.x, p.y, p.z), (53504, 21248, -5481));
-    let s = *world
-        .objects
-        .get_component::<crate::game_loop::npc::bosses::orfen::OrfenState>(&ORFEN_OID)
-        .unwrap();
+    let s = *world.comp::<crate::game_loop::npc::bosses::orfen::OrfenState>(ORFEN_OID);
     assert!(!s.teleported);
     assert_eq!(s.home, (53504, 21248, -5486), "the point is her new spawn");
 }
@@ -491,11 +441,7 @@ fn a_casting_riba_iren_does_not_heal() {
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
     let minion = ORFEN_OID + 1;
     add_test_npc(&mut world, minion, RIBA_IREN, "Monster", 50, 40, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&minion)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(minion).cur_hp = 1.0;
     world.objects.add_components(
         &minion,
         model::components::combat::Casting(data::model::CastState {

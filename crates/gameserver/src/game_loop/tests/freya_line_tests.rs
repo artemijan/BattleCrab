@@ -285,10 +285,7 @@ fn q10285_meeting_sirra() {
     stand_by(&mut world, soldier);
     game_loop::quests::dispatch::handle_creature_see_sweep(&mut world);
     assert!(says(&drain(&mut rx), 1801096), "the soldier's blessing");
-    let aggro = world
-        .objects
-        .get_component::<model::npc::AggroList>(&soldier)
-        .unwrap();
+    let aggro = world.comp::<model::npc::AggroList>(soldier);
     assert!(!aggro.0.is_empty(), "he turns on the knights");
 
     // Freya walks in, casts and is beaten; the player is kept alive. Topping
@@ -510,7 +507,7 @@ fn fight_on(world: &mut World, s: u64) {
 
 /// `PLAYER` takes `npc` down to `share` of its health.
 fn hit_to(world: &mut World, npc: i32, share: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+    let v = world.vitals_mut(npc);
     v.cur_hp = f64::from(v.max_hp) * share + 1.0;
     game_loop::combat::npc_receive_damage(
         world,
@@ -660,9 +657,7 @@ fn the_fight_with_freya() {
     let kegor = inner(&world, 18851)[0];
     assert!(
         world
-            .objects
-            .get_component::<model::npc::AggroList>(&kegor)
-            .unwrap()
+            .comp::<model::npc::AggroList>(kegor)
             .0
             .contains_key(&freya),
         "Kegor is after her"

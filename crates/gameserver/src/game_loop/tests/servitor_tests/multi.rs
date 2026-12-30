@@ -33,9 +33,7 @@ fn multi_world() -> World {
 /// Learn the mastery, and Cute Bear too, which a relog re-casts.
 fn grant_points(world: &mut World) {
     let book = &mut world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&OWNER)
-        .unwrap()
+        .comp_mut::<data::model::components::skills::SkillBook>(OWNER)
         .0;
     book.insert(MASTERY, 1);
     book.insert(CUTE_BEAR, 1);
@@ -106,13 +104,7 @@ fn orders_reach_every_servitor() {
     let bears = servitors_of(&world, OWNER);
     handle_servitor_action(&mut world, CID, OWNER, "ServitorHold", 0, false, false);
     for bear in &bears {
-        assert!(
-            !world
-                .objects
-                .get_component::<ServitorOf>(bear)
-                .unwrap()
-                .following
-        );
+        assert!(!world.comp::<ServitorOf>(*bear).following);
     }
 
     world.objects.add_components(
@@ -140,9 +132,7 @@ fn both_bears_come_back_after_a_relog() {
     assert!(servitors_of(&world, OWNER).is_empty());
     assert_eq!(
         world
-            .objects
-            .get_component::<data::model::components::summons::PlayerSummons>(&OWNER)
-            .unwrap()
+            .comp::<data::model::components::summons::PlayerSummons>(OWNER)
             .0
             .len(),
         2
@@ -171,7 +161,7 @@ fn spirit_of_the_cat_unsummons_every_servitor() {
 }
 
 fn set_hp(world: &mut World, oid: i32, cur: f64, max: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 

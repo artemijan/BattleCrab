@@ -9,7 +9,6 @@
 
 use super::*;
 use crate::game_loop::client::actions;
-use crate::game_loop::client::dispatch::on_packet;
 use data::action_data::ActionData;
 use data::model::components::stats::Speeds;
 use network::server_packets::opcodes;
@@ -23,10 +22,11 @@ const SOCIAL_HELLO: i32 = 2;
 const ACTION_RUN_WALK: i32 = 1;
 
 fn press(world: &mut World, client_id: u32, action_id: i32) {
-    on_packet(
+    send(
         world,
         client_id,
-        [vec![cop::REQUEST_ACTION_USE], action_use_body(action_id)].concat(),
+        cop::REQUEST_ACTION_USE,
+        action_use_body(action_id),
     );
 }
 
@@ -85,16 +85,8 @@ fn an_emote_is_refused_while_the_player_is_moving() {
         .action_data
         .insert_row_for_test(ACTION_HELLO, "SocialAction", SOCIAL_HELLO);
     let mut rx = ingame_player(&mut world, 1, 7003, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&7003)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&7003)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(7003).run_spd = 100.0;
+    world.comp_mut::<Speeds>(7003).running = true;
     handle_move_to_location(&mut world, 1, &move_body((1000, 0, 0), (0, 0, 0), 1));
     assert!(
         world.objects.has_component::<Movement>(&7003),
@@ -122,7 +114,7 @@ fn a_dead_player_gets_action_failed_rather_than_silence() {
         .insert_row_for_test(ACTION_HELLO, "SocialAction", SOCIAL_HELLO);
     let mut rx = ingame_player(&mut world, 1, 7004, 0, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&7004).unwrap();
+        let v = world.vitals_mut(7004);
         v.cur_hp = 0.0;
         v.dead = true;
     }
@@ -156,12 +148,8 @@ fn run_walk_toggles_the_gait_and_broadcasts_it() {
         .action_data
         .insert_row_for_test(ACTION_RUN_WALK, "RunWalk", 0);
     let mut rx = ingame_player(&mut world, 1, 7005, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&7005)
-        .unwrap()
-        .run_spd = 120.0;
-    let running = |w: &World| w.objects.get_component::<Speeds>(&7005).unwrap().running;
+    world.comp_mut::<Speeds>(7005).run_spd = 120.0;
+    let running = |w: &World| w.comp::<Speeds>(7005).running;
     assert!(
         running(&world),
         "players spawn running (Creature._isRunning)"
@@ -199,16 +187,11 @@ fn walking_slows_the_move_speed_the_movement_maths_reads() {
         .insert_row_for_test(ACTION_RUN_WALK, "RunWalk", 0);
     let _rx = ingame_player(&mut world, 1, 7006, 0, 0, 0);
     {
-        let s = world.objects.get_component_mut::<Speeds>(&7006).unwrap();
+        let s = world.comp_mut::<Speeds>(7006);
         s.run_spd = 120.0;
         s.walk_spd = 50.0;
     }
-    let speed = |w: &World| {
-        w.objects
-            .get_component::<Speeds>(&7006)
-            .unwrap()
-            .move_speed()
-    };
+    let speed = |w: &World| w.comp::<Speeds>(7006).move_speed();
     assert_eq!(speed(&world), 120.0);
 
     press(&mut world, 1, ACTION_RUN_WALK);

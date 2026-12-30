@@ -255,11 +255,7 @@ fn capturing_a_castle_diaries_the_captors_nobles() {
     let (mut world, mut db_rx) = siege_end_world(0);
     // Clan 700's member (char id 7000) is online; make it a noble.
     let _rx = ingame_player(&mut world, 9, 7000, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&7000)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(7000).is_noble = true;
 
     crate::game_loop::siege::capture(&mut world, 3, 700);
     drain_db(&mut db_rx);
@@ -355,17 +351,9 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     world.sieges.get_mut(&3).unwrap().flags.push((700, 91_001));
 
     let mut rx = ingame_player(&mut world, 1, 8003, 0, 0, 0); // the captor's leader
-    world
-        .objects
-        .get_component_mut::<Player>(&8003)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(8003).clan_id = 700;
     let mut def_rx = ingame_player(&mut world, 2, 8002, 0, 0, 0); // a defender, inside
-    world
-        .objects
-        .get_component_mut::<Player>(&8002)
-        .unwrap()
-        .clan_id = 500;
+    world.player_mut(8002).clan_id = 500;
     drain(&mut rx);
     drain(&mut def_rx);
     drain_db(&mut db_rx);
@@ -460,11 +448,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
 
     let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30099, 0, 0, 0, 0).unwrap();
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&npc)
-            .unwrap()
-            .crest_clan_id,
+        world.comp::<model::npc::Npc>(npc).crest_clan_id,
         500,
         "the tax-zone spawn recorded the owner clan"
     );
@@ -478,11 +462,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
     world.castles[0].show_npc_crest = false;
     let plain = game_loop::npc::spawn::spawn_npc_at(&mut world, 30099, 10, 10, 0, 0).unwrap();
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&plain)
-            .unwrap()
-            .crest_clan_id,
+        world.comp::<model::npc::Npc>(plain).crest_clan_id,
         0,
         "with both gate halves off (the dist default) no crest is recorded"
     );
@@ -600,17 +580,13 @@ fn a_capture_moves_only_the_field() {
     let mut rxs = Vec::new();
     for (i, &(oid, clan, (x, y))) in players.iter().enumerate() {
         rxs.push(ingame_player(&mut world, i as u32 + 1, oid, x, y, 0));
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan;
+        world.player_mut(oid).clan_id = clan;
     }
 
     crate::game_loop::siege::capture(&mut world, 3, 700);
 
     let at = |oid| {
-        let p = *world.objects.get_component::<Position>(&oid).unwrap();
+        let p = *world.position(oid);
         (p.x, p.y)
     };
     let on_field = |oid| {
@@ -682,11 +658,7 @@ fn a_capture_clears_the_old_owners_castle() {
         },
     );
     let mut captor_rx = ingame_player(&mut world, 1, 8003, 5000, 5000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&8003)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(8003).clan_id = 700;
     drain(&mut captor_rx);
     drain_db(&mut db_rx);
 
@@ -709,11 +681,7 @@ fn a_capture_clears_the_old_owners_castle() {
         "the door upgrade is gone"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::door::Door>(&door)
-            .unwrap()
-            .current_hp,
+        world.comp::<model::door::Door>(door).current_hp,
         1000,
         "back to base HP"
     );
@@ -751,16 +719,8 @@ fn the_siege_reputation_change_is_announced() {
         world.clans.get_mut(&500).unwrap().reputation_score = 5000;
         let mut old_rx = ingame_player(&mut world, 1, 8002, 50_000, 50_000, 0);
         let mut new_rx = ingame_player(&mut world, 2, 8003, 50_000, 50_000, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&8002)
-            .unwrap()
-            .clan_id = 500;
-        world
-            .objects
-            .get_component_mut::<Player>(&8003)
-            .unwrap()
-            .clan_id = 700;
+        world.player_mut(8002).clan_id = 500;
+        world.player_mut(8003).clan_id = 700;
         crate::game_loop::siege::start_siege(&mut world, 3, 0);
         if taken {
             crate::game_loop::siege::capture(&mut world, 3, 700);
@@ -797,11 +757,7 @@ fn an_attacker_beside_its_own_flag_regenerates_half_again() {
         crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 100, 0, 0, 0).unwrap();
     world.sieges.get_mut(&3).unwrap().add_flag(701, other_flag);
     let _rx = ingame_player(&mut world, 1, 8003, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&8003)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(8003).clan_id = 700;
     assert_eq!(
         siege_regen_modifier(&world, 8003),
         1.0,
@@ -816,10 +772,6 @@ fn an_attacker_beside_its_own_flag_regenerates_half_again() {
     assert_eq!(siege_regen_modifier(&world, 8003), 1.0, "no siege running");
     world.sieges.get_mut(&3).unwrap().in_progress = true;
 
-    world
-        .objects
-        .get_component_mut::<Player>(&8003)
-        .unwrap()
-        .clan_id = 0;
+    world.player_mut(8003).clan_id = 0;
     assert_eq!(siege_regen_modifier(&world, 8003), 1.0, "clanless");
 }

@@ -47,20 +47,14 @@ fn engrave_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     add_test_npc(&mut world, ARTIFACT, 35147, "Artefact", 20, 50, 0, 0);
 
     let rx = ingame_caster(&mut world, CID, LEADER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(LEADER).clan_id = 700;
     let imprint = dist::skills()
         .get(IMPRINT_OF_LIGHT, 1)
         .cloned()
         .expect("Imprint of Light");
     world.data.skill_data.insert_for_test(imprint);
     world
-        .objects
-        .get_component_mut::<SkillBook>(&LEADER)
-        .unwrap()
+        .comp_mut::<SkillBook>(LEADER)
         .0
         .insert(IMPRINT_OF_LIGHT, 1);
     (world, rx)
@@ -148,11 +142,7 @@ fn only_an_attacking_leader_at_the_artifact_may_engrave() {
 
     // Too far from the artifact (`castRange` 85).
     let (mut world, mut rx) = engrave_world();
-    world
-        .objects
-        .get_component_mut::<Position>(&ARTIFACT)
-        .unwrap()
-        .x = 600;
+    world.position_mut(ARTIFACT).x = 600;
     drain(&mut rx);
     cast_imprint(&mut world);
     assert_eq!(world.clans[&700].castle_id, 0, "out of reach");
@@ -175,12 +165,8 @@ fn holything_resolves_only_to_an_artifact() {
         .get(IMPRINT_OF_LIGHT, 1)
         .unwrap()
         .clone();
-    let caster = world
-        .objects
-        .get_component::<Player>(&LEADER)
-        .unwrap()
-        .clone();
-    let pos = *world.objects.get_component::<Position>(&LEADER).unwrap();
+    let caster = world.player(LEADER).clone();
+    let pos = *world.position(LEADER);
     let resolve = |target: Option<i32>| {
         resolve_cast_target(&world, &caster, &pos, target, &imprint, false, false)
     };
@@ -218,9 +204,7 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
         gate_template(9003, 100, true),
     );
     world
-        .objects
-        .get_component_mut::<data::model::door::Door>(&breached)
-        .unwrap()
+        .comp_mut::<data::model::door::Door>(breached)
         .current_hp = 0;
     let mut outside = gate_template(9004, 0, true);
     outside.x = 5000;
@@ -273,11 +257,7 @@ fn the_remaining_narrow_target_types() {
         outpost,
         TargetType::FortressFlagpole
     ));
-    world
-        .objects
-        .get_component_mut::<Vitals>(&outpost)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(outpost).dead = true;
     assert!(
         !selection_fits(&world, LEADER, outpost, TargetType::AdvanceBase),
         "a destroyed outpost"
@@ -296,11 +276,7 @@ fn the_remaining_narrow_target_types() {
 fn starting_an_imprint_warns_the_defenders() {
     let (mut world, mut rx) = engrave_world();
     let mut owner_rx = ingame_caster(&mut world, 2, 8002, 100, 100);
-    world
-        .objects
-        .get_component_mut::<Player>(&8002)
-        .unwrap()
-        .clan_id = 500;
+    world.player_mut(8002).clan_id = 500;
     world.clans.get_mut(&500).unwrap().members = vec![clan_leader(8002)];
     drain(&mut rx);
     drain(&mut owner_rx);

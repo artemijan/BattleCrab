@@ -17,9 +17,7 @@ fn balok_drains_a_warden_only_once() {
     strike(&mut world, balok, 0.84);
     strike(&mut world, balok, 0.49);
     let warden = next_warden(&mut world, id);
-    let max = |world: &World, npc: i32| {
-        f64::from(world.objects.get_component::<Vitals>(&npc).unwrap().max_hp)
-    };
+    let max = |world: &World, npc: i32| f64::from(world.vitals(npc).max_hp);
     let share = max(&world, warden) / max(&world, balok);
     let before = health(&world, balok);
     pass(&mut world, 12);
@@ -27,7 +25,7 @@ fn balok_drains_a_warden_only_once() {
         health(&world, balok) > before + share * 0.5,
         "he drew on it"
     );
-    assert!(!world.objects.get_component::<Vitals>(&warden).unwrap().dead);
+    assert!(!world.vitals(warden).dead);
     // Lower him again: the warden still stands beside him, but he has fed.
     world
         .objects
@@ -329,11 +327,7 @@ fn valakas_picks_a_visible_player_outside_the_lair() {
 
     crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
-    let victim = world
-        .objects
-        .get_component::<BossCombat>(&VALAKAS_OID)
-        .unwrap()
-        .actual_victim;
+    let victim = world.comp::<BossCombat>(VALAKAS_OID).actual_victim;
     assert_eq!(victim, player);
     assert!(world.objects.has_component::<Casting>(&VALAKAS_OID));
 }
@@ -403,11 +397,7 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
 
     crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
-    let victim = world
-        .objects
-        .get_component::<BossCombat>(&VALAKAS_OID)
-        .unwrap()
-        .actual_victim;
+    let victim = world.comp::<BossCombat>(VALAKAS_OID).actual_victim;
     assert_eq!(victim, summon, "the only visible candidate is the servitor");
 }
 
@@ -427,7 +417,7 @@ fn a_bomber_dies_by_its_own_blast() {
     let _rx = ingame_caster(&mut world, nc::CID, nc::PLAYER, 60, 0);
     let npc = nc::engage(&mut world);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        let v = world.vitals_mut(npc);
         v.cur_hp = v.max_hp as f64 * 0.2;
     }
     assert!(crate::game_loop::npc::cast::try_suicide(

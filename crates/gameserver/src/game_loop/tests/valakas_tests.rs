@@ -45,10 +45,7 @@ pub(super) fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkC
 }
 
 fn put_player_at(world: &mut World, x: i32, y: i32, z: i32) {
-    let p = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
+    let p = world.position_mut(PLAYER);
     p.x = x;
     p.y = y;
     p.z = z;
@@ -78,10 +75,7 @@ fn attacking_from_outside_the_lair_kills_the_attacker() {
         PLAYER,
     );
     assert_eq!(verdict, AttackVerdict::KilledForAttackingFromOutside);
-    assert!(
-        world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead,
-        "the attacker died"
-    );
+    assert!(world.vitals(PLAYER).dead, "the attacker died");
 }
 
 /// **The zone check comes first.** With Valakas dead, an out-of-zone attacker
@@ -140,11 +134,8 @@ fn attacking_before_the_fight_removes_the_attacker() {
         PLAYER,
     );
     assert_eq!(verdict, AttackVerdict::RemovedNotFighting);
-    assert!(
-        !world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead,
-        "removed, not killed"
-    );
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    assert!(!world.vitals(PLAYER).dead, "removed, not killed");
+    let p = world.position(PLAYER);
     assert_eq!((p.x, p.y), (150_037, -57_255), "dumped at ATTACKER_REMOVE");
 }
 
@@ -171,7 +162,7 @@ fn a_legitimate_attacker_is_allowed() {
         PLAYER,
     );
     assert_eq!(verdict, AttackVerdict::Allowed);
-    assert!(!world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
+    assert!(!world.vitals(PLAYER).dead);
 }
 
 // ---------------------------------------------------------------------------
@@ -211,10 +202,7 @@ fn the_cinematic_moves_valakas_into_the_lair() {
     add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, 0, 0, 0);
 
     crate::game_loop::npc::bosses::valakas::begin_cinematic(&mut world, VALAKAS_OID);
-    let p = world
-        .objects
-        .get_component::<Position>(&VALAKAS_OID)
-        .unwrap();
+    let p = world.position(VALAKAS_OID);
     assert_eq!(
         (p.x, p.y, p.z),
         (IN_LAIR.0, IN_LAIR.1, IN_LAIR.2 + 5),
@@ -244,10 +232,7 @@ fn only_players_inside_the_lair_see_the_cinematic() {
     let mut outside_rx = ingame_caster(&mut world, CID + 1, outsider, 0, 0);
     put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
     {
-        let p = world
-            .objects
-            .get_component_mut::<Position>(&outsider)
-            .unwrap();
+        let p = world.position_mut(outsider);
         p.x = 0;
         p.y = 0;
         p.z = 0;
@@ -436,9 +421,7 @@ fn the_first_entry_arms_beginning_and_the_second_does_not() {
     // Both have the antechamber flag (from Klein).
     for oid in [PLAYER, PLAYER + 1] {
         world
-            .objects
-            .get_component_mut::<model::components::player::PlayerVariables>(&oid)
-            .unwrap()
+            .comp_mut::<model::components::player::PlayerVariables>(oid)
             .0
             .insert("VALAKAS_ALLOW_ENTER".into(), "1".into());
     }
@@ -517,9 +500,7 @@ fn the_bypass_reaches_the_entry_through_the_router() {
     let (mut world, _db, _l) = entry_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world
-        .objects
-        .get_component_mut::<model::components::player::PlayerVariables>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::player::PlayerVariables>(PLAYER)
         .0
         .insert("VALAKAS_ALLOW_ENTER".into(), "1".into());
     let heart_oid = NPC_OID + 101;
@@ -533,7 +514,7 @@ fn the_bypass_reaches_the_entry_through_the_router() {
         .objects
         .add_components(&PLAYER, LastFolkNpc(heart_oid));
 
-    handle_request_bypass_to_server(&mut world, CID, &bypass_body("Script ValakasTeleporters"));
+    bypass(&mut world, CID, "Script ValakasTeleporters");
 
     assert_eq!(
         world.valakas_entry_count, 1,
@@ -635,7 +616,7 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
     advance_ticks(&mut world, 1);
 
     let xy = |oid: i32| {
-        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        let p = world.position(oid);
         (p.x, p.y)
     };
     assert_eq!(xy(PLAYER), (TOWN.0, TOWN.1), "ousted to the town");
@@ -686,7 +667,7 @@ fn a_summons_hit_from_outside_kills_its_owner() {
         SUMMON,
     );
     assert_eq!(verdict, AttackVerdict::KilledForAttackingFromOutside);
-    assert!(world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
+    assert!(world.vitals(PLAYER).dead);
 }
 
 /// A cast that ends with Valakas off the lair floor (zone 13010) puts him
@@ -706,18 +687,12 @@ fn a_cast_off_the_lair_floor_snaps_him_back() {
     );
     crate::game_loop::npc::bosses::valakas::on_spell_finished(&mut world, VALAKAS_OID);
     let at = |world: &World| {
-        let p = world
-            .objects
-            .get_component::<Position>(&VALAKAS_OID)
-            .unwrap();
+        let p = world.position(VALAKAS_OID);
         (p.x, p.y, p.z)
     };
     assert_eq!(at(&world), IN_LAIR, "on the floor: unmoved");
 
-    let p = world
-        .objects
-        .get_component_mut::<Position>(&VALAKAS_OID)
-        .unwrap();
+    let p = world.position_mut(VALAKAS_OID);
     (p.x, p.y, p.z) = (230_000, -100_000, -1_600);
     crate::game_loop::npc::bosses::valakas::on_spell_finished(&mut world, VALAKAS_OID);
     assert_eq!(
@@ -788,10 +763,7 @@ fn valakas_casts_his_recovery_when_its_level_changes() {
     );
 
     // Under three quarters of his health the second level is due.
-    let v = world
-        .objects
-        .get_component_mut::<Vitals>(&VALAKAS_OID)
-        .unwrap();
+    let v = world.vitals_mut(VALAKAS_OID);
     v.cur_hp = v.max_hp as f64 * 0.6;
     assert_eq!(beat(&mut world), Some((4691, 2)), "level 1 no longer fits");
 }
@@ -813,10 +785,7 @@ fn valakas_reads_his_health_in_whole_percents() {
     );
     full_hp(&mut world, VALAKAS_OID);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&VALAKAS_OID)
-            .unwrap();
+        let v = world.vitals_mut(VALAKAS_OID);
         v.cur_hp = v.max_hp as f64 * 0.505;
     }
     world.objects.add_components(
@@ -865,11 +834,7 @@ fn a_fifteen_minute_idle_resets_valakas() {
             actual_victim: 0,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&VALAKAS_OID)
-        .unwrap()
-        .cur_hp = 100.0;
+    world.vitals_mut(VALAKAS_OID).cur_hp = 100.0;
     world.tick = 10_000; // > the 9000-tick idle window since last_attack 0
 
     crate::game_loop::npc::bosses::valakas::handle_regen(&mut world, VALAKAS_OID);
@@ -879,12 +844,9 @@ fn a_fifteen_minute_idle_resets_valakas() {
         DORMANT,
         "reverted to dormant"
     );
-    let pos = world
-        .objects
-        .get_component::<Position>(&VALAKAS_OID)
-        .unwrap();
+    let pos = world.position(VALAKAS_OID);
     assert_eq!((pos.x, pos.y), (-105_200, -253_104), "sent home");
-    let v = world.objects.get_component::<Vitals>(&VALAKAS_OID).unwrap();
+    let v = world.vitals(VALAKAS_OID);
     assert_eq!(v.cur_hp, v.max_hp as f64, "healed to full");
 }
 
@@ -936,7 +898,7 @@ pub(super) fn insert_valakas_skill(world: &mut World, id: i32, cast_range: i32) 
 }
 
 pub(super) fn full_hp(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = v.max_hp as f64;
     v.max_mp = 100_000;
     v.cur_mp = 100_000.0;
@@ -978,11 +940,7 @@ fn valakas_casts_a_skill_at_a_lair_target() {
         "Valakas cast a breath skill at the lair target"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<BossCombat>(&VALAKAS_OID)
-            .unwrap()
-            .actual_victim,
+        world.comp::<BossCombat>(VALAKAS_OID).actual_victim,
         PLAYER,
         "the target was recorded"
     );
@@ -1032,11 +990,7 @@ fn valakas_re_picks_a_dead_victim() {
     let live_player = PLAYER + 1;
     let _r1 = ingame_player(&mut world, 7, dead_player, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
     let _r2 = ingame_player(&mut world, 8, live_player, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&dead_player)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(dead_player).dead = true;
     world.objects.add_components(
         &VALAKAS_OID,
         BossCombat {
@@ -1051,11 +1005,7 @@ fn valakas_re_picks_a_dead_victim() {
     crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<BossCombat>(&VALAKAS_OID)
-            .unwrap()
-            .actual_victim,
+        world.comp::<BossCombat>(VALAKAS_OID).actual_victim,
         live_player,
         "the dead victim was replaced by the living one"
     );
@@ -1163,7 +1113,7 @@ fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
     }
     crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, VALAKAS);
     let oid = *world.npcs_with_id(VALAKAS).first().expect("he is back");
-    let p = *world.objects.get_component::<Position>(&oid).unwrap();
+    let p = *world.position(oid);
     assert_eq!((p.x, p.y, p.z), (220_963, -104_895, -1_620), "hidden");
     let invul = |world: &World| {
         world
@@ -1175,11 +1125,7 @@ fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
 
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
-    world
-        .objects
-        .get_component_mut::<model::Player>(&PLAYER)
-        .unwrap()
-        .is_hero = true;
+    world.player_mut(PLAYER).is_hero = true;
     while rx.try_recv().is_ok() {}
     // The tenth beat is the one that starts the fight.
     crate::game_loop::npc::bosses::valakas::handle_cinematic_step(&mut world, oid, 9);
@@ -1201,7 +1147,7 @@ fn a_restart_mid_fight_rearms_valakas() {
     let before = world.scheduler.len();
     crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(VALAKAS).first().expect("restored");
-    let p = *world.objects.get_component::<Position>(&oid).unwrap();
+    let p = *world.position(oid);
     assert_eq!((p.x, p.y, p.z), IN_LAIR, "where he was stored");
     assert!(
         world.scheduler.len() >= before + 2,

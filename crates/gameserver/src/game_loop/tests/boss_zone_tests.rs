@@ -13,7 +13,7 @@ fn a_script_zone_claims_no_membership_bit() {
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     let mask = |world: &mut World| {
         crate::game_loop::space::zones::revalidate_zone(world, 100, true);
-        world.objects.get_component::<ZoneFlags>(&100).unwrap().mask
+        world.comp::<ZoneFlags>(100).mask
     };
     let outside = mask(&mut world);
 

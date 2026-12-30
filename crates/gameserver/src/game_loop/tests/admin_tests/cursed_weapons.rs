@@ -39,18 +39,10 @@ fn admin_cursed_weapons_info_add_remove() {
     let mut rx = ingame_player_access(&mut world, 1, 7001, 100);
     drain(&mut rx);
     let original_rep = -120;
-    world
-        .objects
-        .get_component_mut::<Player>(&7001)
-        .unwrap()
-        .reputation = original_rep;
+    world.player_mut(7001).reputation = original_rep;
 
     // //cw_info — the weapon is nowhere.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("cw_info")].concat(),
-    );
+    gm(&mut world, 1, "cw_info");
     let info: Vec<String> = drain(&mut rx)
         .iter()
         .filter_map(|p| sysmsg_text(p))
@@ -67,15 +59,7 @@ fn admin_cursed_weapons_info_add_remove() {
     // //cw_add 48190 — Java marks it confirmDlg, so it prompts first; the "yes"
     // reply then activates it on the GM (no target).
     drain_db(&mut db_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_add 48190"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "cw_add 48190");
     let prompt = drain(&mut rx);
     assert_eq!(
         prompt
@@ -85,17 +69,14 @@ fn admin_cursed_weapons_info_add_remove() {
         1,
         "confirm prompt"
     );
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     let add_pkts = drain(&mut rx);
-    let p = world.objects.get_component::<Player>(&7001).unwrap();
+    let p = world.player(7001);
     assert_eq!(p.cursed_weapon_equipped_id, BLADE, "cursed-weapon flag set");
     assert_eq!(
         p.reputation, -9_999_999,
@@ -133,11 +114,7 @@ fn admin_cursed_weapons_info_add_remove() {
     );
 
     // //cw_info now shows the wielder.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("cw_info")].concat(),
-    );
+    gm(&mut world, 1, "cw_info");
     let info: Vec<String> = drain(&mut rx)
         .iter()
         .filter_map(|p| sysmsg_text(p))
@@ -149,17 +126,9 @@ fn admin_cursed_weapons_info_add_remove() {
 
     // //cw_remove 48190 — end of life restores the wielder + resets state.
     drain_db(&mut db_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_remove 48190"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "cw_remove 48190");
     let rm_pkts = drain(&mut rx);
-    let p = world.objects.get_component::<Player>(&7001).unwrap();
+    let p = world.player(7001);
     assert_eq!(p.cursed_weapon_equipped_id, 0, "flag cleared");
     assert_eq!(p.reputation, original_rep, "karma restored");
     let cw = world
@@ -196,24 +165,13 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
     drain(&mut rx);
 
     // "Give to Target" → confirm → the weapon is live on the GM.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_add 8190"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "cw_add 8190");
     drain(&mut rx);
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     let html = last_admin_html(&drain(&mut rx)).expect("the panel is redrawn");
     assert!(html.contains("Remove"), "the live weapon offers Remove");
@@ -227,15 +185,7 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
         "the weapon was given"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_remove 8190"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "cw_remove 8190");
     assert!(
         last_admin_html(&drain(&mut rx)).is_some(),
         "and after the removal"
@@ -271,47 +221,22 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
     drain(&mut rx);
     drain_db(&mut db_rx);
 
-    let max_cp_before = world
-        .objects
-        .get_component::<PlayerVitals>(&7009)
-        .unwrap()
-        .max_cp;
+    let max_cp_before = world.comp::<PlayerVitals>(7009).max_cp;
 
     // //cw_add 8689 (+ confirm).
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_add 8689"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "cw_add 8689");
     drain(&mut rx);
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     drain(&mut rx);
 
-    let book_has = |w: &World| {
-        w.objects
-            .get_component::<SkillBook>(&7009)
-            .unwrap()
-            .0
-            .contains_key(&3629)
-    };
+    let book_has = |w: &World| w.comp::<SkillBook>(7009).0.contains_key(&3629);
     assert!(book_has(&world), "cursed passive granted");
-    let max_cp_cursed = world
-        .objects
-        .get_component::<PlayerVitals>(&7009)
-        .unwrap()
-        .max_cp;
+    let max_cp_cursed = world.comp::<PlayerVitals>(7009).max_cp;
     assert!(
         max_cp_cursed > max_cp_before,
         "curse pumps MaxCp ({max_cp_before} -> {max_cp_cursed})"
@@ -329,36 +254,22 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
     // banks it for the active class index. Seed exactly that.
     {
         let live: Vec<(i32, i32, i32)> = world
-            .objects
-            .get_component::<SkillBook>(&7009)
-            .unwrap()
+            .comp::<SkillBook>(7009)
             .0
             .iter()
             .map(|(id, lvl)| (*id, *lvl, 0))
             .collect();
-        let p = world.objects.get_component_mut::<Player>(&7009).unwrap();
+        let p = world.player_mut(7009);
         let ci = p.class_index;
         p.skills_by_index.insert(ci, live);
     }
 
     // //cw_remove 8689.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_remove 8689"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "cw_remove 8689");
     drain(&mut rx);
 
     assert!(!book_has(&world), "cursed passive dropped from the book");
-    let max_cp_after = world
-        .objects
-        .get_component::<PlayerVitals>(&7009)
-        .unwrap()
-        .max_cp;
+    let max_cp_after = world.comp::<PlayerVitals>(7009).max_cp;
     assert_eq!(max_cp_after, max_cp_before, "MaxCp back to normal live");
 
     // The flush that follows must not carry it, or the relog reloads it.
@@ -412,7 +323,7 @@ fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     world.cursed_weapons[0].dropped_item_oid = GROUND_ITEM;
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin(&format!("cw_goto {item_id}")));
+    gm(&mut world, 1, &format!("cw_goto {item_id}"));
 
     let at = world
         .objects
@@ -429,7 +340,7 @@ fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     world.cursed_weapons[0].is_dropped = false;
     world.cursed_weapons[0].dropped_item_oid = 0;
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin(&format!("cw_goto {item_id}")));
+    gm(&mut world, 1, &format!("cw_goto {item_id}"));
     let after = world
         .objects
         .get_component::<Position>(&9101)

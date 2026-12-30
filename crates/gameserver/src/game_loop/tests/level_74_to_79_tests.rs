@@ -85,12 +85,7 @@ fn q10273_and_q10274_lekons_lessons() {
     assert_eq!(item_count(&world, PLAYER, 13553), 1, "the falcon's reward");
     event(&mut world, lekon, Q10273, "32557-10.html");
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::social::Quests>(&PLAYER)
-            .unwrap()
-            .0[Q10273]
-            .get_int("transform"),
+        world.comp::<model::components::social::Quests>(PLAYER).0[Q10273].get_int("transform"),
         0,
         "F197: no form after the quest"
     );
@@ -157,11 +152,7 @@ const Q553: &str = "Q00553_OlympiadUndefeated";
 const MANAGER: i32 = 31688;
 
 fn ennoble(world: &mut World) {
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(PLAYER).is_noble = true;
 }
 
 fn match_result(world: &mut World, won: bool) {
@@ -239,11 +230,7 @@ fn q553_counts_a_won_olympiad_match() {
     }
     start_olympiad_match(&mut world, PLAYER, RIVAL);
     world.olympiad.matches[0].state = MatchState::BattleInProgress;
-    world
-        .objects
-        .get_component_mut::<model::components::stats::Vitals>(&RIVAL)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(RIVAL).dead = true;
     world.scheduler.schedule(
         world.tick + 1,
         crate::game_loop::scheduler::ScheduledTask::OlympiadGameTask { arena: 0 },
@@ -253,12 +240,8 @@ fn q553_counts_a_won_olympiad_match() {
         world.olympiad.matches[0].state > MatchState::GameStopped,
         "match resolved"
     );
-    let streak = world
-        .objects
-        .get_component::<model::components::social::Quests>(&PLAYER)
-        .unwrap()
-        .0[Q553]
-        .get_int("undefeatable");
+    let streak =
+        world.comp::<model::components::social::Quests>(PLAYER).0[Q553].get_int("undefeatable");
     assert_eq!(streak, 1);
 }
 
@@ -610,9 +593,9 @@ fn q491_in_nomine_patris() {
     set_level(&mut world, PLAYER, 76);
     event(&mut world, sirik, Q491, "33649-06.html");
     assert!(quest_completed(&world, PLAYER, Q491));
-    let sp = world.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    let sp = world.player(PLAYER).sp;
     event(&mut world, sirik, Q491, "33649-06.html");
-    let again = world.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    let again = world.player(PLAYER).sp;
     assert_eq!(again, sp, "F200: once a day");
 }
 
@@ -624,9 +607,7 @@ const Q901: &str = "Q00901_HowLavasaurusesAreMade";
 /// The day is over: the daily may be taken again.
 fn new_day(world: &mut World, quest: &str) {
     world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::social::Quests>(PLAYER)
         .0
         .get_mut(quest)
         .unwrap()
@@ -659,7 +640,7 @@ fn q61_law_enforcement() {
     set_level_race_class(&mut world, PLAYER, 76, 5, 135);
     event(&mut world, eindburgh, Q61, "32469-08.html");
     assert!(quest_completed(&world, PLAYER, Q61));
-    let class = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    let class = world.player(PLAYER);
     assert_eq!(class.class_id, 136, "a Judicator");
 }
 

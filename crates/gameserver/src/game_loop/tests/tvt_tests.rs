@@ -101,13 +101,7 @@ fn participate_registers_an_eligible_player() {
     let html = tvt::on_manager_event(&mut world, 1, 100, "Participate");
     assert_eq!(html.as_deref(), Some("registration-success.html"));
     assert!(world.events.tvt.player_list.contains(&100));
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&100)
-            .unwrap()
-            .registered_on_event
-    );
+    assert!(world.player(100).registered_on_event);
 }
 
 #[test]
@@ -121,13 +115,7 @@ fn cancel_participation_removes_the_registrant() {
     let html = tvt::on_manager_event(&mut world, 1, 100, "CancelParticipation");
     assert_eq!(html.as_deref(), Some("registration-canceled.html"));
     assert!(world.events.tvt.player_list.is_empty());
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&100)
-            .unwrap()
-            .registered_on_event
-    );
+    assert!(!world.player(100).registered_on_event);
 }
 
 #[test]
@@ -144,13 +132,7 @@ fn window_close_cancels_for_too_few_participants() {
     assert_eq!(world.events.active, None);
     assert_eq!(world.events.tvt.phase, TvtPhase::Inactive);
     assert!(world.events.tvt.player_list.is_empty());
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&100)
-            .unwrap()
-            .registered_on_event
-    );
+    assert!(!world.player(100).registered_on_event);
     // Manager despawned.
     assert!(world.events.tvt.manager_oid.is_none());
 }
@@ -166,13 +148,7 @@ fn event_stop_cancels_a_running_event() {
     assert!(tvt::event_stop(&mut world));
     assert_eq!(world.events.active, None);
     assert_eq!(world.events.tvt.phase, TvtPhase::Inactive);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&100)
-            .unwrap()
-            .registered_on_event
-    );
+    assert!(!world.player(100).registered_on_event);
     // Stopping again with nothing running is a no-op.
     assert!(!tvt::event_stop(&mut world));
 }
@@ -200,9 +176,9 @@ fn teleport_to_arena_stands_up_the_arena_and_splits_teams() {
             world.objects.get_component::<InstanceId>(oid).map(|i| i.0),
             Some(instance_id)
         );
-        assert_ne!(world.objects.get_component::<Player>(oid).unwrap().team, 0);
+        assert_ne!(world.player(*oid).team, 0);
         // Registration flag cleared, in-event flag set.
-        let p = world.objects.get_component::<Player>(oid).unwrap();
+        let p = world.player(*oid);
         assert!(!p.registered_on_event);
         assert!(p.on_event);
     }
@@ -254,7 +230,7 @@ fn end_fight_tears_the_arena_down_and_frees_players() {
     // Players ousted: no instance tag, team + event flags cleared.
     for oid in &oids {
         assert!(world.objects.get_component::<InstanceId>(oid).is_none());
-        let p = world.objects.get_component::<Player>(oid).unwrap();
+        let p = world.player(*oid);
         assert_eq!(p.team, 0);
         assert!(!p.on_event);
     }
@@ -319,39 +295,28 @@ fn a_same_team_kill_does_not_score() {
 fn resurrect_revives_a_dead_participant_at_their_team_spawn() {
     let (mut world, _oids) = fighting_arena(4);
     let victim = world.events.tvt.red_team[0];
-    world
-        .objects
-        .get_component_mut::<Vitals>(&victim)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(victim).dead = true;
 
     tvt::resurrect_player(&mut world, victim);
     // Java's `doRevive` waits for the teleport to land (`onTeleported`).
     let client = crate::game_loop::helpers::client_for_player(&world, victim).unwrap();
     crate::game_loop::death::handle_appearing(&mut world, client);
 
-    assert!(!world.objects.get_component::<Vitals>(&victim).unwrap().dead);
+    assert!(!world.vitals(victim).dead);
     // Teleported to the red spawn (x is not geo-adjusted, unlike z).
-    assert_eq!(
-        world.objects.get_component::<Position>(&victim).unwrap().x,
-        151536
-    );
+    assert_eq!(world.position(victim).x, 151536);
 }
 
 #[test]
 fn a_stale_respawn_after_teardown_is_a_no_op() {
     let (mut world, _oids) = fighting_arena(4);
     let victim = world.events.tvt.red_team[0];
-    world
-        .objects
-        .get_component_mut::<Vitals>(&victim)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(victim).dead = true;
     tvt::teleport_out(&mut world); // ends the event + clears on_event
 
     // The queued resurrect now fires late: no revive (off-event), no panic.
     tvt::resurrect_player(&mut world, victim);
-    assert!(world.objects.get_component::<Vitals>(&victim).unwrap().dead);
+    assert!(world.vitals(victim).dead);
 }
 
 #[test]
@@ -365,7 +330,7 @@ fn player_do_die_drives_tvt_scoring() {
     crate::game_loop::death::player_do_die(&mut world, victim, killer);
 
     assert_eq!(world.events.tvt.blue_score, 1);
-    assert!(world.objects.get_component::<Vitals>(&victim).unwrap().dead);
+    assert!(world.vitals(victim).dead);
 }
 
 // ---------------------------------------------------------------------------
@@ -405,13 +370,7 @@ fn end_fight_rewards_the_winning_team_and_freezes_everyone() {
     }
     // Everyone is frozen (invulnerable).
     for oid in blue.iter().chain(red.iter()) {
-        assert!(
-            world
-                .objects
-                .get_component::<AdminFlags>(oid)
-                .unwrap()
-                .invul
-        );
+        assert!(world.comp::<AdminFlags>(*oid).invul);
     }
 }
 
@@ -598,11 +557,7 @@ fn the_arena_manager_buffs_and_heals() {
     );
     tvt::on_manager_event(&mut world, 1, player, "BuffHeal");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&player)
-            .unwrap()
-            .cur_hp,
+        world.vitals(player).cur_hp,
         1.0,
         "a fighting participant is refused"
     );
@@ -620,13 +575,10 @@ fn the_arena_manager_buffs_and_heals() {
         },
     );
     tvt::on_manager_event(&mut world, 1, player, "BuffHeal");
-    let v = *world.objects.get_component::<Vitals>(&player).unwrap();
+    let v = *world.vitals(player);
     assert_eq!(v.cur_hp, f64::from(v.max_hp), "HP topped up");
     assert_eq!(v.cur_mp, f64::from(v.max_mp), "MP topped up");
-    let pv = *world
-        .objects
-        .get_component::<PlayerVitals>(&player)
-        .unwrap();
+    let pv = *world.comp::<PlayerVitals>(player);
     assert_eq!(pv.cur_cp, f64::from(pv.max_cp), "CP topped up");
     let mut buffs = live_buffs(&world, player);
     buffs.sort_unstable();
@@ -681,7 +633,6 @@ fn register_hq_zones(world: &mut World) {
 #[test]
 fn the_enemy_headquarters_kicks_intruders_out() {
     use crate::game_loop::space::zones::revalidate_zone;
-    use data::model::components::space::Position;
 
     let (mut world, _oids) = fighting_arena(4);
     register_hq_zones(&mut world);
@@ -691,7 +642,7 @@ fn the_enemy_headquarters_kicks_intruders_out() {
     set_position(&mut world, blue, (151_500, 46_500, -3400));
     revalidate_zone(&mut world, blue, true);
 
-    let pos = *world.objects.get_component::<Position>(&blue).unwrap();
+    let pos = *world.position(blue);
     assert_eq!(
         (pos.x, pos.y),
         (147_447, 46_722),
@@ -746,13 +697,7 @@ fn idling_in_your_headquarters_eventually_kicks_you() {
         "the inactive player is removed from the event"
     );
     assert!(!world.events.tvt.blue_team.contains(&blue));
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&blue)
-            .unwrap()
-            .on_event
-    );
+    assert!(!world.player(blue).on_event);
 }
 
 /// `TvT.loadConfig` takes every `<schedule>` pattern in file order; a
@@ -821,11 +766,7 @@ fn a_second_entrant_from_one_ip_is_refused() {
     );
     assert_eq!(world.events.tvt.player_list, vec![100], "roster unchanged");
     assert!(
-        !world
-            .objects
-            .get_component::<Player>(&101)
-            .unwrap()
-            .registered_on_event,
+        !world.player(101).registered_on_event,
         "the refused player is not flagged"
     );
 
@@ -875,22 +816,14 @@ fn can_register_honours_every_ported_busy_gate() {
             w.objects.add_components(&100, InstanceId(7));
         }),
         ("inside a siege zone", |w| {
-            w.objects
-                .get_component_mut::<model::components::space::ZoneFlags>(&100)
-                .unwrap()
-                .mask |= data::zone_data::ZoneKind::Siege.bit();
+            w.comp_mut::<model::components::space::ZoneFlags>(100).mask |=
+                data::zone_data::ZoneKind::Siege.bit();
         }),
         ("transformed", |w| {
-            w.objects
-                .get_component_mut::<Player>(&100)
-                .unwrap()
-                .transform_id = 111;
+            w.player_mut(100).transform_id = 111;
         }),
         ("flying", |w| {
-            w.objects
-                .get_component_mut::<Player>(&100)
-                .unwrap()
-                .mount_type = 2;
+            w.player_mut(100).mount_type = 2;
         }),
         ("fighting an olympiad bout", |w| {
             w.olympiad.in_mode.insert(100);
@@ -922,7 +855,7 @@ fn can_register_honours_every_ported_busy_gate() {
             world.events.tvt.player_list.is_empty(),
             "and must not land in the participant list ({label})"
         );
-        let p = world.objects.get_component::<Player>(&100).unwrap();
+        let p = world.player(100);
         assert!(!p.registered_on_event, "nor be flagged ({label})");
     }
 }
@@ -1008,11 +941,7 @@ fn teleport_to_arena_groups_teams_into_parties_and_ccs() {
         // Every member is in a party of at most 7, FINDERS_KEEPERS.
         let mut party_ids = Vec::new();
         for oid in &team {
-            let pid = world
-                .objects
-                .get_component::<PartyRef>(oid)
-                .expect("every participant is grouped")
-                .0;
+            let pid = world.comp::<PartyRef>(*oid).0;
             let party = &world.parties[&pid];
             assert!(party.members.len() <= 7, "parties of at most 7");
             assert_eq!(party.distribution, LootRule::FindersKeepers);

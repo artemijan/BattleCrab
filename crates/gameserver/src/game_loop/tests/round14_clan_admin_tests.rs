@@ -340,14 +340,7 @@ fn dissolving_an_alliance_drops_its_crest_everywhere() {
     clans::handle_dissolve_ally(&mut world, 1, 3001);
     assert_eq!(world.clans[&5000].ally_crest_id, 0);
     assert_eq!(world.clans[&5001].ally_crest_id, 0, "the former member too");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .ally_crest_id,
-        0
-    );
+    assert_eq!(world.player(3003).ally_crest_id, 0);
     assert!(!world.crests.contains_key(&40));
     let cmds = drain_db(&mut db_rx);
     assert!(
@@ -467,7 +460,7 @@ fn a_rerank_applies_the_new_ranks_privileges() {
     w.write_string("P3003");
     w.write_i32(4);
     clans::handle_request_pledge_set_member_power_grade(&mut world, 1, &w.into_bytes());
-    let p = world.objects.get_component::<Player>(&3003).unwrap();
+    let p = world.player(3003);
     assert_eq!(
         (p.power_grade, p.clan_privs),
         (4, model::clan::CL_JOIN_CLAN)
@@ -529,11 +522,7 @@ fn an_offline_members_sponsor_link_blocks_a_new_pairing() {
     w.write_string("P3003");
     academy::handle_set_academy_master(&mut world, 1, &w.into_bytes());
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .apprentice,
+        world.player(3001).apprentice,
         0,
         "refused: the offline apprentice already has a sponsor"
     );

@@ -41,18 +41,15 @@ fn a_clan_hall_owner_is_asked_to_open_the_gate_and_a_yes_opens_it() {
         "a closed gate asks to open"
     );
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(
-                i32::from(server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE),
-                1,
-                0,
-            ),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(
+            i32::from(server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE),
+            1,
+            0,
+        ),
     );
     assert!(world.geo.doors.is_open(9001), "the yes opens the door");
 }
@@ -112,7 +109,7 @@ fn a_dead_monster_is_not_attacked_on_click() {
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     click(&mut world, NPC_OID);
     let set_dead = |world: &mut World, dead: bool| {
-        let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+        let v = world.vitals_mut(NPC_OID);
         v.cur_hp = if dead { 0.0 } else { f64::from(v.max_hp) };
         v.dead = dead;
     };

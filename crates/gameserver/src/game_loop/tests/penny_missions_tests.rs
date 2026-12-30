@@ -5,7 +5,6 @@ use super::hunters_guild_tests::{MATE, mate_on};
 use super::level_80_tests::new_day;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
-use data::model::components::space::Position;
 
 pub(super) const PENNY: i32 = 34413;
 const LAPATHIA: i32 = 34414;
@@ -42,11 +41,7 @@ pub(super) fn page(
 /// The player's level now. `set_level` leaves the exp behind, so the first
 /// reward would work the level out again from next to nothing.
 fn level(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<model::Player>(&PLAYER)
-        .unwrap()
-        .level
+    world.player(PLAYER).level
 }
 
 /// Runs 580 to its reward.
@@ -180,7 +175,7 @@ fn q580_door_and_party() {
     let (mut world, _rx) = ti_world(85);
     let penny = npc_here(&mut world, PENNY);
     let hadel = npc_here(&mut world, HADEL);
-    let x = |world: &World| world.objects.get_component::<Position>(&PLAYER).unwrap().x;
+    let x = |world: &World| world.position(PLAYER).x;
     talk(&mut world, penny, Q561);
     event(&mut world, penny, Q561, "34413-04.htm");
     talk(&mut world, hadel, Q580);
@@ -246,10 +241,7 @@ fn q562_altar_of_evil() {
     event(&mut world, lapathia, Q562, "usescroll");
     assert_eq!(quest_cond(&world, PLAYER, Q562), Some(8));
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 3, "hers only");
-    assert_eq!(
-        world.objects.get_component::<Position>(&PLAYER).unwrap().x,
-        146_632
-    );
+    assert_eq!(world.position(PLAYER).x, 146_632);
     let penny =
         game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146_682, 26_760, -2213, 0).unwrap();
     talk(&mut world, penny, Q562);

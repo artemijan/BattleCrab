@@ -102,16 +102,8 @@ fn heal_over_time_restores_hp_and_caps_at_full() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     // Wound the caster so there is headroom to heal into.
-    let max_hp = world
-        .objects
-        .get_component::<Vitals>(&CASTER)
-        .unwrap()
-        .max_hp as f64;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_hp = 10.0;
+    let max_hp = world.vitals(CASTER).max_hp as f64;
+    world.vitals_mut(CASTER).cur_hp = 10.0;
 
     land_skill_on_target(&mut world, 9500, CASTER);
     advance_ticks(&mut world, ONE_TICK);
@@ -152,10 +144,7 @@ fn negative_heal_over_time_drains_but_never_kills() {
     advance_ticks(&mut world, ONE_TICK * 60);
     let floored = hp(&world, CASTER);
     assert!(floored >= 1.0, "an HP upkeep floors at 1, got {floored}");
-    assert!(
-        !world.objects.get_component::<Vitals>(&CASTER).unwrap().dead,
-        "and never kills its owner"
-    );
+    assert!(!world.vitals(CASTER).dead, "and never kills its owner");
 }
 
 // ---------------------------------------------------------------------------
@@ -240,11 +229,7 @@ fn non_toggle_mp_drain_does_not_self_cancel() {
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_mp = 1.0;
+    world.vitals_mut(CASTER).cur_mp = 1.0;
     land_skill_on_target(&mut world, 9512, CASTER);
     advance_ticks(&mut world, ONE_TICK);
     assert!(has_buff(&world, CASTER, 9512), "a non-toggle keeps ticking");
@@ -278,11 +263,7 @@ fn heal_effect_scales_received_healing() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     let heal_once = |world: &mut World| {
-        world
-            .objects
-            .get_component_mut::<Vitals>(&CASTER)
-            .unwrap()
-            .cur_hp = 1.0;
+        world.vitals_mut(CASTER).cur_hp = 1.0;
         // Room for the whole heal, so that the cap does not hide the ratio.
         world
             .objects
@@ -331,42 +312,22 @@ fn cp_effect_restores_and_drains() {
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    let max_cp = world
-        .objects
-        .get_component::<PlayerVitals>(&CASTER)
-        .unwrap()
-        .max_cp as f64;
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&CASTER)
-        .unwrap()
-        .cur_cp = 0.0;
+    let max_cp = world.comp::<PlayerVitals>(CASTER).max_cp as f64;
+    world.comp_mut::<PlayerVitals>(CASTER).cur_cp = 0.0;
 
     land_skill_on_target(&mut world, 9530, CASTER);
-    let restored = world
-        .objects
-        .get_component::<PlayerVitals>(&CASTER)
-        .unwrap()
-        .cur_cp;
+    let restored = world.comp::<PlayerVitals>(CASTER).cur_cp;
     assert_eq!(restored, 50.0, "the flat amount");
 
     land_skill_on_target(&mut world, 9531, CASTER);
-    let drained = world
-        .objects
-        .get_component::<PlayerVitals>(&CASTER)
-        .unwrap()
-        .cur_cp;
+    let drained = world.comp::<PlayerVitals>(CASTER).cur_cp;
     assert_eq!(drained, 30.0, "a negative amount takes CP away");
 
     // Repeated restores fill the pool and never exceed it.
     for _ in 0..20 {
         land_skill_on_target(&mut world, 9530, CASTER);
     }
-    let capped = world
-        .objects
-        .get_component::<PlayerVitals>(&CASTER)
-        .unwrap()
-        .cur_cp;
+    let capped = world.comp::<PlayerVitals>(CASTER).cur_cp;
     assert_eq!(capped, max_cp, "full, and never over");
 }
 
@@ -392,7 +353,7 @@ fn relax_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// Wound the caster so the "HP is full" stop condition does not fire first —
 /// without this every Relax test would end on the wrong branch.
 fn wound(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = 10.0;
 }
 
@@ -465,11 +426,7 @@ fn relax_switches_off_when_mp_runs_out() {
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     wound(&mut world, CASTER);
     land_skill_on_target(&mut world, RELAX, CASTER);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(CASTER).cur_mp = 0.0;
     drain(&mut out);
 
     advance_ticks(&mut world, ONE_TICK);
@@ -492,16 +449,8 @@ fn relax_switches_off_at_full_hp_with_its_own_message() {
     wound(&mut world, CASTER);
     land_skill_on_target(&mut world, RELAX, CASTER);
     // Heal to full *after* it started, so `onStart` still ran normally.
-    let max_hp = world
-        .objects
-        .get_component::<Vitals>(&CASTER)
-        .unwrap()
-        .max_hp as f64;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_hp = max_hp;
+    let max_hp = world.vitals(CASTER).max_hp as f64;
+    world.vitals_mut(CASTER).cur_hp = max_hp;
     drain(&mut out);
 
     advance_ticks(&mut world, ONE_TICK);

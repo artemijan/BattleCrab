@@ -277,10 +277,7 @@ fn the_extreme_arena_and_q10354_twice() {
     talk(&mut world, lydia, Q10354);
     event(&mut world, lydia, Q10354, "32892-04.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10354), Some(1));
-    let quests = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
     let qs = quests.0.get_mut(Q10354).unwrap();
     qs.vars.insert("cond".into(), "2".into());
     event(&mut world, lydia, Q10354, "32892-07.html");

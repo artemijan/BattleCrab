@@ -5,7 +5,6 @@ use super::*;
 
 use data::model::components::combat::Casting;
 use data::model::components::skills::Buffs;
-use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
@@ -257,19 +256,11 @@ fn mage_mob_casts_at_its_target_and_deals_damage() {
     )]);
     let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    let hp_before = world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp;
+    let hp_before = world.vitals(PLAYER).cur_hp;
 
     advance_world(&mut world, 30);
 
-    let hp_after = world
-        .objects
-        .get_component::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp;
+    let hp_after = world.vitals(PLAYER).cur_hp;
     assert!(
         hp_after < hp_before,
         "mob's nuke should have damaged the player ({hp_before} → {hp_after})"
@@ -385,12 +376,7 @@ fn a_mob_immobilizes_a_moving_target_and_mutes_a_casting_one() {
         assert!(crate::game_loop::npc::cast::try_cast(
             &mut world, NPC_OID, PLAYER
         ));
-        world
-            .objects
-            .get_component::<Casting>(&NPC_OID)
-            .expect("cast started")
-            .0
-            .skill_id
+        world.comp::<Casting>(NPC_OID).0.skill_id
     };
 
     assert_eq!(chosen(|_| {}), NUKE, "an idle target: by range");
@@ -549,11 +535,7 @@ fn mob_without_the_mp_does_not_cast() {
     let (mut world, _db, _l) = mob_world(&[nuke]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&NPC_OID)
-        .unwrap()
-        .cur_mp = 10.0;
+    world.vitals_mut(NPC_OID).cur_mp = 10.0;
 
     let cast_started = crate::game_loop::npc::cast::try_cast(&mut world, NPC_OID, PLAYER);
 
@@ -584,7 +566,7 @@ fn heal_is_skipped_at_full_hp_and_taken_when_wounded() {
     // Below 33 % the heal chance `(100 - hp%) * 1.5` exceeds 100, so it is
     // certain — no flake.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+        let v = world.vitals_mut(NPC_OID);
         v.cur_hp = v.max_hp as f64 * 0.1;
     }
     assert!(
@@ -656,10 +638,7 @@ fn a_self_target_skill_is_cast_at_the_caster_not_the_hated_player() {
         &mut world, NPC_OID, PLAYER
     ));
 
-    let cast = world
-        .objects
-        .get_component::<Casting>(&NPC_OID)
-        .expect("cast started");
+    let cast = world.comp::<Casting>(NPC_OID);
     assert_eq!(
         cast.0.target_object_id, NPC_OID,
         "SELF resolves to the caster; the hated player is only who the AI was \
@@ -688,15 +667,7 @@ fn an_enemy_skill_is_still_cast_at_the_hated_player() {
     assert!(crate::game_loop::npc::cast::try_cast(
         &mut world, NPC_OID, PLAYER
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Casting>(&NPC_OID)
-            .expect("cast started")
-            .0
-            .target_object_id,
-        PLAYER
-    );
+    assert_eq!(world.comp::<Casting>(NPC_OID).0.target_object_id, PLAYER);
 }
 
 /// `Enemy.java` refuses a target that isn't `isAutoAttackable` by the caster,
@@ -746,7 +717,7 @@ fn a_monsters_call_pc_drags_the_player_onto_it() {
 
     advance_world(&mut world, 30);
 
-    let pos = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let pos = world.position(PLAYER);
     assert_eq!(
         (pos.x, pos.y),
         (100, 0),
@@ -992,7 +963,7 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
 
     // Below 30 %: it detonates.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        let v = world.vitals_mut(npc);
         v.cur_hp = v.max_hp as f64 * 0.2;
     }
     assert!(crate::game_loop::npc::cast::try_suicide(
@@ -1103,7 +1074,7 @@ fn a_slot_high_hp_gate_reads_the_caster() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let npc = engage(&mut world);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        let v = world.vitals_mut(npc);
         v.cur_hp = v.max_hp as f64 * 0.5;
     }
     assert!(
@@ -1111,7 +1082,7 @@ fn a_slot_high_hp_gate_reads_the_caster() {
         "at exactly 50 % it is not above HighHP"
     );
     {
-        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        let v = world.vitals_mut(npc);
         v.cur_hp = v.max_hp as f64 * 0.8;
     }
     assert!(crate::game_loop::npc::cast::try_cast(
@@ -1137,7 +1108,7 @@ fn a_crowded_bomber_detonates_before_it_shuffles() {
     // A second mob in the same spot: the shuffle's trigger.
     add_test_npc(&mut world, NPC_OID + 1, 40001, "Monster", 5, 100, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+        let v = world.vitals_mut(npc);
         v.cur_hp = v.max_hp as f64 * 0.2;
     }
     // Would fire the 3-in-100 shuffle if it were reached first.

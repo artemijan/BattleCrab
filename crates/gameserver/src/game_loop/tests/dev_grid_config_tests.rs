@@ -206,11 +206,7 @@ fn the_server_news_is_the_alternative_to_a_clan_notice() {
 
     // Now give the player a clan whose notice is enabled: the news must lose.
     const CLAN: i32 = 900;
-    world
-        .objects
-        .get_component_mut::<model::Player>(&100)
-        .expect("player")
-        .clan_id = CLAN;
+    world.player_mut(100).clan_id = CLAN;
     world
         .clan_notices
         .insert(CLAN, (true, "hello\nthere".to_string()));

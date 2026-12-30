@@ -6,7 +6,6 @@ use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::model::components::skills::HennaSlots;
 use data::model::components::stats::BaseStats;
-use data::model::inventory::Inventory;
 
 const DYE_ITEM: i32 = 4445;
 const DYE_ID: i32 = 1;
@@ -105,11 +104,7 @@ const SIGEL_PHOENIX_KNIGHT: i32 = 148;
 /// The slots follow the class's depth in the class tree, so a test names
 /// its class.
 fn set_class(world: &mut World, oid: i32, class_id: i32) {
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&oid)
-        .unwrap()
-        .class_id = class_id;
+    world.player_mut(oid).class_id = class_id;
 }
 
 /// Install the test dye, its dye item + adena templates, and a live id pool.
@@ -127,10 +122,10 @@ fn install(world: &mut World) {
 }
 
 fn str_of(world: &World, oid: i32) -> i32 {
-    world.objects.get_component::<BaseStats>(&oid).unwrap().str_
+    world.comp::<BaseStats>(oid).str_
 }
 fn con_of(world: &World, oid: i32) -> i32 {
-    world.objects.get_component::<BaseStats>(&oid).unwrap().con
+    world.comp::<BaseStats>(oid).con
 }
 
 /// Drawing a dye folds its stat bonus into the base stats, consumes the dyes +
@@ -151,11 +146,11 @@ fn equip_henna_changes_stats_and_consumes() {
     assert_eq!(str_of(&world, 3001), str0 + 5, "STR gained the dye bonus");
     assert_eq!(con_of(&world, 3001), con0 - 2, "CON took the dye penalty");
     assert_eq!(
-        world.objects.get_component::<HennaSlots>(&3001).unwrap().0[0],
+        world.comp::<HennaSlots>(3001).0[0],
         Some(DYE_ID),
         "slot filled"
     );
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(DYE_ITEM), 2, "3 dyes consumed");
     assert_eq!(inv.adena(), 4000, "1000 adena fee paid");
     let out = drain(&mut rx);
@@ -189,7 +184,7 @@ fn an_awakened_class_has_three_henna_slots() {
     henna::handle_equip(&mut world, 1, DYE_ID);
 
     assert_eq!(
-        world.objects.get_component::<HennaSlots>(&3001).unwrap().0[0],
+        world.comp::<HennaSlots>(3001).0[0],
         Some(DYE_ID),
         "slot filled"
     );
@@ -245,12 +240,8 @@ fn remove_henna_reverts_and_refunds() {
 
     assert_eq!(str_of(&world, 3001), str0, "STR reverted");
     assert_eq!(con_of(&world, 3001), con0, "CON reverted");
-    assert_eq!(
-        world.objects.get_component::<HennaSlots>(&3001).unwrap().0[0],
-        None,
-        "slot cleared"
-    );
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(world.comp::<HennaSlots>(3001).0[0], None, "slot cleared");
+    let inv = world.bag(3001);
     // Left after equip: 2 dyes; remove refunds cancel_count (1) → 3.
     assert_eq!(inv.count_of(DYE_ITEM), 3, "cancel count refunded");
     // After equip: 4000 adena; remove charges cancel_fee 500 → 3500.
@@ -287,7 +278,7 @@ fn base_class_has_no_henna_slots() {
 
     assert_eq!(str_of(&world, 3001), str0, "no stat change");
     assert!(
-        world.objects.get_component::<HennaSlots>(&3001).unwrap().0[0].is_none(),
+        world.comp::<HennaSlots>(3001).0[0].is_none(),
         "no slot filled"
     );
     let out = drain(&mut rx);
@@ -376,12 +367,12 @@ fn a_luc_cha_dye_reaches_the_stats_and_henna_info() {
     set_class(&mut world, 3001, WARRIOR);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);
-    let before = *world.objects.get_component::<BaseStats>(&3001).unwrap();
+    let before = *world.comp::<BaseStats>(3001);
     drain(&mut rx);
 
     henna::handle_equip(&mut world, 1, DYE_ID);
 
-    let after = *world.objects.get_component::<BaseStats>(&3001).unwrap();
+    let after = *world.comp::<BaseStats>(3001);
     assert_eq!((after.luc, after.cha), (before.luc + 2, before.cha + 1));
     let out = drain(&mut rx);
     let info = out
@@ -512,7 +503,7 @@ fn a_premium_dye_takes_the_fourth_slot() {
     let before = commons::util::now_millis();
     henna::handle_equip(&mut world, 1, PREMIUM_DYE_ID);
 
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots, [None, None, None, Some(PREMIUM_DYE_ID)]);
     assert_eq!(option_skill(&world, 3001, 21358), Some(1));
     assert_eq!(option_skill(&world, 3001, 21402), Some(1));
@@ -534,14 +525,10 @@ fn a_premium_dye_takes_the_fourth_slot() {
     assert_eq!(r.read_i32(), Some(1), "allowed for the class");
 
     henna::handle_remove(&mut world, 1, PREMIUM_DYE_ID);
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots, [None; 4]);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .adena(),
+        world.bag(3001).adena(),
         5000,
         "the premium slot of a non-premium account costs nothing to clear"
     );
@@ -564,7 +551,7 @@ fn a_premium_dye_needs_a_second_class() {
 
     henna::handle_equip(&mut world, 1, PREMIUM_DYE_ID);
 
-    let slots = |world: &World| world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = |world: &World| world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots(&world), [None; 4]);
     assert_eq!(count_of_item(&world, 3001, DYE_ITEM), 5, "no dye is taken");
     let opcodes: Vec<u8> = drain(&mut rx).iter().map(|p| p[0]).collect();
@@ -585,26 +572,18 @@ fn add_henna_keeps_the_premium_slot_for_premium_dyes() {
     install_second_class(&mut world);
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     set_class(&mut world, 3001, GLADIATOR);
-    world
-        .objects
-        .get_component_mut::<HennaSlots>(&3001)
-        .unwrap()
-        .0 = [Some(DYE_ID), Some(DYE_ID), Some(DYE_ID), None];
+    world.comp_mut::<HennaSlots>(3001).0 = [Some(DYE_ID), Some(DYE_ID), Some(DYE_ID), None];
 
     assert!(!henna::add_henna(&mut world, 1, 3001, &test_dye()));
     world.cfg.premium.henna_slot_all_dyes = true;
     assert!(henna::add_henna(&mut world, 1, 3001, &test_dye()));
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots[3], Some(DYE_ID));
 
     world.cfg.premium.henna_slot_all_dyes = false;
-    world
-        .objects
-        .get_component_mut::<HennaSlots>(&3001)
-        .unwrap()
-        .0 = [None; 4];
+    world.comp_mut::<HennaSlots>(3001).0 = [None; 4];
     assert!(henna::add_henna(&mut world, 1, 3001, &premium_dye()));
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots, [None, None, None, Some(PREMIUM_DYE_ID)]);
 }
 
@@ -675,7 +654,7 @@ fn a_timed_dye_comes_off_at_its_expiry() {
 
     world.tick = expiries[0];
     crate::game_loop::tasks::apply_due_tasks(&mut world);
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots, [None; 4]);
     assert_eq!(option_skill(&world, 3001, 21358), None);
     assert_eq!(duration_var(&world, 3001, 4), None);
@@ -701,10 +680,10 @@ fn a_stale_dye_task_does_nothing() {
     assert!(henna::add_henna(&mut world, 1, 3001, &premium_dye()));
     let expiry = duration_var(&world, 3001, 4).unwrap();
     henna::henna_expired(&mut world, 3001, 4, PREMIUM_DYE_ID, expiry - 1);
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots[3], Some(PREMIUM_DYE_ID), "another draw's task");
     henna::henna_expired(&mut world, 3001, 4, PREMIUM_DYE_ID, expiry);
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    let slots = world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots[3], None, "this draw's task");
 }
 

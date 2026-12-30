@@ -148,11 +148,7 @@ fn admin_confirm_dialog_round_trip() {
 
     // Answer "yes" → the stored command re-runs and reaches dispatch (givehero
     // has no body yet → the not-implemented reply proves re-execution).
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(S1_3, 1, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 1, 0));
     assert_eq!(
         count_system_messages(&drain(&mut rx)),
         1,
@@ -160,11 +156,7 @@ fn admin_confirm_dialog_round_trip() {
     );
 
     // A second "yes" does nothing — the pending command was consumed.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(S1_3, 1, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 1, 0));
     assert!(drain(&mut rx).is_empty(), "no pending command to re-run");
 }
 
@@ -183,11 +175,7 @@ fn admin_confirm_dialog_declined() {
         [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("givehero")].concat(),
     );
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(S1_3, 0, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 0, 0));
     assert!(drain(&mut rx).is_empty(), "declined command does not run");
 }
 
@@ -317,10 +305,7 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     world.data.npc_data.insert_for_test(template);
     // At the GM's feet: the reward split drops any dealer outside
     // `RewardRange` of the corpse, so the fixture has to stand next to it.
-    let gm_pos = *world
-        .objects
-        .get_component::<data::model::components::space::Position>(&7103)
-        .expect("gm position");
+    let gm_pos = *world.position(7103);
     add_test_npc(
         &mut world, npc_oid, npc_id, "Monster", 1, gm_pos.x, gm_pos.y, gm_pos.z,
     );
@@ -328,19 +313,12 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     // `dummy_char` spawns with an empty HP bar, and a dead earner is skipped
     // by the reward loop (Java's `if (!attacker.isDead())`).
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&7103)
-            .expect("gm vitals");
+        let v = world.vitals_mut(7103);
         v.max_hp = 1000;
         v.cur_hp = 1000.0;
         v.dead = false;
     }
-    let before = world
-        .objects
-        .get_component::<Player>(&7103)
-        .expect("gm")
-        .exp;
+    let before = world.player(7103).exp;
     world
         .objects
         .add_components(&7103, TargetRef(Some(npc_oid)));
@@ -365,21 +343,12 @@ fn admin_kill_on_a_monster_awards_its_drops() {
         damage_dealt > 0.0,
         "the admin kill registered as damage from the GM"
     );
-    let gained = world
-        .objects
-        .get_component::<Player>(&7103)
-        .expect("gm")
-        .exp
-        - before;
+    let gained = world.player(7103).exp - before;
     assert_eq!(
         gained, 100,
         "the whole exp of the monster, at its own level"
     );
-    let adena = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&7103)
-        .expect("inventory")
-        .count_of(57);
+    let adena = world.bag(7103).count_of(57);
     assert!(
         adena >= 100,
         "the guaranteed adena line was auto-looted ({adena})"
@@ -450,7 +419,7 @@ fn admin_changelvl_sets_access_and_persists() {
     drain(&mut victim_rx);
 
     gm_cmd_confirmed(&mut world, "changelvl P7402 70");
-    let p = world.objects.get_component::<Player>(&7402).unwrap();
+    let p = world.player(7402);
     assert_eq!(p.access_level, 70, "promoted to 70");
     assert!(p.is_gm(&world.data), "now a GM");
     assert_eq!(p.name_color, 0x0F_F000, "tier color applied");
@@ -472,16 +441,10 @@ fn admin_gm_deactivates_own_access() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7403, 100);
     drain(&mut gm_rx);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&7403)
-            .unwrap()
-            .is_gm(&world.data)
-    );
+    assert!(world.player(7403).is_gm(&world.data));
 
     on_packet(&mut world, 1, build_admin("gm"));
-    let p = world.objects.get_component::<Player>(&7403).unwrap();
+    let p = world.player(7403);
     assert_eq!(p.access_level, 0, "demoted to user");
     assert!(!p.is_gm(&world.data), "no longer GM");
 }
@@ -511,12 +474,7 @@ fn punishment_console_add_info_remove() {
         "type/affect combos substituted, got: {html}"
     );
 
-    let victim_name = world
-        .objects
-        .get_component::<Player>(&7502)
-        .unwrap()
-        .name
-        .clone();
+    let victim_name = world.player(7502).name.clone();
     on_packet(
         &mut world,
         1,
@@ -524,14 +482,11 @@ fn punishment_console_add_info_remove() {
             "punishment_add {victim_name} CHARACTER JAIL 0 testing"
         )),
     );
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert!(
         world
@@ -559,14 +514,11 @@ fn punishment_console_add_info_remove() {
         // the same one the info page's Remove link carries.
         build_admin(&format!("punishment_remove {victim_name} CHARACTER JAIL")),
     );
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert!(
         !world.punishments.has_punishment(
@@ -585,12 +537,7 @@ fn setcharquest_and_menu_roundtrip() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7821, 100);
     let mut p_rx = ingame_player_access(&mut world, 2, 7822, 0);
-    let name = world
-        .objects
-        .get_component::<Player>(&7822)
-        .unwrap()
-        .name
-        .clone();
+    let name = world.player(7822).name.clone();
     drain(&mut gm_rx);
     drain(&mut p_rx);
 
@@ -618,10 +565,7 @@ fn setcharquest_and_menu_roundtrip() {
         "QuestList pushed to the edited player"
     );
     {
-        let q = world
-            .objects
-            .get_component::<model::components::social::Quests>(&7822)
-            .unwrap();
+        let q = world.comp::<model::components::social::Quests>(7822);
         let st = q.0.get("Q00903_TheCallOfAntharas").expect("state created");
         assert_eq!(st.vars.get("cond").map(String::as_str), Some("3"));
         assert_eq!(st.state, model::quest::state::STARTED);
@@ -684,9 +628,7 @@ fn setcharquest_and_menu_roundtrip() {
     );
     assert!(
         !world
-            .objects
-            .get_component::<model::components::social::Quests>(&7822)
-            .unwrap()
+            .comp::<model::components::social::Quests>(7822)
             .0
             .contains_key("Q00903_TheCallOfAntharas"),
         "state removed"
@@ -740,11 +682,7 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7922, 100);
     let mut mate_rx = ingame_player_access(&mut world, 3, 7923, 0);
     make_party(&mut world, &[7921, 7923], LootRule::FindersKeepers);
-    world
-        .objects
-        .get_component_mut::<Player>(&7921)
-        .unwrap()
-        .title = String::new();
+    world.player_mut(7921).title = String::new();
     on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
@@ -825,12 +763,7 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7403, 100);
     let _victim = ingame_player_access(&mut world, 2, 7404, 0);
     drain(&mut gm_rx);
-    let account = world
-        .objects
-        .get_component::<Player>(&7404)
-        .expect("victim")
-        .account
-        .clone();
+    let account = world.player(7404).account.clone();
     world.objects.add_components(&7403, TargetRef(Some(7404)));
 
     on_packet(
@@ -844,14 +777,11 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
     );
     // `admin_premium_add1` is `confirmDlg="true"` in AdminCommands.xml, so the
     // command is held until the GM answers the dialog.
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert!(
         crate::game_loop::admin::premium::has_premium_status(&world, 7404),
@@ -884,7 +814,7 @@ fn granting_commands_ask_before_acting() {
             server_packets::opcodes::CONFIRM_DLG,
             "{command}"
         );
-        let p = world.objects.get_component::<Player>(&7452).unwrap();
+        let p = world.player(7452);
         assert_eq!((p.access_level, p.class_id, p.is_hero), (0, 0, false));
         assert!(drain_db(&mut db_rx).is_empty(), "{command}: nothing saved");
     }

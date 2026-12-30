@@ -40,15 +40,11 @@ fn link_world() -> (
 }
 
 fn say(world: &mut World, client_id: u32, text: &str) {
-    on_packet(
-        world,
-        client_id,
-        [vec![cop::SAY2], say2_body(text, 0, None)].concat(),
-    );
+    send(world, client_id, cop::SAY2, say2_body(text, 0, None));
 }
 
 fn request_item_link(world: &mut World, client_id: u32, object_id: i32) {
-    on_packet(world, client_id, ex_packet(0x1E, &object_id.to_le_bytes()));
+    send_ex(world, client_id, 0x1E, &object_id.to_le_bytes());
 }
 
 /// The `ExRpItemLink` answer, decoded: (object id, item id, count, body part).

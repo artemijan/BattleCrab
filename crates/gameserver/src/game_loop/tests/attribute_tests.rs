@@ -5,7 +5,6 @@
 use super::*;
 
 use data::model::components::skills::Buffs;
-use data::model::components::stats::Vitals;
 use data::model::formulas::land_rate::calc_attribute_bonus;
 use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
@@ -124,7 +123,7 @@ fn fire_resistance_reduces_and_surrender_restores() {
     add_test_npc(&mut world, resistant, 91401, "Monster", 5, 200, 0, 0);
     // add_test_npc spawns with 100/50 vitals regardless of template; deepen.
     for oid in [neutral, resistant] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
@@ -182,7 +181,7 @@ fn holy_weapon_colors_an_attributeless_skill() {
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 91402, "Monster", 5, 100, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&mob).unwrap();
+        let v = world.vitals_mut(mob);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
@@ -207,7 +206,7 @@ fn holy_weapon_colors_an_attributeless_skill() {
 #[test]
 fn an_elemental_buff_reaches_plain_auto_attacks() {
     use crate::game_loop::combat;
-    use data::model::components::stats::Vitals;
+
     use data::model::stats::Stat;
 
     const ATTACKER: i32 = 8801;
@@ -224,10 +223,7 @@ fn an_elemental_buff_reaches_plain_auto_attacks() {
         }
         add_test_npc(&mut world, TARGET, 20001, "Monster", 5, 0, 0, 0);
         {
-            let v = world
-                .objects
-                .get_component_mut::<Vitals>(&TARGET)
-                .expect("target");
+            let v = world.vitals_mut(TARGET);
             v.max_hp = 1_000_000;
             v.cur_hp = 1_000_000.0;
         }
@@ -240,19 +236,10 @@ fn an_elemental_buff_reaches_plain_auto_attacks() {
         // dwarfs the 5 % the elemental term is worth.
         let mut smallest = f64::MAX;
         for _ in 0..40 {
-            let before = world
-                .objects
-                .get_component::<Vitals>(&TARGET)
-                .expect("target")
-                .cur_hp;
+            let before = world.vitals(TARGET).cur_hp;
             combat::do_auto_attack(&mut world, ATTACKER, TARGET);
             advance_ticks(&mut world, 60);
-            let dealt = before
-                - world
-                    .objects
-                    .get_component::<Vitals>(&TARGET)
-                    .expect("target")
-                    .cur_hp;
+            let dealt = before - world.vitals(TARGET).cur_hp;
             if dealt > 0.0 {
                 smallest = smallest.min(dealt);
             }

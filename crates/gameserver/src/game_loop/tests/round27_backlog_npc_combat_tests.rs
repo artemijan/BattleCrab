@@ -17,7 +17,7 @@ const BOW: i32 = 92_711;
 
 fn player_at(world: &mut World, x: i32, y: i32) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 1, ME, x, y, 0);
-    let s = world.objects.get_component_mut::<Speeds>(&ME).unwrap();
+    let s = world.comp_mut::<Speeds>(ME);
     s.run_spd = 100.0;
     s.running = true;
     rx
@@ -55,21 +55,12 @@ fn an_npc_archer_never_waits_out_a_reload() {
         !world.objects.has_component::<RangedReload>(&MOB),
         "no weapon item, no reload armed"
     );
-    let swing_end = world
-        .objects
-        .get_component::<AttackState>(&MOB)
-        .expect("swung")
-        .attack_end_tick;
+    let swing_end = world.comp::<AttackState>(MOB).attack_end_tick;
 
     world.tick = swing_end;
     combat::do_auto_attack(&mut world, MOB, ME);
     assert!(
-        world
-            .objects
-            .get_component::<AttackState>(&MOB)
-            .unwrap()
-            .attack_end_tick
-            > swing_end,
+        world.comp::<AttackState>(MOB).attack_end_tick > swing_end,
         "the next swing starts at once"
     );
 }
@@ -147,7 +138,7 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     );
     combat::start_pickup_intent(&mut world, ME, item);
     let request = paths.try_recv().expect("the fence cut the line: a search");
-    let seq = world.objects.get_component::<PathWait>(&ME).unwrap().seq;
+    let seq = world.comp::<PathWait>(ME).seq;
     handle_path_result(
         &mut world,
         PathEvent {
@@ -162,14 +153,7 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
             ]),
         },
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<MoveToPawnState>(&ME)
-            .unwrap()
-            .offset,
-        0
-    );
+    assert_eq!(world.comp::<MoveToPawnState>(ME).offset, 0);
     drain(&mut rx);
 
     // Past `_moveToPawnTimeout + 10`: the port's think would re-aim now.
@@ -212,16 +196,9 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
         0,
     );
     let mob = super::npc_cast_tests::engage(&mut world);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&mob)
-        .unwrap()
-        .target = super::npc_cast_tests::PLAYER;
+    world.comp_mut::<NpcAi>(mob).target = super::npc_cast_tests::PLAYER;
     {
-        let v = world
-            .objects
-            .get_component_mut::<data::model::components::stats::Vitals>(&mob)
-            .unwrap();
+        let v = world.vitals_mut(mob);
         v.cur_hp = v.max_hp as f64 * 0.1;
     }
 
@@ -231,10 +208,7 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
         mob,
         super::npc_cast_tests::PLAYER
     ));
-    assert_eq!(
-        world.objects.get_component::<NpcAi>(&mob).unwrap().target,
-        mob
-    );
+    assert_eq!(world.comp::<NpcAi>(mob).target, mob);
 }
 
 // --- §5: the NPC move's geodata block ----------------------------------------
@@ -306,13 +280,6 @@ fn an_npc_move_with_nothing_to_walk_goes_idle() {
 
     ai::move_npc_to(&mut world, MOB, 100, 0, 0);
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .intention,
-        NpcIntention::Active
-    );
+    assert_eq!(world.comp::<NpcAi>(MOB).intention, NpcIntention::Active);
     assert!(!world.objects.has_component::<Movement>(&MOB));
 }

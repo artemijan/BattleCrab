@@ -137,18 +137,10 @@ fn nobles_and_heroes_keep_their_pledge_class_floor() {
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001, 3002]);
     world.clans.get_mut(&5000).unwrap().level = 2;
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(3002).is_noble = true;
     assert_eq!(clans::pledge_class_in(&world, 5000, 3001), 1);
     assert_eq!(clans::pledge_class_in(&world, 5000, 3002), 5, "noble");
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .is_hero = true;
+    world.player_mut(3002).is_hero = true;
     assert_eq!(clans::pledge_class_in(&world, 5000, 3002), 8, "hero");
     assert_eq!(clans::pledge_class_in(&world, 0, 3002), 8, "clanless hero");
 }
@@ -170,11 +162,7 @@ fn a_leader_handover_resets_the_clan_window_and_names_the_successor() {
 
     assert!(clans::force_new_leader(&mut world, 5000, 3002));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .clan_privs,
+        world.player(3002).clan_privs,
         model::clan::ALL_CLAN_PRIVILEGES
     );
     let pkts = drain(&mut rx);
@@ -223,13 +211,7 @@ fn instant_activation_hands_the_clan_over_at_once() {
     let clan = &world.clans[&5000];
     assert_eq!(clan.leader_id, 3002);
     assert_eq!(clan.new_leader_id, 0);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .clan_leader
-    );
+    assert!(world.player(3002).clan_leader);
 }
 
 // ---------------------------------------------------------------------------

@@ -5,7 +5,6 @@ use super::*;
 
 use crate::game_loop::character::inventory::get_inventory_items_oids;
 use data::item_data::template::ItemTemplate;
-use data::model::Player;
 use data::model::inventory::Inventory;
 
 const VICTIM: i32 = 2001;
@@ -45,7 +44,7 @@ fn give(world: &mut World, oid: i32, item_id: i32, count: i64, obj_id: i32) {
 /// A PK with `pk_kills` past the limit, holding `n` distinct loot stacks.
 fn pk_victim(world: &mut World, stacks: i32) {
     {
-        let p = world.objects.get_component_mut::<Player>(&VICTIM).unwrap();
+        let p = world.player_mut(VICTIM);
         p.reputation = -1000;
         p.pk_kills = 10;
     }
@@ -190,11 +189,7 @@ fn pk_below_the_limit_drops_nothing() {
     let _k = ingame_caster(&mut world, KILLER_CID, KILLER, 50, 0);
     register_loot(&mut world, 1);
     pk_victim(&mut world, 1);
-    world
-        .objects
-        .get_component_mut::<Player>(&VICTIM)
-        .unwrap()
-        .pk_kills = 1; // < 4
+    world.player_mut(VICTIM).pk_kills = 1; // < 4
 
     kill_by_player(&mut world);
 
@@ -239,11 +234,7 @@ fn war_deaths_never_drop_items() {
         let _k = ingame_caster(&mut world, KILLER_CID, KILLER, 50, 0);
         for (clan, leader) in [(10, VICTIM), (20, KILLER)] {
             world.clans.insert(clan, test_clan(clan, leader));
-            world
-                .objects
-                .get_component_mut::<Player>(&leader)
-                .unwrap()
-                .clan_id = clan;
+            world.player_mut(leader).clan_id = clan;
         }
         if at_war {
             world
@@ -300,7 +291,7 @@ fn adena_and_quest_items_never_drop() {
     world.data.item_data.insert_for_test(quest);
 
     {
-        let p = world.objects.get_component_mut::<Player>(&VICTIM).unwrap();
+        let p = world.player_mut(VICTIM);
         p.reputation = -1000;
         p.pk_kills = 10;
     }
@@ -364,9 +355,7 @@ fn bound_and_time_limited_items_never_drop() {
         "only the ordinary item reaches the ground"
     );
     let kept: Vec<i32> = world
-        .objects
-        .get_component::<Inventory>(&VICTIM)
-        .unwrap()
+        .bag(VICTIM)
         .items()
         .iter()
         .map(|it| it.item_id)
@@ -385,9 +374,7 @@ fn pvp_zone_death_drops_nothing() {
     register_loot(&mut world, 1);
     pk_victim(&mut world, 1);
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&VICTIM)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(VICTIM)
         .mask = data::zone_data::ZoneKind::Pvp.bit();
 
     kill_by_player(&mut world);
@@ -525,10 +512,7 @@ fn augmented_and_reskinned_items_never_drop() {
     give(&mut world, VICTIM, LOOT_ITEM + 1, 1, 0x6200_0001);
     give(&mut world, VICTIM, LOOT_ITEM + 2, 1, 0x6200_0002);
     {
-        let inv = world
-            .objects
-            .get_component_mut::<Inventory>(&VICTIM)
-            .unwrap();
+        let inv = world.bag_mut(VICTIM);
         inv.set_augmentation(0x6200_0000, 0, 111, 222);
         inv.set_item_appearance(
             0x6200_0001,
@@ -544,9 +528,7 @@ fn augmented_and_reskinned_items_never_drop() {
 
     assert_eq!(ground_item_count(&world), 1, "only the plain item falls");
     let kept: Vec<i32> = world
-        .objects
-        .get_component::<Inventory>(&VICTIM)
-        .unwrap()
+        .bag(VICTIM)
         .items()
         .iter()
         .map(|it| it.item_id)

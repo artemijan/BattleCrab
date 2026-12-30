@@ -3,7 +3,7 @@
 use super::*;
 use crate::game_loop::npc;
 use data::model::components::space::{Movement, Position};
-use data::model::components::stats::{NpcRegenTask, Speeds, Vitals};
+use data::model::components::stats::{NpcRegenTask, Speeds};
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
 use network::server_packets::opcodes;
 
@@ -20,7 +20,7 @@ fn world_with_mob() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn ai(world: &World, oid: i32) -> NpcAi {
-    *world.objects.get_component::<NpcAi>(&oid).unwrap()
+    *world.comp::<NpcAi>(oid)
 }
 
 /// `onActionAttacked`: already fighting, a blow whose most-hated is not the
@@ -35,9 +35,7 @@ fn a_blow_retargets_a_fighting_mob_whose_target_is_not_the_most_hated() {
         ai.target = GONE;
     }
     world
-        .objects
-        .get_component_mut::<AggroList>(&MOB)
-        .unwrap()
+        .comp_mut::<AggroList>(MOB)
         .0
         .entry(PLAYER)
         .or_default()
@@ -85,9 +83,7 @@ fn a_defender_struck_by_a_defender_still_reacts() {
 fn in_combat_reads_the_attack_stance_not_the_hate_list() {
     let (mut world, _rx) = world_with_mob();
     world
-        .objects
-        .get_component_mut::<AggroList>(&MOB)
-        .unwrap()
+        .comp_mut::<AggroList>(MOB)
         .0
         .entry(PLAYER)
         .or_default()
@@ -112,7 +108,7 @@ fn an_npc_teleport_lifts_z_and_keeps_a_zero_heading() {
 
     npc::relocate_npc(&mut world, MOB, 200, 0, -100, 0);
 
-    let p = *world.objects.get_component::<Position>(&MOB).unwrap();
+    let p = *world.position(MOB);
     assert_eq!((p.x, p.y, p.z, p.heading), (200, 0, -95, 1234));
 }
 
@@ -123,11 +119,7 @@ fn an_npc_teleport_lifts_z_and_keeps_a_zero_heading() {
 #[test]
 fn the_chase_resend_runs_from_the_last_announcement() {
     let (mut world, mut rx) = world_with_mob();
-    let speed = world
-        .objects
-        .get_component::<Speeds>(&MOB)
-        .unwrap()
-        .move_speed();
+    let speed = world.comp::<Speeds>(MOB).move_speed();
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MOB) {
         ai.intention = NpcIntention::Attack;
         ai.target = PLAYER;
@@ -244,13 +236,9 @@ fn an_npc_regenerates_on_its_own_phase() {
     t.base_hp_reg = 8.5;
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, 9354, 99_354, "Monster", 20, 100, 0, 0);
-    let hp = |world: &World| world.objects.get_component::<Vitals>(&9354).unwrap().cur_hp;
+    let hp = |world: &World| world.vitals(9354).cur_hp;
     world.tick = 7;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&9354)
-        .unwrap()
-        .cur_hp = 10.0;
+    world.vitals_mut(9354).cur_hp = 10.0;
 
     crate::game_loop::stats::regen::run_npc_regen_tick(&mut world);
     assert_eq!(
@@ -273,12 +261,8 @@ fn an_npc_regenerates_on_its_own_phase() {
     );
 
     // Full again: the task stops.
-    let max = world.objects.get_component::<Vitals>(&9354).unwrap().max_hp;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&9354)
-        .unwrap()
-        .cur_hp = f64::from(max);
+    let max = world.vitals(9354).max_hp;
+    world.vitals_mut(9354).cur_hp = f64::from(max);
     world.tick = 38;
     crate::game_loop::stats::regen::run_npc_regen_tick(&mut world);
     assert!(!world.objects.has_component::<NpcRegenTask>(&9354));

@@ -49,12 +49,7 @@ fn toggle(id: i32) -> Skill {
 fn learn(world: &mut World, skill: Skill) {
     let id = skill.id;
     world.data.skill_data.insert_for_test(skill);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(id, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(id, 1);
 }
 
 /// `useMagic`'s queue holds a toggle too: clicked mid-swing it is parked in
@@ -195,11 +190,7 @@ fn a_teleport_skill_is_refused_on_an_event() {
             ..Default::default()
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .on_event = true;
+    world.player_mut(CASTER).on_event = true;
     drain(&mut rx);
 
     use_magic(&mut world, 1, CASTER, 9393, false, false);

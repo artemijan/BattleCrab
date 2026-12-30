@@ -18,10 +18,11 @@ fn one_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn the_target_menu_targets_an_attackable_mob() {
     let (mut world, mut rx) = one_player();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 1050, 1000, -3000);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_TARGET_ACTION_MENU, &NPC_OID.to_le_bytes()),
+        exop::REQUEST_TARGET_ACTION_MENU,
+        &NPC_OID.to_le_bytes(),
     );
     assert_eq!(
         crate::game_loop::combat::target::current(&world, PLAYER),
@@ -29,10 +30,11 @@ fn the_target_menu_targets_an_attackable_mob() {
     );
     drain(&mut rx);
     world.tick += 10; // past the PlayerAction flood protector
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_TARGET_ACTION_MENU, &12345i32.to_le_bytes()),
+        exop::REQUEST_TARGET_ACTION_MENU,
+        &12345i32.to_le_bytes(),
     );
     assert!(has_opcode(
         &drain(&mut rx),
@@ -44,10 +46,11 @@ fn the_target_menu_targets_an_attackable_mob() {
 fn the_target_menu_skips_a_friendly_npc() {
     let (mut world, _rx) = one_player();
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 10, 1050, 1000, -3000);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_TARGET_ACTION_MENU, &NPC_OID.to_le_bytes()),
+        exop::REQUEST_TARGET_ACTION_MENU,
+        &NPC_OID.to_le_bytes(),
     );
     assert_eq!(
         crate::game_loop::combat::target::current(&world, PLAYER),
@@ -77,11 +80,7 @@ fn raid_info_lists_a_living_grand_boss() {
     let mut body = 2i32.to_le_bytes().to_vec();
     body.extend_from_slice(&29001i32.to_le_bytes());
     body.extend_from_slice(&29006i32.to_le_bytes());
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_RAIDBOSS_SPAWN_INFO, &body),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_RAIDBOSS_SPAWN_INFO, &body);
     let out = drain(&mut rx);
     let pkt = out
         .iter()
@@ -95,11 +94,7 @@ fn raid_info_lists_a_living_grand_boss() {
 fn in_zone_waiting_hides_on_zero() {
     let (mut world, mut rx) = one_player();
     for (flag, shown) in [(0u8, 0u8), (1, 1)] {
-        on_packet(
-            &mut world,
-            1,
-            ex_packet(exop::REQUEST_IN_ZONE_WAITING_TIME, &[flag]),
-        );
+        send_ex(&mut world, 1, exop::REQUEST_IN_ZONE_WAITING_TIME, &[flag]);
         let out = drain(&mut rx);
         let pkt = out
             .iter()
@@ -122,7 +117,7 @@ fn clan_hall_and_auction_status_answer() {
     siegeable.hall_type = model::clan_hall::ClanHallType::Siegeable;
     world.clan_halls.insert(23, siegeable);
     world.clan_halls.insert(22, hall(22, 77, (0, 0, 0)));
-    on_packet(&mut world, 1, ex_packet(exop::REQUEST_ALL_AGIT_INFO, &[]));
+    send_ex(&mut world, 1, exop::REQUEST_ALL_AGIT_INFO, &[]);
     assert!(
         drain(&mut rx).contains(&server_packets::ex_show_agit_info(&[
             (22, "Clan77".into(), "Lordy".into(), 0),
@@ -132,7 +127,7 @@ fn clan_hall_and_auction_status_answer() {
 
     let mut status = |world: &mut World| {
         world.tick += 10;
-        on_packet(world, 1, ex_packet(exop::REQUEST_ITEM_AUCTION_STATUS, &[]));
+        send_ex(world, 1, exop::REQUEST_ITEM_AUCTION_STATUS, &[]);
         drain(&mut rx)
     };
     let answer = |pos, running| server_packets::ex_item_auction_status(pos, running);
@@ -170,7 +165,7 @@ fn the_empty_requests_answer_nothing() {
         exop::REQUEST_GET_BOSS_RECORD,
         exop::REQUEST_EX_FISH_RANKING,
     ] {
-        on_packet(&mut world, 1, ex_packet(op, &[0; 8]));
+        send_ex(&mut world, 1, op, &[0; 8]);
     }
     // F122: the war replies no longer answer whatever request is pending.
     for op in [
@@ -195,12 +190,12 @@ fn a_voice_bypass_runs_the_voiced_command() {
         crate::game_loop::helpers::player_var(world, PLAYER, "EXPOFF").map(str::to_owned)
     };
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("voice . expoff"));
+    bypass(&mut world, 1, "voice . expoff");
     assert_eq!(expoff(&world), None, "`voice . x` names no command");
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("voice expoff"));
+    bypass(&mut world, 1, "voice expoff");
     assert_eq!(expoff(&world), None, "no dot, no command");
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("voice .expoff"));
+    bypass(&mut world, 1, "voice .expoff");
     assert_eq!(expoff(&world).as_deref(), Some("true"));
     assert!(
         drain(&mut rx)

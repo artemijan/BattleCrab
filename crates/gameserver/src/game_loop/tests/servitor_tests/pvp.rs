@@ -95,14 +95,10 @@ fn a_summon_killing_blow_credits_its_owner() {
         .entry(servitor)
         .or_default()
         .damage = 500.0;
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .exp = 0;
+    world.player_mut(OWNER).exp = 0;
     crate::game_loop::npc::death::npc_do_die(&mut world, FOE, servitor);
 
-    let exp = world.objects.get_component::<Player>(&OWNER).unwrap().exp;
+    let exp = world.player(OWNER).exp;
     assert!(
         exp > 0,
         "the owner was credited for their summon's kill (exp {exp})"
@@ -132,23 +128,19 @@ fn an_owner_and_their_summon_share_one_slice() {
 
     // Owner 100 + their summon 100 = 200; the rival also does 200.
     {
-        let aggro = &mut world
-            .objects
-            .get_component_mut::<AggroList>(&FOE)
-            .unwrap()
-            .0;
+        let aggro = &mut world.comp_mut::<AggroList>(FOE).0;
         aggro.entry(OWNER).or_default().damage = 100.0;
         aggro.entry(servitor).or_default().damage = 100.0;
         aggro.entry(rival).or_default().damage = 200.0;
     }
     for oid in [OWNER, rival] {
-        world.objects.get_component_mut::<Player>(&oid).unwrap().exp = 0;
+        world.player_mut(oid).exp = 0;
     }
 
     crate::game_loop::npc::death::npc_do_die(&mut world, FOE, servitor);
 
-    let owner_exp = world.objects.get_component::<Player>(&OWNER).unwrap().exp;
-    let rival_exp = world.objects.get_component::<Player>(&rival).unwrap().exp;
+    let owner_exp = world.player(OWNER).exp;
+    let rival_exp = world.player(rival).exp;
     assert!(
         owner_exp > 0 && rival_exp > 0,
         "both earned ({owner_exp} / {rival_exp})"
@@ -176,7 +168,7 @@ fn a_summon_killing_a_player_gives_its_owner_the_karma() {
 
     crate::game_loop::death::player_do_die(&mut world, victim, servitor);
 
-    let owner = world.objects.get_component::<Player>(&OWNER).unwrap();
+    let owner = world.player(OWNER);
     assert_eq!(owner.pk_kills, 1, "the owner took the PK");
     // `Formulas.calculateKarmaGain(0)`: (0 × 0.5 + 1) × 60 × 12.
     assert_eq!(owner.reputation, -720, "and the karma of a first one");
@@ -202,7 +194,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
         .add_components(&foe_player, model::components::social::DuelRef(1));
     // The snapshot the end-of-duel restore puts back: both at full.
     let snap = |world: &World, oid: i32| {
-        let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+        let v = world.vitals(oid);
         (v.max_hp as f64, v.max_mp as f64, 0.0)
     };
     world.duels.insert(
@@ -227,11 +219,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
             finished: None,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&foe_player)
-        .unwrap()
-        .cur_hp = 50.0;
+    world.vitals_mut(foe_player).cur_hp = 50.0;
 
     // Far past CP and HP together, through the real damage path.
     combat::apply_physical_damage(
@@ -241,7 +229,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
         1_000_000.0,
         combat::DamageHit::default(),
     );
-    let v = world.objects.get_component::<Vitals>(&foe_player).unwrap();
+    let v = world.vitals(foe_player);
     assert!(!v.dead, "the duel opponent survived");
     assert_eq!(v.cur_hp, 1.0, "stopped at 1 HP");
     assert_eq!(world.duels[&1].winner_team, 1, "the owner's side won");
@@ -263,11 +251,7 @@ fn a_summon_kill_counts_for_the_clan_war() {
     let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
     for (oid, clan_id) in [(OWNER, OWNER_CLAN), (victim, VICTIM_CLAN)] {
         world.clans.insert(clan_id, test_clan(clan_id, oid));
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
     world.clan_wars.push(ClanWar::new(
         OWNER_CLAN,
@@ -285,6 +269,6 @@ fn a_summon_kill_counts_for_the_clan_war() {
         (1, 0),
         "the kill scores for the owner's clan"
     );
-    let owner = world.objects.get_component::<Player>(&OWNER).unwrap();
+    let owner = world.player(OWNER);
     assert_eq!((owner.pvp_kills, owner.pk_kills), (1, 0));
 }

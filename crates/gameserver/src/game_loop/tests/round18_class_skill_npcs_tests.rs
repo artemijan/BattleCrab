@@ -26,12 +26,7 @@ fn npc_world(level: i32, class: i32, npc_id: i32) -> (World, UnboundedReceiver<b
 fn teach_with_shortcut(world: &mut World, skills: &[(i32, i32)]) {
     let mut panel = Shortcuts::default();
     for (slot, &(id, level)) in skills.iter().enumerate() {
-        world
-            .objects
-            .get_component_mut::<SkillBook>(&PLAYER)
-            .unwrap()
-            .0
-            .insert(id, level);
+        world.comp_mut::<SkillBook>(PLAYER).0.insert(id, level);
         let sc = Shortcut {
             slot: slot as i32,
             page: 0,
@@ -48,21 +43,11 @@ fn teach_with_shortcut(world: &mut World, skills: &[(i32, i32)]) {
 }
 
 fn knows(world: &World, id: i32) -> bool {
-    world
-        .objects
-        .get_component::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .contains_key(&id)
+    world.comp::<SkillBook>(PLAYER).0.contains_key(&id)
 }
 
 fn no_shortcuts(world: &World) -> bool {
-    world
-        .objects
-        .get_component::<Shortcuts>(&PLAYER)
-        .unwrap()
-        .0
-        .is_empty()
+    world.comp::<Shortcuts>(PLAYER).0.is_empty()
 }
 
 /// The Healer Trainer's cleanse takes a transfer skill off as

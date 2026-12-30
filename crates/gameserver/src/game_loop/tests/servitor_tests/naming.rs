@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::game_loop::servitor::pet_name::on_pet_name_checked;
-use data::model::inventory::Inventory;
 
 fn rename(world: &mut World, name: &str) {
     let mut w = PacketWriter::new();
@@ -13,13 +12,7 @@ fn rename(world: &mut World, name: &str) {
 }
 
 fn collar_flag(world: &World, collar: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
-        .by_object_id(collar)
-        .unwrap()
-        .custom_type2
+    world.bag(OWNER).by_object_id(collar).unwrap().custom_type2
 }
 
 fn stored_name(world: &World, collar: i32) -> Option<String> {
@@ -122,9 +115,7 @@ fn an_unnamed_pet_saves_null() {
     let (mut world, _db, _rx, collar) = named_world();
     crate::game_loop::servitor::pet::sync_pet_row(&mut world, OWNER);
     let row = world
-        .objects
-        .get_component::<PlayerPets>(&OWNER)
-        .unwrap()
+        .comp::<PlayerPets>(OWNER)
         .0
         .get(&collar)
         .cloned()

@@ -46,17 +46,9 @@ fn charinfo_shows_an_idle_player_as_idle() {
 
     assert_eq!(charinfo_ai(&mut world, &mut gm), "IDLE");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PL)
-        .unwrap()
-        .sitting = true;
+    world.player_mut(PL).sitting = true;
     assert_eq!(charinfo_ai(&mut world, &mut gm), "REST");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PL)
-        .unwrap()
-        .sitting = false;
+    world.player_mut(PL).sitting = false;
     assert_eq!(charinfo_ai(&mut world, &mut gm), "IDLE");
 }

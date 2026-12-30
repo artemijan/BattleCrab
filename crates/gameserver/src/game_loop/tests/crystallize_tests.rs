@@ -21,12 +21,7 @@ fn crystal_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn set_skill(world: &mut World, level: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(248, level);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(248, level);
 }
 
 fn give(world: &mut World, item_id: i32) -> i32 {
@@ -41,11 +36,7 @@ fn body(oid: i32) -> Vec<u8> {
 }
 
 fn estimate(world: &mut World, oid: i32) {
-    on_packet(
-        world,
-        1,
-        ex_packet(exop::REQUEST_CRYSTALLIZE_ESTIMATE, &body(oid)),
-    );
+    send_ex(world, 1, exop::REQUEST_CRYSTALLIZE_ESTIMATE, &body(oid));
 }
 
 fn crystallize(world: &mut World, oid: i32) {
@@ -99,11 +90,7 @@ fn cancel_closes_the_estimate() {
     let weapon = a_weapon(&world);
     let oid = give(&mut world, weapon);
     estimate(&mut world, oid);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_CRYSTALLIZE_ITEM_CANCEL, &[]),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_CRYSTALLIZE_ITEM_CANCEL, &[]);
     assert!(!world.objects.has_component::<InCrystallize>(&PLAYER));
     crystallize(&mut world, oid);
     assert_eq!(
@@ -201,10 +188,6 @@ fn each_grade_asks_its_own_skill_level() {
         );
         // Ready for the next grade.
         world.objects.remove_component::<InCrystallize>(&PLAYER);
-        world
-            .objects
-            .get_component_mut::<Inventory>(&PLAYER)
-            .unwrap()
-            .remove_item(ITEM, 1);
+        world.bag_mut(PLAYER).remove_item(ITEM, 1);
     }
 }

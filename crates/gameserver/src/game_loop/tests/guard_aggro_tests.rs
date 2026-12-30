@@ -62,19 +62,11 @@ fn guard_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// Skip the spawn calm (`_globalAggro` −10), which every scan waits out.
 fn calm_over(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&oid)
-        .unwrap()
-        .global_aggro = 0;
+    world.comp_mut::<NpcAi>(oid).global_aggro = 0;
 }
 
 fn set_reputation(world: &mut World, oid: i32, rep: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .reputation = rep;
+    world.player_mut(oid).reputation = rep;
 }
 
 // ---------------------------------------------------------------------------
@@ -279,11 +271,7 @@ fn attacked_mob_pulls_its_clan_mate_in() {
         "an ORC clan-mate 100 units away should join the fight"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MATE_OID)
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(MATE_OID).intention,
         NpcIntention::Attack,
         "the recruit switches to the attack loop"
     );
@@ -303,11 +291,7 @@ fn a_recruited_clan_mate_runs_rather_than_walks() {
     let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
     assert!(
-        !world
-            .objects
-            .get_component::<Speeds>(&MATE_OID)
-            .unwrap()
-            .running,
+        !world.comp::<Speeds>(MATE_OID).running,
         "an idle mob starts out walking"
     );
     drain(&mut out);
@@ -316,11 +300,7 @@ fn a_recruited_clan_mate_runs_rather_than_walks() {
     advance_world(&mut world, 20);
 
     assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&MATE_OID)
-            .unwrap()
-            .running,
+        world.comp::<Speeds>(MATE_OID).running,
         "the recruit must be running"
     );
     // The flip only counts if the client hears about it: the move type rides
@@ -570,11 +550,7 @@ fn a_one_shot_mob_still_calls_its_clan() {
         "the clan-mate of a mob killed before its first think must still aggro the killer"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MATE_OID)
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(MATE_OID).intention,
         NpcIntention::Attack,
         "the recruit switches to the attack loop"
     );
@@ -617,17 +593,9 @@ fn a_gm_kill_calls_nobody() {
     let (mut world, _db, _l) = guard_world();
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .access_level = 70;
+    world.player_mut(PLAYER).access_level = 70;
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&PLAYER)
-            .unwrap()
-            .is_gm(&world.data),
+        world.player(PLAYER).is_gm(&world.data),
         "fixture precondition: access level 70 is a GM"
     );
 

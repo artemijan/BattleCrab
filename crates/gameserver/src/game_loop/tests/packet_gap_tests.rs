@@ -212,11 +212,7 @@ fn a_keyboard_turn_commits_the_heading_and_is_broadcast() {
     on_packet(&mut world, 1, body);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&3001)
-            .unwrap()
-            .heading,
+        world.position(3001).heading,
         32_000,
         "the heading is now the server's too"
     );
@@ -238,11 +234,7 @@ fn the_opening_half_of_a_turn_moves_no_heading() {
     let (mut world, _db, _l) = quest_test_world();
     let _turner = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut watcher_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let before = world
-        .objects
-        .get_component::<Position>(&3001)
-        .unwrap()
-        .heading;
+    let before = world.position(3001).heading;
     drain(&mut watcher_rx);
 
     let mut body = vec![cop::START_ROTATING];
@@ -251,11 +243,7 @@ fn the_opening_half_of_a_turn_moves_no_heading() {
     on_packet(&mut world, 1, body);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&3001)
-            .unwrap()
-            .heading,
+        world.position(3001).heading,
         before,
         "still un-turned until the finish arrives"
     );
@@ -304,11 +292,7 @@ fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
     }
 
     assert_ne!(
-        world
-            .objects
-            .get_component::<Position>(&3001)
-            .unwrap()
-            .heading,
+        world.position(3001).heading,
         32_000,
         "the heading is not committed"
     );
@@ -373,16 +357,11 @@ fn a_noble_can_title_themselves() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.is_noble = true;
         p.clan_id = 0; // no clan at all
     }
-    let name = world
-        .objects
-        .get_component::<Player>(&3001)
-        .unwrap()
-        .name
-        .clone();
+    let name = world.player(3001).name.clone();
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
@@ -390,10 +369,7 @@ fn a_noble_can_title_themselves() {
     body.extend_from_slice(&utf16("Wanderer"));
     on_packet(&mut world, 1, body);
 
-    assert_eq!(
-        world.objects.get_component::<Player>(&3001).unwrap().title,
-        "Wanderer"
-    );
+    assert_eq!(world.player(3001).title, "Wanderer");
     let out = drain(&mut rx);
     assert!(
         sm_ids_of(&out).contains(&sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED),
@@ -411,12 +387,7 @@ fn a_noble_can_title_themselves() {
 fn a_commoner_cannot_title_themselves() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let name = world
-        .objects
-        .get_component::<Player>(&3001)
-        .unwrap()
-        .name
-        .clone();
+    let name = world.player(3001).name.clone();
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
@@ -424,11 +395,7 @@ fn a_commoner_cannot_title_themselves() {
     body.extend_from_slice(&utf16("Wanderer"));
     on_packet(&mut world, 1, body);
 
-    assert_eq!(
-        world.objects.get_component::<Player>(&3001).unwrap().title,
-        "",
-        "no title granted"
-    );
+    assert_eq!(world.player(3001).title, "", "no title granted");
     assert!(
         sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT),
         "refused on the privilege, not the nobless"
@@ -443,11 +410,7 @@ fn granting_a_title_needs_clan_level_three() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     with_clan(&mut world, 5000, &[3001, 3002]);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_leader = true;
+    world.player_mut(3001).clan_leader = true;
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
@@ -455,11 +418,7 @@ fn granting_a_title_needs_clan_level_three() {
     body.extend_from_slice(&utf16("Recruit"));
     on_packet(&mut world, 1, body);
 
-    assert_eq!(
-        world.objects.get_component::<Player>(&3002).unwrap().title,
-        "",
-        "no title at clan level 0"
-    );
+    assert_eq!(world.player(3002).title, "", "no title at clan level 0");
     assert!(
         sm_ids_of(&drain(&mut rx))
             .contains(&sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE),
@@ -472,10 +431,7 @@ fn granting_a_title_needs_clan_level_three() {
     body.extend_from_slice(&utf16("P3002"));
     body.extend_from_slice(&utf16("Recruit"));
     on_packet(&mut world, 1, body);
-    assert_eq!(
-        world.objects.get_component::<Player>(&3002).unwrap().title,
-        "Recruit"
-    );
+    assert_eq!(world.player(3002).title, "Recruit");
 }
 
 /// **A target outside the clan is a different refusal from an offline one.**
@@ -486,11 +442,7 @@ fn a_title_target_must_be_a_clan_member() {
     let _stranger = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     with_clan(&mut world, 5000, &[3001]);
     world.clans.get_mut(&5000).unwrap().level = 3;
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_leader = true;
+    world.player_mut(3001).clan_leader = true;
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
@@ -498,10 +450,7 @@ fn a_title_target_must_be_a_clan_member() {
     body.extend_from_slice(&utf16("Outsider"));
     on_packet(&mut world, 1, body);
 
-    assert_eq!(
-        world.objects.get_component::<Player>(&3002).unwrap().title,
-        ""
-    );
+    assert_eq!(world.player(3002).title, "");
     assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER));
 }
 
@@ -559,12 +508,7 @@ fn a_link_html_path_cannot_escape_the_html_root() {
 fn trying_items_on_charges_per_slot_and_previews_them() {
     let (mut world, mut rx) = preview_world();
     let before = adena_of(&world, 3001);
-    let inv_before = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .unwrap()
-        .items()
-        .len();
+    let inv_before = world.bag(3001).items().len();
 
     // Both products on the fixture list: the chest piece, and 1061, an etc
     // item with no paperdoll slot at all.
@@ -588,12 +532,7 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
         "two slots charged"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .items()
-            .len(),
+        world.bag(3001).items().len(),
         inv_before,
         "nothing was actually given"
     );
@@ -643,9 +582,7 @@ fn a_try_on_pays_through_reduce_adena() {
 
     let held = adena_of(&world, 3001);
     world
-        .objects
-        .get_component_mut::<Inventory>(&3001)
-        .unwrap()
+        .bag_mut(3001)
         .remove_item(data::item_data::ADENA_ID, held);
     world.tick += 100; // past the transaction flood gate
     on_packet(&mut world, 1, body);
@@ -669,11 +606,7 @@ fn a_try_on_pays_through_reduce_adena() {
 fn a_gm_try_on_needs_a_merchant_targeted() {
     let (mut world, mut rx) = preview_world();
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(3001).access_level = 100;
     assert!(crate::game_loop::helpers::is_gm(&world, 3001));
     crate::game_loop::combat::target::set_ref(&mut world, 3001, None);
     let before = adena_of(&world, 3001);
@@ -726,12 +659,7 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _target = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let target_name = world
-        .objects
-        .get_component::<Player>(&3002)
-        .unwrap()
-        .name
-        .clone();
+    let target_name = world.player(3002).name.clone();
     drain(&mut rx);
 
     let pane = |world: &mut World, cmd: i32, name: &str| {
@@ -790,11 +718,7 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
             });
     }
     for level in [GM_WITHOUT_ALT_G, ALT_G_WITHOUT_GM, 0] {
-        world
-            .objects
-            .get_component_mut::<Player>(&3001)
-            .unwrap()
-            .access_level = level;
+        world.player_mut(3001).access_level = level;
         for command in [1, 3, 4, 6] {
             pane(&mut world, command, &target_name);
             assert!(

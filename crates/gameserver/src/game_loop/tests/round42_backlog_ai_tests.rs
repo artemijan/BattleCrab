@@ -66,11 +66,7 @@ fn a_follow_given_up_past_3000_stops_the_walk() {
     combat::start_follow_intent(&mut world, CASTER, OTHER);
     assert!(crate::game_loop::space::position::is_moving(&world, CASTER));
 
-    world
-        .objects
-        .get_component_mut::<Position>(&OTHER)
-        .unwrap()
-        .x = 6_000;
+    world.position_mut(OTHER).x = 6_000;
     // The next pass of the 1 s follow grid.
     let period = data::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
     world.tick = (world.tick / period + 1) * period;
@@ -152,9 +148,7 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     drain(&mut a_rx);
     let swing_end = world
-        .objects
-        .get_component::<model::components::combat::AttackState>(&CASTER)
-        .unwrap()
+        .comp::<model::components::combat::AttackState>(CASTER)
         .attack_end_tick;
 
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
@@ -176,10 +170,7 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
         crate::game_loop::tasks::apply_due_tasks(&mut world);
     }
 
-    let mv = world
-        .objects
-        .get_component::<Movement>(&CASTER)
-        .expect("the saved move replayed at swing end");
+    let mv = world.comp::<Movement>(CASTER);
     assert_eq!((mv.0.dest_x, mv.0.dest_y), (500, 0));
     assert!(!world.objects.has_component::<Intent>(&CASTER));
     assert!(world.objects.has_component::<MoveToIntent>(&CASTER));

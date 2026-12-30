@@ -9,8 +9,8 @@ use super::*;
 #[test]
 fn soulshot_charges_consumes_and_plays_visual() {
     use data::item_data::kinds::{CrystalType, ItemHandler};
-    use data::model::inventory::Inventory;
-    use data::model::{Player, ShotType};
+
+    use data::model::ShotType;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     shot_weapon(&mut world, 9500, CrystalType::D, 2, 2);
@@ -28,19 +28,11 @@ fn soulshot_charges_consumes_and_plays_visual() {
     items::use_equipable_item(&mut world, 1, 3001, shot_oid);
 
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_charged_shot(ShotType::Soulshots),
+        world.player(3001).is_charged_shot(ShotType::Soulshots),
         "soulshot charged"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1463),
+        world.bag(3001).count_of(1463),
         8,
         "weapon.soulShotCount (2) consumed"
     );
@@ -64,7 +56,7 @@ fn soulshot_charges_consumes_and_plays_visual() {
 #[test]
 fn soulshot_wrong_grade_is_refused() {
     use data::item_data::kinds::{CrystalType, ItemHandler};
-    use data::model::{Player, ShotType};
+    use data::model::ShotType;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     shot_weapon(&mut world, 9500, CrystalType::D, 2, 2);
@@ -83,22 +75,10 @@ fn soulshot_wrong_grade_is_refused() {
     items::use_equipable_item(&mut world, 1, 3001, shot_oid);
 
     assert!(
-        !world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_charged_shot(ShotType::Soulshots),
+        !world.player(3001).is_charged_shot(ShotType::Soulshots),
         "wrong-grade shot not charged"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1464),
-        10,
-        "nothing consumed"
-    );
+    assert_eq!(world.bag(3001).count_of(1464), 10, "nothing consumed");
 }
 
 /// A charged soulshot is spent on the next non-miss melee swing, doubles its
@@ -163,11 +143,7 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     );
     assert_ne!(ss_flags & 0x08, 0, "SHOT_USED flag set");
     assert!(
-        !world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_charged_shot(ShotType::Soulshots),
+        !world.player(3001).is_charged_shot(ShotType::Soulshots),
         "shot consumed"
     );
 }
@@ -176,7 +152,6 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
 /// (`calcMagicDam` `sps` bonus + `Skill` uncharge).
 #[test]
 fn spiritshot_doubles_magic_damage_and_is_consumed() {
-    use data::model::components::stats::Vitals;
     use data::model::{Player, ShotType};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -210,11 +185,7 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     let base = start_hp - nvit(&world, npc_oid).cur_hp;
     assert!(base > 0.0, "control nuke dealt damage");
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .cur_hp = start_hp;
+    world.vitals_mut(npc_oid).cur_hp = start_hp;
 
     // Charged spiritshot cast, identical crit + success rolls.
     world
@@ -233,11 +204,7 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
         "spiritshot is ×(2 + SHOTS_BONUS/100) ({ss} vs {base})"
     );
     assert!(
-        !world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_charged_shot(ShotType::Spiritshots),
+        !world.player(3001).is_charged_shot(ShotType::Spiritshots),
         "spiritshot consumed"
     );
 }
@@ -247,7 +214,7 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
 /// but no-op — and a charged soulshot doubles it and is spent.
 #[test]
 fn physical_skill_damages_monster_and_soulshot_doubles() {
-    use data::model::components::stats::{CombatStats, Vitals};
+    use data::model::components::stats::CombatStats;
     use data::model::{Player, ShotType};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -295,11 +262,7 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
         base > 0.0,
         "physical skill dealt damage (was a silent no-op before)"
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .cur_hp = start_hp;
+    world.vitals_mut(npc_oid).cur_hp = start_hp;
 
     // Charged soulshot cast, identical (failed) crit rolls.
     world
@@ -318,11 +281,7 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
         "soulshot is ×(2 + SHOTS_BONUS/100) on a physical skill ({ss} vs {base})"
     );
     assert!(
-        !world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_charged_shot(ShotType::Soulshots),
+        !world.player(3001).is_charged_shot(ShotType::Soulshots),
         "soulshot consumed"
     );
 }
@@ -333,7 +292,7 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
 #[test]
 fn auto_soulshot_toggle_activates_and_recharges() {
     use data::item_data::kinds::{CrystalType, ItemHandler};
-    use data::model::{Player, ShotType};
+    use data::model::ShotType;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     shot_weapon(&mut world, 9500, CrystalType::D, 1, 1);
@@ -356,20 +315,11 @@ fn auto_soulshot_toggle_activates_and_recharges() {
     items::handle_request_auto_soul_shot(&mut world, 1, &body);
 
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .auto_shots
-            .contains(&1463),
+        world.player(3001).auto_shots.contains(&1463),
         "item recorded for auto-use"
     );
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_charged_shot(ShotType::Soulshots),
+        world.player(3001).is_charged_shot(ShotType::Soulshots),
         "charged on activation"
     );
     let packets = drain(&mut a_rx);
@@ -410,11 +360,7 @@ fn auto_soulshot_toggle_activates_and_recharges() {
         "auto-shot re-charged and was spent on the 2nd swing"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1463),
+        world.bag(3001).count_of(1463),
         8,
         "activation + one auto-recharge consumed two shots"
     );
@@ -426,8 +372,6 @@ fn auto_soulshot_toggle_activates_and_recharges() {
 #[test]
 fn a_reduced_soulshot_weapon_and_a_ruby() {
     use data::item_data::kinds::{CrystalType, ItemHandler};
-    use data::model::Player;
-    use data::model::inventory::Inventory;
 
     // Ruby Lv. 3 and its animation; the test weapon stands in for the worn jewel.
     const RUBY_LV3: i32 = 38857;
@@ -448,13 +392,7 @@ fn a_reduced_soulshot_weapon_and_a_ruby() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     grant_and_equip(&mut world, 3001, 1, RUBY_LV3);
     let shot_oid = inventory::add_inventory_item(&mut world, 3001, 1463, 20).unwrap()[0];
-    let shots_left = |world: &World| {
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1463)
-    };
+    let shots_left = |world: &World| world.bag(3001).count_of(1463);
     drain(&mut a_rx);
 
     world.force_roll(58); // under 59: the lesser count
@@ -468,16 +406,12 @@ fn a_reduced_soulshot_weapon_and_a_ruby() {
     assert_eq!(visuals, vec![RUBY_LV3_SKILL], "the ruby's, not the shot's");
     // `ShotsBonusFinalizer`: a fighter's ruby adds its 0.075 to the shots.
     let bonus = world
-        .objects
-        .get_component::<data::model::components::stats::CombatStats>(&3001)
-        .unwrap()
+        .comp::<data::model::components::stats::CombatStats>(3001)
         .shots_bonus();
     assert!((bonus - 1.075).abs() < 1e-9, "shots bonus {bonus}");
 
     world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
+        .player_mut(3001)
         .uncharge_shot(data::model::ShotType::Soulshots);
     world.force_roll(59); // not under: the usual count
     items::use_equipable_item(&mut world, 1, 3001, shot_oid);

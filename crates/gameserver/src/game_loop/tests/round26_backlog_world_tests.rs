@@ -10,7 +10,6 @@ use super::tauti_tests::{RAID, strike};
 use super::*;
 use crate::game_loop::npc::minions;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
-use data::model::components::stats::Vitals;
 use data::model::npc::Npc;
 use data::model::region::{region_of, region_z, regions_adjacent};
 
@@ -87,7 +86,7 @@ fn a_decayed_minion_is_revived_as_the_same_object() {
             .get(&region)
             .is_some_and(|ids| ids.contains(&gone))
     );
-    let v = world.objects.get_component::<Vitals>(&gone).unwrap();
+    let v = world.vitals(gone);
     assert_eq!(v.cur_hp, f64::from(v.max_hp));
 }
 

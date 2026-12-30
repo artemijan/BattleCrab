@@ -24,10 +24,11 @@ fn an_empty_bypass_does_not_charge_the_bypass_window() {
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, "FloodProtectorServerBypassInterval = 6000\n");
     let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_BYPASS_TO_SERVER], bypass_body("")].concat(),
+        cop::REQUEST_BYPASS_TO_SERVER,
+        bypass_body(""),
     );
     assert_uncharged(&mut world, FloodAction::ServerBypass);
 }
@@ -38,14 +39,11 @@ fn a_pet_item_request_without_a_pet_does_not_charge_the_item_window() {
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, "FloodProtectorUseItemInterval = 6000\n");
     let _rx = ingame_player(&mut world, 1, 5002, 0, 0, 0);
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::REQUEST_PET_USE_ITEM],
-            1234i32.to_le_bytes().to_vec(),
-        ]
-        .concat(),
+        cop::REQUEST_PET_USE_ITEM,
+        1234i32.to_le_bytes().to_vec(),
     );
     assert_uncharged(&mut world, FloodAction::UseItem);
 }
@@ -62,11 +60,7 @@ fn a_freight_to_a_stranger_does_not_charge_the_transaction_window() {
     w.write_i32(1);
     w.write_i32(9_000_001);
     w.write_i64(1);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::REQUEST_PACKAGE_SEND], w.into_bytes()].concat(),
-    );
+    send(&mut world, 1, cop::REQUEST_PACKAGE_SEND, w.into_bytes());
     assert_uncharged(&mut world, FloodAction::Transaction);
 }
 

@@ -5,7 +5,6 @@
 //! quota.
 
 use super::*;
-use data::model::components::stats::Vitals;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
 
@@ -17,7 +16,7 @@ fn an_mp_restore_stops_at_the_recoverable_cap() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         (v.max_mp, v.cur_mp) = (1000, 100.0);
     }
     set_mul_modifier(&mut world, PLAYER, Stat::MaxRecoverableMp, 0.5);
@@ -28,14 +27,7 @@ fn an_mp_restore_stops_at_the_recoverable_cap() {
         ..Default::default()
     };
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &heal);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&PLAYER)
-            .unwrap()
-            .cur_mp,
-        500.0
-    );
+    assert_eq!(world.vitals(PLAYER).cur_mp, 500.0);
 }
 
 /// `getWorldChatPoints`: `(WorldChatPointsPerDay + add) × mul`.

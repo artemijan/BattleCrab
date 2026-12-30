@@ -9,7 +9,6 @@ use crate::game_loop::skills::cast::handle_request_magic_skill_use;
 use crate::game_loop::space::position::set_position;
 use data::model::components::skills::SkillBook;
 use data::model::components::stats::Vitals;
-use data::model::inventory::Inventory;
 use network::server_packets::sm_ids;
 
 const CID: u32 = 1;
@@ -35,23 +34,14 @@ fn dist_world() -> (World, impl Sized, impl Sized, impl Sized) {
 }
 
 fn teach(world: &mut World, skill_id: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(skill_id, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(skill_id, 1);
 }
 
 /// Put `item_id` in the right hand. The object id is derived from the item id
 /// so two calls in one test don't collide in the container — swapping weapons
 /// mid-test is the point of the `EquipWeapon` case.
 fn arm(world: &mut World, item_id: i32) {
-    let mut inv = world
-        .objects
-        .get_component::<Inventory>(&CASTER)
-        .expect("inventory")
-        .clone();
+    let mut inv = world.bag(CASTER).clone();
     let oid = inv.add_item(&world.data.item_data, 0x5900_0000 + item_id, item_id, 1);
     inv.equip_item(
         &world.data.item_data,
@@ -84,26 +74,14 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
         has_system_message(&refused, sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS),
         "bare-handed Sonic Focus is refused with the generic condition message"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&CASTER)
-            .unwrap()
-            .charges,
-        0,
-        "…and builds no Force"
-    );
+    assert_eq!(world.player(CASTER).charges, 0, "…and builds no Force");
 
     // A dagger is a weapon, but not one of DUAL/DUALBLUNT/SWORD/BLUNT.
     arm(&mut world, BONE_DAGGER);
     drain(&mut rx);
     cast(&mut world, SONIC_FOCUS);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&CASTER)
-            .unwrap()
-            .charges,
+        world.player(CASTER).charges,
         0,
         "a dagger does not satisfy a SWORD/BLUNT/DUAL condition"
     );
@@ -115,11 +93,7 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
     drain(&mut rx);
     cast(&mut world, SONIC_FOCUS);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&CASTER)
-            .unwrap()
-            .charges,
+        world.player(CASTER).charges,
         1,
         "with a sword equipped the skill lands (level-1 cap is 1 charge)"
     );
@@ -134,11 +108,7 @@ fn op_energy_max_refuses_at_the_cap_with_its_own_message() {
     let mut rx = ingame_player_access(&mut world, CID, CASTER, 0);
     teach(&mut world, SONIC_FOCUS);
     arm(&mut world, LONG_SWORD);
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .charges = 1; // the level-1 cap
+    world.player_mut(CASTER).charges = 1; // the level-1 cap
 
     drain(&mut rx);
     cast(&mut world, SONIC_FOCUS);
@@ -151,15 +121,7 @@ fn op_energy_max_refuses_at_the_cap_with_its_own_message() {
         has_system_message(&refused, sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS),
         "…then the generic one — Java's `checkCondition` sends both"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&CASTER)
-            .unwrap()
-            .charges,
-        1,
-        "no further Force gained"
-    );
+    assert_eq!(world.player(CASTER).charges, 1, "no further Force gained");
 }
 
 /// `RemainHpPer` with `percentType LESS` / `affectType CASTER`: Revival is the
@@ -348,11 +310,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
 
     // Jailed stands in for the JAIL zone, and takes the *other* id of the pair.
     let mut world = world_with_member();
-    world
-        .objects
-        .get_component_mut::<Player>(&MEMBER)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(MEMBER).jailed = true;
     let (id, params) = check_summon_target_status(&world, MEMBER).expect("refused");
     assert_eq!(
         id,
@@ -363,11 +321,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
 
     // On a wyvern: the area line, no name.
     let mut world = world_with_member();
-    world
-        .objects
-        .get_component_mut::<Player>(&MEMBER)
-        .unwrap()
-        .mount_type = 2;
+    world.player_mut(MEMBER).mount_type = 2;
     let (id, params) = check_summon_target_status(&world, MEMBER).expect("refused");
     assert_eq!(
         id,
@@ -377,11 +331,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
 
     // …but a strider is not flying, so it does not block.
     let mut world = world_with_member();
-    world
-        .objects
-        .get_component_mut::<Player>(&MEMBER)
-        .unwrap()
-        .mount_type = 1;
+    world.player_mut(MEMBER).mount_type = 1;
     assert!(
         check_summon_target_status(&world, MEMBER).is_none(),
         "only the wyvern is `isFlyingMounted()`"
@@ -401,8 +351,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
 #[test]
 fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     use crate::game_loop::skills::effects::summoning::{accept_summon_request, call_pc_player};
-    use data::model::components::space::Position;
-    use data::model::inventory::Inventory;
+
     use network::server_packets::opcodes;
 
     const TARGET: i32 = 5931;
@@ -415,11 +364,7 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
         let crx = ingame_player_access(&mut world, CID, CASTER, 0);
         let trx = ingame_player_access(&mut world, TCID, TARGET, 0);
         if crystals > 0 {
-            let mut inv = world
-                .objects
-                .get_component::<Inventory>(&TARGET)
-                .expect("inventory")
-                .clone();
+            let mut inv = world.bag(TARGET).clone();
             inv.add_item(&world.data.item_data, 0x7700_0000, CRYSTAL, crystals);
             world.objects.add_components(&TARGET, inv);
         }
@@ -430,7 +375,7 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     // The accept is `teleToLocation(summoner, true)`: scattered within the
     // teleport offset of the cast site.
     let at_caster = |w: &World| {
-        let p = w.objects.get_component::<Position>(&TARGET).unwrap();
+        let p = w.position(TARGET);
         let o = w.cfg.character.teleport_offset();
         (p.x - 15_000).abs() <= o && (p.y - 15_000).abs() <= o
     };
@@ -454,11 +399,7 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     let out = drain(&mut trx);
     assert!(prompted(&out), "the target is asked");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&TARGET)
-            .unwrap()
-            .count_of(CRYSTAL),
+        world.bag(TARGET).count_of(CRYSTAL),
         0,
         "and paid before answering — declining does not refund"
     );
@@ -504,11 +445,7 @@ fn op_mainjob_wants_the_base_class() {
     let conds = [SkillCondition::OpMainjob];
 
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .expect("player")
-        .class_index = 1;
+    world.player_mut(CASTER).class_index = 1;
     assert!(
         !check_for_test(&world, CASTER, CASTER, &conds),
         "a subclass is not the main job"
@@ -527,19 +464,11 @@ fn cannot_use_in_transform_reads_the_id_when_it_has_one() {
     assert!(check_for_test(&world, CASTER, CASTER, &any));
     assert!(check_for_test(&world, CASTER, CASTER, &one));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .expect("player")
-        .transform_id = 111;
+    world.player_mut(CASTER).transform_id = 111;
     assert!(!check_for_test(&world, CASTER, CASTER, &any), "transformed");
     assert!(!check_for_test(&world, CASTER, CASTER, &one), "that one");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .expect("player")
-        .transform_id = 112;
+    world.player_mut(CASTER).transform_id = 112;
     assert!(
         check_for_test(&world, CASTER, CASTER, &one),
         "a different transformation passes the id-scoped gate"
@@ -588,11 +517,7 @@ fn op_pledge_wants_a_clan_of_that_level() {
     };
     clan.level = 4;
     world.clans.insert(77, clan);
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .expect("player")
-        .clan_id = 77;
+    world.player_mut(CASTER).clan_id = 77;
     assert!(
         !check_for_test(&world, CASTER, CASTER, &conds),
         "level 4 is below 5"
@@ -624,11 +549,7 @@ fn op_check_residence_reads_the_clans_hall() {
 
     world.clan_halls.insert(36, hall(36, 77, (0, 0, 0)));
     world.clans.insert(77, clan_owning_for_cond(77));
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .expect("player")
-        .clan_id = 77;
+    world.player_mut(CASTER).clan_id = 77;
     assert!(check_for_test(&world, CASTER, CASTER, &within), "owns 36");
     assert!(!check_for_test(&world, CASTER, CASTER, &without));
 
@@ -703,7 +624,7 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
         r.is_err().then(|| refusal_sms(&r))
     };
     let set_player = |world: &mut World, change: fn(&mut Player)| {
-        change(world.objects.get_component_mut::<Player>(&CASTER).unwrap());
+        change(world.player_mut(CASTER));
     };
     let trading = [sm_ids::YOU_CANNOT_SUMMON_DURING_A_TRADE_OR_WHILE_USING_A_PRIVATE_STORE];
     assert_eq!(refusal(&world), None, "clear");

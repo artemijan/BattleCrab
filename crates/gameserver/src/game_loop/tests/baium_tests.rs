@@ -63,18 +63,11 @@ fn a_strider_rider_is_hindered() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&BAIUM_OID)
-            .unwrap();
+        let v = world.vitals_mut(BAIUM_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .mount_type = MOUNT_STRIDER;
+    world.player_mut(PLAYER).mount_type = MOUNT_STRIDER;
 
     crate::game_loop::npc::bosses::combat::anti_strider(&mut world, BAIUM_OID, PLAYER);
     for _ in 0..60 {
@@ -106,18 +99,11 @@ fn the_strider_debuff_is_not_recast_while_it_holds() {
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&BAIUM_OID)
-            .unwrap();
+        let v = world.vitals_mut(BAIUM_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .mount_type = MOUNT_STRIDER;
+    world.player_mut(PLAYER).mount_type = MOUNT_STRIDER;
 
     crate::game_loop::npc::bosses::combat::anti_strider(&mut world, BAIUM_OID, PLAYER);
     for _ in 0..60 {
@@ -147,10 +133,7 @@ fn threat(world: &World, oid: i32) -> [(i32, i32); 3] {
 }
 
 fn wound_baium_to(world: &mut World, fraction: f64) {
-    let v = world
-        .objects
-        .get_component_mut::<Vitals>(&BAIUM_OID)
-        .unwrap();
+    let v = world.vitals_mut(BAIUM_OID);
     v.cur_hp = v.max_hp as f64 * fraction;
 }
 
@@ -332,12 +315,8 @@ fn dead_and_distant_attackers_are_pruned() {
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
     seed_threat(&mut world, 201, 9_000);
     seed_threat(&mut world, 202, 4_000);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&201)
-        .unwrap()
-        .dead = true;
-    world.objects.get_component_mut::<Position>(&202).unwrap().x = 999_999;
+    world.vitals_mut(201).dead = true;
+    world.position_mut(202).x = 999_999;
     seed_threat(&mut world, 203, 100);
 
     world.force_roll(99);
@@ -424,10 +403,7 @@ fn a_hit_makes_baium_cast() {
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 20, 0);
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&BAIUM_OID)
-            .unwrap();
+        let v = world.vitals_mut(BAIUM_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
@@ -459,11 +435,7 @@ fn a_hit_makes_baium_cast() {
 fn archangels_despawn_when_baium_dies() {
     let (mut world, _db, _l) = baium_world();
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&BAIUM_OID)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(BAIUM_OID).dead = true;
     add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
     assert_eq!(npc_count(&mut world, ARCHANGEL), 1);
 
@@ -887,10 +859,7 @@ fn a_wounded_idle_baium_heals_itself() {
         10_107,
     );
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&BAIUM_OID)
-            .unwrap();
+        let v = world.vitals_mut(BAIUM_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
         v.cur_hp = v.max_hp as f64 * 0.5; // wounded, below 75%
@@ -938,7 +907,7 @@ fn the_lair_is_emptied_after_the_kill() {
     baium::clear_zone(&mut world);
 
     assert_eq!(npc_count(&mut world, TELE_CUBE), 0, "the cube despawned");
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     assert_eq!((p.x, p.y), (108_784, 16_000), "the straggler was sent out");
 }
 fn hate_of(world: &World, of: i32, to: i32) -> f64 {
@@ -1024,10 +993,7 @@ fn a_skill_hit_on_baium_is_not_weighted_as_melee() {
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
     // Healthy, so the hit stays in the top band of the ladder.
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&BAIUM_OID)
-            .unwrap();
+        let v = world.vitals_mut(BAIUM_OID);
         v.max_hp = 1_000_000;
         v.cur_hp = 1_000_000.0;
     }
@@ -1076,7 +1042,7 @@ fn the_cube_exit_bypass_reaches_the_script() {
     world
         .objects
         .add_components(&PLAYER, LastFolkNpc(NPC_OID + 120));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Baium EXIT"));
+    bypass(&mut world, 1, "Script Baium EXIT");
     let pos = world
         .objects
         .get_component::<Position>(&PLAYER)
@@ -1128,11 +1094,7 @@ fn baium_seats_whoever_he_sees_and_holds_clerics_harder() {
     let fighter = PLAYER + 1;
     let _rx = ingame_player(&mut world, 1, cleric, 116_000, 17_400, 10_107);
     let _rx2 = ingame_player(&mut world, 2, fighter, 116_050, 17_400, 10_107);
-    world
-        .objects
-        .get_component_mut::<Player>(&cleric)
-        .unwrap()
-        .class_id = 16; // Bishop
+    world.player_mut(cleric).class_id = 16; // Bishop
     world.data.categories.insert_for_test("CLERIC_GROUP", &[16]);
 
     // First sight: both seated at 10000 + jitter.
@@ -1207,7 +1169,7 @@ fn after_a_spell_baium_chooses_again_and_is_put_back() {
         })
         .map(|(tick, _)| tick);
     assert_eq!(at, Some(world.tick + 10), "MANAGE_SKILLS in 1 s");
-    let p = *world.objects.get_component::<Position>(&BAIUM_OID).unwrap();
+    let p = *world.position(BAIUM_OID);
     assert_eq!(
         (p.x, p.y, p.z),
         (116_033, 17_447, 10_112),
@@ -1223,10 +1185,7 @@ fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
     lair_baium(&mut world);
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&BAIUM_OID)
-            .unwrap();
+        let v = world.vitals_mut(BAIUM_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
@@ -1260,7 +1219,7 @@ fn archangel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
     );
     {
-        let v = world.objects.get_component_mut::<Vitals>(&601).unwrap();
+        let v = world.vitals_mut(601);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
@@ -1295,11 +1254,7 @@ fn a_struck_archangel_spears_back() {
 
     assert_eq!(casting(&world, 601), Some(4132));
     assert_eq!(
-        world
-            .objects
-            .get_component::<BossCombat>(&BAIUM_OID)
-            .unwrap()
-            .last_attack_tick,
+        world.comp::<BossCombat>(BAIUM_OID).last_attack_tick,
         5_000,
         "Baium's inactivity clock was reset"
     );
@@ -1317,7 +1272,7 @@ fn a_hurt_archangel_heals_itself() {
     assert_eq!(casting(&world, 601), None, "healthy: no heal");
 
     {
-        let v = world.objects.get_component_mut::<Vitals>(&601).unwrap();
+        let v = world.vitals_mut(601);
         v.cur_hp = v.max_hp as f64 * 0.4;
     }
     world.force_rolls([99, 4]);
@@ -1342,9 +1297,9 @@ fn a_strayed_waker_is_replaced_by_a_player_in_the_lair() {
     // Step 3 is PLAYER_PORT.
     baium::handle_cinematic_step(&mut world, 3);
 
-    let p = *world.objects.get_component::<Position>(&other).unwrap();
+    let p = *world.position(other);
     assert_eq!((p.x, p.y), (115_910, 17_337), "the stand-in was fetched");
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     assert_eq!((p.x, p.y), (0, 0), "the strayed waker was not");
     assert_eq!(
         world
@@ -1399,11 +1354,7 @@ fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
         &BAIUM_OID,
         (BaiumWaker { player_oid: PLAYER }, CoreAiDisabled),
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(PLAYER).dead = true;
 
     world.grand_bosses.get_mut(&BAIUM).unwrap().status = 0;
     baium::handle_cinematic_step(&mut world, 5);
@@ -1433,11 +1384,7 @@ fn archangels_stay_after_the_kill_until_the_lair_is_cleared() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 3); // DEAD
     add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&BAIUM_OID)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(BAIUM_OID).dead = true;
     add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
     let before = world.scheduler.len();
 

@@ -25,11 +25,7 @@ fn camp_world(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>,
         ..Default::default()
     };
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .level = level;
+    world.player_mut(PLAYER).level = level;
     let npc = NPC_OID;
     add_test_npc(
         &mut world,
@@ -47,16 +43,12 @@ fn camp_world(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>,
 }
 
 fn event(world: &mut World, npc: i32, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script TrainingCamp {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script TrainingCamp {event}"));
 }
 
 /// Where the character stands, `(x, y)`: a teleport settles z on the ground.
 fn pos(world: &World) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y)
 }
 
@@ -142,12 +134,7 @@ fn a_party_member_cannot_enter() {
 #[test]
 fn entering_holds_the_character_at_the_camp() {
     let (mut world, mut db_rx, mut rx, npc) = camp_world(40);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .auto_shots
-        .push(1835);
+    world.player_mut(PLAYER).auto_shots.push(1835);
     event(&mut world, npc, "enter");
     assert_eq!(pos(&world), AT_CAMP);
     assert!(is_held(&world));
@@ -179,16 +166,12 @@ fn the_leave_button_sends_the_character_back() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
     event(&mut world, npc, "enter");
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::NOTIFY_TRAINING_ROOM_END, &[]),
-    );
+    send_ex(&mut world, 1, exop::NOTIFY_TRAINING_ROOM_END, &[]);
     assert_eq!(pos(&world), AT_SPOT);
     assert!(!world.objects.has_component::<InTrainingCamp>(&PLAYER));
     assert!(!world.objects.has_component::<Immobilized>(&PLAYER));
     assert!(!world.objects.has_component::<SkillsDisabled>(&PLAYER));
-    let flags = world.objects.get_component::<AdminFlags>(&PLAYER).unwrap();
+    let flags = world.comp::<AdminFlags>(PLAYER);
     assert!(!flags.invul && !flags.hidden);
     assert!(!holder(&world).unwrap().is_training());
     assert!(
@@ -236,9 +219,9 @@ fn ninety_minutes_pay_out_once() {
         "{html}"
     );
 
-    let exp_before = world.objects.get_component::<Player>(&PLAYER).unwrap().exp;
+    let exp_before = world.player(PLAYER).exp;
     event(&mut world, npc, "calculate");
-    let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    let p = world.player(PLAYER);
     assert_eq!(p.exp - exp_before, exp);
     let pkts = drain(&mut rx);
     assert!(has_sm(
@@ -249,7 +232,7 @@ fn ninety_minutes_pay_out_once() {
     assert_eq!(camp::duration(&world, PLAYER), 90 * 60 + 30);
 
     event(&mut world, npc, "calculate");
-    let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    let p = world.player(PLAYER);
     assert_eq!(p.exp - exp_before, exp, "nothing more to pay");
 }
 
@@ -336,10 +319,7 @@ fn the_daily_reset_clears_the_days_training() {
     drain_db(&mut db_rx);
     crate::game_loop::upkeep::daily_tasks::run_reset(&mut world, false);
     assert_eq!(camp::duration(&world, PLAYER), 0);
-    let vars = world
-        .objects
-        .get_component::<AccountVariables>(&PLAYER)
-        .unwrap();
+    let vars = world.comp::<AccountVariables>(PLAYER);
     assert!(!vars.0.contains_key(TRAINING_CAMP_DURATION));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(c,
         db::DbCommand::DeleteAccountVarForAll { var } if var == TRAINING_CAMP_DURATION)));

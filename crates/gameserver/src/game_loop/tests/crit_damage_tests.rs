@@ -421,10 +421,7 @@ fn blow_crit_damage_reads_the_stat_maps() {
 
     // Position ×1.4 counts as 1.2 and vulnerability ×1.5 as 1.25; a skill
     // crit of ×1.5 makes `calcCritDamage` 2.5, and the target's 5 adds on.
-    let mods = world
-        .objects
-        .get_component_mut::<StatModifiers>(&3001)
-        .expect("mods");
+    let mods = world.comp_mut::<StatModifiers>(3001);
     mods.by_position
         .insert((Stat::CriticalDamage, Position::Back), 1.4);
     mods.mul.insert(Stat::PhysicalSkillCriticalDamage, 1.5);

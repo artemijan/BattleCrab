@@ -13,7 +13,6 @@ use crate::game_loop::quests;
 use crate::game_loop::space::instances;
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;
-use data::model::components::stats::Vitals;
 
 const RESEARCHER: i32 = 33647;
 const LABYRINTH: &str = "KartiasLabyrinth";
@@ -51,7 +50,7 @@ fn set_undying(world: &mut World, oid: i32) {
 }
 
 fn flags(world: &World, oid: i32) -> (bool, bool) {
-    let f = world.objects.get_component::<AdminFlags>(&oid).unwrap();
+    let f = world.comp::<AdminFlags>(oid);
     (f.untargetable, f.invul)
 }
 
@@ -96,7 +95,7 @@ fn place(world: &mut World, oid: i32, (x, y, z): (i32, i32, i32)) {
 }
 
 pub(super) fn set_hp(world: &mut World, oid: i32, fraction: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = f64::from(v.max_hp) * fraction;
 }
 
@@ -197,19 +196,10 @@ fn solo_labyrinth() {
 
     // Adolph's blow is as good as the player's.
     let adolph = in_world(&world, id, ADOLPH)[0];
-    let exp = world
-        .objects
-        .get_component::<model::Player>(&PLAYER)
-        .unwrap()
-        .exp;
+    let exp = world.player(PLAYER).exp;
     game_loop::npc::death::npc_do_die(&mut world, zellaka, adolph);
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(2));
-    let gained = world
-        .objects
-        .get_component::<model::Player>(&PLAYER)
-        .unwrap()
-        .exp
-        - exp;
+    let gained = world.player(PLAYER).exp - exp;
     assert!((480_000_000..488_055_934).contains(&gained), "{gained}");
     assert!(instances::instance_time(&mut world, PLAYER, 205).is_some());
     pass(&mut world, 301);
@@ -244,17 +234,14 @@ fn monsters_wake_on_sight() {
     }
     assert!(walked, "on its route");
     assert_eq!(flags(&world, guard), (true, true));
-    let at = world.objects.get_component::<Position>(&guard).unwrap();
+    let at = world.position(guard);
     assert!((at.x + 109_480).abs() < 400, "the route's end: {}", at.x);
     let at = (at.x + 200, at.y, at.z);
     place(&mut world, PLAYER, at);
     pass(&mut world, 2);
     assert_eq!(flags(&world, guard), (false, false));
     assert!(!walks(&world));
-    let hate = world
-        .objects
-        .get_component::<model::npc::AggroList>(&guard)
-        .unwrap();
+    let hate = world.comp::<model::npc::AggroList>(guard);
     assert!(hate.0.contains_key(&PLAYER));
 }
 
@@ -283,7 +270,7 @@ fn helpers() {
     let spirit = in_world(&world, id, 33618)[0];
     // One guard, next to Adolph.
     clear(&mut world, id);
-    let at = *world.objects.get_component::<Position>(&adolph).unwrap();
+    let at = *world.position(adolph);
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 100, at.y, at.z, 0).unwrap();
     // It must outlast the twelve seconds: undying, as a raised max HP would
     // be put back by the next stat refresh.
@@ -302,20 +289,7 @@ fn helpers() {
         }
     }
     assert_eq!(fought, [true; 3]);
-    assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&guard)
-            .unwrap()
-            .cur_hp
-            < f64::from(
-                world
-                    .objects
-                    .get_component::<Vitals>(&guard)
-                    .unwrap()
-                    .max_hp
-            )
-    );
+    assert!(world.vitals(guard).cur_hp < f64::from(world.vitals(guard).max_hp));
 
     // Two in need: a fifth of their HP each.
     clear(&mut world, id);
@@ -330,7 +304,7 @@ fn helpers() {
     place(&mut world, PLAYER, (-111550, 22036, -10580));
     pass(&mut world, 8);
     for oid in [adolph, barton, spirit] {
-        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        let p = world.position(oid);
         assert!((p.x + 111_550).abs() < 700, "{}", p.x);
     }
 
@@ -398,15 +372,9 @@ fn party_labyrinth() {
         pass(&mut world, 1);
     }
     assert_eq!(killed, 8 * 3 + 10 * 2 + 8 + 12 * 2 + 10 + 14 * 2 + 10 + 14);
-    let start = *world
-        .objects
-        .get_component::<Position>(&last_wave[0])
-        .unwrap();
+    let start = *world.position(last_wave[0]);
     pass(&mut world, 5);
-    let now = *world
-        .objects
-        .get_component::<Position>(&last_wave[0])
-        .unwrap();
+    let now = *world.position(last_wave[0]);
     assert!((start.y - now.y).abs() > 100, "F214: it moves");
 
     // The Watchman down, room 2 opens though his guards live; and then
@@ -424,7 +392,7 @@ fn party_labyrinth() {
     place(&mut world, PLAYER, (-111614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
     let x_of = |world: &World, oid| {
-        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        let p = world.position(oid);
         (p.x, p.y)
     };
     place(&mut world, MATE, (-111620, 21300, -10577));
@@ -452,7 +420,7 @@ fn party_labyrinth() {
     assert_eq!(flags(&world, zellaka), (false, false));
 
     // The quest is for who is near.
-    let near = *world.objects.get_component::<Position>(&zellaka).unwrap();
+    let near = *world.position(zellaka);
     place(&mut world, PLAYER, (near.x, near.y, near.z));
     place(&mut world, MATE, (-109201, 22021, -10819));
     game_loop::npc::death::npc_do_die(&mut world, zellaka, MATE);
@@ -508,7 +476,7 @@ fn q497_levels_and_days() {
     // A Zellaka in the open world is nobody's.
     super::talking_island_tests::kill(&mut world, ZELLAKA);
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(1));
-    let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
+    let quests = world.comp_mut::<Quests>(PLAYER);
     let qs = quests.0.get_mut(Q497).unwrap();
     qs.vars.insert("cond".into(), "2".into());
     set_level(&mut world, PLAYER, 84);
@@ -577,23 +545,12 @@ fn q570_kartias_labyrinth_party() {
     event(&mut world, penny, Q570, "34413-07.html");
     done_today(&mut world, Q494);
     talk(&mut world, researcher, Q570);
-    let exp = world
-        .objects
-        .get_component::<model::Player>(&PLAYER)
-        .unwrap()
-        .exp;
+    let exp = world.player(PLAYER).exp;
     event(&mut world, penny, Q570, "34413-09.html");
     assert!(quest_completed(&world, PLAYER, Q570));
     assert_eq!(guild_points(&world), 9700);
     assert_eq!(item_count(&world, PLAYER, 39497), 0);
-    assert!(
-        world
-            .objects
-            .get_component::<model::Player>(&PLAYER)
-            .unwrap()
-            .exp
-            > exp
-    );
+    assert!(world.player(PLAYER).exp > exp);
 }
 
 /// `quest` finished today.
@@ -745,7 +702,7 @@ fn a_friend_wakes_them_too() {
     pass(&mut world, 3);
     clear(&mut world, id);
     let barton = in_world(&world, id, 33611)[0];
-    let at = *world.objects.get_component::<Position>(&barton).unwrap();
+    let at = *world.position(barton);
     // Nobody picks one that cannot be targeted: this one sleeps on.
     let sleeper = instances::spawn_npc(&mut world, id, GUARD, at.x + 150, at.y, at.z, 0).unwrap();
     with_npc(&mut world, sleeper).set_npc_script_value(1);
@@ -796,7 +753,7 @@ fn helpers_skills() {
     clear(&mut world, id);
     let adolph = in_world(&world, id, ADOLPH)[0];
     set_invul(&mut world, adolph);
-    let at = *world.objects.get_component::<Position>(&adolph).unwrap();
+    let at = *world.position(adolph);
     instances::spawn_npc(&mut world, id, MIRROR, at.x + 100, at.y, at.z, 0).unwrap();
     pass(&mut world, 7);
     assert_eq!(prey(&world, adolph), None);
@@ -809,7 +766,7 @@ fn helpers_skills() {
         }
     }
     set_hp(&mut world, PLAYER, 1.0);
-    let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals_mut(PLAYER);
     v.cur_mp = f64::from(v.max_mp);
     set_hp(&mut world, adolph, 0.7);
     let elise = in_world(&world, id, 33617)[0];
@@ -820,7 +777,7 @@ fn helpers_skills() {
     }
     assert!(healed, "Radiant Heal");
     set_hp(&mut world, adolph, 1.0);
-    let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals_mut(PLAYER);
     v.cur_hp = f64::from(v.max_hp);
     v.cur_mp = f64::from(v.max_mp) * 0.1;
     pass(&mut world, 5);
@@ -835,7 +792,7 @@ fn helpers_skills() {
     // nothing. The player keeps at his side.
     let beside_him = |world: &mut World| {
         for _ in 0..10 {
-            let p = *world.objects.get_component::<Position>(&adolph).unwrap();
+            let p = *world.position(adolph);
             super::crystal_caverns_tests::stand(world, PLAYER, (p.x, p.y, p.z));
             advance_world(world, 1);
         }

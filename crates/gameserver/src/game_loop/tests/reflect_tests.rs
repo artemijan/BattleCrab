@@ -130,7 +130,7 @@ fn a_reflected_debuff_lands_on_the_caster_and_the_damage_on_the_target() {
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(skill.clone());
-    let hp = |world: &World, oid: i32| world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp;
+    let hp = |world: &World, oid: i32| world.vitals(oid).cur_hp;
     let (caster_before, foe_before) = (hp(&world, PLAYER), hp(&world, FOE));
     // Reflect 100 beats a 0, and the land rate (floored at 10) lands on one;
     // the queue covers every roll either half takes.

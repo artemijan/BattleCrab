@@ -6,7 +6,7 @@ use data::item_data::kinds::WeaponType;
 use data::model::PlayerIntent;
 use data::model::components::combat::{Casting, Intent};
 use data::model::components::player::AutoUseSettings;
-use data::model::components::space::{Collision, Position};
+use data::model::components::space::Collision;
 use data::model::components::stats::Speeds;
 use data::model::components::summons::{ServitorOf, SummonRef};
 
@@ -90,21 +90,11 @@ fn a_summon_in_a_swamp_is_slowed() {
     give_servitor(&mut world, 90_002);
     crate::game_loop::skills::effects::recompute_npc_buffed_stats(&mut world, SUMMON);
     let boost = world.data.combat_caps.run_spd_boost;
-    let speed = |world: &World| {
-        world
-            .objects
-            .get_component::<Speeds>(&SUMMON)
-            .unwrap()
-            .run_spd
-    };
+    let speed = |world: &World| world.comp::<Speeds>(SUMMON).run_spd;
     let dry = speed(&world);
     assert!(dry > boost, "{dry}");
 
-    world
-        .objects
-        .get_component_mut::<Speeds>(&SUMMON)
-        .unwrap()
-        .swamp_multiplier = 0.5;
+    world.comp_mut::<Speeds>(SUMMON).swamp_multiplier = 0.5;
     crate::game_loop::skills::effects::recompute_npc_buffed_stats(&mut world, SUMMON);
     let wet = speed(&world);
     assert!(
@@ -112,11 +102,7 @@ fn a_summon_in_a_swamp_is_slowed() {
         "{dry} → {wet}"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&SUMMON)
-            .unwrap()
-            .swamp_multiplier,
+        world.comp::<Speeds>(SUMMON).swamp_multiplier,
         0.5,
         "the multiplier survives the recompute"
     );
@@ -159,11 +145,7 @@ fn auto_play_follows_a_leader_with_no_target() {
 #[test]
 fn auto_play_ignores_a_far_leader() {
     let mut world = auto_play_world();
-    world
-        .objects
-        .get_component_mut::<Position>(&LEADER)
-        .unwrap()
-        .x = world.cfg.character.alt_party_range * 2 + 100;
+    world.position_mut(LEADER).x = world.cfg.character.alt_party_range * 2 + 100;
     crate::game_loop::automation::play::tick(&mut world);
     assert!(!matches!(
         world.objects.get_component::<Intent>(&PLAYER),
@@ -230,14 +212,11 @@ fn auto_use_casts_a_servitors_buff() {
 #[test]
 fn the_skill_page_lists_servitor_skills() {
     let mut world = servitor_buff_world();
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body(&format!(".playskills 1 {SERVITOR_BUFF}"), 0, None),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body(&format!(".playskills 1 {SERVITOR_BUFF}"), 0, None),
     );
     assert_eq!(
         crate::game_loop::automation::use_items::settings(&world, PLAYER).buffs,
@@ -287,31 +266,22 @@ fn a_transformed_npc_shows_its_form() {
     assert!(display > 0);
     let tmpl = tf.template(false).clone();
     let before = npc_info_len(&world);
-    let base = *world.objects.get_component::<Collision>(&MOB).unwrap();
+    let base = *world.comp::<Collision>(MOB);
 
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, MOB, 111, true);
-    let npc = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&MOB)
-        .unwrap();
+    let npc = world.comp::<data::model::npc::Npc>(MOB);
     assert_eq!((npc.transform_id, npc.transform_display_id), (111, display));
-    assert_eq!(
-        world.objects.get_component::<Position>(&MOB).unwrap().z,
-        tmpl.collision_height as i32
-    );
-    let c = *world.objects.get_component::<Collision>(&MOB).unwrap();
+    assert_eq!(world.position(MOB).z, tmpl.collision_height as i32);
+    let c = *world.comp::<Collision>(MOB);
     if tmpl.collision_radius > 0.0 {
         assert_eq!(c.radius, tmpl.collision_radius);
     }
     assert_eq!(npc_info_len(&world), before + 4, "the TRANSFORMATION block");
 
     crate::game_loop::admin::transforms::remove_transform_state(&mut world, MOB);
-    let npc = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&MOB)
-        .unwrap();
+    let npc = world.comp::<data::model::npc::Npc>(MOB);
     assert_eq!(npc.transform_id, 0);
-    let c = *world.objects.get_component::<Collision>(&MOB).unwrap();
+    let c = *world.comp::<Collision>(MOB);
     assert_eq!((c.radius, c.height), (base.radius, base.height));
     assert_eq!(npc_info_len(&world), before);
 }
@@ -332,10 +302,7 @@ fn a_female_npc_takes_the_female_template() {
     t.is_female = true;
     world.data.npc_data.insert_for_test(t);
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, MOB, id, false);
-    assert_eq!(
-        world.objects.get_component::<Position>(&MOB).unwrap().z,
-        female_height as i32
-    );
+    assert_eq!(world.position(MOB).z, female_height as i32);
 }
 
 /// A transformed NPC moves at the form's `<moving>` speed
@@ -350,7 +317,7 @@ fn a_transformed_npc_runs_at_the_forms_speed() {
                 .and(tf.male.run_spd.map(|r| (tf.id, r)))
         })
         .expect("a form with a run speed");
-    let speed = |world: &World| world.objects.get_component::<Speeds>(&MOB).unwrap().run_spd;
+    let speed = |world: &World| world.comp::<Speeds>(MOB).run_spd;
     let own = speed(&world);
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, MOB, id, false);
     assert_eq!(speed(&world), run);
@@ -376,12 +343,5 @@ fn change_body_transforms_an_npc() {
             ..Default::default()
         },
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<data::model::npc::Npc>(&MOB)
-            .unwrap()
-            .transform_id,
-        111
-    );
+    assert_eq!(world.comp::<data::model::npc::Npc>(MOB).transform_id, 111);
 }

@@ -55,7 +55,7 @@ fn waiting_list_reads_an_online_applicants_class_and_level() {
     drain(&mut b_rx);
     drain(&mut a_rx);
     {
-        let p = world.objects.get_component_mut::<Player>(&3003).unwrap();
+        let p = world.player_mut(3003);
         p.class_id = 88;
         p.level = 77;
         p.name = "Renamed".into();
@@ -92,7 +92,7 @@ fn draft_search_clamps_bounds_and_reads_the_live_level() {
         },
     );
     {
-        let p = world.objects.get_component_mut::<Player>(&3003).unwrap();
+        let p = world.player_mut(3003);
         p.level = 90;
         p.class_id = 93;
     }
@@ -153,14 +153,7 @@ fn accepting_an_application_needs_the_invite_privilege() {
                 .contains(&server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT)
         );
     }
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        0
-    );
+    assert_eq!(world.player(3003).clan_id, 0);
     assert!(
         world
             .recruit_applicants
@@ -176,14 +169,7 @@ fn accepting_an_application_needs_the_invite_privilege() {
         .unwrap()
         .clan_privs = model::clan::CL_JOIN_CLAN;
     clans::handle_request_pledge_waiting_user_accept(&mut world, 2, &accept_body(1, 3003, 5000));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        5000
-    );
+    assert_eq!(world.player(3003).clan_id, 5000);
 }
 
 /// J, fixed: accepting runs the clan-side checks the open-joining sign-in
@@ -204,14 +190,7 @@ fn accepting_an_application_checks_penalty_and_member_cap() {
     assert!(sm_ids_of(&drain(&mut a_rx)).contains(
         &server_packets::sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        0
-    );
+    assert_eq!(world.player(3003).clan_id, 0);
 
     world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = 0;
     let cap = world.data.clan_levels.member_limit(1, 0);
@@ -220,14 +199,7 @@ fn accepting_an_application_checks_penalty_and_member_cap() {
     assert!(sm_ids_of(&drain(&mut a_rx)).contains(
         &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        0
-    );
+    assert_eq!(world.player(3003).clan_id, 0);
     assert!(
         world
             .recruit_applicants
@@ -253,14 +225,7 @@ fn open_joining_needs_an_open_listing() {
         2,
         &5000i32.to_le_bytes(),
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        0
-    );
+    assert_eq!(world.player(3003).clan_id, 0);
     assert!(drain(&mut b_rx).is_empty());
 
     world.recruit_clans.insert(5000, listing(5000, 1));
@@ -269,14 +234,7 @@ fn open_joining_needs_an_open_listing() {
         2,
         &5000i32.to_le_bytes(),
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        5000
-    );
+    assert_eq!(world.player(3003).clan_id, 5000);
 }
 
 /// `ClanTable.destroyClan` → `ClanEntryManager.removeFromClanList`: a
@@ -310,11 +268,7 @@ fn accepting_needs_the_players_own_pending_application() {
     install_clan(&mut world, 5001, &[3002]);
     let accept = |world: &mut World| {
         clans::handle_request_pledge_waiting_user_accept(world, 1, &accept_body(1, 3003, 5000));
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id
+        world.player(3003).clan_id
     };
 
     assert_eq!(accept(&mut world), 0, "never applied");

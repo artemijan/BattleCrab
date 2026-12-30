@@ -25,15 +25,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     // start_siege → the castle gate is closed at full HP.
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
     assert!(!world.geo.doors.is_open(24190001), "siege closes the gate");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
-        1000,
-        "gate at full HP"
-    );
+    assert_eq!(world.comp::<Door>(door).current_hp, 1000, "gate at full HP");
 
     // Breach: damage to 0 → the gate is destroyed; it stays shut, and a dead
     // door blocks nobody.
@@ -41,15 +33,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
         crate::game_loop::siege::damage_door(&mut world, door, 1000),
         "breached this hit"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
-        0,
-        "gate destroyed"
-    );
+    assert_eq!(world.comp::<Door>(door).current_hp, 0, "gate destroyed");
     assert!(
         !world.geo.doors.is_open(24190001),
         "a broken gate is not opened"
@@ -69,7 +53,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
 
     // endSiege → spawnDoor revives the gate to full HP + closes it.
     crate::game_loop::siege::end_siege(&mut world, 3);
-    let d = world.objects.get_component::<Door>(&door).unwrap();
+    let d = world.comp::<Door>(door);
     assert_eq!(d.current_hp, 1000, "revived to full HP");
     assert!(!world.geo.doors.is_open(24190001), "and closed");
 }
@@ -91,20 +75,12 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
         &mut world,
         test_door(24190001, DoorOpenMethod::None),
     );
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 50; // a few swings to breach
+    world.comp_mut::<Door>(door).current_hp = 50; // a few swings to breach
     let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0); // within melee reach of the gate
 
     // Click the door → it becomes the target.
     handle_action(&mut world, 1, &action_body(door, 0));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(door),
-        "door targeted"
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(door), "door targeted");
     drain(&mut rx);
 
     // Attack it → the first swing is broadcast; the damage lands at
@@ -117,40 +93,20 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
     );
     advance_ticks(&mut world, 20);
     assert!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp
-            < 50,
+        world.comp::<Door>(door).current_hp < 50,
         "gate took damage at hit time"
     );
 
     // The attack loop auto-repeats each swing period (no re-clicking) until the
     // gate breaches.
-    let broken = |world: &World| {
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp
-            == 0
-    };
+    let broken = |world: &World| world.comp::<Door>(door).current_hp == 0;
     for _ in 0..40 {
         if broken(&world) {
             break;
         }
         advance_world(&mut world, 20);
     }
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
-        0,
-        "gate destroyed"
-    );
+    assert_eq!(world.comp::<Door>(door).current_hp, 0, "gate destroyed");
     assert!(
         !world.geo.doors.is_open(24190001),
         "a gate broken in a siege stays shut"
@@ -163,7 +119,7 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
 #[test]
 fn siege_door_out_of_reach_chases_and_breaches() {
     use data::door_data::DoorOpenMethod;
-    use model::components::space::{Movement, Position};
+    use model::components::space::Movement;
     use model::door::Door;
     use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -175,18 +131,14 @@ fn siege_door_out_of_reach_chases_and_breaches() {
         &mut world,
         test_door(24190001, DoorOpenMethod::None),
     );
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 50;
+    world.comp_mut::<Door>(door).current_hp = 50;
     let mut rx = ingame_caster(&mut world, 1, 3001, 900, 0); // well out of reach of the gate
 
     // Ctrl-attack from out of reach → a chase begins, no out-of-range message.
     handle_action(&mut world, 1, &action_body(door, 0));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(door));
-    let start_x = world.objects.get_component::<Position>(&3001).unwrap().x;
+    let start_x = world.position(3001).x;
     assert!(
         world.objects.has_component::<Movement>(&3001),
         "a chase leg starts toward the gate"
@@ -207,28 +159,18 @@ fn siege_door_out_of_reach_chases_and_breaches() {
 
     // Walk in and swing until the gate breaches.
     for _ in 0..80 {
-        if world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp
-            == 0
-        {
+        if world.comp::<Door>(door).current_hp == 0 {
             break;
         }
         advance_world(&mut world, 20);
     }
-    let end_x = world.objects.get_component::<Position>(&3001).unwrap().x;
+    let end_x = world.position(3001).x;
     assert!(
         end_x < start_x,
         "the player closed distance to the gate ({start_x} → {end_x})"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
+        world.comp::<Door>(door).current_hp,
         0,
         "gate breached after the chase"
     );
@@ -251,26 +193,14 @@ fn siege_door_second_action_click_starts_attack() {
         &mut world,
         test_door(24190001, DoorOpenMethod::None),
     );
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 5000;
+    world.comp_mut::<Door>(door).current_hp = 5000;
     let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0); // within melee reach
 
     // First click just selects — no damage.
     handle_action(&mut world, 1, &action_body(door, 0));
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(door), "door targeted");
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(door),
-        "door targeted"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
+        world.comp::<Door>(door).current_hp,
         5000,
         "selecting doesn't damage"
     );
@@ -286,22 +216,13 @@ fn siege_door_second_action_click_starts_attack() {
     // The damage lands at `timeToHit`, not at swing start (Java `doAttack`
     // schedules `onHitTimeNotDual`).
     assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
+        world.comp::<Door>(door).current_hp,
         5000,
         "nothing lands at swing start"
     );
     advance_ticks(&mut world, 20);
     assert!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp
-            < 5000,
+        world.comp::<Door>(door).current_hp < 5000,
         "gate took damage at hit time"
     );
 }
@@ -318,11 +239,7 @@ fn door_click_does_not_attack_outside_siege() {
         &mut world,
         test_door(24190001, DoorOpenMethod::None),
     );
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 5000;
+    world.comp_mut::<Door>(door).current_hp = 5000;
     let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0);
 
     handle_action(&mut world, 1, &action_body(door, 0));
@@ -332,15 +249,7 @@ fn door_click_does_not_attack_outside_siege() {
         !pkts.iter().any(|p| p[0] == server_packets::opcodes::ATTACK),
         "no swing without an active siege"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp,
-        5000,
-        "gate untouched"
-    );
+    assert_eq!(world.comp::<Door>(door).current_hp, 5000, "gate untouched");
 }
 
 /// Control towers are attackable during a siege; destroying one decrements the
@@ -376,11 +285,7 @@ fn siege_control_tower_destruction_decrements_the_count() {
     let tower = *world.sieges[&3].spawned_npcs.last().expect("tower spawned");
     // `Tower.isAutoAttackable`: a player of a registered attacker clan.
     let _rx = ingame_player(&mut world, 77, 0x1000_0077, 50, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&0x1000_0077)
-        .unwrap()
-        .clan_id = SIEGE_FIXTURE_ATTACKER;
+    world.player_mut(0x1000_0077).clan_id = SIEGE_FIXTURE_ATTACKER;
     assert!(
         crate::game_loop::siege::attackable_siege_tower(&world, tower, 0x1000_0077),
         "attackable during the siege"
@@ -452,11 +357,7 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     world.sieges.insert(3, siege);
 
     let _rx = ingame_caster(&mut world, 1, 3001, 40, 50);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(3001).clan_id = 700;
 
     // Leader plants the flag (HeadquarterCreate).
     assert!(
@@ -476,14 +377,10 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     );
 
     // The attacker respawns at the flag on "to siege HQ" (type 4).
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .dead = true;
-    let flag_pos = *world.objects.get_component::<Position>(&flag).unwrap();
+    world.vitals_mut(3001).dead = true;
+    let flag_pos = *world.position(flag);
     handle_request_restart_point(&mut world, 1, &restart_to(4));
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y),
         (flag_pos.x, flag_pos.y),
@@ -554,11 +451,7 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
             blood_alliance_count: 0,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&player_oid)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(player_oid).clan_id = 700;
 }
 
 /// A stationed guard is attackable by an attacker (no Ctrl) but not by a
@@ -673,20 +566,11 @@ fn siege_guard_aggros_intruding_attacker() {
     ai::npc_ai_tick(&mut world);
 
     assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&guard)
-            .unwrap()
-            .0
-            .contains_key(&3001),
+        world.comp::<AggroList>(guard).0.contains_key(&3001),
         "the attacker entered the guard's aggro list"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&guard)
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(guard).intention,
         NpcIntention::Attack,
         "guard locks on to defend the castle"
     );
@@ -700,14 +584,13 @@ fn siege_guard_aggros_intruding_attacker() {
 #[test]
 fn an_advanced_headquarters_takes_half_damage() {
     use model::components::player::AdvancedHeadquarter;
-    use model::components::stats::Vitals;
 
     let hp_after_hit = |advanced: bool| -> f64 {
         let (mut world, ..) = test_world();
         let flag = NPC_OID;
         add_test_npc(&mut world, flag, 35062, "Monster", 60, 100, 100, 0);
         {
-            let v = world.objects.get_component_mut::<Vitals>(&flag).unwrap();
+            let v = world.vitals_mut(flag);
             v.max_hp = 1000;
             v.cur_hp = 1000.0;
         }
@@ -733,12 +616,12 @@ fn an_advanced_headquarters_takes_half_damage() {
 #[test]
 fn an_advanced_headquarters_reports_the_whole_hit() {
     use model::components::player::AdvancedHeadquarter;
-    use model::components::stats::Vitals;
+
     let (mut world, ..) = test_world();
     let flag = NPC_OID;
     add_test_npc(&mut world, flag, 35062, "Monster", 60, 100, 100, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&flag).unwrap();
+        let v = world.vitals_mut(flag);
         v.max_hp = 1000;
         v.cur_hp = 1000.0;
     }
@@ -936,9 +819,7 @@ fn the_headquarters_names_its_clan_and_calls_for_help() {
     let flag = world.sieges[&3].flag_of(700).unwrap();
     assert_eq!(
         world
-            .objects
-            .get_component::<model::npc::Npc>(&flag)
-            .unwrap()
+            .comp::<model::npc::Npc>(flag)
             .title_override
             .as_deref(),
         Some("Attackers"),

@@ -12,15 +12,7 @@ fn admin_create_item_adds_to_gm_inventory() {
     drain(&mut gm_rx);
 
     gm_cmd_confirmed(&mut world, "create_item 57 1000");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&7201)
-            .unwrap()
-            .count_of(57),
-        1000,
-        "1000 adena created"
-    );
+    assert_eq!(world.bag(7201).count_of(57), 1000, "1000 adena created");
 }
 
 /// `//delete_item <objectId> [count]` trims a stack by the item's object id,
@@ -35,24 +27,16 @@ fn admin_delete_item_trims_a_stack_by_object_id() {
 
     gm_cmd_confirmed(&mut world, "create_item 57 1000");
     fn inv(w: &World) -> &Inventory {
-        w.objects.get_component::<Inventory>(&7211).unwrap()
+        w.bag(7211)
     }
     let adena_oid = item_oid(&world, 7211, 57);
 
     // Partial: 400 off the 1000.
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("delete_item {adena_oid} 400")),
-    );
+    gm(&mut world, 1, &format!("delete_item {adena_oid} 400"));
     assert_eq!(inv(&world).count_of(57), 600, "400 adena destroyed");
 
     // Count 0 means the whole remaining stack.
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("delete_item {adena_oid} 0")),
-    );
+    gm(&mut world, 1, &format!("delete_item {adena_oid} 0"));
     assert_eq!(inv(&world).count_of(57), 0, "stack destroyed outright");
 }
 
@@ -67,21 +51,13 @@ fn admin_delete_item_rejects_unowned_object_id() {
     gm_cmd_confirmed(&mut world, "create_item 57 50");
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("delete_item 123456789 1"));
+    gm(&mut world, 1, "delete_item 123456789 1");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
         1,
         "one message, no destruction"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&7212)
-            .unwrap()
-            .count_of(57),
-        50,
-        "inventory untouched"
-    );
+    assert_eq!(world.bag(7212).count_of(57), 50, "inventory untouched");
 }
 
 /// `//delete_quest_item <itemId> [count] [charName]`: no count clears the lot,
@@ -93,12 +69,7 @@ fn admin_delete_quest_item_by_template_id() {
     world.id_pool = 0x4000_0400..0x4000_0500;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7213, 100);
     let _p_rx = ingame_player_access(&mut world, 2, 7214, 0);
-    let pname = world
-        .objects
-        .get_component::<Player>(&7214)
-        .unwrap()
-        .name
-        .clone();
+    let pname = world.player(7214).name.clone();
     world.objects.add_components(&7213, TargetRef(Some(7214)));
     inventory::add_inventory_item(&mut world, 7214, 57, 10);
     drain(&mut gm_rx);
@@ -112,28 +83,24 @@ fn admin_delete_quest_item_by_template_id() {
     assert_eq!(held(&world, 7214), 10, "target stocked");
 
     // A count trims the target's stack.
-    on_packet(&mut world, 1, build_admin("delete_quest_item 57 4"));
+    gm(&mut world, 1, "delete_quest_item 57 4");
     assert_eq!(held(&world, 7214), 6, "4 destroyed off the target");
 
     // No count clears whatever is left.
-    on_packet(&mut world, 1, build_admin("delete_quest_item 57"));
+    gm(&mut world, 1, "delete_quest_item 57");
     assert_eq!(held(&world, 7214), 0, "no count = all of it");
 
     // A trailing name wins over the target: stock the GM, aim at the player.
     inventory::add_inventory_item(&mut world, 7213, 57, 8);
     assert_eq!(held(&world, 7213), 8, "GM stocked");
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("delete_quest_item 57 3 {pname}")),
-    );
+    gm(&mut world, 1, &format!("delete_quest_item 57 3 {pname}"));
     assert_eq!(held(&world, 7213), 8, "named player, not the GM");
-    on_packet(&mut world, 1, build_admin("delete_quest_item 57 3"));
+    gm(&mut world, 1, "delete_quest_item 57 3");
     assert_eq!(held(&world, 7213), 8, "still the target, not the GM");
 
     // An unheld id reports and destroys nothing.
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("delete_quest_item 2716"));
+    gm(&mut world, 1, "delete_quest_item 2716");
     assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1, "one message");
     assert_eq!(held(&world, 7213), 8, "nothing destroyed");
 }
@@ -167,12 +134,10 @@ fn admin_setew_enchants_equipped_weapon() {
         .objects
         .add_components(&8101, Inventory::from_rows(&[weapon]));
 
-    on_packet(&mut world, 1, build_admin("setew 10"));
+    gm(&mut world, 1, "setew 10");
     assert_eq!(
         world
-            .objects
-            .get_component::<Inventory>(&8101)
-            .unwrap()
+            .bag(8101)
             .paperdoll_enchant_level(model::inventory::PaperdollSlot::RHand),
         10,
         "weapon enchanted to +10"
@@ -187,7 +152,7 @@ fn admin_setew_without_weapon_is_silent_and_reopens_the_menu() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8102, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("setew 10"));
+    gm(&mut world, 1, "setew 10");
     let out = drain(&mut gm_rx);
     assert_eq!(count_system_messages(&out), 0, "no line for an empty slot");
     // The test world has no html root: the page answers with its own path.
@@ -203,7 +168,7 @@ fn admin_create_coin_gives_adena() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut gm_rx = ingame_player_access(&mut world, 1, 8911, 100);
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("create_coin adena 100"));
-    let inv = world.objects.get_component::<Inventory>(&8911).unwrap();
+    gm(&mut world, 1, "create_coin adena 100");
+    let inv = world.bag(8911);
     assert_eq!(inv.count_of(57), 100, "adena added");
 }

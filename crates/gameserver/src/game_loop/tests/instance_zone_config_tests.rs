@@ -96,11 +96,7 @@ fn peace_zone_mode_one_exempts_only_siege_participants() {
         let (mut world, ..) = test_world();
         world.cfg.general.peace_zone_mode = 1;
         let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&100)
-            .unwrap()
-            .clan_id = clan;
+        world.player_mut(100).clan_id = clan;
         let mut siege = siege_with_attacker(1);
         siege.add_clan(CLAN, data::model::siege::SiegeClanType::Defender);
         siege.in_progress = in_progress;
@@ -283,9 +279,7 @@ fn a_stale_instance_id_is_consumed_and_ignored() {
     assert_eq!(instances::instance_of_for_test(&world, 100), 0);
     assert!(
         !world
-            .objects
-            .get_component::<data::model::components::player::PlayerVariables>(&100)
-            .unwrap()
+            .comp::<data::model::components::player::PlayerVariables>(100)
             .0
             .contains_key("INSTANCE_RESTORE"),
         "consumed, so it cannot be retried forever"

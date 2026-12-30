@@ -235,11 +235,7 @@ fn a_pull_on_a_sitting_player_is_refused() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     let _other = ingame_player(&mut world, 2, NEAR, 300, 0, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&ME)
-        .unwrap()
-        .sitting = true;
+    world.player_mut(ME).sitting = true;
     drain(&mut rx);
 
     crate::game_loop::skills::effects::control::compelling_start(&mut world, NEAR, ME);
@@ -257,7 +253,7 @@ fn admin_walk_mid_swing_saves_the_move() {
     swing(&mut world);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("walk 500 0 0"));
+    gm(&mut world, 1, "walk 500 0 0");
 
     assert!(
         count(&drain(&mut rx), opcodes::ACTION_FAIL) >= 1,

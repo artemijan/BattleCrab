@@ -567,38 +567,21 @@ fn a_flat_cp_heal_restores_power_and_says_so() {
     heal.is_debuff = false;
     world.data.skill_data.insert_for_test(heal);
     for (oid, cur) in [(victim, 100.0), (CASTER, 1000.0)] {
-        let v = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&oid)
-            .unwrap();
+        let v = world.comp_mut::<PlayerVitals>(oid);
         (v.max_cp, v.cur_cp) = (1000, cur);
     }
     drain(&mut victim_rx);
     drain(&mut caster_rx);
 
     land(&mut world, 9394, victim);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PlayerVitals>(&victim)
-            .unwrap()
-            .cur_cp,
-        400.0
-    );
+    assert_eq!(world.comp::<PlayerVitals>(victim).cur_cp, 400.0);
     assert!(has_sm(
         &drain(&mut victim_rx),
         server_packets::sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1
     ));
 
     land(&mut world, 9394, CASTER);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PlayerVitals>(&CASTER)
-            .unwrap()
-            .cur_cp,
-        1000.0
-    );
+    assert_eq!(world.comp::<PlayerVitals>(CASTER).cur_cp, 1000.0);
     assert!(has_sm(
         &drain(&mut caster_rx),
         server_packets::sm_ids::S1_CP_HAS_BEEN_RESTORED
@@ -625,7 +608,7 @@ fn an_npc_heal_reads_as_a_plain_restore_and_cubic_heal_rejuvenates() {
     let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 100, 0, 0);
     let set_hp = |world: &mut World| {
-        let v = world.objects.get_component_mut::<Vitals>(&victim).unwrap();
+        let v = world.vitals_mut(victim);
         (v.max_hp, v.cur_hp) = (1000, 500.0);
     };
 
@@ -665,7 +648,7 @@ fn a_dead_target_takes_no_heal() {
     let victim = 5971;
     let _v = ingame_player_access(&mut world, 2, victim, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&victim).unwrap();
+        let v = world.vitals_mut(victim);
         (v.max_hp, v.cur_hp, v.dead) = (1000, 0.0, true);
     }
     let heal = static_skill(9802, SkillEffect::Heal { power: 100.0 });
@@ -683,19 +666,10 @@ fn a_cp_change_reports_a_gain_and_truncates_a_percent() {
     let victim = 5971;
     let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
     let set_cp = |world: &mut World, cur: f64| {
-        let p = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&victim)
-            .unwrap();
+        let p = world.comp_mut::<PlayerVitals>(victim);
         (p.max_cp, p.cur_cp) = (999, cur);
     };
-    let cur_cp = |world: &World| {
-        world
-            .objects
-            .get_component::<PlayerVitals>(&victim)
-            .unwrap()
-            .cur_cp
-    };
+    let cur_cp = |world: &World| world.comp::<PlayerVitals>(victim).cur_cp;
 
     set_cp(&mut world, 0.0);
     drain(&mut victim_rx);
@@ -744,7 +718,7 @@ fn a_negative_mp_amount_drains_mp() {
     let victim = 5971;
     let mut victim_rx = ingame_player_access(&mut world, 2, victim, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&victim).unwrap();
+        let v = world.vitals_mut(victim);
         (v.max_mp, v.cur_mp) = (1000, 1000.0);
     }
     drain(&mut victim_rx);
@@ -756,14 +730,7 @@ fn a_negative_mp_amount_drains_mp() {
         },
     );
     effects::apply_skill_effects(&mut world, CASTER, victim, &drain_mp);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&victim)
-            .unwrap()
-            .cur_mp,
-        726.0
-    );
+    assert_eq!(world.vitals(victim).cur_mp, 726.0);
     let out = drain(&mut victim_rx);
     assert!(!has_sm(
         &out,
@@ -791,16 +758,10 @@ fn a_static_mana_heal_skips_mana_charge() {
     mods.add.insert(Stat::ManaCharge, 50.0);
     world.objects.add_components(&CASTER, mods);
     let set_mp = |world: &mut World| {
-        let v = world.objects.get_component_mut::<Vitals>(&CASTER).unwrap();
+        let v = world.vitals_mut(CASTER);
         (v.max_mp, v.cur_mp) = (1000, 0.0);
     };
-    let cur_mp = |world: &World| {
-        world
-            .objects
-            .get_component::<Vitals>(&CASTER)
-            .unwrap()
-            .cur_mp
-    };
+    let cur_mp = |world: &World| world.vitals(CASTER).cur_mp;
 
     set_mp(&mut world);
     let potion = static_skill(9806, SkillEffect::ManaHeal { power: 100.0 });
@@ -823,7 +784,7 @@ fn hp_by_level_at_full_hp_still_reports() {
     let (mut world, _db, _l) = cc2_world();
     let mut caster_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&CASTER).unwrap();
+        let v = world.vitals_mut(CASTER);
         (v.max_hp, v.cur_hp) = (1000, 1000.0);
     }
     drain(&mut caster_rx);

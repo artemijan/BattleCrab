@@ -187,11 +187,7 @@ fn bow_shot_consumes_an_arrow_and_mp() {
     assert_eq!(arrow_count(&world, ARROW_ID), 9, "one arrow spent");
     assert!(pvit(&world, ARCHER).cur_mp < mp_before, "the shot cost MP");
     // The arrow was auto-equipped into the left hand (checkAndEquipAmmunition).
-    let lhand = world
-        .objects
-        .get_component::<Inventory>(&ARCHER)
-        .unwrap()
-        .paperdoll_item_id(PaperdollSlot::LHand);
+    let lhand = world.bag(ARCHER).paperdoll_item_id(PaperdollSlot::LHand);
     assert_eq!(lhand, ARROW_ID, "arrows are equipped in the left hand");
 }
 
@@ -207,11 +203,7 @@ fn reload_delay_blocks_the_next_shot() {
 
     shoot(&mut world, NPC_OID);
     assert_eq!(arrow_count(&world, ARROW_ID), 9);
-    let ready_at = world
-        .objects
-        .get_component::<RangedReload>(&ARCHER)
-        .expect("reload armed")
-        .ready_at_tick;
+    let ready_at = world.comp::<RangedReload>(ARCHER).ready_at_tick;
     assert!(ready_at > world.tick, "the reload delay is in the future");
 
     // Immediately again: refused, no arrow spent.
@@ -314,11 +306,7 @@ fn not_enough_mp_refuses_the_shot() {
     let mut out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
     arm_archer(&mut world, 10, ARROW_ID);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&ARCHER)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(ARCHER).cur_mp = 0.0;
     drain(&mut out);
 
     shoot(&mut world, NPC_OID);
@@ -465,19 +453,11 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
 
     /// One swing's damage, read off the target's HP.
     fn swing(world: &mut World, attacker: i32, target: i32) -> f64 {
-        let before = world
-            .objects
-            .get_component::<Vitals>(&target)
-            .expect("target")
-            .cur_hp;
+        let before = world.vitals(target).cur_hp;
         combat::do_auto_attack(world, attacker, target);
         // The swing lands on the scheduled `AttackHit`, not on the call.
         advance_ticks(world, 60);
-        let after = world
-            .objects
-            .get_component::<Vitals>(&target)
-            .expect("target")
-            .cur_hp;
+        let after = world.vitals(target).cur_hp;
         before - after
     }
 
@@ -496,10 +476,7 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 0, 0, 0);
     add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 40, 0, 0);
     for oid in [NPC_OID, NPC_OID + 1] {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&oid)
-            .expect("target");
+        let v = world.vitals_mut(oid);
         v.max_hp = 1_000_000;
         v.cur_hp = 1_000_000.0;
         // Struck targets think in the blow and would fight the archer to
@@ -538,17 +515,9 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
 /// slot decides `isRanged`, and pAtk is unchanged because these fixtures carry
 /// their attack on the character, not the weapon.
 fn unequip_bow(world: &mut World) {
-    let bow_oid = world
-        .objects
-        .get_component::<Inventory>(&ARCHER)
-        .expect("inventory")
-        .paperdoll_object_id(PaperdollSlot::RHand);
+    let bow_oid = world.bag(ARCHER).paperdoll_object_id(PaperdollSlot::RHand);
     if bow_oid != 0 {
-        world
-            .objects
-            .get_component_mut::<Inventory>(&ARCHER)
-            .expect("inventory")
-            .unequip_item(bow_oid);
+        world.bag_mut(ARCHER).unequip_item(bow_oid);
     }
 }
 
@@ -562,16 +531,10 @@ fn not_enough_mp_is_not_repeated_every_tick() {
     // The bow's reach, which the intent loop reads (the test template has
     // no weapon range of its own).
     world
-        .objects
-        .get_component_mut::<data::model::components::stats::CombatStats>(&ARCHER)
-        .unwrap()
+        .comp_mut::<data::model::components::stats::CombatStats>(ARCHER)
         .atk_range = 500;
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&ARCHER)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(ARCHER).cur_mp = 0.0;
     handle_action(&mut world, CID, &action_body(NPC_OID, 0));
     drain(&mut out);
 

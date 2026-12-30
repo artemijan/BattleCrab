@@ -95,11 +95,7 @@ fn a_rooted_cast_s_gone_target_is_walked_to_once_free_then_refused() {
 
     // Arrived in range of it: `doCast` refuses the gone target.
     crate::game_loop::space::position::stop_movement(&mut world, CASTER);
-    world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&CASTER)
-        .unwrap()
-        .x = 690;
+    world.position_mut(CASTER).x = 690;
     drain(&mut rx);
     combat::player_cast_think(&mut world, CASTER);
 
@@ -143,12 +139,7 @@ fn a_toggle_s_reuse_is_the_raw_delay_with_no_time_stamp() {
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(skill.clone());
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9401, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9401, 1);
     drain(&mut rx);
 
     use_magic(&mut world, 1, CASTER, 9401, false, false);

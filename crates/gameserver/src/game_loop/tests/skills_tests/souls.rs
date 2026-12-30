@@ -5,28 +5,20 @@ use super::*;
 use crate::game_loop::skills::effects;
 
 fn souls(world: &World, oid: i32) -> i32 {
-    world.objects.get_component::<Player>(&oid).unwrap().souls
+    world.player(oid).souls
 }
 
 fn charges(world: &World, oid: i32) -> i32 {
-    world.objects.get_component::<Player>(&oid).unwrap().charges
+    world.player(oid).charges
 }
 
 fn set_souls(world: &mut World, oid: i32, n: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .souls = n;
+    world.player_mut(oid).souls = n;
 }
 
 /// Learn `(id, level)` pairs and fold the passives in.
 fn learn(world: &mut World, oid: i32, skills: &[(i32, i32)]) {
-    let book = &mut world
-        .objects
-        .get_component_mut::<SkillBook>(&oid)
-        .unwrap()
-        .0;
+    let book = &mut world.comp_mut::<SkillBook>(oid).0;
     for &(id, level) in skills {
         book.insert(id, level);
     }
@@ -36,7 +28,7 @@ fn learn(world: &mut World, oid: i32, skills: &[(i32, i32)]) {
 /// Enough HP and MP for any cast's consume, set after `learn` (whose passive
 /// refresh recomputes the pools).
 fn fill_vitals(world: &mut World, oid: i32) {
-    let v = &mut world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = &mut world.vitals_mut(oid);
     v.max_hp = 100_000;
     v.cur_hp = 100_000.0;
     v.max_mp = 10_000;

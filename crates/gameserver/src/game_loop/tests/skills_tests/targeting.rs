@@ -46,11 +46,7 @@ fn effect_range_recheck_cancels_when_target_moves_away() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    world
-        .objects
-        .get_component_mut::<Position>(&3002)
-        .unwrap()
-        .x = 5000; // > effectRange 1100
+    world.position_mut(3002).x = 5000; // > effectRange 1100
 
     world.tick += 40;
     apply_due_tasks(&mut world);
@@ -79,11 +75,7 @@ fn skill_queued_during_cast_replays_on_current_target() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     let _c_rx = ingame_caster(&mut world, 3, 3003, 150, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3003)
-        .unwrap()
-        .cur_hp = 50.0;
+    world.vitals_mut(3003).cur_hp = 50.0;
 
     // A nukes B (hit 3500 + finish 500 ms = 40 ticks).
     handle_action(&mut world, 1, &action_body(3002, 0));
@@ -108,22 +100,14 @@ fn skill_queued_during_cast_replays_on_current_target() {
         "skill click parked in the queue slot"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Casting>(&3001)
-            .unwrap()
-            .0
-            .skill_id,
+        world.comp::<Casting>(3001).0.skill_id,
         1177,
         "the running cast is untouched"
     );
 
     // The nuke finishes → the queued heal starts by itself, aimed at C.
     advance_ticks(&mut world, 45);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&3001)
-        .expect("queued skill cast started");
+    let cast = world.comp::<Casting>(3001);
     assert_eq!(cast.0.skill_id, 1015);
     assert_eq!(
         cast.0.target_object_id, 3003,
@@ -171,13 +155,9 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
     // A single Ctrl-click on the second monster mid-cast: `AttackRequest` on
     // an unselected target is `target.onAction` — it only switches the
     // target; no attack is started.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ATTACK], attack_request_body(next)].concat(),
-    );
+    send(&mut world, 1, cop::ATTACK, attack_request_body(next));
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         Some(next),
         "target switched to the ctrl-clicked mob"
     );
@@ -233,9 +213,7 @@ fn skill_mid_swing_is_queued_until_swing_end() {
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     drain(&mut a_rx);
     let swing_end = world
-        .objects
-        .get_component::<model::components::combat::AttackState>(&3001)
-        .unwrap()
+        .comp::<model::components::combat::AttackState>(3001)
         .attack_end_tick;
     assert!(swing_end > world.tick, "swing in flight");
 
@@ -261,10 +239,7 @@ fn skill_mid_swing_is_queued_until_swing_end() {
     // Swing period over (`AttackFinish`): the queued cast starts.
     let remaining = swing_end - world.tick;
     advance_ticks(&mut world, remaining);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&3001)
-        .expect("queued skill fired at swing end");
+    let cast = world.comp::<Casting>(3001);
     assert_eq!(cast.0.skill_id, 91);
     // `PlayerAI.changeIntention` / `SkillCaster.startCasting`: the cast takes
     // the intention over. Whether the player swings again afterwards is the
@@ -459,13 +434,9 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
         .unwrap()
         .0
         .clear();
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&near)
-        .unwrap()
-        .intention = NpcIntention::Active;
+    world.comp_mut::<NpcAi>(near).intention = NpcIntention::Active;
     {
-        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        let v = world.vitals_mut(3001);
         v.cur_hp = v.max_hp as f64;
     }
 
@@ -474,10 +445,7 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     // walk's start, so allow a couple more — the cast has 40 ticks of its own
     // to run, which leaves plenty of window to observe it.
     advance_world(&mut world, 45);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&3001)
-        .expect("cast started after the walk");
+    let cast = world.comp::<Casting>(3001);
     assert_eq!(
         cast.0.target_object_id, far,
         "cast aimed at the far monster"
@@ -541,10 +509,7 @@ fn far_retarget_after_target_cancel_walks_into_range() {
     );
 
     advance_world(&mut world, 40);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&3001)
-        .expect("cast started after the walk");
+    let cast = world.comp::<Casting>(3001);
     assert_eq!(
         cast.0.target_object_id, far,
         "cast aimed at the far monster"
@@ -642,10 +607,7 @@ fn queued_far_retarget_with_real_datapack_timings() {
     );
 
     advance_world(&mut world, 40);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&3001)
-        .expect("cast started after the walk");
+    let cast = world.comp::<Casting>(3001);
     assert_eq!(
         cast.0.target_object_id, far,
         "cast aimed at the far monster"
@@ -676,11 +638,7 @@ fn enemy_not_targets_a_friendly_player() {
     // `chr.cur_mp` gets clamped to the class's computed max MP at spawn (59
     // for a level-1 Mystic) — below level-1 Restore Life's 80 MP cost, so
     // bump it directly rather than fighting the clamp through `CharData`.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5401)
-        .unwrap()
-        .cur_mp = 200.0;
+    world.vitals_mut(5401).cur_mp = 200.0;
 
     let mut b_rx = ingame_player_access(&mut world, 2, 5402, 0);
     drain(&mut a_rx);
@@ -695,11 +653,7 @@ fn enemy_not_targets_a_friendly_player() {
 
     let max_hp = pvit(&world, 5402).max_hp as f64;
     let half = max_hp * 0.5;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5402)
-        .unwrap()
-        .cur_hp = half;
+    world.vitals_mut(5402).cur_hp = half;
 
     handle_action(&mut world, 1, &action_body(5402, 0));
     drain(&mut a_rx);
@@ -733,17 +687,8 @@ fn enemy_not_refuses_a_hostile_target() {
 
     let mut a_rx = ingame_player_access(&mut world, 1, 5411, 0);
     drain(&mut a_rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5411)
-        .unwrap()
-        .0
-        .insert(1258, 1);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5411)
-        .unwrap()
-        .cur_mp = 200.0;
+    world.comp_mut::<SkillBook>(5411).0.insert(1258, 1);
+    world.vitals_mut(5411).cur_mp = 200.0;
 
     // A real dist monster (20001 Gremlin) is auto-attackable.
     let npc_oid = NPC_OID + 1;

@@ -12,7 +12,6 @@ use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::space::zones;
 use data::model::components::player::{AdminFlags, AdminVisuals};
-use data::model::components::stats::Vitals;
 
 const Q833: &str = "Q00833_DevilsTreasureTauti";
 const Q835: &str = "Q00835_PitiableMelisa";
@@ -74,10 +73,7 @@ fn tavern() -> (World, Vec<Rx>, i32) {
 }
 
 fn done(world: &mut World, player: i32, quest: &str) {
-    let quests = world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&player)
-        .unwrap();
+    let quests = world.comp_mut::<data::model::components::social::Quests>(player);
     quests.0.get_mut(quest).unwrap().state = model::quest::state::COMPLETED;
 }
 
@@ -255,7 +251,7 @@ fn the_story_of_tauti() {
     assert_eq!(alive(&world, id, 23681).len(), 9);
     // Healed whole, a flower is picked.
     let flower = alive(&world, id, 19606)[0];
-    let v = world.objects.get_component_mut::<Vitals>(&flower).unwrap();
+    let v = world.vitals_mut(flower);
     v.cur_hp = f64::from(v.max_hp);
     let p = pos_of(&world, flower).unwrap();
     stand(&mut world, PLAYER, p);

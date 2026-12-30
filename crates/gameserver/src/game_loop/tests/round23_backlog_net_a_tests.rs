@@ -124,11 +124,7 @@ fn a_raw_magic_skill_use_carries_the_ground_point() {
 fn a_refused_unknown_skill_keeps_the_spawn_protection() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&ME)
-        .unwrap()
-        .spawn_protect_end_tick = world.tick + 6_000;
+    world.player_mut(ME).spawn_protect_end_tick = world.tick + 6_000;
     let mut w = PacketWriter::new();
     w.write_i32(999_999); // no such skill
     w.write_i32(0);
@@ -164,14 +160,7 @@ fn a_flag_change_records_the_onlookers_relation() {
     drain(&mut other);
     crate::game_loop::combat::pvp::update_pvp_flag(&mut world, ME, 1);
     assert_eq!(drain_count(&mut other, opcodes::RELATION_CHANGED), 1);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&ME)
-            .unwrap()
-            .known_relations
-            .contains_key(&OTHER)
-    );
+    assert!(world.player(ME).known_relations.contains_key(&OTHER));
     crate::game_loop::character::player_info::refresh_relations_to_onlookers(&mut world, ME);
     assert_eq!(drain_count(&mut other, opcodes::RELATION_CHANGED), 0);
 }

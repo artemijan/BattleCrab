@@ -34,9 +34,7 @@ fn dist_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn learn(world: &mut World, skills: &[(i32, i32)]) {
     world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<SkillBook>(PLAYER)
         .0
         .extend(skills.iter().copied());
 }
@@ -63,16 +61,8 @@ fn a_transformed_player_lists_passives_and_the_forms_skills() {
     let before = listed_ids(&crate::game_loop::helpers::skill_list_packet(&world, PLAYER).unwrap());
     assert!(before.contains(&1177) && before.contains(&239));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .transform_id = 1;
-    let mut book = world
-        .objects
-        .get_component::<SkillBook>(&PLAYER)
-        .unwrap()
-        .clone();
+    world.player_mut(PLAYER).transform_id = 1;
+    let mut book = world.comp::<SkillBook>(PLAYER).clone();
     let mut granted = TransformGrantedSkills::default();
     granted.grant(&mut book, 839, 1);
     world.objects.add_components(&PLAYER, (book, granted));
@@ -96,42 +86,20 @@ fn logging_out_ends_both_sides_of_a_snoop() {
     let _gm = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let _target = ingame_player(&mut world, 2, OTHER, 0, 0, 0);
     let link = |world: &mut World, gm: i32| {
-        world
-            .objects
-            .get_component_mut::<Player>(&OTHER)
-            .unwrap()
-            .snoop_listeners = vec![gm];
-        world
-            .objects
-            .get_component_mut::<Player>(&gm)
-            .unwrap()
-            .snooped = vec![OTHER];
+        world.player_mut(OTHER).snoop_listeners = vec![gm];
+        world.player_mut(gm).snooped = vec![OTHER];
     };
 
     // The GM leaves: the target keeps no listener.
     link(&mut world, PLAYER);
     crate::game_loop::net::store_and_remove_player(&mut world, PLAYER);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&OTHER)
-            .unwrap()
-            .snoop_listeners
-            .is_empty()
-    );
+    assert!(world.player(OTHER).snoop_listeners.is_empty());
 
     // The target leaves: the GM snoops nobody.
     let _gm = ingame_player(&mut world, 3, SECOND_GM, 0, 0, 0);
     link(&mut world, SECOND_GM);
     crate::game_loop::net::store_and_remove_player(&mut world, OTHER);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&SECOND_GM)
-            .unwrap()
-            .snooped
-            .is_empty()
-    );
+    assert!(world.player(SECOND_GM).snooped.is_empty());
 }
 
 /// `sendInfo` follows the `CharInfo` with the open store's title
@@ -141,11 +109,7 @@ fn logging_out_ends_both_sides_of_a_snoop() {
 fn a_newcomer_reads_an_open_stores_title() {
     let (mut world, ..) = combat_test_world();
     let _owner = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(PLAYER).store_type = 1;
     world.objects.add_components(
         &PLAYER,
         PrivateStore {

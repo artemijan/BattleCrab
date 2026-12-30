@@ -259,13 +259,7 @@ fn recasting_blessed_body_does_not_lift_the_cancel() {
     let _b = ingame_caster(&mut world, 2, VICTIM, 50, 0);
     let body = dist::skills().get(BLESSED_BODY, 6).unwrap();
     world.data.skill_data.insert_for_test(body.clone());
-    let max_hp = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::stats::Vitals>(&VICTIM)
-            .unwrap()
-            .max_hp
-    };
+    let max_hp = |world: &World| world.vitals(VICTIM).max_hp;
     let cast = |world: &mut World| {
         effects::apply_continuous_effects(world, VICTIM, VICTIM, body, None);
     };

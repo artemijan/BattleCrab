@@ -90,11 +90,7 @@ fn a_player_killer_afflicts_only_the_negative_reputation() {
     let _k = ingame_caster(&mut world, 2, 3002, 50, 0);
     shilens_breath::on_death(&mut world, VICTIM, 3002);
     assert_eq!(shilens_breath::level(&world, VICTIM), 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&VICTIM)
-        .unwrap()
-        .reputation = -100;
+    world.player_mut(VICTIM).reputation = -100;
     shilens_breath::on_death(&mut world, VICTIM, 3002);
     assert_eq!(shilens_breath::level(&world, VICTIM), 1);
 }
@@ -150,7 +146,7 @@ fn mark_retriever_strips_the_mark_and_hits() {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&MOB) {
         v.cur_hp = 1_000_000.0;
     }
-    let hp = |world: &World| world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let hp = |world: &World| world.vitals(MOB).cur_hp;
     let retriever = dist::skills().get(11271, 1).unwrap().clone();
     drain(&mut rx);
     let before = hp(&world);

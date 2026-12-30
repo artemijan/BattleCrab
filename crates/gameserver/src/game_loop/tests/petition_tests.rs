@@ -4,7 +4,6 @@
 use super::*;
 
 use crate::game_loop::moderation::petition;
-use data::model::Player;
 use data::model::petition::PetitionState;
 use db::DbCommand;
 
@@ -13,11 +12,7 @@ const PETITION_VOTE_OPCODE: u8 = 0xFC;
 
 /// Promote an online player to GM so `any_gm_online` / `is_gm` see them.
 fn make_gm(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .access_level = 70;
+    world.player_mut(oid).access_level = 70;
 }
 
 pub(crate) fn petition_body(content: &str, type_id: i32) -> Vec<u8> {
@@ -103,12 +98,7 @@ fn gm_accept_starts_the_consultation_and_records_the_gm() {
     assert_eq!(pet.state, PetitionState::InProcess);
     assert_eq!(pet.responder, Some(3002));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .last_petition_gm_name
-            .as_deref(),
+        world.player(3001).last_petition_gm_name.as_deref(),
         Some("P3002"),
         "petitioner remembers the responding GM"
     );
@@ -132,10 +122,11 @@ fn consultation_chat_reaches_both_participants_and_is_logged() {
     drain(&mut gm_rx);
 
     // Petitioner speaks on the petition channel (type 6 = PETITION_PLAYER).
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::SAY2], say2_body("are you there?", 6, None)].concat(),
+        cop::SAY2,
+        say2_body("are you there?", 6, None),
     );
     assert!(
         has_opcode(&drain(&mut p_rx), SAY2_OPCODE),

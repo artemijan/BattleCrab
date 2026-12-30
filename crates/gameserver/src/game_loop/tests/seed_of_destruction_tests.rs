@@ -86,9 +86,7 @@ fn door(world: &World, id: i32, door_id: i32) -> i32 {
 fn open(world: &World, id: i32, door_id: i32) -> bool {
     let door = door(world, id, door_id);
     world
-        .objects
-        .get_component::<model::components::space::InstanceDoorOpen>(&door)
-        .unwrap()
+        .comp::<model::components::space::InstanceDoorOpen>(door)
         .0
 }
 
@@ -195,7 +193,7 @@ fn tiat_dies_and_the_seed_counts_it() {
     assert!(world.instances.instance_time(PLAYER, 110, now).0.is_some());
     assert_eq!(living(&world, 18696).len(), 4);
     pass(&mut world, 4);
-    let hp = world.objects.get_component::<Vitals>(&tiat).unwrap();
+    let hp = world.vitals(tiat);
     assert_eq!(hp.cur_hp, f64::from(hp.max_hp), "she heals");
     strike(&mut world, tiat, 0.49);
     assert_eq!(status(&world, id), 9, "but once");

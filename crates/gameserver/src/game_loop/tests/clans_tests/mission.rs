@@ -36,7 +36,7 @@ fn setup(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let a = ingame_player(&mut world, 1, A, 0, 0, 0);
     install_clan(&mut world, CLAN, &[A]);
     world.clans.get_mut(&CLAN).unwrap().level = 5;
-    world.objects.get_component_mut::<Player>(&A).unwrap().level = level;
+    world.player_mut(A).level = level;
     world.cfg.character.max_personal_fame_points = 100_000;
     world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     add_quest_items(&mut world, &[(TOKEN, "Clan Token", false)]);
@@ -58,11 +58,7 @@ fn count(pkts: &[Vec<u8>]) -> Option<(i32, i32)> {
 }
 
 fn claim(world: &mut World, id: i32) {
-    on_packet(
-        world,
-        1,
-        ex_packet(exop::EX_PLEDGE_MISSION_REWARD, &id.to_le_bytes()),
-    );
+    send_ex(world, 1, exop::EX_PLEDGE_MISSION_REWARD, &id.to_le_bytes());
 }
 
 /// The window lists the main-class mission (the dual one stays hidden),
@@ -70,7 +66,7 @@ fn claim(world: &mut World, id: i32) {
 #[test]
 fn info_lists_displayable_missions() {
     let (mut world, _db, mut a) = setup(79);
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_MISSION_INFO, &[]));
+    send_ex(&mut world, 1, exop::EX_PLEDGE_MISSION_INFO, &[]);
     let pkts = drain(&mut a);
     assert_eq!(info(&pkts), Some(vec![(3001, 80, 1)]));
     assert_eq!(count(&pkts), Some((0, 16)));
@@ -84,7 +80,7 @@ fn claim_below_the_level_pays_nothing() {
     claim(&mut world, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 0);
     assert_eq!(count_of_item(&world, A, TOKEN), 0);
-    let vars = world.objects.get_component::<PlayerVariables>(&A).unwrap();
+    let vars = world.comp::<PlayerVariables>(A);
     assert!(vars.get_int_list(DAILY_MISSION_ONE_TIME).is_empty());
     let pkts = drain(&mut a);
     assert_eq!(info(&pkts), Some(vec![(3001, 80, 1)]));
@@ -112,10 +108,7 @@ fn level_up_then_claim_once() {
 
     claim(&mut world, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 300);
-    assert_eq!(
-        world.objects.get_component::<Player>(&A).unwrap().fame,
-        3000
-    );
+    assert_eq!(world.player(A).fame, 3000);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
     let pkts = drain(&mut a);
     for sm in [
@@ -125,13 +118,9 @@ fn level_up_then_claim_once() {
         assert!(has_system_message(&pkts, sm), "SM {sm}");
     }
     assert_eq!(info(&pkts), Some(vec![(3001, MISSION_LEVEL, 0)]));
-    let vars = world.objects.get_component::<PlayerVariables>(&A).unwrap();
+    let vars = world.comp::<PlayerVariables>(A);
     assert_eq!(vars.get_int_list(DAILY_MISSION_ONE_TIME), vec![3001]);
-    let e = world
-        .objects
-        .get_component::<DailyMissionEntries>(&A)
-        .unwrap()
-        .0[&3001];
+    let e = world.comp::<DailyMissionEntries>(A).0[&3001];
     assert_eq!(e.status, MissionStatus::Completed);
     assert!(e.recently_completed);
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
@@ -154,12 +143,8 @@ fn level_up_then_claim_once() {
 #[test]
 fn clanless_player_gets_only_the_count() {
     let (mut world, _db, mut a) = setup(80);
-    world
-        .objects
-        .get_component_mut::<Player>(&A)
-        .unwrap()
-        .clan_id = 0;
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_MISSION_INFO, &[]));
+    world.player_mut(A).clan_id = 0;
+    send_ex(&mut world, 1, exop::EX_PLEDGE_MISSION_INFO, &[]);
     let pkts = drain(&mut a);
     assert!(info(&pkts).is_none());
     assert_eq!(count(&pkts), Some((0, 16)));
@@ -174,7 +159,7 @@ fn weekly_reset_clears_the_count() {
     let (mut world, mut db_rx, _a) = setup(80);
     crate::game_loop::helpers::set_player_var_int(&mut world, A, DAILY_MISSION_COUNT, 4);
     mission::weekly_reset(&mut world);
-    let vars = world.objects.get_component::<PlayerVariables>(&A).unwrap();
+    let vars = world.comp::<PlayerVariables>(A);
     assert_eq!(vars.get_int(DAILY_MISSION_COUNT, 0), 0);
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(c,
         db::DbCommand::DeleteCharVarForAll { var } if var == DAILY_MISSION_COUNT)));

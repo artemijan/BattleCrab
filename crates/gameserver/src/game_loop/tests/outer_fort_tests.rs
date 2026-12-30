@@ -39,11 +39,7 @@ fn army() -> (World, Rx, i32) {
             ..Default::default()
         };
         world.objects.add_components(id, flags);
-        world
-            .objects
-            .get_component_mut::<data::model::Player>(id)
-            .unwrap()
-            .class_id = 148;
+        world.player_mut(*id).class_id = 148;
     }
     for party in ids.chunks(7) {
         make_party(&mut world, party, LootRule::FindersKeepers);

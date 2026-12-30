@@ -19,14 +19,10 @@ const TCID: u32 = 2;
 const DIST: &str = data::DIST_GAME;
 
 fn kill(world: &mut World, oid: i32, lost_exp: i64) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(oid).dead = true;
     // Deep inside level 40, so a restore does not relevel them.
     let exp = world.data.experience.exp_for_level(KILL_LEVEL) + BASE_EXP;
-    let p = &mut world.objects.get_component_mut::<Player>(&oid).unwrap();
+    let p = &mut world.player_mut(oid);
     p.level = KILL_LEVEL;
     p.lost_exp_on_death = lost_exp;
     p.exp = exp;
@@ -38,12 +34,12 @@ const KILL_LEVEL: i32 = 40;
 const BASE_EXP: i64 = 100;
 
 fn level_floor(world: &World, oid: i32) -> i64 {
-    let level = world.objects.get_component::<Player>(&oid).unwrap().level;
+    let level = world.player(oid).level;
     world.data.experience.exp_for_level(level)
 }
 
 fn is_dead(world: &World, oid: i32) -> bool {
-    world.objects.get_component::<Vitals>(&oid).unwrap().dead
+    world.vitals(oid).dead
 }
 
 // ---------------------------------------------------------------------------
@@ -102,12 +98,7 @@ fn a_proposal_does_not_revive_by_itself() {
 
     assert!(is_dead(&world, CORPSE), "still dead until they accept");
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&CORPSE)
-            .unwrap()
-            .revive_request
-            .is_some(),
+        world.player(CORPSE).revive_request.is_some(),
         "but the proposal is recorded"
     );
 }
@@ -122,17 +113,9 @@ fn a_second_proposal_is_refused_while_one_is_pending() {
     kill(&mut world, CORPSE, 10_000);
 
     revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
-    let first = world
-        .objects
-        .get_component::<Player>(&CORPSE)
-        .unwrap()
-        .revive_request;
+    let first = world.player(CORPSE).revive_request;
     revive_request(&mut world, REVIVER, CORPSE, 90, 10, 10, 0, 1016, 0);
-    let second = world
-        .objects
-        .get_component::<Player>(&CORPSE)
-        .unwrap()
-        .revive_request;
+    let second = world.player(CORPSE).revive_request;
 
     assert_eq!(
         first, second,
@@ -148,14 +131,7 @@ fn a_living_player_gets_no_proposal() {
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
 
     revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&CORPSE)
-            .unwrap()
-            .revive_request
-            .is_none()
-    );
+    assert!(world.player(CORPSE).revive_request.is_none());
 }
 
 // ---------------------------------------------------------------------------
@@ -174,23 +150,15 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     kill(&mut world, CORPSE, 10_000);
     revive_request(&mut world, REVIVER, CORPSE, 40, 50, 30, 20, 1016, 0);
-    let request = world
-        .objects
-        .get_component::<Player>(&CORPSE)
-        .unwrap()
-        .revive_request
-        .expect("proposed");
+    let request = world.player(CORPSE).revive_request.expect("proposed");
     assert!((40.0..=90.0).contains(&request.restore_percent));
 
     let dialog = network::server_packets::sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT;
-    on_packet(
+    send(
         &mut world,
         TCID,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(i32::from(dialog), 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(i32::from(dialog), 1, 0),
     );
 
     assert!(!is_dead(&world, CORPSE), "back up");
@@ -206,7 +174,7 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
         (50, 30, 20),
         "the skill's HP, MP and CP, not the config defaults"
     );
-    let p = world.objects.get_component::<Player>(&CORPSE).unwrap();
+    let p = world.player(CORPSE);
     assert_eq!(
         p.exp,
         level_floor(&world, CORPSE)
@@ -228,21 +196,17 @@ fn restored_exp_relevels_and_works_off_karma() {
     let lvl40 = world.data.experience.exp_for_level(40);
     let lost = world.data.experience.exp_for_level(41) - lvl40;
     {
-        let p = &mut world.objects.get_component_mut::<Player>(&CORPSE).unwrap();
+        let p = &mut world.player_mut(CORPSE);
         p.level = 39;
         p.exp = lvl40 - 1;
         p.lost_exp_on_death = lost;
         p.reputation = -100;
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CORPSE)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(CORPSE).dead = true;
 
     do_revive_with(&mut world, CORPSE, 50, 30, 0, 100.0);
 
-    let p = world.objects.get_component::<Player>(&CORPSE).unwrap();
+    let p = world.player(CORPSE);
     assert_eq!(p.exp, lvl40 - 1 + lost);
     assert_eq!(p.level, 40, "the level comes back with the exp");
     assert!(p.reputation > -100, "karma worked off: {}", p.reputation);
@@ -263,12 +227,7 @@ fn declining_leaves_the_corpse_dead() {
     );
     assert!(is_dead(&world, CORPSE), "still dead");
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&CORPSE)
-            .unwrap()
-            .revive_request
-            .is_none(),
+        world.player(CORPSE).revive_request.is_none(),
         "and the proposal is consumed, so a new one can be made"
     );
 }
@@ -301,11 +260,11 @@ fn accepting_after_already_respawning_does_nothing() {
         .get_component_mut::<Vitals>(&CORPSE)
         .unwrap()
         .dead = false;
-    let exp_before = world.objects.get_component::<Player>(&CORPSE).unwrap().exp;
+    let exp_before = world.player(CORPSE).exp;
 
     assert!(handle_revive_answer(&mut world, CORPSE, true), "claimed");
     assert_eq!(
-        world.objects.get_component::<Player>(&CORPSE).unwrap().exp,
+        world.player(CORPSE).exp,
         exp_before,
         "no second helping of XP"
     );
@@ -329,7 +288,7 @@ fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let r = ingame_caster(&mut world, CID, REVIVER, x, y);
     let _c = ingame_caster(&mut world, TCID, CORPSE, x, y);
     for oid in [REVIVER, CORPSE] {
-        let p = world.objects.get_component_mut::<Position>(&oid).unwrap();
+        let p = world.position_mut(oid);
         p.z = z;
     }
     assert_eq!(
@@ -348,20 +307,11 @@ fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn set_clan(world: &mut World, oid: i32, clan_id: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(oid).clan_id = clan_id;
 }
 
 fn proposed(world: &World) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&CORPSE)
-        .unwrap()
-        .revive_request
-        .is_some()
+    world.player(CORPSE).revive_request.is_some()
 }
 
 /// **A single-target resurrection never works on a battlefield.** Java's
@@ -426,10 +376,7 @@ fn a_resurrection_outside_a_running_siege_is_untouched() {
     // In progress, but the corpse is nowhere near the castle.
     let (mut world, _rx) = battlefield();
     {
-        let p = world
-            .objects
-            .get_component_mut::<Position>(&CORPSE)
-            .unwrap();
+        let p = world.position_mut(CORPSE);
         p.x = 0;
         p.y = 0;
         p.z = 0;

@@ -41,11 +41,7 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     set_level_race_class(&mut world, PLAYER, 76, HUMAN, GLADIATOR);
     // The payout's exp recomputes the level from the total.
     let exp = world.data.experience.exp_for_level(76);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .exp = exp;
+    world.player_mut(PLAYER).exp = exp;
     (world, rx)
 }
 
@@ -56,20 +52,12 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
 
 fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     stand_by(world, PLAYER, npc);
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
 }
 
 fn talk(world: &mut World, npc: i32, script: &str) {
     stand_by(world, PLAYER, npc);
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {script}"));
 }
 
 fn page(file: &str, npc: i32) -> String {
@@ -249,7 +237,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     assert!(in_world(&world, id, ALICE).is_empty());
     assert!(in_world(&world, id, ELIYAH).is_empty());
     assert_eq!(in_world(&world, id, BARTON), vec![barton]);
-    let at = *world.objects.get_component::<Position>(&barton).unwrap();
+    let at = *world.position(barton);
     assert_eq!((at.x, at.y), (56005, -175536));
 
     event(&mut world, adolph, "EvilIncubator", "teamSelected");
@@ -261,10 +249,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     // `managerWorldAttack`: the picked officers go for the new monsters.
     let wave_1 = alive_monsters(&world, id);
     for officer in [barton, hayuk] {
-        let ai = world
-            .objects
-            .get_component::<data::model::npc::NpcAi>(&officer)
-            .unwrap();
+        let ai = world.comp::<data::model::npc::NpcAi>(officer);
         assert_eq!(ai.intention, data::model::npc::NpcIntention::Attack);
         assert!(
             wave_1.contains(&ai.target),

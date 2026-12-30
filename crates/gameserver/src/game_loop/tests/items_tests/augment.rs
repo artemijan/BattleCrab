@@ -32,13 +32,11 @@ fn augment_make_and_cancel() {
     confirm.write_i32(weapon);
     confirm.write_i32(lifestone);
     drain(&mut rx);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_CONFIRM_REFINER_ITEM,
-            &confirm.into_bytes(),
-        ),
+        cp::ex_opcodes::REQUEST_CONFIRM_REFINER_ITEM,
+        &confirm.into_bytes(),
     );
     let confirm_out = drain(&mut rx);
     assert!(
@@ -56,13 +54,14 @@ fn augment_make_and_cancel() {
     refine.write_i32(lifestone);
     refine.write_i32(gem);
     refine.write_i64(20);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_REFINE, &refine.into_bytes()),
+        cp::ex_opcodes::REQUEST_REFINE,
+        &refine.into_bytes(),
     );
 
-    let inv = world.objects.get_component::<Inventory>(&9900).unwrap();
+    let inv = world.bag(9900);
     assert!(inv.is_augmented(weapon), "weapon augmented");
     assert_eq!(inv.count_of(8723), 0, "life stone consumed");
     assert_eq!(inv.count_of(2130), 0, "20 gemstones consumed");
@@ -96,12 +95,13 @@ fn augment_make_and_cancel() {
     // Cancel: pays the adena fee and strips the augment.
     let mut cancel = PacketWriter::new();
     cancel.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_REFINE_CANCEL, &cancel.into_bytes()),
+        cp::ex_opcodes::REQUEST_REFINE_CANCEL,
+        &cancel.into_bytes(),
     );
-    let inv = world.objects.get_component::<Inventory>(&9900).unwrap();
+    let inv = world.bag(9900);
     assert!(!inv.is_augmented(weapon), "augment removed");
     assert_eq!(
         inv.count_of(57),
@@ -279,10 +279,11 @@ fn the_augment_window_confirms_each_slot() {
     // (1) target item: an augmentable weapon echoes back.
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM,
+        &w.into_bytes(),
     );
     assert!(
         drain(&mut rx).iter().any(|p| is_ex(
@@ -295,10 +296,11 @@ fn the_augment_window_confirms_each_slot() {
     // …a Crystal is not a weapon: refused with the system message, no echo.
     let mut w = PacketWriter::new();
     w.write_i32(crystal);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM,
+        &w.into_bytes(),
     );
     let pkts = drain(&mut rx);
     assert!(
@@ -319,10 +321,11 @@ fn the_augment_window_confirms_each_slot() {
     w.write_i32(lifestone);
     w.write_i32(gem);
     w.write_i64(20);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE,
+        &w.into_bytes(),
     );
     assert!(
         drain(&mut rx).iter().any(|p| is_ex(
@@ -335,10 +338,11 @@ fn the_augment_window_confirms_each_slot() {
     // (3) cancel window: an unaugmented item is refused…
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_CANCEL_ITEM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_CANCEL_ITEM,
+        &w.into_bytes(),
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
@@ -352,10 +356,11 @@ fn the_augment_window_confirms_each_slot() {
     }
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_CANCEL_ITEM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_CANCEL_ITEM,
+        &w.into_bytes(),
     );
     let echo = drain(&mut rx)
         .into_iter()
@@ -399,11 +404,7 @@ fn send_refine(world: &mut World, weapon: i32, lifestone: i32, gem: i32, count: 
     w.write_i32(lifestone);
     w.write_i32(gem);
     w.write_i64(count);
-    on_packet(
-        world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_REFINE, &w.into_bytes()),
-    );
+    send_ex(world, 1, cp::ex_opcodes::REQUEST_REFINE, &w.into_bytes());
 }
 
 /// `AbstractRefinePacket.isValid(player)`: a private store refuses the refine
@@ -411,13 +412,8 @@ fn send_refine(world: &mut World, weapon: i32, lifestone: i32, gem: i32, count: 
 /// "inappropriate conditions". Nothing is spent.
 #[test]
 fn a_private_store_refuses_the_refine() {
-    use data::model::inventory::Inventory;
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9920);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&9920)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(9920).store_type = 1;
     send_refine(&mut world, weapon, lifestone, gem, 20);
     let pkts = drain(&mut rx);
     assert!(has_sm(
@@ -432,7 +428,7 @@ fn a_private_store_refuses_the_refine() {
         pkts.iter()
             .any(|p| is_ex(p, server_packets::opcodes::EX_VARIATION_RESULT))
     );
-    let inv = world.objects.get_component::<Inventory>(&9920).unwrap();
+    let inv = world.bag(9920);
     assert!(!inv.is_augmented(weapon));
     assert_eq!(
         (inv.count_of(8723), inv.count_of(2130)),
@@ -452,10 +448,11 @@ fn an_open_enchant_window_refuses_the_target_silently() {
     );
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_TARGET_ITEM,
+        &w.into_bytes(),
     );
     let pkts = drain(&mut rx);
     assert_eq!(
@@ -472,21 +469,13 @@ fn an_open_enchant_window_refuses_the_target_silently() {
 /// does, so its options only apply once it is put back on.
 #[test]
 fn refining_a_worn_weapon_takes_it_off() {
-    use data::model::inventory::Inventory;
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9922);
     items::use_equipable_item(&mut world, 1, 9922, weapon);
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&9922)
-            .unwrap()
-            .paperdoll_slot_of(weapon)
-            .is_some()
-    );
+    assert!(world.bag(9922).paperdoll_slot_of(weapon).is_some());
     drain(&mut rx);
     world.force_rolls(std::iter::repeat_n(0, 8));
     send_refine(&mut world, weapon, lifestone, gem, 20);
-    let inv = world.objects.get_component::<Inventory>(&9922).unwrap();
+    let inv = world.bag(9922);
     assert!(inv.is_augmented(weapon));
     assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
 }
@@ -526,10 +515,11 @@ fn a_worn_item_s_unequip_is_reported_after_the_result() {
     drain(&mut rx);
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_REFINE_CANCEL, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_REFINE_CANCEL,
+        &w.into_bytes(),
     );
     assert_eq!(
         updates_around(
@@ -538,10 +528,7 @@ fn a_worn_item_s_unequip_is_reported_after_the_result() {
         ),
         (1, true)
     );
-    let inv = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&9925)
-        .unwrap();
+    let inv = world.bag(9925);
     assert!(!inv.is_augmented(weapon));
     assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
 }
@@ -556,10 +543,11 @@ fn the_wrong_gemstone_count_is_named() {
     w.write_i32(lifestone);
     w.write_i32(gem);
     w.write_i64(19);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE,
+        &w.into_bytes(),
     );
     let pkts = drain(&mut rx);
     assert!(has_sm(
@@ -586,19 +574,17 @@ fn the_commission_echo_carries_java_s_unknowns() {
 /// Java's `reduceAdena(…, true)` and the handler each said it.
 #[test]
 fn an_unpaid_cancel_says_not_enough_adena_once() {
-    use data::model::inventory::Inventory;
     let (mut world, mut rx, weapon, ..) = refine_setup(9924);
     world
-        .objects
-        .get_component_mut::<Inventory>(&9924)
-        .unwrap()
+        .bag_mut(9924)
         .set_augmentation(weapon, 8723, 4001, 4002);
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_REFINE_CANCEL, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_REFINE_CANCEL,
+        &w.into_bytes(),
     );
     let pkts = drain(&mut rx);
     let not_enough = ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
@@ -606,11 +592,5 @@ fn an_unpaid_cancel_says_not_enough_adena_once() {
         .filter(|id| *id == server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA)
         .count();
     assert_eq!(not_enough, 1);
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&9924)
-            .unwrap()
-            .is_augmented(weapon)
-    );
+    assert!(world.bag(9924).is_augmented(weapon));
 }

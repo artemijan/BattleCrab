@@ -34,14 +34,10 @@ fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// Wound the player so every regen branch has headroom to work in.
 fn wound(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = 1.0;
     v.cur_mp = 1.0;
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&oid)
-        .unwrap()
-        .cur_cp = 0.0;
+    world.comp_mut::<PlayerVitals>(oid).cur_cp = 0.0;
 }
 
 /// Put the player in a locomotion state: `Movement` present = moving, and
@@ -71,11 +67,7 @@ fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
     } else {
         world.objects.remove_component::<Movement>(&oid);
     }
-    world
-        .objects
-        .get_component_mut::<Speeds>(&oid)
-        .unwrap()
-        .running = running;
+    world.comp_mut::<Speeds>(oid).running = running;
 }
 
 /// One regen tick's HP gain, from a fixed wounded start.
@@ -310,9 +302,7 @@ fn stat_by_move_type_applies_only_in_its_own_state() {
     let standing_bare = hp_gain_per_tick(&mut world);
 
     world
-        .objects
-        .get_component_mut::<StatModifiers>(&PLAYER)
-        .unwrap()
+        .comp_mut::<StatModifiers>(PLAYER)
         .by_move_type
         .insert((Stat::RegenerateHpRate, MoveType::Running), 50.0);
 

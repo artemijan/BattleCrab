@@ -35,18 +35,17 @@ fn two_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
 /// accept, forming a channel led by 3001.
 fn form_channel(world: &mut World) {
     inventory::add_inventory_item(world, 3001, STRATEGY_GUIDE, 1);
-    on_packet(
+    send_ex(
         world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
-            &name_body("P3004"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body("P3004"),
     );
-    on_packet(
+    send_ex(
         world,
         3,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &int_body(1)),
+        cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC,
+        &int_body(1),
     );
 }
 
@@ -56,13 +55,11 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     let mut rxs = two_parties(&mut world);
 
     // Without the forming right: SM 1574, no invite lands.
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
-            &name_body("P3003"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body("P3003"),
     );
     assert!(ids_after_opcode(&drain(&mut rxs[0]), opcodes::SYSTEM_MESSAGE).contains(
         &sm_ids::COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN
@@ -70,13 +67,11 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     assert!(drain(&mut rxs[2]).is_empty());
 
     // A non-leader inviter: SM 1593.
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
-            &name_body("P3003"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body("P3003"),
     );
     assert!(
         ids_after_opcode(&drain(&mut rxs[1]), opcodes::SYSTEM_MESSAGE)
@@ -86,13 +81,11 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     // With the Strategy Guide, inviting through *member* P3004: the dialog
     // goes to B's leader P3003.
     inventory::add_inventory_item(&mut world, 3001, STRATEGY_GUIDE, 1);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
-            &name_body("P3004"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body("P3004"),
     );
     let leader_pkts = drain(&mut rxs[2]);
     assert!(
@@ -111,10 +104,11 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     );
 
     // Accept: the channel forms around A, B joins.
-    on_packet(
+    send_ex(
         &mut world,
         3,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC, &int_body(1)),
+        cp::ex_opcodes::REQUEST_EX_ACCEPT_JOIN_MPCC,
+        &int_body(1),
     );
     assert_eq!(world.command_channels.len(), 1);
     let cc = world.command_channels.values().next().unwrap();
@@ -143,13 +137,11 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     assert!(b_pkts.iter().any(|p| is_ex(p, opcodes::EX_OPEN_MPCC)));
 
     // Re-inviting an already-channelled party: SM 1594.
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
-            &name_body("P3003"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
+        &name_body("P3003"),
     );
     assert!(
         ids_after_opcode(&drain(&mut rxs[0]), opcodes::SYSTEM_MESSAGE)
@@ -167,13 +159,11 @@ fn ousting_the_second_party_disbands_the_channel() {
     }
 
     // A non-CC-leader oust: SM 50.
-    on_packet(
+    send_ex(
         &mut world,
         3,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
-            &name_body("P3001"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
+        &name_body("P3001"),
     );
     assert!(
         ids_after_opcode(&drain(&mut rxs[2]), opcodes::SYSTEM_MESSAGE)
@@ -183,13 +173,11 @@ fn ousting_the_second_party_disbands_the_channel() {
 
     // The CC leader ousts B (named by its member): both parties' windows
     // close and the channel dies (fewer than two parties remain).
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
-            &name_body("P3004"),
-        ),
+        cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
+        &name_body("P3004"),
     );
     assert!(world.command_channels.is_empty());
     let b_pkts = drain(&mut rxs[3]);
@@ -235,13 +223,11 @@ fn roster_query_answers_with_the_party_members() {
         drain(rx);
     }
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_MPCC_SHOW_PARTY_MEMBERS_INFO,
-            &int_body(3003),
-        ),
+        cp::ex_opcodes::REQUEST_EX_MPCC_SHOW_PARTY_MEMBERS_INFO,
+        &int_body(3003),
     );
     let pkts = drain(&mut rxs[0]);
     let info = pkts
@@ -372,13 +358,11 @@ fn mpcc_room_lifecycle() {
     assert_eq!(r.read_i32().unwrap(), 1, "one room total");
 
     // A solo player joins: add-row + SM 3003 to the room, window to joiner.
-    on_packet(
+    send_ex(
         &mut world,
         5,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_JOIN_MPCC_ROOM,
-            &int_body(room_id),
-        ),
+        cp::ex_opcodes::REQUEST_EX_JOIN_MPCC_ROOM,
+        &int_body(room_id),
     );
     let joiner_pkts = drain(&mut solo_rx);
     assert!(
@@ -412,10 +396,11 @@ fn mpcc_room_lifecycle() {
     assert_eq!(r.read_i32().unwrap(), 2, "two in the room");
 
     // Withdraw: SM 2997 and back on the waiting list.
-    on_packet(
+    send_ex(
         &mut world,
         5,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_WITHDRAW_MPCC_ROOM, &[]),
+        cp::ex_opcodes::REQUEST_EX_WITHDRAW_MPCC_ROOM,
+        &[],
     );
     assert!(
         ids_after_opcode(&drain(&mut solo_rx), opcodes::SYSTEM_MESSAGE)
@@ -425,10 +410,11 @@ fn mpcc_room_lifecycle() {
     drain(&mut rxs[0]);
 
     // Dismiss: SM 2994 + ExDissmissMPCCRoom, room gone.
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_DISMISS_MPCC_ROOM, &[]),
+        cp::ex_opcodes::REQUEST_EX_DISMISS_MPCC_ROOM,
+        &[],
     );
     let pkts = drain(&mut rxs[0]);
     assert!(
@@ -536,9 +522,7 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
     );
     let ground = the_ground_item(&world);
     let g = world
-        .objects
-        .get_component::<model::components::commerce::GroundItem>(&ground)
-        .unwrap()
+        .comp::<model::components::commerce::GroundItem>(ground)
         .clone();
     assert_eq!(g.owner_id, 3001, "owned by the CC leader");
     assert!(g.owner_until_tick > world.tick);
@@ -595,9 +579,7 @@ fn ordinary_drop_is_killer_protected_for_15s() {
     );
     let ground = the_ground_item(&world);
     let g = world
-        .objects
-        .get_component::<model::components::commerce::GroundItem>(&ground)
-        .unwrap()
+        .comp::<model::components::commerce::GroundItem>(ground)
         .clone();
     assert_eq!(g.owner_id, 3001, "killer-owned");
     assert_eq!(g.owner_until_tick, world.tick + 150, "15 s protection");

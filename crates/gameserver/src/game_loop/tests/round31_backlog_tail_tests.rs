@@ -55,11 +55,7 @@ fn run_until_arrived(world: &mut World, oid: i32) {
 }
 
 fn pawn_offset_of_player(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<MoveToPawnState>(&ME)
-        .unwrap()
-        .offset
+    world.comp::<MoveToPawnState>(ME).offset
 }
 
 /// `PlayerAI` keeps `CreatureAI.onActionArrived`: the end of a direct chase
@@ -91,11 +87,7 @@ fn a_player_chase_leg_ends_in_stop_move() {
 fn a_player_walk_ends_without_stop_move() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = player_on_a_chase_leg(&mut world);
-    world
-        .objects
-        .get_component_mut::<MoveToPawnState>(&ME)
-        .unwrap()
-        .offset = 0;
+    world.comp_mut::<MoveToPawnState>(ME).offset = 0;
     drain(&mut rx);
 
     run_until_arrived(&mut world, ME);
@@ -151,24 +143,13 @@ fn stopping_a_chase_zeroes_its_offset() {
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 5, 300, 0, 0);
     let leg = last_leg(&world);
     world.objects.add_components(&MOB, leg);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .pawn_offset = 40;
+    world.comp_mut::<NpcAi>(MOB).pawn_offset = 40;
     drain(&mut rx);
 
     crate::game_loop::space::position::stop_movement(&mut world, MOB);
     crate::game_loop::space::position::stop_movement(&mut world, ME);
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .pawn_offset,
-        0
-    );
+    assert_eq!(world.comp::<NpcAi>(MOB).pawn_offset, 0);
     assert_eq!(pawn_offset_of_player(&world), 0);
     let pkts = drain(&mut rx);
     assert!(pkts.iter().any(|p| is_for(p, opcodes::STOP_MOVE, MOB)));
@@ -236,10 +217,7 @@ fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
     // A D-grade Bastard Sword in the right hand.
     let pkts = log_in(&mut world, vec![paperdoll_row(0x3100_0001, 69, 5)]);
 
-    let ep = *world
-        .objects
-        .get_component::<ExpertisePenalty>(&ME)
-        .unwrap();
+    let ep = *world.comp::<ExpertisePenalty>(ME);
     assert_eq!((ep.weapon, ep.armor), (1, 0));
     let etc = etc_status_updates(&pkts);
     assert_eq!(etc.len(), 1, "the burst's EtcStatusUpdate only");
@@ -271,7 +249,7 @@ fn a_weight_band_at_login_rides_the_enter_world_burst() {
         vec![item_row_at(0x3100_0002, BRICK, 1_000_000, "INVENTORY", 0)],
     );
 
-    let wp = *world.objects.get_component::<WeightPenalty>(&ME).unwrap();
+    let wp = *world.comp::<WeightPenalty>(ME);
     assert_eq!((wp.level, wp.overloaded), (4, true));
     let etc = etc_status_updates(&pkts);
     assert_eq!(etc.len(), 1, "the burst's EtcStatusUpdate only");

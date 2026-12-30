@@ -72,10 +72,7 @@ fn has_skill(world: &World, skill_id: i32) -> bool {
 
 /// Set the enchant level of an already-owned instance.
 fn set_enchant(world: &mut World, item_id: i32, level: i32) {
-    let inv = world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap();
+    let inv = world.bag_mut(PLAYER);
     assert!(
         inv.set_item_enchant_level(item_id, level),
         "item {item_id} is owned"
@@ -237,7 +234,7 @@ fn a_complete_set_adds_its_flat_base_stats() {
     .into();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let base = |w: &World| {
-        let b = w.objects.get_component::<BaseStats>(&PLAYER).unwrap();
+        let b = w.comp::<BaseStats>(PLAYER);
         [b.str_, b.dex, b.con, b.int_, b.wit, b.men, b.luc, b.cha]
     };
     let before = base(&world);
@@ -350,9 +347,7 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
         .unwrap()
         .level = 80;
     let cloak_worn = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
+        w.bag(PLAYER)
             .equipped_items()
             .iter()
             .any(|i| i.item_id == ZAKENS_CLOAK)
@@ -391,11 +386,7 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
     const DIMENSIONAL_CLOAK: i32 = 37093;
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .level = 90;
+    world.player_mut(PLAYER).level = 90;
     // Expertise R.
     let r_grade = world
         .data
@@ -404,12 +395,7 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
         .unwrap()
         .crystal_type
         .level();
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(239, r_grade);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(239, r_grade);
     let cloak = oid_of(DIMENSIONAL_CLOAK);
     {
         let World { objects, data, .. } = &mut world;
@@ -417,7 +403,7 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
         inv.add_item(&data.item_data, cloak, DIMENSIONAL_CLOAK, 1);
     }
     let cloak_row = |world: &World, available: bool| {
-        let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+        let inv = world.bag(PLAYER);
         let change =
             data::model::inventory::ItemChange::Modified(*inv.by_object_id(cloak).unwrap());
         let owner = network::enter_world::OwnerRows {
@@ -445,6 +431,6 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
     // And a player, not only a GM, can then wear it.
     unequip(&mut world, &mut rx, TWILIGHT_TUNIC);
     unequip(&mut world, &mut rx, DIMENSIONAL_CLOAK);
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     assert!(inv.paperdoll_slot_of(cloak).is_some());
 }

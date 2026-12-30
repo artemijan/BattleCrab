@@ -74,40 +74,21 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 10;
+    world.player_mut(3001).level = 10;
     world.id_pool = 0x3000_0000..0x3000_0100;
     handle_request_bypass_to_server(
         &mut world,
         1,
         &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
     );
-    let clan_id = world
-        .objects
-        .get_component::<Player>(&3001)
-        .unwrap()
-        .clan_id;
+    let clan_id = world.player(3001).clan_id;
     // A fresh (level 0) clan: `calculatePledgeClass`'s `default` arm.
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .pledge_class,
-        1
-    );
+    assert_eq!(world.player(3001).pledge_class, 1);
     drain(&mut a_rx);
 
     clans::set_clan_level(&mut world, clan_id, 5);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .pledge_class,
+        world.player(3001).pledge_class,
         1,
         "no recompute on the level change"
     );
@@ -171,11 +152,7 @@ fn clan_advent_aura_tracks_leader_online_state() {
         },
     );
     for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
 
     let has_advent = |world: &World, oid: i32| has_buff(world, oid, 19009);
@@ -264,11 +241,7 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
         },
     );
     for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
     let has_advent = |world: &World, oid: i32| has_buff(world, oid, 19009);
     let relight =
@@ -295,11 +268,7 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     // …but the leader themselves always qualifies, with no online check —
     // they are plainly online to have changed profession at all.
     let _c = ingame_player(&mut world, 3, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(3001).clan_id = clan_id;
     relight(&mut world, 3001);
     assert!(has_advent(&world, 3001), "the leader re-lights their own");
 }
@@ -412,10 +381,11 @@ fn ex_pledge_level_up_packet() {
     }
     drain_db(&mut db_rx);
     drain(&mut a_rx);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP, &[]),
+        network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP,
+        &[],
     );
     assert_eq!(world.clans[&5000].level, 6);
     assert_eq!(world.clans[&5000].reputation_score, 35_000);
@@ -428,10 +398,11 @@ fn ex_pledge_level_up_packet() {
 
     world.clans.get_mut(&5000).unwrap().level = 15;
     world.clans.get_mut(&5000).unwrap().reputation_score = 100_000_000;
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP, &[]),
+        network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP,
+        &[],
     );
     assert_eq!(world.clans[&5000].level, 15);
     assert!(
@@ -460,11 +431,7 @@ fn rank_privs_edit_and_refresh() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001, 3002]);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .power_grade = 5;
+    world.player_mut(3002).power_grade = 5;
     drain_db(&mut db_rx);
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -482,14 +449,7 @@ fn rank_privs_edit_and_refresh() {
     let privs = model::clan::CL_JOIN_CLAN | model::clan::CL_VIEW_WAREHOUSE;
     clans::handle_request_pledge_power(&mut world, 1, &pledge_power_body(5, 2, Some(privs)));
     assert_eq!(world.clans[&5000].rank_privs_of(5), privs);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .clan_privs,
-        privs
-    );
+    assert_eq!(world.player(3002).clan_privs, privs);
     assert!(drain_db(&mut db_rx)
         .iter()
         .any(|c| matches!(c, db::DbCommand::SaveClanRankPrivs { clan_id: 5000, rank: 5, privs: p } if *p == privs)));
@@ -539,11 +499,7 @@ fn member_power_grade_and_info_panes() {
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001, 3002]);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .power_grade = 5;
+    world.player_mut(3002).power_grade = 5;
     drain_db(&mut db_rx);
 
     // A plain member without CL_MANAGE_RANKS cannot re-rank.
@@ -571,14 +527,7 @@ fn member_power_grade_and_info_panes() {
         &member_grade_body("P3002", 4),
     );
     assert_eq!(world.clans[&5000].member(3002).unwrap().power_grade, 4);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .power_grade,
-        4
-    );
+    assert_eq!(world.player(3002).power_grade, 4);
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
             &server_packets::sm_ids::CLAN_MEMBER_C1_S_PRIVILEGE_LEVEL_HAS_BEEN_CHANGED_TO_S2
@@ -632,21 +581,21 @@ fn enter_world_derives_privs_from_rank_table() {
 
     // Stale stored values, as if loaded from an out-of-date characters row.
     {
-        let p = world.objects.get_component_mut::<Player>(&3002).unwrap();
+        let p = world.player_mut(3002);
         p.clan_privs = 999;
         p.power_grade = 0;
-        let l = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let l = world.player_mut(3001);
         l.clan_privs = 0;
         l.power_grade = 0;
     }
     clans::on_enter_world(&mut world, 1, 3001);
     clans::on_enter_world(&mut world, 2, 3002);
-    let l = world.objects.get_component::<Player>(&3001).unwrap();
+    let l = world.player(3001);
     assert_eq!(
         (l.clan_privs, l.power_grade),
         (model::clan::ALL_CLAN_PRIVILEGES, 1)
     );
-    let p = world.objects.get_component::<Player>(&3002).unwrap();
+    let p = world.player(3002);
     assert_eq!((p.clan_privs, p.power_grade), (0x0C, 5));
 }
 
@@ -677,11 +626,7 @@ fn an_officer_re_ranks_only_within_their_own_standing() {
     for (member, grade) in clan.members.iter_mut().zip([1, 5, 2, 8]) {
         member.power_grade = grade;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_privs = CL_MANAGE_RANKS | CL_JOIN_CLAN;
+    world.player_mut(3002).clan_privs = CL_MANAGE_RANKS | CL_JOIN_CLAN;
     // The member's rank after `client_id` asked for `grade`.
     let set = |world: &mut World, client_id: u32, oid: i32, grade: i32| {
         clans::handle_request_pledge_set_member_power_grade(

@@ -5,7 +5,6 @@
 
 use super::*;
 use data::model::components::skills::Buffs;
-use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
@@ -145,7 +144,7 @@ fn faceoff_refuses_someone_elses_heal() {
         ..Default::default()
     };
     {
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         (v.max_hp, v.cur_hp) = (5000, 1000.0);
     }
     effects::apply_skill_effects(&mut world, OTHER, PLAYER, &heal);

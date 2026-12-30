@@ -47,19 +47,14 @@ fn attack_traits_merge_onto_an_identity_of_one() {
     );
 
     merge_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
-    let traits = world
-        .objects
-        .get_component::<model::components::stats::AttackTraits>(&ATTACKER)
-        .expect("the accumulator exists");
+    let traits = world.comp::<model::components::stats::AttackTraits>(ATTACKER);
     assert!((traits.values[&beast] - 1.30).abs() < 1e-9, "1.0 + 30/100");
 
     // A second grant stacks; removing one leaves the other.
     merge_attack_traits(&mut world, ATTACKER, &[(beast, 0.20)]);
     assert!(
         (world
-            .objects
-            .get_component::<model::components::stats::AttackTraits>(&ATTACKER)
-            .unwrap()
+            .comp::<model::components::stats::AttackTraits>(ATTACKER)
             .values[&beast]
             - 1.50)
             .abs()
@@ -69,9 +64,7 @@ fn attack_traits_merge_onto_an_identity_of_one() {
     remove_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
     assert!(
         !world
-            .objects
-            .get_component::<model::components::stats::AttackTraits>(&ATTACKER)
-            .unwrap()
+            .comp::<model::components::stats::AttackTraits>(ATTACKER)
             .values
             .contains_key(&beast),
         "back at 1.0 → the entry goes, so `hasAttackTrait` is false again"
@@ -332,8 +325,6 @@ fn the_auto_attack_trait_bonus_multiplies_weapon_and_weakness() {
 /// unarmed one carries no weapon trait to defend against.
 #[test]
 fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
-    use data::model::components::stats::Vitals;
-
     let swing = |trait_pct: Option<f64>| {
         let (mut world, _db, _l) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
@@ -368,7 +359,7 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
         // Room for a big hit: a swing's damage is a whole number, and on a
         // small one the rounding would hide the ratio.
         let max = 10_000_000.0;
-        let v = world.objects.get_component_mut::<Vitals>(&npc_oid).unwrap();
+        let v = world.vitals_mut(npc_oid);
         v.max_hp = max as i32;
         v.cur_hp = max;
         // No random spread, and every roll the swing takes forced, so the two
@@ -376,22 +367,13 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
         // the RNG made this compare two independently-rolled swings, which is
         // flaky by construction — it failed roughly one full-suite run in ten.
         // Order: miss(1000), shield rate(100), shield perfect(100), crit(100).
-        let stats = world
-            .objects
-            .get_component_mut::<CombatStats>(&ATTACKER)
-            .unwrap();
+        let stats = world.comp_mut::<CombatStats>(ATTACKER);
         stats.random_dmg = 0;
         stats.p_atk = 100_000.0;
         world.force_rolls([0, 99, 99, 99]);
         combat::do_auto_attack(&mut world, ATTACKER, npc_oid);
         // Up to the hit and no further: nothing else may move the HP.
-        let taken = |world: &World| {
-            max - world
-                .objects
-                .get_component::<Vitals>(&npc_oid)
-                .unwrap()
-                .cur_hp
-        };
+        let taken = |world: &World| max - world.vitals(npc_oid).cur_hp;
         for _ in 0..40 {
             advance_ticks(&mut world, 1);
             if taken(&world) > 0.0 {
@@ -415,8 +397,6 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
 /// auto-attack's `calcAttackTraitBonus`.
 #[test]
 fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
-    use data::model::components::stats::Vitals;
-
     let hit = |with_trait: bool| {
         let (mut world, _db, _l) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
@@ -431,11 +411,7 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
         );
         world.objects.add_components(&npc_oid, cs);
         drain(&mut a_rx);
-        world
-            .objects
-            .get_component_mut::<CombatStats>(&ATTACKER)
-            .unwrap()
-            .random_dmg = 0;
+        world.comp_mut::<CombatStats>(ATTACKER).random_dmg = 0;
         {
             let World { objects, data, .. } = &mut world;
             let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
@@ -471,23 +447,11 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
             race_modifier: 1.0,
         }];
 
-        let max = world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .max_hp as f64;
-        world
-            .objects
-            .get_component_mut::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp = max;
+        let max = world.vitals(npc_oid).max_hp as f64;
+        world.vitals_mut(npc_oid).cur_hp = max;
         world.force_rolls([0, 50]);
         effects::apply_skill_effects(&mut world, ATTACKER, npc_oid, &skill);
-        max - world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp
+        max - world.vitals(npc_oid).cur_hp
     };
 
     let plain = hit(false);

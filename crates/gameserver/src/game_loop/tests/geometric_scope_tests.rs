@@ -5,7 +5,6 @@
 use super::*;
 
 use crate::game_loop::skills::affect::targets_affected;
-use data::model::components::space::Position;
 use data::model::skill::Skill;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
@@ -32,11 +31,7 @@ fn geo_skill(scope: AffectScope, fan_range: [i32; 4], affect_range: i32) -> Skil
 }
 
 fn face(world: &mut World, oid: i32, heading: i32) {
-    world
-        .objects
-        .get_component_mut::<Position>(&oid)
-        .unwrap()
-        .heading = heading;
+    world.position_mut(oid).heading = heading;
 }
 
 /// Heading units for a given degree bearing (Java divides by 182.044444444).

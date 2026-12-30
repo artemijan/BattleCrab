@@ -37,10 +37,7 @@ pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
 pub(super) fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
     let (mut world, rx) = ti_world(80);
     set_level_class(&mut world, PLAYER, 80, class);
-    let p = world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap();
+    let p = world.player_mut(PLAYER);
     p.race = race;
     p.base_class_id = class;
     let flags = AdminFlags {
@@ -150,10 +147,7 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     let (x, y, z) = pos_of(&world, mccoy).unwrap();
     stand(&mut world, PLAYER, (x + 40, y, z));
     talk(&mut world, mccoy, Q10553);
-    let quests = world
-        .objects
-        .get_component::<data::model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let quests = world.comp::<data::model::components::social::Quests>(PLAYER);
     assert_eq!(
         quests.0.get(Q10553).map(|qs| qs.state),
         Some(data::model::quest::state::COMPLETED)
@@ -358,10 +352,7 @@ fn the_halls_of_the_powers_awaken_a_balthus_knight() {
             "{class}: {page}"
         );
         menu(&mut world, PLAYER, keeper, 10338, reply);
-        let p = world
-            .objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap();
+        let p = world.player(PLAYER);
         assert_eq!((p.class_id, p.race), (becomes, race));
     }
 }
@@ -381,10 +372,7 @@ fn faeron_village_awakens_an_ertheia() {
         assert!(page.contains(&format!("reply={reply}")), "{page}");
         drain(&mut rx);
         menu(&mut world, PLAYER, navari, 10338, reply);
-        let p = world
-            .objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap();
+        let p = world.player(PLAYER);
         assert_eq!(p.class_id, becomes);
         // Round 6: the class-transfer flash and the banner with its effect.
         let seen = drain(&mut rx);
@@ -512,10 +500,7 @@ fn a_balthus_reward_takes_no_quest_rate() {
     world.cfg.rates.rate_quest_reward_sp = 2.0;
     let stig = npc_here(&mut world, 34361);
     let before = {
-        let p = world
-            .objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap();
+        let p = world.player(PLAYER);
         (p.exp, p.sp)
     };
     quests::dispatch::notify_menu_select(
@@ -526,10 +511,7 @@ fn a_balthus_reward_takes_no_quest_rate() {
         "menu_select?ask=10552&reply=10",
     );
     assert!(quest_completed(&world, PLAYER, Q10552));
-    let p = world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap();
+    let p = world.player(PLAYER);
     assert_eq!(p.exp - before.0, 414_745_398);
     assert_eq!(p.sp - before.1, 50_000);
 }

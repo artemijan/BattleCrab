@@ -44,15 +44,13 @@ pub(crate) fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
 /// fighting (hate seeded, calm-after-spawn over, timeout far away).
 fn force_attack(world: &mut World, npc: i32, target: i32) {
     world
-        .objects
-        .get_component_mut::<AggroList>(&npc)
-        .unwrap()
+        .comp_mut::<AggroList>(npc)
         .0
         .entry(target)
         .or_default()
         .hate = 100.0;
     let tick = world.tick;
-    let ai = world.objects.get_component_mut::<NpcAi>(&npc).unwrap();
+    let ai = world.comp_mut::<NpcAi>(npc);
     ai.intention = NpcIntention::Attack;
     ai.global_aggro = 0;
     ai.attack_timeout_tick = tick + 10_000;
@@ -271,23 +269,16 @@ fn a_timed_out_swinging_monster_in_view_does_not_teleport() {
         .spawn_loc = (800, 800, 0);
     force_attack(&mut world, NPC_OID, PLAYER);
     let tick = world.tick;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&NPC_OID)
-        .unwrap()
-        .attack_timeout_tick = tick; // expired
+    world.comp_mut::<NpcAi>(NPC_OID).attack_timeout_tick = tick; // expired
     {
-        let st = world
-            .objects
-            .get_component_mut::<AttackState>(&NPC_OID)
-            .unwrap();
+        let st = world.comp_mut::<AttackState>(NPC_OID);
         st.stance_until_tick = tick + 150; // swung moments ago → `isInCombat()`
         st.auto_attacking = true;
     }
     drain(&mut rx);
 
     advance_world(&mut world, 10);
-    let pos = world.objects.get_component::<Position>(&NPC_OID).unwrap();
+    let pos = world.position(NPC_OID);
     assert_ne!(
         (pos.x, pos.y),
         (800, 800),
@@ -305,22 +296,14 @@ fn a_timed_out_idle_monster_with_company_stays_put() {
     aggressive_template(&mut world, 300);
     let mut rx = ingame_player(&mut world, CID, PLAYER, 900, 0, 0);
     add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&NPC_OID)
-        .unwrap()
-        .spawn_loc = (800, 800, 0);
+    world.comp_mut::<model::npc::Npc>(NPC_OID).spawn_loc = (800, 800, 0);
     force_attack(&mut world, NPC_OID, PLAYER);
     let tick = world.tick;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&NPC_OID)
-        .unwrap()
-        .attack_timeout_tick = tick; // expired, but it never swung
+    world.comp_mut::<NpcAi>(NPC_OID).attack_timeout_tick = tick; // expired, but it never swung
     drain(&mut rx);
 
     advance_world(&mut world, 10);
-    let pos = world.objects.get_component::<Position>(&NPC_OID).unwrap();
+    let pos = world.position(NPC_OID);
     assert_eq!(
         (pos.x, pos.y),
         (0, 0),

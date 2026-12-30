@@ -159,7 +159,7 @@ fn joel_goes_for_a_regenerated_kanilov() {
     drain(&mut rx);
     let kanilov = spawn_npc_at(&mut world, KANILOV, SPOT.0 + 200, SPOT.1, SPOT.2, 0).unwrap();
     assert!(says(&drain(&mut rx), 1_033_804), "Kanilov appeared again");
-    let ai = world.objects.get_component::<NpcAi>(&joel).unwrap();
+    let ai = world.comp::<NpcAi>(joel);
     assert_eq!((ai.intention, ai.target), (NpcIntention::Attack, kanilov));
     assert!(
         world
@@ -258,13 +258,7 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
         BATTLEFIELD.1,
         BATTLEFIELD.2,
     );
-    let kills = |world: &World| {
-        world
-            .objects
-            .get_component::<Player>(&PLAYER)
-            .unwrap()
-            .pvp_kills
-    };
+    let kills = |world: &World| world.player(PLAYER).pvp_kills;
     crate::scripts::ai::areas::gainak_underground::gainak_siege::on_player_death(
         &mut world, PLAYER, victim,
     );

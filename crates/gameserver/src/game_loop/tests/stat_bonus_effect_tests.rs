@@ -12,17 +12,13 @@ const OTHER: i32 = 3002;
 #[test]
 fn rear_damage_counts_from_behind() {
     use crate::game_loop::combat::do_attack_multipliers;
-    use data::model::components::space::Position;
+
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let _b = ingame_caster(&mut world, 2, OTHER, 50, 0);
     set_mul_modifier(&mut world, PLAYER, Stat::RearDamageRate, 1.5);
     let face = |world: &mut World, heading| {
-        world
-            .objects
-            .get_component_mut::<Position>(&OTHER)
-            .unwrap()
-            .heading = heading;
+        world.position_mut(OTHER).heading = heading;
     };
     // Facing away from the attacker (+x): the attacker is behind.
     face(&mut world, 0);

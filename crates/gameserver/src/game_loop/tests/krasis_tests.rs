@@ -17,10 +17,7 @@ const TOKEN: i32 = 17624;
 
 /// Pretends the daily reset has passed.
 fn reset_daily(world: &mut World, quest: &str) {
-    let quests = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
     let qs = quests.0.get_mut(quest).unwrap();
     qs.vars
         .insert(model::quest::RESTART_VAR.to_string(), "1".to_string());

@@ -18,21 +18,13 @@ fn quest_q00623_the_finest_food() {
     register_npc(&mut world, 21318, "Monster", 71);
     add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 71;
+    world.player_mut(3001).level = 71;
     let q = "Q00623_TheFinestFood";
-    handle_request_bypass_to_server(
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31521-03.htm")),
+        &format!("npc_{NPC_OID}_Script {q} 31521-03.htm"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Two ingredients full and horn one short, so a single antelope kill tops
@@ -54,10 +46,10 @@ fn quest_q00623_the_finest_food() {
     // Turn in: force reward roll 0 (< 120) → Ring of Aurakyra + 25000 adena, exit.
     let a = item_count(&world, 3001, 57);
     world.force_roll(0);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31521-06.html")),
+        &format!("npc_{NPC_OID}_Script {q} 31521-06.html"),
     );
     assert_eq!(item_count(&world, 3001, 6849), 1, "ring reward");
     assert_eq!(item_count(&world, 3001, 57), a + 25000, "25000 adena");
@@ -83,21 +75,13 @@ fn quest_q00617_gather_the_flames() {
     add_test_npc(&mut world, NPC_OID, 31539, "Folk", 70, 100, 0, 0); // Vulcan
     add_test_npc(&mut world, NPC_OID + 1, 32049, "Folk", 70, 100, 0, 0); // Rooney
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 74;
+    world.player_mut(3001).level = 74;
     let q = "Q00617_GatherTheFlames";
-    handle_request_bypass_to_server(
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31539-03.htm")),
+        &format!("npc_{NPC_OID}_Script {q} 31539-03.htm"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Kill 22634 (threshold 639): roll(1000)=0 < 639 → 2 torches (plain giveItems).
@@ -110,10 +94,10 @@ fn quest_q00617_gather_the_flames() {
     // Vulcan: 1000 torches → one random S-grade recipe (force index 0 → 6881).
     give_item(&mut world, 3001, 0x7264_0000, 7264, 998);
     // F67: "I don't want to trade right now" keeps the torches.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31539-06.html")),
+        &format!("npc_{NPC_OID}_Script {q} 31539-06.html"),
     );
     assert_eq!(
         item_count(&world, 3001, 7264),
@@ -121,10 +105,10 @@ fn quest_q00617_gather_the_flames() {
         "declining pays nothing"
     );
     world.force_roll(0); // getRandomEntry index
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31539-07.html")),
+        &format!("npc_{NPC_OID}_Script {q} 31539-07.html"),
     );
     assert_eq!(item_count(&world, 3001, 6881), 1, "random S-grade recipe");
     assert_eq!(item_count(&world, 3001, 7264), 0, "1000 torches consumed");
@@ -132,20 +116,20 @@ fn quest_q00617_gather_the_flames() {
     give_item(&mut world, 3001, 0x7264_0001, 7264, 1200);
     // F67: "Receive reward again" reopens Rooney's list; it sells nothing.
     drain(&mut rx);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{}_Script {q} 32049-02.html", NPC_OID + 1)),
+        &format!("npc_{}_Script {q} 32049-02.html", NPC_OID + 1),
     );
     assert_eq!(item_count(&world, 3001, 7264), 1200, "no random sale");
     assert!(
         any_html(&mut rx).contains("Forgotten Blade"),
         "Rooney's list"
     );
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{}_Script {q} 6883", NPC_OID + 1)),
+        &format!("npc_{}_Script {q} 6883", NPC_OID + 1),
     );
     assert_eq!(item_count(&world, 3001, 6883), 1, "chosen recipe 6883");
     assert_eq!(item_count(&world, 3001, 7264), 0, "1200 torches consumed");
@@ -158,21 +142,13 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     register_npc(&mut world, 22214, "Monster", 75);
     add_test_npc(&mut world, NPC_OID, 32105, "Folk", 70, 100, 0, 0); // Dinn
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 75;
+    world.player_mut(3001).level = 75;
     let q = "Q00688_DefeatTheElrokianRaiders";
-    handle_request_bypass_to_server(
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 32105-03.html")),
+        &format!("npc_{NPC_OID}_Script {q} 32105-03.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Kill Elroki: DROP_RATE 448 folded into the threshold, roll(1000)=0 < 448.
@@ -181,10 +157,10 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     // Per-necklace turn-in: 10 necklaces → 30000 adena.
     give_item(&mut world, 3001, 0x0688_0000, 8785, 9);
     let a = item_count(&world, 3001, 57);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 32105-06.html")),
+        &format!("npc_{NPC_OID}_Script {q} 32105-06.html"),
     );
     assert_eq!(
         item_count(&world, 3001, 57),
@@ -196,11 +172,7 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     give_item(&mut world, 3001, 0x0688_0001, 8785, 100);
     let b = item_count(&world, 3001, 57);
     world.force_roll(0);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} donation")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q} donation"));
     assert_eq!(
         item_count(&world, 3001, 57),
         b + 450000,
@@ -236,21 +208,13 @@ fn quest_q00622_specialty_liquor_delivery() {
     add_test_npc(&mut world, pulin, 31543, "Folk", 70, 100, 0, 0);
     add_test_npc(&mut world, lietta, 31267, "Folk", 70, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 70;
+    world.player_mut(3001).level = 70;
     let q = "Q00622_SpecialtyLiquorDelivery";
-    handle_request_bypass_to_server(
+    bypass(&mut world, 1, &format!("npc_{jeremy}_Script {q}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{jeremy}_Script {q}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{jeremy}_Script {q} 31521-03.htm")),
+        &format!("npc_{jeremy}_Script {q} 31521-03.htm"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     assert_eq!(
@@ -259,34 +223,34 @@ fn quest_q00622_specialty_liquor_delivery() {
         "Jeremy hands over 5 drinks"
     );
     // Deliver to the five bartenders in order (Boelin, Kuber, Crocus, Naff, Pulin).
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{boelin}_Script {q} 31547-02.html")),
+        &format!("npc_{boelin}_Script {q} 31547-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{kuber}_Script {q} 31546-02.html")),
+        &format!("npc_{kuber}_Script {q} 31546-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{crocus}_Script {q} 31545-02.html")),
+        &format!("npc_{crocus}_Script {q} 31545-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(4));
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{naff}_Script {q} 31544-02.html")),
+        &format!("npc_{naff}_Script {q} 31544-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(5));
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{pulin}_Script {q} 31543-02.html")),
+        &format!("npc_{pulin}_Script {q} 31543-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(6));
     assert_eq!(item_count(&world, 3001, 7197), 0, "all drinks delivered");
@@ -296,20 +260,20 @@ fn quest_q00622_specialty_liquor_delivery() {
         "five payment slips collected"
     );
     // Jeremy takes the five slips → cond 7.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{jeremy}_Script {q} 31521-06.html")),
+        &format!("npc_{jeremy}_Script {q} 31521-06.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(7));
     assert_eq!(item_count(&world, 3001, 7198), 0, "slips consumed");
     // Lietta: roll(1000)=0 < 800 → Quick Step Potion + 18800 adena, exit.
     let a = item_count(&world, 3001, 57);
     world.force_roll(0);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{lietta}_Script {q} 31267-02.html")),
+        &format!("npc_{lietta}_Script {q} 31267-02.html"),
     );
     assert_eq!(item_count(&world, 3001, 734), 1, "Quick Step Potion reward");
     assert_eq!(item_count(&world, 3001, 57), a + 18800, "18800 adena");
@@ -333,21 +297,13 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     register_npc(&mut world, 22200, "Monster", 75);
     add_test_npc(&mut world, NPC_OID, 32106, "Folk", 75, 100, 0, 0); // Singsing
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 75;
+    world.player_mut(3001).level = 75;
     let q = "Q00643_RiseAndFallOfTheElrokiTribe";
-    handle_request_bypass_to_server(
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} quest_accept")),
+        &format!("npc_{NPC_OID}_Script {q} quest_accept"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // MOBS1 always pays; roll(1000)=0 < 116 → 2 bones.
@@ -359,10 +315,10 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     );
     // Sell at Singsing (32106-09): 1374 adena per bone.
     let a = item_count(&world, 3001, 57);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 32106-09.html")),
+        &format!("npc_{NPC_OID}_Script {q} 32106-09.html"),
     );
     assert_eq!(
         item_count(&world, 3001, 57),
@@ -373,11 +329,7 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     // Exchange 300 bones for 5 of a random weapon piece (force index 0 → 8712).
     give_item(&mut world, 3001, 0x0643_0000, 8776, 300);
     world.force_roll(0);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} exchange")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q} exchange"));
     assert_eq!(
         item_count(&world, 3001, 8712),
         5,
@@ -396,28 +348,16 @@ fn q00643_karakawei_intro_is_per_player() {
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     let q = "Q00643_RiseAndFallOfTheElrokiTribe";
     for (client, oid) in [(1, 3001), (2, 3002)] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .level = 75;
-        handle_request_bypass_to_server(
+        world.player_mut(oid).level = 75;
+        bypass(&mut world, client, &format!("npc_{NPC_OID}_Script {q}"));
+        bypass(
             &mut world,
             client,
-            &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-        );
-        handle_request_bypass_to_server(
-            &mut world,
-            client,
-            &bypass_body(&format!("npc_{NPC_OID}_Script {q} quest_accept")),
+            &format!("npc_{NPC_OID}_Script {q} quest_accept"),
         );
     }
     let talk = |world: &mut World, client: u32| {
-        handle_request_bypass_to_server(
-            world,
-            client,
-            &bypass_body(&format!("npc_{}_Script {q}", NPC_OID + 1)),
-        );
+        bypass(world, client, &format!("npc_{}_Script {q}", NPC_OID + 1));
     };
     let intro = "Once our race was strong";
     let again = "You are the adventurer from earlier";
@@ -451,17 +391,13 @@ fn quest_q00642_a_powerful_primeval_creature() {
     let dinn = NPC_OID;
     add_test_npc(&mut world, dinn, DINN, "Folk", 78, 100, 200, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 78;
+    world.player_mut(3001).level = 78;
     let q = "Q00642_APowerfulPrimevalCreature";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
 
     talk(&mut world, dinn);
@@ -529,17 +465,13 @@ fn quest_q00641_attack_sailren() {
     let statue = NPC_OID;
     add_test_npc(&mut world, statue, STATUE, "Folk", 78, 100, 200, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 78;
+    world.player_mut(3001).level = 78;
     let q = "Q00641_AttackSailren";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
 
     // Prereq: without The Name of Evil 2 complete, the statue shows 32109-0b
@@ -553,10 +485,7 @@ fn quest_q00641_attack_sailren() {
 
     // Mark The Name of Evil 2 (126) complete → the accept page opens.
     {
-        let quests = world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&3001)
-            .unwrap();
+        let quests = world.comp_mut::<model::components::social::Quests>(3001);
         let qs = quests
             .0
             .entry("Q00126_TheNameOfEvil2".to_string())
@@ -646,17 +575,13 @@ fn quest_q00620_four_goblets() {
     add_test_npc(&mut world, nameless, NAMELESS, "Folk", 78, 100, 200, 0);
     add_test_npc(&mut world, wigoth2, WIGOTH_2, "Folk", 78, 100, 200, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 78;
+    world.player_mut(3001).level = 78;
     let q = "Q00620_FourGoblets";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
 
     // Accept (level 74-80) → Entrance Pass, cond 1.
@@ -764,27 +689,19 @@ fn quest_q00662_a_game_of_cards() {
     add_test_npc(&mut world, klump, KLUMP, "Folk", 63, 100, 200, 0);
     add_test_npc(&mut world, mob, DEATH_AGENT, "Monster", 63, 300, 300, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 61;
+    world.player_mut(3001).level = 61;
 
     let ev = |w: &mut World, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{klump}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{klump}_Script {q} {e}"));
     };
     let get_var = |w: &World, v: &str| quest_var_int(w, 3001, q, v);
 
     // Accept.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{klump}_Script {q}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{klump}_Script {q}"));
     ev(&mut world, "30845-03.htm");
     // F71: back at Klump with no hand dealt, the gem-count menu.
     let talk = |w: &mut World| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{klump}_Script {q}")));
+        bypass(w, 1, &format!("npc_{klump}_Script {q}"));
     };
     drain(&mut rx);
     talk(&mut world);
@@ -857,10 +774,7 @@ fn q00620_goblet_to_party_member_and_no_free_box() {
     add_test_npc(&mut world, NPC_OID, 31919, "Folk", 78, 100, 0, 0); // Chamberlain
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
     let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&3005)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(3005);
     let st = qs.0.entry(q.to_string()).or_default();
     st.state = model::quest::state::STARTED;
     st.vars.insert("cond".to_string(), "1".to_string());
@@ -875,10 +789,6 @@ fn q00620_goblet_to_party_member_and_no_free_box() {
     // (a first roll of 0 would be the 10,000 Adena prize).
     let adena = item_count(&world, 3005, 57);
     world.force_roll(0);
-    handle_request_bypass_to_server(
-        &mut world,
-        2,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 19")),
-    );
+    bypass(&mut world, 2, &format!("npc_{NPC_OID}_Script {q} 19"));
     assert_eq!(item_count(&world, 3005, 57), adena, "no box, no treasure");
 }

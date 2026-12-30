@@ -6,7 +6,6 @@
 use super::*;
 
 use crate::game_loop::character::pc_cafe;
-use data::model::Player;
 use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 6001;
@@ -160,12 +159,7 @@ fn only_premium_gates_the_award() {
     assert_eq!(points(&world), 0, "no premium, no points");
 
     // Grant premium to this character's account; the *same* timer now pays.
-    let account = world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .account
-        .clone();
+    let account = world.player(PLAYER).account.clone();
     crate::game_loop::admin::premium::add_premium_time(
         &mut world,
         &account,
@@ -242,11 +236,7 @@ fn the_exp_award_is_refused_in_the_guarded_states() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     enable(&mut world, false);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(PLAYER).jailed = true;
     pc_cafe::give_point(&mut world, PLAYER, 100_000.0);
     assert_eq!(points(&world), 0, "a jailed player earns nothing");
 }
@@ -313,11 +303,7 @@ fn the_award_is_clamped_to_the_ceiling() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     enable(&mut world, true);
     world.cfg.premium.pc_cafe_max_points = 105;
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .pccafe_points = 100;
+    world.player_mut(PLAYER).pccafe_points = 100;
 
     pc_cafe::give_retail_point(&mut world, PLAYER);
     assert_eq!(points(&world), 105, "10 offered, 5 taken");
@@ -379,11 +365,7 @@ fn a_real_kill_pays_pa_points_even_with_vitality_off() {
         world.data.npc_data.insert_for_test(t);
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 0, 0, 0);
         add_hate(&mut world, NPC_OID, PLAYER, 100.0, 100.0);
-        world
-            .objects
-            .get_component_mut::<Vitals>(&NPC_OID)
-            .unwrap()
-            .cur_hp = 1.0;
+        world.vitals_mut(NPC_OID).cur_hp = 1.0;
         crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, PLAYER);
 
         assert!(
@@ -500,12 +482,7 @@ fn buying_premium_arms_the_timer_on_both_paths() {
     world.cfg.premium.enabled = true;
     world.cfg.premium.pc_cafe_enabled = true;
     world.cfg.premium.pc_cafe_retail_like = true;
-    let account = world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .account
-        .clone();
+    let account = world.player(PLAYER).account.clone();
     assert!(!armed(&world, PLAYER));
 
     crate::game_loop::admin::use_admin_command(

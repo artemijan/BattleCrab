@@ -1,7 +1,6 @@
 //! `MagicalDamageByAbnormal` and `TriggerSkill`, from the Essence branch.
 
 use super::*;
-use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::skill::target::{OperateType, TargetType};
@@ -36,7 +35,7 @@ fn hit(good: i32) -> f64 {
     }
     // After the buffs: their landing recomputes the max vitals.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&OTHER).unwrap();
+        let v = world.vitals_mut(OTHER);
         (v.max_hp, v.cur_hp) = (10_000_000, 10_000_000.0);
     }
     // No CP to soak part of the hit.
@@ -55,12 +54,7 @@ fn hit(good: i32) -> f64 {
     };
     world.force_rolls([0; 16]);
     effects::apply_skill_effects(&mut world, PLAYER, OTHER, &nuke);
-    10_000_000.0
-        - world
-            .objects
-            .get_component::<Vitals>(&OTHER)
-            .unwrap()
-            .cur_hp
+    10_000_000.0 - world.vitals(OTHER).cur_hp
 }
 
 /// Each good buff adds 0.3 to the `(n · 0.3 + 1.3) / 4` multiplier; a

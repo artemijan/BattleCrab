@@ -11,7 +11,6 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
 use data::model::components::player::AdminFlags;
-use data::model::components::stats::Vitals;
 
 const SCRIPT: &str = "Lindvior";
 const KATO: i32 = 33881;
@@ -210,7 +209,7 @@ fn lindvior_flies_lands_and_falls() {
         dragon = now[0];
     }
     assert!(living(&world, GROUND).is_empty() && living(&world, AIR).is_empty());
-    let v = *world.objects.get_component::<Vitals>(&dragon).unwrap();
+    let v = *world.vitals(dragon);
     assert!((v.cur_hp / f64::from(v.max_hp) - 0.25).abs() < 0.01);
 
     npc_do_die(&mut world, dragon, PLAYER);
@@ -273,7 +272,7 @@ fn the_whirlwinds_come_and_go() {
     let still = data::model::components::combat::CoreAiDisabled;
     world.objects.add_components(&giant, still);
     let hp = |world: &mut World, member: i32, share: f64| {
-        let v = world.objects.get_component_mut::<Vitals>(&member).unwrap();
+        let v = world.vitals_mut(member);
         v.cur_hp = f64::from(v.max_hp) * share;
     };
     for (member, share) in [(PLAYER, 1.0), (RAID[1], 0.05)] {
@@ -290,7 +289,7 @@ fn the_whirlwinds_come_and_go() {
         pass(&mut world, 1);
     }
     let share = |member: i32| {
-        let v = world.objects.get_component::<Vitals>(&member).unwrap();
+        let v = world.vitals(member);
         v.cur_hp / f64::from(v.max_hp)
     };
     assert!((0.15..0.3).contains(&share(PLAYER)), "{}", share(PLAYER));

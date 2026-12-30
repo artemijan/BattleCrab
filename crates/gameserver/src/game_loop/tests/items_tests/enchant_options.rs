@@ -48,11 +48,7 @@ fn shirt_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn give_shirt(world: &mut World, enchant: i32) -> i32 {
     inventory::add_inventory_item(world, PLAYER, SHIRT, 1).unwrap();
     let oid = item_oid(world, PLAYER, SHIRT);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_enchant(oid, enchant);
+    world.bag_mut(PLAYER).set_item_enchant(oid, enchant);
     oid
 }
 
@@ -109,12 +105,7 @@ fn destroying_the_worn_item_clears_its_options() {
 fn the_item_block_shows_the_levels_options() {
     let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 7);
-    let mut item = *world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .by_object_id(shirt)
-        .unwrap();
+    let mut item = *world.bag(PLAYER).by_object_id(shirt).unwrap();
     let template = world.data.item_data.get(SHIRT).unwrap();
     let mut w = commons::network::PacketWriter::new();
     network::enter_world::write_item_entry(&mut w, &item, template, false);
@@ -138,11 +129,7 @@ fn the_item_block_shows_the_levels_options() {
 fn a_reequip_does_not_stack_the_augment() {
     let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 20); // no enchant line at +20 or +21
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_augmentation(shirt, 0, 103, 0);
+    world.bag_mut(PLAYER).set_augmentation(shirt, 0, 103, 0);
     let base = mdef_add(&world);
     items::use_equipable_item(&mut world, 1, PLAYER, shirt);
     assert_eq!(mdef_add(&world) - base, 5.0);

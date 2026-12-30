@@ -110,14 +110,7 @@ fn setundying_holds_a_door_at_one_hp() {
     );
     let broke = crate::game_loop::siege::damage_door(&mut world, door, 5000);
     assert!(!broke);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<data::model::door::Door>(&door)
-            .unwrap()
-            .current_hp,
-        1
-    );
+    assert_eq!(world.comp::<data::model::door::Door>(door).current_hp, 1);
 }
 
 /// `//setinvis` on a door hides it from players who are no GM; shown again
@@ -225,7 +218,7 @@ fn sub_pledge_skills_reach_their_members() {
     );
     world.clans.insert(clan_id, clan);
     for (oid, pledge_type) in [(GM, 0), (PL, 100)] {
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         p.clan_id = clan_id;
         p.pledge_type = pledge_type;
         if !world.objects.has_component::<ClanSkills>(&oid) {

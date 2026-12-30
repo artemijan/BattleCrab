@@ -118,10 +118,7 @@ fn q749_ties_with_the_guardians() {
     let [npc, refugee, nerupa] = [RAFINI, CITIZEN, 30370].map(|n| npc_here(&mut world, n));
     let hand_in = |world: &mut World, npc: i32, quest: &str, button: &str| {
         talk(world, npc, quest);
-        let quests = world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&PLAYER)
-            .unwrap();
+        let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
         let qs = quests.0.get_mut(quest).unwrap();
         qs.state = model::quest::state::STARTED;
         qs.vars.insert("cond".into(), "2".into());

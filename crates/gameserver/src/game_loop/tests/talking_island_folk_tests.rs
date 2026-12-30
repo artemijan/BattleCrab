@@ -38,11 +38,7 @@ fn apart(world: &World, a: i32, b: i32) -> f64 {
 }
 
 fn held(world: &World, npc: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Npc>(&npc)
-        .unwrap()
-        .rhand_override
+    world.comp::<Npc>(npc).rhand_override
 }
 
 #[test]
@@ -203,11 +199,7 @@ fn the_demonic_ones_take_a_room_of_harnak() {
     set_position(&mut world, PLAYER, ROOM);
     let kill = |world: &mut World| {
         let npc = spawn_npc_at(world, 22931, ROOM.0, ROOM.1, ROOM.2, 0).unwrap();
-        world
-            .objects
-            .get_component_mut::<Npc>(&npc)
-            .unwrap()
-            .display_effect = 0;
+        world.comp_mut::<Npc>(npc).display_effect = 0;
         npc_do_die(world, npc, PLAYER);
     };
     for _ in 0..300 {
@@ -266,11 +258,7 @@ fn the_glowing_are_avenged() {
     game_loop::space::visibility::update_region(&mut world, PLAYER);
     let mut slay = |glow: i32| {
         let npc = spawn_npc_at(&mut world, NOCTUM, ROOM.0, ROOM.1, ROOM.2, 0).unwrap();
-        world
-            .objects
-            .get_component_mut::<Npc>(&npc)
-            .unwrap()
-            .display_effect = glow;
+        world.comp_mut::<Npc>(npc).display_effect = glow;
         npc_do_die(&mut world, npc, PLAYER);
         living(&world, NOCTUM)
     };

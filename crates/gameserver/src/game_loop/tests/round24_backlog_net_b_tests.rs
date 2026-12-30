@@ -124,11 +124,7 @@ fn npc_status_update_sends_mp_only_when_changed() {
     let first = game_loop::stats::regen::npc_status_updates(&mut world, npc);
     assert_eq!(kinds(&first), vec![MAX_HP, CUR_HP], "full MP is the cache");
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc)
-        .unwrap()
-        .cur_mp -= 10.0;
+    world.vitals_mut(npc).cur_mp -= 10.0;
     let spent = game_loop::stats::regen::npc_status_updates(&mut world, npc);
     assert_eq!(kinds(&spent), vec![MAX_HP, CUR_HP, CUR_MP]);
 

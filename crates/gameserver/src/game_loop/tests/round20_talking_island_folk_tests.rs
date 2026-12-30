@@ -69,11 +69,7 @@ fn the_companions_start_out_at_once() {
     let (mx, my, mz) = pos_of(&world, mei).unwrap();
     advance_world(&mut world, 2);
     let rotina = first_of(&mut world, 33_027).expect("Rotina came");
-    let spawn = world
-        .objects
-        .get_component::<Npc>(&rotina)
-        .unwrap()
-        .spawn_loc;
+    let spawn = world.comp::<Npc>(rotina).spawn_loc;
     assert_eq!(spawn.2, mz + 20);
     assert!((spawn.0 - mx - 10).abs() < 50 && (spawn.1 - my - 10).abs() < 50);
     advance_world(&mut world, 5);
@@ -88,10 +84,6 @@ fn the_companions_start_out_at_once() {
     let (_, _, rz) = pos_of(&world, rinne).unwrap();
     advance_world(&mut world, 2);
     let allada = first_of(&mut world, 33_220).expect("Allada came");
-    let spawn = world
-        .objects
-        .get_component::<Npc>(&allada)
-        .unwrap()
-        .spawn_loc;
+    let spawn = world.comp::<Npc>(allada).spawn_loc;
     assert_eq!(spawn.2, rz);
 }

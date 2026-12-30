@@ -46,15 +46,7 @@ fn admin_grandboss_status_panel_and_actions() {
     drain(&mut rx);
 
     // Menu: the six-boss list.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("grandboss"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "grandboss");
     let menu = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -66,15 +58,7 @@ fn admin_grandboss_status_panel_and_actions() {
     );
 
     // Queen Ant: alive → green, not-yet-respawned label.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("grandboss 29001"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "grandboss 29001");
     let qa = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -89,15 +73,7 @@ fn admin_grandboss_status_panel_and_actions() {
     );
 
     // Antharas: dead → red, formatted respawn date (UTC), zone count unported.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("grandboss 29068"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "grandboss 29068");
     let an = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -120,15 +96,7 @@ fn admin_grandboss_status_panel_and_actions() {
 
     // Action buttons: no arg → Usage; unsupported id → Wrong ID; supported id →
     // the script's answer, then the status page.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("grandboss_skip"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "grandboss_skip");
     let m = drain(&mut rx);
     assert!(
         m.iter()
@@ -136,15 +104,7 @@ fn admin_grandboss_status_panel_and_actions() {
             .any(|t| t == "Usage: //grandboss_skip Id")
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("grandboss_skip 29014"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "grandboss_skip 29014");
     let m = drain(&mut rx);
     assert!(
         m.iter()
@@ -153,15 +113,7 @@ fn admin_grandboss_status_panel_and_actions() {
         "skip is Antharas-only"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("grandboss_skip 29068"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "grandboss_skip 29068");
     let m = drain(&mut rx);
     assert!(
         m.iter()
@@ -222,24 +174,12 @@ fn admin_castlemanage_ownership_and_side() {
     );
     let mut rx = ingame_player_access(&mut world, 1, 8001, 100);
     let _t = ingame_player_access(&mut world, 2, 8002, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&8002)
-        .unwrap()
-        .clan_id = 500;
+    world.player_mut(8002).clan_id = 500;
     world.objects.add_components(&8001, TargetRef(Some(8002)));
     drain(&mut rx);
 
     // //castlemanage 3 → the page, unowned + neutral.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3");
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -251,15 +191,7 @@ fn admin_castlemanage_ownership_and_side() {
 
     // //castlemanage 3 setOwner LIGHT → clan 500 owns Giran on the light side.
     drain_db(&mut db_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 setOwner LIGHT"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 setOwner LIGHT");
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -283,29 +215,13 @@ fn admin_castlemanage_ownership_and_side() {
     );
 
     // //castlemanage 3 switchSide → Dark.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 switchSide"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 switchSide");
     drain(&mut rx);
     assert_eq!(world.castles[0].side, CastleSide::Dark, "side switched");
 
     // //castlemanage 3 takeCastle → unowned + reverted to NEUTRAL (Java removeOwner).
     drain_db(&mut db_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 takeCastle"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 takeCastle");
     drain(&mut rx);
     assert_eq!(world.clans[&500].castle_id, 0, "ownership removed");
     assert_eq!(
@@ -318,15 +234,7 @@ fn admin_castlemanage_ownership_and_side() {
 
     // //castlemanage 3 startSiege → no attackers registered.
     world.sieges.insert(3, model::siege::Siege::new(3));
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 startSiege"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 startSiege");
     let msgs: Vec<String> = drain(&mut rx)
         .iter()
         .filter_map(|p| sysmsg_text(p))
@@ -385,25 +293,13 @@ fn admin_castlemanage_siege_registration_and_state() {
     );
     let mut rx = ingame_player_access(&mut world, 1, 8101, 100);
     let mut t = ingame_player_access(&mut world, 2, 8102, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&8102)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(8102).clan_id = 700;
     world.objects.add_components(&8101, TargetRef(Some(8102)));
     drain(&mut rx);
 
     // addAttacker → clan 700 registered + persisted.
     drain_db(&mut db_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 addAttacker"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 addAttacker");
     assert!(
         world.sieges[&3].has_attackers() && world.sieges[&3].is_registered(700),
         "attacker registered"
@@ -424,15 +320,7 @@ fn admin_castlemanage_siege_registration_and_state() {
     // addAttacker again → already requested, told to the target (Java
     // `registerAttacker` messages the player it registers).
     drain(&mut t);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 addAttacker"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 addAttacker");
     assert!(
         ids_after_opcode(&drain(&mut t), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE),
@@ -441,15 +329,7 @@ fn admin_castlemanage_siege_registration_and_state() {
 
     // startSiege → in progress + "siege has started" announced to everyone.
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 startSiege"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 startSiege");
     assert!(world.sieges[&3].in_progress, "siege started");
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -457,15 +337,7 @@ fn admin_castlemanage_siege_registration_and_state() {
         "start announced"
     );
     // stopSiege → ended + "siege has finished".
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 stopSiege"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 stopSiege");
     assert!(!world.sieges[&3].in_progress, "siege stopped");
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -477,24 +349,8 @@ fn admin_castlemanage_siege_registration_and_state() {
     // up again; then re-start and let the auto-end (Siege.ScheduleEndSiegeTask)
     // run out, its clock pinned past the window.
     assert!(!world.sieges[&3].has_attackers(), "the roster was cleared");
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 addAttacker"),
-        ]
-        .concat(),
-    );
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 startSiege"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 addAttacker");
+    gm(&mut world, 1, "castlemanage 3 startSiege");
     assert!(world.sieges[&3].in_progress);
     drain(&mut rx);
     world.tick = world.sieges[&3].siege_end_tick - 1;
@@ -512,15 +368,7 @@ fn admin_castlemanage_siege_registration_and_state() {
     // removeDeffender strips the target's clan (Java quirk) + persists.
     drain(&mut rx);
     drain_db(&mut db_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("castlemanage 3 removeDeffender"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "castlemanage 3 removeDeffender");
     assert!(
         !world.sieges[&3].is_registered(700),
         "clan removed from the siege"
@@ -581,13 +429,9 @@ fn clan_changeleader_swaps_leader() {
         },
     );
     for oid in [7602, 7603] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = 600;
+        world.player_mut(oid).clan_id = 600;
     }
-    let old_leader = world.objects.get_component_mut::<Player>(&7602).unwrap();
+    let old_leader = world.player_mut(7602);
     old_leader.clan_leader = true;
     old_leader.clan_privs = model::clan::ALL_CLAN_PRIVILEGES;
     world.objects.add_components(&7601, TargetRef(Some(7603)));
@@ -596,44 +440,21 @@ fn clan_changeleader_swaps_leader() {
     drain(&mut new_rx);
 
     // `admin_clan_changeleader` is confirmDlg-gated — answer "yes".
-    on_packet(&mut world, 1, build_admin("clan_changeleader"));
-    on_packet(
+    gm(&mut world, 1, "clan_changeleader");
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert_eq!(
         world.clans.get(&600).unwrap().leader_id,
         7603,
         "clan record"
     );
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&7603)
-            .unwrap()
-            .clan_leader,
-        "new leader flagged"
-    );
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&7602)
-            .unwrap()
-            .clan_leader,
-        "old leader unflagged"
-    );
-    let privs = |oid: i32| {
-        world
-            .objects
-            .get_component::<Player>(&oid)
-            .unwrap()
-            .clan_privs
-    };
+    assert!(world.player(7603).clan_leader, "new leader flagged");
+    assert!(!world.player(7602).clan_leader, "old leader unflagged");
+    let privs = |oid: i32| world.player(oid).clan_privs;
     assert_eq!(
         privs(7603),
         model::clan::ALL_CLAN_PRIVILEGES,
@@ -690,11 +511,7 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
         },
     );
     for oid in members {
-        world
-            .objects
-            .get_component_mut::<Player>(oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(*oid).clan_id = clan_id;
     }
 }
 
@@ -712,7 +529,7 @@ fn pledge_setlevel_refusals_reopen_the_panel() {
     drain(&mut gm_rx);
 
     for cmd in ["pledge setlevel abc", "pledge setlevel 99"] {
-        on_packet(&mut world, 1, build_admin(cmd));
+        gm(&mut world, 1, cmd);
         let pkts = drain(&mut gm_rx);
         let texts: Vec<String> = pkts.iter().filter_map(|p| sysmsg_text(p)).collect();
         assert_eq!(

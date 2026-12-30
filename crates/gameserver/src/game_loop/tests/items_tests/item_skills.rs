@@ -101,7 +101,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
 
     assert_eq!(pvit(&world, 3001).cur_hp, 40.0, "10 + Heal(30)");
     {
-        let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+        let inv = world.bag(3001);
         let potion = inv
             .items()
             .iter()
@@ -126,7 +126,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         40.0,
         "reuse blocks a second heal"
     );
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let potion = inv
         .items()
         .iter()
@@ -257,10 +257,10 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
             .any(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION),
         "must not teleport before the cast lands"
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (0, 0), "still at the origin mid-cast");
     // Spent at cast start, like Java's `successfulUse` -> `checkConsume`.
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(
         inv.items()
             .iter()
@@ -273,7 +273,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
 
     // 20 s later (200 ticks) + the finish floor: now it teleports.
     advance_ticks(&mut world, 210);
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (5000, 6000, -25),
@@ -449,11 +449,7 @@ fn a_book_opens_its_help_page_and_survives() {
         "the found page carries no item id"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8801)
-            .unwrap()
-            .count_of(BOOK),
+        world.bag(8801).count_of(BOOK),
         1,
         "reading a book does not consume it"
     );
@@ -540,11 +536,7 @@ fn item_skills_are_refused_in_an_olympiad_match_but_the_template_is_not() {
         drain(&mut rx);
 
         items::handle_use_item(&mut world, 1, &use_item_body(60_021));
-        let left = world
-            .objects
-            .get_component::<data::model::inventory::Inventory>(&3001)
-            .unwrap()
-            .count_of(7311);
+        let left = world.bag(3001).count_of(7311);
         assert_eq!(left, if refused { 2 } else { 1 }, "{handler:?}");
         assert_eq!(
             has_sm(
@@ -582,11 +574,7 @@ fn a_reward_item_skill_needs_room_in_the_bag() {
     drain(&mut rx);
 
     items::handle_use_item(&mut world, 1, &use_item_body(60_021));
-    let left = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&3001)
-        .unwrap()
-        .count_of(7311);
+    let left = world.bag(3001).count_of(7311);
     assert_eq!(left, 1);
     assert!(has_sm(
         &drain(&mut rx),
@@ -626,10 +614,6 @@ fn a_static_item_skill_on_reuse_tells_the_seconds_left() {
             .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
         "no ActionFailed"
     );
-    let left = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&3001)
-        .unwrap()
-        .count_of(7311);
+    let left = world.bag(3001).count_of(7311);
     assert_eq!(left, 1, "the second use spends nothing");
 }

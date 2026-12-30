@@ -87,7 +87,7 @@ pub(crate) fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
 }
 
 pub(crate) fn kill(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = 0.0;
     v.dead = true;
 }
@@ -401,17 +401,8 @@ fn attacking_the_leader_aggros_the_pack_harder_than_hitting_a_minion() {
 
     // Reset and hit a minion instead.
     for oid in &pack {
-        world
-            .objects
-            .get_component_mut::<AggroList>(oid)
-            .unwrap()
-            .0
-            .clear();
-        world
-            .objects
-            .get_component_mut::<NpcAi>(oid)
-            .unwrap()
-            .intention = NpcIntention::Active;
+        world.comp_mut::<AggroList>(*oid).0.clear();
+        world.comp_mut::<NpcAi>(*oid).intention = NpcIntention::Active;
     }
     crate::game_loop::npc::minions::on_assist(&mut world, pack[0], PLAYER);
     let via_minion = hate_on(&world, pack[1], PLAYER);

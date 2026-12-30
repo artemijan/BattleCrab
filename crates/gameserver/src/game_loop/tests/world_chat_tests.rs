@@ -4,7 +4,6 @@
 use super::*;
 use crate::game_loop::social::chat;
 use data::enums::ChatType;
-use data::model::Player;
 use data::model::components::player::{PlayerVariables, WORLD_CHAT_USED};
 use db::DbCommand;
 use network::server_packets::{opcodes, sm_ids};
@@ -17,11 +16,7 @@ fn world_body(text: &str) -> Vec<u8> {
 /// the dist's minimum, and the `PlayerVariables` component the quota counter
 /// lives in (a bare test player is spawned without one).
 fn set_up_speaker(world: &mut World, oid: i32, level: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .expect("speaker")
-        .level = level;
+    world.player_mut(oid).level = level;
     world
         .objects
         .add_components(&oid, PlayerVariables::default());
@@ -103,15 +98,9 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     set_up_speaker(&mut world, 2002, 40);
 
     // --- Under the minimum level, with the quota also exhausted. ---
+    world.player_mut(2001).level = 39;
     world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .level = 39;
-    world
-        .objects
-        .get_component_mut::<PlayerVariables>(&2001)
-        .unwrap()
+        .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 10);
     drain(&mut rx);
     drain(&mut listener_rx);
@@ -125,11 +114,7 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 
     // --- Level restored, quota still spent. ---
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .level = 40;
+    world.player_mut(2001).level = 40;
     chat::handle_say2(&mut world, 1, &world_body("no points"));
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
@@ -139,9 +124,7 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
 
     // --- Quota restored: the line lands, then the reuse window bites. ---
     world
-        .objects
-        .get_component_mut::<PlayerVariables>(&2001)
-        .unwrap()
+        .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 0);
     chat::handle_say2(&mut world, 1, &world_body("first"));
     assert!(
@@ -201,11 +184,7 @@ fn jail_silences_world_chat_unless_gm() {
     let mut listener_rx = ingame_player(&mut world, 2, 2002, 0, 0, 0);
     set_up_speaker(&mut world, 2001, 40);
     set_up_speaker(&mut world, 2002, 40);
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(2001).jailed = true;
     drain(&mut rx);
     drain(&mut listener_rx);
 
@@ -218,11 +197,7 @@ fn jail_silences_world_chat_unless_gm() {
 
     // `!activeChar.isGM()` — access level 100 is a GM on this dist.
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(2001).access_level = 100;
     chat::handle_say2(&mut world, 1, &world_body("gm speaking"));
     assert!(
         drain(&mut listener_rx)
@@ -241,9 +216,7 @@ fn the_daily_reset_clears_the_quota_online_and_offline() {
     let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
     set_up_speaker(&mut world, 2001, 40);
     world
-        .objects
-        .get_component_mut::<PlayerVariables>(&2001)
-        .unwrap()
+        .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 7);
     drain(&mut rx);
     while db_rx.try_recv().is_ok() {}
@@ -276,9 +249,7 @@ fn the_daily_reset_is_gated_on_the_channel_being_enabled() {
     let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
     set_up_speaker(&mut world, 2001, 40);
     world
-        .objects
-        .get_component_mut::<PlayerVariables>(&2001)
-        .unwrap()
+        .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 7);
     world.cfg.general.world_chat_enabled = false;
     drain(&mut rx);

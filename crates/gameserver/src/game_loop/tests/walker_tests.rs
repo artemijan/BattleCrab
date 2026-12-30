@@ -5,7 +5,6 @@ use crate::game_loop::space::position::set_position;
 
 use crate::game_loop::npc::walkers::WalkState;
 use data::model::components::space::Movement;
-use data::model::components::stats::Vitals;
 use data::route_data::{RepeatStyle, RouteData, WalkNode, WalkRoute};
 
 const WALKER_ID: i32 = 46000;
@@ -104,10 +103,7 @@ fn a_route_is_attached_on_spawn() {
     let s = state(&world).expect("the walker picked up its route");
     assert_eq!(s.node, 1, "standing on node 0, it heads for node 1");
     assert!(s.travelling);
-    let mv = world
-        .objects
-        .get_component::<Movement>(&WALKER)
-        .expect("moving");
+    let mv = world.comp::<Movement>(WALKER);
     assert_eq!(mv.0.dest_x, 100);
 }
 
@@ -121,10 +117,7 @@ fn a_walker_spawned_off_the_first_node_walks_to_it_first() {
     crate::game_loop::walkers::on_npc_spawn(&mut world, WALKER, WALKER_ID);
 
     assert_eq!(state(&world).map(|s| s.node), Some(0));
-    let mv = world
-        .objects
-        .get_component::<Movement>(&WALKER)
-        .expect("moving");
+    let mv = world.comp::<Movement>(WALKER);
     assert_eq!((mv.0.dest_x, mv.0.dest_y), (0, 0), "for node 0");
     assert_eq!(visited(&mut world, 3), vec![0, 1, 2]);
 }
@@ -228,11 +221,7 @@ fn a_dead_walker_stops_permanently() {
     // `WalkingManager.onDeath` cancels the route.
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
     place(&mut world);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&WALKER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(WALKER).dead = true;
     // `doDie` → `stopMove(null)`.
     world.objects.remove_component::<Movement>(&WALKER);
 
@@ -279,7 +268,7 @@ fn a_fight_halts_the_walk_and_the_route_sets_the_pace() {
     }
     set_active(&mut world, WALKER);
     crate::game_loop::walkers::walker_tick(&mut world);
-    let mv = world.objects.get_component::<Movement>(&WALKER).unwrap();
+    let mv = world.comp::<Movement>(WALKER);
     assert_eq!(mv.0.dest_x, 100, "still for node 1");
     set_position(&mut world, WALKER, (100, 0, 0));
     world.objects.remove_component::<Movement>(&WALKER);

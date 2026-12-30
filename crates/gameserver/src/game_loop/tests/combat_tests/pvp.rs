@@ -15,7 +15,7 @@ fn pvp_flag_starts_blinks_and_expires() {
     let start = world.tick;
 
     pvp::update_pvp_status(&mut world, 5001);
-    let st = *world.objects.get_component::<PvpState>(&5001).unwrap();
+    let st = *world.comp::<PvpState>(5001);
     assert_eq!(st.flag, 1, "flagged solid");
     assert_eq!(
         st.expires_tick,
@@ -26,16 +26,13 @@ fn pvp_flag_starts_blinks_and_expires() {
     // Mid-life (before the last 20 s) stays solid.
     world.tick = start + 900;
     pvp::pvp_flag_tick(&mut world);
-    assert_eq!(
-        world.objects.get_component::<PvpState>(&5001).unwrap().flag,
-        1
-    );
+    assert_eq!(world.comp::<PvpState>(5001).flag, 1);
 
     // Final 20 s (200 ticks) → blinking (2).
     world.tick = start + 1100;
     pvp::pvp_flag_tick(&mut world);
     assert_eq!(
-        world.objects.get_component::<PvpState>(&5001).unwrap().flag,
+        world.comp::<PvpState>(5001).flag,
         2,
         "blinks in the last 20 s"
     );
@@ -43,11 +40,7 @@ fn pvp_flag_starts_blinks_and_expires() {
     // Past expiry → cleared.
     world.tick = start + 1200;
     pvp::pvp_flag_tick(&mut world);
-    assert_eq!(
-        world.objects.get_component::<PvpState>(&5001).unwrap().flag,
-        0,
-        "cleared past expiry"
-    );
+    assert_eq!(world.comp::<PvpState>(5001).flag, 0, "cleared past expiry");
 }
 
 /// `updatePvPStatus(target)`: attacking a PK raises no flag. (The timers
@@ -59,13 +52,9 @@ fn attacking_a_pk_raises_no_flag() {
     let (mut world, ..) = test_world();
     let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 50, 0, 0);
-    let flag = |world: &World| world.objects.get_component::<PvpState>(&5001).unwrap().flag;
+    let flag = |world: &World| world.comp::<PvpState>(5001).flag;
     let set_reputation = |world: &mut World, reputation: i32| {
-        world
-            .objects
-            .get_component_mut::<Player>(&5002)
-            .unwrap()
-            .reputation = reputation;
+        world.player_mut(5002).reputation = reputation;
     };
 
     set_reputation(&mut world, -1);
@@ -98,15 +87,9 @@ fn flagged_or_pk_player_is_auto_attackable() {
     );
 
     world
-        .objects
-        .get_component_mut::<model::components::combat::PvpState>(&5002)
-        .unwrap()
+        .comp_mut::<model::components::combat::PvpState>(5002)
         .flag = 0;
-    world
-        .objects
-        .get_component_mut::<Player>(&5002)
-        .unwrap()
-        .reputation = -1;
+    world.player_mut(5002).reputation = -1;
     assert!(
         pvp::is_player_auto_attackable(&world, 5001, 5002),
         "PK is attackable"
@@ -124,23 +107,15 @@ fn arena_players_attackable_without_flagging() {
     let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 30, 0, 0);
     let pvp_bit = data::zone_data::ZoneKind::Pvp.bit();
-    world
-        .objects
-        .get_component_mut::<ZoneFlags>(&5001)
-        .unwrap()
-        .mask = pvp_bit;
-    world
-        .objects
-        .get_component_mut::<ZoneFlags>(&5002)
-        .unwrap()
-        .mask = pvp_bit;
+    world.comp_mut::<ZoneFlags>(5001).mask = pvp_bit;
+    world.comp_mut::<ZoneFlags>(5002).mask = pvp_bit;
 
     // Freely attackable (no Ctrl) while both are in the arena.
     assert!(pvp::is_player_auto_attackable(&world, 5001, 5002));
     // Attacking there does not flag the attacker.
     pvp::update_pvp_status_target(&mut world, 5001, 5002);
     assert_eq!(
-        world.objects.get_component::<PvpState>(&5001).unwrap().flag,
+        world.comp::<PvpState>(5001).flag,
         0,
         "no flag inside an arena"
     );

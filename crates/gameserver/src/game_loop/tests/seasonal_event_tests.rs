@@ -202,11 +202,7 @@ fn a_monster_of_an_event_drops_its_item() {
     world.cfg.character.auto_loot = true;
     let level = world.data.npc_data.get(20_001).unwrap().level;
     let set = |world: &mut World, level: i32| {
-        world
-            .objects
-            .get_component_mut::<Player>(&ME)
-            .unwrap()
-            .level = level;
+        world.player_mut(ME).level = level;
     };
     for (mine, expected) in [(level + 10, 0), (level + 9, 2)] {
         set(&mut world, mine);
@@ -342,7 +338,7 @@ fn alegria_comes_for_the_hat() {
     let gatekeeper = beside(&mut world, 30080);
     let call = |world: &mut World| {
         world.objects.add_components(&ME, LastFolkNpc(gatekeeper));
-        handle_request_bypass_to_server(world, 1, &bypass_body("Script CharacterBirthday"));
+        bypass(world, 1, "Script CharacterBirthday");
     };
     call(&mut world);
     let alegria = world.npcs_with_id(32600).to_vec();
@@ -379,11 +375,7 @@ fn santa_is_saved_and_says_thanks() {
     begin(&mut world, "SavingSanta");
     advance_ticks(&mut world, 12);
     let thomas = world.npcs_with_id(THOMAS)[0];
-    world
-        .objects
-        .get_component_mut::<Player>(&ME)
-        .unwrap()
-        .level = 85;
+    world.player_mut(ME).level = 85;
     let cast = |world: &mut World, skill: i32| {
         game_loop::quests::notify_skill_see(world, ME, thomas, THOMAS, skill, 1, &[ME], false);
     };
@@ -463,7 +455,7 @@ fn santas_helper_trades() {
     assert_eq!(count_of(&world, ME, 20108), 1, "there are fourteen");
     press(&mut world, &mut rx, "SavingSanta", "weapon_1");
     assert_eq!(count_of(&world, ME, 20108), 0);
-    let inv = world.objects.get_component::<Inventory>(&ME).unwrap();
+    let inv = world.bag(ME);
     let sword = inv.items().iter().find(|i| i.item_id == 14621).unwrap();
     assert_eq!(sword.enchant_level, 10);
 }

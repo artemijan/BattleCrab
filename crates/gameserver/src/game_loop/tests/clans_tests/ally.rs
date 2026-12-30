@@ -48,15 +48,7 @@ fn ally_create_join_and_interlocks() {
         (clan.ally_id, clan.ally_name.as_str()),
         (5000, "GoldenPact")
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .ally_id,
-        5000,
-        "leader's ally id synced"
-    );
+    assert_eq!(world.player(3001).ally_id, 5000, "leader's ally id synced");
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateClanAlly {
@@ -119,14 +111,7 @@ fn ally_create_join_and_interlocks() {
     clans::handle_request_answer_join_ally(&mut world, 2, &answer_body(1));
     assert_eq!(world.clans[&5001].ally_id, 5000);
     assert_eq!(world.clans[&5001].ally_name, "GoldenPact");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .ally_id,
-        5000
-    );
+    assert_eq!(world.player(3003).ally_id, 5000);
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_ACCEPTED_THE_ALLIANCE)

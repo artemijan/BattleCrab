@@ -38,11 +38,7 @@ fn world() -> World {
 }
 
 fn transform_id(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&CASTER)
-        .unwrap()
-        .transform_id
+    world.player(CASTER).transform_id
 }
 
 fn knows(world: &World, id: i32) -> bool {
@@ -83,9 +79,7 @@ fn the_transform_skills_are_withheld() {
 
     handle_buff_expire(&mut world, CASTER, CURSE);
     world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
+        .comp_mut::<SkillBook>(CASTER)
         .0
         .insert(DISPEL_TRANSFORM, 1);
     land(&mut world, 0);

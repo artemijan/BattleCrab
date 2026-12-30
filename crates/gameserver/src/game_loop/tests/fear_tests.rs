@@ -374,22 +374,11 @@ fn fear_expiry_returns_the_mob_to_active() {
     add_test_npc(&mut world, NPC_OID, 90040, "Monster", 40, 100, 0, 0);
 
     land_skill_on_target(&mut world, 9607, NPC_OID);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&NPC_OID)
-            .unwrap()
-            .intention,
-        NpcIntention::MoveTo
-    );
+    assert_eq!(world.comp::<NpcAi>(NPC_OID).intention, NpcIntention::MoveTo);
 
     handle_buff_expire(&mut world, NPC_OID, 9607);
     assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&NPC_OID)
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(NPC_OID).intention,
         NpcIntention::Active,
         "the mob starts thinking again the moment the fear drops"
     );

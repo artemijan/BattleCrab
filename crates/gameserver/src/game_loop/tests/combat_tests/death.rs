@@ -15,7 +15,7 @@ fn melee_kill_rewards_and_decay() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
         // Level 5 exactly at its threshold +500 (table: L5 = 4000, L6 = 5000).
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.exp = 4500;
     }
     let npc_oid = NPC_OID + 7;
@@ -90,10 +90,7 @@ fn melee_kill_rewards_and_decay() {
         "Die broadcast for the monster"
     );
     // XP: 2000 × share 1.0 × gap 1.0 (same level) → 4500 + 2000 = 6500 ⇒ level 6.
-    let p = &world
-        .objects
-        .get_component::<Player>(&3001)
-        .expect("player");
+    let p = &world.player(3001);
     assert_eq!(p.exp, 6500);
     assert_eq!(p.level, 6);
     let cp = pcp(&world, 3001);
@@ -132,7 +129,7 @@ fn melee_kill_rewards_and_decay() {
         "learnable skill list after the level-up"
     );
     // Auto-loot: 5 adena in the inventory, SM 28, persisted via InsertItem.
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let adena = inv
         .items()
         .iter()
@@ -203,14 +200,8 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
     // Both players select the mob (each client now shows its target ring).
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     handle_action(&mut world, 2, &action_body(npc_oid, 0));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(npc_oid)
-    );
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3002).unwrap().0,
-        Some(npc_oid)
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, Some(npc_oid));
+    assert_eq!(world.comp::<TargetRef>(3002).0, Some(npc_oid));
     drain(&mut a_rx);
     drain(&mut b_rx);
 
@@ -230,14 +221,11 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
         "no TargetUnselected at death"
     );
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         Some(npc_oid),
         "corpse stays selected while it lasts (for sweep/loot)"
     );
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3002).unwrap().0,
-        Some(npc_oid)
-    );
+    assert_eq!(world.comp::<TargetRef>(3002).0, Some(npc_oid));
 
     // Corpse decays → both clients get their own TargetUnselected (payload
     // carries the *deselecting* player's id) and both server-side targets clear.
@@ -250,14 +238,8 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
         got_unselect(&drain(&mut b_rx), 3002),
         "onlooker's ring clears at decay"
     );
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        None
-    );
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3002).unwrap().0,
-        None
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, None);
+    assert_eq!(world.comp::<TargetRef>(3002).0, None);
 }
 
 /// Death and the to-village loop: a killing blow sends `Die` with the
@@ -271,20 +253,12 @@ fn player_death_penalty_and_revive_to_village() {
     with_town_at(&mut world, 0, (1000, 1000, 7));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.exp = 4500; // level 5 (threshold 4000) + 500 into the level
         p.level = 5;
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_hp = 1.0;
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&3001)
-        .unwrap()
-        .cur_cp = 0.0;
+    world.vitals_mut(3001).cur_hp = 1.0;
+    world.comp_mut::<PlayerVitals>(3001).cur_cp = 0.0;
     let npc_oid = NPC_OID + 10;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
@@ -306,14 +280,7 @@ fn player_death_penalty_and_revive_to_village() {
     assert!(p.dead);
     assert_eq!(p.cur_hp, 0.0);
     // Death penalty: 1% (empty table default) of the 1000-XP level = 10.
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .exp,
-        4490
-    );
+    assert_eq!(world.player(3001).exp, 4490);
     let packets = drain(&mut a_rx);
     let die = packets
         .iter()
@@ -339,16 +306,13 @@ fn player_death_penalty_and_revive_to_village() {
         w.write_i32(0); // TO_VILLAGE
         w.into_bytes()
     });
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (1000, 1000, 12),
         "respawn point z lifted by 5 (teleToLocation)"
     );
-    let p = &world
-        .objects
-        .get_component::<Player>(&3001)
-        .expect("player");
+    let p = &world.player(3001);
     // `teleToLocation` opens with `if (_isPendingRevive) doRevive()`: the
     // corpse gets up where it lay, at 65% HP, and the Revive goes out
     // before the teleport.
@@ -368,10 +332,7 @@ fn player_death_penalty_and_revive_to_village() {
 
     // Client finished loading: Appearing ends the teleport.
     on_packet(&mut world, 1, vec![cp::opcodes::APPEARING]);
-    let p = &world
-        .objects
-        .get_component::<Player>(&3001)
-        .expect("player");
+    let p = &world.player(3001);
     assert!(!pvit(&world, 3001).dead && !p.teleporting && !p.pending_revive);
 }
 
@@ -382,18 +343,10 @@ fn a_revive_during_a_teleport_waits_for_the_landing() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     assert!(!game_loop::death::do_revive(&mut world, 3001), "alive");
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .dead = true;
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .teleporting = true;
+    world.vitals_mut(3001).dead = true;
+    world.player_mut(3001).teleporting = true;
     assert!(!game_loop::death::do_revive(&mut world, 3001));
-    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    let p = world.player(3001);
     assert!(p.pending_revive && pvit(&world, 3001).dead, "deferred");
     on_packet(&mut world, 1, vec![cp::opcodes::APPEARING]);
     assert!(!pvit(&world, 3001).dead, "the landing revives");
@@ -408,13 +361,9 @@ fn a_feather_of_blessing_resurrects_in_place() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     world.data.item_data = dist::items_owned();
     let _rx = ingame_caster(&mut world, 1, 3001, 500, 600);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(3001).dead = true;
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.level = 5;
         p.exp = 4000;
         p.lost_exp_on_death = 250;
@@ -437,16 +386,12 @@ fn a_feather_of_blessing_resurrects_in_place() {
     handle_request_restart_point(&mut world, 1, &restart_fixed);
 
     assert!(!pvit(&world, 3001).dead, "risen");
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (500, 600), "where they fell");
-    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    let p = world.player(3001);
     assert_eq!(p.exp, 4250, "all the lost XP is back");
     assert!(!p.teleporting);
-    let feathers = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .unwrap()
-        .count_of(FEATHER);
+    let feathers = world.bag(3001).count_of(FEATHER);
     assert_eq!(feathers, 0, "the feather is spent");
 }
 
@@ -492,11 +437,7 @@ fn dead_monster_decays_and_respawns() {
     .into();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&3001)
-        .unwrap()
-        .0 = Some(npc_oid);
+    world.comp_mut::<TargetRef>(3001).0 = Some(npc_oid);
     drain(&mut a_rx);
 
     // Kill it outright (drop level-gap roll forced to fail: no loot noise).
@@ -514,10 +455,7 @@ fn dead_monster_decays_and_respawns() {
     // respawn pending.
     advance_world(&mut world, 21);
     assert!(!world.objects.has_component::<model::npc::Npc>(&npc_oid));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        None
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, None);
     let packets = drain(&mut a_rx);
     assert!(
         packets
@@ -530,10 +468,7 @@ fn dead_monster_decays_and_respawns() {
     advance_world(&mut world, 31);
     let respawned_oid = *npcs_of(&mut world, 40001).first().expect("respawned");
     assert_eq!(respawned_oid, npc_oid, "the respawn keeps the object id");
-    let rpos = world
-        .objects
-        .get_component::<Position>(&respawned_oid)
-        .unwrap();
+    let rpos = world.position(respawned_oid);
     assert_eq!((rpos.x, rpos.y, rpos.z), (30, 0, 0));
     assert!(!nvit(&world, respawned_oid).dead);
     let packets = drain(&mut a_rx);
@@ -668,11 +603,7 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     // Cast Spoil → the mob is marked as spoiled by the caster.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &spoil);
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&npc_oid)
-            .unwrap()
-            .spoiler_object_id,
+        world.comp::<model::npc::Npc>(npc_oid).spoiler_object_id,
         3001,
         "Spoil set the spoiler to the caster"
     );
@@ -681,9 +612,7 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert_eq!(
         world
-            .objects
-            .get_component::<model::npc::Npc>(&npc_oid)
-            .unwrap()
+            .comp::<model::npc::Npc>(npc_oid)
             .sweep_items
             .as_deref(),
         Some([(1871, 3)].as_slice()),
@@ -697,11 +626,7 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
         .add_components(&3001, model::components::combat::TargetRef(Some(npc_oid)));
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &sweeper);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1871),
+        world.bag(3001).count_of(1871),
         3,
         "sweep loot handed to the sweeper"
     );
@@ -736,20 +661,11 @@ fn plunder_sweeps_a_live_mob_once() {
         effects: vec![SkillEffect::Plunder],
         ..Default::default()
     };
-    let charcoal = |world: &World| {
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1871)
-    };
+    let charcoal = |world: &World| world.bag(3001).count_of(1871);
 
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
     assert_eq!(charcoal(&world), 3);
-    let mob = world
-        .objects
-        .get_component::<model::npc::Npc>(&npc_oid)
-        .unwrap();
+    let mob = world.comp::<model::npc::Npc>(npc_oid);
     assert_eq!((mob.spoiler_object_id, mob.plundered), (3001, true));
     assert!(mob.sweep_items.is_none());
 
@@ -764,12 +680,7 @@ fn plunder_sweeps_a_live_mob_once() {
 
     npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&npc_oid)
-            .unwrap()
-            .sweep_items
-            .is_none(),
+        world.comp::<model::npc::Npc>(npc_oid).sweep_items.is_none(),
         "a plundered mob's death rolls no sweep"
     );
 }
@@ -803,14 +714,7 @@ fn a_lucky_plunder_doubles_the_loot() {
     };
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(1871),
-        6
-    );
+    assert_eq!(world.bag(3001).count_of(1871), 6);
     assert!(drain(&mut rx).iter().any(|p| {
         p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
             && sm_id(p) == server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
@@ -856,16 +760,12 @@ fn level_up_refills_hp_mp_and_cp() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        let v = world.vitals_mut(3001);
         v.cur_hp = 10.0;
         v.cur_mp = 5.0;
     }
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&3001)
-        .unwrap()
-        .cur_cp = 1.0;
-    let level = world.objects.get_component::<Player>(&3001).unwrap().level;
+    world.comp_mut::<PlayerVitals>(3001).cur_cp = 1.0;
+    let level = world.player(3001).level;
     crate::game_loop::combat::death::add_level(&mut world, 3001, level, level + 1);
     let v = pvit(&world, 3001);
     assert_eq!((v.cur_hp, v.cur_mp), (v.max_hp as f64, v.max_mp as f64));

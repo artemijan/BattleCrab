@@ -68,10 +68,11 @@ fn mastery_info(pkts: &[Vec<u8>]) -> Option<(i32, i32, Vec<(i32, u8)>)> {
 }
 
 fn set(world: &mut World, client: u32, id: i32) {
-    on_packet(
+    send_ex(
         world,
         client,
-        ex_packet(exop::EX_PLEDGE_MASTERY_SET, &id.to_le_bytes()),
+        exop::EX_PLEDGE_MASTERY_SET,
+        &id.to_le_bytes(),
     );
 }
 
@@ -79,7 +80,7 @@ fn set(world: &mut World, client: u32, id: i32) {
 #[test]
 fn mastery_info_reports_points_and_node_states() {
     let (mut world, _db, mut a, _b) = setup(6, 0);
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_MASTERY_INFO, &[]));
+    send_ex(&mut world, 1, exop::EX_PLEDGE_MASTERY_INFO, &[]);
     let (used, total, nodes) = mastery_info(&drain(&mut a)).expect("ExPledgeMasteryInfo");
     assert_eq!((used, total), (0, 2));
     assert_eq!(nodes, vec![(1, 1), (2, 0), (4, 0)]);
@@ -173,7 +174,7 @@ fn mastery_reset_clears_the_tree() {
     assert_eq!(world.clans[&CLAN].used_development_points(), 2);
     drain(&mut a);
 
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_MASTERY_RESET, &[]));
+    send_ex(&mut world, 1, exop::EX_PLEDGE_MASTERY_RESET, &[]);
     let c = &world.clans[&CLAN];
     assert!(!c.has_mastery(1) && !c.has_mastery(2));
     assert_eq!(c.used_development_points(), 0);
@@ -181,7 +182,7 @@ fn mastery_reset_clears_the_tree() {
     assert!(!c.skills.contains_key(&19543) && !c.skills.contains_key(&19544));
     assert_eq!(mastery_info(&drain(&mut a)).unwrap().0, 0);
 
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_MASTERY_RESET, &[]));
+    send_ex(&mut world, 1, exop::EX_PLEDGE_MASTERY_RESET, &[]);
     assert_eq!(
         texts(&drain(&mut a)),
         vec!["You need 10000 clan reputation."]
@@ -197,10 +198,11 @@ fn skill_info(pkts: &[Vec<u8>]) -> Option<(i32, i32, i32, u8)> {
 }
 
 fn activate(world: &mut World, skill: i32) {
-    on_packet(
+    send_ex(
         world,
         1,
-        ex_packet(exop::EX_PLEDGE_SKILL_ACTIVATE, &skill.to_le_bytes()),
+        exop::EX_PLEDGE_SKILL_ACTIVATE,
+        &skill.to_le_bytes(),
     );
 }
 
@@ -226,11 +228,7 @@ fn mastery_skill_activates_and_expires() {
     );
 
     let info_body = [19538i32.to_le_bytes(), 1i32.to_le_bytes()].concat();
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_SKILL_INFO, &info_body),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_SKILL_INFO, &info_body);
     assert_eq!(skill_info(&drain(&mut a)), Some((19538, 1, -1, 0)));
 
     world
@@ -239,11 +237,7 @@ fn mastery_skill_activates_and_expires() {
         .unwrap()
         .variables
         .set("CLAN_MASTERY_4", "true".into());
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_SKILL_INFO, &info_body),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_SKILL_INFO, &info_body);
     assert_eq!(skill_info(&drain(&mut a)), Some((19538, 1, -1, 1)));
 
     drain_db(&mut db_rx);
@@ -257,11 +251,7 @@ fn mastery_skill_activates_and_expires() {
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(c,
         db::DbCommand::SaveClanVariable { clan_id: CLAN, var: v, .. } if *v == var)));
 
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::EX_PLEDGE_SKILL_INFO, &info_body),
-    );
+    send_ex(&mut world, 1, exop::EX_PLEDGE_SKILL_INFO, &info_body);
     let (_, _, secs, state) = skill_info(&drain(&mut a)).unwrap();
     assert_eq!(state, 2);
     assert!((1_295_990..=1_296_000).contains(&secs));

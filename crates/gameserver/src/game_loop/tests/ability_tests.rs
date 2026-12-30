@@ -28,7 +28,7 @@ fn ability_world(level: i32, class: i32) -> (World, UnboundedReceiver<bytes::Byt
 }
 
 fn send(world: &mut World, sub: u16, body: &[u8]) {
-    on_packet(world, 1, ex_packet(sub, body));
+    send_ex(world, 1, sub, body);
 }
 
 /// `RequestAcquireAbilityList` with everything in the first tree.
@@ -46,20 +46,12 @@ fn learn(world: &mut World, skills: &[(i32, i32)]) {
 }
 
 fn knows(world: &World, id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .get(&id)
-        .copied()
+    world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
 fn used(world: &World) -> i32 {
     world
-        .objects
-        .get_component::<PlayerVariables>(&PLAYER)
-        .unwrap()
+        .comp::<PlayerVariables>(PLAYER)
         .get_int(ABILITY_POINTS_USED_MAIN_CLASS, 0)
 }
 
@@ -149,7 +141,7 @@ fn a_row_needs_its_points_spent_in_the_tree() {
 fn a_plain_subclass_or_no_points_learns_nothing() {
     for (dual, learned) in [(false, None), (true, Some(1))] {
         let (mut world, _rx) = ability_world(90, SIGEL_PHOENIX_KNIGHT);
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.subclasses = vec![model::SubClass {
             class_id: SIGEL_PHOENIX_KNIGHT,
             class_index: 1,
@@ -187,16 +179,9 @@ fn reset_costs_sp_and_takes_every_ability_skill() {
     assert_eq!(knows(&world, SHIELD), Some(3));
     assert!(!world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .sp = RESET_SP + 7;
+    world.player_mut(PLAYER).sp = RESET_SP + 7;
     send(&mut world, exop::REQUEST_RESET_ABILITY_POINT, &[]);
-    assert_eq!(
-        world.objects.get_component::<Player>(&PLAYER).unwrap().sp,
-        7
-    );
+    assert_eq!(world.player(PLAYER).sp, 7);
     assert_eq!(knows(&world, SHIELD), None);
     assert_eq!(knows(&world, BARRIER), None);
     // The points come back with the follow-up.
@@ -210,9 +195,7 @@ fn reset_costs_sp_and_takes_every_ability_skill() {
 fn login_drops_ability_skills_the_points_do_not_cover() {
     let (mut world, _rx) = ability_world(91, SIGEL_PHOENIX_KNIGHT);
     world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<SkillBook>(PLAYER)
         .0
         .extend([(SHIELD, 3), (BARRIER, 3)]);
     // Two skills at their exact level, one point spent.
@@ -225,12 +208,7 @@ fn login_drops_ability_skills_the_points_do_not_cover() {
     assert_eq!(knows(&world, SHIELD), None);
     assert_eq!(knows(&world, BARRIER), None);
 
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(SHIELD, 3);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(SHIELD, 3);
     assert!(!ability::check_ability_skill_count(&mut world, PLAYER));
     assert_eq!(knows(&world, SHIELD), Some(3));
 }

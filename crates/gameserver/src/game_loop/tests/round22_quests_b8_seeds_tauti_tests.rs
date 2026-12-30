@@ -34,9 +34,7 @@ fn set_quest(world: &mut World, quest: &str, st: u8, cond: i32) {
         vars.insert("cond".to_string(), cond.to_string());
     }
     world
-        .objects
-        .get_component_mut::<Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<Quests>(PLAYER)
         .0
         .insert(quest.to_string(), QuestState { state: st, vars });
 }

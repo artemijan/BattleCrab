@@ -65,11 +65,7 @@ fn an_access_level_without_transactions_cannot_drop() {
             allow_transaction: false,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&P)
-        .unwrap()
-        .access_level = 30;
+    world.player_mut(P).access_level = 30;
     on_packet(&mut world, 1, drop_packet(adena, 10));
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::NOTHING_HAPPENED));
@@ -153,11 +149,7 @@ fn a_million_adena_drop_warns_the_gms() {
             is_gm: true,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&Q)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(Q).access_level = 100;
     drain(&mut gm_rx);
     on_packet(&mut world, 1, drop_packet(adena, 999_999));
     assert!(
@@ -357,11 +349,7 @@ fn buying_too_fast_says_so() {
 #[test]
 fn a_criminal_cannot_shop() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .reputation = -1;
+    world.player_mut(3001).reputation = -1;
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 1)]));
     assert!(
         drain(&mut rx)
@@ -383,11 +371,7 @@ fn a_gm_shops_with_no_merchant_targeted() {
             is_gm: true,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(3001).access_level = 100;
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
     drain(&mut rx);
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 2)]));
@@ -456,11 +440,7 @@ fn sell_store(world: &mut World, price: i64) -> (i32, UnboundedReceiver<bytes::B
             locked: false,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&P)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(P).store_type = 1;
     let mut rx = ingame_player(world, 2, Q, 1050, 1000, -3000);
     inventory::add_inventory_item(world, Q, ADENA_ID, 1000);
     drain(&mut rx);
@@ -515,9 +495,7 @@ fn an_overflowing_purchase_locks_the_store() {
     );
     assert!(
         world
-            .objects
-            .get_component::<data::model::components::commerce::PrivateStore>(&P)
-            .unwrap()
+            .comp::<data::model::components::commerce::PrivateStore>(P)
             .locked
     );
     // A purchase that would fit is refused too, once locked.
@@ -538,11 +516,7 @@ fn an_access_level_without_transactions_cannot_buy_from_a_store() {
             allow_transaction: false,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&Q)
-        .unwrap()
-        .access_level = 30;
+    world.player_mut(Q).access_level = 30;
     store_buy(&mut world, crystals, 1, 10);
     assert!(
         drain(&mut buyer_rx)
@@ -558,14 +532,7 @@ fn a_sold_out_store_closes_without_reopening_the_window() {
     let (crystals, mut buyer_rx) = sell_store(&mut world, 10);
     store_buy(&mut world, crystals, 10, 10);
     assert_eq!(crystals_of(&world, Q), 10);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&P)
-            .unwrap()
-            .store_type,
-        0
-    );
+    assert_eq!(world.player(P).store_type, 0);
     assert!(
         !drain(&mut buyer_rx)
             .iter()
@@ -577,11 +544,7 @@ fn a_sold_out_store_closes_without_reopening_the_window() {
 fn an_event_registrant_cannot_buy_from_a_store() {
     let (mut world, _seller_rx, _) = world();
     let (crystals, mut buyer_rx) = sell_store(&mut world, 10);
-    world
-        .objects
-        .get_component_mut::<Player>(&Q)
-        .unwrap()
-        .on_event = true;
+    world.player_mut(Q).on_event = true;
     store_buy(&mut world, crystals, 1, 10);
     assert!(drain(&mut buyer_rx).iter().any(|p| contains_utf16(
         p,

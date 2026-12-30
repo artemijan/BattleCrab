@@ -12,34 +12,16 @@ fn hero_aura_resolves_from_gm_config() {
 
     // Master GM (level 100) with the aura on → hero glow.
     let _gm = ingame_player_access(&mut world, 1, 6401, 100);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&6401)
-            .unwrap()
-            .hero_aura
-    );
+    assert!(world.player(6401).hero_aura);
 
     // Normal player, aura on → still no glow (not a GM).
     let _user = ingame_player_access(&mut world, 2, 6402, 0);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&6402)
-            .unwrap()
-            .hero_aura
-    );
+    assert!(!world.player(6402).hero_aura);
 
     // Same GM with the aura off → no glow.
     world.data.gm.hero_aura = false;
     let _gm2 = ingame_player_access(&mut world, 3, 6403, 100);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&6403)
-            .unwrap()
-            .hero_aura
-    );
+    assert!(!world.player(6403).hero_aura);
 }
 
 /// `GMGiveSpecialSkills` / `GMGiveSpecialAuraSkills` — the GM convenience
@@ -67,12 +49,7 @@ fn gm_special_skills_are_granted_but_never_persisted() {
     drain(&mut rx);
     admin::apply_gm_startup(&mut world, 1, 6431);
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&6431)
-            .unwrap()
-            .0
-            .contains_key(&SUPER_HASTE),
+        !world.comp::<SkillBook>(6431).0.contains_key(&SUPER_HASTE),
         "no kit while the config is off"
     );
 
@@ -82,12 +59,7 @@ fn gm_special_skills_are_granted_but_never_persisted() {
     let mut rx = ingame_player_access(&mut world, 2, 6432, 100);
     drain(&mut rx);
     admin::apply_gm_startup(&mut world, 2, 6432);
-    let book = world
-        .objects
-        .get_component::<SkillBook>(&6432)
-        .unwrap()
-        .0
-        .clone();
+    let book = world.comp::<SkillBook>(6432).0.clone();
     assert!(book.contains_key(&SUPER_HASTE), "the kit is granted");
 
     // …and none of it reaches what would be written. This reads the real
@@ -120,14 +92,9 @@ fn admin_add_and_remove_skill() {
         .objects
         .add_components(&8001, model::components::combat::TargetRef(Some(8001)));
 
-    on_packet(&mut world, 1, build_admin("add_skill 1177 1"));
+    gm(&mut world, 1, "add_skill 1177 1");
     assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&8001)
-            .unwrap()
-            .0
-            .get(&1177),
+        world.comp::<SkillBook>(8001).0.get(&1177),
         Some(&1),
         "skill added to the book"
     );
@@ -136,14 +103,9 @@ fn admin_add_and_remove_skill() {
         "SkillList refresh sent"
     );
 
-    on_packet(&mut world, 1, build_admin("remove_skill 1177"));
+    gm(&mut world, 1, "remove_skill 1177");
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&8001)
-            .unwrap()
-            .0
-            .contains_key(&1177),
+        !world.comp::<SkillBook>(8001).0.contains_key(&1177),
         "skill removed"
     );
 }
@@ -160,7 +122,7 @@ fn admin_add_skill_rejects_unknown() {
         .objects
         .add_components(&8002, model::components::combat::TargetRef(Some(8002)));
 
-    on_packet(&mut world, 1, build_admin("add_skill 99999999 1"));
+    gm(&mut world, 1, "add_skill 99999999 1");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
         1,
@@ -181,7 +143,7 @@ fn admin_buff_applies_skill_to_self() {
         .add_components(&8201, model::components::combat::TargetRef(Some(8201)));
 
     let before = pbuffs(&world, 8201);
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    gm(&mut world, 1, "buff 1068 1"); // Might
     assert!(pbuffs(&world, 8201) > before, "//buff applied a buff");
 }
 
@@ -197,7 +159,7 @@ fn admin_buff_rejects_unknown_skill() {
         .objects
         .add_components(&8202, model::components::combat::TargetRef(Some(8202)));
 
-    on_packet(&mut world, 1, build_admin("buff 99999999 1"));
+    gm(&mut world, 1, "buff 99999999 1");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
         1,
@@ -218,26 +180,21 @@ fn admin_getbuffs_lists_active_buffs() {
         .objects
         .add_components(&8401, model::components::combat::TargetRef(Some(8401)));
 
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    gm(&mut world, 1, "buff 1068 1"); // Might
     // With nothing selected Java answers THAT_IS_AN_INCORRECT_TARGET.
     world
         .objects
         .add_components(&8401, model::components::combat::TargetRef(None));
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("getbuffs"));
+    gm(&mut world, 1, "getbuffs");
     assert!(has_system_message(
         &drain(&mut gm_rx),
         server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
     ));
     // Java `showBuffs` renders `getbuff_skills.htm`, one row per skill with
     // an `X` cancel button and a link to its effects.
-    let name = world
-        .objects
-        .get_component::<Player>(&8401)
-        .unwrap()
-        .name
-        .clone();
-    on_packet(&mut world, 1, build_admin(&format!("getbuffs {name}")));
+    let name = world.player(8401).name.clone();
+    gm(&mut world, 1, &format!("getbuffs {name}"));
     let html = drain(&mut gm_rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -293,12 +250,12 @@ fn admin_getbuffs_pages_at_seven() {
     // Eight buffs → two pages.
     for id in 9601..=9608 {
         world.data.skill_data.insert_for_test(gm_buff(id));
-        on_packet(&mut world, 1, build_admin(&format!("buff {id} 1")));
+        gm(&mut world, 1, &format!("buff {id} 1"));
     }
     drain(&mut gm_rx);
 
     let page = |world: &mut World, rx: &mut _, arg: &str| -> String {
-        on_packet(world, 1, build_admin(arg));
+        gm(world, 1, arg);
         drain(rx)
             .iter()
             .find_map(|p| decode_npc_html(p))
@@ -334,10 +291,10 @@ fn admin_viewskilleffects_lists_the_effects() {
     world
         .objects
         .add_components(&8403, model::components::combat::TargetRef(Some(8403)));
-    on_packet(&mut world, 1, build_admin("buff 9609 1"));
+    gm(&mut world, 1, "buff 9609 1");
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("viewskilleffects 8403 9609 1"));
+    gm(&mut world, 1, "viewskilleffects 8403 9609 1");
     let html = drain(&mut gm_rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -355,7 +312,7 @@ fn admin_viewskilleffects_lists_the_effects() {
     assert!(html.contains("admin_stopbuff 8403 9609"));
 
     // An unknown object id is refused with Java's line.
-    on_packet(&mut world, 1, build_admin("viewskilleffects 999 9609 1"));
+    gm(&mut world, 1, "viewskilleffects 999 9609 1");
     let pkts = drain(&mut gm_rx);
     assert!(pkts.iter().all(|p| decode_npc_html(p).is_none()));
 }
@@ -372,14 +329,14 @@ fn admin_stopbuff_removes_one() {
         .objects
         .add_components(&8501, model::components::combat::TargetRef(Some(8501)));
 
-    on_packet(&mut world, 1, build_admin("buff 1068 1"));
+    gm(&mut world, 1, "buff 1068 1");
     let has = |w: &World| {
         w.objects
             .get_component::<Buffs>(&8501)
             .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 1068))
     };
     assert!(has(&world), "Might applied");
-    on_packet(&mut world, 1, build_admin("stopbuff 8501 1068"));
+    gm(&mut world, 1, "stopbuff 8501 1068");
     assert!(!has(&world), "Might removed by //stopbuff");
 }
 
@@ -395,21 +352,18 @@ fn admin_stopallbuffs_clears_after_confirm() {
         .objects
         .add_components(&8502, model::components::combat::TargetRef(Some(8502)));
 
-    on_packet(&mut world, 1, build_admin("buff 1068 1"));
+    gm(&mut world, 1, "buff 1068 1");
     assert!(pbuffs(&world, 8502) >= 1, "a buff is active");
 
     // confirmDlg="true": prompts first, no clear yet.
-    on_packet(&mut world, 1, build_admin("stopallbuffs 8502"));
+    gm(&mut world, 1, "stopallbuffs 8502");
     assert!(pbuffs(&world, 8502) >= 1, "not cleared until confirmed");
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert_eq!(pbuffs(&world, 8502), 0, "all buffs cleared after confirm");
 }
@@ -421,14 +375,9 @@ fn admin_setskill_adds_to_self() {
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8902, 100);
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("setskill 1177 1"));
+    gm(&mut world, 1, "setskill 1177 1");
     assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&8902)
-            .unwrap()
-            .0
-            .get(&1177),
+        world.comp::<SkillBook>(8902).0.get(&1177),
         Some(&1),
         "skill added to the GM"
     );
@@ -454,47 +403,30 @@ fn admin_sethero_toggles_status_skills_and_aura() {
 
     // //sethero → hero on: flag, aura, and the hero skills granted.
     gm_cmd_confirmed(&mut world, "sethero");
-    let p = world.objects.get_component::<Player>(&7301).unwrap();
+    let p = world.player(7301);
     assert!(p.is_hero && p.hero_aura, "hero status + aura on");
     assert!(
-        world
-            .objects
-            .get_component::<SkillBook>(&7301)
-            .unwrap()
-            .0
-            .contains_key(&395),
+        world.comp::<SkillBook>(7301).0.contains_key(&395),
         "Heroic Miracle granted"
     );
 
     // //sethero again → hero off, skills removed.
     gm_cmd_confirmed(&mut world, "sethero");
-    let p = world.objects.get_component::<Player>(&7301).unwrap();
+    let p = world.player(7301);
     assert!(!p.is_hero, "hero status off");
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&7301)
-            .unwrap()
-            .0
-            .contains_key(&395),
+        !world.comp::<SkillBook>(7301).0.contains_key(&395),
         "hero skill removed"
     );
 
     // //givehero (confirmDlg) → yes → cannot claim (no Olympiad hero list).
     drain(&mut rx);
-    on_packet(
+    gm(&mut world, 1, "givehero");
+    send(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("givehero")].concat(),
-    );
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     let msgs: Vec<String> = drain(&mut rx)
         .iter()
@@ -570,11 +502,7 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
             blood_alliance_count: 0,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&6500)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(6500).clan_id = clan_id;
     world.objects.add_components(&6500, TargetRef(Some(6500)));
     drain(&mut rx);
     drain_db(&mut db_rx);
@@ -620,7 +548,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
         .add_components(&8410, model::components::combat::TargetRef(Some(8410)));
     // A buff on the GM (so a self-resolution would be visibly wrong) and one
     // on the mob.
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might, on self
+    gm(&mut world, 1, "buff 1068 1"); // Might, on self
     world.objects.add_components(
         &NPC_OID,
         Buffs(vec![model::skill::active_buff::ActiveBuff {
@@ -634,7 +562,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0)); // target the mob
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("getbuffs"));
+    gm(&mut world, 1, "getbuffs");
 
     let html = drain(&mut gm_rx)
         .iter()
@@ -654,13 +582,8 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     );
 
     // `//getbuffs <playername>` wins over the target (Java's first branch).
-    let gm_name = world
-        .objects
-        .get_component::<Player>(&8410)
-        .unwrap()
-        .name
-        .clone();
-    on_packet(&mut world, 1, build_admin(&format!("getbuffs {gm_name}")));
+    let gm_name = world.player(8410).name.clone();
+    gm(&mut world, 1, &format!("getbuffs {gm_name}"));
     let html = drain(&mut gm_rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -684,7 +607,7 @@ fn give_clan_skills_refuses_with_javas_two_distinct_messages() {
     drain(&mut gm_rx);
 
     // Nothing targeted → INVALID_TARGET.
-    on_packet(&mut world, 1, build_admin("give_clan_skills"));
+    gm(&mut world, 1, "give_clan_skills");
     let pkts = drain(&mut gm_rx);
     assert!(
         has_system_message(&pkts, server_packets::sm_ids::INVALID_TARGET),
@@ -700,7 +623,7 @@ fn give_clan_skills_refuses_with_javas_two_distinct_messages() {
 
     // A targeted player with no clan → THE_TARGET_MUST_BE_A_CLAN_MEMBER.
     world.objects.add_components(&7821, TargetRef(Some(7822)));
-    on_packet(&mut world, 1, build_admin("give_clan_skills"));
+    gm(&mut world, 1, "give_clan_skills");
     let pkts = drain(&mut gm_rx);
     assert!(
         has_system_message(
@@ -747,15 +670,12 @@ fn stop_all_buffs_clears_timed_buffs_and_keeps_passives() {
 
     // confirmDlg="true" in the datapack: the command only prompts, and the
     // DlgAnswer is what actually runs it.
-    on_packet(&mut world, 1, build_admin("stopallbuffs 7831"));
-    on_packet(
+    gm(&mut world, 1, "stopallbuffs 7831");
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
 
     let left: Vec<(i32, bool)> = world
@@ -789,7 +709,7 @@ fn admin_remove_skills_generates_the_targets_own_skill_list() {
     }
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("remove_skills 0"));
+    gm(&mut world, 1, "remove_skills 0");
     let html = raw_html(&mut gm_rx).expect("an html page was sent");
     assert!(
         html.contains("admin_remove_skill 1177"),
@@ -819,7 +739,7 @@ fn admin_skill_test_plays_the_animation_at_the_gm() {
     drain(&mut rx);
 
     // No target: the usage line, no packet.
-    on_packet(&mut world, 1, build_admin("skill_test 1177"));
+    gm(&mut world, 1, "skill_test 1177");
     let pkts = drain(&mut rx);
     assert_eq!(count_system_messages(&pkts), 1, "usage line");
     assert!(!has_opcode(&pkts, server_packets::opcodes::MAGIC_SKILL_USE));
@@ -827,14 +747,14 @@ fn admin_skill_test_plays_the_animation_at_the_gm() {
     world
         .objects
         .add_components(&7405, TargetRef(Some(NPC_OID)));
-    on_packet(&mut world, 1, build_admin("skill_test 1177"));
+    gm(&mut world, 1, "skill_test 1177");
     assert!(
         has_opcode(&drain(&mut rx), server_packets::opcodes::MAGIC_SKILL_USE),
         "the targeted NPC casts it at the GM"
     );
 
     // An unknown skill id does nothing at all (Java): no packet, no line.
-    on_packet(&mut world, 1, build_admin("skill_test 999999"));
+    gm(&mut world, 1, "skill_test 999999");
     let pkts = drain(&mut rx);
     assert!(!has_opcode(&pkts, server_packets::opcodes::MAGIC_SKILL_USE));
     assert_eq!(count_system_messages(&pkts), 0);

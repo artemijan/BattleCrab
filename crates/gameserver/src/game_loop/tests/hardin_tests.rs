@@ -39,11 +39,7 @@ fn hardin_world(class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 }
 
 fn event(world: &mut World, npc: i32, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script Hardin {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script Hardin {event}"));
 }
 
 fn page(name: &str, npc: i32) -> String {
@@ -101,12 +97,7 @@ fn hardin_reawakens_and_records_the_original_class() {
         .character
         .hardin_removed_skills
         .insert(SIGEL_HELL_KNIGHT, vec![10105]);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(10105, 1);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(10105, 1);
 
     event(&mut world, hardin, &format!("try_{SIGEL_HELL_KNIGHT}"));
 
@@ -121,7 +112,7 @@ fn hardin_reawakens_and_records_the_original_class() {
     );
     assert_eq!(item_count(&world, PLAYER, CHAOS_ESSENCE), 0);
     assert_eq!(item_count(&world, PLAYER, CHAOS_POMANDER), 2);
-    let book = &world.objects.get_component::<SkillBook>(&PLAYER).unwrap().0;
+    let book = &world.comp::<SkillBook>(PLAYER).0;
     assert!(!book.contains_key(&10105), "removed for the new class");
     assert!(!drain(&mut rx).is_empty());
 

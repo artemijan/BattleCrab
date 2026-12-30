@@ -96,11 +96,7 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
     // The test template has no collision radius; give it one, so the
     // early arrival shows.
     let radius = 9.0;
-    world
-        .objects
-        .get_component_mut::<Collision>(&ME)
-        .expect("collision")
-        .radius = radius;
+    world.comp_mut::<Collision>(ME).radius = radius;
     crate::game_loop::space::position::requests::handle_move_to_location(
         &mut world,
         1,
@@ -119,7 +115,7 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
         } else {
             f64::MAX
         };
-        let x = world.objects.get_component::<Position>(&ME).unwrap().x;
+        let x = world.position(ME).x;
         if fraction > 1.0 {
             assert_eq!(x, 1300, "placed on the destination");
             assert!(!world.objects.has_component::<Movement>(&ME), "arrived");

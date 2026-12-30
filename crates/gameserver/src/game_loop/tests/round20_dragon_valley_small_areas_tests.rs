@@ -109,11 +109,7 @@ fn the_altar_boss_appears_summoned() {
 fn theorn_world() -> (World, Rx, i32) {
     let (mut world, rx) = ti_world(99);
     give_item(&mut world, PLAYER, 999_502, 57, 100_000);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .sp = 500_000;
+    world.player_mut(PLAYER).sp = 500_000;
     let theorn = npc_here(&mut world, 33897);
     (world, rx, theorn)
 }

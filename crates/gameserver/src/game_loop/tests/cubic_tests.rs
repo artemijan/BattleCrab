@@ -100,7 +100,7 @@ fn recasting_replaces_rather_than_stacks() {
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 2);
     assert_eq!(cubics(&world), vec![CUBIC_ID], "still exactly one");
     assert_eq!(
-        world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].level,
+        world.comp::<Cubics>(OWNER).0[0].level,
         2,
         "upgraded to the newly cast level"
     );
@@ -141,9 +141,7 @@ fn cubic_mastery_allows_a_second_cubic() {
         },
     );
     world
-        .objects
-        .get_component_mut::<model::components::stats::StatModifiers>(&OWNER)
-        .unwrap()
+        .comp_mut::<model::components::stats::StatModifiers>(OWNER)
         .add
         .insert(model::stats::Stat::MaxCubic, 1.0);
 
@@ -166,7 +164,7 @@ fn a_weaker_recast_does_not_downgrade() {
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 2);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     assert_eq!(
-        world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].level,
+        world.comp::<Cubics>(OWNER).0[0].level,
         2,
         "the higher-level cubic survives the weaker cast"
     );
@@ -179,11 +177,7 @@ fn the_cubic_attacks_the_owners_target() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&OWNER)
-        .unwrap()
-        .0 = Some(FOE);
+    world.comp_mut::<TargetRef>(OWNER).0 = Some(FOE);
 
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     let before = hp(&world, FOE);
@@ -219,17 +213,13 @@ fn a_cubic_outlives_its_max_count() {
     t.max_count = 2;
     register(&mut world, t);
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&OWNER)
-        .unwrap()
-        .0 = Some(FOE);
+    world.comp_mut::<TargetRef>(OWNER).0 = Some(FOE);
 
     // The dummy must survive both casts: a dead target yields no cast, so it
     // would spend no charge and the cubic would never reach zero. (That is
     // correct behaviour — it is what made the first draft of this test fail.)
     {
-        let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+        let v = world.vitals_mut(FOE);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
@@ -260,16 +250,12 @@ fn the_hp_condition_reads_the_target() {
     });
     register(&mut world, t);
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&OWNER)
-        .unwrap()
-        .0 = Some(FOE);
+    world.comp_mut::<TargetRef>(OWNER).0 = Some(FOE);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     // The target at 33 % — not above the floor.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+        let v = world.vitals_mut(FOE);
         v.max_hp = 100_000;
         v.cur_hp = 33_000.0;
     }
@@ -279,11 +265,11 @@ fn the_hp_condition_reads_the_target() {
 
     // A wounded owner and a healthy target: the cubic fires.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&OWNER).unwrap();
+        let v = world.vitals_mut(OWNER);
         v.cur_hp = v.max_hp as f64 * 0.10;
     }
     {
-        let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+        let v = world.vitals_mut(FOE);
         v.cur_hp = 100_000.0;
     }
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
@@ -300,11 +286,7 @@ fn a_target_out_of_range_is_skipped() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&OWNER)
-        .unwrap()
-        .0 = Some(FOE);
+    world.comp_mut::<TargetRef>(OWNER).0 = Some(FOE);
     // Shove the target well past the 1000-unit range.
     world.objects.get_component_mut::<Position>(&FOE).unwrap().x += 5000;
 
@@ -373,18 +355,10 @@ fn a_dead_target_is_not_cast_at() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&OWNER)
-        .unwrap()
-        .0 = Some(FOE);
+    world.comp_mut::<TargetRef>(OWNER).0 = Some(FOE);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&FOE)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(FOE).dead = true;
     let before = hp(&world, FOE);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert_eq!(hp(&world, FOE), before, "nothing cast at a corpse");
@@ -407,15 +381,11 @@ fn cubic_damage_scales_off_the_cubic_not_the_owner() {
         register(&mut world, attack_template(1));
         add_test_npc(&mut world, FOE, 20001, "Monster", 20, 100, 0, 0);
         {
-            let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+            let v = world.vitals_mut(FOE);
             v.max_hp = 100_000;
             v.cur_hp = 100_000.0;
         }
-        world
-            .objects
-            .get_component_mut::<TargetRef>(&OWNER)
-            .unwrap()
-            .0 = Some(FOE);
+        world.comp_mut::<TargetRef>(OWNER).0 = Some(FOE);
         // Give the *owner* wildly different magic attack between runs.
         world
             .objects
@@ -453,8 +423,8 @@ fn the_cubic_borrows_its_owners_level() {
     register(&mut world, attack_template(1));
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
-    let caster = world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].caster_oid;
-    let owner_level = world.objects.get_component::<Player>(&OWNER).unwrap().level;
+    let caster = world.comp::<Cubics>(OWNER).0[0].caster_oid;
+    let owner_level = world.player(OWNER).level;
     assert_eq!(
         effects::creature_level_for_test(&world, caster),
         owner_level,
@@ -469,7 +439,7 @@ fn the_caster_entity_is_cleaned_up() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register(&mut world, attack_template(1));
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    let caster = world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].caster_oid;
+    let caster = world.comp::<Cubics>(OWNER).0[0].caster_oid;
     assert!(
         world
             .objects

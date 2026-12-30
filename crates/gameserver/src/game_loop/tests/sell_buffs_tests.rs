@@ -48,21 +48,14 @@ fn sell_world() -> (
 
     let seller_rx = ingame_player(&mut world, 1, SELLER, 0, 0, 0);
     let buyer_rx = ingame_player(&mut world, 2, BUYER, 50, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&SELLER)
-        .unwrap()
-        .0
-        .insert(BUFF, 1);
+    world.comp_mut::<SkillBook>(SELLER).0.insert(BUFF, 1);
     // The seller needs a peace zone to open in and MP to spend.
     for oid in [SELLER, BUYER] {
         world
-            .objects
-            .get_component_mut::<model::components::space::ZoneFlags>(&oid)
-            .unwrap()
+            .comp_mut::<model::components::space::ZoneFlags>(oid)
             .mask |= data::zone_data::ZoneKind::Peace.bit();
     }
-    let v = world.objects.get_component_mut::<Vitals>(&SELLER).unwrap();
+    let v = world.vitals_mut(SELLER);
     v.max_mp = 500;
     v.cur_mp = 500.0;
     (world, seller_rx, buyer_rx)
@@ -75,12 +68,7 @@ fn bypass(world: &mut World, client_id: u32, cmd: &str) {
 }
 
 fn listed(world: &World) -> Vec<(i32, i64)> {
-    world
-        .objects
-        .get_component::<Player>(&SELLER)
-        .unwrap()
-        .sell_buff_list
-        .clone()
+    world.player(SELLER).sell_buff_list.clone()
 }
 
 /// The price bounds and the list cap, each with its own refusal.
@@ -206,13 +194,13 @@ fn starting_the_shop_seats_the_seller() {
     assert!(crate::game_loop::commerce::sell_buffs::is_selling(
         &world, SELLER
     ));
-    let p = world.objects.get_component::<Player>(&SELLER).unwrap();
+    let p = world.player(SELLER);
     assert!(p.sitting, "a seller sits");
     assert_eq!(p.store_type, 8, "PACKAGE_SELL");
 
     // …and stopping puts it all back.
     bypass(&mut world, 1, "sellbuffstop");
-    let p = world.objects.get_component::<Player>(&SELLER).unwrap();
+    let p = world.player(SELLER);
     assert!(!p.selling_buffs && p.store_type == 0);
     assert_eq!(listed(&world).len(), 1, "the list survives a stop");
 }
@@ -231,7 +219,7 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
             .unwrap()
             .add_item(&data.item_data, 0x4A00_0050, ADENA, 2000);
     }
-    let mp_of = |w: &World| w.objects.get_component::<Vitals>(&SELLER).unwrap().cur_mp;
+    let mp_of = |w: &World| w.vitals(SELLER).cur_mp;
 
     drain(&mut buyer_rx);
     bypass(
@@ -289,11 +277,7 @@ fn a_distant_buyer_cannot_reach_the_shop() {
         has_opcode(&drain(&mut buyer_rx), server_packets::opcodes::SHOW_BOARD),
         "beside the seller the menu opens"
     );
-    world
-        .objects
-        .get_component_mut::<Position>(&BUYER)
-        .unwrap()
-        .x = 5000;
+    world.position_mut(BUYER).x = 5000;
 
     bypass(&mut world, 2, &menu);
     assert!(

@@ -13,25 +13,13 @@ const KILLER_CID: u32 = 1;
 const VICTIM_CID: u32 = 2;
 
 fn rep(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .reputation
+    world.player(oid).reputation
 }
 fn pvp_kills(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .pvp_kills
+    world.player(oid).pvp_kills
 }
 fn pk_kills(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .pk_kills
+    world.player(oid).pk_kills
 }
 
 fn two_players(world: &mut World) {
@@ -93,11 +81,7 @@ fn killing_a_flagged_player_is_a_pvp_kill() {
 fn first_offence_resets_positive_reputation() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER)
-        .unwrap()
-        .reputation = 500;
+    world.player_mut(KILLER).reputation = 500;
 
     kill(&mut world);
 
@@ -142,11 +126,7 @@ fn killing_a_clean_player_costs_karma() {
 fn killing_a_pk_is_lawful() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&VICTIM)
-        .unwrap()
-        .reputation = -5000;
+    world.player_mut(VICTIM).reputation = -5000;
 
     kill(&mut world);
 
@@ -165,11 +145,7 @@ fn killing_a_dark_side_player_is_lawful() {
     world.castles[0].side = data::model::castle::CastleSide::Dark;
     world.clans.insert(77, test_clan(77, VICTIM));
     world.clans.get_mut(&77).unwrap().castle_id = 8;
-    world
-        .objects
-        .get_component_mut::<Player>(&VICTIM)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(VICTIM).clan_id = 77;
 
     kill(&mut world);
 
@@ -188,11 +164,7 @@ fn pvp_zone_kills_count_for_nothing() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
     for oid in [KILLER, VICTIM] {
-        world
-            .objects
-            .get_component_mut::<ZoneFlags>(&oid)
-            .unwrap()
-            .mask = data::zone_data::ZoneKind::Pvp.bit();
+        world.comp_mut::<ZoneFlags>(oid).mask = data::zone_data::ZoneKind::Pvp.bit();
     }
 
     kill(&mut world);
@@ -244,11 +216,7 @@ fn check_if_pvp_classifies_targets() {
     );
 
     world.objects.add_components(&VICTIM, PvpState::default());
-    world
-        .objects
-        .get_component_mut::<Player>(&VICTIM)
-        .unwrap()
-        .reputation = -1;
+    world.player_mut(VICTIM).reputation = -1;
     assert!(pvp::check_if_pvp(&world, KILLER, VICTIM), "a PK is lawful");
 }
 
@@ -266,7 +234,7 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
     let (mut world, ..) = combat_test_world();
     two_players(&mut world);
     {
-        let p = world.objects.get_component_mut::<Player>(&KILLER).unwrap();
+        let p = world.player_mut(KILLER);
         p.level = 30;
         p.reputation = -500; // chaotic
     }
@@ -340,10 +308,7 @@ fn pk_at(world: &mut World, oid: i32, level: i32, reputation: i32) {
     // the shipped table rather than its exact values.
     world.data.karma.insert_for_test(10, 2.0);
     world.data.karma.insert_for_test(70, 200.0);
-    let p = world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .expect("player");
+    let p = world.player_mut(oid);
     p.level = level;
     p.reputation = reputation;
 }
@@ -432,11 +397,7 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
             // which the fixture world ships empty — without the real table a
             // level-100 character is not a GM and the branch never runs.
             world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-            world
-                .objects
-                .get_component_mut::<Player>(&KILLER)
-                .unwrap()
-                .access_level = 100;
+            world.player_mut(KILLER).access_level = 100;
         }
         add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
         rep(&world, KILLER) != -50_000
@@ -452,11 +413,7 @@ fn a_cursed_weapon_bearer_works_nothing_off() {
     let (mut world, ..) = test_world();
     two_players(&mut world);
     pk_at(&mut world, KILLER, 10, -50_000);
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8190;
+    world.player_mut(KILLER).cursed_weapon_equipped_id = 8190;
 
     add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
 
@@ -506,7 +463,7 @@ fn pvp_flag_durations_follow_the_config() {
     world.tick = 1_000;
 
     pvp::update_pvp_status_target(&mut world, KILLER, VICTIM);
-    let st = world.objects.get_component::<PvpState>(&KILLER).unwrap();
+    let st = world.comp::<PvpState>(KILLER);
     assert_eq!(st.flag, 1, "attacker is flagged");
     assert_eq!(
         st.expires_tick,
@@ -523,11 +480,7 @@ fn pvp_flag_durations_follow_the_config() {
     world.tick = 2_000;
     pvp::update_pvp_status_target(&mut world, KILLER, VICTIM);
     assert_eq!(
-        world
-            .objects
-            .get_component::<PvpState>(&KILLER)
-            .unwrap()
-            .expires_tick,
+        world.comp::<PvpState>(KILLER).expires_tick,
         2_000 + 50,
         "against a flagged target it is PvPVsPvPTime"
     );

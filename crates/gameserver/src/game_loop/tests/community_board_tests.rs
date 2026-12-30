@@ -7,8 +7,6 @@ use crate::game_loop::character::inventory;
 
 use crate::game_loop::community_board::handle_parse_command;
 use data::config::community_board::CommunityBoardConfig;
-use data::model::components::space::Position;
-use data::model::components::stats::Vitals;
 
 const DIST: &str = data::DIST_GAME;
 
@@ -106,7 +104,7 @@ fn heal_action_restores_hp_mp_cp() {
 
     // Wound the player.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&7003).unwrap();
+        let v = world.vitals_mut(7003);
         v.cur_hp = 1.0;
         v.cur_mp = 1.0;
     }
@@ -125,7 +123,7 @@ fn heal_blocked_without_currency() {
     world.cfg.community_board.heal_price = 1000; // charge adena the player lacks
     let mut rx = ingame_player(&mut world, 1, 7006, 0, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&7006).unwrap();
+        let v = world.vitals_mut(7006);
         v.cur_hp = 1.0;
     }
     drain(&mut rx);
@@ -153,7 +151,7 @@ fn teleport_action_moves_player_and_hides_board() {
         .insert("Test Town".into(), (-12_000, 34_000, -3_000));
     handle_parse_command(&mut world, 1, "_bbsteleport;Test Town");
 
-    let pos = *world.objects.get_component::<Position>(&7004).unwrap();
+    let pos = *world.position(7004);
     assert_eq!(
         (pos.x, pos.y),
         (-12_000, 34_000),
@@ -206,15 +204,11 @@ fn delevel_action_drops_one_level_for_a_fee() {
 
     // Broke: refused before any level math.
     handle_parse_command(&mut world, 1, "_bbsdelevel");
-    assert_eq!(
-        world.objects.get_component::<Player>(&7010).unwrap().level,
-        10,
-        "no funds, no delevel"
-    );
+    assert_eq!(world.player(7010).level, 10, "no funds, no delevel");
 
     give_test_item(&mut world, 7010, 57, 100);
     handle_parse_command(&mut world, 1, "_bbsdelevel");
-    let p = world.objects.get_component::<Player>(&7010).unwrap();
+    let p = world.player(7010);
     assert_eq!(p.level, 9, "one level down");
     assert_eq!(
         p.exp,
@@ -227,11 +221,7 @@ fn delevel_action_drops_one_level_for_a_fee() {
     set_level(&mut world, 7010, 1);
     give_test_item(&mut world, 7010, 57, 100);
     handle_parse_command(&mut world, 1, "_bbsdelevel");
-    assert_eq!(
-        world.objects.get_component::<Player>(&7010).unwrap().level,
-        1,
-        "level 1 is the floor"
-    );
+    assert_eq!(world.player(7010).level, 1, "level 1 is the floor");
     assert_eq!(item_count(&world, 7010, 57), 100, "no charge at the floor");
 }
 
@@ -244,7 +234,7 @@ fn teleport_to_unlisted_destination_is_refused() {
 
     // Coordinates not present in any gatekeeper html — anti-exploit reject.
     handle_parse_command(&mut world, 1, "_bbsteleport;999999 999999 999999");
-    let pos = *world.objects.get_component::<Position>(&7005).unwrap();
+    let pos = *world.position(7005);
     assert_eq!(
         (pos.x, pos.y),
         (100, 200),
@@ -580,7 +570,7 @@ fn multisell_choose_exchanges_adena_for_the_product() {
 
     handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(BOARD_LIST, 2, 3));
 
-    let inv = world.objects.get_component::<Inventory>(&7206).unwrap();
+    let inv = world.bag(7206);
     assert_eq!(inv.count_of(ADENA_ID), 7, "three times the price was spent");
     assert_eq!(inv.count_of(TRINKET), 6, "three times two trinkets");
     assert_eq!(inv.count_of(ORE), 0, "entry 1's product");
@@ -601,7 +591,7 @@ fn multisell_choose_refused_without_enough_adena() {
 
     handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(BOARD_LIST, 2, 3));
 
-    let inv = world.objects.get_component::<Inventory>(&7207).unwrap();
+    let inv = world.bag(7207);
     assert_eq!(
         inv.count_of(ADENA_ID),
         short,
@@ -622,13 +612,7 @@ fn multisell_choose_ignored_for_a_stale_list() {
         -1,
         &[(&[(ADENA_ID, 1)], (TRINKET, 1))],
     );
-    let adena = |world: &World| {
-        world
-            .objects
-            .get_component::<Inventory>(&7208)
-            .unwrap()
-            .count_of(ADENA_ID)
-    };
+    let adena = |world: &World| world.bag(7208).count_of(ADENA_ID);
 
     handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(BOARD_LIST, 2, 1));
     assert_eq!(adena(&world), 10 * TRINKET_COST, "no list open");
@@ -872,14 +856,14 @@ fn heal_action_also_restores_the_pet() {
     );
     // Wound both.
     for oid in [7003, 7100] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = 1.0;
         v.cur_mp = 1.0;
     }
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
 
-    let pet = world.objects.get_component::<Vitals>(&7100).unwrap();
+    let pet = world.vitals(7100);
     assert_eq!(
         pet.cur_hp, pet.max_hp as f64,
         "the pet's HP is restored too"
@@ -900,7 +884,7 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7101, 0, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&7101).unwrap();
+        let v = world.vitals_mut(7101);
         v.cur_hp = 1.0;
     }
     drain(&mut rx);
@@ -914,11 +898,7 @@ fn the_combat_check_refuses_a_custom_action_in_a_duel() {
         "baseline: the heal works when not busy"
     );
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&7101)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(7101).cur_hp = 1.0;
     // `isInDuel()` is `DuelRef` presence — the same component the duel start
     // path attaches.
     world
@@ -941,13 +921,11 @@ fn castle_ground_without_a_siege_does_not_block_the_board() {
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7103, 0, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&7103).unwrap();
+        let v = world.vitals_mut(7103);
         v.cur_hp = 1.0;
     }
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&7103)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(7103)
         .mask |= data::zone_data::ZoneKind::Siege.bit();
     drain(&mut rx);
 
@@ -1009,10 +987,7 @@ fn every_busy_state_refuses_a_custom_action() {
         }),
         ("attack stance", |w| {
             let until = w.tick + 100;
-            w.objects
-                .get_component_mut::<AttackState>(&ME)
-                .unwrap()
-                .stance_until_tick = until;
+            w.comp_mut::<AttackState>(ME).stance_until_tick = until;
         }),
         ("olympiad", |w| {
             w.olympiad.in_mode.insert(ME);
@@ -1024,10 +999,10 @@ fn every_busy_state_refuses_a_custom_action() {
             w.sieges.insert(1, siege);
         }),
         ("pvp zone", |w| {
-            w.objects.get_component_mut::<ZoneFlags>(&ME).unwrap().mask |= ZoneKind::Pvp.bit();
+            w.comp_mut::<ZoneFlags>(ME).mask |= ZoneKind::Pvp.bit();
         }),
         ("event", |w| {
-            w.objects.get_component_mut::<Player>(&ME).unwrap().on_event = true;
+            w.player_mut(ME).on_event = true;
         }),
     ];
     for (state, enter) in states {
@@ -1055,11 +1030,7 @@ fn karma_shuts_the_board_while_its_key_is_on() {
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7109, 0, 0, 0);
     let mut open = |world: &mut World, reputation: i32| {
-        world
-            .objects
-            .get_component_mut::<Player>(&7109)
-            .unwrap()
-            .reputation = reputation;
+        world.player_mut(7109).reputation = reputation;
         drain(&mut rx);
         handle_parse_command(world, 1, "_bbshome");
         let out = drain(&mut rx);
@@ -1157,16 +1128,8 @@ fn the_combat_check_refuses_a_custom_action_in_store_mode() {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7105, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&7105)
-        .unwrap()
-        .cur_hp = 1.0;
-    world
-        .objects
-        .get_component_mut::<Player>(&7105)
-        .unwrap()
-        .store_type = 1;
+    world.vitals_mut(7105).cur_hp = 1.0;
+    world.player_mut(7105).store_type = 1;
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
@@ -1184,11 +1147,7 @@ fn the_combat_check_is_gated_by_its_key() {
     enable_board(&mut world);
     world.cfg.community_board.combat_disabled = false;
     let mut rx = ingame_player(&mut world, 1, 7106, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&7106)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(7106).cur_hp = 1.0;
     world
         .objects
         .add_components(&7106, model::components::social::DuelRef(1));
@@ -1210,11 +1169,7 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
     enable_board(&mut world);
     world.cfg.community_board.peace_only = true;
     let mut rx = ingame_player(&mut world, 1, 7107, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&7107)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(7107).cur_hp = 1.0;
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
@@ -1225,9 +1180,7 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
     );
 
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&7107)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(7107)
         .mask |= data::zone_data::ZoneKind::Peace.bit();
     handle_parse_command(&mut world, 1, "_bbsheal;");
     assert_eq!(
@@ -1281,7 +1234,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
                     ..test_clan(CLAN, PLAYER)
                 },
             );
-            let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+            let p = world.player_mut(PLAYER);
             p.clan_id = CLAN;
             p.clan_leader = leader;
         }
@@ -1299,13 +1252,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         );
         (world, rx)
     };
-    let has_helm = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .count_of(HELM)
-            > 0
-    };
+    let has_helm = |w: &World| w.bag(PLAYER).count_of(HELM) > 0;
     let buy = |w: &mut World| {
         handle_multi_sell_choose(w, 1, &multisell_choose_body(LIST, 1, 1));
     };
@@ -1359,11 +1306,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         "the reputation is deducted"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .count_of(ADENA_ID),
+        world.bag(PLAYER).count_of(ADENA_ID),
         0,
         "and so is the adena — the item ingredient still applies"
     );
@@ -1429,11 +1372,7 @@ fn clan_board_world() -> (
     clan.members.push(clan_member_p(7002));
     world.clans.insert(900, clan);
     for oid in [7001, 7002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = 900;
+        world.player_mut(oid).clan_id = 900;
     }
     drain(&mut leader);
     drain(&mut member);
@@ -1582,11 +1521,7 @@ fn a_restricted_multisell_opens_without_its_npc_only_for_a_gm() {
         "a player is refused"
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .access_level = world.data.admin.highest_level();
+    world.player_mut(PLAYER).access_level = world.data.admin.highest_level();
     multisell::separate_and_send(&mut world, 1, PLAYER, None, LIST, false);
     assert_eq!(
         world

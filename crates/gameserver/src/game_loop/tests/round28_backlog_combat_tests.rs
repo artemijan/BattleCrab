@@ -25,19 +25,11 @@ fn hate_count(world: &World, oid: i32) -> usize {
 /// 1500 leash once `x` is.
 fn dragged_mob(world: &mut World, x: i32) {
     add_test_npc(world, MOB, MOB_ID, "Monster", 20, x, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .spawn_loc = (0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&MOB)
-        .unwrap()
-        .cur_hp = 10.0;
+    world.comp_mut::<Npc>(MOB).spawn_loc = (0, 0, 0);
+    world.vitals_mut(MOB).cur_hp = 10.0;
     add_hate(world, MOB, ME, 100.0, 100.0);
     let tick = world.tick;
-    let ai = world.objects.get_component_mut::<NpcAi>(&MOB).unwrap();
+    let ai = world.comp_mut::<NpcAi>(MOB);
     ai.intention = NpcIntention::Attack;
     ai.global_aggro = 0;
     ai.attack_timeout_tick = tick + 10_000;
@@ -58,7 +50,7 @@ fn a_leashed_mob_walks_to_its_spawn_and_arrives_active() {
     ai::npc_ai_tick(&mut world);
     assert_eq!(intention(&world, MOB), NpcIntention::MoveTo);
     assert_eq!(hate_count(&world, MOB), 0);
-    let hp = world.objects.get_component::<Vitals>(&MOB).unwrap();
+    let hp = world.vitals(MOB);
     assert_eq!(hp.cur_hp, hp.max_hp as f64, "restored once, when it fires");
 
     let mut halfway = None;
@@ -132,10 +124,7 @@ fn an_attack_request_selects_first_and_attacks_second() {
     drain(&mut rx);
 
     handle_attack_request(&mut world, 1, &attack_request_body(MOB));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&ME).unwrap().0,
-        Some(MOB)
-    );
+    assert_eq!(world.comp::<TargetRef>(ME).0, Some(MOB));
     assert!(!world.objects.has_component::<Intent>(&ME), "no attack yet");
     assert!(has_opcode(
         &drain(&mut rx),
@@ -204,7 +193,7 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
     );
     combat::start_pickup_intent(&mut world, ME, item);
     let to = paths.try_recv().expect("the fence: a search").to;
-    let seq = world.objects.get_component::<PathWait>(&ME).unwrap().seq;
+    let seq = world.comp::<PathWait>(ME).seq;
     let path = vec![(8, 16_200, 0), (390, 16_200, 0), (to.0, to.1, 0)];
     handle_path_result(
         &mut world,
@@ -220,7 +209,7 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
 
     // Mid-route, inside the 36 pick-up reach of the item.
     world.objects.get_component_mut::<Position>(&ME).unwrap().x = 390;
-    world.objects.get_component_mut::<Position>(&ME).unwrap().y = 16_020;
+    world.position_mut(ME).y = 16_020;
     combat::player_combat_tick(&mut world);
 
     assert!(

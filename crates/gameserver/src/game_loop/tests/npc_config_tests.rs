@@ -8,7 +8,6 @@
 
 use super::*;
 use data::config::npc::NpcConfig;
-use data::model::components::stats::Vitals;
 use data::model::npc::Npc;
 
 /// `DecayTaskManager.add`: `delay += SPOILED_CORPSE_EXTEND_TIME` when the
@@ -27,18 +26,10 @@ fn a_spoiled_corpse_outlives_a_plain_one_by_the_configured_extension() {
         let npc_oid = NPC_OID + 91;
         add_test_npc(&mut world, npc_oid, 40901, "Monster", 5, 10, 0, 0);
         if spoiled {
-            world
-                .objects
-                .get_component_mut::<Npc>(&npc_oid)
-                .expect("npc")
-                .spoiler_object_id = 3001;
+            world.comp_mut::<Npc>(npc_oid).spoiler_object_id = 3001;
         }
         crate::game_loop::npc::death::npc_do_die(&mut world, npc_oid, 0);
-        world
-            .objects
-            .get_component::<Npc>(&npc_oid)
-            .expect("corpse")
-            .decay_at_tick
+        world.comp::<Npc>(npc_oid).decay_at_tick
     };
     let plain = decay_tick(false);
     let spoiled = decay_tick(true);
@@ -68,18 +59,10 @@ fn a_seeded_corpse_takes_the_same_extension_as_a_spoiled_one() {
     world.data.npc_data.insert_for_test(t);
     let npc_oid = NPC_OID + 92;
     add_test_npc(&mut world, npc_oid, 40902, "Monster", 5, 10, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Npc>(&npc_oid)
-        .expect("npc")
-        .seeded = true;
+    world.comp_mut::<Npc>(npc_oid).seeded = true;
     crate::game_loop::npc::death::npc_do_die(&mut world, npc_oid, 0);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Npc>(&npc_oid)
-            .expect("corpse")
-            .decay_at_tick,
+        world.comp::<Npc>(npc_oid).decay_at_tick,
         (20 + NpcConfig::default().spoiled_corpse_extend_time) as u64 * 10
     );
 }
@@ -113,11 +96,7 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
             npc.spoiler_object_id = 3001;
             npc.decay_at_tick = ticks_left.map_or(0, |t| world.tick + t);
         }
-        world
-            .objects
-            .get_component_mut::<Vitals>(&npc_oid)
-            .expect("vitals")
-            .dead = true;
+        world.vitals_mut(npc_oid).dead = true;
         let sweeper = Skill {
             id: 42,
             target_type: TargetType::NpcBody,

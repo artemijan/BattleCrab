@@ -6,21 +6,16 @@ use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_
 use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
-use data::model::components::space::Position;
 use data::model::ticks::ms_to_ticks;
 
 /// Where the player stands, x and y.
 fn at(world: &World) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y)
 }
 
 fn disguise(world: &mut World, form: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .transform_id = form;
+    world.player_mut(PLAYER).transform_id = form;
 }
 
 const Q192: &str = "Q00192_SevenSignsSeriesOfDoubt";

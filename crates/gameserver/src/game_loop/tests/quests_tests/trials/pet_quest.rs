@@ -17,23 +17,15 @@ fn quest_q00210_wolf_pet_chain() {
     add_test_npc(&mut world, bynn, 30335, "Folk", 5, 140, 0, 0);
     add_test_npc(&mut world, sydnia, 30321, "Folk", 5, 160, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 15;
+    world.player_mut(3001).level = 15;
     drain_db(&mut db_rx);
 
     let q = "Q00210_ObtainAWolfPet";
-    handle_request_bypass_to_server(
+    bypass(&mut world, 1, &format!("npc_{lundy}_Script {q}"));
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{lundy}_Script {q}")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{lundy}_Script {q} 30827-03.htm")),
+        &format!("npc_{lundy}_Script {q} 30827-03.htm"),
     );
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -42,10 +34,10 @@ fn quest_q00210_wolf_pet_chain() {
     );
 
     // An out-of-order click is refused: Bynn (cond 2) while still at cond 1.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{bynn}_Script {q} 30335-02.html")),
+        &format!("npc_{bynn}_Script {q} 30335-02.html"),
     );
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -53,22 +45,22 @@ fn quest_q00210_wolf_pet_chain() {
         "cond guard holds — no skipping ahead"
     );
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{bella}_Script {q} 30256-03.html")),
+        &format!("npc_{bella}_Script {q} 30256-03.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{bynn}_Script {q} 30335-02.html")),
+        &format!("npc_{bynn}_Script {q} 30335-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{sydnia}_Script {q} 30321-02.html")),
+        &format!("npc_{sydnia}_Script {q} 30321-02.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(4));
 
@@ -77,10 +69,10 @@ fn quest_q00210_wolf_pet_chain() {
         0,
         "no collar until the payout"
     );
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{lundy}_Script {q} 30827-05.html")),
+        &format!("npc_{lundy}_Script {q} 30827-05.html"),
     );
     assert_eq!(item_count(&world, 3001, 2375), 1, "Wolf Collar rewarded");
     assert!(
@@ -97,19 +89,11 @@ fn quest_q00210_refused_below_level_15() {
     let lundy = NPC_OID;
     add_test_npc(&mut world, lundy, 30827, "Folk", 5, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 14;
+    world.player_mut(3001).level = 14;
     drain(&mut rx);
 
     let q = "Q00210_ObtainAWolfPet";
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{lundy}_Script {q}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{lundy}_Script {q}"));
     // `no_level.htm` is a `.htm` file, so it ships as ExNpcQuestHtmlMessage
     // (the quest window), not a plain NpcHtmlMessage.
     let html = drain(&mut rx)

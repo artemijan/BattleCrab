@@ -215,7 +215,7 @@ fn dead_creatures_are_skipped() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let (a, b, _far) = spawn_cluster(&mut world);
-    world.objects.get_component_mut::<Vitals>(&b).unwrap().dead = true;
+    world.vitals_mut(b).dead = true;
 
     let skill = aoe_skill(9006, AffectScope::Range, AffectObject::NotFriend, 300);
     let hit = targets_affected(&mut world, CASTER, a, &skill);
@@ -415,12 +415,7 @@ fn toggle_switches_on_and_off() {
     let skill = toggle_skill(9100, 0);
     world.data.skill_data.insert_for_test(skill);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9100, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9100, 1);
     drain(&mut out);
 
     // On: toggles are instant, so the buff is live without advancing any ticks.
@@ -451,10 +446,7 @@ fn toggles_in_a_group_are_mutually_exclusive() {
     world.data.skill_data.insert_for_test(toggle_skill(9102, 7));
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     {
-        let book = world
-            .objects
-            .get_component_mut::<SkillBook>(&CASTER)
-            .unwrap();
+        let book = world.comp_mut::<SkillBook>(CASTER);
         book.0.insert(9101, 1);
         book.0.insert(9102, 1);
     }
@@ -498,21 +490,12 @@ fn aoe_nuke_damages_the_whole_cluster() {
     world.data.skill_data.insert_for_test(nuke);
 
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(9200, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(9200, 1);
 
     // Two mobs inside the 300 sweep of the primary target, one far outside.
     let (a, b, far) = spawn_cluster(&mut world);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&CASTER)
-        .unwrap()
-        .0 = Some(a);
-    let hp_before = |w: &World, oid: i32| w.objects.get_component::<Vitals>(&oid).unwrap().cur_hp;
+    world.comp_mut::<TargetRef>(CASTER).0 = Some(a);
+    let hp_before = |w: &World, oid: i32| w.vitals(oid).cur_hp;
     let (a0, b0, far0) = (
         hp_before(&world, a),
         hp_before(&world, b),
@@ -573,23 +556,11 @@ fn dead_pledge_scope_gathers_only_the_clans_corpses() {
     let _o3 = ingame_caster(&mut world, 3, live_mate, 150, 0);
     let _o4 = ingame_caster(&mut world, 4, dead_outsider, 200, 0);
     for oid in [CASTER, dead_mate, live_mate] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = 77;
+        world.player_mut(oid).clan_id = 77;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&dead_outsider)
-        .unwrap()
-        .clan_id = 88;
+    world.player_mut(dead_outsider).clan_id = 88;
     for oid in [dead_mate, dead_outsider] {
-        world
-            .objects
-            .get_component_mut::<Vitals>(&oid)
-            .unwrap()
-            .dead = true;
+        world.vitals_mut(oid).dead = true;
     }
 
     let mut skill = aoe_skill(1254, AffectScope::DeadPledge, AffectObject::All, 1000);
@@ -640,11 +611,7 @@ fn dead_party_scope_respects_the_affect_limit() {
         world.objects.add_components(&b, PartyRef(pid));
     }
     for oid in [a, b] {
-        world
-            .objects
-            .get_component_mut::<Vitals>(&oid)
-            .unwrap()
-            .dead = true;
+        world.vitals_mut(oid).dead = true;
     }
 
     let mut skill = aoe_skill(9020, AffectScope::DeadParty, AffectObject::All, 1000);
@@ -683,10 +650,7 @@ fn a_not_broadcastable_toggle_switches_on_silently() {
     world.data.skill_data.insert_for_test(toggle_skill(9111, 0));
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     {
-        let book = world
-            .objects
-            .get_component_mut::<SkillBook>(&CASTER)
-            .unwrap();
+        let book = world.comp_mut::<SkillBook>(CASTER);
         book.0.insert(9110, 1);
         book.0.insert(9111, 1);
     }
@@ -721,10 +685,7 @@ fn a_necessary_toggle_is_not_switched_off_by_a_recast() {
     }
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     {
-        let book = world
-            .objects
-            .get_component_mut::<SkillBook>(&CASTER)
-            .unwrap();
+        let book = world.comp_mut::<SkillBook>(CASTER);
         book.0.insert(9120, 1);
         book.0.insert(9121, 1);
     }
@@ -781,12 +742,7 @@ fn switch_aura_on(world: &mut World, pulse: Skill) -> UnboundedReceiver<bytes::B
     world.data.skill_data.insert_for_test(aura_skill());
     world.data.skill_data.insert_for_test(pulse);
     let mut out = ingame_caster(world, CID, CASTER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(AURA, 1);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(AURA, 1);
     drain(&mut out);
     out
 }
@@ -1042,11 +998,7 @@ fn party_and_clan(world: &mut World) -> (i32, i32, i32) {
     }
     put_in_party(world, CASTER, mate);
     for oid in [CASTER, clannie] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = 88;
+        world.player_mut(oid).clan_id = 88;
     }
     (mate, clannie, stranger)
 }
@@ -1101,7 +1053,7 @@ fn range_sort_by_hp_orders_from_the_lowest_hp() {
     let c = NPC_OID + 3;
     add_test_npc(&mut world, c, 20001, "Monster", 5, 0, 100, 0);
     for (oid, percent) in [(a, 0.6), (b, 0.2), (c, 0.9)] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64 * percent;
     }
 
@@ -1137,9 +1089,7 @@ fn static_object_scope_sweeps_doors_only() {
     breached.y = 50;
     let breached = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, breached);
     world
-        .objects
-        .get_component_mut::<data::model::door::Door>(&breached)
-        .unwrap()
+        .comp_mut::<data::model::door::Door>(breached)
         .current_hp = 0;
 
     let mut skill = aoe_skill(2353, AffectScope::StaticObject, AffectObject::All, 600);
@@ -1183,17 +1133,9 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
     let friend = |w: &World| passes_affect_object(w, CASTER, stranger, AffectObject::Friend);
     assert!(friend(&world), "neutral");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&stranger)
-        .unwrap()
-        .reputation = -100;
+    world.player_mut(stranger).reputation = -100;
     assert!(!friend(&world), "a PK");
-    world
-        .objects
-        .get_component_mut::<Player>(&stranger)
-        .unwrap()
-        .reputation = 0;
+    world.player_mut(stranger).reputation = 0;
     world.objects.add_components(
         &stranger,
         data::model::components::combat::PvpState {
@@ -1347,11 +1289,7 @@ fn round11_clan_and_dead_npc_body_objects() {
         AffectObject::Clan
     ));
     for oid in [CASTER, clannie] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = 88;
+        world.player_mut(oid).clan_id = 88;
     }
     assert!(passes_affect_object(
         &world,
@@ -1384,11 +1322,7 @@ fn round11_an_observer_is_never_an_enemy() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let pk = 2002;
     let _out2 = ingame_caster(&mut world, 2, pk, 100, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&pk)
-        .unwrap()
-        .reputation = -100;
+    world.player_mut(pk).reputation = -100;
     assert!(passes_affect_object(
         &world,
         CASTER,
@@ -1414,7 +1348,7 @@ fn round11_an_observer_is_never_an_enemy() {
 #[test]
 fn round11_target_handlers_follow_java() {
     use crate::game_loop::skills::cast::resolve_cast_target;
-    use data::model::components::space::Position;
+
     use network::server_packets::sm_ids;
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -1422,8 +1356,8 @@ fn round11_target_handlers_follow_java() {
     let _out2 = ingame_caster(&mut world, 2, clean, 100, 0);
     let (mob, _b, _far) = spawn_cluster(&mut world);
     let resolve = |world: &World, target: i32, skill: &Skill, ctrl: bool| {
-        let caster = world.objects.get_component::<Player>(&CASTER).unwrap();
-        let pos = *world.objects.get_component::<Position>(&CASTER).unwrap();
+        let caster = world.player(CASTER);
+        let pos = *world.position(CASTER);
         resolve_cast_target(world, caster, &pos, Some(target), skill, ctrl, false)
     };
 

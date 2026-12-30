@@ -143,9 +143,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     inventory::add_inventory_item(&mut world, 3001, 9003, 10);
     let obj_of = |world: &World, item_id: i32| {
         world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
+            .bag(3001)
             .items()
             .iter()
             .find(|i| i.item_id == item_id)
@@ -153,11 +151,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
             .object_id
     };
     let sword_oid = obj_of(&world, 9002);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&3001)
-        .unwrap()
-        .set_item_enchant(sword_oid, 5);
+    world.bag_mut(3001).set_item_enchant(sword_oid, 5);
     drain(&mut rx);
 
     // The bracelet is invisible in the sell tab; the sellables are priced /2.
@@ -191,7 +185,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     let potion_oid = obj_of(&world, 9003);
     world.tick += 20; // past the Transaction flood protector
     let sale = sell_body(3, &[(sword_oid, 9002, 1), (potion_oid, 9003, 4)]);
-    on_packet(&mut world, 1, [vec![cop::REQUEST_SELL_ITEM], sale].concat());
+    send(&mut world, 1, cop::REQUEST_SELL_ITEM, sale);
     assert_eq!(adena_of(&world, 3001), 1220);
     assert_eq!(count_of_item(&world, 3001, 9002), 0);
     assert_eq!(count_of_item(&world, 3001, 9003), 6);
@@ -227,7 +221,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
     assert_eq!(adena_of(&world, 3001), 1000);
     assert_eq!(count_of_item(&world, 3001, 9002), 1);
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let sword = inv
         .items()
         .iter()
@@ -271,9 +265,7 @@ fn refund_stacks_merge() {
         });
     inventory::add_inventory_item(&mut world, 3001, 9003, 20);
     let potion_oid = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .unwrap()
+        .bag(3001)
         .items()
         .iter()
         .find(|i| i.item_id == 9003)

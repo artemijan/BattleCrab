@@ -3,7 +3,7 @@
 
 use super::*;
 
-use data::model::components::space::{Movement, Position};
+use data::model::components::space::Movement;
 use data::model::components::stats::Speeds;
 use data::model::formulas::physical::{SHIELD_NONE, SHIELD_PERFECT};
 use data::model::movement::MoveData;
@@ -19,7 +19,7 @@ fn two_players() -> World {
 }
 
 fn place(world: &mut World, oid: i32, x: i32, y: i32, heading: i32) {
-    let p = world.objects.get_component_mut::<Position>(&oid).unwrap();
+    let p = world.position_mut(oid);
     p.x = x;
     p.y = y;
     p.heading = heading;
@@ -119,7 +119,7 @@ fn a_speed_change_mid_leg_moves_at_the_live_speed() {
             }),
         );
     }
-    let x = |world: &World, oid: i32| world.objects.get_component::<Position>(&oid).unwrap().x;
+    let x = |world: &World, oid: i32| world.position(oid).x;
     world.tick = start + 10;
     crate::game_loop::space::movement::tick(&mut world);
     assert!(x(&world, A) > 0, "on its way");
@@ -222,11 +222,7 @@ mod clan_hall {
         world.data.zone_data = ZoneData::load_from(DIST).into();
         world.clans.insert(CLAN, clan(CLAN, PLAYER));
         let rx = ingame_player(&mut world, 1, PLAYER, HALL_X, HALL_Y, HALL_Z);
-        world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .clan_id = CLAN;
+        world.player_mut(PLAYER).clan_id = CLAN;
         let npc = NPC_OID + 700;
         add_test_npc(
             &mut world,
@@ -344,11 +340,7 @@ mod clan_hall {
         world.clan_halls = load_clan_halls(DIST);
         let mut gm = ingame_player_access(&mut world, 1, GM, 100);
         world.clans.insert(CLAN, clan(CLAN, GM));
-        world
-            .objects
-            .get_component_mut::<Player>(&GM)
-            .unwrap()
-            .clan_id = CLAN;
+        world.player_mut(GM).clan_id = CLAN;
         own(
             &mut world,
             ORCHID_2,
@@ -371,11 +363,7 @@ mod clan_hall {
             format!("TeleToLocation (ClanHall): x:{x} y:{y} z:{z}")
         );
 
-        world
-            .objects
-            .get_component_mut::<Player>(&GM)
-            .unwrap()
-            .mount_type = 2;
+        world.player_mut(GM).mount_type = 2;
         let town = line(&mut world, &mut gm);
         assert!(
             !town.ends_with(&format!("x:{x} y:{y} z:{z}")),

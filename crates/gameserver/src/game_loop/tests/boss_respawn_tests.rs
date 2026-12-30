@@ -229,7 +229,7 @@ fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
 
     let oid = live_boss(&mut world).expect("fresh DB → boss spawns");
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    let v = world.vitals(oid);
     assert_eq!(v.cur_hp, v.max_hp as f64, "no stored row → full HP");
     let cmds = drain_db(&mut db);
     assert!(
@@ -257,7 +257,7 @@ fn stored_hp_is_restored_across_a_restart() {
     );
 
     let oid = live_boss(&mut world).expect("alive row → boss spawns");
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    let v = world.vitals(oid);
     assert_eq!(v.cur_hp, 1200.0, "stored HP must survive the restart");
     assert_eq!(v.cur_mp, 300.0, "stored MP too");
 }
@@ -295,7 +295,7 @@ fn an_elapsed_respawn_time_spawns_the_boss_immediately() {
     );
 
     let oid = live_boss(&mut world).expect("overdue boss spawns at boot");
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    let v = world.vitals(oid);
     assert_eq!(
         v.cur_hp, v.max_hp as f64,
         "a respawn is a fresh boss, at full HP"
@@ -315,7 +315,7 @@ fn stored_hp_above_the_template_max_is_clamped() {
     );
 
     let oid = live_boss(&mut world).expect("spawns");
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    let v = world.vitals(oid);
     assert_eq!(
         v.cur_hp, v.max_hp as f64,
         "a stale over-max row clamps rather than over-filling"
@@ -384,11 +384,7 @@ fn shutdown_flushes_living_boss_hp() {
     game_loop::npc::spawn::spawn_all(&mut world);
     crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_hp = 4321.0;
+    world.vitals_mut(oid).cur_hp = 4321.0;
     let _ = drain_db(&mut db);
 
     crate::game_loop::npc::bosses::boss_respawn::save_all_bosses(&mut world);

@@ -237,7 +237,7 @@ fn shutdown_saves_all_online_players() {
     let _o1 = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     let _o2 = ingame_player(&mut world, 2, 5002, 300, 400, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
+        let p = world.player_mut(5001);
         p.level = 7;
         p.exp = 9999;
     }
@@ -303,9 +303,7 @@ fn restart_blocked_while_in_combat_stance() {
     let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     // In stance until 15 s from now (AttackStanceTaskManager.addAttackStanceTask).
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&5001)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(5001)
         .stance_until_tick = world.tick + 1;
 
     handle_request_restart(&mut world, 1);
@@ -336,9 +334,7 @@ fn logout_blocked_while_in_combat_stance() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&5002)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(5002)
         .stance_until_tick = world.tick + 1;
 
     handle_logout(&mut world, 1);
@@ -367,7 +363,7 @@ fn a_save_carries_the_online_flag_and_the_time_played() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let _out = ingame_player(&mut world, 1, 5001, 10, 20, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
+        let p = world.player_mut(5001);
         p.online_time = 3_600;
         p.online_begin_ms = commons::util::now_millis() - 90_000;
     }
@@ -493,11 +489,7 @@ fn entering_client_gets_the_saved_key_layout() {
     while out_rx.try_recv().is_ok() {}
 
     select_unchanged(&mut world, 1, 0);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
     let ui = find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_UI_SETTING)
         .expect("the loading client gets ExUISetting");
     assert_eq!(
@@ -679,9 +671,7 @@ fn selecting_a_character_still_in_the_world_takes_it_over() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let _old = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&5001)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(5001)
         .stance_until_tick = world.tick + 10;
     on_disconnect(&mut world, 1);
     assert!(

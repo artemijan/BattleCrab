@@ -127,7 +127,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
         world.cfg.character.auto_learn_skills = true;
         spawn_level_5(&mut world);
         death::reward_skills(&mut world, 2001);
-        let book = &world.objects.get_component::<SkillBook>(&2001).unwrap().0;
+        let book = &world.comp::<SkillBook>(2001).0;
         assert_eq!(book.get(&1000), Some(&1), "autoGet skill granted");
         assert_eq!(
             book.get(&91),
@@ -144,7 +144,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
         assert!(!world.cfg.character.auto_learn_skills, "default is off");
         spawn_level_5(&mut world);
         death::reward_skills(&mut world, 2001);
-        let book = &world.objects.get_component::<SkillBook>(&2001).unwrap().0;
+        let book = &world.comp::<SkillBook>(2001).0;
         assert_eq!(book.get(&1000), Some(&1), "autoGet skill granted");
         assert_eq!(
             book.get(&91),
@@ -192,19 +192,10 @@ fn auto_learn_notice_counts_new_skills_only() {
         "two new skills are announced"
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .level = 10;
+    world.player_mut(2001).level = 10;
     death::reward_skills(&mut world, 2001);
     assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&2001)
-            .unwrap()
-            .0
-            .get(&91),
+        world.comp::<SkillBook>(2001).0.get(&91),
         Some(&2),
         "the upgrade is granted"
     );
@@ -251,12 +242,7 @@ fn login_notice_counts_new_skills_only() {
             ClientSession::Entering(Box::new(get_test_session(1, out_tx, bundle))),
         );
         handle_enter_world(&mut world, 1);
-        let book = world
-            .objects
-            .get_component::<SkillBook>(&2001)
-            .unwrap()
-            .0
-            .clone();
+        let book = world.comp::<SkillBook>(2001).0.clone();
         (
             book.get(&91).copied(),
             has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
@@ -282,7 +268,7 @@ fn learning_keeps_the_shortcut_enchant() {
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.objects.get_component_mut::<Player>(&3001).unwrap().sp = 500;
+    world.player_mut(3001).sp = 500;
     world
         .data
         .skill_trees
@@ -295,12 +281,7 @@ fn learning_keeps_the_shortcut_enchant() {
         sub_level: 1001,
         ..Default::default()
     });
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&3001)
-        .unwrap()
-        .0
-        .insert(1003, 1);
+    world.comp_mut::<SkillBook>(3001).0.insert(1003, 1);
     world
         .objects
         .add_components(&3001, SkillEnchants([(1003, 1001)].into_iter().collect()));
@@ -362,19 +343,9 @@ fn delevel_downgrades_then_removes_skills() {
         let p_atk = |w: &World| crate::game_loop::helpers::stat_add(w, 2001, Stat::PhysicalAttack);
         assert_eq!(p_atk(&world), 25.0, "level 2 is folded in at first");
 
-        world
-            .objects
-            .get_component_mut::<Player>(&2001)
-            .unwrap()
-            .level = new_level;
+        world.player_mut(2001).level = new_level;
         death::check_player_skills(&mut world, 2001);
-        let known = world
-            .objects
-            .get_component::<SkillBook>(&2001)
-            .unwrap()
-            .0
-            .get(&skill_id)
-            .copied();
+        let known = world.comp::<SkillBook>(2001).0.get(&skill_id).copied();
         (known, p_atk(&world))
     };
 
@@ -448,7 +419,7 @@ fn skill_acquire_gates_send_system_messages() {
     );
 
     // Neither gate learned the skill.
-    let book = world.objects.get_component::<SkillBook>(&3001).unwrap();
+    let book = world.comp::<SkillBook>(3001);
     assert!(!book.0.contains_key(&1001) && !book.0.contains_key(&1002));
 }
 
@@ -465,7 +436,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.cfg.character.divine_inspiration_sp_book_needed = true;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.objects.get_component_mut::<Player>(&3001).unwrap().sp = 500;
+    world.player_mut(3001).sp = 500;
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
@@ -488,16 +459,11 @@ fn skill_acquire_requires_and_consumes_the_book() {
         vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL],
     );
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&3001)
-            .unwrap()
-            .0
-            .contains_key(&1003),
+        !world.comp::<SkillBook>(3001).0.contains_key(&1003),
         "book-gated skill not learned without the book"
     );
     assert_eq!(
-        world.objects.get_component::<Player>(&3001).unwrap().sp,
+        world.player(3001).sp,
         500,
         "SP untouched when the item gate refuses"
     );
@@ -513,29 +479,9 @@ fn skill_acquire_requires_and_consumes_the_book() {
         1,
         &acquire_skill_body(1003, 1, cp::combat::RequestAcquireSkill::CLASS),
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&3001)
-            .unwrap()
-            .0
-            .get(&1003),
-        Some(&1)
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(BOOK),
-        0,
-        "the book is consumed"
-    );
-    assert_eq!(
-        world.objects.get_component::<Player>(&3001).unwrap().sp,
-        400,
-        "500 SP - levelUpSp(100)"
-    );
+    assert_eq!(world.comp::<SkillBook>(3001).0.get(&1003), Some(&1));
+    assert_eq!(world.bag(3001).count_of(BOOK), 0, "the book is consumed");
+    assert_eq!(world.player(3001).sp, 400, "500 SP - levelUpSp(100)");
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::S1_DISAPPEARED),
@@ -570,7 +516,7 @@ fn acquire_skill_list_carries_the_required_book() {
     });
 
     let view = crate::game_loop::character::player_info::player_view(&world, 3001).expect("view");
-    let skills = world.objects.get_component::<SkillBook>(&3001).unwrap();
+    let skills = world.comp::<SkillBook>(3001);
     let pkt = network::enter_world::acquire_skill_list(
         view.p,
         skills,
@@ -610,7 +556,7 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.cfg.character.divine_inspiration_sp_book_needed = false;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.objects.get_component_mut::<Player>(&3001).unwrap().sp = 500;
+    world.player_mut(3001).sp = 500;
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
@@ -642,16 +588,14 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
     );
     assert_eq!(
         world
-            .objects
-            .get_component::<SkillBook>(&3001)
-            .unwrap()
+            .comp::<SkillBook>(3001)
             .0
             .get(&DIVINE_INSPIRATION_SKILL_ID),
         Some(&1),
         "learned with no book in the bag"
     );
     assert_eq!(
-        world.objects.get_component::<Player>(&3001).unwrap().sp,
+        world.player(3001).sp,
         500,
         "Java's early return skips the SP deduction too"
     );

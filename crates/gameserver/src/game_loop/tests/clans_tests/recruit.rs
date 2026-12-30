@@ -357,14 +357,7 @@ fn recruit_applicant_apply_and_accept() {
     acc.extend(3003i32.to_le_bytes());
     acc.extend(5000i32.to_le_bytes());
     clans::handle_request_pledge_waiting_user_accept(&mut world, 1, &acc);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        5000
-    );
+    assert_eq!(world.player(3003).clan_id, 5000);
     assert!(
         !world
             .recruit_applicants
@@ -406,15 +399,7 @@ fn recruit_reject_and_draft_list_lifecycle() {
             .get(&5000)
             .is_some_and(|m| m.contains_key(&3003))
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        0,
-        "rejected, not joined"
-    );
+    assert_eq!(world.player(3003).clan_id, 0, "rejected, not joined");
 
     // Draft list: apply, search finds it, remove locks re-entry for 5 minutes.
     clans::handle_request_pledge_draft_list_apply(&mut world, 2, &draft_list_apply_body(1, 0));
@@ -476,14 +461,7 @@ fn recruit_open_joining_sign_in() {
     let mut body = Vec::new();
     body.extend(5000i32.to_le_bytes());
     clans::handle_request_pledge_sign_in_for_open_joining_method(&mut world, 2, &body);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_id,
-        5000
-    );
+    assert_eq!(world.player(3003).clan_id, 5000);
     assert!(
         ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::ENTERED_THE_CLAN)
@@ -516,15 +494,7 @@ fn recruit_open_joining_sign_in() {
         },
     );
     clans::handle_request_pledge_sign_in_for_open_joining_method(&mut world, 3, &body2);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3005)
-            .unwrap()
-            .clan_id,
-        0,
-        "clan full, join refused"
-    );
+    assert_eq!(world.player(3005).clan_id, 0, "clan full, join refused");
     assert!(
         ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
             &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME

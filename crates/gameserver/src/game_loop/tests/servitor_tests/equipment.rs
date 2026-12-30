@@ -39,28 +39,18 @@ fn a_pet_can_wear_armour_and_gains_its_defence() {
     let pet_oid = summoned_pet(&mut world);
     let armor = give_pet_armor(&mut world);
 
-    let before = world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap()
-        .p_def;
+    let before = world.comp::<CombatStats>(pet_oid).p_def;
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
 
     assert!(
         world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
+            .comp::<PetInventory>(OWNER)
             .0
             .paperdoll_slot_of(armor)
             .is_some(),
         "the armour is worn"
     );
-    let after = world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap()
-        .p_def;
+    let after = world.comp::<CombatStats>(pet_oid).p_def;
     assert!(
         after > before,
         "and its defence counts ({before} → {after})"
@@ -77,30 +67,20 @@ fn clicking_worn_pet_armour_takes_it_off() {
     let pet_oid = summoned_pet(&mut world);
     let armor = give_pet_armor(&mut world);
 
-    let naked = world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap()
-        .p_def;
+    let naked = world.comp::<CombatStats>(pet_oid).p_def;
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
 
     assert!(
         world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
+            .comp::<PetInventory>(OWNER)
             .0
             .paperdoll_slot_of(armor)
             .is_none(),
         "taken off"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<CombatStats>(&pet_oid)
-            .unwrap()
-            .p_def,
+        world.comp::<CombatStats>(pet_oid).p_def,
         naked,
         "and the defence went with it"
     );
@@ -120,11 +100,7 @@ fn pet_equipment_round_trips_through_its_own_location() {
     put_food_in_pet(&mut world, 3);
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
 
-    let rows = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .to_rows();
+    let rows = world.comp::<PetInventory>(OWNER).to_rows();
     let worn = rows
         .iter()
         .find(|r| r.item_id == WOLF_ARMOR)
@@ -180,11 +156,7 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
         "the fetch order is pending"
     );
     assert!(
-        !world
-            .objects
-            .get_component::<ServitorOf>(&pet)
-            .unwrap()
-            .following,
+        !world.comp::<ServitorOf>(pet).following,
         "and the pet stopped following"
     );
     assert!(
@@ -194,7 +166,7 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
 
     // Put the pet on top of the item and think again — now it lifts.
     {
-        let p = world.objects.get_component_mut::<Position>(&pet).unwrap();
+        let p = world.position_mut(pet);
         p.x = 600;
         p.y = 0;
     }
@@ -207,20 +179,11 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
         "the errand is over"
     );
     assert!(
-        world
-            .objects
-            .get_component::<ServitorOf>(&pet)
-            .unwrap()
-            .following,
+        world.comp::<ServitorOf>(pet).following,
         "and the pet trails its owner again"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(57),
+        world.comp::<PetInventory>(OWNER).0.count_of(57),
         100,
         "the adena is in the pet's bag, not the owner's"
     );
@@ -296,9 +259,7 @@ fn pet_use_item(world: &mut World, item_object_id: i32) {
 
 fn pet_wears(world: &World, item_object_id: i32) -> bool {
     world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
+        .comp::<PetInventory>(OWNER)
         .0
         .paperdoll_slot_of(item_object_id)
         .is_some()
@@ -379,15 +340,7 @@ fn a_summoned_pet_sheds_gear_that_belonged_to_another_species() {
     unsummon(&mut world, pet_oid);
     world.data.categories.insert_for_test("STRIDER_GROUP", &[]);
     let collar = crate::game_loop::servitor::active_pet_collar(&world, OWNER)
-        .or_else(|| {
-            world
-                .objects
-                .get_component::<Inventory>(&OWNER)
-                .unwrap()
-                .items()
-                .first()
-                .map(|i| i.object_id)
-        })
+        .or_else(|| world.bag(OWNER).items().first().map(|i| i.object_id))
         .expect("collar");
     park_collar(&mut world, collar);
     summon_pet(&mut world, OWNER).expect("re-summoned");
@@ -462,7 +415,7 @@ fn equipping_through_the_pet_window_says_so() {
 /// Drop `count` of `item_id` under the pet and have it lift the item.
 fn pet_lifts(world: &mut World, pet: i32, item_id: i32, count: i64, enchant: i32) -> i32 {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
-    let at = *world.objects.get_component::<Position>(&pet).unwrap();
+    let at = *world.position(pet);
     let item = spawn_ground_item(
         world,
         item_id,
@@ -505,9 +458,7 @@ fn a_pet_pickup_names_what_it_lifted() {
     )));
     assert_eq!(
         world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
+            .comp::<PetInventory>(OWNER)
             .0
             .first_of_item(3891)
             .unwrap()
@@ -546,22 +497,11 @@ fn a_pet_pickup_in_a_sharing_party_is_distributed() {
     pet_lifts(&mut world, pet, 57, 100, 0);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(57),
+        world.comp::<PetInventory>(OWNER).0.count_of(57),
         0,
         "nothing went into the pet's bag"
     );
-    let adena = |oid: i32| {
-        world
-            .objects
-            .get_component::<Inventory>(&oid)
-            .unwrap()
-            .count_of(57)
-    };
+    let adena = |oid: i32| world.bag(oid).count_of(57);
     assert_eq!((adena(OWNER), adena(mate)), (50, 50));
 }
 

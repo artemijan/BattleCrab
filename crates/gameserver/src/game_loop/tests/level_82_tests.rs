@@ -55,9 +55,7 @@ fn q20_bring_up_with_love() {
     event(&mut world, tunatun, Q20, "31537-16.html");
     assert!(!quest_completed(&world, PLAYER, Q20), "cond 2 first");
     world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<model::components::social::Quests>(PLAYER)
         .0
         .get_mut(Q20)
         .unwrap()
@@ -238,7 +236,7 @@ pub(super) fn memo(world: &World, player: i32) -> i32 {
 pub(super) fn press(world: &mut World, player: i32, npc: i32, button: &str) {
     let client = game_loop::helpers::client_for_player(world, player).unwrap();
     let script = format!("npc_{npc}_Script {Q454} {button}");
-    handle_request_bypass_to_server(world, client, &bypass_body(script.trim_end()));
+    bypass(world, client, script.trim_end());
 }
 
 /// `size` players of 84 beside an Injured Soldier.

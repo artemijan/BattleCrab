@@ -186,11 +186,7 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
         "caster is in combat stance → canLogout refuses relogin"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::combat::PvpState>(&3001)
-            .unwrap()
-            .flag,
+        world.comp::<model::components::combat::PvpState>(3001).flag,
         1,
         "caster is now flagged for attacking a player"
     );
@@ -288,11 +284,7 @@ fn shared_reuse_group_blocks_sibling_skill() {
     }
 
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let skills = &mut world
-        .objects
-        .get_component_mut::<SkillBook>(&3001)
-        .unwrap()
-        .0;
+    let skills = &mut world.comp_mut::<SkillBook>(3001).0;
     skills.insert(7001, 1);
     skills.insert(7002, 1);
 
@@ -313,7 +305,7 @@ fn shared_reuse_group_blocks_sibling_skill() {
         2000,
         "reuse delay"
     );
-    let reuses = &world.objects.get_component::<Reuses>(&3001).unwrap().0;
+    let reuses = &world.comp::<Reuses>(3001).0;
     assert!(reuses.contains_key(&9000) && !reuses.contains_key(&7001));
 
     // The sibling is blocked by the shared cooldown (reuse gate fires

@@ -15,15 +15,7 @@ fn admin_editchar_info_commands_use_html() {
 
     // A bare //show_characters is Java's `substring(22)` throwing: the usage
     // line, no window.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("show_characters"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "show_characters");
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter()
@@ -37,15 +29,7 @@ fn admin_editchar_info_commands_use_html() {
     );
 
     // //show_characters <page> → charlist.htm (with the caller's own row).
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("show_characters 0"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "show_characters 0");
     let pkts = drain(&mut rx);
     let list = pkts
         .iter()
@@ -64,15 +48,7 @@ fn admin_editchar_info_commands_use_html() {
 
     // //character_info (self via target) → charinfo.htm filled with the name.
     world.objects.add_components(&6432, TargetRef(Some(6432)));
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("character_info"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "character_info");
     let info = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -97,15 +73,7 @@ fn admin_editchar_info_commands_use_html() {
     // connection, so the game thread only has it because the handshake
     // forwards a `NetEvent::ProtocolVersion`; the port used to hardcode 0.
     world.protocol_versions.insert(1, 746);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("character_info"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "character_info");
     let info = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -131,11 +99,7 @@ fn admin_heal_restores_targeted_player() {
     }
     world.objects.add_components(&7001, TargetRef(Some(7002)));
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("heal")].concat(),
-    );
+    gm(&mut world, 1, "heal");
 
     let v = pvit(&world, 7002);
     assert_eq!(v.cur_hp, v.max_hp as f64, "victim fully healed");
@@ -162,7 +126,7 @@ fn admin_res_revives_and_restores_target() {
         v.dead = true;
     }
     world.objects.add_components(&7101, TargetRef(Some(7102)));
-    on_packet(&mut world, 1, build_admin("res"));
+    gm(&mut world, 1, "res");
 
     let v = pvit(&world, 7102);
     assert!(!v.dead, "victim revived");
@@ -184,16 +148,13 @@ fn admin_kick_disconnects_target() {
     drain(&mut victim_rx);
 
     // admin_kick carries confirmDlg="true", so it prompts first; answer "yes".
-    on_packet(&mut world, 1, build_admin("kick P7203"));
+    gm(&mut world, 1, "kick P7203");
     assert!(world.clients.contains_key(&2), "not kicked until confirmed");
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert!(
         !world.clients.contains_key(&2),
@@ -215,8 +176,8 @@ fn admin_add_exp_sp_grants_to_target() {
     world.objects.add_components(&7301, TargetRef(Some(7301)));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("add_exp_sp 1000 500"));
-    let p = world.objects.get_component::<Player>(&7301).unwrap();
+    gm(&mut world, 1, "add_exp_sp 1000 500");
+    let p = world.player(7301);
     assert!(p.exp >= 1000, "exp granted");
     assert_eq!(p.sp, 500, "sp granted");
 }
@@ -239,7 +200,7 @@ fn admin_character_info_by_name_sets_target() {
     drain(&mut gm_rx);
 
     // The roster link — `admin_character_info P7312` — with nothing targeted.
-    on_packet(&mut world, 1, build_admin("character_info P7312"));
+    gm(&mut world, 1, "character_info P7312");
     assert_eq!(
         world
             .objects
@@ -251,7 +212,7 @@ fn admin_character_info_by_name_sets_target() {
     drain(&mut gm_rx);
 
     // The `Lv/Exp/Sp` button on charinfo.htm: no name argument, target only.
-    on_packet(&mut world, 1, build_admin("add_exp_sp_to_character"));
+    gm(&mut world, 1, "add_exp_sp_to_character");
     let pkts = drain(&mut gm_rx);
     assert!(
         !pkts
@@ -277,12 +238,12 @@ fn admin_add_exp_sp_without_target_is_invalid() {
     let (mut world, ..) = admin_world();
     world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
-    let exp_before = world.objects.get_component::<Player>(&7301).unwrap().exp;
+    let exp_before = world.player(7301).exp;
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("add_exp_sp 1000 500"));
+    gm(&mut world, 1, "add_exp_sp 1000 500");
     assert_eq!(
-        world.objects.get_component::<Player>(&7301).unwrap().exp,
+        world.player(7301).exp,
         exp_before,
         "no self-grant without a target"
     );
@@ -305,19 +266,11 @@ fn admin_set_and_add_level() {
     // Both commands act on a targeted player; the GM targets itself.
     world.objects.add_components(&7305, TargetRef(Some(7305)));
 
-    on_packet(&mut world, 1, build_admin("set_level 20"));
-    assert_eq!(
-        world.objects.get_component::<Player>(&7305).unwrap().level,
-        20,
-        "set to 20"
-    );
+    gm(&mut world, 1, "set_level 20");
+    assert_eq!(world.player(7305).level, 20, "set to 20");
 
-    on_packet(&mut world, 1, build_admin("add_level 5"));
-    assert_eq!(
-        world.objects.get_component::<Player>(&7305).unwrap().level,
-        25,
-        "added 5"
-    );
+    gm(&mut world, 1, "add_level 5");
+    assert_eq!(world.player(7305).level, 25, "added 5");
 }
 
 /// `AdminLevel`'s accept range for `//set_level`: `1..=ExperienceData
@@ -333,13 +286,13 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
     // `//set_level` needs a player target; the GM targets itself.
     world.objects.add_components(&7306, TargetRef(Some(7306)));
-    let level = |w: &World| w.objects.get_component::<Player>(&7306).unwrap().level;
-    on_packet(&mut world, 1, build_admin("set_level 5"));
+    let level = |w: &World| w.player(7306).level;
+    gm(&mut world, 1, "set_level 5");
     assert_eq!(level(&world), 5);
     drain(&mut gm_rx);
 
     for refused in ["0", "13", "999"] {
-        on_packet(&mut world, 1, build_admin(&format!("set_level {refused}")));
+        gm(&mut world, 1, &format!("set_level {refused}"));
         assert_eq!(level(&world), 5, "{refused}: refused outright, not clamped");
         assert_eq!(
             texts(&drain(&mut gm_rx)),
@@ -348,14 +301,14 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         );
     }
 
-    on_packet(&mut world, 1, build_admin("set_level 12"));
+    gm(&mut world, 1, "set_level 12");
     assert_eq!(
         level(&world),
         11,
         "the top of the range is accepted, then clamped by setLevel"
     );
     assert_eq!(
-        world.objects.get_component::<Player>(&7306).unwrap().exp,
+        world.player(7306).exp,
         11_000,
         "and the exp that goes with the level it settled on, not the one asked for"
     );
@@ -363,19 +316,15 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     // A subclass lowers the range itself, so a value inside the old one is
     // now refused.
     world.cfg.character.max_subclass_level = 8;
-    world
-        .objects
-        .get_component_mut::<Player>(&7306)
-        .unwrap()
-        .class_index = 1;
+    world.player_mut(7306).class_index = 1;
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("set_level 9"));
+    gm(&mut world, 1, "set_level 9");
     assert_eq!(level(&world), 11, "9 is past MaxSubclassLevel");
     assert_eq!(
         texts(&drain(&mut gm_rx)),
         ["You must specify level between 1 and 8."]
     );
-    on_packet(&mut world, 1, build_admin("set_level 8"));
+    gm(&mut world, 1, "set_level 8");
     assert_eq!(level(&world), 8, "the top of the narrowed range");
 }
 
@@ -387,15 +336,7 @@ fn admin_changelvl_rejects_unknown_level() {
     drain(&mut gm_rx);
 
     gm_cmd_confirmed(&mut world, "changelvl 55");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&7404)
-            .unwrap()
-            .access_level,
-        100,
-        "unchanged"
-    );
+    assert_eq!(world.player(7404).access_level, 100, "unchanged");
 }
 
 /// `//character_disconnect` disconnects the targeted player.
@@ -408,7 +349,7 @@ fn admin_character_disconnect_kicks_target() {
     drain(&mut victim_rx);
 
     world.objects.add_components(&7504, TargetRef(Some(7505)));
-    on_packet(&mut world, 1, build_admin("character_disconnect"));
+    gm(&mut world, 1, "character_disconnect");
     assert!(!world.clients.contains_key(&2), "victim disconnected");
     assert!(
         world.objects.get_component::<Player>(&7505).is_none(),
@@ -425,7 +366,7 @@ fn admin_target_selects_named_player() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
 
-    on_packet(&mut world, 1, build_admin("target P7702"));
+    gm(&mut world, 1, "target P7702");
     assert_eq!(
         world
             .objects
@@ -455,14 +396,8 @@ fn admin_invul_blocks_damage() {
         v.dead = false;
     }
 
-    on_packet(&mut world, 1, build_admin("invul"));
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&7801)
-            .unwrap()
-            .invul
-    );
+    gm(&mut world, 1, "invul");
+    assert!(world.comp::<AdminFlags>(7801).invul);
 
     let hp_before = pvit(&world, 7801).cur_hp;
     let hit = combat::DamageHit::default();
@@ -479,7 +414,7 @@ fn admin_invul_blocks_damage() {
     let hp_before = pvit(&world, 7801).cur_hp;
 
     // Toggle off → damage lands.
-    on_packet(&mut world, 1, build_admin("invul"));
+    gm(&mut world, 1, "invul");
     combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, hit);
     assert!(
         pvit(&world, 7801).cur_hp < hp_before,
@@ -499,7 +434,7 @@ fn admin_undying_floors_hp_at_one() {
         v.dead = false;
     }
 
-    on_packet(&mut world, 1, build_admin("undying"));
+    gm(&mut world, 1, "undying");
     combat::player_receive_damage(&mut world, 7802, 12345, 100_000.0);
     let v = pvit(&world, 7802);
     assert_eq!(v.cur_hp, 1.0, "undying floors HP at 1");
@@ -516,14 +451,8 @@ fn admin_setinvul_targets_a_player() {
     drain(&mut other_rx);
 
     world.objects.add_components(&7803, TargetRef(Some(7804)));
-    on_packet(&mut world, 1, build_admin("setinvul"));
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&7804)
-            .unwrap()
-            .invul
-    );
+    gm(&mut world, 1, "setinvul");
+    assert!(world.comp::<AdminFlags>(7804).invul);
 }
 
 /// The `//editchar` field setters mutate the targeted player and broadcast.
@@ -536,35 +465,31 @@ fn admin_editchar_field_setters() {
     drain(&mut victim_rx);
     world.objects.add_components(&8301, TargetRef(Some(8302)));
 
-    let p = |w: &World| w.objects.get_component::<Player>(&8302).unwrap().clone();
+    let p = |w: &World| w.player(8302).clone();
 
-    on_packet(&mut world, 1, build_admin("setreputation -500"));
+    gm(&mut world, 1, "setreputation -500");
     assert_eq!(p(&world).reputation, -500);
-    on_packet(&mut world, 1, build_admin("nokarma"));
+    gm(&mut world, 1, "nokarma");
     assert_eq!(p(&world).reputation, 0);
-    on_packet(&mut world, 1, build_admin("setpk 7"));
+    gm(&mut world, 1, "setpk 7");
     assert_eq!(p(&world).pk_kills, 7);
-    on_packet(&mut world, 1, build_admin("setpvp 9"));
+    gm(&mut world, 1, "setpvp 9");
     assert_eq!(p(&world).pvp_kills, 9);
     // `//setfame` goes through `Player.setFame`'s clamp like every other fame
     // write, and this dist caps it at 0 — so the ceiling is raised here to test
     // the setter rather than the clamp.
     world.cfg.character.max_personal_fame_points = 1_000_000;
-    on_packet(&mut world, 1, build_admin("setfame 42"));
+    gm(&mut world, 1, "setfame 42");
     assert_eq!(p(&world).fame, 42);
-    on_packet(&mut world, 1, build_admin("settitle Hello World"));
+    gm(&mut world, 1, "settitle Hello World");
     assert_eq!(p(&world).title, "Hello World");
     // `Creature.setTitle`: over 21 characters keeps the first 20.
-    on_packet(
-        &mut world,
-        1,
-        build_admin("settitle abcdefghijklmnopqrstuvwxyz"),
-    );
+    gm(&mut world, 1, "settitle abcdefghijklmnopqrstuvwxyz");
     assert_eq!(p(&world).title, "abcdefghijklmnopqrst");
-    on_packet(&mut world, 1, build_admin("setcolor FF0000"));
+    gm(&mut world, 1, "setcolor FF0000");
     assert_eq!(p(&world).name_color, 0xFF_0000);
     assert!(!p(&world).is_female);
-    on_packet(&mut world, 1, build_admin("setsex"));
+    gm(&mut world, 1, "setsex");
     assert!(p(&world).is_female, "gender flipped");
 }
 
@@ -582,7 +507,7 @@ fn admin_set_hp_sets_current_hp() {
     }
 
     // No target: refused, the GM's own HP untouched.
-    on_packet(&mut world, 1, build_admin("set_hp 100"));
+    gm(&mut world, 1, "set_hp 100");
     assert!(
         has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::INVALID_TARGET),
         "INVALID_TARGET without a target"
@@ -590,10 +515,10 @@ fn admin_set_hp_sets_current_hp() {
     assert_eq!(pvit(&world, 8303).cur_hp, 500.0, "no self fallback");
 
     world.objects.add_components(&8303, TargetRef(Some(8303)));
-    on_packet(&mut world, 1, build_admin("set_hp 100"));
+    gm(&mut world, 1, "set_hp 100");
     assert_eq!(pvit(&world, 8303).cur_hp, 100.0, "HP set to 100");
     // Clamps above max.
-    on_packet(&mut world, 1, build_admin("set_hp 99999"));
+    gm(&mut world, 1, "set_hp 99999");
     assert_eq!(pvit(&world, 8303).cur_hp, 500.0, "clamped to max");
 }
 
@@ -604,19 +529,12 @@ fn admin_setclass_changes_class() {
     world.data.player_templates = dist::player_templates_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8701, 100);
     drain(&mut gm_rx);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8701)
-            .unwrap()
-            .class_id,
-        0
-    );
+    assert_eq!(world.player(8701).class_id, 0);
 
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8701, TargetRef(Some(8701)));
     gm_cmd_confirmed(&mut world, "setclass 1");
-    let p = world.objects.get_component::<Player>(&8701).unwrap();
+    let p = world.player(8701);
     assert_eq!(p.class_id, 1, "class changed to 1");
     assert_eq!(p.base_class_id, 1);
 }
@@ -633,11 +551,11 @@ fn admin_setclass_changes_the_race_of_the_base_class_only() {
         world.data.player_templates = dist::player_templates_owned();
         let _rx = ingame_player_access(&mut world, 1, 8702, 100);
         world.objects.add_components(&8702, TargetRef(Some(8702)));
-        let p = world.objects.get_component_mut::<Player>(&8702).unwrap();
+        let p = world.player_mut(8702);
         assert_eq!(p.race, HUMAN);
         p.class_index = class_index;
         gm_cmd_confirmed(&mut world, &format!("setclass {EARTH_LORD}"));
-        let p = world.objects.get_component::<Player>(&8702).unwrap();
+        let p = world.player(8702);
         assert_eq!((p.class_id, p.race), (EARTH_LORD, race), "{class_index}");
     }
 }
@@ -689,20 +607,15 @@ fn admin_setclass_grants_advanced_class_skills() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8703, 100);
     drain(&mut gm_rx);
     set_level(&mut world, 8703, 5);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&8703)
-        .unwrap()
-        .0
-        .insert(FORMER, 1);
+    world.comp_mut::<SkillBook>(8703).0.insert(FORMER, 1);
 
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8703, TargetRef(Some(8703)));
     gm_cmd_confirmed(&mut world, &format!("setclass {ADVANCED}"));
 
-    let p = world.objects.get_component::<Player>(&8703).unwrap();
+    let p = world.player(8703);
     assert_eq!(p.class_id, ADVANCED);
-    let book = &world.objects.get_component::<SkillBook>(&8703).unwrap().0;
+    let book = &world.comp::<SkillBook>(8703).0;
     assert_eq!(book.get(&OWN), Some(&1), "the new class's own skill");
     assert_eq!(
         book.get(&ANCESTORS),
@@ -724,15 +637,7 @@ fn admin_setclass_rejects_unknown() {
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8702, TargetRef(Some(8702)));
     gm_cmd_confirmed(&mut world, "setclass 99999");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8702)
-            .unwrap()
-            .class_id,
-        0,
-        "unchanged"
-    );
+    assert_eq!(world.player(8702).class_id, 0, "unchanged");
 }
 
 /// `//remove_exp_sp <exp> <sp>` subtracts from the targeted player (the GM
@@ -747,8 +652,8 @@ fn admin_remove_exp_sp_reduces() {
         p.exp = 1000;
         p.sp = 500;
     }
-    on_packet(&mut world, 1, build_admin("remove_exp_sp 400 200"));
-    let p = world.objects.get_component::<Player>(&8901).unwrap();
+    gm(&mut world, 1, "remove_exp_sp 400 200");
+    let p = world.player(8901);
     assert_eq!(p.exp, 600, "exp reduced");
     assert_eq!(p.sp, 300, "sp reduced");
 }
@@ -763,17 +668,14 @@ fn admin_changename_renames_target() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
     world.objects.add_components(&8903, TargetRef(Some(8904)));
-    on_packet(&mut world, 1, build_admin("changename Renamed"));
-    assert_eq!(
-        world.objects.get_component::<Player>(&8904).unwrap().name,
-        "Renamed"
-    );
+    gm(&mut world, 1, "changename Renamed");
+    assert_eq!(world.player(8904).name, "Renamed");
     drain(&mut gm_rx);
 
     // `P8903` is the GM's own name.
-    on_packet(&mut world, 1, build_admin("changename p8903"));
+    gm(&mut world, 1, "changename p8903");
     assert_eq!(
-        world.objects.get_component::<Player>(&8904).unwrap().name,
+        world.player(8904).name,
         "Renamed",
         "a taken name is refused"
     );
@@ -791,7 +693,7 @@ fn admin_kick_non_gm_disconnects_players() {
     let mut victim_rx = ingame_player_access(&mut world, 2, 8906, 0);
     drain(&mut gm_rx);
     drain(&mut victim_rx);
-    on_packet(&mut world, 1, build_admin("kick_non_gm"));
+    gm(&mut world, 1, "kick_non_gm");
     assert!(!world.clients.contains_key(&2), "non-GM disconnected");
     assert!(world.clients.contains_key(&1), "GM stays connected");
 }
@@ -808,22 +710,11 @@ fn admin_set_vitality_sets_points() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
     world.objects.add_components(&8907, TargetRef(Some(8908)));
-    on_packet(&mut world, 1, build_admin("set_vitality 5000"));
+    gm(&mut world, 1, "set_vitality 5000");
+    assert_eq!(world.player(8908).vitality_points, 5000);
+    gm(&mut world, 1, "full_vitality");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8908)
-            .unwrap()
-            .vitality_points,
-        5000
-    );
-    on_packet(&mut world, 1, build_admin("full_vitality"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8908)
-            .unwrap()
-            .vitality_points,
+        world.player(8908).vitality_points,
         140_000,
         "clamped to max"
     );
@@ -839,50 +730,30 @@ fn admin_setparam_fixes_and_clears_a_stat() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
     world.objects.add_components(&8950, TargetRef(Some(8951)));
-    let base_p_atk = world
-        .objects
-        .get_component::<CombatStats>(&8951)
-        .unwrap()
-        .p_atk;
+    let base_p_atk = world.comp::<CombatStats>(8951).p_atk;
 
-    on_packet(&mut world, 1, build_admin("setparam pAtk 9999"));
+    gm(&mut world, 1, "setparam pAtk 9999");
+    assert_eq!(world.comp::<CombatStats>(8951).p_atk, 9999.0, "P.Atk fixed");
     assert_eq!(
         world
-            .objects
-            .get_component::<CombatStats>(&8951)
-            .unwrap()
-            .p_atk,
-        9999.0,
-        "P.Atk fixed"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::stats::StatModifiers>(&8951)
-            .unwrap()
+            .comp::<model::components::stats::StatModifiers>(8951)
             .fixed
             .get(&Stat::PhysicalAttack),
         Some(&9999.0)
     );
 
-    on_packet(&mut world, 1, build_admin("unsetparam pAtk"));
+    gm(&mut world, 1, "unsetparam pAtk");
     assert_eq!(
-        world
-            .objects
-            .get_component::<CombatStats>(&8951)
-            .unwrap()
-            .p_atk,
+        world.comp::<CombatStats>(8951).p_atk,
         base_p_atk,
         "P.Atk restored"
     );
 
     // An unknown stat name is rejected without touching the overrides.
-    on_packet(&mut world, 1, build_admin("setparam bogus 5"));
+    gm(&mut world, 1, "setparam bogus 5");
     assert!(
         world
-            .objects
-            .get_component::<model::components::stats::StatModifiers>(&8951)
-            .unwrap()
+            .comp::<model::components::stats::StatModifiers>(8951)
             .fixed
             .is_empty()
     );
@@ -903,11 +774,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     // exactly the case the removal exists for.
     // `//setclass` refuses the class the player already has (Java's
     // `getId() != classidval`), so the forbidden class must be another one.
-    let current = world
-        .objects
-        .get_component::<Player>(&7140)
-        .unwrap()
-        .class_id;
+    let current = world.player(7140).class_id;
     let (dye_id, forbidden_class) = (0..88)
         .filter(|c| world.data.player_templates.get(*c).is_some())
         .find_map(|allowed_class| {
@@ -933,7 +800,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     world.objects.add_components(&7140, TargetRef(Some(7140)));
     gm_cmd_confirmed(&mut world, &format!("setclass {forbidden_class}"));
     assert_eq!(
-        world.objects.get_component::<HennaSlots>(&7140).unwrap().0[0],
+        world.comp::<HennaSlots>(7140).0[0],
         None,
         "the dye the new class cannot wear came off"
     );
@@ -955,24 +822,8 @@ fn rec_clamps_to_the_java_range() {
     world.objects.add_components(&7401, TargetRef(Some(7402)));
 
     for (typed, expected) in [("99999", 255), ("-5", 0), ("42", 42)] {
-        on_packet(
-            &mut world,
-            1,
-            [
-                vec![cop::SEND_BYPASS_BUILD_CMD],
-                build_cmd_body(&format!("rec {typed}")),
-            ]
-            .concat(),
-        );
-        assert_eq!(
-            world
-                .objects
-                .get_component::<Player>(&7402)
-                .expect("victim")
-                .rec_have,
-            expected,
-            "//rec {typed}"
-        );
+        gm(&mut world, 1, &format!("rec {typed}"));
+        assert_eq!(world.player(7402).rec_have, expected, "//rec {typed}");
     }
 }
 
@@ -989,15 +840,7 @@ fn vitality_commands_report_a_disabled_system() {
     drain(&mut gm_rx);
     world.objects.add_components(&7405, TargetRef(Some(7406)));
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("full_vitality"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "full_vitality");
 
     let texts: Vec<String> = drain(&mut gm_rx)
         .iter()
@@ -1027,11 +870,7 @@ fn vitality_commands_report_the_outcome() {
     world.objects.add_components(&7415, TargetRef(Some(7416)));
 
     let run = |world: &mut World, cmd: &str, rx: &mut _| {
-        on_packet(
-            world,
-            1,
-            [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body(cmd)].concat(),
-        );
+        gm(world, 1, cmd);
         drain(rx)
             .iter()
             .filter_map(|p| system_message_text(p))
@@ -1091,15 +930,7 @@ fn find_character_with_an_empty_quick_box_uses_the_target() {
     assert_eq!(current(&world, 7310), Some(7311), "target selected");
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("find_character"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "find_character");
 
     let html = last_admin_html(&drain(&mut gm_rx)).expect("charfind page");
     assert!(
@@ -1134,11 +965,7 @@ fn the_class_menus_offer_the_classes_that_are_left() {
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     let mut page = |world: &mut World, command: &str| -> String {
         drain(&mut rx);
-        on_packet(
-            world,
-            1,
-            [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body(command)].concat(),
-        );
+        gm(world, 1, command);
         drain(&mut rx)
             .iter()
             .find_map(|p| decode_npc_html(p))

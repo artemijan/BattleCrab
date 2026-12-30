@@ -25,7 +25,7 @@ const DAIMON: i32 = 27499;
 const CANYON_ANTELOPE: i32 = 21294;
 
 fn sp(world: &World) -> i64 {
-    world.objects.get_component::<Player>(&PLAYER).unwrap().sp
+    world.player(PLAYER).sp
 }
 
 /// Kekropus's letter for one class and not the other, from Andrei to Janitt.
@@ -206,11 +206,7 @@ fn q485_drop_takes_no_champion_bonus() {
     event(&mut world, adventurer, Q485, "32327-04.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q485), Some(1));
     let mob = npc_here(&mut world, 21314);
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&mob)
-        .unwrap()
-        .champion = true;
+    world.comp_mut::<model::npc::Npc>(mob).champion = true;
     // Every roll of the kill hits, the quest's included.
     world.force_rolls([0; 1000]);
     game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);

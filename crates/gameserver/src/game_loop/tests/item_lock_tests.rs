@@ -80,11 +80,7 @@ fn an_appearance_window_holds_items_once_both_are_set() {
         },
     );
     assert!(!item_lock::is_processing_item(&world, P, scroll));
-    world
-        .objects
-        .get_component_mut::<ShapeShiftRequest>(&P)
-        .unwrap()
-        .extract_oid = sword;
+    world.comp_mut::<ShapeShiftRequest>(P).extract_oid = sword;
     assert!(item_lock::is_processing_item(&world, P, scroll));
     assert!(item_lock::is_processing_item(&world, P, sword));
 }
@@ -95,11 +91,7 @@ fn the_mount_item_and_bad_counts_are_refused() {
     assert!(item_lock::check_item_manipulation(&world, P, sword, 2).is_none());
     assert!(item_lock::check_item_manipulation(&world, P, adena, 1001).is_none());
     assert!(item_lock::check_item_manipulation(&world, P, adena, -1).is_none());
-    world
-        .objects
-        .get_component_mut::<Player>(&P)
-        .unwrap()
-        .mount_collar_object_id = sword;
+    world.player_mut(P).mount_collar_object_id = sword;
     assert!(!item_lock::validate_item_manipulation(&world, P, sword));
 }
 
@@ -107,13 +99,9 @@ fn the_mount_item_and_bad_counts_are_refused() {
 fn losing_the_item_drops_the_request() {
     let (mut world, _rx, _adena, sword, scroll) = world();
     enchanting(&mut world, scroll, sword);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&P)
-        .unwrap()
-        .remove_by_object_id(scroll, 1);
+    world.bag_mut(P).remove_by_object_id(scroll, 1);
     // Any packet of the owner: the requests go once it is handled.
-    on_packet(&mut world, 1, ex_packet(0x7FFF, &[]));
+    send_ex(&mut world, 1, 0x7FFF, &[]);
     assert!(!world.objects.has_component::<EnchantRequest>(&P));
 }
 
@@ -121,11 +109,7 @@ fn losing_the_item_drops_the_request() {
 fn the_tick_sweep_drops_it_too() {
     let (mut world, _rx, _adena, sword, scroll) = world();
     enchanting(&mut world, scroll, sword);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&P)
-        .unwrap()
-        .remove_item(SWORD, 1);
+    world.bag_mut(P).remove_item(SWORD, 1);
     item_lock::drop_requests_of_removed_sweep(&mut world);
     assert!(!world.objects.has_component::<EnchantRequest>(&P));
 }
@@ -142,11 +126,7 @@ fn a_partial_take_keeps_the_request() {
             adena_count: 1000,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Inventory>(&P)
-        .unwrap()
-        .remove_item(ADENA_ID, 10);
+    world.bag_mut(P).remove_item(ADENA_ID, 10);
     item_lock::drop_requests_of_removed_sweep(&mut world);
     assert!(world.objects.has_component::<AdenaDistribution>(&P));
 }
@@ -176,21 +156,14 @@ fn a_held_item_cannot_be_offered_in_trade() {
     p.extend_from_slice(&1i64.to_le_bytes());
     on_packet(&mut world, 1, p);
     assert!(has_sm(&drain(&mut rx), sm_ids::NOTHING_HAPPENED));
-    assert!(
-        world
-            .objects
-            .get_component::<Trade>(&P)
-            .unwrap()
-            .items
-            .is_empty()
-    );
+    assert!(world.comp::<Trade>(P).items.is_empty());
 }
 
 #[test]
 fn held_items_leave_the_lists() {
     let (mut world, _rx, adena, sword, scroll) = world();
     enchanting(&mut world, scroll, sword);
-    let inv = world.objects.get_component::<Inventory>(&P).unwrap();
+    let inv = world.bag(P);
     let available: Vec<i32> = inv
         .unequipped_with_templates(&world.data.item_data)
         .filter(|(it, t)| item_lock::is_available(&world, P, it, t, true, true))

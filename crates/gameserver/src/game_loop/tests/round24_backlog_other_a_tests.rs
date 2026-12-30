@@ -125,12 +125,7 @@ fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
 /// has failed"); with the dist's `cast` the bow swing is never broken.
 #[test]
 fn a_hit_breaks_a_bow_swing_only_with_the_bow_setting() {
-    let seq = |w: &World| {
-        w.objects
-            .get_component::<AttackState>(&ARCHER)
-            .unwrap()
-            .swing_seq
-    };
+    let seq = |w: &World| w.comp::<AttackState>(ARCHER).swing_seq;
 
     let (world, pkts) = archer_hit((false, true));
     assert_eq!(seq(&world), 6, "the swing in flight is aborted");
@@ -148,16 +143,8 @@ fn a_players_walk_takes_the_geodata_floor() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let _rx = ingame_player(&mut world, 1, 5004, 8, 16008, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&5004)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&5004)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(5004).run_spd = 100.0;
+    world.comp_mut::<Speeds>(5004).running = true;
     handle_move_to_location(
         &mut world,
         1,
@@ -178,16 +165,8 @@ fn a_players_walk_takes_the_geodata_floor() {
 fn arriving_broadcasts_a_move_to_location_sync() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 5005, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Speeds>(&5005)
-        .unwrap()
-        .run_spd = 100.0;
-    world
-        .objects
-        .get_component_mut::<Speeds>(&5005)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(5005).run_spd = 100.0;
+    world.comp_mut::<Speeds>(5005).running = true;
     handle_move_to_location(&mut world, 1, &move_body((200, 0, 0), (0, 0, 0), 1));
     assert!(world.objects.has_component::<Movement>(&5005));
     drain(&mut rx);
@@ -233,7 +212,7 @@ fn a_monster_jumping_layers_mid_walk_goes_home() {
     }
     world.tick += 2;
     crate::game_loop::space::visibility::movement_tick(&mut world);
-    let pos = *world.objects.get_component::<Position>(&NPC_OID).unwrap();
+    let pos = *world.position(NPC_OID);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (1000, 1000, 5),

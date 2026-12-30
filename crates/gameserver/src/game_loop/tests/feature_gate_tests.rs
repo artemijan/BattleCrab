@@ -43,15 +43,11 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         give_item(&mut world, 100, 90_101, ADENA, 10);
         if is_gm {
             world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-            world
-                .objects
-                .get_component_mut::<Player>(&100)
-                .unwrap()
-                .access_level = 100;
+            world.player_mut(100).access_level = 100;
         }
         drain(&mut rx);
 
-        let pos = *world.objects.get_component::<Position>(&100).unwrap();
+        let pos = *world.position(100);
         on_packet(
             &mut world,
             1,
@@ -197,19 +193,11 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
         let mut near_rx = ingame_player(&mut world, 3, 102, 83_410, 148_510, -3_400);
         if is_gm {
             world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-            world
-                .objects
-                .get_component_mut::<Player>(&100)
-                .unwrap()
-                .access_level = 100;
+            world.player_mut(100).access_level = 100;
         }
         // Trade needs level 20 (Java's own literal).
         for oid in [100, 101, 102] {
-            world
-                .objects
-                .get_component_mut::<Player>(&oid)
-                .unwrap()
-                .level = 40;
+            world.player_mut(oid).level = 40;
         }
         for rx in [&mut speaker_rx, &mut far_rx, &mut near_rx] {
             drain(rx);
@@ -245,11 +233,7 @@ fn trade_chat_needs_level_twenty_and_shout_does_not() {
         let mut speaker_rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
         let mut listener_rx = ingame_player(&mut world, 2, 101, 83_410, 148_510, -3_400);
         for oid in [100, 101] {
-            world
-                .objects
-                .get_component_mut::<Player>(&oid)
-                .unwrap()
-                .level = level;
+            world.player_mut(oid).level = level;
         }
         drain(&mut speaker_rx);
         drain(&mut listener_rx);
@@ -285,11 +269,7 @@ fn minimum_chat_level_gates_three_channels_with_their_own_messages() {
         let (mut world, _rx) = gated_world();
         world.cfg.general.minimum_chat_level = 30;
         let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
-        world
-            .objects
-            .get_component_mut::<Player>(&100)
-            .unwrap()
-            .level = 29;
+        world.player_mut(100).level = 29;
         drain(&mut rx);
 
         crate::game_loop::social::chat::handle_say2(
@@ -313,7 +293,7 @@ fn the_chat_level_gate_exempts_a_gm() {
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
     {
-        let p = world.objects.get_component_mut::<Player>(&100).unwrap();
+        let p = world.player_mut(100);
         p.level = 29;
         p.access_level = 100;
     }

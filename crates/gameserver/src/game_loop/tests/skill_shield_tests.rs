@@ -12,7 +12,6 @@ use super::*;
 use data::item_data::SLOT_L_HAND;
 use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::{ItemStats, ItemTemplate};
-use data::model::components::stats::Vitals;
 use data::model::skill::effects::SkillEffect;
 
 const CASTER: i32 = 3001;
@@ -131,24 +130,12 @@ fn hit_for(world: &mut World, victim: i32, skill: &Skill, rolls: &[i32]) -> f64 
     // `Npc::for_test` seeds a 1 000 000 pool that the damage path's stat
     // recalculation clamps to the template max; start from that real max so a
     // before/after difference is the hit and nothing else.
-    let full = world
-        .objects
-        .get_component::<Vitals>(&victim)
-        .unwrap()
-        .max_hp as f64;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&victim)
-        .unwrap()
-        .cur_hp = full;
+    let full = world.vitals(victim).max_hp as f64;
+    world.vitals_mut(victim).cur_hp = full;
     world.clear_forced_rolls();
     world.force_rolls(rolls.iter().copied());
     effects::apply_skill_effects(world, CASTER, victim, skill);
-    full - world
-        .objects
-        .get_component::<Vitals>(&victim)
-        .unwrap()
-        .cur_hp
+    full - world.vitals(victim).cur_hp
 }
 
 /// Put the shield in the victim's left hand.
@@ -211,11 +198,7 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     world.data.item_data = dist::items_owned();
-    world
-        .objects
-        .get_component_mut::<CombatStats>(&CASTER)
-        .unwrap()
-        .random_dmg = 0;
+    world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
     let victim = spawn_mob(&mut world, &mut a_rx);
     // `ignore_shield_defence` so only the weapon branch varies (a mob has no
     // shield anyway, but the two rolls would still be consumed).
@@ -424,11 +407,7 @@ fn the_physical_attack_path_consults_the_shield_switch() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let victim = spawn_mob(&mut world, &mut a_rx);
-    world
-        .objects
-        .get_component_mut::<CombatStats>(&CASTER)
-        .unwrap()
-        .random_dmg = 0;
+    world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
 
     // A 100% crit chance, so the crit roll's *position* in the stream decides
     // whether the hit doubles — the observable we key on.
@@ -482,10 +461,7 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     world.data.npc_data.insert_for_test(template);
     let victim = spawn_mob(&mut world, &mut a_rx);
     {
-        let cs = world
-            .objects
-            .get_component_mut::<CombatStats>(&CASTER)
-            .unwrap();
+        let cs = world.comp_mut::<CombatStats>(CASTER);
         cs.random_dmg = 0;
         cs.crit_hit = 500.0; // `calcBlowSuccess` is seeded from the crit rate
     }
@@ -721,16 +697,8 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     // The formula: `ignoreShieldDefence`, so the shield takes no rolls.
     let skill = physical_skill(&world, 9711, 50.0, true);
     let hit_from = |world: &mut World, attacker: i32| {
-        let max = world
-            .objects
-            .get_component::<Vitals>(&victim)
-            .unwrap()
-            .max_hp as f64;
-        world
-            .objects
-            .get_component_mut::<Vitals>(&victim)
-            .unwrap()
-            .cur_hp = max;
+        let max = world.vitals(victim).max_hp as f64;
+        world.vitals_mut(victim).cur_hp = max;
         if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&victim) {
             pv.cur_cp = 0.0;
         }
@@ -738,11 +706,7 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
         world.clear_forced_rolls();
         world.force_rolls([99]);
         effects::apply_skill_effects(world, attacker, victim, &skill);
-        max - world
-            .objects
-            .get_component::<Vitals>(&victim)
-            .unwrap()
-            .cur_hp
+        max - world.vitals(victim).cur_hp
     };
     let melee = hit_from(&mut world, swordsman);
     let ranged = hit_from(&mut world, archer);
@@ -798,36 +762,16 @@ fn a_backstab_skips_the_victims_cp() {
         p.heading = 0;
     }
     let lost = |world: &mut World, skill: &Skill| {
-        let max = world
-            .objects
-            .get_component::<Vitals>(&victim)
-            .unwrap()
-            .max_hp as f64;
-        world
-            .objects
-            .get_component_mut::<Vitals>(&victim)
-            .unwrap()
-            .cur_hp = max;
-        world
-            .objects
-            .get_component_mut::<PlayerVitals>(&victim)
-            .unwrap()
-            .cur_cp = 50.0;
+        let max = world.vitals(victim).max_hp as f64;
+        world.vitals_mut(victim).cur_hp = max;
+        world.comp_mut::<PlayerVitals>(victim).cur_cp = 50.0;
         // [land, shield rate]: no block, so no perfect roll; no crit roll
         // without a `criticalChance`.
         world.clear_forced_rolls();
         world.force_rolls([0, 99]);
         effects::apply_skill_effects(world, CASTER, victim, skill);
-        let cp = world
-            .objects
-            .get_component::<PlayerVitals>(&victim)
-            .unwrap()
-            .cur_cp;
-        let hp = world
-            .objects
-            .get_component::<Vitals>(&victim)
-            .unwrap()
-            .cur_hp;
+        let cp = world.comp::<PlayerVitals>(victim).cur_cp;
+        let hp = world.vitals(victim).cur_hp;
         (50.0 - cp, max - hp)
     };
 
@@ -850,16 +794,8 @@ fn an_alike_dead_caster_lands_no_damage() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let victim = spawn_mob(&mut world, &mut a_rx);
-    world
-        .objects
-        .get_component_mut::<CombatStats>(&CASTER)
-        .unwrap()
-        .random_dmg = 0;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .dead = true;
+    world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
+    world.vitals_mut(CASTER).dead = true;
 
     let strike = physical_skill(&world, 9715, 50.0, true);
     assert_eq!(hit_for(&mut world, victim, &strike, &[999, 99]), 0.0);

@@ -40,7 +40,7 @@ fn zone(kind: ZoneKind) -> Zone {
 }
 
 fn move_to(world: &mut World, oid: i32, x: i32, y: i32) {
-    let pos = world.objects.get_component_mut::<Position>(&oid).unwrap();
+    let pos = world.position_mut(oid);
     pos.x = x;
     pos.y = y;
     zones::revalidate_zone(world, oid, true);
@@ -137,11 +137,7 @@ fn a_mother_tree_greets_and_heals_only_the_race_it_lists() {
 
     // An elf: the greeting, the bonus, the farewell.
     move_to(&mut world, PLAYER, 5000, 5000);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .race = 1;
+    world.player_mut(PLAYER).race = 1;
     move_to(&mut world, PLAYER, 0, 0);
     assert!(sms(&mut rx).contains(&1054));
     assert_eq!(
@@ -223,11 +219,7 @@ fn a_wyvern_rider_entering_a_running_siege_is_warned_not_dropped() {
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     running_siege(&mut world, 3);
     world.cfg.feature.allow_ride_mounts_during_siege = false;
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .mount_type = 2;
+    world.player_mut(100).mount_type = 2;
     zones::revalidate_zone(&mut world, 100, true);
     drain(&mut rx);
 
@@ -237,49 +229,19 @@ fn a_wyvern_rider_entering_a_running_siege_is_warned_not_dropped() {
             &sm_ids::THIS_AREA_CANNOT_BE_ENTERED_WHILE_MOUNTED_ATOP_OF_A_WYVERN_YOU_WILL_BE_DISMOUNTED_FROM_YOUR_WYVERN_IF_YOU_DO_NOT_LEAVE
         )
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&100)
-            .unwrap()
-            .mount_type,
-        2,
-        "still mounted"
-    );
-    let due = world
-        .objects
-        .get_component::<ZoneFlags>(&100)
-        .unwrap()
-        .no_landing_dismount_due;
+    assert_eq!(world.player(100).mount_type, 2, "still mounted");
+    let due = world.comp::<ZoneFlags>(100).no_landing_dismount_due;
     assert!(due > 0, "the dismount task is armed");
 
     // Leaving cancels it.
     move_to(&mut world, 100, 5000, 5000);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<ZoneFlags>(&100)
-            .unwrap()
-            .no_landing_dismount_due,
-        0
-    );
+    assert_eq!(world.comp::<ZoneFlags>(100).no_landing_dismount_due, 0);
 
     // The castle's lord is let through.
     own_castle(&mut world, 3);
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .clan_leader = true;
+    world.player_mut(100).clan_leader = true;
     move_to(&mut world, 100, 0, 0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<ZoneFlags>(&100)
-            .unwrap()
-            .no_landing_dismount_due,
-        0
-    );
+    assert_eq!(world.comp::<ZoneFlags>(100).no_landing_dismount_due, 0);
 }
 
 // §6.1 — `CallPc.checkSummonTargetStatus`: a target standing in a
@@ -362,20 +324,11 @@ fn no_zone_changes_mid_teleport() {
     world.data.zone_data.insert(zone(ZoneKind::Pvp));
     zones::revalidate_zone(&mut world, PLAYER, true);
     drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .teleporting = true;
+    world.player_mut(PLAYER).teleporting = true;
     move_to(&mut world, PLAYER, 0, 0);
     assert!(!sms(&mut rx).contains(&sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE));
     assert_eq!(
-        world
-            .objects
-            .get_component::<ZoneFlags>(&PLAYER)
-            .unwrap()
-            .mask
-            & ZoneKind::Pvp.bit(),
+        world.comp::<ZoneFlags>(PLAYER).mask & ZoneKind::Pvp.bit(),
         0
     );
 }
@@ -399,11 +352,7 @@ fn a_region_going_dark_sends_its_monsters_home() {
     let _rx = ingame_player(&mut world, CID, PLAYER, 200_000, 200_000, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 30000, 30000, 0);
     add_hate(&mut world, NPC_OID, PLAYER, 100.0, 10.0);
-    world
-        .objects
-        .get_component_mut::<Position>(&NPC_OID)
-        .unwrap()
-        .x = 31000;
+    world.position_mut(NPC_OID).x = 31000;
     let cell = data::model::region::region_of(30000, 30000, 0);
     world.tick = 1000;
     world.region_activation.insert(

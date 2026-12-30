@@ -30,11 +30,7 @@ fn clan_world() -> (
     clan.members = vec![clan_leader(LEADER), clan_member_p(MEMBER)];
     world.clans.insert(CLAN_ID, clan);
     for oid in [LEADER, MEMBER] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = CLAN_ID;
+        world.player_mut(oid).clan_id = CLAN_ID;
     }
     (world, a, b)
 }
@@ -149,12 +145,7 @@ fn shadow_sense_passive_grants_accuracy_at_night_only() {
     let (mut world, ..) = cast_test_world();
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
-        .0
-        .insert(SHADOW_SENSE, 1);
+    world.comp_mut::<SkillBook>(OID).0.insert(SHADOW_SENSE, 1);
     let accuracy = |world: &World| stat_add(world, OID, Stat::AccuracyCombat);
 
     world.forced_now_millis = Some(DAY);

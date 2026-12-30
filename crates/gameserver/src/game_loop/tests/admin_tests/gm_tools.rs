@@ -37,7 +37,7 @@ fn goto_takes_an_area_then_a_player() {
     set_position(&mut world, 9602, (1000, 2000, -300));
 
     on_packet(&mut world, 1, build_admin("goto Giran"));
-    let pos = *world.objects.get_component::<Position>(&9601).unwrap();
+    let pos = *world.position(9601);
     assert_eq!(
         (pos.x, pos.y),
         (82698, 148638),
@@ -46,7 +46,7 @@ fn goto_takes_an_area_then_a_player() {
     assert!(texts(&drain(&mut rx)).contains(&"You have been teleported.".to_string()));
 
     on_packet(&mut world, 1, build_admin("goto P9602"));
-    let pos = *world.objects.get_component::<Position>(&9601).unwrap();
+    let pos = *world.position(9601);
     assert_eq!((pos.x, pos.y), (1000, 2000), "then an online player");
 
     drain(&mut rx);
@@ -211,11 +211,7 @@ fn olympiad_points_commands_edit_the_targeted_noble() {
         vec!["This player is not noblesse!".to_string()]
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&9609)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(9609).is_noble = true;
     on_packet(&mut world, 1, build_admin("removeolypoints 5"));
     assert_eq!(
         texts(&drain(&mut rx)),
@@ -253,10 +249,10 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
     let mut rx = gm(&mut world, 1, 9610);
 
     on_packet(&mut world, 1, build_admin("zone_build_toggle"));
-    let mode = |w: &World| w.objects.get_component::<Player>(&9610).unwrap().tele_mode;
+    let mode = |w: &World| w.player(9610).tele_mode;
     assert_eq!(mode(&world), AdminTeleportType::ZonePoint);
     drain(&mut rx);
-    let start = *world.objects.get_component::<Position>(&9610).unwrap();
+    let start = *world.position(9610);
 
     for i in 0..12 {
         crate::game_loop::space::position::requests::handle_move_to_location(
@@ -280,7 +276,7 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
         ],
         "ten points and nine lines, then two points and two lines"
     );
-    let pos = *world.objects.get_component::<Position>(&9610).unwrap();
+    let pos = *world.position(9610);
     assert_eq!(
         (pos.x, pos.y),
         (start.x, start.y),
@@ -298,14 +294,11 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
 
     on_packet(&mut world, 1, build_admin("zone_build_save"));
     drain(&mut rx);
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     let said = texts(&drain(&mut rx));
     let saved = said

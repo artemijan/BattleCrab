@@ -34,9 +34,7 @@ fn ensoul_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn set_expertise(world: &mut World, level: i32) {
     world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<SkillBook>(PLAYER)
         .0
         .insert(EXPERTISE, level);
 }
@@ -78,12 +76,7 @@ fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     assert_eq!(option_skill(&world, TYRR_SKILL), Some(1));
     assert!(pumped(&world, MIGHT_SKILL), "Might's P. Atk. is pumped");
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&PLAYER)
-            .unwrap()
-            .0
-            .contains_key(&MIGHT_SKILL),
+        !world.comp::<SkillBook>(PLAYER).0.contains_key(&MIGHT_SKILL),
         "never filed in the persisted book"
     );
 
@@ -105,12 +98,7 @@ fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
 
     items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
     assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .paperdoll_slot_of(MACE_OID)
-            .is_some(),
+        world.bag(PLAYER).paperdoll_slot_of(MACE_OID).is_some(),
         "worn all the same"
     );
     assert_eq!(option_skill(&world, MIGHT_SKILL), None, "A grade wears S");
@@ -174,7 +162,7 @@ fn the_load_drops_what_java_would_not_restore() {
 fn the_item_block_carries_the_soul_crystal_lists() {
     let (mut world, _rx) = ensoul_world();
     give_ensouled_mace(&mut world);
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     let item = inv.by_object_id(MACE_OID).unwrap();
     let template = world.data.item_data.get(ARCANA_MACE).unwrap();
 
@@ -348,27 +336,17 @@ fn seated_refuses_and_frozen_only_complains() {
     drain(&mut rx);
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .sitting = true;
+    world.player_mut(PLAYER).sitting = true;
     crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_SEATED
     ));
     assert_eq!(slots(&world, MACE_OID).0, [0, 0]);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .sitting = false;
+    world.player_mut(PLAYER).sitting = false;
 
     world
-        .objects
-        .get_component_mut::<Buffs>(&PLAYER)
-        .unwrap()
+        .comp_mut::<Buffs>(PLAYER)
         .0
         .push(data::model::skill::active_buff::ActiveBuff {
             abnormal_type: "FREEZING".into(),
@@ -417,9 +395,7 @@ fn extraction_does_nothing_without_a_removal_fee() {
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     give(&mut world, GEMS_OID, 57, 100);
     world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
+        .bag_mut(PLAYER)
         .set_ensoul_options(MACE_OID, [MIGHT, 0], 0);
     drain(&mut rx);
 
@@ -448,9 +424,7 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
     give(&mut world, MACE_OID, HELIOS_SHAPER, 1);
     give(&mut world, GEMS_OID, 57, 100);
     world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
+        .bag_mut(PLAYER)
         .set_ensoul_options(MACE_OID, [MIGHT, FOCUS], 0);
     items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
     let moved_skill = world.data.ensoul.option(FOCUS).unwrap().skill_id;
@@ -655,9 +629,7 @@ fn a_plain_maintain_window_carries_only_the_items_own_soul_crystals() {
         give_ensouled_mace(&mut world);
         if !ensouled {
             world
-                .objects
-                .get_component_mut::<Inventory>(&PLAYER)
-                .unwrap()
+                .bag_mut(PLAYER)
                 .set_ensoul_options(MACE_OID, [0, 0], 0);
         }
         crate::game_loop::commerce::multisell::separate_and_send(

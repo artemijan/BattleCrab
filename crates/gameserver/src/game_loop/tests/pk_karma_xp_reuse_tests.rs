@@ -21,10 +21,7 @@ fn instant(effects: Vec<SkillEffect>) -> Skill {
 }
 
 fn player_mut(world: &mut World) -> &mut data::model::Player {
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
+    world.player_mut(PLAYER)
 }
 
 /// A PK scroll takes one off, never below 0, and leaves a clean record alone.

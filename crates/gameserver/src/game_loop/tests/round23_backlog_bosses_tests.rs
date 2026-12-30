@@ -7,7 +7,7 @@ use crate::game_loop::combat::duel;
 use crate::game_loop::events::tvt;
 use crate::game_loop::scheduler::{ScheduledTask, Scheduler};
 use data::model::components::social::PartyRef;
-use data::model::components::space::{InstanceId, Position};
+use data::model::components::space::InstanceId;
 
 /// `cancel_where` drops exactly the tasks its predicate picks.
 #[test]
@@ -74,7 +74,7 @@ fn party_duel_accepted(world: &mut World) {
     let _rb = ingame_caster(world, 3, 2003, 100, 0);
     let _rb2 = ingame_caster(world, 4, 2004, 150, 0);
     for oid in [2001, 2002, 2003, 2004] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
@@ -89,12 +89,7 @@ fn party_duel_accepted(world: &mut World) {
         world.objects.add_components(&leader, PartyRef(pid));
         crate::game_loop::party::add_party_member(world, pid, member);
     }
-    let name = world
-        .objects
-        .get_component::<data::model::Player>(&2003)
-        .unwrap()
-        .name
-        .clone();
+    let name = world.player(2003).name.clone();
     let mut w = PacketWriter::new();
     w.write_string(&name);
     w.write_i32(1);
@@ -124,11 +119,7 @@ fn a_party_duel_spawns_in_each_half_and_closes_its_arena_when_decided() {
         (2003, -74019),
         (2004, -74019),
     ] {
-        assert_eq!(
-            world.objects.get_component::<Position>(&oid).unwrap().x,
-            x,
-            "{oid} on its team's spot"
-        );
+        assert_eq!(world.position(oid).x, x, "{oid} on its team's spot");
         assert_eq!(
             world.objects.get_component::<InstanceId>(&oid).map(|i| i.0),
             Some(inst)
@@ -147,9 +138,5 @@ fn a_party_duel_spawns_in_each_half_and_closes_its_arena_when_decided() {
     );
     advance_ticks(&mut world, 51);
     assert!(world.duels.is_empty());
-    assert_eq!(
-        world.objects.get_component::<Position>(&2003).unwrap().x,
-        100,
-        "home again"
-    );
+    assert_eq!(world.position(2003).x, 100, "home again");
 }

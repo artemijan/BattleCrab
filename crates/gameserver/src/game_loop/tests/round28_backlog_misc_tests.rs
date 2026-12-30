@@ -21,7 +21,7 @@ fn a_shortcut_macro_is_accepted() {
     let pkt = rx.try_recv().unwrap();
     assert_eq!(pkt[0], server_packets::opcodes::MACRO_LIST);
     assert_eq!(pkt[1], 1, "ADD");
-    let macros = world.objects.get_component::<Macros>(&3001).unwrap();
+    let macros = world.comp::<Macros>(3001);
     assert_eq!(macros.entries.len(), 1);
     assert_eq!(macros.entries[0].commands[0].kind, MacroType::Shortcut);
     assert_eq!(macros.entries[0].commands[0].d2, 11);
@@ -45,11 +45,7 @@ fn q454_a_soldier_struck_on_the_way_still_arrives() {
         10.0,
         combat::DamageHit::default(),
     );
-    let script_value = world
-        .objects
-        .get_component::<model::npc::Npc>(&soldier)
-        .unwrap()
-        .script_value;
+    let script_value = world.comp::<model::npc::Npc>(soldier).script_value;
     assert_eq!(script_value, 2, "still on the way");
     seconds(&mut world, 3);
     assert!(says(&drain(&mut rxs[0]), GASP));
@@ -85,7 +81,7 @@ fn q623_the_last_band_pays() {
     for item in [7199, 7200, 7201] {
         give_item(&mut world, 3001, 0x0623_0000 + item, item, 100);
     }
-    let quests = world.objects.get_component_mut::<Quests>(&3001).unwrap();
+    let quests = world.comp_mut::<Quests>(3001);
     let qs = quests.0.get_mut(q).unwrap();
     qs.vars.insert("cond".into(), "2".into());
     let adena = item_count(&world, 3001, 57);

@@ -43,7 +43,7 @@ fn a_stop_during_a_path_search_drops_the_search() {
     );
     combat::start_pickup_intent(&mut world, ME, item);
     let to = paths.try_recv().expect("the fence: a search").to;
-    let seq = world.objects.get_component::<PathWait>(&ME).unwrap().seq;
+    let seq = world.comp::<PathWait>(ME).seq;
     drain(&mut rx);
 
     position::stop_movement(&mut world, ME);
@@ -83,23 +83,12 @@ fn an_npc_stop_during_a_path_search_drops_it() {
     let (mut world, _db, _l) = combat_test_world();
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 5, 300, 0, 0);
     world.objects.add_components(&MOB, PathWait { seq: 1 });
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .pawn_offset = 40;
+    world.comp_mut::<NpcAi>(MOB).pawn_offset = 40;
 
     position::stop_movement(&mut world, MOB);
 
     assert!(!world.objects.has_component::<PathWait>(&MOB));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .pawn_offset,
-        0
-    );
+    assert_eq!(world.comp::<NpcAi>(MOB).pawn_offset, 0);
 }
 
 // --- §2: item skills are in place before the load-time penalties -------------
@@ -131,10 +120,7 @@ fn an_expertise_rune_at_login_is_in_place_before_the_penalty() {
         ],
     );
 
-    let ep = *world
-        .objects
-        .get_component::<ExpertisePenalty>(&ME)
-        .unwrap();
+    let ep = *world.comp::<ExpertisePenalty>(ME);
     assert_eq!((ep.weapon, ep.armor), (0, 0));
     let etc = etc_status_updates(&pkts);
     assert_eq!(etc.len(), 1, "the burst's EtcStatusUpdate only");
@@ -168,14 +154,7 @@ fn a_weight_band_at_login_is_listed_as_4270() {
         vec![item_row_at(0x3200_0003, BRICK, 1_000_000, "INVENTORY", 0)],
     );
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<WeightPenalty>(&ME)
-            .unwrap()
-            .level,
-        4
-    );
+    assert_eq!(world.comp::<WeightPenalty>(ME).level, 4);
     let lists: Vec<_> = pkts.iter().filter(|p| p[0] == SKILL_LIST).collect();
     assert_eq!(lists.len(), 1);
     assert!(skill_list_has(lists[0], 4270, 4));

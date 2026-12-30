@@ -161,11 +161,7 @@ fn ex_send_selected_quest_zone_id_sets_field() {
     // `(icon, index in the list)` of each button, top to bottom.
     let mut buttons = |world: &mut World| -> Vec<(String, String)> {
         drain(&mut rx);
-        handle_request_bypass_to_server(
-            world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_showTeleports")),
-        );
+        bypass(world, 1, &format!("npc_{NPC_OID}_showTeleports"));
         any_html(&mut rx)
             .split("<button ")
             .filter_map(|b| {
@@ -196,23 +192,17 @@ fn quest_abort_wipes_state_and_items() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 71;
+    world.player_mut(3001).level = 71;
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script Q00623_TheFinestFood")),
+        &format!("npc_{NPC_OID}_Script Q00623_TheFinestFood"),
     );
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script Q00623_TheFinestFood 31521-03.htm"
-        )),
+        &format!("npc_{NPC_OID}_Script Q00623_TheFinestFood 31521-03.htm"),
     );
     // Buffalo Meat, one of the quest's three ingredients.
     inventory::add_inventory_item(&mut world, 3001, 7200, 5).unwrap();
@@ -230,22 +220,12 @@ fn quest_abort_wipes_state_and_items() {
     let pkts = drain(&mut rx);
     assert!(
         !world
-            .objects
-            .get_component::<model::components::social::Quests>(&3001)
-            .unwrap()
+            .comp::<model::components::social::Quests>(3001)
             .0
             .contains_key("Q00623_TheFinestFood"),
         "abort forgets the quest"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(7200),
-        0,
-        "quest items destroyed"
-    );
+    assert_eq!(world.bag(3001).count_of(7200), 0, "quest items destroyed");
     assert!(
         pkts.iter()
             .any(|p| p[0] == server_packets::opcodes::QUEST_LIST),
@@ -304,10 +284,10 @@ fn quest_timer_fires_once_and_cancels() {
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TimerTest start")),
+        &format!("npc_{NPC_OID}_Script TimerTest start"),
     );
     drain(&mut rx);
     advance_ticks(&mut world, 5);
@@ -320,15 +300,15 @@ fn quest_timer_fires_once_and_cancels() {
     assert!(drain(&mut rx).is_empty(), "non-repeating: fires once");
 
     // Start then cancel: the stale seq no-ops.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TimerTest start")),
+        &format!("npc_{NPC_OID}_Script TimerTest start"),
     );
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TimerTest cancel")),
+        &format!("npc_{NPC_OID}_Script TimerTest cancel"),
     );
     drain(&mut rx);
     advance_ticks(&mut world, 10);
@@ -349,11 +329,7 @@ fn teleport_with_charm_consumes_token() {
     drain_db(&mut db_rx);
 
     // No token: the explain page.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script"));
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -365,25 +341,15 @@ fn teleport_with_charm_consumes_token() {
 
     // With a token: teleport + consumption.
     inventory::add_inventory_item(&mut world, 3001, 1659, 1);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script"));
     assert_eq!(item_count(&world, 3001, 1659), 0, "token consumed");
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (-80826, 149775, -3038),
         "destination z lifted by 5 (teleToLocation)"
     );
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .teleporting
-    );
+    assert!(world.player(3001).teleporting);
     assert!(
         drain(&mut rx).iter().any(|p| p[0] == 0x22),
         "TeleportToLocation sent"
@@ -416,14 +382,12 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     drain(&mut rx);
 
     // Outbound: the gatekeeper's button.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"
-        )),
+        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"),
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (12661, 181687, -3535),
@@ -431,9 +395,7 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     );
     assert_eq!(
         world
-            .objects
-            .get_component::<model::components::player::PlayerVariables>(&3001)
-            .unwrap()
+            .comp::<model::components::player::PlayerVariables>(3001)
             .get_int("MONSTER_RETURN", -1),
         30059,
         "origin gatekeeper remembered"
@@ -449,15 +411,12 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .teleporting = false;
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{}_Script TeleportToRaceTrack TELEPORT",
-            NPC_OID + 1
-        )),
+        &format!("npc_{}_Script TeleportToRaceTrack TELEPORT", NPC_OID + 1),
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (15670, 142983, -2700),
@@ -465,9 +424,7 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     );
     assert_eq!(
         world
-            .objects
-            .get_component::<model::components::player::PlayerVariables>(&3001)
-            .unwrap()
+            .comp::<model::components::player::PlayerVariables>(3001)
             .get_int("MONSTER_RETURN", -1),
         -1,
         "return point consumed"
@@ -485,14 +442,12 @@ fn race_manager_without_monster_return_falls_back_to_dion() {
     drain_db(&mut db_rx);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"
-        )),
+        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"),
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (15670, 142983, -2700),
@@ -511,22 +466,20 @@ fn race_track_gatekeeper_answers_only_the_teleport_event() {
     drain_db(&mut db_rx);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack")),
+        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack"),
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (0, 0), "a talk does not teleport");
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script TeleportToRaceTrack teleport"
-        )),
+        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack teleport"),
     );
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (12661, 181687), "at the race track");
 }
 
@@ -535,7 +488,6 @@ fn race_track_gatekeeper_answers_only_the_teleport_event() {
 #[test]
 fn ferry_ride_board_travel_disembark() {
     use data::model::boat::{InVehicle, RouteDef, VehiclePathPoint};
-    use data::model::components::space::Position;
 
     // A there-and-back route with docks at both ends; the ferry spawns docked
     // at the last waypoint (dock A, 1000,1000). Docks carry no schedule, so
@@ -566,7 +518,7 @@ fn ferry_ride_board_travel_disembark() {
     let _rx = ingame_player(&mut world, 1, 3001, 1000, 1000, -3600); // standing on dock A
 
     let ppos = |w: &World| -> (i32, i32) {
-        let p = w.objects.get_component::<Position>(&3001).unwrap();
+        let p = w.position(3001);
         (p.x, p.y)
     };
 
@@ -682,10 +634,10 @@ fn quest_kill_credit_reaches_a_party_member() {
     drain(&mut rx);
 
     // The collector accepts the quest.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         2,
-        &bypass_body(&format!("npc_{NPC_OID}_Script PartyCredit start")),
+        &format!("npc_{NPC_OID}_Script PartyCredit start"),
     );
     assert_eq!(quest_cond(&world, 3005, "PartyCredit"), Some(1));
 

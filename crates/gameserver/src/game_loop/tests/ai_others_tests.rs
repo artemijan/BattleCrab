@@ -209,11 +209,7 @@ fn the_proclaimer_greets_and_blesses() {
     );
 
     world.castles[0].side = data::model::castle::CastleSide::Dark;
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     drain(&mut rx);
     first_talk(&mut world, proclaimer);
     let out = drain(&mut rx);
@@ -240,20 +236,12 @@ fn the_clan_trader_buys_blood_oaths() {
     let clanless = first_talk_html(&mut world, &mut rx, trader);
 
     world.clans.insert(77, test_clan(77, 0));
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     let member = first_talk_html(&mut world, &mut rx, trader);
     assert_ne!(clanless, member);
 
     world.clans.get_mut(&77).unwrap().leader_id = PLAYER;
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_leader = true;
+    world.player_mut(PLAYER).clan_leader = true;
     give_item(&mut world, PLAYER, 60_061, 9910, 12);
     drain(&mut rx);
     bypass(&mut world, trader, "ClanTrader exchange-bo");
@@ -274,40 +262,25 @@ fn the_fame_manager_trades_fame_for_a_pk() {
     let (mut world, mut rx) = others_world();
     set_level_class(&mut world, PLAYER, 40, 2); // Gladiator
     {
-        let p = world
-            .objects
-            .get_component_mut::<data::model::Player>(&PLAYER)
-            .unwrap();
+        let p = world.player_mut(PLAYER);
         p.fame = 6000;
         p.pk_kills = 2;
     }
     let manager = npc_here(&mut world, 36479);
     bypass(&mut world, manager, "FameManager decreasePk");
-    let p = world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap();
+    let p = world.player(PLAYER);
     assert_eq!((p.fame, p.pk_kills), (1000, 1));
     bypass(&mut world, manager, "FameManager decreasePk");
-    let p = world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap();
+    let p = world.player(PLAYER);
     assert_eq!((p.fame, p.pk_kills), (1000, 1), "not enough fame");
 
-    let p = world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap();
+    let p = world.player_mut(PLAYER);
     p.fame = 6000;
     p.pk_kills = 0;
     drain(&mut rx);
     bypass(&mut world, manager, "FameManager decreasePk");
     assert!(any_html(&mut rx).contains("You have no sins"));
-    let p = world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap();
+    let p = world.player(PLAYER);
     assert_eq!((p.fame, p.pk_kills), (6000, 0), "nothing to pay for");
 }
 
@@ -361,11 +334,7 @@ fn the_divine_beast_leaves_an_untransformed_owner() {
 fn the_clan_flag_blesses_the_clan() {
     let (mut world, _rx) = others_world();
     world.clans.insert(77, test_clan(77, PLAYER));
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     let at = position::pos_of(&world, PLAYER).unwrap();
     let flag =
         game_loop::npc::spawn::spawn_summoned_npc_at(&mut world, 19269, at, 0, PLAYER).unwrap();
@@ -375,11 +344,7 @@ fn the_clan_flag_blesses_the_clan() {
     ));
     assert!(alive(&world, flag));
 
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 0;
+    world.player_mut(PLAYER).clan_id = 0;
     advance_ticks(&mut world, 32);
     assert!(!alive(&world, flag), "no clan, no flag");
 }
@@ -419,11 +384,7 @@ fn crimson_hatu_otis_rages_under_thirty_percent() {
     attack(&mut world, otis);
     attack(&mut world, otis);
     assert!(!says(&drain(&mut rx), 1800178), "not at full HP");
-    world
-        .objects
-        .get_component_mut::<data::model::components::stats::Vitals>(&otis)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(otis).cur_hp = 1.0;
     attack(&mut world, otis);
     assert!(says(&drain(&mut rx), 1800178));
     attack(&mut world, otis);
@@ -438,12 +399,7 @@ const TICKET: i32 = 23622;
 const TICKET_OID: i32 = 0x3000_0001;
 
 fn player_name(world: &World) -> String {
-    world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .name
-        .clone()
+    world.player(PLAYER).name.clone()
 }
 
 fn inv_count_of(world: &World, oid: i32, item_id: i32) -> i64 {
@@ -650,11 +606,7 @@ const VALAKAS_ID: i32 = 29028;
 fn a_provisional_hall_is_entered_and_left() {
     let (mut world, mut rx) = others_world();
     world.clans.insert(77, test_clan(77, PLAYER));
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     let kerry = npc_here(&mut world, 33359);
     bypass(&mut world, kerry, "ProvisionalHalls enter");
     assert!(!any_html(&mut rx).is_empty(), "33359-02.html");
@@ -691,11 +643,7 @@ fn pc_points(world: &World) -> i32 {
 }
 
 fn set_pc_points(world: &mut World, points: i32) {
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .pccafe_points = points;
+    world.player_mut(PLAYER).pccafe_points = points;
 }
 
 /// F140: the Harp and Lute buttons work, and the set gives all six.
@@ -805,11 +753,7 @@ fn court_magician(world: &mut World) -> i32 {
         .nearest_castle_at(SPOT.0, SPOT.1, SPOT.2)
         .expect("a castle");
     own_castle(world, castle);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 500;
+    world.player_mut(PLAYER).clan_id = 500;
     magician
 }
 
@@ -979,11 +923,7 @@ fn furnace_room(world: &mut World) -> (i32, Vec<i32>) {
 }
 
 fn order_of(world: &World, sumiel: i32) -> Vec<usize> {
-    let vars = &world
-        .objects
-        .get_component::<data::model::npc::Npc>(&sumiel)
-        .unwrap()
-        .vars;
+    let vars = &world.comp::<data::model::npc::Npc>(sumiel).vars;
     (0..9)
         .map(|i| vars.get(&format!("order{i}")).copied().unwrap_or(0) as usize)
         .collect()
@@ -1053,9 +993,7 @@ fn a_miss_costs_one_attempt_and_play_goes_on() {
     world.force_rolls([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     bypass(&mut world, sumiel, "Minigame restart");
     let pot = |w: &World| {
-        w.objects
-            .get_component::<data::model::npc::Npc>(&sumiel)
-            .unwrap()
+        w.comp::<data::model::npc::Npc>(sumiel)
             .vars
             .get("pot")
             .copied()
@@ -1106,7 +1044,7 @@ fn beauty_send(world: &mut World, sub: u16, ints: &[i32]) {
     for &i in ints {
         w.write_i32(i);
     }
-    on_packet(world, 1, ex_packet(sub, &w.into_bytes()));
+    send_ex(world, 1, sub, &w.into_bytes());
 }
 
 fn ex_sub(p: &[u8]) -> Option<i16> {
@@ -1206,10 +1144,7 @@ fn a_kamael_woman_has_no_beauty_list() {
     use network::client_packets::ex_opcodes as exop;
     let (mut world, mut rx) = others_world();
     {
-        let p = world
-            .objects
-            .get_component_mut::<data::model::Player>(&PLAYER)
-            .unwrap();
+        let p = world.player_mut(PLAYER);
         p.race = 5;
         p.is_female = true;
     }

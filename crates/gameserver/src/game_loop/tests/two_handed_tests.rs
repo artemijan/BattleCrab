@@ -62,7 +62,7 @@ fn armory() -> World {
 /// The pAtk bonus standing after `item_id` is put on.
 fn bonus_with(world: &mut World, item_id: i32) -> f64 {
     let oid = grant_and_equip(world, WEARER, 1, item_id);
-    let bag = world.objects.get_component::<Inventory>(&WEARER).unwrap();
+    let bag = world.bag(WEARER);
     assert!(bag.paperdoll_slot_of(oid).is_some(), "{item_id} is worn");
     crate::game_loop::helpers::stat_add(world, WEARER, Stat::PhysicalAttack)
 }

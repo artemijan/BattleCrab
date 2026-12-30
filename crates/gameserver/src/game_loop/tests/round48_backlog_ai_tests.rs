@@ -4,7 +4,6 @@
 //! no roll decides an assertion, and no wall clock is read.
 
 use super::*;
-use data::model::components::space::Position;
 use data::model::npc::{NpcAi, NpcIntention};
 
 const ME: i32 = 4801;
@@ -15,15 +14,11 @@ const GUARD2_OID: i32 = NPC_OID + 4_801;
 const MOB: i32 = NPC_OID + 4_802;
 
 fn ai_of(world: &World, npc: i32) -> NpcAi {
-    *world.objects.get_component::<NpcAi>(&npc).unwrap()
+    *world.comp::<NpcAi>(npc)
 }
 
 pub(crate) fn aim(world: &mut World, npc: i32, target: i32) {
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&npc)
-        .unwrap()
-        .target = target;
+    world.comp_mut::<NpcAi>(npc).target = target;
 }
 
 /// A monster spawned at x 100 whose AI target is the player, dragged to
@@ -32,7 +27,7 @@ fn drifted_world() -> World {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
-    world.objects.get_component_mut::<Position>(&MOB).unwrap().x = 900;
+    world.position_mut(MOB).x = 900;
     aim(&mut world, MOB, ME);
     world
 }
@@ -84,7 +79,7 @@ fn a_hated_player_who_is_not_the_target_is_no_forget() {
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
     add_hate(&mut world, MOB, ME, 100.0, 0.0);
-    world.objects.get_component_mut::<Position>(&ME).unwrap().x = 3 * 2048 + 100;
+    world.position_mut(ME).x = 3 * 2048 + 100;
     visibility::update_region(&mut world, ME);
     assert_eq!(hate_on(&world, MOB, ME), 100.0);
     assert_ne!(ai_of(&world, MOB).global_aggro, -25);
@@ -100,7 +95,7 @@ fn a_mob_walking_out_of_its_targets_block_forgets_it() {
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
     add_hate(&mut world, MOB, ME, 100.0, 0.0);
     aim(&mut world, MOB, ME);
-    world.objects.get_component_mut::<Position>(&MOB).unwrap().x = 3 * 2048 + 100;
+    world.position_mut(MOB).x = 3 * 2048 + 100;
     visibility::update_npc_region(&mut world, MOB);
     let ai = ai_of(&world, MOB);
     assert_eq!(ai.target, 0);
@@ -184,11 +179,7 @@ fn a_guards_scan_spares_a_hated_monster_of_its_clan() {
         let mut world = guard_world(shared);
         add_test_npc(&mut world, GUARD2_OID, GUARD_ID, "Guard", 20, -100, 0, 0);
         for g in [GUARD_OID, GUARD2_OID] {
-            world
-                .objects
-                .get_component_mut::<NpcAi>(&g)
-                .unwrap()
-                .global_aggro = 0;
+            world.comp_mut::<NpcAi>(g).global_aggro = 0;
         }
         add_hate(&mut world, GUARD_OID, MOB, 5.0, 0.0);
         ai::npc_ai_tick(&mut world);

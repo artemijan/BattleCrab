@@ -114,11 +114,7 @@ fn hook_world(
 }
 
 fn event(world: &mut World, name: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{NPC}_Script HookTest {name}")),
-    );
+    bypass(world, 1, &format!("npc_{NPC}_Script HookTest {name}"));
 }
 
 fn take(log: &Arc<Mutex<Vec<String>>>) -> Vec<String> {

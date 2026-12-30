@@ -79,9 +79,7 @@ fn the_gm_panes_name_the_player_as_stored() {
 fn the_skill_pane_lists_the_clan_skills_too() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
     world
-        .objects
-        .get_component_mut::<model::components::skills::ClanSkills>(&TARGET)
-        .expect("every player carries the component")
+        .comp_mut::<model::components::skills::ClanSkills>(TARGET)
         .0
         .insert(99_001, 1);
     drain(&mut rx);
@@ -165,11 +163,7 @@ fn the_pledge_pane_writes_the_clan_rank() {
     let mut clan = test_clan(77, TARGET);
     clan.members.push(clan_member_p(TARGET));
     world.clans.insert(77, clan);
-    world
-        .objects
-        .get_component_mut::<Player>(&TARGET)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(TARGET).clan_id = 77;
     // The rank is `updateClanRanks`' cache (round 23).
     crate::game_loop::clans::update_clan_ranks(&mut world);
     drain(&mut rx);
@@ -200,7 +194,7 @@ fn the_status_pane_exp_fraction_is_a_float_division() {
     table.extend([1_000, 1_003]);
     world.data.experience = data::ExperienceData::from_table(table, 41).into();
     {
-        let p = world.objects.get_component_mut::<Player>(&TARGET).unwrap();
+        let p = world.player_mut(TARGET);
         p.level = 40;
         p.exp = 1_001;
     }
@@ -231,7 +225,7 @@ fn the_status_pane_exp_fraction_is_a_float_division() {
 fn an_empty_build_command_does_not_exist() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin(""));
+    gm(&mut world, 1, "");
     let texts: Vec<String> = drain(&mut rx)
         .iter()
         .filter_map(|p| system_message_text(p))

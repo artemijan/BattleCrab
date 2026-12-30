@@ -180,11 +180,9 @@ fn spawn_overrides_touch_only_what_java_sets() {
             .unwrap()
             .random_walk;
         let animates = world
-            .objects
-            .get_component::<model::npc::Npc>(&npc)
-            .unwrap()
+            .comp::<model::npc::Npc>(npc)
             .random_animation(&world.data);
-        let activity = *world.objects.get_component::<SpawnActivity>(&npc).unwrap();
+        let activity = *world.comp::<SpawnActivity>(npc);
         let walk = if walk_off { false } else { walks };
         let animation = if animation_off { false } else { animates };
         assert_eq!(activity.random_walk, walk, "{npc_id}");
@@ -200,7 +198,7 @@ fn the_steam_corridors_fire_stands_still() {
     let fires = alive(&world, id, 19161);
     assert!(!fires.is_empty());
     for fire in fires {
-        let activity = *world.objects.get_component::<SpawnActivity>(&fire).unwrap();
+        let activity = *world.comp::<SpawnActivity>(fire);
         assert!(!activity.random_walk && !activity.random_animation);
     }
 }

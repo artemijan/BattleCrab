@@ -19,7 +19,7 @@ const REPORT_TICKS: u64 = 12;
 const STEP: i32 = 144;
 
 fn set_speed(world: &mut World, speed: f64) {
-    let speeds = world.objects.get_component_mut::<Speeds>(&P).unwrap();
+    let speeds = world.comp_mut::<Speeds>(P);
     speeds.run_spd = speed;
     speeds.running = true;
 }
@@ -36,7 +36,7 @@ fn report(world: &mut World, x: i32, y: i32, z: i32) {
 }
 
 fn x_of(world: &World) -> i32 {
-    world.objects.get_component::<Position>(&P).unwrap().x
+    world.position(P).x
 }
 
 fn corrections(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
@@ -68,7 +68,7 @@ fn a_forged_climb_is_refused() {
     let (mut world, ..) = test_world();
     let _rx = player_at(&mut world, 1000, 1000);
     report(&mut world, 1000, 1000, 9_000);
-    assert_eq!(world.objects.get_component::<Position>(&P).unwrap().z, 0);
+    assert_eq!(world.position(P).z, 0);
 }
 
 /// Old code: ten steps in one tick are ten steps, 4000 units.
@@ -141,10 +141,10 @@ fn a_player_who_cannot_move_stays() {
             w.objects.add_components(&P, buffs);
         }),
         ("dead", |w| {
-            w.objects.get_component_mut::<Vitals>(&P).unwrap().dead = true;
+            w.vitals_mut(P).dead = true;
         }),
         ("sitting", |w| {
-            w.objects.get_component_mut::<Player>(&P).unwrap().sitting = true;
+            w.player_mut(P).sitting = true;
         }),
     ];
     for (name, hold) in holds {

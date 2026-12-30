@@ -23,10 +23,11 @@ fn announce_set_and_read() {
     install_clan(&mut world, CLAN, &[3001, 3002]);
     drain_db(&mut db_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(exop::EX_PLEDGE_ANNOUNCE_SET, &sized("hijack", 1)),
+        exop::EX_PLEDGE_ANNOUNCE_SET,
+        &sized("hijack", 1),
     );
     assert!(has_system_message(
         &drain(&mut b),
@@ -35,10 +36,11 @@ fn announce_set_and_read() {
     assert!(!world.clan_notices.contains_key(&CLAN));
     assert!(drain_db(&mut db_rx).is_empty());
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::EX_PLEDGE_ANNOUNCE_SET, &sized("Siege at 8", 1)),
+        exop::EX_PLEDGE_ANNOUNCE_SET,
+        &sized("Siege at 8", 1),
     );
     assert_eq!(
         world.clan_notices.get(&CLAN),
@@ -52,7 +54,7 @@ fn announce_set_and_read() {
             .any(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_SHOW_INFO_UPDATE))
     );
 
-    on_packet(&mut world, 2, ex_packet(exop::EX_PLEDGE_ANNOUNCE, &[]));
+    send_ex(&mut world, 2, exop::EX_PLEDGE_ANNOUNCE, &[]);
     let pkts = drain(&mut b);
     let pos = |op| pkts.iter().position(|p| is_ex(p, op)).unwrap();
     assert!(
@@ -72,10 +74,11 @@ fn announce_set_truncates_long_notices() {
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     install_clan(&mut world, CLAN, &[3001]);
     let long = "x".repeat(9000);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::EX_PLEDGE_ANNOUNCE_SET, &sized(&long, 0)),
+        exop::EX_PLEDGE_ANNOUNCE_SET,
+        &sized(&long, 0),
     );
     let (enabled, notice) = world.clan_notices[&CLAN].clone();
     assert!(!enabled);

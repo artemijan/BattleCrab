@@ -181,10 +181,7 @@ fn a_skill_from_behind_may_break_what_protects_him() {
         let balok = balok(&mut world, id);
         strike(&mut world, balok, 0.49);
         // Facing north, so behind him is south, with the smaller y.
-        let place = world
-            .objects
-            .get_component_mut::<model::components::space::Position>(&balok)
-            .unwrap();
+        let place = world.position_mut(balok);
         place.heading = 16_565;
         let at = pos_of(&world, balok).unwrap();
         set_position(&mut world, PLAYER, (at.0, at.1 + dy, at.2));

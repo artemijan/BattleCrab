@@ -23,11 +23,7 @@ fn two_players(
     let speaker = ingame_player(world, 1, 2001, 0, 0, 0);
     let listener = ingame_player(world, 2, 2002, 0, 0, 0);
     for oid in [2001, 2002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .expect("player")
-            .level = 40;
+        world.player_mut(oid).level = 40;
         world
             .objects
             .add_components(&oid, model::components::player::PlayerVariables::default());
@@ -49,11 +45,7 @@ fn two_players(
 fn jail_silences_four_channels_and_leaves_the_rest_open() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(2001).jailed = true;
 
     for ty in [
         ChatType::Whisper,
@@ -95,11 +87,7 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
 fn the_jail_gate_honours_its_config_flag() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(2001).jailed = true;
     world.cfg.general.jail_disable_chat = false;
 
     drain(&mut rx);
@@ -223,17 +211,9 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
     clan.members = vec![clan_member_p(2001), clan_member_p(2002)];
     world.clans.insert(900, clan);
     for oid in [2001, 2002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = 900;
+        world.player_mut(oid).clan_id = 900;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(2001).jailed = true;
 
     for ty in [ChatType::Party, ChatType::Clan] {
         drain(&mut rx);
@@ -248,11 +228,7 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
     }
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .access_level = world.data.admin.highest_level();
+    world.player_mut(2001).access_level = world.data.admin.highest_level();
     drain(&mut listener_rx);
     chat::handle_say2(&mut world, 1, &line(ChatType::Party, "hi"));
     assert!(
@@ -313,11 +289,7 @@ fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
     world
         .objects
         .add_components(&2004, model::components::space::InstanceId(5));
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .level = 40;
+    world.player_mut(2001).level = 40;
 
     for ty in [ChatType::Shout, ChatType::Trade] {
         for rx in [&mut same_loc, &mut other_loc, &mut instanced] {
@@ -357,11 +329,7 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     );
     assert!(pkts.iter().any(|p| contains_utf16(p, "Player is in jail.")));
     assert!(drain(&mut listener_rx).is_empty());
-    world
-        .objects
-        .get_component_mut::<Player>(&2002)
-        .unwrap()
-        .jailed = false;
+    world.player_mut(2002).jailed = false;
 
     // Chat-banned receiver: the message-refusal notice, on any channel list.
     chat_ban(&mut world, 2002);
@@ -406,11 +374,7 @@ fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
     world.cfg.general.minimum_chat_level = 30;
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .level = 10;
+    world.player_mut(2001).level = 10;
     drain(&mut rx);
     drain(&mut listener_rx);
 

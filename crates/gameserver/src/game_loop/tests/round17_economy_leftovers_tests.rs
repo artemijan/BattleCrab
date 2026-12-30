@@ -149,9 +149,7 @@ fn an_npc_drop_is_protected_for_the_killers_party() {
     ground_items::drop_item_from_npc(&mut world, NPC, LOOT, 1, 3001);
     let ground = ground_item_of(&world, LOOT).expect("the drop");
     let g = world
-        .objects
-        .get_component::<model::components::commerce::GroundItem>(&ground)
-        .unwrap()
+        .comp::<model::components::commerce::GroundItem>(ground)
         .clone();
     assert_eq!(g.owner_id, 0, "AutoLoot on: createItem names no owner");
     assert_eq!(
@@ -309,11 +307,7 @@ fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     world.clans.insert(77, test_clan(77, PLAYER));
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     // Two open missions, paying 10 and 20 clan reputation (item -200).
     for (id, reputation) in [(1, 10), (2, 20)] {
         world.data.daily_missions.insert_for_test(DailyMission {
@@ -334,10 +328,11 @@ fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
     }
     crate::game_loop::clans::mission::on_clan_join(&mut world, PLAYER);
     let reputation_after_claim = |world: &mut World, id: i32| {
-        on_packet(
+        send_ex(
             world,
             1,
-            ex_packet(cp::ex_opcodes::EX_PLEDGE_MISSION_REWARD, &id.to_le_bytes()),
+            cp::ex_opcodes::EX_PLEDGE_MISSION_REWARD,
+            &id.to_le_bytes(),
         );
         world.clans[&77].reputation_score
     };
@@ -359,11 +354,7 @@ fn a_town_gatekeeper_is_busy_while_its_nearest_castle_is_besieged() {
     world.data.root = data::DIST_GAME.to_string();
     world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     world.cfg.character.teleport_while_siege_in_progress = false;
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 80;
+    world.player_mut(3001).level = 80;
     let castle = world
         .data
         .zone_data
@@ -378,17 +369,13 @@ fn a_town_gatekeeper_is_busy_while_its_nearest_castle_is_besieged() {
     siege.in_progress = true;
     world.sieges.insert(castle, siege);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_teleport NORMAL 0")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("the busy page");
     assert!(page.contains("Our castle is being attacked"), "{page}");
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (0, 0), "nobody moved");
     assert_eq!(adena_of(&world, 3001), 20_000, "nothing was charged");
 }

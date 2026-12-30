@@ -11,8 +11,8 @@ fn admin_ride_and_unride() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("ride_strider"));
-    let p = world.objects.get_component::<Player>(&8920).unwrap();
+    gm(&mut world, 1, "ride_strider");
+    let p = world.player(8920);
     assert_eq!(p.mount_type, 1, "strider = MountType 1");
     assert_eq!(p.mount_npc_id, 12526, "strider npc id");
     assert!(
@@ -23,27 +23,11 @@ fn admin_ride_and_unride() {
     );
 
     // Re-riding while mounted is refused (Java "already have a summon").
-    on_packet(&mut world, 1, build_admin("ride_wolf"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8920)
-            .unwrap()
-            .mount_type,
-        1,
-        "still on the strider"
-    );
+    gm(&mut world, 1, "ride_wolf");
+    assert_eq!(world.player(8920).mount_type, 1, "still on the strider");
 
-    on_packet(&mut world, 1, build_admin("unride"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8920)
-            .unwrap()
-            .mount_type,
-        0,
-        "dismounted"
-    );
+    gm(&mut world, 1, "unride");
+    assert_eq!(world.player(8920).mount_type, 0, "dismounted");
 }
 
 /// Java `AdminRide`'s `isMounted() || hasSummon()` gate runs before *every*
@@ -57,28 +41,20 @@ fn admin_mounted_blocks_horse_and_transform() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8925, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("ride_strider"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8925)
-            .unwrap()
-            .mount_type,
-        1,
-        "on the strider"
-    );
+    gm(&mut world, 1, "ride_strider");
+    assert_eq!(world.player(8925).mount_type, 1, "on the strider");
 
-    on_packet(&mut world, 1, build_admin("ride_horse"));
+    gm(&mut world, 1, "ride_horse");
     {
-        let p = world.objects.get_component::<Player>(&8925).unwrap();
+        let p = world.player(8925);
         assert_eq!(p.transform_id, 0, "horse refused while mounted");
         assert_eq!(p.mount_type, 1, "still on the strider");
     }
 
     // `//transform` needs a player target: the GM targets itself.
     world.objects.add_components(&8925, TargetRef(Some(8925)));
-    on_packet(&mut world, 1, build_admin("transform 106"));
-    let p = world.objects.get_component::<Player>(&8925).unwrap();
+    gm(&mut world, 1, "transform 106");
+    let p = world.player(8925);
     assert_eq!(p.transform_id, 0, "//transform refused while mounted");
     assert_eq!(p.mount_type, 1, "mount untouched");
 }
@@ -118,13 +94,9 @@ fn admin_transform_refused_in_water() {
 
     // `//transform` needs a player target: the GM targets itself.
     world.objects.add_components(&8925, TargetRef(Some(8925)));
-    on_packet(&mut world, 1, build_admin("transform 106"));
+    gm(&mut world, 1, "transform 106");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8925)
-            .unwrap()
-            .transform_id,
+        world.player(8925).transform_id,
         0,
         "//transform refused in water"
     );
@@ -159,15 +131,11 @@ fn admin_ride_bike_transforms_and_reverts() {
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8930, 100);
     drain(&mut gm_rx);
-    let base_run = world
-        .objects
-        .get_component::<Speeds>(&8930)
-        .unwrap()
-        .run_spd;
+    let base_run = world.comp::<Speeds>(8930).run_spd;
 
-    on_packet(&mut world, 1, build_admin("ride_bike"));
+    gm(&mut world, 1, "ride_bike");
     {
-        let p = world.objects.get_component::<Player>(&8930).unwrap();
+        let p = world.player(8930);
         assert_eq!(p.transform_id, 20001, "transformed into the bike");
         assert_eq!(
             p.transform_display_id, 20001,
@@ -175,56 +143,30 @@ fn admin_ride_bike_transforms_and_reverts() {
         );
     }
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&8930)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(8930).run_spd,
         bike_run + world.data.combat_caps.run_spd_boost,
         "the transform's run speed replaces the class base; RunSpeedBoost still adds"
     );
     assert!(
-        world
-            .objects
-            .get_component::<SkillBook>(&8930)
-            .unwrap()
-            .0
-            .contains_key(&bike_skill),
+        world.comp::<SkillBook>(8930).0.contains_key(&bike_skill),
         "transform skill granted"
     );
 
     // Re-transforming while transformed is refused (Java polymorph message).
-    on_packet(&mut world, 1, build_admin("ride_horse"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8930)
-            .unwrap()
-            .transform_id,
-        20001,
-        "still the bike"
-    );
+    gm(&mut world, 1, "ride_horse");
+    assert_eq!(world.player(8930).transform_id, 20001, "still the bike");
 
-    on_packet(&mut world, 1, build_admin("unride"));
-    let p = world.objects.get_component::<Player>(&8930).unwrap();
+    gm(&mut world, 1, "unride");
+    let p = world.player(8930);
     assert_eq!(p.transform_id, 0, "reverted");
     assert_eq!(p.transform_display_id, 0, "display cleared");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&8930)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(8930).run_spd,
         base_run,
         "run speed restored"
     );
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&8930)
-            .unwrap()
-            .0
-            .contains_key(&bike_skill),
+        !world.comp::<SkillBook>(8930).0.contains_key(&bike_skill),
         "transform skill removed"
     );
 }
@@ -243,19 +185,11 @@ fn dismount_skill_reverts_gm_ride_transform() {
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8935, 100);
     drain(&mut gm_rx);
-    let base_run = world
-        .objects
-        .get_component::<Speeds>(&8935)
-        .unwrap()
-        .run_spd;
+    let base_run = world.comp::<Speeds>(8935).run_spd;
 
-    on_packet(&mut world, 1, build_admin("ride_bike"));
+    gm(&mut world, 1, "ride_bike");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8935)
-            .unwrap()
-            .transform_id,
+        world.player(8935).transform_id,
         20001,
         "transformed into the bike"
     );
@@ -278,15 +212,11 @@ fn dismount_skill_reverts_gm_ride_transform() {
     );
 
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, 8935, 8935, &dismount);
-    let p = world.objects.get_component::<Player>(&8935).unwrap();
+    let p = world.player(8935);
     assert_eq!(p.transform_id, 0, "transform dispelled");
     assert_eq!(p.transform_display_id, 0, "display cleared");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&8935)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(8935).run_spd,
         base_run,
         "run speed restored"
     );
@@ -318,8 +248,8 @@ fn transform_skills_never_persist() {
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8945, 100);
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("ride_bike"));
-    let book = world.objects.get_component::<SkillBook>(&8945).unwrap();
+    gm(&mut world, 1, "ride_bike");
+    let book = world.comp::<SkillBook>(8945);
     for id in &bike_skills {
         assert!(
             book.0.contains_key(id),
@@ -344,7 +274,7 @@ fn transform_skills_never_persist() {
         Player::from_char(&world.data, &chr),
         &mut world,
     );
-    let book = world.objects.get_component::<SkillBook>(&8946).unwrap();
+    let book = world.comp::<SkillBook>(8946);
     assert!(
         !book.0.contains_key(&839),
         "stale Dismount dropped on restore"
@@ -400,20 +330,11 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
     world.data.transforms = stance_data("stance_shared_skill").into();
     let mut rx = ingame_player_access(&mut world, 1, 8947, 0);
     drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<Player>(&8947)
-        .unwrap()
-        .level = 50;
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&8947)
-        .unwrap()
-        .0
-        .insert(SHARED, 30);
+    world.player_mut(8947).level = 50;
+    world.comp_mut::<SkillBook>(8947).0.insert(SHARED, 30);
 
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, 8947, STANCE, true);
-    let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
+    let book = world.comp::<SkillBook>(8947);
     assert_eq!(
         book.0.get(&SHARED),
         Some(&19),
@@ -440,7 +361,7 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
     );
 
     crate::game_loop::admin::transforms::remove_transform_state(&mut world, 8947);
-    let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
+    let book = world.comp::<SkillBook>(8947);
     assert_eq!(book.0.get(&SHARED), Some(&30), "the learned level is back");
     assert!(
         !book.0.contains_key(&STANCE_ONLY),
@@ -462,7 +383,7 @@ fn login_drops_only_transform_only_rows() {
         Player::from_char(&world.data, &chr),
         &mut world,
     );
-    let book = world.objects.get_component::<SkillBook>(&8948).unwrap();
+    let book = world.comp::<SkillBook>(8948);
     assert_eq!(book.0.get(&SHARED), Some(&30));
     assert!(!book.0.contains_key(&STANCE_ONLY));
 }
@@ -526,7 +447,7 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
     // `//transform` needs a player target: the GM targets itself.
     world.objects.add_components(&8931, TargetRef(Some(8931)));
 
-    on_packet(&mut world, 1, build_admin("transform 105"));
+    gm(&mut world, 1, "transform 105");
     let bars = basic_action_lists(&drain(&mut gm_rx));
     assert_eq!(
         bars.last(),
@@ -534,7 +455,7 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
         "transforming swaps the action bar for the template's <actions>"
     );
 
-    on_packet(&mut world, 1, build_admin("untransform"));
+    gm(&mut world, 1, "untransform");
     let bars = basic_action_lists(&drain(&mut gm_rx));
     assert_eq!(
         bars.last(),
@@ -610,12 +531,8 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
             "a COMBAT form ignores <base> and keeps the weapon",
         ),
     ] {
-        on_packet(&mut world, 1, build_admin(&command));
-        let p_atk = world
-            .objects
-            .get_component::<CombatStats>(&8932)
-            .unwrap()
-            .p_atk;
+        gm(&mut world, 1, &command);
+        let p_atk = world.comp::<CombatStats>(8932).p_atk;
         assert!(
             (p_atk - expected).abs() < 1e-6,
             "{why}: expected {expected}, got {p_atk}"
@@ -641,24 +558,13 @@ fn admin_untransform_stops_the_transform_buff() {
         &world, 8940, 2370
     ));
     assert_ne!(
-        world
-            .objects
-            .get_component::<Player>(&8940)
-            .unwrap()
-            .transform_id,
+        world.player(8940).transform_id,
         0,
         "the scroll transformed the player"
     );
 
-    on_packet(&mut world, 1, build_admin("untransform"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&8940)
-            .unwrap()
-            .transform_id,
-        0
-    );
+    gm(&mut world, 1, "untransform");
+    assert_eq!(world.player(8940).transform_id, 0);
     assert!(!crate::game_loop::skills::abnormal::has_buff(
         &world, 8940, 2370
     ));

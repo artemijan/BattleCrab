@@ -38,26 +38,15 @@ fn raina_world(level: i32, race: i32, class: i32) -> (World, UnboundedReceiver<b
 }
 
 fn event(world: &mut World, npc: i32, event: &str) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script Raina {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script Raina {event}"));
 }
 
 fn menu(world: &mut World, ask: i32, reply: i32) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("menu_select?ask={ask}&reply={reply}")),
-    );
+    bypass(world, 1, &format!("menu_select?ask={ask}&reply={reply}"));
 }
 
 fn complete(world: &mut World, quest: &str) {
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
 }
 
@@ -306,18 +295,14 @@ fn raina_upgrades_a_subclass_to_dual_and_will_not_replace_it() {
 
 fn know(world: &mut World, skill: i32, level: i32) {
     world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::skills::SkillBook>(PLAYER)
         .0
         .insert(skill, level);
 }
 
 fn knows(world: &World, skill: i32) -> bool {
     world
-        .objects
-        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap()
+        .comp::<data::model::components::skills::SkillBook>(PLAYER)
         .0
         .contains_key(&skill)
 }

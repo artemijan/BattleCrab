@@ -50,11 +50,7 @@ fn setup(
     let b = ingame_player(&mut world, 2, B, 0, 0, 0);
     install_clan(&mut world, CLAN, &[A, B]);
     for oid in [A, B] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .level = 40;
+        world.player_mut(oid).level = 40;
     }
     world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     add_quest_items(&mut world, &[(TOKEN, "Clan Token", false)]);
@@ -77,10 +73,11 @@ fn status(world: &World, oid: i32, id: i32) -> Option<MissionStatus> {
 }
 
 fn claim(world: &mut World, client_id: u32, id: i32) {
-    on_packet(
+    send_ex(
         world,
         client_id,
-        ex_packet(exop::EX_PLEDGE_MISSION_REWARD, &id.to_le_bytes()),
+        exop::EX_PLEDGE_MISSION_REWARD,
+        &id.to_le_bytes(),
     );
 }
 
@@ -142,14 +139,14 @@ fn daily_quests_count_and_a_repeatable_claim_starts_over() {
         }
     )));
     drain(&mut a);
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_MISSION_INFO, &[]));
+    send_ex(&mut world, 1, exop::EX_PLEDGE_MISSION_INFO, &[]);
     assert_eq!(info(&drain(&mut a)), Some(vec![(7001, 2, 3)]));
 
     claim(&mut world, 1, 7001);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
     let e = entry(&world, A, 7001).unwrap();
     assert_eq!((e.status, e.progress), (MissionStatus::NotAvailable, 0));
-    let vars = world.objects.get_component::<PlayerVariables>(&A).unwrap();
+    let vars = world.comp::<PlayerVariables>(A);
     assert_eq!(vars.get_int(DAILY_MISSION_COUNT, 0), 1);
     claim(&mut world, 1, 7001);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
@@ -160,7 +157,7 @@ fn daily_quests_count_and_a_repeatable_claim_starts_over() {
 fn a_daily_exit_completes_and_sets_the_restart_time() {
     let (mut world, _db, _a, _b) = setup(vec![]);
     finish_quest(&mut world, QuestType::Daily);
-    let quests = world.objects.get_component::<Quests>(&A).unwrap();
+    let quests = world.comp::<Quests>(A);
     let qs = &quests.0["Q09999_TestDaily"];
     assert!(qs.is_completed());
     let restart: i64 = qs.vars[data::model::quest::RESTART_VAR].parse().unwrap();
@@ -176,18 +173,13 @@ fn a_daily_exit_completes_and_sets_the_restart_time() {
 #[test]
 fn a_finished_count_pays_on_the_first_claim() {
     let (mut world, _db, _a, _b) = setup(vec![mission(7002, MissionHandler::Fishing, 3, true)]);
-    world
-        .objects
-        .get_component_mut::<DailyMissionEntries>(&A)
-        .unwrap()
-        .0
-        .insert(
-            7002,
-            MissionEntry {
-                progress: 3,
-                ..Default::default()
-            },
-        );
+    world.comp_mut::<DailyMissionEntries>(A).0.insert(
+        7002,
+        MissionEntry {
+            progress: 3,
+            ..Default::default()
+        },
+    );
     claim(&mut world, 1, 7002);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
     assert_eq!(status(&world, A, 7002), Some(MissionStatus::Completed));
@@ -199,7 +191,7 @@ fn a_finished_count_pays_on_the_first_claim() {
 fn an_instanced_raid_kill_counts_for_the_party_in_range() {
     let (mut world, _db, _a, _b) = setup(vec![mission(7003, MissionHandler::Boss, 1, true)]);
     make_party(&mut world, &[A, B], LootRule::FindersKeepers);
-    world.objects.get_component_mut::<Position>(&B).unwrap().x = 50_000;
+    world.position_mut(B).x = 50_000;
 
     add_test_npc(&mut world, NPC_OID, 29_001, "RaidBoss", 40, 0, 0, 0);
     crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, A);
@@ -231,7 +223,7 @@ fn fishing_counts_wins_within_the_level_window() {
     let (mut world, _db, _a, _b) = setup(vec![m]);
     mission::on_fishing(&mut world, A, true);
     assert_eq!(entry(&world, A, 7004), None, "level 40 is above the window");
-    world.objects.get_component_mut::<Player>(&A).unwrap().level = 35;
+    world.player_mut(A).level = 35;
     mission::on_fishing(&mut world, A, false);
     assert_eq!(entry(&world, A, 7004), None, "a lost fish");
     mission::on_fishing(&mut world, A, true);
@@ -268,19 +260,14 @@ fn a_siege_start_opens_it_for_the_clans_online_members() {
     let (mut world, _db, _a, _b) = setup(vec![m]);
     let _c = ingame_player(&mut world, 3, C, 0, 0, 0);
     install_clan(&mut world, OTHER, &[C]);
-    world.objects.get_component_mut::<Player>(&B).unwrap().level = 60;
-    world
-        .objects
-        .get_component_mut::<DailyMissionEntries>(&A)
-        .unwrap()
-        .0
-        .insert(
-            7007,
-            MissionEntry {
-                status: MissionStatus::Completed,
-                ..Default::default()
-            },
-        );
+    world.player_mut(B).level = 60;
+    world.comp_mut::<DailyMissionEntries>(A).0.insert(
+        7007,
+        MissionEntry {
+            status: MissionStatus::Completed,
+            ..Default::default()
+        },
+    );
     let mut siege = Siege::new(3);
     siege.clans.push(SiegeClan {
         clan_id: CLAN,
@@ -308,7 +295,7 @@ fn founding_a_clan_opens_join_clan_and_a_rejoin_keeps_it() {
     const C: i32 = 3003;
     let (mut world, _db, _a, _b) = setup(vec![mission(7008, MissionHandler::JoinClan, 1, true)]);
     let mut c = ingame_player(&mut world, 3, C, 0, 0, 0);
-    world.objects.get_component_mut::<Player>(&C).unwrap().level = 40;
+    world.player_mut(C).level = 40;
     let clan = crate::game_loop::clans::create_clan(&mut world, C, "Founders");
     assert!(clan.is_some());
     let e = entry(&world, C, 7008).unwrap();
@@ -345,18 +332,13 @@ fn joining_a_clan_sends_the_mission_window() {
 fn a_login_opens_the_month_mission_unless_completed() {
     let (mut world, mut db_rx, _a, _b) =
         setup(vec![mission(7009, MissionHandler::LoginMonth, 1, true)]);
-    world
-        .objects
-        .get_component_mut::<DailyMissionEntries>(&B)
-        .unwrap()
-        .0
-        .insert(
-            7009,
-            MissionEntry {
-                status: MissionStatus::Completed,
-                ..Default::default()
-            },
-        );
+    world.comp_mut::<DailyMissionEntries>(B).0.insert(
+        7009,
+        MissionEntry {
+            status: MissionStatus::Completed,
+            ..Default::default()
+        },
+    );
     mission::on_login(&mut world, A);
     mission::on_login(&mut world, B);
     let e = entry(&world, A, 7009).unwrap();

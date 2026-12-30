@@ -2,7 +2,6 @@
 //! `Block`, `FlipBlock`), from Salvation's Java.
 
 use super::*;
-use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::events::block_checker;
 use data::model::components::combat::BlockColor;
 use data::model::components::player::BlockCheckerPlayer;
@@ -58,13 +57,11 @@ fn ready(world: &mut World, oid: i32) {
     let mut w = PacketWriter::new();
     w.write_i32(-1);
     w.write_i32(1);
-    on_packet(
+    send_ex(
         world,
         client_of(oid),
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_CUBE_GAME_READY_ANSWER,
-            &w.into_bytes(),
-        ),
+        cp::ex_opcodes::REQUEST_EX_CUBE_GAME_READY_ANSWER,
+        &w.into_bytes(),
     );
 }
 
@@ -72,13 +69,11 @@ fn change_team(world: &mut World, oid: i32, team: i32) {
     let mut w = PacketWriter::new();
     w.write_i32(-1);
     w.write_i32(team);
-    on_packet(
+    send_ex(
         world,
         client_of(oid),
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_CUBE_GAME_CHANGE_TEAM,
-            &w.into_bytes(),
-        ),
+        cp::ex_opcodes::REQUEST_EX_CUBE_GAME_CHANGE_TEAM,
+        &w.into_bytes(),
     );
 }
 
@@ -218,10 +213,7 @@ fn the_match_starts() {
     assert_eq!(pos(&world, P[0]), (-58368, -62745));
     assert_eq!(pos(&world, P[1]), (-57751, -62131));
     for (oid, team) in [(P[0], 2), (P[1], 1)] {
-        assert_eq!(
-            world.objects.get_component::<Player>(&oid).unwrap().team,
-            team
-        );
+        assert_eq!(world.player(oid).team, team);
         assert!(world.objects.has_component::<BlockCheckerPlayer>(&oid));
         assert!(crate::game_loop::combat::pvp::in_pvp_zone(&world, oid));
         assert!(crate::game_loop::skills::abnormal::has_buff(
@@ -245,7 +237,7 @@ fn flipping_scores() {
     started(&mut world);
     let skill = dist::skills().get(5852, 1).unwrap().clone();
     let blocks = arena(&world).blocks.clone();
-    let color = |w: &World, b: i32| w.objects.get_component::<BlockColor>(&b).unwrap().0;
+    let color = |w: &World, b: i32| w.comp::<BlockColor>(b).0;
     let red = *blocks.iter().find(|&&b| color(&world, b) != 0).unwrap();
     let blue = *blocks.iter().find(|&&b| color(&world, b) == 0).unwrap();
 
@@ -308,7 +300,7 @@ fn the_match_ends_and_pays() {
     assert!(has_sm(&drain(&mut rx[3]), sm_ids::THE_C1_TEAM_HAS_WON));
     for oid in &P[..4] {
         assert_eq!(pos(&world, *oid), (-57478, -60367));
-        assert_eq!(world.objects.get_component::<Player>(oid).unwrap().team, 0);
+        assert_eq!(world.player(*oid).team, 0);
         assert!(!world.objects.has_component::<BlockCheckerPlayer>(oid));
     }
     assert!(

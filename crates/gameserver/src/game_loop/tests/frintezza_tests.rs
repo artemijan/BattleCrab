@@ -269,26 +269,13 @@ fn killing_the_alarm_opens_the_first_room_doors() {
 
     // The instance's door copy starts closed.
     let door = *world.instances.get(iid).unwrap().doors.first().unwrap();
-    assert!(
-        !world
-            .objects
-            .get_component::<InstanceDoorOpen>(&door)
-            .unwrap()
-            .0
-    );
-    assert_eq!(
-        world.objects.get_component::<Door>(&door).unwrap().door_id,
-        FIRST_ROOM_DOOR
-    );
+    assert!(!world.comp::<InstanceDoorOpen>(door).0);
+    assert_eq!(world.comp::<Door>(door).door_id, FIRST_ROOM_DOOR);
 
     // The alarm's death opens FIRST_ROOM_DOORS.
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM);
     assert!(
-        world
-            .objects
-            .get_component::<InstanceDoorOpen>(&door)
-            .unwrap()
-            .0,
+        world.comp::<InstanceDoorOpen>(door).0,
         "room 1 opened when the alarm fell"
     );
 }
@@ -429,11 +416,7 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     let (iid, scarlet1, mut arena_rx) = arena_with_scarlet(&mut world);
     assert_eq!(npc_id_of(&world, scarlet1), frintezza::SCARLET1);
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&scarlet1)
-            .unwrap()
-            .rhand_override,
+        world.comp::<model::npc::Npc>(scarlet1).rhand_override,
         Some(8204),
         "FIRST_SCARLET_WEAPON"
     );
@@ -441,13 +424,7 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     // Above 80 %: no morph.
     set_hp_fraction(&mut world, scarlet1, 0.90);
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
-    let script_value = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&oid)
-            .unwrap()
-            .script_value
-    };
+    let script_value = |world: &World, oid: i32| world.comp::<model::npc::Npc>(oid).script_value;
     assert_eq!(
         script_value(&world, scarlet1),
         0,
@@ -515,11 +492,7 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
         "final form"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&scarlet2)
-            .unwrap()
-            .lhand_override,
+        world.comp::<model::npc::Npc>(scarlet2).lhand_override,
         Some(7903),
         "SECOND_SCARLET_WEAPON"
     );
@@ -719,20 +692,10 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
     // (Java `onSkillSee`, whatever the cast's target).
     let id = crate::game_loop::npc::npc_id_of(&world, portrait0).unwrap();
     crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 1234, 1, &[], false);
-    assert!(
-        !world
-            .objects
-            .get_component::<Vitals>(&portrait0)
-            .unwrap()
-            .dead
-    );
+    assert!(!world.vitals(portrait0).dead);
     crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 2276, 1, &[], false);
     assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&portrait0)
-            .unwrap()
-            .dead,
+        world.vitals(portrait0).dead,
         "the Dewdrop made the portrait suicide"
     );
 }

@@ -35,11 +35,7 @@ fn kegors_blessing_timer_keeps_running_out_of_the_fight() {
     let (mut world, _rx) = ti_world(82);
     to_the_mine(&mut world);
     let kegor = feed_kegor(&mut world);
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&kegor)
-        .unwrap()
-        .script_value = 0;
+    world.comp_mut::<model::npc::Npc>(kegor).script_value = 0;
     advance_ticks(&mut world, 40);
     assert!(timer_armed(&world, "MithrilMine", "BUFF", kegor));
 }
@@ -55,9 +51,7 @@ fn a_maguen_already_near_does_not_start_its_colours_again() {
     event(&mut world, nemo, "Nemo", "summonMaguen");
     let maguen = world.npcs_with_id(18839)[0];
     world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&maguen)
-        .unwrap()
+        .comp_mut::<model::npc::Npc>(maguen)
         .vars
         .insert("IS_NEAR_PLAYER".to_string(), 1);
     let (x, y, z) = crate::game_loop::space::position::pos_of(&world, PLAYER).unwrap();
@@ -103,10 +97,7 @@ fn a_refused_ticket_clicked_again_validates_its_place() {
     let (x, y, z) = (field.0 + 50, field.1, field.2);
     let item = spawn_ground_item(&mut world, 57, 1, 0, x, y, z, 0, DropSource::Npc);
     assert_eq!(world.data.zone_data.siege_castle_at(x, y, z), Some(3));
-    let at = *world
-        .objects
-        .get_component::<model::components::space::Position>(&item)
-        .unwrap();
+    let at = *world.position(item);
     let validate = server_packets::validate_location(item, at.x, at.y, at.z, at.heading);
     drain(&mut rx);
 
@@ -131,11 +122,7 @@ fn clicking_the_helm_is_an_action_request() {
     captain(&mut f, ship);
     let helm = ship_state(&f.world, ship).helm_id;
     let until = f.world.tick + 1000;
-    f.world
-        .objects
-        .get_component_mut::<Player>(&LEADER)
-        .unwrap()
-        .spawn_protect_end_tick = until;
+    f.world.player_mut(LEADER).spawn_protect_end_tick = until;
     drain(&mut f.rx);
     handle_action(&mut f.world, 1, &action_body(helm, 0));
     assert!(!crate::game_loop::combat::spawn_protection::is_protected(

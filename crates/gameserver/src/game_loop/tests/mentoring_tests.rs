@@ -30,7 +30,7 @@ struct Fixture {
 }
 
 fn set_class_and_level(world: &mut World, oid: i32, class_id: i32, level: i32) {
-    let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+    let p = world.player_mut(oid);
     p.class_id = class_id;
     p.level = level;
 }
@@ -64,18 +64,20 @@ fn name_and_int(confirmed: i32, name: &str) -> Vec<u8> {
 }
 
 fn offer(f: &mut Fixture, target: &str) {
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTOR_CID,
-        ex_packet(exop::REQUEST_MENTEE_ADD, &name_body(target)),
+        exop::REQUEST_MENTEE_ADD,
+        &name_body(target),
     );
 }
 
 fn accept(f: &mut Fixture, mentor_name: &str) {
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTEE_CID,
-        ex_packet(exop::CONFIRM_MENTEE_ADD, &name_and_int(1, mentor_name)),
+        exop::CONFIRM_MENTEE_ADD,
+        &name_and_int(1, mentor_name),
     );
 }
 
@@ -226,10 +228,11 @@ fn a_declined_offer_tells_both_sides() {
     offer(&mut f, "P8202");
     drain(&mut f.mentor_rx);
     drain(&mut f.mentee_rx);
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTEE_CID,
-        ex_packet(exop::CONFIRM_MENTEE_ADD, &name_and_int(0, "P8201")),
+        exop::CONFIRM_MENTEE_ADD,
+        &name_and_int(0, "P8201"),
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     let mentee_out = drain(&mut f.mentee_rx);
@@ -423,10 +426,11 @@ fn awakening_graduates_the_mentee() {
 fn a_mentee_who_cancels_ends_the_bond_and_takes_the_mentor_skills() {
     let mut f = fixture();
     bond(&mut f);
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTEE_CID,
-        ex_packet(exop::REQUEST_MENTOR_CANCEL, &name_and_int(1, "P8201")),
+        exop::REQUEST_MENTOR_CANCEL,
+        &name_and_int(1, "P8201"),
     );
     assert!(!f.world.mentoring.is_mentor(MENTOR));
     // F103: the last mentee gone, the mentor's skills go too.
@@ -463,10 +467,11 @@ fn a_mentee_cancelling_with_the_mentor_offline_saves_the_penalty() {
     bond(&mut f);
     store_and_remove_player(&mut f.world, MENTOR);
     drain_db(&mut f.db_rx);
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTEE_CID,
-        ex_packet(exop::REQUEST_MENTOR_CANCEL, &name_and_int(1, "P8201")),
+        exop::REQUEST_MENTOR_CANCEL,
+        &name_and_int(1, "P8201"),
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     // F108: written for the offline mentor.
@@ -480,10 +485,11 @@ fn a_mentee_cancelling_with_the_mentor_offline_saves_the_penalty() {
 fn a_mentor_who_cancels_messages_with_the_mentee_name() {
     let mut f = fixture();
     bond(&mut f);
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTOR_CID,
-        ex_packet(exop::REQUEST_MENTOR_CANCEL, &name_and_int(1, "P8202")),
+        exop::REQUEST_MENTOR_CANCEL,
+        &name_and_int(1, "P8202"),
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     assert!(!knows(&f.world, MENTOR, 9376));
@@ -498,10 +504,11 @@ fn a_mentor_who_cancels_messages_with_the_mentee_name() {
     crate::game_loop::helpers::unset_player_var(&mut f.world, MENTOR, "Mentor-Penalty-8201");
     bond(&mut f);
     assert!(f.world.mentoring.is_pair(MENTOR, MENTEE));
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTOR_CID,
-        ex_packet(exop::REQUEST_MENTOR_CANCEL, &name_and_int(0, "P8202")),
+        exop::REQUEST_MENTOR_CANCEL,
+        &name_and_int(0, "P8202"),
     );
     assert!(f.world.mentoring.is_pair(MENTOR, MENTEE));
 }
@@ -579,20 +586,12 @@ fn a_mentee_logging_in_with_the_mentor_online_gets_buffs_and_skill() {
 #[test]
 fn an_awakened_player_with_no_mentee_lists_as_a_mentor() {
     let mut f = fixture();
-    on_packet(
-        &mut f.world,
-        MENTOR_CID,
-        ex_packet(exop::REQUEST_MENTOR_LIST, &[]),
-    );
+    send_ex(&mut f.world, MENTOR_CID, exop::REQUEST_MENTOR_LIST, &[]);
     assert_eq!(
         last_mentor_list(&drain(&mut f.mentor_rx)),
         Some((1, vec![]))
     );
-    on_packet(
-        &mut f.world,
-        MENTEE_CID,
-        ex_packet(exop::REQUEST_MENTOR_LIST, &[]),
-    );
+    send_ex(&mut f.world, MENTEE_CID, exop::REQUEST_MENTOR_LIST, &[]);
     assert_eq!(
         last_mentor_list(&drain(&mut f.mentee_rx)),
         Some((0, vec![]))
@@ -608,10 +607,11 @@ fn the_waiting_list_holds_free_unawakened_players_in_range() {
     body.write_i32(1);
     body.write_i32(10);
     body.write_i32(60);
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTOR_CID,
-        ex_packet(exop::REQUEST_MENTEE_WAITING_LIST, &body.into_bytes()),
+        exop::REQUEST_MENTEE_WAITING_LIST,
+        &body.into_bytes(),
     );
     let out = drain(&mut f.mentor_rx);
     let pkt = out
@@ -629,10 +629,11 @@ fn the_waiting_list_holds_free_unawakened_players_in_range() {
     body.write_i32(2);
     body.write_i32(10);
     body.write_i32(60);
-    on_packet(
+    send_ex(
         &mut f.world,
         MENTOR_CID,
-        ex_packet(exop::REQUEST_MENTEE_WAITING_LIST, &body.into_bytes()),
+        exop::REQUEST_MENTEE_WAITING_LIST,
+        &body.into_bytes(),
     );
     let out = drain(&mut f.mentor_rx);
     let pkt = out
@@ -649,10 +650,11 @@ fn the_waiting_list_holds_free_unawakened_players_in_range() {
 fn a_whisper_between_mentor_and_mentee_carries_the_mentor_bit() {
     let mut f = fixture();
     bond(&mut f);
-    on_packet(
+    send(
         &mut f.world,
         MENTEE_CID,
-        [vec![cop::SAY2], say2_body("hi", 2, Some("P8201"))].concat(),
+        cop::SAY2,
+        say2_body("hi", 2, Some("P8201")),
     );
     let out = drain(&mut f.mentor_rx);
     let (.., tail) = parse_creature_say(&out[0]);
@@ -744,11 +746,7 @@ fn the_mentor_guide_trades_a_certificate_for_diplomas() {
         // The guide's first page, then the button on its third.
         first_talk(&mut world, MENTOR, GUIDE);
         drain(&mut rx);
-        handle_request_bypass_to_server(
-            &mut world,
-            MENTOR_CID,
-            &bypass_body("Script MentorGuide exchange"),
-        );
+        bypass(&mut world, MENTOR_CID, "Script MentorGuide exchange");
 
         let (left, diplomas) = if traded {
             (certificates - 1, 40)

@@ -12,7 +12,6 @@ use crate::game_loop;
 use crate::game_loop::space::position;
 use data::model::components::skills::{Buffs, SkillBook};
 use data::model::components::space::Position;
-use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
 use data::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
 use data::model::skill::effects::{EscapeDest, SkillEffect};
@@ -92,11 +91,7 @@ fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
     world.cfg.character.max_offset_on_teleport = 0;
     with_town(&mut world);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(CASTER).clan_id = 77;
     world
         .clan_halls
         .insert(21, hall(21, 77, (-100, -200, -300)));
@@ -150,7 +145,7 @@ fn castle_escape_honours_ownership_and_reputation() {
         with_town(&mut world);
         let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
         {
-            let p = world.objects.get_component_mut::<Player>(&CASTER).unwrap();
+            let p = world.player_mut(CASTER);
             p.clan_id = 77;
             p.reputation = reputation;
         }
@@ -244,12 +239,12 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
 fn give_sp_credits_the_caster() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    let before = world.objects.get_component::<Player>(&CASTER).unwrap().sp;
+    let before = world.player(CASTER).sp;
 
     let skill = instant(2167, SkillEffect::GiveSp { sp: 5_000 });
     land(&mut world, &skill, CASTER, CASTER);
 
-    let after = world.objects.get_component::<Player>(&CASTER).unwrap().sp;
+    let after = world.player(CASTER).sp;
     assert_eq!(after - before, 5_000, "the scroll's flat SP grant");
 }
 
@@ -259,20 +254,13 @@ fn give_sp_credits_the_caster() {
 fn give_sp_pays_nothing_when_the_target_is_dead() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .dead = true;
-    let before = world.objects.get_component::<Player>(&CASTER).unwrap().sp;
+    world.vitals_mut(CASTER).dead = true;
+    let before = world.player(CASTER).sp;
 
     let skill = instant(2167, SkillEffect::GiveSp { sp: 5_000 });
     land(&mut world, &skill, CASTER, CASTER);
 
-    assert_eq!(
-        world.objects.get_component::<Player>(&CASTER).unwrap().sp,
-        before
-    );
+    assert_eq!(world.player(CASTER).sp, before);
 }
 
 // ---------------------------------------------------------------------------
@@ -353,11 +341,7 @@ fn op_home_gates_on_actually_owning_the_residence() {
 
     assert!(refuses(&world, CASTER, &skill, CASTER), "no clan, no hall");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(CASTER).clan_id = 77;
     assert!(
         refuses(&world, CASTER, &skill, CASTER),
         "a clan without a hall is still refused"
@@ -390,11 +374,7 @@ fn op_alignment_reads_the_casters_reputation() {
     }];
 
     assert!(!refuses(&world, CASTER, &lawful, CASTER), "clean player");
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .unwrap()
-        .reputation = -1;
+    world.player_mut(CASTER).reputation = -1;
     assert!(refuses(&world, CASTER, &lawful, CASTER), "a PK is refused");
 }
 
@@ -502,10 +482,7 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     // `Npc::for_test` hard-codes its cylinder; start from the template's, the
     // way a real spawn does.
     {
-        let c = world
-            .objects
-            .get_component_mut::<Collision>(&MOB)
-            .expect("collision");
+        let c = world.comp_mut::<Collision>(MOB);
         c.radius = 12.0;
         c.height = 24.0;
     }
@@ -518,11 +495,11 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     world.data.skill_data.insert_for_test(might.clone());
 
     land(&mut world, &might, MOB, MOB);
-    let c = *world.objects.get_component::<Collision>(&MOB).unwrap();
+    let c = *world.comp::<Collision>(MOB);
     assert_eq!((c.radius, c.height), (14.5, 28.8), "grown while buffed");
 
     effects::handle_buff_expire(&mut world, MOB, 4028);
-    let c = *world.objects.get_component::<Collision>(&MOB).unwrap();
+    let c = *world.comp::<Collision>(MOB);
     assert_eq!((c.radius, c.height), (12.0, 24.0), "restored on exit");
 }
 
@@ -577,10 +554,7 @@ fn the_appearance_potions_change_the_head_and_say_so() {
     ] {
         let skill = instant(2122, SkillEffect::ChangeAppearance { part, value });
         land(&mut world, &skill, CASTER, CASTER);
-        let p = world
-            .objects
-            .get_component::<Player>(&CASTER)
-            .expect("player");
+        let p = world.player(CASTER);
         let got = [p.face, p.hair_style, p.hair_color][read];
         assert_eq!(got, value, "{part:?} written");
     }
@@ -608,11 +582,7 @@ fn a_clan_message_effect_reaches_every_online_member() {
         .collect();
     world.clans.insert(90, clan);
     for oid in [CASTER, CASTER + 1] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .expect("player")
-            .clan_id = 90;
+        world.player_mut(oid).clan_id = 90;
     }
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -639,17 +609,9 @@ fn the_vitality_consume_rate_scales_only_the_loss() {
     world.cfg.rates.rate_vitality_lost = 1.0;
     world.cfg.rates.rate_vitality_gain = 1.0;
 
-    let vit = |w: &World| {
-        w.objects
-            .get_component::<Player>(&CASTER)
-            .expect("player")
-            .vitality_points
-    };
+    let vit = |w: &World| w.player(CASTER).vitality_points;
     let set = |w: &mut World, v: i32| {
-        w.objects
-            .get_component_mut::<Player>(&CASTER)
-            .expect("player")
-            .vitality_points = v;
+        w.player_mut(CASTER).vitality_points = v;
     };
 
     // No buff: the loss lands in full.

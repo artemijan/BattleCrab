@@ -86,11 +86,7 @@ fn an_item_whose_conditions_fail_is_written_unavailable() {
     assert!(shown.contains(&(sword, 1)), "no conditions: available");
     assert!(shown.contains(&(circlet, 0)), "race gate fails: red");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .race = data::enums::Race::Kamael.ordinal();
+    world.player_mut(PLAYER).race = data::enums::Race::Kamael.ordinal();
     crate::game_loop::items::handle_request_item_list(&mut world, 1);
     let shown = item_list_rows(&drain(&mut rx));
     assert!(shown.contains(&(circlet, 1)), "a Kamael may wear it");
@@ -125,11 +121,7 @@ fn entering_the_world_resends_the_red_rows() {
         .expect("the red row is re-sent");
     assert_eq!(inventory_update_rows(iu), vec![(circlet, 0)]);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .race = data::enums::Race::Kamael.ordinal();
+    world.player_mut(PLAYER).race = data::enums::Race::Kamael.ordinal();
     crate::game_loop::items::conditions::on_enter_world(&world, PLAYER);
     assert!(drain(&mut rx).is_empty(), "nothing red, nothing sent");
 }
@@ -179,7 +171,7 @@ fn a_wyvern_rider_is_not_fly_mounted() {
     let (mut world, _rx) = bag();
     let t = gated(&mut world, 8201, Cond::FlyMounted(false));
     let set = |world: &mut World, f: fn(&mut Player)| {
-        f(world.objects.get_component_mut::<Player>(&PLAYER).unwrap());
+        f(world.player_mut(PLAYER));
     };
     set(&mut world, |p| p.mount_type = 2);
     assert!(items::check_condition(&world, PLAYER, &t, false), "wyvern");
@@ -200,11 +192,7 @@ fn a_wyvern_rider_is_not_fly_mounted() {
 fn a_summon_does_not_borrow_its_owner_for_the_is_player_conditions() {
     let (mut world, _rx) = bag();
     let pet = summon(&mut world);
-    let class = world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .class_id;
+    let class = world.player(PLAYER).class_id;
     let clanless = gated(&mut world, 8202, Cond::HasClanHall(vec![0]));
     let no_castle = gated(&mut world, 8203, Cond::HasCastle(0));
     let classed = gated(&mut world, 8204, Cond::ClassIdRestriction(vec![class]));
@@ -221,11 +209,7 @@ fn a_summon_does_not_borrow_its_owner_for_the_is_player_conditions() {
             t.item_id
         );
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .transform_flying = true;
+    world.player_mut(PLAYER).transform_flying = true;
     assert!(
         items::check_condition(&world, pet, &grounded, false),
         "`!effector.isPlayer()` passes the pet"

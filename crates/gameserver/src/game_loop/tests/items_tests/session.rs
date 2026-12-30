@@ -11,14 +11,10 @@ fn restart_stores_player_and_returns_to_lobby() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&5001).unwrap();
+        let p = world.player_mut(5001);
         p.exp = 1234;
     }
-    world
-        .objects
-        .get_component_mut::<Position>(&5001)
-        .unwrap()
-        .x = 777;
+    world.position_mut(5001).x = 777;
 
     handle_request_restart(&mut world, 1);
 
@@ -105,9 +101,7 @@ fn disconnect_in_combat_lingers_for_the_combat_time() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let _out_rx = ingame_player(&mut world, 1, 5004, 100, 200, 0);
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&5004)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(5004)
         .stance_until_tick = world.tick + 10;
 
     on_disconnect(&mut world, 1);
@@ -147,7 +141,7 @@ fn disconnect_in_combat_lingers_for_the_combat_time() {
 fn logout_refused_while_registered_on_an_event() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _out_rx = ingame_player(&mut world, 1, 5005, 100, 200, 0);
-    let p = world.objects.get_component_mut::<Player>(&5005).unwrap();
+    let p = world.player_mut(5005);
     p.registered_on_event = true;
 
     handle_logout(&mut world, 1);
@@ -171,11 +165,7 @@ fn the_saved_key_mapping_round_trips() {
     drain(&mut rx);
 
     // Nothing saved yet: Java's empty payload.
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
     let empty = drain(&mut rx)
         .into_iter()
         .find(|p| is_ex(p, server_packets::opcodes::EX_UI_SETTING))
@@ -192,17 +182,14 @@ fn the_saved_key_mapping_round_trips() {
     for b in [7u8, 0, 200] {
         w.write_u8(b);
     }
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_SAVE_KEY_MAPPING, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_SAVE_KEY_MAPPING,
+        &w.into_bytes(),
     );
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
     let stored = drain(&mut rx)
         .into_iter()
         .find(|p| is_ex(p, server_packets::opcodes::EX_UI_SETTING))

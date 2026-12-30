@@ -48,7 +48,7 @@ fn script_value(world: &World, npc: i32) -> i32 {
 }
 
 fn player(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&ME).unwrap()
+    world.player(ME)
 }
 
 /// `Monster.isAutoAttackable`'s fake arm: open to a player only while flagged
@@ -64,17 +64,9 @@ fn who_may_attack_a_fake_player() {
         !is_auto_attackable(&world, ME, FPC),
         "unflagged, not fighting"
     );
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&FPC)
-        .unwrap()
-        .script_value = 1;
+    world.comp_mut::<model::npc::Npc>(FPC).script_value = 1;
     assert!(is_auto_attackable(&world, ME, FPC), "flagged");
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&FPC)
-        .unwrap()
-        .script_value = 0;
+    world.comp_mut::<model::npc::Npc>(FPC).script_value = 0;
     world.cfg.custom_misc.fake_player_auto_attackable = true;
     assert!(
         is_auto_attackable(&world, ME, FPC),
@@ -183,11 +175,7 @@ fn killing_a_clean_fake_player_is_a_pk() {
 #[test]
 fn killing_a_flagged_fake_player_is_a_pvp_kill() {
     let (mut world, _rx) = fake_world();
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&FPC)
-        .unwrap()
-        .script_value = 1;
+    world.comp_mut::<model::npc::Npc>(FPC).script_value = 1;
     fake_player::on_killed(&mut world, FPC, ME);
     assert_eq!((player(&world).pvp_kills, player(&world).pk_kills), (0, 0));
     world.cfg.custom_misc.fake_player_kill_pvp = true;
@@ -204,14 +192,7 @@ fn a_fake_player_killing_a_clean_player_turns_red() {
     world.cfg.custom_misc.fake_player_kill_karma = true;
     world.cfg.custom_misc.fake_player_kill_pvp = true;
     fake_player::on_player_killed(&mut world, ME, FPC);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&FPC)
-            .unwrap()
-            .reputation,
-        -150
-    );
+    assert_eq!(world.comp::<model::npc::Npc>(FPC).reputation, -150);
     fake_player::on_killed(&mut world, FPC, ME);
     assert_eq!(
         player(&world).pvp_kills,

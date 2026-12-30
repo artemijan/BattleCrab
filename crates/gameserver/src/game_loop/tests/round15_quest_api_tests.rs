@@ -113,19 +113,11 @@ fn api_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn event(world: &mut World, client: u32, ev: &str) {
-    handle_request_bypass_to_server(
-        world,
-        client,
-        &bypass_body(&format!("npc_{NPC_OID}_Script R15Api {ev}")),
-    );
+    bypass(world, client, &format!("npc_{NPC_OID}_Script R15Api {ev}"));
 }
 
 fn move_to(world: &mut World, oid: i32, x: i32) {
-    world
-        .objects
-        .get_component_mut::<Position>(&oid)
-        .expect("placed")
-        .x = x;
+    world.position_mut(oid).x = x;
 }
 
 fn sm_ids_of(pkts: &[Vec<u8>]) -> Vec<i16> {
@@ -334,6 +326,6 @@ fn script_drop_is_protected_for_the_player() {
     let (oid, owner, until) = ground.expect("dropped");
     assert_eq!((owner, until), (PLAYER, world.tick + 150));
     // The talker stands at (100, 0).
-    let at = world.objects.get_component::<Position>(&oid).unwrap();
+    let at = world.position(oid);
     assert_eq!((at.x, at.y), (100 + 30, -60));
 }

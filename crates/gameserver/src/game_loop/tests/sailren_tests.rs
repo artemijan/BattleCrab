@@ -5,7 +5,6 @@ use crate::game_loop::npc::bosses::sailren;
 
 use data::model::components::combat::Immobilized;
 use data::model::components::player::AdminFlags;
-use data::model::components::space::Position;
 use data::model::components::summons::SailrenWaveMob;
 
 const SAILREN: i32 = 29065;
@@ -100,11 +99,7 @@ fn sailren_enters_invulnerable_then_the_fight_begins() {
     let sailren = tagged(&mut world, SAILREN)[0];
 
     assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&sailren)
-            .unwrap()
-            .invul,
+        world.comp::<AdminFlags>(sailren).invul,
         "invulnerable during the intro"
     );
     assert!(
@@ -158,7 +153,7 @@ fn admitting_a_party_teleports_members_and_arms_the_wave() {
     let statue = statue(&mut world);
     sailren::enter_party(&mut world, 100, statue);
 
-    let pos = world.objects.get_component::<Position>(&200).unwrap();
+    let pos = world.position(200);
     assert_eq!(
         (pos.x, pos.y),
         (27549, -6638),
@@ -260,7 +255,7 @@ fn the_statue_gathers_who_stands_near_it() {
     let statue = statue(&mut world);
     sailren::enter_party(&mut world, 100, statue);
     let at = |world: &World, oid: i32| {
-        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        let p = world.position(oid);
         (p.x, p.y)
     };
     assert_eq!(
@@ -325,7 +320,7 @@ fn the_cube_sends_survivors_to_the_nearest_town() {
         &mut world, STATUE_OID, CUBIC, "Folk", 1, 27_644, -6_638, -2_008,
     );
     event(&mut world, STATUE_OID, "Sailren", "EXIT");
-    let p = world.objects.get_component::<Position>(&100).unwrap();
+    let p = world.position(100);
     assert_eq!((p.x, p.y), (5_000, 6_000), "the town of the nest's region");
 }
 
@@ -341,7 +336,7 @@ fn sailren_enters_with_his_cinematic() {
     sailren::handle_spawn_sailren(&mut world);
     let movie = find_npc_object_id(&mut world, MOVIE).expect("the camera pivot");
     {
-        let p = world.objects.get_component::<Position>(&movie).unwrap();
+        let p = world.position(movie);
         assert_eq!((p.x, p.y, p.z), (27_549, -6_638, -2_008 + 30));
     }
     let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());

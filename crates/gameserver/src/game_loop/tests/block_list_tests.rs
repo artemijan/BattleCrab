@@ -5,7 +5,6 @@ use super::*;
 use crate::game_loop::social::chat;
 use crate::game_loop::social::chat::block_list;
 use data::enums::ChatType;
-use data::model::Player;
 use data::model::components::player::AdminFlags;
 use db::DbCommand;
 use network::server_packets::{opcodes, sm_ids};
@@ -36,11 +35,7 @@ fn two_players(
     let a = ingame_player(world, 1, 2001, 0, 0, 0);
     let b = ingame_player(world, 2, 2002, 0, 0, 0);
     for oid in [2001, 2002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .expect("player")
-            .level = 40;
+        world.player_mut(oid).level = 40;
         world
             .objects
             .add_components(&oid, model::components::player::PlayerVariables::default());
@@ -134,17 +129,9 @@ fn the_block_refusals_each_have_their_own_answer() {
     // where *no* access level is a GM — so the real table has to be loaded or
     // this case silently exercises the ordinary-player path instead.
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&2002)
-        .unwrap()
-        .access_level = world.data.admin.highest_level();
+    world.player_mut(2002).access_level = world.data.admin.highest_level();
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&2002)
-            .unwrap()
-            .is_gm(&world.data),
+        world.player(2002).is_gm(&world.data),
         "fixture check: the target really is a GM"
     );
     drain(&mut rx_a);
@@ -154,11 +141,7 @@ fn the_block_refusals_each_have_their_own_answer() {
         vec![sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM]
     );
     assert!(!block_list::is_blocked(&world, 2001, 2002));
-    world
-        .objects
-        .get_component_mut::<Player>(&2002)
-        .unwrap()
-        .access_level = 0;
+    world.player_mut(2002).access_level = 0;
 
     // Blocking yourself: Java returns with **no** message at all.
     drain(&mut rx_a);
@@ -413,11 +396,7 @@ fn unblock_runs_the_same_refusals_as_block() {
     assert!(drain(&mut rx_a).is_empty(), "naming yourself is silent");
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&2002)
-        .unwrap()
-        .access_level = world.data.admin.highest_level();
+    world.player_mut(2002).access_level = world.data.admin.highest_level();
     block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2002")));
     assert_eq!(
         ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
@@ -496,7 +475,7 @@ fn group_channels_skip_a_member_who_blocked_the_speaker() {
     other.members = vec![clan_member_p(2003)];
     world.clans.insert(901, other);
     for (oid, clan_id) in [(2001, 900), (2002, 900), (2003, 901)] {
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         p.clan_id = clan_id;
         p.ally_id = 77;
     }
@@ -554,11 +533,7 @@ fn alliance_chat_outside_an_alliance_is_refused() {
     let (mut world, ..) = test_world();
     let (mut rx_a, mut rx_b) = two_players(&mut world);
     world.clans.insert(900, test_clan(900, 2001));
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .clan_id = 900;
+    world.player_mut(2001).clan_id = 900;
     drain(&mut rx_a);
     drain(&mut rx_b);
 
@@ -583,10 +558,11 @@ fn a_friend_invite_to_a_blocked_player_names_them_as_stored() {
     block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2002")));
     drain(&mut rx_a);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_FRIEND_INVITE], name_body("p2002")].concat(),
+        cop::REQUEST_FRIEND_INVITE,
+        name_body("p2002"),
     );
     let pkts = drain(&mut rx_a);
     let sm = pkts

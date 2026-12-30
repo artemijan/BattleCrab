@@ -114,12 +114,12 @@ fn an_area_trap_goes_off_on_a_monster_in_range() {
     let (mut world, mut rx) = trap_world();
     let oid = lay(&mut world, POISON_TRAP);
     advance_ticks(&mut world, 30);
-    assert!(!world.objects.get_component::<Trap>(&oid).unwrap().triggered);
+    assert!(!world.comp::<Trap>(oid).triggered);
 
     add_test_npc(&mut world, MOB, 20001, "Monster", 40, 150, 0, 0);
     drain(&mut rx.stranger);
     advance_ticks(&mut world, 12);
-    assert!(world.objects.get_component::<Trap>(&oid).unwrap().triggered);
+    assert!(world.comp::<Trap>(oid).triggered);
     assert!(
         saw(&mut rx.stranger, oid),
         "a triggered trap is shown to all"
@@ -146,14 +146,14 @@ fn fire_trap_waits_for_a_victim() {
     add_test_npc(&mut world, MOB, 20001, "Monster", 40, 250, 0, 0);
     advance_ticks(&mut world, 50);
     assert!(
-        !world.objects.get_component::<Trap>(&oid).unwrap().triggered,
+        !world.comp::<Trap>(oid).triggered,
         "the monster is outside 100"
     );
     crate::game_loop::npc::relocate_npc(&mut world, MOB, 80, 0, 0, 0);
-    let hp = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
+    let hp = world.vitals(MOB).cur_hp;
     drain(&mut rx.owner);
     advance_ticks(&mut world, 40);
-    assert!(world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp < hp);
+    assert!(world.vitals(MOB).cur_hp < hp);
     assert!(has_sm(
         &mut rx.owner,
         sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2

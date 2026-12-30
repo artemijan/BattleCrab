@@ -30,11 +30,7 @@ fn log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
 
 /// Runs 585, 586 or 774 to its reward at `level`.
 fn daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monster: i32, needed: i32) {
-    let level = world
-        .objects
-        .get_component::<model::Player>(&PLAYER)
-        .unwrap()
-        .level;
+    let level = world.player(PLAYER).level;
     talk(world, npc, quest);
     event(world, npc, quest, &format!("{npc_id}-04.htm"));
     assert_eq!(quest_cond(world, PLAYER, quest), Some(1), "{quest}");

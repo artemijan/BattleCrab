@@ -118,10 +118,7 @@ fn set_level_needs_a_target_and_reports_exp() {
     aim(&mut world, 7902);
     drain(&mut gm);
     gm_cmd(&mut world, "set_level 20");
-    assert_eq!(
-        world.objects.get_component::<Player>(&7902).unwrap().level,
-        20
-    );
+    assert_eq!(world.player(7902).level, 20);
     assert!(
         texts(&drain(&mut gm))
             .iter()
@@ -149,7 +146,7 @@ fn create_item_takes_an_enchant() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     // Vesper Dual Sword: `enchant_enabled` is set (Java's default is false).
     gm_cmd_confirmed(&mut world, "create_item 52 1 5");
-    let inv = world.objects.get_component::<Inventory>(&7901).unwrap();
+    let inv = world.bag(7901);
     let sword = inv
         .items()
         .iter()
@@ -354,10 +351,7 @@ fn setteam_without_a_target_is_the_usage() {
         texts(&drain(&mut gm)),
         vec!["Usage: //setteam <none|blue|red>"]
     );
-    assert_eq!(
-        world.objects.get_component::<Player>(&7901).unwrap().team,
-        0
-    );
+    assert_eq!(world.player(7901).team, 0);
 }
 
 /// `//atmosphere` needs a numeric duration; an unknown sky state is silent.

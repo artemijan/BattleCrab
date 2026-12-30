@@ -6,7 +6,6 @@ use super::level_80_tests::new_day;
 use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
-use data::model::components::space::Position;
 
 const ADENA: i32 = 57;
 const Q10288: &str = "Q10288_SecretMission";
@@ -58,7 +57,7 @@ fn q10288_and_q270_greymore() {
 
     // Aquilani's teleport, for whoever has finished.
     event(&mut world, aquilani, Q10288, "teleport");
-    let at = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let at = world.position(PLAYER);
     assert_eq!((at.x, at.y), (118833, -80589));
 }
 
@@ -109,11 +108,7 @@ const Q457: &str = "Q00457_LostAndFound";
 const GUMIEL: i32 = 32759;
 
 fn strand(world: &mut World, dx: i32) {
-    world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap()
-        .x += dx;
+    world.position_mut(PLAYER).x += dx;
 }
 
 fn start_escort(world: &mut World, gumiel: i32) {
@@ -184,11 +179,7 @@ fn q464_oath() {
     let holly = npc_here(&mut world, 30839);
     let tobias = npc_here(&mut world, 30297);
     let open = |world: &mut World| {
-        handle_request_bypass_to_server(
-            world,
-            1,
-            &bypass_body(&format!("item_{BOX_OID}_Script {Q464}")),
-        );
+        bypass(world, 1, &format!("item_{BOX_OID}_Script {Q464}"));
     };
     set_level(&mut world, PLAYER, 82);
     open(&mut world);

@@ -56,6 +56,8 @@ pub(crate) mod stats;
 mod tasks;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod testutils;
 pub(crate) mod time;
 pub(crate) mod upkeep;
 pub mod watchdog;

@@ -263,30 +263,15 @@ fn instance_doors_are_private_copies_toggled_independently() {
     assert_ne!(door_a, door_b, "distinct door objects");
     assert_eq!(instance_of(&world, door_a), a);
     assert!(
-        !world
-            .objects
-            .get_component::<InstanceDoorOpen>(&door_a)
-            .unwrap()
-            .0,
+        !world.comp::<InstanceDoorOpen>(door_a).0,
         "starts closed (template default)"
     );
 
     // Opening A's door leaves B's — and the shared collision grid — untouched.
     instances::open_close_door(&mut world, a, TEST_DOOR_ID, true);
+    assert!(world.comp::<InstanceDoorOpen>(door_a).0, "A's door opened");
     assert!(
-        world
-            .objects
-            .get_component::<InstanceDoorOpen>(&door_a)
-            .unwrap()
-            .0,
-        "A's door opened"
-    );
-    assert!(
-        !world
-            .objects
-            .get_component::<InstanceDoorOpen>(&door_b)
-            .unwrap()
-            .0,
+        !world.comp::<InstanceDoorOpen>(door_b).0,
         "B's copy of the same door id stays closed"
     );
     assert!(
@@ -348,19 +333,13 @@ fn enter_then_exit_round_trips_position_and_membership() {
     instances::enter(&mut world, 100, iid);
     assert_eq!(instance_of(&world, 100), iid, "player is inside");
     assert_eq!(world.instances.member_count(iid), 1);
-    let pos = world
-        .objects
-        .get_component::<Position>(&100)
-        .expect("position");
+    let pos = world.position(100);
     assert_eq!((pos.x, pos.y), (5000, 5000), "teleported to enter location");
 
     instances::exit(&mut world, 100);
     assert_eq!(instance_of(&world, 100), 0, "back in the overworld");
     assert_eq!(world.instances.member_count(iid), 0);
-    let pos = world
-        .objects
-        .get_component::<Position>(&100)
-        .expect("position");
+    let pos = world.position(100);
     assert_eq!(
         (pos.x, pos.y),
         (1000, 1000),
@@ -382,10 +361,7 @@ fn destroy_ousts_members_and_despawns_npcs() {
 
     assert!(!world.instances.contains(iid), "instance is gone");
     assert_eq!(instance_of(&world, 100), 0, "member ousted to overworld");
-    let pos = world
-        .objects
-        .get_component::<Position>(&100)
-        .expect("position");
+    let pos = world.position(100);
     assert_eq!((pos.x, pos.y), (1000, 1000), "ousted back to entry spot");
     assert!(
         world
@@ -417,11 +393,7 @@ fn instanced_npc_despawn_reaches_only_the_instance() {
     drain(&mut rx_in);
     drain(&mut rx_out);
 
-    let region = world
-        .objects
-        .get_component::<model::components::space::RegionCell>(&800)
-        .expect("npc region")
-        .0;
+    let region = world.comp::<model::components::space::RegionCell>(800).0;
     crate::game_loop::npc::death::despawn_npc(&mut world, 800, region);
 
     assert!(

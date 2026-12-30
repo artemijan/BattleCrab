@@ -162,7 +162,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.items().iter().all(|i| i.item_id != 15195),
         "pack consumed"
@@ -340,7 +340,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
     let earring_oids: Vec<i32> = {
-        let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+        let inv = world.bag(3001);
         inv.items()
             .iter()
             .filter(|i| i.item_id == 14966)
@@ -353,7 +353,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         "two separate earring instances, not one instance with count 2"
     );
     {
-        let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+        let inv = world.bag(3001);
         for oid in &earring_oids {
             assert_eq!(
                 inv.items()
@@ -393,7 +393,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
             data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.items().iter().any(|i| i.object_id == earring_oids[1]),
         "second earring still in the bag, not vanished"
@@ -497,7 +497,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.items().iter().any(|i| i.item_id == 15195),
         "pack not consumed when inventory is full"
@@ -669,7 +669,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert!(
         inv.items().iter().all(|i| i.item_id != 22599),
         "pack consumed"
@@ -871,7 +871,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let arrows = inv
         .items()
         .iter()
@@ -1045,7 +1045,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let blade = inv
         .items()
         .iter()
@@ -1068,7 +1068,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
 fn give_item_random_scales_counts_by_rate_extractable() {
     use data::item_data::kinds::ItemKind;
     use data::item_data::template::ItemTemplate;
-    use data::model::inventory::Inventory;
+
     use data::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -1105,7 +1105,7 @@ fn give_item_random_scales_counts_by_rate_extractable() {
     world.force_rolls([500_000]);
     effects::apply_skill_effects(&mut world, 3001, 3001, &skill);
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let arrows = inv
         .items()
         .iter()
@@ -1163,7 +1163,7 @@ fn a_capsule_enchant_range_is_rolled_per_instance() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     let mut enchants: Vec<i32> = inv
         .items()
         .iter()
@@ -1218,7 +1218,7 @@ fn an_extractable_pack_applies_the_rate_and_says_the_box_disappeared() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
 
-    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let inv = world.bag(3001);
     assert_eq!(inv.count_of(15230), 4, "2 x RateExtractable 2.0");
     assert_eq!(inv.count_of(15195), 0, "the pack is spent");
     let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);

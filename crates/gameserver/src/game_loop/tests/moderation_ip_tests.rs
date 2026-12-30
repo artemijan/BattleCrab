@@ -24,7 +24,7 @@ fn login_ban_relays_access_level_and_kicks_the_account() {
     let _victim = ingame_player_access(&mut world, 2, 7402, 0);
     drain_link(&mut link_rx);
 
-    on_packet(&mut world, 1, build_admin("login_ban bob"));
+    gm(&mut world, 1, "login_ban bob");
 
     // A ChangeAccessLevel(-1) was relayed to the login server.
     let cmds = drain_link(&mut link_rx);
@@ -49,7 +49,7 @@ fn login_unban_relays_a_zero_access_level() {
     let _gm = ingame_player_access(&mut world, 1, 7401, 100);
     drain_link(&mut link_rx);
 
-    on_packet(&mut world, 1, build_admin("login_unban bob"));
+    gm(&mut world, 1, "login_unban bob");
 
     assert!(drain_link(&mut link_rx).iter().any(|c| matches!(
         c,
@@ -67,11 +67,11 @@ fn find_ip_lists_only_matching_players() {
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("find_ip 127.0.0.1"));
+    gm(&mut world, 1, "find_ip 127.0.0.1");
     let html = last_html(&drain(&mut gm_rx)).expect("ipfind.htm");
     assert!(html.contains("P3001") && html.contains("P3002"), "{html}");
 
-    on_packet(&mut world, 1, build_admin("find_ip 10.0.0.9"));
+    gm(&mut world, 1, "find_ip 10.0.0.9");
     let html = last_html(&drain(&mut gm_rx)).expect("ipfind.htm");
     assert!(!html.contains("P3002"), "a different IP matches nobody");
 }
@@ -113,7 +113,7 @@ fn repair_queues_a_db_command_only_for_an_offline_character() {
     drain_db(&mut db_rx);
 
     // Offline target → a RepairCharacter command is queued.
-    on_packet(&mut world, 1, build_admin("repair Ghost"));
+    gm(&mut world, 1, "repair Ghost");
     assert!(
         drain_db(&mut db_rx).iter().any(|c| matches!(
             c,
@@ -125,7 +125,7 @@ fn repair_queues_a_db_command_only_for_an_offline_character() {
     // Online target → guarded, nothing queued (autosave would overwrite it).
     let _victim = ingame_player_access(&mut world, 2, 7402, 0); // name "P7402"
     drain_db(&mut db_rx);
-    on_packet(&mut world, 1, build_admin("repair P7402"));
+    gm(&mut world, 1, "repair P7402");
     assert!(
         !drain_db(&mut db_rx)
             .iter()

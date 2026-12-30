@@ -96,10 +96,7 @@ fn three_halls_and_spicula_zero() {
     pass(&mut world, 21);
     assert_eq!(clones(&world), 5);
     let clone = alive(&world, 19302..=19302)[0];
-    let hate = world
-        .objects
-        .get_component::<model::npc::AggroList>(&clone)
-        .unwrap();
+    let hate = world.comp::<model::npc::AggroList>(clone);
     assert!(hate.0.contains_key(&PLAYER), "they come for the player");
     slay(&mut world, 19299..=19304);
     assert!(!targetable(&world, boz));
@@ -174,10 +171,7 @@ fn spicula_zeros_skills() {
         (0.05, vec![15, 30, 15, 15, 29], Some(15238)),
         (0.05, vec![15, 30, 15, 15, 30], None),
     ] {
-        let v = world
-            .objects
-            .get_component_mut::<model::components::stats::Vitals>(&zero)
-            .unwrap();
+        let v = world.vitals_mut(zero);
         v.cur_hp = f64::from(v.max_hp) * hp;
         world
             .objects

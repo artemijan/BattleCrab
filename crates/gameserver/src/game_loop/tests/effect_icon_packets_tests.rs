@@ -240,9 +240,7 @@ fn server_object_info_replaces_npc_info_at_run_speed_zero() {
     let mut a_rx = ingame_caster(&mut world, 1, A, 0, 0);
     add_test_npc(&mut world, NPC_OID, 40001, "Monster", 5, 60, 0, 0);
     world
-        .objects
-        .get_component_mut::<model::components::stats::Speeds>(&NPC_OID)
-        .unwrap()
+        .comp_mut::<model::components::stats::Speeds>(NPC_OID)
         .run_spd = 0.0;
     drain(&mut a_rx);
 
@@ -250,11 +248,8 @@ fn server_object_info_replaces_npc_info_at_run_speed_zero() {
     let out = drain(&mut a_rx);
     assert!(!has_opcode(&out, 0x0C), "no NpcInfo");
     let t = world.data.npc_data.get(40001).unwrap();
-    let v = *world.objects.get_component::<Vitals>(&NPC_OID).unwrap();
-    let c = *world
-        .objects
-        .get_component::<model::components::space::Collision>(&NPC_OID)
-        .unwrap();
+    let v = *world.vitals(NPC_OID);
+    let c = *world.comp::<model::components::space::Collision>(NPC_OID);
     let mut w = PacketWriter::new();
     w.write_u8(0x92);
     w.write_i32(NPC_OID);
@@ -292,7 +287,7 @@ fn target_window_buffs_skip_toggles_and_name_their_caster() {
     land(&mut world, B, B, &toggle);
     land(&mut world, A, B, &timed_buff(9612, "TEST_BUFF", 60));
 
-    let buffs = world.objects.get_component::<Buffs>(&B).unwrap();
+    let buffs = world.comp::<Buffs>(B);
     let pkt = network::enter_world::ex_abnormal_status_update_from_target(
         B,
         buffs,
@@ -324,7 +319,7 @@ fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     let _a_rx = ingame_caster(&mut world, 1, A, 0, 0);
     land(&mut world, A, A, &timed_buff(9613, "TEST_LONG", 40_000));
 
-    let buffs = world.objects.get_component::<Buffs>(&A).unwrap();
+    let buffs = world.comp::<Buffs>(A);
     let row = buffs.0.iter().find(|b| b.skill_id == 9613).unwrap();
     let secs = row.remaining_secs(world.tick);
     assert!(secs > i16::MAX as i32);

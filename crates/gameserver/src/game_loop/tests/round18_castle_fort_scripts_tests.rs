@@ -22,19 +22,17 @@ fn chamberlain_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let mut clan = test_clan(CLAN, PLAYER);
     clan.castle_id = GLUDIO;
     world.clans.insert(CLAN, clan);
-    let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+    let p = world.player_mut(PLAYER);
     p.clan_id = CLAN;
     p.clan_leader = true;
     (world, rx)
 }
 
 fn chamberlain(world: &mut World, event: &str) {
-    handle_request_bypass_to_server(
+    bypass(
         world,
         1,
-        &bypass_body(&format!(
-            "npc_{CHAMBERLAIN_OID}_Script CastleChamberlain {event}"
-        )),
+        &format!("npc_{CHAMBERLAIN_OID}_Script CastleChamberlain {event}"),
     );
 }
 
@@ -124,22 +122,14 @@ fn a_siege_guard_click_attacks_within_600_and_never_talks() {
     let mut siege = siege_with_attacker(CASTLE);
     siege.in_progress = true;
     world.sieges.insert(CASTLE, siege);
-    world
-        .objects
-        .get_component_mut::<model::components::space::Position>(&PLAYER)
-        .unwrap()
-        .z = 700;
+    world.position_mut(PLAYER).z = 700;
     click(&mut world);
     assert!(
         world.objects.get_component::<Intent>(&PLAYER).is_none(),
         "too far above"
     );
 
-    world
-        .objects
-        .get_component_mut::<model::components::space::Position>(&PLAYER)
-        .unwrap()
-        .z = 0;
+    world.position_mut(PLAYER).z = 0;
     click(&mut world);
     assert!(
         world.objects.get_component::<Intent>(&PLAYER).is_some(),
@@ -157,10 +147,10 @@ fn valens_answers_and_wants_a_strider() {
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script WyvernManager RideWyvern")),
+        &format!("npc_{NPC_OID}_Script WyvernManager RideWyvern"),
     );
 
     assert!(has_sm(
@@ -179,17 +169,13 @@ fn the_clan_trader_refuses_a_member_without_the_right() {
     add_test_npc(&mut world, NPC_OID, 32024, "Folk", 75, 50, 0, 0);
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     world.clans.insert(77, test_clan(77, 0));
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     give_item(&mut world, PLAYER, 60_061, 9910, 10);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ClanTrader exchange-bo")),
+        &format!("npc_{NPC_OID}_Script ClanTrader exchange-bo"),
     );
 
     assert_eq!(count_of_item(&world, PLAYER, 9910), 10, "nothing taken");

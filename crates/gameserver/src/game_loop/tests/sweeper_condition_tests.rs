@@ -21,16 +21,9 @@ fn op_sweeper_speaks_and_the_sweep_stays_quiet() {
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let _other = ingame_caster(&mut world, 2, OTHER, 30, 0);
     add_test_npc(&mut world, MOB, 40778, "Monster", 5, 50, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&MOB)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(MOB).dead = true;
     {
-        let npc = world
-            .objects
-            .get_component_mut::<model::npc::Npc>(&MOB)
-            .unwrap();
+        let npc = world.comp_mut::<model::npc::Npc>(MOB);
         npc.spoiler_object_id = OTHER;
         npc.sweep_items = Some(vec![(57, 1)]);
     }
@@ -52,11 +45,7 @@ fn op_sweeper_speaks_and_the_sweep_stays_quiet() {
         [sm_ids::THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER]
     );
 
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&MOB)
-        .unwrap()
-        .spoiler_object_id = PLAYER;
+    world.comp_mut::<model::npc::Npc>(MOB).spoiler_object_id = PLAYER;
     assert!(
         crate::game_loop::skills::conditions::check_cast(&world, PLAYER, &sweeper, MOB).is_ok()
     );
@@ -80,12 +69,7 @@ fn op_sweeper_speaks_and_the_sweep_stays_quiet() {
         "Java's effect is silent"
     );
     assert!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&MOB)
-            .unwrap()
-            .sweep_items
-            .is_some(),
+        world.comp::<model::npc::Npc>(MOB).sweep_items.is_some(),
         "the loot stays on the corpse"
     );
 }

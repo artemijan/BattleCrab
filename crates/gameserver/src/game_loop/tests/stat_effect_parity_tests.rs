@@ -18,12 +18,7 @@ fn a_passive_vampiric_attack_reaches_the_stats() {
     let absorb = |w: &World| crate::game_loop::helpers::stat_add(w, OID, Stat::AbsorbDamagePercent);
     let before = absorb(&world);
 
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
-        .0
-        .insert(3842, 1);
+    world.comp_mut::<SkillBook>(OID).0.insert(3842, 1);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, OID);
     assert!(
         (absorb(&world) - before - 0.03).abs() < 1e-9,

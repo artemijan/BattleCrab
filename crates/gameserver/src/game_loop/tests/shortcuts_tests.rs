@@ -77,14 +77,7 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
 fn make_macro_validations() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let macros_of = |world: &World| {
-        world
-            .objects
-            .get_component::<Macros>(&3001)
-            .unwrap()
-            .entries
-            .len()
-    };
+    let macros_of = |world: &World| world.comp::<Macros>(3001).entries.len();
 
     // Empty name.
     shortcuts::handle_request_make_macro(
@@ -122,7 +115,7 @@ fn make_macro_validations() {
 
     // Macro cap: with more than 48 stored, registration is refused.
     {
-        let macros = world.objects.get_component_mut::<Macros>(&3001).unwrap();
+        let macros = world.comp_mut::<Macros>(3001);
         for i in 0..49 {
             macros.entries.push(Macro {
                 id: 2000 + i,
@@ -143,12 +136,7 @@ fn make_macro_validations() {
         sm_id(&rx.try_recv().unwrap()),
         server_packets::sm_ids::YOU_MAY_CREATE_UP_TO_48_MACROS
     );
-    world
-        .objects
-        .get_component_mut::<Macros>(&3001)
-        .unwrap()
-        .entries
-        .clear();
+    world.comp_mut::<Macros>(3001).entries.clear();
     assert!(
         drain_db(&mut db_rx).is_empty(),
         "no rejected macro persisted"
@@ -165,13 +153,7 @@ fn make_macro_validations() {
     assert_eq!(pkt[1], 1, "ADD");
     assert_eq!(i32::from_le_bytes([pkt[2], pkt[3], pkt[4], pkt[5]]), 1000);
     assert_eq!(macros_of(&world), 1);
-    let stored = world
-        .objects
-        .get_component::<Macros>(&3001)
-        .unwrap()
-        .get(1000)
-        .unwrap()
-        .clone();
+    let stored = world.comp::<Macros>(3001).get(1000).unwrap().clone();
     assert_eq!(stored.commands.len(), 2);
     assert_eq!(stored.commands[1].cmd, "/sit");
     // Memory-first: the macro lives in the Macros component; no per-action write.
@@ -189,16 +171,7 @@ fn make_macro_validations() {
     let pkt = rx.try_recv().unwrap();
     assert_eq!(pkt[1], 2, "MODIFY");
     assert_eq!(macros_of(&world), 1);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Macros>(&3001)
-            .unwrap()
-            .get(1000)
-            .unwrap()
-            .name,
-        "buffs2"
-    );
+    assert_eq!(world.comp::<Macros>(3001).get(1000).unwrap().name, "buffs2");
 }
 
 /// Deleting a macro removes it, cascade-deletes the panel slots holding it
@@ -223,14 +196,7 @@ fn delete_macro_cascades_panel_slots() {
         w.write_i32(1000);
         w.into_bytes()
     });
-    assert!(
-        world
-            .objects
-            .get_component::<Macros>(&3001)
-            .unwrap()
-            .entries
-            .is_empty()
-    );
+    assert!(world.comp::<Macros>(3001).entries.is_empty());
     assert!(
         player_shortcuts(&world, 3001).is_empty(),
         "macro slot cascade-deleted"

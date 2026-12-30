@@ -173,11 +173,7 @@ fn synthetic_buff(
 fn arm(world: &mut World, object_id: i32, item_id: i32) {
     // `world.data` is borrowed immutably while the inventory is borrowed
     // mutably, so the catalog has to come out of the ECS first.
-    let mut inv = world
-        .objects
-        .get_component::<Inventory>(&object_id)
-        .expect("test player has an inventory")
-        .clone();
+    let mut inv = world.bag(object_id).clone();
     let oid = inv.add_item(&world.data.item_data, 0x5000_0001, item_id, 1);
     inv.equip_item(
         &world.data.item_data,

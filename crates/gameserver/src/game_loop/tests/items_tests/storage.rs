@@ -8,7 +8,7 @@ use super::*;
 /// deposit survives relog).
 #[test]
 fn warehouse_deposit_withdraw_and_persist() {
-    use data::model::inventory::{Inventory, Warehouse};
+    use data::model::inventory::Warehouse;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -21,19 +21,8 @@ fn warehouse_deposit_withdraw_and_persist() {
         9400,
         data::model::components::commerce::ActiveWarehouse::Private,
     );
-    let inv_adena = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&9400)
-            .unwrap()
-            .count_of(57)
-    };
-    let wh_adena = |w: &World| {
-        w.objects
-            .get_component::<Warehouse>(&9400)
-            .unwrap()
-            .0
-            .count_of(57)
-    };
+    let inv_adena = |w: &World| w.bag(9400).count_of(57);
+    let wh_adena = |w: &World| w.comp::<Warehouse>(9400).0.count_of(57);
     let adena_oid = item_oid(&world, 9400, 57);
 
     // Deposit 400.
@@ -62,9 +51,7 @@ fn warehouse_deposit_withdraw_and_persist() {
 
     // Withdraw 150 back.
     let wh_oid = world
-        .objects
-        .get_component::<Warehouse>(&9400)
-        .unwrap()
+        .comp::<Warehouse>(9400)
         .0
         .items()
         .iter()
@@ -86,7 +73,6 @@ fn warehouse_deposit_withdraw_and_persist() {
 /// Crystal (D-grade) (1458) — but only with the Crystallize skill.
 #[test]
 fn crystallize_item_yields_crystals_when_skilled() {
-    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -108,15 +94,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
 
     // No skill → refused, boots keep.
     on_packet(&mut world, 1, crystallize(boots_oid));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9500)
-            .unwrap()
-            .count_of(40),
-        1,
-        "no skill, no crystallize"
-    );
+    assert_eq!(world.bag(9500).count_of(40), 1, "no skill, no crystallize");
 
     // Grant Crystallize (248) level 1, then crystallize.
     world
@@ -128,27 +106,21 @@ fn crystallize_item_yields_crystals_when_skilled() {
     // Java needs the estimate open first (`isInCrystallize`).
     on_packet(&mut world, 1, crystallize(boots_oid));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9500)
-            .unwrap()
-            .count_of(40),
+        world.bag(9500).count_of(40),
         1,
         "no estimate, no crystallize"
     );
     let mut estimate = Vec::new();
     estimate.extend_from_slice(&boots_oid.to_le_bytes());
     estimate.extend_from_slice(&1i64.to_le_bytes());
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            network::client_packets::ex_opcodes::REQUEST_CRYSTALLIZE_ESTIMATE,
-            &estimate,
-        ),
+        network::client_packets::ex_opcodes::REQUEST_CRYSTALLIZE_ESTIMATE,
+        &estimate,
     );
     on_packet(&mut world, 1, crystallize(boots_oid));
-    let inv = world.objects.get_component::<Inventory>(&9500).unwrap();
+    let inv = world.bag(9500);
     assert_eq!(inv.count_of(40), 0, "boots crystallized away");
     assert_eq!(
         inv.count_of(1458),
@@ -162,7 +134,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
 /// and confirm it persists with `loc="FREIGHT"`.
 #[test]
 fn freight_withdraw_and_persist() {
-    use data::model::inventory::{Freight, Inventory};
+    use data::model::inventory::Freight;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -194,21 +166,12 @@ fn freight_withdraw_and_persist() {
     on_packet(&mut world, 1, withdraw);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Freight>(&9600)
-            .unwrap()
-            .0
-            .count_of(57),
+        world.comp::<Freight>(9600).0.count_of(57),
         180,
         "180 left in freight"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9600)
-            .unwrap()
-            .count_of(57),
+        world.bag(9600).count_of(57),
         120,
         "120 withdrawn to inventory"
     );
@@ -236,7 +199,6 @@ fn freight_withdraw_and_persist() {
 #[test]
 fn freight_send_delivers_to_an_offline_character() {
     use data::model::components::player::LastFolkNpc;
-    use data::model::inventory::Inventory;
 
     let (mut world, mut db, _link) = quest_test_world();
     world.data.item_data = dist::items_owned();
@@ -276,11 +238,7 @@ fn freight_send_delivers_to_an_offline_character() {
     drain(&mut rx);
 
     // `package_deposit` → the account's other characters.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_package_deposit")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_package_deposit"));
     let list = drain(&mut rx)
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::PACKAGE_TO_LIST)
@@ -316,7 +274,7 @@ fn freight_send_delivers_to_an_offline_character() {
     w.write_i64(4);
     on_packet(&mut world, 1, w.into_bytes());
 
-    let inv = world.objects.get_component::<Inventory>(&9901).unwrap();
+    let inv = world.bag(9901);
     assert_eq!(inv.count_of(FREIGHTABLE), 6, "4 items left the sender");
     assert_eq!(inv.count_of(57), 4_000, "the 1000-adena fee was charged");
     let cmds = drain_db(&mut db);
@@ -348,7 +306,6 @@ fn freight_send_delivers_to_an_offline_character() {
 #[test]
 fn freight_send_refuses_bad_items_and_strangers() {
     use data::model::components::player::LastFolkNpc;
-    use data::model::inventory::Inventory;
 
     let (mut world, _db, _link) = quest_test_world();
     world.data.item_data = dist::items_owned();
@@ -384,11 +341,7 @@ fn freight_send_refuses_bad_items_and_strangers() {
     w.write_i64(100);
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9903)
-            .unwrap()
-            .count_of(57),
+        world.bag(9903).count_of(57),
         5_000,
         "a non-freightable item is refused, fee included"
     );
@@ -401,7 +354,7 @@ fn freight_send_refuses_bad_items_and_strangers() {
     w.write_i32(crystal);
     w.write_i64(5);
     on_packet(&mut world, 1, w.into_bytes());
-    let inv = world.objects.get_component::<Inventory>(&9903).unwrap();
+    let inv = world.bag(9903);
     assert_eq!(inv.count_of(10649), 5, "nothing was sent to a stranger");
     assert_eq!(inv.count_of(57), 5_000, "and no fee was taken");
 }
@@ -480,10 +433,7 @@ fn freight_send_refuses_one_stack_named_twice_offline() {
     send_package(&mut world, 9912, &lines);
     assert!(freight_rows(&mut db, 9912).is_empty(), "direct send");
 
-    let inv = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&9911)
-        .unwrap();
+    let inv = world.bag(9911);
     assert_eq!(inv.count_of(10649), 10, "the stack stays");
     assert_eq!(inv.count_of(57), 5_000, "no fee");
 }
@@ -491,23 +441,23 @@ fn freight_send_refuses_one_stack_named_twice_offline() {
 /// The same request to a recipient who is in game.
 #[test]
 fn freight_send_refuses_one_stack_named_twice_online() {
-    use data::model::inventory::{Freight, Inventory};
+    use data::model::inventory::Freight;
     let (mut world, _rx, _db) = freight_sender(9913, &[(10649, 10)]);
     let _alt = ingame_player_access(&mut world, 2, 9914, 0);
     let feather = item_oid(&world, 9913, 10649);
 
     send_package(&mut world, 9914, &[(feather, 9), (feather, 10)]);
 
-    let freight = world.objects.get_component::<Freight>(&9914).unwrap();
+    let freight = world.comp::<Freight>(9914);
     assert_eq!(freight.0.count_of(10649), 0, "nothing arrived");
-    let inv = world.objects.get_component::<Inventory>(&9913).unwrap();
+    let inv = world.bag(9913);
     assert_eq!(inv.count_of(10649), 10, "the stack stays");
     assert_eq!(inv.count_of(57), 5_000, "no fee");
 
     // A plain send of the stack still arrives.
     world.tick += 1_000;
     send_package(&mut world, 9914, &[(feather, 4)]);
-    let freight = world.objects.get_component::<Freight>(&9914).unwrap();
+    let freight = world.comp::<Freight>(9914);
     assert_eq!(freight.0.count_of(10649), 4);
 }
 
@@ -537,10 +487,7 @@ fn freight_send_carries_two_different_items() {
     let mut rows = freight_rows(&mut db, 9916);
     rows.sort_unstable();
     assert_eq!(rows, [(10649, 4), (second, 10)]);
-    let inv = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&9915)
-        .unwrap();
+    let inv = world.bag(9915);
     assert_eq!((inv.count_of(10649), inv.count_of(second)), (6, 0));
     assert_eq!(inv.count_of(57), 3_000, "1,000 a line");
 }
@@ -552,12 +499,7 @@ fn removing_more_than_the_stack_takes_nothing() {
     let (mut world, ..) = freight_sender(9917, &[(10649, 10)]);
     let feather = item_oid(&world, 9917, 10649);
     assert!(inventory::remove_inventory_item_change(&mut world, 9917, feather, 11).is_none());
-    let held = |w: &World| {
-        w.objects
-            .get_component::<data::model::inventory::Inventory>(&9917)
-            .unwrap()
-            .count_of(10649)
-    };
+    let held = |w: &World| w.bag(9917).count_of(10649);
     assert_eq!(held(&world), 10);
     assert!(inventory::remove_inventory_item_change(&mut world, 9917, feather, 10).is_some());
     assert_eq!(held(&world), 0);
@@ -580,9 +522,7 @@ fn freight_reaches_a_recipient_who_is_here_without_a_client() {
     let feather = item_oid(&world, 9918, 10649);
     let _alt = ingame_player(&mut world, 2, 9919, 0, 0, 0);
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&9919)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(9919)
         .stance_until_tick = world.tick + 100;
     on_disconnect(&mut world, 2);
     assert!(world.objects.has_component::<Player>(&9919), "lingers");

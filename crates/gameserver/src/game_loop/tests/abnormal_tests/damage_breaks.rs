@@ -65,7 +65,7 @@ fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
     land(&mut world, STUN_ID, VICTIM);
     // 18 s left on a 9 s stun: the doubled duration.
     let now = world.tick;
-    for b in &mut world.objects.get_component_mut::<Buffs>(&VICTIM).unwrap().0 {
+    for b in &mut world.comp_mut::<Buffs>(VICTIM).0 {
         if b.skill_id == STUN_ID {
             b.expires_at_tick = now + 180;
         }

@@ -117,10 +117,11 @@ fn chat_admin_refuses_in_javas_words() {
 #[test]
 fn a_player_without_the_right_gets_nothing() {
     let (mut world, _m, mut t) = moderation_world();
-    on_packet(
+    send(
         &mut world,
         2,
-        [vec![cop::SAY2], say2_body(".banchat P3001", 0, None)].concat(),
+        cop::SAY2,
+        say2_body(".banchat P3001", 0, None),
     );
     assert!(texts(&drain(&mut t)).is_empty());
     assert!(!punishment::is_chat_banned(&world, MOD));
@@ -296,12 +297,7 @@ fn learn(world: &mut World, id: i32, operate: &str) {
         operate_code: operate.into(),
         ..Default::default()
     });
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&MOD)
-        .unwrap()
-        .0
-        .insert(id, 1);
+    world.comp_mut::<SkillBook>(MOD).0.insert(id, 1);
 }
 
 /// The skill page lists seven a page without passives, toggles and siege

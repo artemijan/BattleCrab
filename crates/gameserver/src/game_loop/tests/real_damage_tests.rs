@@ -17,7 +17,7 @@ fn real_damage(power: f64, per: bool) -> Skill {
 }
 
 fn set_hp(world: &mut World, oid: i32, hp: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     (v.max_hp, v.cur_hp) = (100_000, hp);
 }
 

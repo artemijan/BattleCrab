@@ -67,11 +67,7 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let _ = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let ally_rx = ingame_caster(&mut world, 2, ALLY, 0, 100);
     add_test_npc(&mut world, VICTIM, 20001, "Monster", 5, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&ALLY)
-        .unwrap()
-        .class_id = PHOENIX_KNIGHT;
+    world.player_mut(ALLY).class_id = PHOENIX_KNIGHT;
     world.objects.add_components(&ALLY, TargetRef(Some(VICTIM)));
     (world, ally_rx)
 }
@@ -116,18 +112,14 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
     assert_eq!(offer(&mut rx), None);
 
     world.objects.add_components(&ALLY, TargetRef(Some(VICTIM)));
-    world
-        .objects
-        .get_component_mut::<Player>(&ALLY)
-        .unwrap()
-        .class_id = 88;
+    world.player_mut(ALLY).class_id = 88;
     world
         .objects
         .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     assert_eq!(offer(&mut rx), None, "a fourth-class Duelist");
 
-    let p = world.objects.get_component_mut::<Player>(&ALLY).unwrap();
+    let p = world.player_mut(ALLY);
     (p.class_id, p.race) = (PHOENIX_KNIGHT, 6);
     world
         .objects
@@ -135,11 +127,7 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     assert_eq!(offer(&mut rx), None, "an Ertheia");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&ALLY)
-        .unwrap()
-        .race = 0;
+    world.player_mut(ALLY).race = 0;
     world.objects.add_components(&ALLY, AlterSkillActive);
     world
         .objects
@@ -159,12 +147,7 @@ fn a_chain_skill_on_cooldown_is_not_offered() {
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(chain.clone());
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&ALLY)
-        .unwrap()
-        .0
-        .insert(10250, 1);
+    world.comp_mut::<SkillBook>(ALLY).0.insert(10250, 1);
     crate::game_loop::skills::cast::add_time_stamp(&mut world, ALLY, &chain, 30_000);
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
@@ -193,12 +176,7 @@ fn using_a_skill_withdraws_the_offer() {
         ..Default::default()
     };
     world.data.skill_data.insert_for_test(any);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&ALLY)
-        .unwrap()
-        .0
-        .insert(9722, 1);
+    world.comp_mut::<SkillBook>(ALLY).0.insert(9722, 1);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     drain(&mut rx);
 

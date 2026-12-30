@@ -3,8 +3,6 @@
 
 use super::*;
 
-use data::model::components::stats::Vitals;
-
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 const MOB_ID: i32 = 43000;
@@ -29,7 +27,7 @@ fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 fn place(world: &mut World, npc_id: i32, cur_hp: f64) -> i32 {
     add_test_npc(world, NPC_OID, npc_id, "Monster", 20, 100, 0, 0);
-    let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+    let v = world.vitals_mut(NPC_OID);
     // `add_test_npc` hard-codes a 100/50 pool; raise it *before* setting the
     // current values, or `cur_hp` lands above `max_hp` and the regen tick
     // (rightly) treats the mob as already full.
@@ -69,7 +67,7 @@ fn a_wounded_mob_heals_at_its_template_rate() {
 fn regen_stops_at_full_hp() {
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 995.0);
-    let max = world.objects.get_component::<Vitals>(&oid).unwrap().max_hp as f64;
+    let max = world.vitals(oid).max_hp as f64;
 
     regen(&mut world, 5);
 
@@ -80,11 +78,7 @@ fn regen_stops_at_full_hp() {
 fn a_dead_mob_does_not_regenerate() {
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 0.0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(oid).dead = true;
 
     regen(&mut world, 5);
 
@@ -95,11 +89,7 @@ fn a_dead_mob_does_not_regenerate() {
 fn mp_regenerates_too() {
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 500.0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_mp = 100.0;
+    world.vitals_mut(oid).cur_mp = 100.0;
 
     regen(&mut world, 1);
 
@@ -185,16 +175,8 @@ fn a_full_hp_mob_broadcasts_nothing() {
     let (mut world, _db, _l) = regen_world();
     let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let oid = place(&mut world, MOB_ID, 500.0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_hp = world.objects.get_component::<Vitals>(&oid).unwrap().max_hp as f64;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_mp = world.objects.get_component::<Vitals>(&oid).unwrap().max_mp as f64;
+    world.vitals_mut(oid).cur_hp = world.vitals(oid).max_hp as f64;
+    world.vitals_mut(oid).cur_mp = world.vitals(oid).max_mp as f64;
     let _ = drain(&mut out);
 
     regen(&mut world, 3);
@@ -232,11 +214,7 @@ fn regen_buffs_move_an_npcs_rate() {
     use data::model::stats::{Stat, StatModifierType};
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 500.0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_mp = 100.0;
+    world.vitals_mut(oid).cur_mp = 100.0;
     let effect = |stat, mode, amount| data::model::skill::effects::StatModifierEffect {
         stat,
         mode,
@@ -265,8 +243,5 @@ fn regen_buffs_move_an_npcs_rate() {
     regen(&mut world, 1);
 
     assert_eq!(hp(&world, oid), 518.5);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp,
-        104.0
-    );
+    assert_eq!(world.vitals(oid).cur_mp, 104.0);
 }

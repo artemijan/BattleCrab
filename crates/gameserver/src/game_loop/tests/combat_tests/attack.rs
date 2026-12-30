@@ -11,11 +11,7 @@ fn action_on_monster_colors_target_and_never_talks() {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 3, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 8;
+    world.player_mut(3001).level = 8;
 
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     assert_eq!(
@@ -161,7 +157,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     let ctrl_click = [vec![cop::ATTACK], attack_request_body(npc_oid)].concat();
     on_packet(&mut world, 1, ctrl_click.clone());
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         Some(npc_oid),
         "0x01 selects the clicked target"
     );
@@ -218,13 +214,14 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     // Shift-attack the far mob, selected first (a request on an unselected
     // target only selects it): engages, same as a plain click.
     set_target(&mut world, 1, 3001, Some(npc_oid));
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::ATTACK], attack_request_body_shift(npc_oid, true)].concat(),
+        cop::ATTACK,
+        attack_request_body_shift(npc_oid, true),
     );
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+        world.comp::<TargetRef>(3001).0,
         Some(npc_oid),
         "the target stays selected"
     );
@@ -251,11 +248,7 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     );
 
     // A plain (non-shift) attack behaves identically.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ATTACK], attack_request_body(npc_oid)].concat(),
-    );
+    send(&mut world, 1, cop::ATTACK, attack_request_body(npc_oid));
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),
@@ -322,20 +315,9 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
         "player swung after closing in"
     );
     assert!(nvit(&world, npc_oid).cur_hp < 5000.0, "monster took damage");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention,
-        NpcIntention::Attack
-    );
+    assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Attack);
     assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&npc_oid)
-            .unwrap()
-            .running,
+        world.comp::<Speeds>(npc_oid).running,
         "aggroed monsters run"
     );
     assert!(

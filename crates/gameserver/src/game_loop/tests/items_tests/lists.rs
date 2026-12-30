@@ -89,11 +89,7 @@ fn request_item_list_sends_both_phases_of_both_lists() {
 fn inventory_update_header_and_augment_block() {
     let (mut world, mut rx, _) = bag();
     let sword = item_oid(&world, 9900, 2551);
-    world
-        .objects
-        .get_component_mut::<data::model::inventory::Inventory>(&9900)
-        .unwrap()
-        .set_augmentation(sword, 0, 111, 222);
+    world.bag_mut(9900).set_augmentation(sword, 0, 111, 222);
     let changes = inventory::modified_changes(&world, 9900, &[sword]);
     inventory::send_inventory_update(&world, 9900, changes);
     let out = drain(&mut rx);

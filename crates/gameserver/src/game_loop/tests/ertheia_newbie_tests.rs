@@ -55,15 +55,12 @@ pub(super) fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedRecei
 }
 
 pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
 pub(super) fn complete(world: &mut World, quest: &str) {
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
 }
 
@@ -77,7 +74,7 @@ fn quest_started(world: &World, quest: &str) -> bool {
 
 /// Next to `npc`, by a real teleport (the region cell follows).
 fn stand_by(world: &mut World, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
+    let p = *world.position(npc);
     crate::game_loop::death::teleport_player(world, PLAYER, p.x + 30, p.y, p.z);
 }
 
@@ -254,11 +251,8 @@ fn q10735_runs_the_faeron_training_grounds() {
         "exit_instance",
     );
     advance_world(&mut world, 10);
-    let ayanthe_pos = *world.objects.get_component::<Position>(&ayanthe).unwrap();
-    let me = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
+    let ayanthe_pos = *world.position(ayanthe);
+    let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (ayanthe_pos.x + 30, ayanthe_pos.y, ayanthe_pos.z);
     let (id, teacher) = enter(&mut world);
     assert!(instance_npcs(&world, id, FLOATO2).is_empty());
@@ -508,11 +502,7 @@ fn q10742_brings_ricky_home() {
     assert_eq!(caves.len(), 3);
     let cave = quest_var_int(&world, PLAYER, Q10742, "cave");
     let cave_id = |world: &mut World, oid: i32| -> i32 {
-        let (t, g, n) = world
-            .objects
-            .get_component::<model::npc::Npc>(&oid)
-            .unwrap()
-            .spawn_ref;
+        let (t, g, n) = world.comp::<model::npc::Npc>(oid).spawn_ref;
         world.data.spawn_data.spawns[t].groups[g].npcs[n].parameters["caveId"]
             .parse()
             .unwrap()
@@ -545,7 +535,7 @@ fn q10742_brings_ricky_home() {
 
     // Back at Leira's, with Ricky beside.
     stand_by(&mut world, leira);
-    let me = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let me = *world.position(PLAYER);
     // As if Ricky had walked along: drop the leg in flight, then place him.
     world
         .objects
@@ -651,10 +641,7 @@ fn q10745_runs_the_karaphon_habitat() {
 
     // Back at cond 1 (by hand), the penalty still bars the way.
     {
-        let qs = world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&PLAYER)
-            .unwrap();
+        let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
         qs.0.get_mut(Q10745)
             .unwrap()
             .vars
@@ -665,10 +652,7 @@ fn q10745_runs_the_karaphon_habitat() {
     assert!(has_sm(&drain(&mut rx), 2100), "may not re-enter yet");
     assert!(world.instances.allowed_instance_of(PLAYER).is_none());
     {
-        let qs = world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&PLAYER)
-            .unwrap();
+        let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
         qs.0.get_mut(Q10745)
             .unwrap()
             .vars
@@ -773,7 +757,7 @@ fn q10746_sends_the_player_to_gludin() {
     talk(&mut world, astiel, Q10746);
     assert_eq!(quest_cond(&world, PLAYER, Q10746), Some(2));
     event(&mut world, astiel, Q10746, "33948-03.html");
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     assert_eq!((p.x, p.y), (-80684, 149770), "Gludin");
     let levian = npc_here(&mut world, 30037);
     talk(&mut world, levian, Q10746);

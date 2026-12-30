@@ -123,11 +123,7 @@ fn an_item_leaving_the_bag_leaves_the_panel() {
     assert_eq!(player_shortcuts(&world, PLAYER).len(), 1);
     drain(&mut rx);
 
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .remove_by_object_id(0x4000_0001, 10);
+    world.bag_mut(PLAYER).remove_by_object_id(0x4000_0001, 10);
     crate::game_loop::items::item_lock::drop_requests_of_removed(&mut world, PLAYER);
 
     assert!(player_shortcuts(&world, PLAYER).is_empty());
@@ -152,11 +148,7 @@ fn deleting_a_shot_shortcut_disarms_its_auto_use() {
         1,
         &shortcut_reg_body(1, 3, 0x4000_0001, 0),
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .auto_shots = vec![SOULSHOT_D, OTHER_SHOT];
+    world.player_mut(PLAYER).auto_shots = vec![SOULSHOT_D, OTHER_SHOT];
     drain(&mut rx);
 
     shortcuts::handle_request_short_cut_del(&mut world, 1, &3i32.to_le_bytes());
@@ -200,14 +192,7 @@ fn a_macro_name_in_use_is_refused() {
         sm_id(&rx.try_recv().unwrap()),
         server_packets::sm_ids::ENTER_THE_NAME_OF_THE_MACRO
     );
-    let count = |world: &World| {
-        world
-            .objects
-            .get_component::<Macros>(&PLAYER)
-            .unwrap()
-            .entries
-            .len()
-    };
+    let count = |world: &World| world.comp::<Macros>(PLAYER).entries.len();
     assert_eq!(count(&world), 1);
 
     shortcuts::handle_request_make_macro(
@@ -265,7 +250,7 @@ fn sayune_jumper(map_id: i32) -> World {
 }
 
 fn pos(world: &World) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y, p.z)
 }
 

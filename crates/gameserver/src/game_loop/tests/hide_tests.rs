@@ -42,18 +42,13 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
     world
         .objects
         .add_components(&OTHER, TargetRef(Some(PLAYER)));
-    world
-        .objects
-        .get_component_mut::<data::model::npc::AggroList>(&MOB)
-        .unwrap()
-        .0
-        .insert(
-            PLAYER,
-            data::model::npc::AggroInfo {
-                hate: 100.0,
-                damage: 0.0,
-            },
-        );
+    world.comp_mut::<data::model::npc::AggroList>(MOB).0.insert(
+        PLAYER,
+        data::model::npc::AggroInfo {
+            hate: 100.0,
+            damage: 0.0,
+        },
+    );
     // …and has turned on them: its AI target is what `Hide` looks for.
     world
         .objects
@@ -77,14 +72,7 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
             .and_then(|t| t.0),
         None
     );
-    assert!(
-        world
-            .objects
-            .get_component::<data::model::npc::AggroList>(&MOB)
-            .unwrap()
-            .0
-            .is_empty()
-    );
+    assert!(world.comp::<data::model::npc::AggroList>(MOB).0.is_empty());
 
     effects::handle_buff_expire(&mut world, PLAYER, 922);
     assert!(!hidden(&world, PLAYER));
@@ -102,20 +90,12 @@ fn detection_reveals_a_hidden_stranger_only() {
     assert!(hidden(&world, OTHER));
 
     for oid in [PLAYER, OTHER] {
-        world
-            .objects
-            .get_component_mut::<data::model::Player>(&oid)
-            .unwrap()
-            .clan_id = 7;
+        world.player_mut(oid).clan_id = 7;
     }
     land(&mut world, PLAYER, OTHER, 933);
     assert!(hidden(&world, OTHER));
 
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&OTHER)
-        .unwrap()
-        .clan_id = 8;
+    world.player_mut(OTHER).clan_id = 8;
     land(&mut world, PLAYER, OTHER, 933);
     assert!(!hidden(&world, OTHER));
     assert!(!crate::game_loop::skills::abnormal::has_buff(

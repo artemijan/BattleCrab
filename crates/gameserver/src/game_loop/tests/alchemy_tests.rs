@@ -23,11 +23,9 @@ fn alchemist() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.data = dist::game_data_owned();
     world.id_pool = 0x4500_0000..0x4500_0100;
     let mut rx = ingame_player(&mut world, 1, ME, 83_400, 148_600, -3400);
-    world.objects.get_component_mut::<Player>(&ME).unwrap().race = ERTHEIA;
+    world.player_mut(ME).race = ERTHEIA;
     world
-        .objects
-        .get_component_mut::<SkillBook>(&ME)
-        .unwrap()
+        .comp_mut::<SkillBook>(ME)
         .0
         .extend([(WINDY, 2), (CUBE, 1)]);
     drain(&mut rx);
@@ -90,12 +88,7 @@ fn an_unknown_recipe_a_fight_and_a_store_stop_the_alchemist() {
     assert_eq!(convert(&mut world, &mut rx, 1, 3).0, 1);
     assert_eq!(count_of(&world, ME, AIR_STONE), 1000);
 
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&ME)
-        .unwrap()
-        .0
-        .insert(WINDY, 3);
+    world.comp_mut::<SkillBook>(ME).0.insert(WINDY, 3);
     // Grade 2: 80%, and 80 itself is a miss.
     world.force_rolls([79, 80]);
     let (failed, made, spoiled, _) = convert(&mut world, &mut rx, 2, 3);
@@ -115,7 +108,7 @@ fn an_unknown_recipe_a_fight_and_a_store_stop_the_alchemist() {
     assert!(has_sm(&out, sm_ids::YOU_CANNOT_USE_ALCHEMY_DURING_BATTLE));
     world.objects.add_components(&ME, stance(0));
 
-    let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
+    let p = world.player_mut(ME);
     p.store_type = 1;
     let (failed, .., out) = convert(&mut world, &mut rx, 1, 3);
     assert_eq!(failed, 1);

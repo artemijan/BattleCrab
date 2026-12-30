@@ -42,7 +42,7 @@ fn setup() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn buy(world: &mut World, item_id: i32, count: i32) {
     let body = [item_id.to_le_bytes(), count.to_le_bytes()].concat();
-    on_packet(world, 1, ex_packet(exop::EX_PLEDGE_ITEM_BUY, &body));
+    send_ex(world, 1, exop::EX_PLEDGE_ITEM_BUY, &body);
 }
 
 fn buy_result(pkts: &[Vec<u8>]) -> Option<i32> {
@@ -57,7 +57,7 @@ fn buy_result(pkts: &[Vec<u8>]) -> Option<i32> {
 #[test]
 fn item_list_marks_locked_products() {
     let (mut world, mut rx) = setup();
-    on_packet(&mut world, 1, ex_packet(exop::EX_PLEDGE_ITEM_LIST, &[]));
+    send_ex(&mut world, 1, exop::EX_PLEDGE_ITEM_LIST, &[]);
     let pkts = drain(&mut rx);
     let p = pkts
         .iter()
@@ -82,19 +82,12 @@ fn item_list_marks_locked_products() {
 #[test]
 fn buying_spends_fame_and_gives_the_item() {
     let (mut world, mut rx) = setup();
-    world
-        .objects
-        .get_component_mut::<Player>(&BUYER)
-        .unwrap()
-        .fame = 5000;
+    world.player_mut(BUYER).fame = 5000;
     buy(&mut world, SCROLL, 2);
     let pkts = drain(&mut rx);
     assert_eq!(buy_result(&pkts), Some(0));
     assert_eq!(count_of_item(&world, BUYER, SCROLL), 2);
-    assert_eq!(
-        world.objects.get_component::<Player>(&BUYER).unwrap().fame,
-        1000
-    );
+    assert_eq!(world.player(BUYER).fame, 1000);
     assert!(has_system_message(
         &pkts,
         server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1
@@ -118,11 +111,7 @@ fn buy_refusals() {
     assert_eq!(buy_result(&drain(&mut rx)), Some(3));
 
     world.clans.get_mut(&CLAN).unwrap().level = 10;
-    world
-        .objects
-        .get_component_mut::<Player>(&BUYER)
-        .unwrap()
-        .fame = 2000;
+    world.player_mut(BUYER).fame = 2000;
     buy(&mut world, DETECTOR, 1);
     assert_eq!(buy_result(&drain(&mut rx)), Some(3), "no adena");
     give_item(&mut world, BUYER, 0x4000_0001, 57, 600_000);
@@ -135,11 +124,7 @@ fn buy_refusals() {
         server_packets::sm_ids::S1_ADENA_DISAPPEARED
     ));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&BUYER)
-        .unwrap()
-        .clan_id = 0;
+    world.player_mut(BUYER).clan_id = 0;
     buy(&mut world, SCROLL, 1);
     assert_eq!(buy_result(&drain(&mut rx)), Some(1));
 }

@@ -20,7 +20,7 @@ fn accepted_duel(
     let a = ingame_caster(world, 1, A, 0, 0);
     let b = ingame_caster(world, 2, B, 100, 0);
     for oid in [A, B] {
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
@@ -80,7 +80,7 @@ fn the_1v1_countdown_waits_3_then_20_seconds_and_is_silent_at_4() {
     assert!(has_sm(&pkts, sm_ids::LET_THE_DUEL_BEGIN));
     assert!(world.duels[&id].ends_at_tick > 0, "the duel is live");
     // Team aura on: A blue, B red.
-    let team = |oid| world.objects.get_component::<Player>(&oid).unwrap().team;
+    let team = |oid| world.player(oid).team;
     assert_eq!((team(A), team(B)), (1, 2));
 }
 
@@ -113,7 +113,7 @@ fn a_win_kneels_then_ends_with_the_message_before_ex_duel_end() {
     .expect("result message");
     let end = position_of(&pkts, |p| is_ex(p, opcodes::EX_DUEL_END)).expect("ExDuelEnd");
     assert!(won < end, "message first");
-    let team = |oid| world.objects.get_component::<Player>(&oid).unwrap().team;
+    let team = |oid| world.player(oid).team;
     assert_eq!((team(A), team(B)), (0, 0), "aura off");
 }
 
@@ -147,19 +147,12 @@ fn a_cancelled_duel_does_not_restore_vitals() {
     let (mut world, _db, _l) = cast_test_world();
     let (_oa, _ob) = accepted_duel(&mut world);
     advance_ticks(&mut world, 260);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&A)
-        .unwrap()
-        .cur_hp = 5.0;
-    world.objects.get_component_mut::<Position>(&B).unwrap().x = 50_000;
+    world.vitals_mut(A).cur_hp = 5.0;
+    world.position_mut(B).x = 50_000;
 
     advance_ticks(&mut world, 11);
     assert!(world.duels.is_empty(), "cancelled at once");
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&A).unwrap().cur_hp,
-        5.0
-    );
+    assert_eq!(world.vitals(A).cur_hp, 5.0);
     assert!(!world.objects.has_component::<DuelRef>(&A));
 }
 
@@ -202,7 +195,7 @@ fn live_party_duel_between(
     let mut rxs = Vec::new();
     for (i, &oid) in team_a.iter().chain(team_b).enumerate() {
         rxs.push(ingame_caster(world, i as u32 + 1, oid, i as i32 * 40, 0));
-        let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+        let v = world.vitals_mut(oid);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
@@ -236,7 +229,7 @@ fn party_duel_panels_come_before_ready() {
     let panel = position_of(&pkts, |p| is_ex(p, opcodes::EX_DUEL_UPDATE_USER_INFO)).expect("panel");
     let ready = position_of(&pkts, |p| is_ex(p, opcodes::EX_DUEL_READY)).expect("ready");
     assert!(panel < ready);
-    let team = |oid| world.objects.get_component::<Player>(&oid).unwrap().team;
+    let team = |oid| world.player(oid).team;
     assert_eq!((team(2202), team(2204)), (1, 2));
 }
 
@@ -247,7 +240,7 @@ fn a_member_leaving_his_party_leaves_the_party_duel() {
     let (mut world, _db, _l) = cast_test_world();
     let _rxs = live_party_duel_between(&mut world, &[2201, 2202, 2205], &[2203, 2204]);
     let id = *world.duels.keys().next().unwrap();
-    let party = world.objects.get_component::<PartyRef>(&2201).unwrap().0;
+    let party = world.comp::<PartyRef>(2201).0;
     crate::game_loop::party::remove_party_member(
         &mut world,
         party,
@@ -255,14 +248,10 @@ fn a_member_leaving_his_party_leaves_the_party_duel() {
         crate::game_loop::party::LeaveType::Left,
     );
 
-    let team = |world: &World, oid| world.objects.get_component::<Player>(&oid).unwrap().team;
+    let team = |world: &World, oid| world.player(oid).team;
     assert!(!world.objects.has_component::<DuelRef>(&2205));
     assert_eq!(team(&world, 2205), 0);
-    assert_eq!(
-        world.objects.get_component::<Position>(&2205).unwrap().x,
-        80,
-        "back home"
-    );
+    assert_eq!(world.position(2205).x, 80, "back home");
     // The next check of the duel finds nothing to end it for.
     advance_ticks(&mut world, 11);
     assert!(world.duels.contains_key(&id), "the rest fight on");
@@ -280,9 +269,7 @@ fn a_party_breaking_up_ends_the_party_duel() {
     let _rxs = live_party_duel(&mut world);
     let id = *world.duels.keys().next().unwrap();
     let party = world
-        .objects
-        .get_component::<data::model::components::social::PartyRef>(&2201)
-        .unwrap()
+        .comp::<data::model::components::social::PartyRef>(2201)
         .0;
     // Two members: the leave disbands the party, both leave — 2201 is the
     // leader, so the whole duel ends with no result.
@@ -295,12 +282,8 @@ fn a_party_breaking_up_ends_the_party_duel() {
     assert!(!world.duels.contains_key(&id), "the leader's leave ends it");
     for (oid, x) in [(2201, 0), (2202, 40), (2203, 80), (2204, 120)] {
         assert!(!world.objects.has_component::<DuelRef>(&oid), "{oid}");
-        assert_eq!(
-            world.objects.get_component::<Position>(&oid).unwrap().x,
-            x,
-            "{oid} back home"
-        );
-        assert_eq!(world.objects.get_component::<Player>(&oid).unwrap().team, 0);
+        assert_eq!(world.position(oid).x, x, "{oid} back home");
+        assert_eq!(world.player(oid).team, 0);
     }
 }
 
@@ -359,13 +342,7 @@ fn a_dropped_cursed_weapon_is_the_looters_for_15_seconds() {
         .position(|c| c.item_id == ZARICHE)
         .unwrap();
     let ground = world.cursed_weapons[idx].dropped_item_oid;
-    let wielded = |world: &World| {
-        world
-            .objects
-            .get_component::<Player>(&6202)
-            .unwrap()
-            .cursed_weapon_equipped_id
-    };
+    let wielded = |world: &World| world.player(6202).cursed_weapon_equipped_id;
 
     // At once, and in the last tick of the 15 s.
     for wait in [0, 149] {
@@ -415,20 +392,16 @@ fn removing_a_skill_resends_the_panel_per_slot() {
     let (mut world, _db, _l) = cast_test_world();
     let mut rx = ingame_caster(&mut world, 1, A, 0, 0);
     for (slot, id) in [(0, 1177), (1, 1177), (2, 1015)] {
-        world
-            .objects
-            .get_component_mut::<Shortcuts>(&A)
-            .unwrap()
-            .put(Shortcut {
-                slot,
-                page: 0,
-                kind: ShortcutType::Skill,
-                id,
-                level: 1,
-                sub_level: 0,
-                character_type: 1,
-                shared_reuse_group: -1,
-            });
+        world.comp_mut::<Shortcuts>(A).put(Shortcut {
+            slot,
+            page: 0,
+            kind: ShortcutType::Skill,
+            id,
+            level: 1,
+            sub_level: 0,
+            character_type: 1,
+            shared_reuse_group: -1,
+        });
     }
     drain(&mut rx);
     crate::game_loop::client::shortcuts::remove_skill_shortcuts(&mut world, A, 1177);

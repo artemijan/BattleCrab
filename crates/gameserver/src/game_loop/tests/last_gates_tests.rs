@@ -66,13 +66,9 @@ fn castle_guards_stand_fast_and_spare_other_defenders() {
     }
     let guard = npc_here(&mut world, 35010);
     for (side, hated) in [(2, false), (1, true)] {
-        world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .siege_state = side;
+        world.player_mut(PLAYER).siege_state = side;
         hit(&mut world, guard, 1);
-        let aggro = world.objects.get_component::<AggroList>(&guard).unwrap();
+        let aggro = world.comp::<AggroList>(guard);
         assert_eq!(aggro.0[&PLAYER].hate > 0.0, hated);
     }
 }
@@ -84,7 +80,7 @@ fn an_open_item_window_holds_one_back() {
     give_item(&mut world, PLAYER, 999_400, 57, 1000);
     let mut deposit = |world: &mut World| {
         drain(&mut rx);
-        handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{keeper}_DepositP")));
+        bypass(world, 1, &format!("npc_{keeper}_DepositP"));
         // `WareHouseDepositList`
         drain(&mut rx).iter().any(|p| p[0] == 0x41)
     };

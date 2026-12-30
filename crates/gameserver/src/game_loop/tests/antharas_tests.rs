@@ -26,10 +26,7 @@ fn spawned(world: &mut World) -> usize {
 }
 
 fn state(world: &World) -> AntharasMinions {
-    *world
-        .objects
-        .get_component::<AntharasMinions>(&ANTHARAS_OID)
-        .unwrap()
+    *world.comp::<AntharasMinions>(ANTHARAS_OID)
 }
 
 fn set_state(world: &mut World, count: i32, multiplier: i32) {
@@ -367,11 +364,7 @@ fn the_leader_brings_only_nearby_members() {
     let _rx2 = ingame_caster(&mut world, 2, MEMBER, 20, 0);
     let straggler = MEMBER + 1;
     let _rx3 = ingame_caster(&mut world, 3, straggler, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Position>(&straggler)
-        .unwrap()
-        .x = 500_000;
+    world.position_mut(straggler).x = 500_000;
     make_party(
         &mut world,
         &[LEADER, MEMBER, straggler],
@@ -509,10 +502,7 @@ fn skill_world(target_at: (i32, i32)) -> (World, db::CmdRx, UnboundedReceiver<Lo
 }
 
 fn wound_to(world: &mut World, fraction: f64) {
-    let v = world
-        .objects
-        .get_component_mut::<Vitals>(&ANTHARAS_OID)
-        .unwrap();
+    let v = world.vitals_mut(ANTHARAS_OID);
     v.cur_hp = v.max_hp as f64 * fraction;
 }
 
@@ -536,11 +526,7 @@ fn choose(world: &mut World, rolls: &[i32]) -> Option<Choice> {
 fn the_tail_sweep_is_gated_on_world_west_not_on_facing() {
     // Due west, well inside 1423 units.
     let (mut world, _db, _l) = skill_world((-800, 0));
-    world
-        .objects
-        .get_component_mut::<Position>(&ANTHARAS_OID)
-        .unwrap()
-        .heading = 0; // facing east
+    world.position_mut(ANTHARAS_OID).heading = 0; // facing east
     let c = choose(&mut world, &[0]).unwrap();
     assert_eq!(
         c.skill_id, ANTH_TAIL,
@@ -549,11 +535,7 @@ fn the_tail_sweep_is_gated_on_world_west_not_on_facing() {
 
     // Same distance, due east — the mirror position, and no tail.
     let (mut world, _db, _l) = skill_world((800, 0));
-    world
-        .objects
-        .get_component_mut::<Position>(&ANTHARAS_OID)
-        .unwrap()
-        .heading = 32_768; // facing west
+    world.position_mut(ANTHARAS_OID).heading = 32_768; // facing west
     let c = choose(&mut world, &[0, 99, 99, 99, 99, 1, 99]).unwrap();
     assert_ne!(
         c.skill_id, ANTH_TAIL,
@@ -659,10 +641,7 @@ fn a_hit_makes_antharas_cast() {
     let mut rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&ANTHARAS_OID)
-            .unwrap();
+        let v = world.vitals_mut(ANTHARAS_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
@@ -702,10 +681,7 @@ fn a_second_hit_mid_cast_starts_nothing() {
     let mut rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&ANTHARAS_OID)
-            .unwrap();
+        let v = world.vitals_mut(ANTHARAS_OID);
         v.max_mp = 10_000;
         v.cur_mp = 10_000.0;
     }
@@ -958,7 +934,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
         .objects
         .add_components(&LEADER, LastFolkNpc(heart_oid));
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Antharas ENTER"));
+    bypass(&mut world, 1, "Script Antharas ENTER");
 
     let pos = world
         .objects
@@ -995,7 +971,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
         pos.z,
     );
     world.objects.add_components(&LEADER, LastFolkNpc(cube_oid));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Antharas EXIT"));
+    bypass(&mut world, 1, "Script Antharas EXIT");
     let pos = world
         .objects
         .get_component::<Position>(&LEADER)
@@ -1094,11 +1070,7 @@ fn the_death_cube_teleports_out_through_the_router() {
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
-    world
-        .objects
-        .get_component_mut::<Position>(&KILLER)
-        .unwrap()
-        .z = LAIR_POINT.2; // beside the cube, deep underground
+    world.position_mut(KILLER).z = LAIR_POINT.2; // beside the cube, deep underground
     add_test_npc(
         &mut world,
         ANTHARAS_OID,
@@ -1115,7 +1087,7 @@ fn the_death_cube_teleports_out_through_the_router() {
 
     // The killer stands beside the cube; the named bypass reaches teleportOut.
     world.objects.add_components(&KILLER, LastFolkNpc(cube_oid));
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Antharas EXIT"));
+    bypass(&mut world, 1, "Script Antharas EXIT");
 
     let pos = world
         .objects
@@ -1138,11 +1110,7 @@ fn clear_zone_ousts_players_and_despawns_the_cube_through_the_loop() {
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
-    world
-        .objects
-        .get_component_mut::<Position>(&KILLER)
-        .unwrap()
-        .z = LAIR_POINT.2; // the lair sits deep underground
+    world.position_mut(KILLER).z = LAIR_POINT.2; // the lair sits deep underground
     add_test_npc(
         &mut world,
         ANTHARAS_OID,
@@ -1214,7 +1182,7 @@ fn casting_skill(world: &World, oid: i32) -> Option<i32> {
 }
 
 fn give_mp(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.max_mp = 100_000;
     v.cur_mp = 100_000.0;
 }
@@ -1261,11 +1229,7 @@ fn the_regen_beat_stops_when_antharas_dies() {
     fighting_antharas(&mut world);
     world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = 3; // DEAD
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&ANTHARAS_OID)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(ANTHARAS_OID).dead = true;
     let before = world.scheduler.len();
 
     crate::game_loop::npc::bosses::antharas::handle_set_regen(&mut world, ANTHARAS_OID);
@@ -1337,10 +1301,7 @@ fn a_fifteen_minute_idle_resets_antharas() {
         0,
         "reverted to ALIVE"
     );
-    let p = world
-        .objects
-        .get_component::<Position>(&ANTHARAS_OID)
-        .unwrap();
+    let p = world.position(ANTHARAS_OID);
     assert_eq!(
         (p.x, p.y, p.z),
         (185_708, 114_298, -8_216),
@@ -1406,10 +1367,7 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
     crate::game_loop::npc::bosses::antharas::on_behemoth_killed(&mut world, AP_PLAYER);
     assert_eq!(state(&world).count, 10);
 
-    let p = world
-        .objects
-        .get_component_mut::<Position>(&AP_PLAYER)
-        .unwrap();
+    let p = world.position_mut(AP_PLAYER);
     (p.x, p.y, p.z) = (179_011, 114_871, -7_704);
     crate::game_loop::npc::bosses::antharas::on_behemoth_killed(&mut world, AP_PLAYER);
     assert_eq!(state(&world).count, 9);
@@ -1438,16 +1396,8 @@ fn start_move_walks_and_names_a_hero() {
         -7_623,
     );
     let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 180_000, 114_850);
-    world
-        .objects
-        .get_component_mut::<Position>(&AP_PLAYER)
-        .unwrap()
-        .z = -7_700;
-    world
-        .objects
-        .get_component_mut::<model::Player>(&AP_PLAYER)
-        .unwrap()
-        .is_hero = true;
+    world.position_mut(AP_PLAYER).z = -7_700;
+    world.player_mut(AP_PLAYER).is_hero = true;
     while rx.try_recv().is_ok() {}
 
     crate::game_loop::npc::bosses::antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 5);
@@ -1487,11 +1437,7 @@ fn the_death_camera_follows_antharas() {
         -7_704,
     );
     let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 179_100, 114_871);
-    world
-        .objects
-        .get_component_mut::<Position>(&AP_PLAYER)
-        .unwrap()
-        .z = -7_704;
+    world.position_mut(AP_PLAYER).z = -7_704;
     while rx.try_recv().is_ok() {}
 
     crate::game_loop::npc::bosses::antharas::on_antharas_killed(&mut world, ANTHARAS_OID);
@@ -1522,7 +1468,7 @@ fn a_restart_while_waiting_rearms_the_clock() {
     world.grand_bosses.get_mut(&ANTHARAS).unwrap().status = 1; // WAITING
     crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(ANTHARAS).first().expect("restored");
-    let p = *world.objects.get_component::<Position>(&oid).unwrap();
+    let p = *world.position(oid);
     assert_eq!((p.x, p.y, p.z), (185_708, 114_298, -8_221));
     let wait = world.cfg.grand_boss.antharas_wait_minutes.max(1) as u64 * 600;
     advance_ticks(&mut world, wait + 1);
@@ -1587,11 +1533,7 @@ fn a_strider_rider_is_hindered_by_antharas() {
         },
     );
     let _rx = ingame_player(&mut world, 3, AP_PLAYER, 20, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&AP_PLAYER)
-        .unwrap()
-        .mount_type = 1; // STRIDER
+    world.player_mut(AP_PLAYER).mount_type = 1; // STRIDER
     world.data.skill_data.insert_for_test(Skill {
         id: 4258,
         level: 1,
@@ -1801,7 +1743,7 @@ fn arriving_raises_the_storm_and_its_bombers() {
     let bombers = npc_oids_where(&mut world, |n| n.npc_id == BOMBER);
     assert_eq!(bombers.len(), 6, "six from the one point the dist test has");
     for b in &bombers {
-        let p = *world.objects.get_component::<Position>(b).unwrap();
+        let p = *world.position(*b);
         let (dx, dy) = ((p.x - 177_229).abs(), (p.y - 113_298).abs());
         assert!(
             (50..=100).contains(&dx) && (50..=100).contains(&dy),
@@ -1845,10 +1787,7 @@ fn a_walk_that_does_not_arrive_is_retried_then_forced() {
         set_position(&mut world, ANTHARAS_OID, (179_011, 114_871, -7_704));
     }
     crate::game_loop::npc::bosses::antharas::handle_fear_move_timeover(&mut world, ANTHARAS_OID);
-    let p = *world
-        .objects
-        .get_component::<Position>(&ANTHARAS_OID)
-        .unwrap();
+    let p = *world.position(ANTHARAS_OID);
     assert_eq!(
         (p.x, p.y, p.z),
         (FEAR_POINT.0, FEAR_POINT.1, FEAR_POINT.2 + 5),
@@ -2061,9 +2000,7 @@ fn check_attack_wears_the_threat_down() {
     crate::game_loop::npc::bosses::antharas::handle_check_attack(&mut world, ANTHARAS_OID);
 
     let t = world
-        .objects
-        .get_component::<crate::game_loop::npc::bosses::boss_threat::BossThreat>(&ANTHARAS_OID)
-        .unwrap()
+        .comp::<crate::game_loop::npc::bosses::boss_threat::BossThreat>(ANTHARAS_OID)
         .slots;
     assert_eq!(t, [(301, 4_993), (302, 8), (303, 2_996)]);
 }
@@ -2079,11 +2016,7 @@ fn the_heart_gathers_members_by_3d_distance_from_itself() {
     let _rx2 = ingame_caster(&mut world, 2, MEMBER, 900, 0);
     let below = MEMBER + 1;
     let _rx3 = ingame_caster(&mut world, 3, below, 500, 0);
-    world
-        .objects
-        .get_component_mut::<Position>(&below)
-        .unwrap()
-        .z = -900;
+    world.position_mut(below).z = -900;
     make_party(
         &mut world,
         &[LEADER, MEMBER, below],

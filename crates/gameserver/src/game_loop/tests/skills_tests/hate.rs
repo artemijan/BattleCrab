@@ -53,13 +53,13 @@ fn resisted_debuff_still_aggros_monster() {
 
     // The debuff resisted (the resist line fired above), yet the mob is now
     // attacking the caster: `callSkill` woke its AI + added hate regardless.
-    let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
+    let ai = world.comp::<NpcAi>(npc_oid);
     assert_eq!(
         ai.intention,
         NpcIntention::Attack,
         "resisted debuff still wakes the mob"
     );
-    let aggro = world.objects.get_component::<AggroList>(&npc_oid).unwrap();
+    let aggro = world.comp::<AggroList>(npc_oid);
     assert!(
         aggro.0.contains_key(&3001),
         "the caster is on the mob's aggro list"
@@ -112,13 +112,13 @@ mod hate_effects {
         let skill = hate_skill(&world, 28, "Aggression", SkillEffect::GetAgro);
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
-        let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
+        let ai = world.comp::<NpcAi>(npc_oid);
         assert_eq!(
             ai.intention,
             NpcIntention::Attack,
             "the mob intends to attack"
         );
-        let aggro = world.objects.get_component::<AggroList>(&npc_oid).unwrap();
+        let aggro = world.comp::<AggroList>(npc_oid);
         let caster_hate = aggro.0.get(&3001).map(|i| i.hate).unwrap_or(0.0);
         let decoy_hate = aggro.0.get(&DECOY).map(|i| i.hate).unwrap_or(0.0);
         assert!(
@@ -139,21 +139,9 @@ mod hate_effects {
 
         let up = hate_skill(&world, 15, "Charm", SkillEffect::AddHate { power: 500.0 });
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &up);
+        assert_eq!(world.comp::<AggroList>(npc_oid).0[&3001].hate, 500.0);
         assert_eq!(
-            world
-                .objects
-                .get_component::<AggroList>(&npc_oid)
-                .unwrap()
-                .0[&3001]
-                .hate,
-            500.0
-        );
-        assert_eq!(
-            world
-                .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .unwrap()
-                .intention,
+            world.comp::<NpcAi>(npc_oid).intention,
             NpcIntention::Attack,
             "positive power wakes the AI"
         );
@@ -161,12 +149,7 @@ mod hate_effects {
         let down = hate_skill(&world, 15, "Charm", SkillEffect::AddHate { power: -800.0 });
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &down);
         assert_eq!(
-            world
-                .objects
-                .get_component::<AggroList>(&npc_oid)
-                .unwrap()
-                .0[&3001]
-                .hate,
+            world.comp::<AggroList>(npc_oid).0[&3001].hate,
             -300.0,
             "lowered by 800, not floored"
         );
@@ -200,7 +183,7 @@ mod hate_effects {
 
         apply_bad_skill_aggro_for_test(&mut world, 3001, npc_oid, &bluff);
 
-        let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
+        let ai = world.comp::<NpcAi>(npc_oid);
         assert_ne!(
             ai.intention,
             NpcIntention::Attack,
@@ -208,12 +191,7 @@ mod hate_effects {
         );
         // The -effectPoint hate still landed.
         assert_eq!(
-            world
-                .objects
-                .get_component::<AggroList>(&npc_oid)
-                .unwrap()
-                .0[&3001]
-                .hate,
+            world.comp::<AggroList>(npc_oid).0[&3001].hate,
             1.0,
             "only the AI wake is suppressed, not the hate"
         );
@@ -231,14 +209,7 @@ mod hate_effects {
         assert!(!plain.has_hate_effect());
 
         apply_bad_skill_aggro_for_test(&mut world, 3001, npc_oid, &plain);
-        assert_eq!(
-            world
-                .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .unwrap()
-                .intention,
-            NpcIntention::Attack,
-        );
+        assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Attack,);
     }
 
     /// `DeleteTopAgro` (Mischief 10526): only the most-hated entry drops, to
@@ -250,11 +221,7 @@ mod hate_effects {
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
         add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
         add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
-        world
-            .objects
-            .get_component_mut::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention = NpcIntention::Attack;
+        world.comp_mut::<NpcAi>(npc_oid).intention = NpcIntention::Attack;
         world.force_rolls([0]);
 
         let skill = hate_skill(
@@ -266,17 +233,10 @@ mod hate_effects {
         assert!(skill.has_hate_effect());
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
-        let aggro = world.objects.get_component::<AggroList>(&npc_oid).unwrap();
+        let aggro = world.comp::<AggroList>(npc_oid);
         assert_eq!(aggro.0[&DECOY].hate, 0.0, "the top entry stops hating");
         assert_eq!(aggro.0[&3001].hate, 50.0, "the rest stay");
-        assert_eq!(
-            world
-                .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .unwrap()
-                .intention,
-            NpcIntention::Active
-        );
+        assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Active);
     }
 
     /// `DeleteHate` (Eva's Serenade 1273/Peace 1075/Repose 1034): a
@@ -291,11 +251,7 @@ mod hate_effects {
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
         add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
         add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
-        world
-            .objects
-            .get_component_mut::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention = NpcIntention::Attack;
+        world.comp_mut::<NpcAi>(npc_oid).intention = NpcIntention::Attack;
         // The first roll is `apply_skill_effects`' unconditional magic-crit
         // roll (999_999 → no crit, irrelevant here); the second is the
         // effect's own chance roll (0, well under the 80/100 chance).
@@ -310,20 +266,11 @@ mod hate_effects {
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
         assert!(
-            world
-                .objects
-                .get_component::<AggroList>(&npc_oid)
-                .unwrap()
-                .0
-                .is_empty(),
+            world.comp::<AggroList>(npc_oid).0.is_empty(),
             "the whole list is wiped, not just the caster's entry"
         );
         assert_eq!(
-            world
-                .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .unwrap()
-                .intention,
+            world.comp::<NpcAi>(npc_oid).intention,
             NpcIntention::Active,
             "the mob disengages"
         );
@@ -425,11 +372,7 @@ mod hate_effects {
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
         add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
         add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
-        world
-            .objects
-            .get_component_mut::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention = NpcIntention::Attack;
+        world.comp_mut::<NpcAi>(npc_oid).intention = NpcIntention::Attack;
         world.force_rolls([0]);
 
         let skill = hate_skill(
@@ -440,18 +383,14 @@ mod hate_effects {
         );
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
-        let aggro = world.objects.get_component::<AggroList>(&npc_oid).unwrap();
+        let aggro = world.comp::<AggroList>(npc_oid);
         assert_eq!(
             aggro.0[&3001].hate, 0.0,
             "only the caster's own hate is zeroed"
         );
         assert_eq!(aggro.0[&DECOY].hate, 900.0, "the decoy's hate is untouched");
         assert_eq!(
-            world
-                .objects
-                .get_component::<NpcAi>(&npc_oid)
-                .unwrap()
-                .intention,
+            world.comp::<NpcAi>(npc_oid).intention,
             NpcIntention::Active,
             "the AI still disengages wholesale, matching Java"
         );
@@ -477,11 +416,7 @@ fn healing_beside_a_fighting_mob_draws_its_hate_onto_the_healer() {
     let _tank_rx = ingame_caster(&mut world, 2, 3002, 60, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 10, 80, 0, 0);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&mob)
-        .unwrap()
-        .intention = NpcIntention::Attack;
+    world.comp_mut::<NpcAi>(mob).intention = NpcIntention::Attack;
     // The mob's target is the tank — never the healer.
     crate::game_loop::npc::minions::add_hate(&mut world, mob, 3002, 500.0);
     assert_eq!(

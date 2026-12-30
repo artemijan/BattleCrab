@@ -4,7 +4,7 @@
 use super::abnormal_time_change_tests::world;
 use super::*;
 use data::model::components::combat::Casting;
-use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::components::stats::PlayerVitals;
 use data::model::npc::AggroList;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -136,9 +136,7 @@ fn shift_target_moves_the_hate() {
     let (mut world, _rx) = world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     world
-        .objects
-        .get_component_mut::<AggroList>(&NPC_OID)
-        .unwrap()
+        .comp_mut::<AggroList>(NPC_OID)
         .0
         .entry(PLAYER)
         .or_default()
@@ -153,7 +151,7 @@ fn shift_target_moves_the_hate() {
     };
     world.force_rolls([0; 8]);
     effects::apply_skill_effects(&mut world, PLAYER, OTHER, &shift);
-    let aggro = world.objects.get_component::<AggroList>(&NPC_OID).unwrap();
+    let aggro = world.comp::<AggroList>(NPC_OID);
     assert!(!aggro.0.contains_key(&PLAYER));
     assert_eq!(aggro.0.get(&OTHER).map(|i| i.hate), Some(500.0));
 }
@@ -163,12 +161,9 @@ fn shift_target_moves_the_hate() {
 fn hp_cp_heal_spills_into_cp() {
     let (mut world, [mut a, mut b]) = world();
     {
-        let v = world.objects.get_component_mut::<Vitals>(&OTHER).unwrap();
+        let v = world.vitals_mut(OTHER);
         (v.max_hp, v.cur_hp) = (1000, 900.0);
-        let p = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&OTHER)
-            .unwrap();
+        let p = world.comp_mut::<PlayerVitals>(OTHER);
         (p.max_cp, p.cur_cp) = (1000, 0.0);
     }
     let heal = Skill {
@@ -182,16 +177,8 @@ fn hp_cp_heal_spills_into_cp() {
     drain(&mut a);
     drain(&mut b);
     effects::apply_skill_effects(&mut world, PLAYER, OTHER, &heal);
-    let hp = world
-        .objects
-        .get_component::<Vitals>(&OTHER)
-        .unwrap()
-        .cur_hp;
-    let cp = world
-        .objects
-        .get_component::<PlayerVitals>(&OTHER)
-        .unwrap()
-        .cur_cp;
+    let hp = world.vitals(OTHER).cur_hp;
+    let cp = world.comp::<PlayerVitals>(OTHER).cur_cp;
     assert_eq!((hp, cp), (1000.0, 200.0));
     let out = drain(&mut b);
     assert!(has_sm(

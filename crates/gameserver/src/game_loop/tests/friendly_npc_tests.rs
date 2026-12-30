@@ -24,8 +24,8 @@ fn spawn(world: &mut World, npc_id: i32, dx: i32) -> i32 {
 }
 
 fn distance_2d(world: &World, a: i32, b: i32) -> f64 {
-    let pa = world.objects.get_component::<Position>(&a).unwrap();
-    let pb = world.objects.get_component::<Position>(&b).unwrap();
+    let pa = world.position(a);
+    let pb = world.position(b);
     f64::from(pa.x - pb.x).hypot(f64::from(pa.y - pb.y))
 }
 
@@ -71,7 +71,7 @@ fn a_friendly_npc_ignores_a_players_blow() {
         10.0,
         game_loop::combat::DamageHit::default(),
     );
-    let aggro = world.objects.get_component::<AggroList>(&officer).unwrap();
+    let aggro = world.comp::<AggroList>(officer);
     assert!(aggro.0.is_empty());
     assert_eq!(intention(&world, officer), NpcIntention::Active);
 }
@@ -104,7 +104,7 @@ fn a_friendly_npc_attacks_the_monster_that_hit_it_once_calm_ends() {
         "still calm"
     );
     advance_world(&mut world, 10);
-    let ai = world.objects.get_component::<NpcAi>(&officer).unwrap();
+    let ai = world.comp::<NpcAi>(officer);
     assert_eq!((ai.intention, ai.target), (NpcIntention::Attack, operative));
     advance_world(&mut world, 100);
     assert!(hp_of(&world, operative) < full, "the officer swung");

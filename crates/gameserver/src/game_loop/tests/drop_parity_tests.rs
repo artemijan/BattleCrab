@@ -540,11 +540,7 @@ fn drop_lists_match_java_across_the_grid() {
     for (name, t) in templates() {
         for killer_level in [1, 18, 20, 22, 30, 45, 60] {
             for seed in 0..40u64 {
-                world
-                    .objects
-                    .get_component_mut::<Player>(&killer)
-                    .expect("killer")
-                    .level = killer_level;
+                world.player_mut(killer).level = killer_level;
 
                 let script = Rolls::seeded(seed, 64);
                 world.forced_rolls.borrow_mut().clear();
@@ -584,11 +580,7 @@ fn drop_lists_match_java_across_the_grid() {
 #[test]
 fn adena_does_not_spend_the_occurrence_budget() {
     let (mut world, killer) = drop_test_world();
-    world
-        .objects
-        .get_component_mut::<Player>(&killer)
-        .expect("killer")
-        .level = 20;
+    world.player_mut(killer).level = 20;
     let mut t = data::npc_data::default_template(90010);
     t.level = 20;
     t.drop_list_death = vec![

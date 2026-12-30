@@ -10,7 +10,6 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::items::ground_items;
 use crate::game_loop::stats::passive_skills;
 use crate::game_loop::{admin, npc};
-use data::model::Player;
 
 const ZARICHE: i32 = 8190; // Demonic Sword Zariche
 const MONSTER_OID: i32 = 0x0400_0000;
@@ -126,11 +125,7 @@ fn cursed_killer_still_rolls_the_drop() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
     let _rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER_OID)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8689;
+    world.player_mut(KILLER_OID).cursed_weapon_equipped_id = 8689;
     add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
 
     world.force_roll(0);
@@ -207,7 +202,7 @@ fn pickup_curses_the_finder() {
     // Real pickup path (Player.doPickupItem → cursed-weapon route).
     ground_items::pickup_ground_item(&mut world, 2, PICKER_OID, ground_oid);
 
-    let p = world.objects.get_component::<Player>(&PICKER_OID).unwrap();
+    let p = world.player(PICKER_OID);
     assert_eq!(p.cursed_weapon_equipped_id, ZARICHE, "picker is now cursed");
     assert_eq!(
         p.reputation, -9_999_999,
@@ -255,11 +250,7 @@ fn already_cursed_picker_consumes_the_weapon() {
     load_cursed_weapons(&mut world);
     let _krx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     let _prx = ingame_player_access(&mut world, 2, PICKER_OID, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PICKER_OID)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8689;
+    world.player_mut(PICKER_OID).cursed_weapon_equipped_id = 8689;
     add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
 
     world.force_roll(0);
@@ -281,11 +272,7 @@ fn already_cursed_picker_consumes_the_weapon() {
     );
     assert_eq!(ground_item_count(&world), 0, "gone from the ground");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PICKER_OID)
-            .unwrap()
-            .cursed_weapon_equipped_id,
+        world.player(PICKER_OID).cursed_weapon_equipped_id,
         8689,
         "still holds the original weapon, not Zariche"
     );
@@ -532,11 +519,7 @@ fn a_gm_granted_cursed_weapon_arms_its_expiry() {
         "the duration actually runs out"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&KILLER_OID)
-            .unwrap()
-            .cursed_weapon_equipped_id,
+        world.player(KILLER_OID).cursed_weapon_equipped_id,
         0,
         "and the wielder is freed"
     );
@@ -599,7 +582,7 @@ fn relog_restores_transform_and_curse() {
 
     cursed_weapon::on_enter_world(&mut world, 1, PICKER_OID);
 
-    let p = world.objects.get_component::<Player>(&PICKER_OID).unwrap();
+    let p = world.player(PICKER_OID);
     assert_eq!(
         p.cursed_weapon_equipped_id, ZARICHE,
         "the curse flag every gate reads is back"
@@ -611,9 +594,7 @@ fn relog_restores_transform_and_curse() {
     );
     assert!(
         world
-            .objects
-            .get_component::<SkillBook>(&PICKER_OID)
-            .unwrap()
+            .comp::<SkillBook>(PICKER_OID)
             .0
             .contains_key(&skill_id),
         "giveSkill re-grants the weapon's skill"
@@ -642,11 +623,7 @@ fn relog_restores_akamanah_transform() {
     cursed_weapon::on_enter_world(&mut world, 1, PICKER_OID);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PICKER_OID)
-            .unwrap()
-            .transform_id,
+        world.player(PICKER_OID).transform_id,
         302,
         "Akamanah transforms into 302"
     );
@@ -662,7 +639,7 @@ fn relog_of_a_bystander_restores_nothing() {
 
     cursed_weapon::on_enter_world(&mut world, 1, PICKER_OID);
 
-    let p = world.objects.get_component::<Player>(&PICKER_OID).unwrap();
+    let p = world.player(PICKER_OID);
     assert_eq!(p.cursed_weapon_equipped_id, 0, "not this character's curse");
     assert_eq!(p.transform_id, 0, "and no transform");
 }
@@ -683,9 +660,7 @@ fn relog_destroys_a_stray_cursed_weapon() {
 
     assert!(
         world
-            .objects
-            .get_component::<Inventory>(&PICKER_OID)
-            .unwrap()
+            .bag(PICKER_OID)
             .items()
             .iter()
             .all(|i| i.item_id != ZARICHE),
@@ -738,12 +713,7 @@ fn cursed_wielder_cannot_equip_another_weapon() {
     items::handle_use_item(&mut world, 1, &body);
 
     assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PICKER_OID)
-            .unwrap()
-            .paperdoll_slot_of(sword_oid)
-            .is_none(),
+        world.bag(PICKER_OID).paperdoll_slot_of(sword_oid).is_none(),
         "the swap is refused — the spare sword never reaches the paperdoll"
     );
     assert!(
@@ -769,12 +739,7 @@ fn uncursed_player_can_still_equip_a_weapon() {
     items::handle_use_item(&mut world, 1, &body);
 
     assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PICKER_OID)
-            .unwrap()
-            .paperdoll_slot_of(sword_oid)
-            .is_some(),
+        world.bag(PICKER_OID).paperdoll_slot_of(sword_oid).is_some(),
         "an ordinary player equips normally"
     );
 }
@@ -843,11 +808,7 @@ fn cursed_kill_scores_and_burns_time() {
     let _k = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     let _v = ingame_player_access(&mut world, 2, PICKER_OID, 0);
     let idx = restore_activated_on(&mut world, ZARICHE, KILLER_OID);
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER_OID)
-        .unwrap()
-        .cursed_weapon_equipped_id = ZARICHE;
+    world.player_mut(KILLER_OID).cursed_weapon_equipped_id = ZARICHE;
     let before_end = world.cursed_weapons[idx].end_time;
     let duration_lost = world.cursed_weapons[idx].duration_lost as i64;
     while db_rx.try_recv().is_ok() {}
@@ -857,11 +818,7 @@ fn cursed_kill_scores_and_burns_time() {
     assert!(handled, "the cursed branch claims the kill");
     assert_eq!(world.cursed_weapons[idx].nb_kills, 1, "kill counted");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&KILLER_OID)
-            .unwrap()
-            .pk_kills,
+        world.player(KILLER_OID).pk_kills,
         1,
         "Java shows the cursed tally in the PK counter"
     );
@@ -888,15 +845,11 @@ fn cursed_kill_skips_normal_pvp_reputation() {
     let _k = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     let _v = ingame_player_access(&mut world, 2, PICKER_OID, 0);
     restore_activated_on(&mut world, ZARICHE, KILLER_OID);
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER_OID)
-        .unwrap()
-        .cursed_weapon_equipped_id = ZARICHE;
+    world.player_mut(KILLER_OID).cursed_weapon_equipped_id = ZARICHE;
 
     pvp::on_kill_update_pvp_reputation(&mut world, KILLER_OID, PICKER_OID);
 
-    let p = world.objects.get_component::<Player>(&KILLER_OID).unwrap();
+    let p = world.player(KILLER_OID);
     assert_eq!(p.pvp_kills, 0, "no pvp kill credited");
     assert_eq!(
         p.pk_kills, 1,
@@ -916,11 +869,7 @@ fn stage_boundary_levels_the_skill() {
     load_curse_data(&mut world);
     let _k = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     let idx = restore_activated_on(&mut world, ZARICHE, KILLER_OID);
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER_OID)
-        .unwrap()
-        .cursed_weapon_equipped_id = ZARICHE;
+    world.player_mut(KILLER_OID).cursed_weapon_equipped_id = ZARICHE;
     let (skill_id, stage) = {
         let cw = &world.cursed_weapons[idx];
         (cw.skill_id, cw.stage_kills)
@@ -961,7 +910,7 @@ fn wielder_death_drops_the_weapon() {
     world.force_roll(51);
     cursed_weapon::on_wielder_death(&mut world, PICKER_OID, KILLER_OID);
 
-    let p = world.objects.get_component::<Player>(&PICKER_OID).unwrap();
+    let p = world.player(PICKER_OID);
     assert_eq!(p.cursed_weapon_equipped_id, 0, "curse lifted");
     assert_eq!(p.reputation, 1234, "saved reputation restored");
     assert_eq!(p.pk_kills, 5, "saved pk-kills restored");
@@ -1003,9 +952,7 @@ fn wielder_death_resends_the_paperdoll_snapshot() {
         .object_id;
     assert!(
         world
-            .objects
-            .get_component::<Inventory>(&PICKER_OID)
-            .unwrap()
+            .bag(PICKER_OID)
             .paperdoll_slot_of(weapon_oid)
             .is_some(),
         "activate equips the weapon"
@@ -1043,11 +990,7 @@ fn wielder_death_can_destroy_the_weapon() {
     );
     assert_eq!(ground_item_count(&world), 0, "and not on the ground");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PICKER_OID)
-            .unwrap()
-            .cursed_weapon_equipped_id,
+        world.player(PICKER_OID).cursed_weapon_equipped_id,
         0,
         "the dead wielder is freed either way"
     );
@@ -1061,10 +1004,7 @@ fn curse_hides_the_pledge_identity() {
     load_curse_data(&mut world);
     let _p = ingame_player_access(&mut world, 1, PICKER_OID, 0);
     {
-        let p = world
-            .objects
-            .get_component_mut::<Player>(&PICKER_OID)
-            .unwrap();
+        let p = world.player_mut(PICKER_OID);
         p.clan_id = 77;
         p.clan_crest_id = 88;
         p.clan_crest_large_id = 99;
@@ -1104,11 +1044,7 @@ fn real_death_path_drops_the_cursed_weapon() {
         "dying with a cursed weapon drops it — reached through player_do_die"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PICKER_OID)
-            .unwrap()
-            .cursed_weapon_equipped_id,
+        world.player(PICKER_OID).cursed_weapon_equipped_id,
         0,
         "and the corpse is freed of the curse"
     );
@@ -1200,19 +1136,13 @@ fn guard_kill_also_drops_the_cursed_weapon() {
     death::player_do_die(&mut world, PICKER_OID, MONSTER_OID);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PICKER_OID)
-            .unwrap()
-            .cursed_weapon_equipped_id,
+        world.player(PICKER_OID).cursed_weapon_equipped_id,
         0,
         "an NPC kill lifts the curse too"
     );
     assert!(
         world
-            .objects
-            .get_component::<Inventory>(&PICKER_OID)
-            .unwrap()
+            .bag(PICKER_OID)
             .items()
             .iter()
             .all(|i| i.item_id != ZARICHE),
@@ -1395,12 +1325,7 @@ fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
     cursed_weapon::on_enter_world(&mut world, 1, PICKER_OID);
 
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&PICKER_OID)
-            .unwrap()
-            .0
-            .contains_key(&3629),
+        !world.comp::<SkillBook>(PICKER_OID).0.contains_key(&3629),
         "the orphaned cursed skill is scrubbed"
     );
     assert_eq!(
@@ -1492,15 +1417,9 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
 
     // Not in the world at all: Java answers "isn't in the World" and the GM
     // stays put. Without this the assertion below could pass on a no-op.
-    let home = *world
-        .objects
-        .get_component::<Position>(&KILLER_OID)
-        .unwrap();
+    let home = *world.position(KILLER_OID);
     admin::use_admin_command(&mut world, 1, &format!("admin_cw_goto {id_arg}"), false);
-    let now = *world
-        .objects
-        .get_component::<Position>(&KILLER_OID)
-        .unwrap();
+    let now = *world.position(KILLER_OID);
     assert_eq!((now.x, now.y), (home.x, home.y), "nothing to go to");
 
     // Dropped on the ground, far away.
@@ -1517,10 +1436,7 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
     );
 
     admin::use_admin_command(&mut world, 1, &format!("admin_cw_goto {id_arg}"), false);
-    let at = *world
-        .objects
-        .get_component::<Position>(&KILLER_OID)
-        .unwrap();
+    let at = *world.position(KILLER_OID);
     // x/y exactly; z within a few units, because `teleport_player` snaps the
     // arrival to the ground the way every other teleport does.
     assert_eq!(
@@ -1543,10 +1459,7 @@ fn a_cursed_weapon_hit_wipes_the_targets_cp() {
     let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b = ingame_caster(&mut world, 2, 3002, 30, 0);
     let fill_cp = |world: &mut World, oid: i32| {
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&oid)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(oid);
         pv.max_cp = 1000;
         pv.cur_cp = 1000.0;
     };
@@ -1564,21 +1477,13 @@ fn a_cursed_weapon_hit_wipes_the_targets_cp() {
         "a plain hit leaves the CP"
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .cursed_weapon_equipped_id = ZARICHE;
+    world.player_mut(3001).cursed_weapon_equipped_id = ZARICHE;
     hit(&mut world, 3001, 3002);
     assert_eq!(pcp(&world, 3002).cur_cp, 0.0, "the cursed hit wipes it");
 
     // A hero hitting the wielder.
     fill_cp(&mut world, 3001);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .is_hero = true;
+    world.player_mut(3002).is_hero = true;
     hit(&mut world, 3002, 3001);
     assert_eq!(pcp(&world, 3001).cur_cp, 0.0);
 }

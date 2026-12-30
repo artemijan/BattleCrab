@@ -26,7 +26,7 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
         .add_item(&world.data.item_data, STACK, 57, 500);
     world.clans.insert(CLAN, clan);
     let set_privs = |world: &mut World, privs: i32| {
-        let p = world.objects.get_component_mut::<Player>(&MEMBER).unwrap();
+        let p = world.player_mut(MEMBER);
         p.clan_id = CLAN;
         p.clan_privs = privs;
     };
@@ -86,7 +86,7 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
 #[test]
 fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     use data::model::clan::Clan;
-    use data::model::inventory::Inventory;
+
     let (mut world, _tx, mut db_rx, _lrx) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -129,22 +129,10 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         },
     );
     for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
+        world.player_mut(oid).clan_id = clan_id;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_privs = model::clan::ALL_CLAN_PRIVILEGES;
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_privs = 0;
+    world.player_mut(3001).clan_privs = model::clan::ALL_CLAN_PRIVILEGES;
+    world.player_mut(3002).clan_privs = 0;
 
     // Leader deposits 500 adena into the shared clan warehouse, paying the
     // 30-adena fee from the rest.
@@ -166,15 +154,7 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         500,
         "deposited into clan warehouse"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(57),
-        0,
-        "left leader inventory"
-    );
+    assert_eq!(world.bag(3001).count_of(57), 0, "left leader inventory");
     // Persistence flush emitted for the clan.
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(c, db::DbCommand::StoreClanWarehouse { clan_id: cid, items } if *cid == clan_id && items.iter().any(|r| r.item_id == 57 && r.count == 500 && r.loc == "CLANWH"))), "clan warehouse persisted");
@@ -215,13 +195,5 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         300,
         "300 remains in clan warehouse"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3001)
-            .unwrap()
-            .count_of(57),
-        200,
-        "200 withdrawn to leader"
-    );
+    assert_eq!(world.bag(3001).count_of(57), 200, "200 withdrawn to leader");
 }

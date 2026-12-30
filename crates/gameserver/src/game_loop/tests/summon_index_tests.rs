@@ -8,7 +8,7 @@ const OWNER: i32 = 3001;
 const SUMMON: i32 = 9_100;
 
 fn cell_of(world: &World, oid: i32) -> data::model::region::RegionKey {
-    world.objects.get_component::<RegionCell>(&oid).unwrap().0
+    world.comp::<RegionCell>(oid).0
 }
 
 fn seen_from(world: &World, cell: data::model::region::RegionKey) -> Vec<i32> {
@@ -47,11 +47,7 @@ fn the_summon_index_follows_the_summon() {
     world.debug_check_summon_regions();
 
     // A walk over a cell border (`update_npc_region`).
-    world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&SUMMON)
-        .unwrap()
-        .x = 0;
+    world.position_mut(SUMMON).x = 0;
     crate::game_loop::space::visibility::update_npc_region(&mut world, SUMMON);
     assert_eq!(seen_from(&world, start), [SUMMON]);
     world.debug_check_summon_regions();

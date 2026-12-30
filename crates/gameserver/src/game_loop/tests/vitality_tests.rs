@@ -35,11 +35,7 @@ fn vitality_world() -> (
 }
 
 fn set_points(world: &mut World, oid: i32, points: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .vitality_points = points;
+    world.player_mut(oid).vitality_points = points;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,9 +215,9 @@ fn vitality_doubles_awarded_exp_and_reports_the_bonus() {
     set_points(&mut world, OID, 10_000);
     drain(&mut out);
 
-    let before = world.objects.get_component::<Player>(&OID).unwrap().exp;
+    let before = world.player(OID).exp;
     crate::game_loop::death::add_exp_and_sp(&mut world, OID, 1000.0, 100.0, true);
-    let gained = world.objects.get_component::<Player>(&OID).unwrap().exp - before;
+    let gained = world.player(OID).exp - before;
     assert_eq!(gained, 2000, "×2 vitality multiplier");
 
     // SM params: [finalExp, expBonus, finalSp, spBonus] — the bonus half is
@@ -234,9 +230,9 @@ fn vitality_doubles_awarded_exp_and_reports_the_bonus() {
 
     // Drained pool: the same call now pays base only.
     set_points(&mut world, OID, 0);
-    let before = world.objects.get_component::<Player>(&OID).unwrap().exp;
+    let before = world.player(OID).exp;
     crate::game_loop::death::add_exp_and_sp(&mut world, OID, 1000.0, 100.0, true);
-    let gained = world.objects.get_component::<Player>(&OID).unwrap().exp - before;
+    let gained = world.player(OID).exp - before;
     assert_eq!(gained, 1000);
 }
 
@@ -249,12 +245,9 @@ fn quest_rewards_skip_the_vitality_bonus() {
     set_points(&mut world, OID, MAX_VITALITY_POINTS);
     drain(&mut out);
 
-    let before = world.objects.get_component::<Player>(&OID).unwrap().exp;
+    let before = world.player(OID).exp;
     crate::game_loop::death::add_exp_and_sp(&mut world, OID, 1000.0, 0.0, false);
-    assert_eq!(
-        world.objects.get_component::<Player>(&OID).unwrap().exp - before,
-        1000
-    );
+    assert_eq!(world.player(OID).exp - before, 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -364,11 +357,7 @@ fn killing_a_monster_drains_vitality() {
     // Rewards are shared by *damage dealt*, so the killer needs an aggro-list
     // entry — the real path fills this in from `Attackable.addDamage`.
     add_hate(&mut world, NPC_OID, OID, 100.0, 100.0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&NPC_OID)
-        .unwrap()
-        .cur_hp = 1.0;
+    world.vitals_mut(NPC_OID).cur_hp = 1.0;
     crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, OID);
 
     assert_eq!(vitality_of(&world, OID), 10_000 - 5);

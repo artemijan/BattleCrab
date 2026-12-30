@@ -17,11 +17,7 @@ fn a_summon_target_skill_reaches_the_servitor() {
     let _bystander = ingame_caster(&mut world, 2, OWNER + 1, 50, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
     for oid in [OWNER, OWNER + 1, servitor] {
-        world
-            .objects
-            .get_component_mut::<Vitals>(&oid)
-            .unwrap()
-            .cur_hp = 10.0;
+        world.vitals_mut(oid).cur_hp = 10.0;
     }
     let skill = Skill {
         id: 1127,
@@ -63,8 +59,8 @@ fn summon_targeting_finds_the_casters_own_servitor() {
         ..Default::default()
     };
 
-    let caster = world.objects.get_component::<Player>(&OWNER).unwrap();
-    let pos = *world.objects.get_component::<Position>(&OWNER).unwrap();
+    let caster = world.player(OWNER);
+    let pos = *world.position(OWNER);
     for selected in [None, Some(FOE), Some(OWNER)] {
         assert_eq!(
             crate::game_loop::skills::cast::resolve_cast_target(
@@ -88,21 +84,13 @@ fn a_stat_buff_on_a_servitor_changes_its_stats() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let before = world
-        .objects
-        .get_component::<Speeds>(&servitor)
-        .unwrap()
-        .run_spd;
+    let before = world.comp::<Speeds>(servitor).run_spd;
 
     let skill = servitor_wind_walk(1200);
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_continuous_effects(&mut world, OWNER, servitor, &skill, None);
 
-    let after = world
-        .objects
-        .get_component::<Speeds>(&servitor)
-        .unwrap()
-        .run_spd;
+    let after = world.comp::<Speeds>(servitor).run_spd;
     assert!(
         after > before,
         "the servitor actually got faster ({before} → {after})"
@@ -150,7 +138,7 @@ fn an_npc_skill_on_cooldown_cannot_be_recast() {
     add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
     // Enough MP that the cooldown is the only thing that can refuse it.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+        let v = world.vitals_mut(FOE);
         v.max_mp = 1000;
         v.cur_mp = 1000.0;
     }
@@ -196,9 +184,7 @@ fn an_unlearned_summon_skill_restores_nothing_and_is_not_retried() {
     assert!(first_servitor(&world, OWNER).is_none(), "nothing restored");
     assert!(
         world
-            .objects
-            .get_component::<model::components::summons::PlayerSummons>(&OWNER)
-            .unwrap()
+            .comp::<model::components::summons::PlayerSummons>(OWNER)
             .0
             .is_empty(),
         "and the row was consumed rather than retried forever"
@@ -220,19 +206,13 @@ fn a_servitors_buffs_survive_a_relog() {
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, summon_skill, 1200, 0, 0).unwrap();
     effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
-    let buffed_speed = world
-        .objects
-        .get_component::<Speeds>(&servitor)
-        .unwrap()
-        .run_spd;
+    let buffed_speed = world.comp::<Speeds>(servitor).run_spd;
 
     on_owner_leave_world(&mut world, OWNER);
     // `storeEffect(true)` at the logout unsummon, keyed by the owner's class
     // index and the summoning skill.
     let saved = world
-        .objects
-        .get_component::<model::components::summons::StoredSummonEffects>(&OWNER)
-        .unwrap()
+        .comp::<model::components::summons::StoredSummonEffects>(OWNER)
         .0
         .servitors
         .get(&(0, summon_skill))
@@ -244,11 +224,7 @@ fn a_servitors_buffs_survive_a_relog() {
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
     let back = first_servitor(&world, OWNER).expect("servitor restored");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&back)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(back).run_spd,
         buffed_speed,
         "and it came back still buffed"
     );
@@ -277,11 +253,7 @@ fn a_servitor_casts_the_skill_its_action_button_names() {
     });
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 10.0;
+    world.vitals_mut(servitor).cur_hp = 10.0;
 
     let s = first_servitor(&world, OWNER).unwrap();
     crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
@@ -291,12 +263,7 @@ fn a_servitor_casts_the_skill_its_action_button_names() {
     }
 
     assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&servitor)
-            .unwrap()
-            .cur_hp
-            > 10.0,
+        world.vitals(servitor).cur_hp > 10.0,
         "the servitor cast its own heal"
     );
 }
@@ -334,11 +301,7 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
         .get_component_mut::<Vitals>(&OWNER)
         .unwrap()
         .cur_mp = 1.0;
-    let before = world
-        .objects
-        .get_component::<Vitals>(&OWNER)
-        .unwrap()
-        .cur_mp;
+    let before = world.vitals(OWNER).cur_mp;
     world
         .objects
         .add_components(&OWNER, TargetRef(Some(servitor)));
@@ -350,12 +313,7 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
     }
 
     assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&OWNER)
-            .unwrap()
-            .cur_mp
-            > before,
+        world.vitals(OWNER).cur_mp > before,
         "the owner was recharged, not the selected target"
     );
 }
@@ -376,11 +334,7 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
     });
     // The Panther template is left without the skill.
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 10.0;
+    world.vitals_mut(servitor).cur_hp = 10.0;
 
     let s = first_servitor(&world, OWNER).unwrap();
     crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
@@ -388,15 +342,7 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
         advance_ticks(&mut world, 1);
     }
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&servitor)
-            .unwrap()
-            .cur_hp,
-        10.0,
-        "nothing was cast"
-    );
+    assert_eq!(world.vitals(servitor).cur_hp, 10.0, "nothing was cast");
 }
 
 /// `ActionData.xml`'s `handler`/`option` pair binds an action button to a
@@ -600,18 +546,8 @@ fn a_recovery_herb_heals_the_servitor_too() {
     });
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let hp = |world: &World| {
-        world
-            .objects
-            .get_component::<Vitals>(&servitor)
-            .unwrap()
-            .cur_hp
-    };
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 1.0;
+    let hp = |world: &World| world.vitals(servitor).cur_hp;
+    world.vitals_mut(servitor).cur_hp = 1.0;
 
     land_on(&mut world, 9504, OWNER);
     assert!(hp(&world) > 1.0, "the herb's heal reached the servitor");
@@ -693,11 +629,7 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
         vec![servitor]
     );
 
-    world
-        .objects
-        .get_component_mut::<Position>(&servitor)
-        .unwrap()
-        .x += 5000;
+    world.position_mut(servitor).x += 5000;
     assert!(
         targets_affected(&mut world, OWNER, OWNER, &skill).is_empty(),
         "out of affect_range of the target"
@@ -735,9 +667,7 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     world.data.skill_data.insert_for_test(share.clone());
     let p_atk = |world: &World, oid| {
         world
-            .objects
-            .get_component::<data::model::components::stats::CombatStats>(&oid)
-            .unwrap()
+            .comp::<data::model::components::stats::CombatStats>(oid)
             .p_atk
     };
     let (owner_before, servitor_before) = (p_atk(&world, OWNER), p_atk(&world, servitor));

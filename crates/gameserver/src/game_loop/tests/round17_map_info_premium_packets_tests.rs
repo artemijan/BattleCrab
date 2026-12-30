@@ -62,42 +62,29 @@ fn a_dimensional_item_past_the_slot_limit_drops_at_the_feet() {
         ..ItemTemplate::for_test()
     });
     let mut rx = ingame_player(&mut world, 1, PLAYER, 1000, 1000, -3000);
-    let used = world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .non_quest_size(&world.data.item_data) as i32;
+    let used = world.bag(PLAYER).non_quest_size(&world.data.item_data) as i32;
     // Under 90 % before the withdrawal, one slot short after it.
     let limit = used + 2;
     assert!(f64::from(used) <= f64::from(limit) * 0.9);
     world.cfg.character.inventory_max_no_dwarf = limit;
     world.cfg.character.inventory_max_dwarf = limit;
-    world
-        .objects
-        .get_component_mut::<PremiumItems>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(
-            1,
-            PremiumItem {
-                item_id: TUNIC,
-                count: 3,
-                sender: "Shop".into(),
-            },
-        );
+    world.comp_mut::<PremiumItems>(PLAYER).0.insert(
+        1,
+        PremiumItem {
+            item_id: TUNIC,
+            count: 3,
+            sender: "Shop".into(),
+        },
+    );
     drain(&mut rx);
 
     let mut body = Vec::new();
     body.extend_from_slice(&1i32.to_le_bytes());
     body.extend_from_slice(&PLAYER.to_le_bytes());
     body.extend_from_slice(&3i64.to_le_bytes());
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_WITHDRAW_PREMIUM_ITEM, &body),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_WITHDRAW_PREMIUM_ITEM, &body);
 
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     assert_eq!(inv.count_of(TUNIC), 2, "two kept");
     let mut grounded = 0;
     world

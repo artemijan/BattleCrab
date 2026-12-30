@@ -119,9 +119,7 @@ fn the_yoke_holds_only_on_the_third_step() {
     pass(&mut world, 8);
     let dragon = alive(&world, id, 24097)[0];
     world
-        .objects
-        .get_component_mut::<Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<Quests>(PLAYER)
         .0
         .get_mut(Q10553)
         .unwrap()

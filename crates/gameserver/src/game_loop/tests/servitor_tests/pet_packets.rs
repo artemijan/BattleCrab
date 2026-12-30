@@ -4,8 +4,7 @@
 //! summon).
 
 use super::*;
-use data::model::components::space::Position;
-use data::model::components::stats::{CombatStats, Speeds, Vitals};
+use data::model::components::stats::{CombatStats, Speeds};
 
 /// `0xFE` + `EX_PET_INFO` (0x015E, little-endian).
 const EX_PET_INFO_HEADER: [u8; 3] = [0xFE, 0x5E, 0x01];
@@ -53,24 +52,13 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
         "the bystander's own view of the pet"
     );
 
-    let npc = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&pet_oid)
-        .unwrap();
+    let npc = world.comp::<data::model::npc::Npc>(pet_oid);
     let t = npc.template(&world.data).unwrap();
-    let pos = *world.objects.get_component::<Position>(&pet_oid).unwrap();
-    let vitals = *world.objects.get_component::<Vitals>(&pet_oid).unwrap();
-    let speeds = *world.objects.get_component::<Speeds>(&pet_oid).unwrap();
-    let combat = *world
-        .objects
-        .get_component::<CombatStats>(&pet_oid)
-        .unwrap();
-    let owner_name = world
-        .objects
-        .get_component::<Player>(&OWNER)
-        .unwrap()
-        .name
-        .clone();
+    let pos = *world.position(pet_oid);
+    let vitals = *world.vitals(pet_oid);
+    let speeds = *world.comp::<Speeds>(pet_oid);
+    let combat = *world.comp::<CombatStats>(pet_oid);
+    let owner_name = world.player(OWNER).name.clone();
     let name =
         crate::game_loop::servitor::pet::summon_pet_name(&world, pet_oid).unwrap_or_default();
     let build = |pet: bool| {
@@ -168,18 +156,8 @@ fn a_pet_eating_from_its_bag_sends_pet_inventory_update() {
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 2);
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 50;
-    let food_oid = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .items()[0]
-        .object_id;
+    world.comp_mut::<PetOf>(pet_oid).fed = 50;
+    let food_oid = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let _ = drain(&mut rx);
 
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &food_oid.to_le_bytes());
@@ -201,13 +179,7 @@ fn taking_from_the_pet_sends_pet_inventory_update() {
     park_collar(&mut world, collar);
     summon_pet(&mut world, OWNER).unwrap();
     put_food_in_pet(&mut world, 5);
-    let in_pet = world
-        .objects
-        .get_component::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .items()[0]
-        .object_id;
+    let in_pet = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let take = |count: i64| {
         let mut body = in_pet.to_le_bytes().to_vec();
         body.extend_from_slice(&count.to_le_bytes());
@@ -276,11 +248,7 @@ fn clicking_your_pet_opens_its_status_window_within_150() {
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
 
-    world
-        .objects
-        .get_component_mut::<Position>(&pet_oid)
-        .unwrap()
-        .x = 1000;
+    world.position_mut(pet_oid).x = 1000;
     let _ = drain(&mut rx);
     crate::game_loop::combat::target::npc_chat::interact_with_npc(&mut world, CID, OWNER, pet_oid);
     assert!(status_show_of(&drain(&mut rx)).is_none(), "too far yet");
@@ -300,10 +268,7 @@ fn clicking_your_pet_opens_its_status_window_within_150() {
         .objects
         .remove_component::<data::model::components::combat::Intent>(&OWNER);
     {
-        let pos = world
-            .objects
-            .get_component_mut::<Position>(&pet_oid)
-            .unwrap();
+        let pos = world.position_mut(pet_oid);
         pos.x = 100;
         pos.y = 0;
     }

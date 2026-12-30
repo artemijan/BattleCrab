@@ -51,11 +51,7 @@ fn light(world: &mut World, at: (i32, i32, i32)) -> i32 {
 }
 
 fn glow(world: &World, candle: i32) -> i32 {
-    world
-        .objects
-        .get_component::<model::npc::Npc>(&candle)
-        .unwrap()
-        .display_effect
+    world.comp::<model::npc::Npc>(candle).display_effect
 }
 
 fn has_line(rx: &mut UnboundedReceiver<bytes::Bytes>, line: i32) -> usize {

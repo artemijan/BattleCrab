@@ -25,10 +25,7 @@ const EMBRYO_PREDATOR: i32 = 27539;
 
 pub(super) fn stand_at(world: &mut World, npc: i32) {
     let (x, y, z) = crate::game_loop::space::position::pos_of(world, npc).unwrap();
-    let me = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
+    let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (x, y, z);
 }
 

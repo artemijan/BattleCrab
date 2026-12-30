@@ -200,12 +200,7 @@ fn abort_fight_empties_the_nest_but_the_gm() {
             .has_component::<model::npc::Npc>(&BEHEMOTH_OID),
         "the add is gone"
     );
-    let pos = |world: &World, oid: i32| {
-        *world
-            .objects
-            .get_component::<model::components::space::Position>(&oid)
-            .unwrap()
-    };
+    let pos = |world: &World, oid: i32| *world.position(oid);
     assert!(
         (79_800..=80_400).contains(&pos(&world, PL).x),
         "the player is out"
@@ -368,14 +363,7 @@ fn cw_add_to_a_cursed_target_feeds_the_held_weapon() {
         world.cursed_weapons[held].nb_kills, world.cursed_weapons[held].stage_kills,
         "the held weapon reached its next stage"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&GM)
-            .unwrap()
-            .cursed_weapon_equipped_id,
-        8190
-    );
+    assert_eq!(world.player(GM).cursed_weapon_equipped_id, 8190);
 }
 
 // ---------------------------------------------------------------------------
@@ -455,9 +443,7 @@ fn setcharquest_exits_and_completes() {
     );
     let quests = |world: &World| {
         world
-            .objects
-            .get_component::<model::components::social::Quests>(&PL)
-            .unwrap()
+            .comp::<model::components::social::Quests>(PL)
             .0
             .get("Q00903_TheCallOfAntharas")
             .map(|q| q.state)

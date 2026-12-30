@@ -30,11 +30,7 @@ fn two_players() -> (
     inventory::add_inventory_item(&mut world, OWNER, CRYSTAL, 10).unwrap();
     inventory::add_inventory_item(&mut world, OTHER, 57, 10_000).unwrap();
     let mut listed = dummy_char(OWNER, "Owner");
-    listed.items = world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
-        .to_rows();
+    listed.items = world.bag(OWNER).to_rows();
     assert_eq!(crystals_in(&listed), 10);
     drain_db(&mut db_rx);
     (world, db_rx, listed, vec![a, b])
@@ -116,9 +112,7 @@ fn items_traded_away_do_not_come_back_through_a_reconnect() {
     assert_eq!(item_count(&world, OTHER, CRYSTAL), 10, "traded");
 
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&OWNER)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(OWNER)
         .stance_until_tick = world.tick + 100;
     on_disconnect(&mut world, 1);
     assert!(world.objects.has_component::<Player>(&OWNER), "lingers");
@@ -168,11 +162,7 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
                 locked: false,
             },
         );
-        world
-            .objects
-            .get_component_mut::<Player>(&OWNER)
-            .unwrap()
-            .store_type = 1;
+        world.player_mut(OWNER).store_type = 1;
         handle_logout(&mut world, 1);
         assert!(world.offline_traders.contains_key(&OWNER));
 

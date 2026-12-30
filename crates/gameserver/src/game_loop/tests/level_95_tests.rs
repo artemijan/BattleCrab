@@ -51,7 +51,7 @@ fn q10571_strategic_reconciliation() {
 fn ruine_teleports() {
     let (mut world, mut rx) = ti_world(94);
     let at = |world: &World| {
-        let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+        let p = world.position(PLAYER);
         (p.x, p.y)
     };
     let ruine = npc_here(&mut world, RUINE);
@@ -94,7 +94,7 @@ fn q10594_fergasons_scheme() {
     kill(&mut world, 23213);
     event(&mut world, aku, Q10594, "sofa_aku_q10594_02.htm");
     kill(&mut world, 23213);
-    let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
+    let quests = world.comp_mut::<Quests>(PLAYER);
     let qs = quests.0.get_mut(Q10594).unwrap();
     assert_eq!(
         qs.vars

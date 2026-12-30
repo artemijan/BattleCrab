@@ -53,14 +53,11 @@ fn the_report_button_registers_a_report_and_spends_a_point() {
     let (mut world, mut rx) = report_world();
     drain(&mut rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::REQUEST_ACTION_USE],
-            action_use_body(bot_report::BOT_REPORT_ACTION_ID),
-        ]
-        .concat(),
+        cop::REQUEST_ACTION_USE,
+        action_use_body(bot_report::BOT_REPORT_ACTION_ID),
     );
 
     assert_eq!(reports_against(&world, 6002), 1, "the report is recorded");
@@ -84,14 +81,11 @@ fn a_disabled_button_records_nothing() {
     world.cfg.bot_report.enabled = false;
     drain(&mut rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::REQUEST_ACTION_USE],
-            action_use_body(bot_report::BOT_REPORT_ACTION_ID),
-        ]
-        .concat(),
+        cop::REQUEST_ACTION_USE,
+        action_use_body(bot_report::BOT_REPORT_ACTION_ID),
     );
     assert_eq!(reports_against(&world, 6002), 0);
     assert_eq!(texts(&drain(&mut rx)), ["This feature is disabled."]);
@@ -128,10 +122,7 @@ fn a_refused_report_names_its_reason_and_costs_nothing() {
         (
             "the target has earned no exp",
             |world| {
-                world
-                    .objects
-                    .get_component_mut::<Player>(&6002)
-                    .unwrap()
+                world.player_mut(6002)
                     .exp = 0;
             },
             sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_WHO_HAS_NOT_ACQUIRED_ANY_XP_AFTER_CONNECTING,
@@ -204,11 +195,7 @@ fn a_refused_report_names_its_reason_and_costs_nothing() {
 }
 
 fn join_clan(world: &mut World, oid: i32, clan_id: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .clan_id = clan_id;
+    world.player_mut(oid).clan_id = clan_id;
 }
 
 fn add_report(world: &mut World, bot: i32, reporter: i32) {
@@ -361,14 +348,11 @@ fn the_say_filter_rewrites_a_broadcast_line() {
     let mut rx = ingame_player(&mut world, 1, 6010, 0, 0, 0);
     drain(&mut rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body(data::enums::ChatType::General, "a badword here"),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body(data::enums::ChatType::General, "a badword here"),
     );
 
     let said = drain(&mut rx);
@@ -394,14 +378,11 @@ fn the_say_filter_is_inert_when_disabled() {
     let mut rx = ingame_player(&mut world, 1, 6011, 0, 0, 0);
     drain(&mut rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body(data::enums::ChatType::General, "a badword here"),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body(data::enums::ChatType::General, "a badword here"),
     );
     let said = drain(&mut rx);
     assert!(
@@ -452,14 +433,11 @@ fn ban_chat_channels_gates_the_notice_not_the_block() {
     drain(&mut speaker_rx);
     drain(&mut bystander_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body(data::enums::ChatType::General, "hello"),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body(data::enums::ChatType::General, "hello"),
     );
     assert!(
         drain(&mut bystander_rx).is_empty(),
@@ -470,14 +448,11 @@ fn ban_chat_channels_gates_the_notice_not_the_block() {
         "…and the speaker is told why"
     );
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::SAY2],
-            say2_body(data::enums::ChatType::Shout, "hello"),
-        ]
-        .concat(),
+        cop::SAY2,
+        say2_body(data::enums::ChatType::Shout, "hello"),
     );
     assert!(
         drain(&mut bystander_rx).is_empty(),

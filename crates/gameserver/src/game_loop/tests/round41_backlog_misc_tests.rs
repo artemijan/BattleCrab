@@ -121,16 +121,12 @@ fn the_saved_grid_slot_is_the_rows_t1() {
         vec![12, 7],
         "the list keeps its order"
     );
-    let rows = world
-        .objects
-        .get_component::<Inventory>(&ME)
-        .unwrap()
-        .to_rows();
+    let rows = world.bag(ME).to_rows();
     let stored = |oid: i32| rows.iter().find(|r| r.object_id == oid).unwrap().loc_data;
     assert_eq!((stored(adena), stored(sword)), (12, 7));
 
     let catalog = world.data.item_data.clone();
-    let inv = world.objects.get_component_mut::<Inventory>(&ME).unwrap();
+    let inv = world.bag_mut(ME);
     inv.equip_item(&catalog, sword, OpenSlots::BEFORE_ENTER_WORLD);
     let worn = inv.paperdoll_slot_of(sword).expect("worn") as i32;
     assert_eq!(inv.by_object_id(sword).unwrap().loc_data, worn);

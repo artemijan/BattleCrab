@@ -34,7 +34,7 @@ fn exp(world: &World) -> i64 {
 }
 
 fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
-    let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
+    let quests = world.comp_mut::<Quests>(PLAYER);
     let qs = quests.0.get_mut(quest).unwrap();
     qs.vars.insert(key.into(), value.into());
 }
@@ -327,7 +327,7 @@ fn q567_basic_mission_isle_of_souls() {
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 3);
     event(&mut world, hesed, Q567, "usescroll");
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 2);
-    let at = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let at = world.position(PLAYER);
     assert_eq!((at.x, at.y), (146632, 26760));
     let penny =
         game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146632, 26760, -2213, 0).unwrap();
@@ -434,7 +434,7 @@ fn q493_and_q569_seal_of_shilen() {
     assert_eq!(quest_cond(&world, PLAYER, Q569), Some(2), "yesterday's");
     let before = exp(&world);
     set_var(&mut world, Q493, "cond", "2");
-    let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
+    let quests = world.comp_mut::<Quests>(PLAYER);
     quests.0.get_mut(Q493).unwrap().state = model::quest::state::STARTED;
     event(&mut world, georgio, Q493, "33515-08.html");
     assert!(quest_completed(&world, PLAYER, Q493));
@@ -510,7 +510,7 @@ fn counts_and_ranges() {
     mate_on(&mut world, Q493, 1, 5000);
     kill(&mut world, 23147);
     assert_eq!(log(&mut world, Q493)[0], (23147, false, 1));
-    let quests = world.objects.get_component::<Quests>(&MATE).unwrap();
+    let quests = world.comp::<Quests>(MATE);
     assert_eq!(
         quests.0[Q493].vars.get("23147").map(String::as_str),
         Some("1"),

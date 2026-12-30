@@ -6,7 +6,7 @@ use crate::game_loop::space::position;
 use data::enums::ChatType;
 use data::model::components::combat::TargetRef;
 use data::model::components::skills::{AdminSessionSkills, SkillBook};
-use data::model::components::stats::{Speeds, Vitals};
+use data::model::components::stats::Speeds;
 use data::model::components::summons::PetOf;
 use data::model::npc::RuntimeSpawn;
 
@@ -89,7 +89,7 @@ fn a_class_switch_drops_the_setskill_grants() {
     let _rx = ingame_caster(&mut world, 1, PL, 0, 0);
     add_subclass(&mut world, PL, 3).unwrap();
     // As `//setskill 7777 2` and `//setskill 7778 5` over a known level 1.
-    let book = &mut world.objects.get_component_mut::<SkillBook>(&PL).unwrap().0;
+    let book = &mut world.comp_mut::<SkillBook>(PL).0;
     book.insert(7777, 2);
     book.insert(7778, 5);
     let mut session = AdminSessionSkills::default();
@@ -100,7 +100,7 @@ fn a_class_switch_drops_the_setskill_grants() {
     assert!(set_active_class(&mut world, PL, 1));
     assert!(!world.objects.has_component::<AdminSessionSkills>(&PL));
     set_active_class(&mut world, PL, 0);
-    let book = &world.objects.get_component::<SkillBook>(&PL).unwrap().0;
+    let book = &world.comp::<SkillBook>(PL).0;
     assert_eq!(book.get(&7777), None, "a skill the GM added is gone");
     assert_eq!(
         book.get(&7778),
@@ -130,16 +130,8 @@ fn instancezone_clear_names_an_offline_player() {
 fn an_npc_creature_say_reaches_the_snooper() {
     let (mut world, _db, mut gm, mut pl) = gm_and_player();
     add_test_npc(&mut world, NPC, MOB_ID, "Folk", 1, 1200, 1000, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PL)
-        .unwrap()
-        .snoop_listeners = vec![GM];
-    world
-        .objects
-        .get_component_mut::<Player>(&GM)
-        .unwrap()
-        .snooped = vec![PL];
+    world.player_mut(PL).snoop_listeners = vec![GM];
+    world.player_mut(GM).snooped = vec![PL];
     crate::game_loop::npc::say::npc_creature_say(
         &world,
         NPC,
@@ -177,7 +169,7 @@ fn gmspeed_on_an_npc_survives_a_recompute() {
     let npc =
         crate::game_loop::npc::spawn::spawn_npc_at(&mut world, MOB_ID, 1200, 1000, 0, 0).unwrap();
     let base = world.data.npc_data.get(MOB_ID).unwrap().base_run_spd;
-    let run = |world: &World| world.objects.get_component::<Speeds>(&npc).unwrap().run_spd;
+    let run = |world: &World| world.comp::<Speeds>(npc).run_spd;
     aim(&mut world, npc);
     gm_cmd(&mut world, "gmspeed 3");
     assert_eq!(run(&world), base * 3.0);
@@ -196,14 +188,7 @@ fn a_permanent_admin_spawn_respawns() {
     gm_cmd(&mut world, &format!("spawn {MOB_ID} 1 5"));
     let first = world.npcs_with_id(MOB_ID).to_vec();
     assert_eq!(first.len(), 1);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<RuntimeSpawn>(&first[0])
-            .unwrap()
-            .respawn_secs,
-        5
-    );
+    assert_eq!(world.comp::<RuntimeSpawn>(first[0]).respawn_secs, 5);
     crate::game_loop::npc::death::on_decay(&mut world, first[0]);
     assert!(world.npcs_with_id(MOB_ID).is_empty());
     advance_ticks(&mut world, 49);
@@ -295,11 +280,7 @@ fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = servitor_world();
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let rx = ingame_caster(&mut world, 1, OWNER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(OWNER).access_level = 100;
     let pet = summoned_pet(&mut world);
     world.objects.add_components(&OWNER, TargetRef(Some(pet)));
     (world, pet, rx)
@@ -310,9 +291,9 @@ fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
 fn res_revives_a_dead_pet() {
     let (mut world, pet, _rx) = gm_with_pet();
     crate::game_loop::npc::death::npc_do_die(&mut world, pet, super::servitor_tests::OWNER);
-    assert!(world.objects.get_component::<Vitals>(&pet).unwrap().dead);
+    assert!(world.vitals(pet).dead);
     gm_cmd(&mut world, "res");
-    let v = world.objects.get_component::<Vitals>(&pet).unwrap();
+    let v = world.vitals(pet);
     assert!(!v.dead, "up again");
     assert!(v.cur_hp > 0.0);
 }
@@ -321,7 +302,7 @@ fn res_revives_a_dead_pet() {
 #[test]
 fn add_level_raises_a_pet() {
     let (mut world, pet, _rx) = gm_with_pet();
-    let level = |world: &World| world.objects.get_component::<PetOf>(&pet).unwrap().level;
+    let level = |world: &World| world.comp::<PetOf>(pet).level;
     assert_eq!(level(&world), 1);
     gm_cmd(&mut world, "add_level 1");
     assert_eq!(level(&world), 2);

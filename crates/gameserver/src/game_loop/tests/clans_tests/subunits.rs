@@ -37,7 +37,7 @@ fn academy_join_founds_the_unit() {
     clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(1));
     let unit = &world.clans[&5000].sub_pledges[&model::clan::SUBUNIT_ACADEMY];
     assert_eq!((unit.name.as_str(), unit.leader_id), ("ELITE", 3001));
-    let b = world.objects.get_component::<Player>(&3003).unwrap();
+    let b = world.player(3003);
     assert_eq!(
         (b.pledge_type, b.power_grade, b.pledge_class),
         (model::clan::SUBUNIT_ACADEMY, 9, 1)
@@ -146,11 +146,7 @@ fn joining_the_academy_records_the_joining_level() {
     let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);
     world.clans.get_mut(&5000).unwrap().level = 5;
-    world
-        .objects
-        .get_component_mut::<Player>(&3003)
-        .unwrap()
-        .level = 23;
+    world.player_mut(3003).level = 23;
     drain(&mut a_rx);
     drain_db(&mut db_rx);
 
@@ -163,11 +159,7 @@ fn joining_the_academy_records_the_joining_level() {
     clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(1));
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .lvl_joined_academy,
+        world.player(3003).lvl_joined_academy,
         23,
         "the level at join time is what the graduation reward reads"
     );
@@ -187,14 +179,7 @@ fn joining_the_academy_records_the_joining_level() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3004, 0));
     drain(&mut c_rx);
     clans::handle_request_answer_join_pledge(&mut world, 3, &answer_body(1));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3004)
-            .unwrap()
-            .lvl_joined_academy,
-        0
-    );
+    assert_eq!(world.player(3004).lvl_joined_academy, 0);
 }
 
 /// **Graduation is the whole point of the academy**: the 2nd class transfer
@@ -232,7 +217,7 @@ fn graduating_pays_the_clan_and_frees_the_graduate() {
         world.clans[&5000].member(3003).is_none(),
         "the graduate is expelled"
     );
-    let p = world.objects.get_component::<Player>(&3003).unwrap();
+    let p = world.player(3003);
     assert_eq!(p.clan_id, 0);
     assert_eq!(p.lvl_joined_academy, 0, "no longer an academy member");
     assert_eq!(
@@ -240,11 +225,7 @@ fn graduating_pays_the_clan_and_frees_the_graduate() {
         "and free to join another clan at once — the other half of the reward"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&3003)
-            .unwrap()
-            .count_of(8181),
+        world.bag(3003).count_of(8181),
         1,
         "the Clan Academy Circlet"
     );
@@ -328,10 +309,10 @@ fn academy_members_are_barred_from_rank_leadership_and_war() {
     assert_eq!(grade_of(&world, 3005), 6, "a full member is re-ranked");
 
     let mut nominate = |world: &mut World, name: &str| {
-        handle_request_bypass_to_server(
+        bypass(
             world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_change_clan_leader {name}")),
+            &format!("npc_{NPC_OID}_change_clan_leader {name}"),
         );
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
     };
@@ -389,8 +370,8 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     };
     academy::handle_set_academy_master(&mut world, 1, &pair(1, "P3001"));
 
-    let sponsor = world.objects.get_component::<Player>(&3001).unwrap();
-    let apprentice = world.objects.get_component::<Player>(&3003).unwrap();
+    let sponsor = world.player(3001);
+    let apprentice = world.player(3003);
     assert_eq!(
         (sponsor.apprentice, sponsor.sponsor),
         (3003, 0),
@@ -423,7 +404,7 @@ fn a_sponsor_can_be_paired_and_unpaired() {
         ["Remove previous connections first."]
     );
     let links = |world: &World, oid: i32| {
-        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        let p = world.player(oid);
         (p.apprentice, p.sponsor)
     };
     assert_eq!(links(&world, 3001), (3003, 0), "unchanged");
@@ -433,8 +414,8 @@ fn a_sponsor_can_be_paired_and_unpaired() {
 
     // Unpair.
     academy::handle_set_academy_master(&mut world, 1, &pair(0, "P3001"));
-    let sponsor = world.objects.get_component::<Player>(&3001).unwrap();
-    let apprentice = world.objects.get_component::<Player>(&3003).unwrap();
+    let sponsor = world.player(3001);
+    let apprentice = world.player(3003);
     assert_eq!((sponsor.apprentice, sponsor.sponsor), (0, 0));
     assert_eq!((apprentice.apprentice, apprentice.sponsor), (0, 0));
 }
@@ -458,15 +439,11 @@ fn leaving_the_clan_clears_the_academy_state() {
 
     clans::handle_request_withdrawal_pledge(&mut world, 2);
 
-    let p = world.objects.get_component::<Player>(&3003).unwrap();
+    let p = world.player(3003);
     assert_eq!(p.lvl_joined_academy, 0, "no longer an academy member");
     assert_eq!((p.apprentice, p.sponsor), (0, 0), "mentorship broken");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .apprentice,
+        world.player(3001).apprentice,
         0,
         "…on the sponsor's side too"
     );

@@ -7,7 +7,7 @@
 
 use super::*;
 use data::model::components::combat::TransferDamageTo;
-use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::components::stats::PlayerVitals;
 use data::model::party::LootRule;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 
@@ -56,12 +56,12 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn set_pools(world: &mut World, oid: i32, hp: f64, mp: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     (v.max_hp, v.cur_hp, v.max_mp, v.cur_mp) = (5000, hp, 5000, mp);
 }
 
 fn pools(world: &World, oid: i32) -> (f64, f64) {
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    let v = world.vitals(oid);
     (v.cur_hp, v.cur_mp)
 }
 
@@ -92,13 +92,7 @@ fn arcane_shield_breaks_when_mp_runs_out() {
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
     // Dropping the shield recomputes the max pools, so read HP off the
     // recomputed max rather than the hand-set one.
-    let max_hp = f64::from(
-        world
-            .objects
-            .get_component::<Vitals>(&PLAYER)
-            .unwrap()
-            .max_hp,
-    );
+    let max_hp = f64::from(world.vitals(PLAYER).max_hp);
     assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 30.0, 0.0));
     assert!(has_sm(
         &drain(&mut rx),
@@ -106,9 +100,7 @@ fn arcane_shield_breaks_when_mp_runs_out() {
     ));
     assert!(
         !world
-            .objects
-            .get_component::<data::model::components::skills::Buffs>(&PLAYER)
-            .unwrap()
+            .comp::<data::model::components::skills::Buffs>(PLAYER)
             .0
             .iter()
             .any(|b| b.skill_id == ARCANE_SHIELD)
@@ -157,28 +149,15 @@ fn the_casters_cp_pays_first_and_only_once() {
     set_pools(&mut world, PLAYER, 5000.0, 0.0);
     set_pools(&mut world, OTHER, 5000.0, 0.0);
     {
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&OTHER)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(OTHER);
         (pv.max_cp, pv.cur_cp) = (1000, 50.0);
     }
     {
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&PLAYER)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(PLAYER);
         (pv.max_cp, pv.cur_cp) = (1000, 0.0);
     }
     combat::player_receive_damage(&mut world, PLAYER, RIVAL, 100.0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PlayerVitals>(&OTHER)
-            .unwrap()
-            .cur_cp,
-        0.0
-    );
+    assert_eq!(world.comp::<PlayerVitals>(OTHER).cur_cp, 0.0);
     assert_eq!(pools(&world, OTHER).0, 4970.0, "80 − 50 CP");
     assert_eq!(pools(&world, PLAYER).0, 4980.0);
 }

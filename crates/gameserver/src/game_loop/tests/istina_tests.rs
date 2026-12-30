@@ -81,18 +81,14 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
             ..Default::default()
         },
     );
-    world
-        .objects
-        .get_component_mut::<model::Player>(&PLAYER)
-        .unwrap()
-        .class_id = 90;
+    world.player_mut(PLAYER).class_id = 90;
     let cast = casts(world, istina, None, 45);
     let deaths: Vec<i32> = cast
         .into_iter()
         .filter(|s| [14218, 14219].contains(s))
         .collect();
     // Nor does she hate herself for her own reflection.
-    let hated = world.objects.get_component::<AggroList>(&istina).unwrap();
+    let hated = world.comp::<AggroList>(istina);
     assert!(!hated.0.contains_key(&istina));
     assert_eq!(deaths, [14218, 14219]);
 

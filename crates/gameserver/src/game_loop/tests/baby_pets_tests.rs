@@ -8,7 +8,6 @@
 use super::*;
 
 use crate::scripts::ai::areas::beast_farm::baby_pets;
-use data::model::components::stats::Vitals;
 use data::model::components::summons::PetOf;
 
 const OWNER: i32 = 9901;
@@ -77,19 +76,13 @@ fn summon_baby(world: &mut World) -> i32 {
         .unwrap()
         .add_item(&data.item_data, 7_100_050, BUFFALO_COLLAR, 1);
     let collar = world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
+        .bag(OWNER)
         .items()
         .iter()
         .find(|i| i.item_id == BUFFALO_COLLAR)
         .unwrap()
         .object_id;
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .pending_pet_collar = Some(collar);
+    world.player_mut(OWNER).pending_pet_collar = Some(collar);
     crate::game_loop::servitor::summon_pet(world, OWNER).expect("summoned")
 }
 
@@ -106,18 +99,14 @@ fn give_pet_magic_attack(world: &mut World, pet: i32) {
 }
 
 fn set_owner_hp(world: &mut World, hp: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&OWNER).unwrap();
+    let v = world.vitals_mut(OWNER);
     v.max_hp = 1000;
     v.cur_hp = hp;
     v.dead = false;
 }
 
 fn owner_hp(world: &World) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&OWNER)
-        .unwrap()
-        .cur_hp
+    world.vitals(OWNER).cur_hp
 }
 
 /// **The auto-heal.** A wounded owner gets a heal ordered at them without
@@ -135,10 +124,7 @@ fn a_baby_pet_heals_its_wounded_owner() {
 
     baby_pets::handle_heal_tick(&mut world, pet);
 
-    let cast = world
-        .objects
-        .get_component::<Casting>(&pet)
-        .expect("the pet started a heal");
+    let cast = world.comp::<Casting>(pet);
     // At 10 % both are ordered, but `checkUseConditions` refuses a pet that is
     // casting already: the first stands.
     assert_eq!(cast.0.skill_id, 4717, "Heal Trick");
@@ -197,7 +183,7 @@ fn a_hungry_baby_pet_does_not_heal() {
     let pet = summon_baby(&mut world);
     give_pet_magic_attack(&mut world, pet);
     set_owner_hp(&mut world, 100.0);
-    world.objects.get_component_mut::<PetOf>(&pet).unwrap().fed = 0;
+    world.comp_mut::<PetOf>(pet).fed = 0;
     world.force_rolls([0, 0]);
 
     baby_pets::handle_heal_tick(&mut world, pet);
@@ -269,10 +255,10 @@ fn buffer_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn ask_buffer(world: &mut World, event: &str) {
-    handle_request_bypass_to_server(
+    bypass(
         world,
         CID,
-        &bypass_body(&format!("npc_{BUFFER_OID}_Script OlyBuffer {event}")),
+        &format!("npc_{BUFFER_OID}_Script OlyBuffer {event}"),
     );
 }
 

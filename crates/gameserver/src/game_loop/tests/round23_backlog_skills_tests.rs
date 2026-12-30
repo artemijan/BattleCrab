@@ -67,9 +67,7 @@ fn a_stance_casts_the_skill_attached_to_it() {
             }
         }
         world
-            .objects
-            .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
-            .unwrap()
+            .comp_mut::<data::model::components::skills::SkillBook>(PLAYER)
             .0
             .insert(SPIKE, 3);
         if let Some(id) = stance {
@@ -122,11 +120,7 @@ fn vitality_buff(id: i32) -> Skill {
 }
 
 fn set_vitality(world: &mut World, points: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .vitality_points = points;
+    world.player_mut(PLAYER).vitality_points = points;
 }
 
 /// `RecoverVitalityInPeaceZone`'s `amount × 100` lands when the buff runs its
@@ -227,10 +221,7 @@ fn a_passive_with_failing_conditions_is_not_started() {
 
     assert!(!started(&world), "at full HP the condition fails");
 
-    let v = world
-        .objects
-        .get_component_mut::<data::model::components::stats::Vitals>(&PLAYER)
-        .unwrap();
+    let v = world.vitals_mut(PLAYER);
     v.cur_hp = f64::from(v.max_hp) * 0.1;
     assert!(started(&world), "at 10 % HP it holds");
 }

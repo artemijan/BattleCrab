@@ -57,17 +57,13 @@ fn cubic_world(reuse_ms: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn tough_foe(world: &mut World, x: i32, z: i32) {
     add_test_npc(world, FOE, 20001, "Monster", 20, x, 0, z);
-    let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+    let v = world.vitals_mut(FOE);
     v.max_hp = 100_000;
     v.cur_hp = 100_000.0;
 }
 
 fn select(world: &mut World, who: i32, target: i32) {
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&who)
-        .unwrap()
-        .0 = Some(target);
+    world.comp_mut::<TargetRef>(who).0 = Some(target);
 }
 
 fn cubic_ids(world: &World) -> Vec<i32> {
@@ -161,7 +157,7 @@ fn the_owners_death_drops_the_cubics() {
     let (mut world, _rx) = cubic_world(0);
     tough_foe(&mut world, 100, 0);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    let caster = world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].caster_oid;
+    let caster = world.comp::<Cubics>(OWNER).0[0].caster_oid;
 
     crate::game_loop::death::player_do_die(&mut world, OWNER, FOE);
     assert!(cubic_ids(&world).is_empty());
@@ -174,7 +170,7 @@ fn the_owners_death_drops_the_cubics() {
 fn a_cubic_leaving_with_its_owner_takes_its_caster_entity() {
     let (mut world, _rx) = cubic_world(0);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    let caster = world.objects.get_component::<Cubics>(&OWNER).unwrap().0[0].caster_oid;
+    let caster = world.comp::<Cubics>(OWNER).0[0].caster_oid;
 
     crate::game_loop::skills::cubic::on_owner_leave_world(&mut world, OWNER);
     assert!(!world.objects.has_component::<CombatStats>(&caster));
@@ -220,10 +216,7 @@ fn a_heal_cubic_tends_the_owners_servitor() {
         crate::game_loop::servitor::summon_servitor(&mut world, OWNER, 47391, 1, 1200, 0, 0)
             .expect("summoned");
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&servitor)
-            .unwrap();
+        let v = world.vitals_mut(servitor);
         v.cur_hp = v.max_hp as f64 * 0.2;
     }
     let before = hp(&world, servitor);
@@ -325,11 +318,7 @@ fn a_symbol_totem_answers_a_click_with_action_failed() {
     drain(&mut rx);
 
     handle_action(&mut world, CID, &action_body(FOE, 0));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&OWNER).unwrap().0,
-        None,
-        "not selected"
-    );
+    assert_eq!(world.comp::<TargetRef>(OWNER).0, None, "not selected");
     let packets = drain(&mut rx);
     assert!(packets.iter().any(|p| p[0] == opcodes::ACTION_FAIL));
     assert!(
@@ -356,9 +345,7 @@ fn a_transform_keeps_the_collection_skills_castable() {
     use crate::game_loop::admin::transforms::{apply_transform_state, transform_skill_ids};
     let mut world = transform_world();
     world
-        .objects
-        .get_component_mut::<SkillBook>(&OWNER)
-        .unwrap()
+        .comp_mut::<SkillBook>(OWNER)
         .0
         .extend([(932, 1), (1177, 1)]);
 
@@ -381,24 +368,10 @@ fn a_flying_transform_is_refused_outside_gracia() {
     use crate::game_loop::admin::transforms::apply_transform_state;
     let mut world = transform_world();
     apply_transform_state(&mut world, OWNER, 8, true);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&OWNER)
-            .unwrap()
-            .transform_id,
-        0
-    );
+    assert_eq!(world.player(OWNER).transform_id, 0);
     crate::game_loop::space::position::set_position(&mut world, OWNER, (-170_000, 0, 0));
     apply_transform_state(&mut world, OWNER, 8, true);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&OWNER)
-            .unwrap()
-            .transform_id,
-        8
-    );
+    assert_eq!(world.player(OWNER).transform_id, 8);
 }
 
 /// "Get player a bit higher so he doesn't drops underground": the form's
@@ -407,15 +380,8 @@ fn a_flying_transform_is_refused_outside_gracia() {
 fn a_transform_lifts_the_player_by_the_forms_height() {
     use crate::game_loop::admin::transforms::apply_transform_state;
     let mut world = transform_world();
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .is_female = false;
-    let z = world.objects.get_component::<Position>(&OWNER).unwrap().z;
+    world.player_mut(OWNER).is_female = false;
+    let z = world.position(OWNER).z;
     apply_transform_state(&mut world, OWNER, 101, true);
-    assert_eq!(
-        world.objects.get_component::<Position>(&OWNER).unwrap().z,
-        z + 24
-    );
+    assert_eq!(world.position(OWNER).z, z + 24);
 }

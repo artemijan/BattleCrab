@@ -102,7 +102,7 @@ fn a_chase_already_in_reach_arrives_at_once() {
 
     assert!(move_data(&world, MOB).is_none());
     assert_eq!(intention(&world, MOB), NpcIntention::Active);
-    let ai = world.objects.get_component::<NpcAi>(&MOB).unwrap();
+    let ai = world.comp::<NpcAi>(MOB);
     assert_eq!((ai.target, ai.pawn_offset), (ME, 0));
     let pkts = drain(&mut rx);
     let stop = pkts
@@ -137,7 +137,7 @@ fn q493_kill_sends_the_log_list_to_the_killer_once() {
     talk(&mut world, georgio, Q493);
     event(&mut world, georgio, Q493, "33515-05.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q493), Some(1));
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     let mut mate_rx = ingame_player(&mut world, 2, MATE, p.x + 100, p.y, p.z);
     let mut quests = Quests::default();
     let qs = quests.0.entry(Q493.to_string()).or_default();
@@ -152,7 +152,7 @@ fn q493_kill_sends_the_log_list_to_the_killer_once() {
 
     assert_eq!(drain(&mut rx).iter().filter(|p| is_log(p)).count(), 1);
     assert_eq!(drain(&mut mate_rx).iter().filter(|p| is_log(p)).count(), 0);
-    let quests = world.objects.get_component::<Quests>(&MATE).unwrap();
+    let quests = world.comp::<Quests>(MATE);
     assert_eq!(
         quests.0[Q493].vars.get("23147").map(String::as_str),
         Some("1"),

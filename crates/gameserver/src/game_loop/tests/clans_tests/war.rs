@@ -162,11 +162,7 @@ fn clan_war_kills_drive_state_and_reputation() {
     // A mutual-war kill moves 1 reputation from the victim's clan (level > 4).
     world.clans.get_mut(&5000).unwrap().reputation_score = 10;
     world.clans.get_mut(&5001).unwrap().reputation_score = 20;
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 40;
+    world.player_mut(3001).level = 40;
     drain_db(&mut db_rx);
     clans::clan_war_on_kill(&mut world, 3003, 3001);
     assert_eq!(
@@ -204,11 +200,7 @@ fn clan_war_stop_surrender_timeout() {
     drain_db(&mut db_rx);
 
     // An active war blocks dissolution.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_dissolve_clan")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_dissolve_clan"));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_CANNOT_DISSOLVE_A_CLAN_WHILE_ENGAGED_IN_A_WAR)

@@ -57,11 +57,7 @@ fn appearance_of(world: &World, oid: i32) -> Option<ItemAppearance> {
 }
 
 fn set_appearance(world: &mut World, oid: i32, a: ItemAppearance) {
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_appearance(oid, a);
+    world.bag_mut(PLAYER).set_item_appearance(oid, a);
 }
 
 fn has_item(world: &World, oid: i32) -> bool {
@@ -74,33 +70,30 @@ fn use_stone(world: &mut World, stone_id: i32) {
 }
 
 fn put_target(world: &mut World) {
-    on_packet(
+    send_ex(
         world,
         CID,
-        ex_packet(
-            exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM,
-            &TARGET_OID.to_le_bytes(),
-        ),
+        exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM,
+        &TARGET_OID.to_le_bytes(),
     );
 }
 
 fn put_extract(world: &mut World) {
     let body = [TARGET_OID.to_le_bytes(), EXTRACT_OID.to_le_bytes()].concat();
-    on_packet(
+    send_ex(
         world,
         CID,
-        ex_packet(
-            exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_ENCHANT_SUPPORT_ITEM,
-            &body,
-        ),
+        exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_ENCHANT_SUPPORT_ITEM,
+        &body,
     );
 }
 
 fn apply(world: &mut World) {
-    on_packet(
+    send_ex(
         world,
         CID,
-        ex_packet(exop::REQUEST_SHAPE_SHIFTING_ITEM, &TARGET_OID.to_le_bytes()),
+        exop::REQUEST_SHAPE_SHIFTING_ITEM,
+        &TARGET_OID.to_le_bytes(),
     );
 }
 
@@ -174,7 +167,7 @@ fn the_item_block_writes_the_visual_id() {
             ..Default::default()
         },
     );
-    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let inv = world.bag(PLAYER);
     let item = inv.by_object_id(TARGET_OID).unwrap();
     let template = world.data.item_data.get(TALLUM_BLADE).unwrap();
     let mut w = commons::network::PacketWriter::new();
@@ -203,14 +196,7 @@ fn a_higher_grade_extract_is_refused() {
         &out,
         sm_ids::YOU_CANNOT_EXTRACT_FROM_ITEMS_THAT_ARE_HIGHER_GRADE_THAN_ITEMS_TO_BE_MODIFIED
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<ShapeShiftRequest>(&PLAYER)
-            .unwrap()
-            .extract_oid,
-        0
-    );
+    assert_eq!(world.comp::<ShapeShiftRequest>(PLAYER).extract_oid, 0);
 }
 
 /// A second stone is refused while the window is open.
@@ -233,10 +219,11 @@ fn cancel_drops_the_request() {
     let (mut world, mut rx) = world();
     use_stone(&mut world, MODIFY_WEAPON_A);
     drain(&mut rx);
-    on_packet(
+    send_ex(
         &mut world,
         CID,
-        ex_packet(exop::REQUEST_EX_CANCEL_SHAPE_SHIFTING_ITEM, &[]),
+        exop::REQUEST_EX_CANCEL_SHAPE_SHIFTING_ITEM,
+        &[],
     );
     let result = drain(&mut rx)
         .into_iter()
@@ -328,11 +315,7 @@ fn restore_refuses_an_unmodified_item() {
 fn the_sweep_ends_a_spent_modification() {
     let (mut world, mut rx) = world();
     give_item(&mut world, PLAYER, TARGET_OID, TALLUM_BLADE, 1);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_enchant(TARGET_OID, 3);
+    world.bag_mut(PLAYER).set_item_enchant(TARGET_OID, 3);
     let now = commons::util::now_millis();
     set_appearance(
         &mut world,

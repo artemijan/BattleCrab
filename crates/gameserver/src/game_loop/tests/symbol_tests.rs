@@ -265,11 +265,7 @@ fn walking_into_a_live_seal_gets_cursed() {
         "at 400 units out, the first pulses miss"
     );
 
-    world
-        .objects
-        .get_component_mut::<Position>(&BYSTANDER)
-        .unwrap()
-        .x = 520;
+    world.position_mut(BYSTANDER).x = 520;
     advance_ticks(&mut world, 10);
     assert!(
         has_buff(&world, BYSTANDER, AURA_SKILL),
@@ -331,12 +327,7 @@ fn a_seal_is_titled_with_its_casters_name() {
     register_totem_template(&mut world);
     world.data.skill_data.insert_for_test(aura_skill());
     learn_skill(&mut world, CASTER, &symbol_skill());
-    let caster_name = world
-        .objects
-        .get_component::<Player>(&CASTER)
-        .unwrap()
-        .name
-        .clone();
+    let caster_name = world.player(CASTER).name.clone();
 
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, SYMBOL_SKILL));
     advance_ticks(&mut world, 8);
@@ -406,7 +397,6 @@ fn a_seal_is_titled_with_its_casters_name() {
 /// after the effect's `despawnDelay`.
 #[test]
 fn plain_summon_spawns_folk_with_despawn() {
-    use data::model::components::space::Position;
     use data::model::components::summons::SummonedNpcs;
 
     const TREE_NPC: i32 = 91301;
@@ -466,16 +456,14 @@ fn plain_summon_spawns_folk_with_despawn() {
     );
     assert_eq!(
         world
-            .objects
-            .get_component::<model::npc::Npc>(&tree_oid)
-            .unwrap()
+            .comp::<model::npc::Npc>(tree_oid)
             .title_override
             .as_deref(),
         Some("Holiday Tree"),
         "a plain summon wears its template name as its title"
     );
-    let caster_pos = *world.objects.get_component::<Position>(&CASTER).unwrap();
-    let tree_pos = *world.objects.get_component::<Position>(&tree_oid).unwrap();
+    let caster_pos = *world.position(CASTER);
+    let tree_pos = *world.position(tree_oid);
     assert_eq!(
         (tree_pos.x, tree_pos.y, tree_pos.z),
         (caster_pos.x, caster_pos.y, caster_pos.z),

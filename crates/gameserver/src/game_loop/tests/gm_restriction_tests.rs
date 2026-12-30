@@ -127,10 +127,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
         give_item(&mut world, 7306, bound, BOUND_QUEST_ITEM, 1);
         drain(&mut rx);
 
-        let pos = *world
-            .objects
-            .get_component::<data::model::components::space::Position>(&7306)
-            .unwrap();
+        let pos = *world.position(7306);
         on_packet(
             &mut world,
             1,
@@ -162,7 +159,7 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
         let mut other_rx = ingame_player(&mut world, 2, 7308, 0, 0, 0);
         drain(&mut other_rx);
 
-        on_packet(&mut world, 1, build_admin("announce hello"));
+        gm(&mut world, 1, "announce hello");
         let lines: Vec<String> = drain(&mut other_rx)
             .iter()
             .filter_map(|p| say_line(p))
@@ -171,7 +168,7 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
         assert_eq!(lines, [announced], "GMShowAnnouncerName = {key}");
 
         // The screen message arrives, and never carries the name.
-        on_packet(&mut world, 1, build_admin("announce_screen hello"));
+        gm(&mut world, 1, "announce_screen hello");
         let seen = drain(&mut other_rx);
         assert!(
             seen.iter().any(|p| contains_utf16(p, "hello")),
@@ -193,7 +190,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     // Off: the multiplier moves.
     let mut world = gm_world();
     let _rx = ingame_player_access(&mut world, 1, 7309, GM_LEVEL);
-    on_packet(&mut world, 1, build_admin("gmspeed 3"));
+    gm(&mut world, 1, "gmspeed 3");
     assert!(
         world
             .objects
@@ -226,7 +223,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     }
     world.cfg.general.use_super_haste_as_gm_speed = true;
     let _rx = ingame_player_access(&mut world, 1, 7310, GM_LEVEL);
-    on_packet(&mut world, 1, build_admin("gmspeed 3"));
+    gm(&mut world, 1, "gmspeed 3");
     assert!(
         world
             .objects
@@ -235,9 +232,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
         "forwarded — no fixed speed"
     );
     let landed: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<Buffs>(&7310)
-        .unwrap()
+        .comp::<Buffs>(7310)
         .0
         .iter()
         .map(|b| (b.skill_id, b.skill_level))

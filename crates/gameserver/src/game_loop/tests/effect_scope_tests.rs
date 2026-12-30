@@ -143,9 +143,7 @@ fn a_self_effect_lands_on_the_caster() {
         .abnormal_level = 9;
     cast(&mut world);
     let held: Vec<i32> = world
-        .objects
-        .get_component::<Buffs>(&CASTER)
-        .unwrap()
+        .comp::<Buffs>(CASTER)
         .0
         .iter()
         .filter(|b| b.skill_id == SELF_SCOPED)

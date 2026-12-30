@@ -7,7 +7,7 @@ use super::*;
 use crate::game_loop::character::inventory;
 use data::item_data::ADENA_ID;
 use data::item_data::kinds::ItemKind;
-use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::inventory::PaperdollSlot;
 use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3101;
@@ -65,7 +65,7 @@ fn sms_in(out: &[Vec<u8>], range: std::ops::RangeInclusive<i16>) -> Vec<i16> {
 }
 
 fn player(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&PLAYER).unwrap()
+    world.player(PLAYER)
 }
 
 /// `useEquippableItem`: "You have equipped your $s1." on, "$s1 has been
@@ -77,11 +77,7 @@ fn equipping_and_taking_off_say_so() {
     drain(&mut rx);
     use_now(&mut world, chest);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .paperdoll_object_id(PaperdollSlot::Chest),
+        world.bag(PLAYER).paperdoll_object_id(PaperdollSlot::Chest),
         chest
     );
     assert!(has_sm(&drain(&mut rx), sm_ids::EQUIPPED_S1));
@@ -105,11 +101,7 @@ fn agathions_are_primary_then_secondary_and_sealed() {
     let a = add(&mut world, CHARM_A, 1);
     let b = add(&mut world, CHARM_B, 1);
     let c = add(&mut world, CHARM_C, 1);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_enchant(b, 3);
+    world.bag_mut(PLAYER).set_item_enchant(b, 3);
     drain(&mut rx);
 
     use_now(&mut world, a);
@@ -142,14 +134,7 @@ fn agathions_are_primary_then_secondary_and_sealed() {
         .entered_world = true;
     use_now(&mut world, c);
     assert!(has_sm(&drain(&mut rx), sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE));
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .paperdoll_slot_of(c)
-            .is_none()
-    );
+    assert!(world.bag(PLAYER).paperdoll_slot_of(c).is_none());
 }
 
 /// `Player.addAdena`: a gain is held to `MaxAdena - getAdena()`, and a full
@@ -208,7 +193,7 @@ fn remove_exp_and_sp_keeps_the_level_under_delevel_minimum() {
     let lvl3 = world.data.experience.exp_for_level(3);
     let lvl5 = world.data.experience.exp_for_level(5);
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.level = 5;
         p.exp = lvl5 + 500;
         p.sp = 300;
@@ -235,11 +220,7 @@ fn remove_exp_and_sp_keeps_the_level_under_delevel_minimum() {
 fn karma_worked_off_by_exp_is_announced() {
     let (mut world, mut rx) = world();
     let mut viewer_rx = ingame_caster(&mut world, VIEWER_CID, VIEWER, 50, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .reputation = -1_000_000;
+    world.player_mut(PLAYER).reputation = -1_000_000;
     drain(&mut rx);
     drain(&mut viewer_rx);
     crate::game_loop::death::add_exp_and_sp(&mut world, PLAYER, 360_000.0, 0.0, false);

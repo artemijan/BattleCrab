@@ -18,11 +18,7 @@ fn melee_player_in_peace_zone_is_refused() {
         .get_component_mut::<ZoneFlags>(&5001)
         .unwrap()
         .mask = data::zone_data::ZoneKind::Peace.bit();
-    world
-        .objects
-        .get_component_mut::<ZoneFlags>(&5002)
-        .unwrap()
-        .mask = data::zone_data::ZoneKind::Peace.bit();
+    world.comp_mut::<ZoneFlags>(5002).mask = data::zone_data::ZoneKind::Peace.bit();
     // Select first, then the attack-click.
     combat::start_attack_intent(&mut world, 1, 5001, 5002);
 
@@ -176,7 +172,7 @@ fn water_zone_flips_swim_state_and_speeds() {
     );
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&3001).unwrap();
+        let speeds = world.comp_mut::<Speeds>(3001);
         speeds.run_spd = 120.0;
         speeds.swim_run_spd = 50.0;
     }
@@ -190,14 +186,7 @@ fn water_zone_flips_swim_state_and_speeds() {
         "the first revalidate pushes GENERAL (Java's _lastCompassZone starts at 0; \
          without a valid code the client won't open the world map)"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&3001)
-            .unwrap()
-            .move_speed(),
-        120.0
-    );
+    assert_eq!(world.comp::<Speeds>(3001).move_speed(), 120.0);
 
     // Wade in: swim speeds take over and a fresh UserInfo goes out.
     world
@@ -206,7 +195,7 @@ fn water_zone_flips_swim_state_and_speeds() {
         .unwrap()
         .x = 5500;
     zones::revalidate_zone(&mut world, 3001, false);
-    let speeds = *world.objects.get_component::<Speeds>(&3001).unwrap();
+    let speeds = *world.comp::<Speeds>(3001);
     assert!(speeds.swimming);
     assert_eq!(speeds.move_speed(), 50.0);
     let pkts = drain(&mut rx);
@@ -226,7 +215,7 @@ fn water_zone_flips_swim_state_and_speeds() {
         .unwrap()
         .x = 0;
     zones::revalidate_zone(&mut world, 3001, false);
-    let speeds = *world.objects.get_component::<Speeds>(&3001).unwrap();
+    let speeds = *world.comp::<Speeds>(3001);
     assert!(!speeds.swimming);
     assert_eq!(speeds.move_speed(), 120.0);
     assert!(drain(&mut rx).iter().any(|p| p[0] == 0x32));
@@ -258,45 +247,25 @@ fn siege_zone_combat_messages_and_leave_flag() {
         .unwrap()
         .x = 5500;
     zones::revalidate_zone(&mut world, 3001, false);
-    assert!(
-        world
-            .objects
-            .get_component::<ZoneFlags>(&3001)
-            .unwrap()
-            .in_active_siege
-    );
+    assert!(world.comp::<ZoneFlags>(3001).in_active_siege);
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE),
         "entered-combat-zone message"
     );
-    assert_eq!(
-        world.objects.get_component::<PvpState>(&3001).unwrap().flag,
-        0,
-        "no flag while inside"
-    );
+    assert_eq!(world.comp::<PvpState>(3001).flag, 0, "no flag while inside");
 
     // Leave → exit message + the flag is raised (the leave-blink).
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 0;
+    world.position_mut(3001).x = 0;
     zones::revalidate_zone(&mut world, 3001, false);
-    assert!(
-        !world
-            .objects
-            .get_component::<ZoneFlags>(&3001)
-            .unwrap()
-            .in_active_siege
-    );
+    assert!(!world.comp::<ZoneFlags>(3001).in_active_siege);
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE),
         "left-combat-zone message"
     );
     assert_eq!(
-        world.objects.get_component::<PvpState>(&3001).unwrap().flag,
+        world.comp::<PvpState>(3001).flag,
         1,
         "flagged on leaving the siege zone"
     );
@@ -315,7 +284,6 @@ fn siege_zone_combat_messages_and_leave_flag() {
 /// the icon from the zone.
 #[test]
 fn siege_zone_broadcasts_attackable_relation_on_enter() {
-    use data::model::components::space::Position;
     use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
@@ -332,11 +300,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
     drain(&mut b_rx);
 
     // B walks into the active siege zone (keep its region cell in sync).
-    world
-        .objects
-        .get_component_mut::<Position>(&3002)
-        .unwrap()
-        .x = 5500;
+    world.position_mut(3002).x = 5500;
     world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
@@ -368,11 +332,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .siege_state = 2;
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .siege_state = 1;
+    world.player_mut(3002).siege_state = 1;
     pvp::broadcast_siege_relation(&world, 3002);
     let (_, rel) = rc(&drain(&mut a_rx), 3002).expect("A is told about B again");
     assert_eq!(
@@ -387,7 +347,6 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
 /// distinct from UserInfo's (where the leader bit is `0x40`).
 #[test]
 fn siege_relation_carries_clan_leader_crown_bit() {
-    use data::model::Player;
     use data::model::components::space::Position;
     use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
@@ -399,7 +358,7 @@ fn siege_relation_carries_clan_leader_crown_bit() {
     });
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // clan leader, inside
     {
-        let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+        let p = world.player_mut(3001);
         p.clan_id = 42;
         p.clan_leader = true;
     }
@@ -439,7 +398,6 @@ fn siege_relation_carries_clan_leader_crown_bit() {
 /// then: not for a non-participant in the same zone, and not once the siege ends.
 #[test]
 fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
-    use data::model::Player;
     use data::model::siege::{Siege, SiegeClanType};
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
@@ -451,20 +409,12 @@ fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
     });
     // Registered attacker (clan 77) and a non-participant (clan 88), both inside.
     let _rx = ingame_caster(&mut world, 1, 3001, 5500, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(3001).clan_id = 77;
     let _rx2 = ingame_caster(&mut world, 2, 3002, 5500, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_id = 88;
+    world.player_mut(3002).clan_id = 88;
 
     let rel = |world: &World, oid: i32| {
-        let p = world.objects.get_component::<Player>(&oid).unwrap().clone();
+        let p = world.player(oid).clone();
         player_info::calculate_relation(world, &p)
     };
     assert!(
@@ -499,13 +449,7 @@ fn zone_revalidation_distance_filter() {
     );
     let _rx = ingame_caster(&mut world, 1, 3001, 5990, 0);
     zones::revalidate_zone(&mut world, 3001, true);
-    assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&3001)
-            .unwrap()
-            .swimming
-    );
+    assert!(world.comp::<Speeds>(3001).swimming);
 
     // A 50-unit drift out of the zone edge: unforced revalidate is skipped.
     world
@@ -515,22 +459,11 @@ fn zone_revalidation_distance_filter() {
         .x = 6040;
     zones::revalidate_zone(&mut world, 3001, false);
     assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&3001)
-            .unwrap()
-            .swimming,
+        world.comp::<Speeds>(3001).swimming,
         "filtered — still stale"
     );
     zones::revalidate_zone(&mut world, 3001, true);
-    assert!(
-        !world
-            .objects
-            .get_component::<Speeds>(&3001)
-            .unwrap()
-            .swimming,
-        "forced — recomputed"
-    );
+    assert!(!world.comp::<Speeds>(3001).swimming, "forced — recomputed");
 }
 
 /// Enter-world burst includes StaticObjectInfo + DoorStatusUpdate for a
@@ -720,7 +653,7 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
     let _owner = ingame_player_access(&mut world, 3, 3003, 0);
     for (oid, x) in [(3001, 2000), (3002, 2000), (3003, 0)] {
-        world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
+        world.position_mut(oid).x = x;
         zones::revalidate_zone(&mut world, oid, true);
     }
     let summon = 9_100;
@@ -772,11 +705,7 @@ fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
     let mut template = test_door(9001, data::door_data::DoorOpenMethod::None);
     template.show_hp = true;
     let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
-    world
-        .objects
-        .get_component_mut::<model::door::Door>(&door_oid)
-        .unwrap()
-        .current_hp = 500;
+    world.comp_mut::<model::door::Door>(door_oid).current_hp = 500;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());

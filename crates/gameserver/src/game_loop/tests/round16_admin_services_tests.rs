@@ -79,11 +79,7 @@ fn a_target_without_exp_since_entering_cannot_be_reported() {
         !bot_report::report_bot(&mut world, 1, 6001),
         "100k exp, all of it from before this session"
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&6002)
-        .unwrap()
-        .exp += 1;
+    world.player_mut(6002).exp += 1;
     assert!(bot_report::report_bot(&mut world, 1, 6001));
 }
 
@@ -103,11 +99,7 @@ fn the_report_cooldown_names_the_minutes_left() {
     let (mut world, mut rx) = report_world();
     assert!(bot_report::report_bot(&mut world, 1, 6001));
     let _third = ingame_player(&mut world, 3, 6003, 60, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&6003)
-        .unwrap()
-        .exp = 5;
+    world.player_mut(6003).exp = 5;
     world.objects.add_components(&6001, TargetRef(Some(6003)));
     // The per-address cooldown answers first; clear it so the reporter's own
     // cooldown is what refuses. Ten and a half minutes ago: 19 whole minutes
@@ -141,18 +133,14 @@ fn a_hidden_gm_does_not_open_the_petition_desk() {
     let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _gm = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     {
-        let gm = world.objects.get_component_mut::<Player>(&3002).unwrap();
+        let gm = world.player_mut(3002);
         gm.access_level = 70;
         gm.gm_hidden = true;
     }
     petition::on_request_petition(&mut world, 1, &petition_body("help", 3));
     assert_eq!(world.petitions.pending_count(), 0);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .gm_hidden = false;
+    world.player_mut(3002).gm_hidden = false;
     petition::on_request_petition(&mut world, 1, &petition_body("help", 3));
     assert_eq!(world.petitions.pending_count(), 1);
 }
@@ -164,11 +152,7 @@ fn an_overlong_petition_is_answered() {
     let (mut world, ..) = admin_world();
     let mut p_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _gm = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .access_level = 70;
+    world.player_mut(3002).access_level = 70;
     drain(&mut p_rx);
     petition::on_request_petition(&mut world, 1, &petition_body(&"x".repeat(256), 3));
     assert_eq!(world.petitions.pending_count(), 0);

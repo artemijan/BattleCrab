@@ -199,10 +199,7 @@ fn q10393_to_q10395_outlaw_forest() {
     let fluter = npc_here(&mut world, FLUTTER);
     // The letter took the player to Oren; back to the test NPCs.
     let (x, y, z) = crate::game_loop::space::position::pos_of(&world, fluter).unwrap();
-    let me = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
+    let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (x, y, z);
     let kelios = npc_here(&mut world, KELIOS);
     let leo = npc_here(&mut world, 33863);

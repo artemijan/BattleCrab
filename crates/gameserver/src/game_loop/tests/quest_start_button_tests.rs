@@ -42,15 +42,10 @@ fn a_start_button_checks_the_npcs_offer() {
             .0
             .entry(quest.to_string())
             .or_default();
-        let items = world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .items()
-            .len();
+        let items = world.bag(PLAYER).items().len();
         event(&mut world, npc, quest, button);
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(0), "{quest}");
-        let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+        let inv = world.bag(PLAYER);
         assert_eq!(inv.items().len(), items, "{quest} gave something");
     }
 }

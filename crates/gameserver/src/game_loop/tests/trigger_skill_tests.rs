@@ -93,12 +93,7 @@ fn dealt(trigger: DamageTrigger, is_critical: bool) -> SkillEffect {
 }
 
 fn know(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&oid)
-        .unwrap()
-        .0
-        .insert(CARRIER, 1);
+    world.comp_mut::<SkillBook>(oid).0.insert(CARRIER, 1);
 }
 
 fn triggered(world: &World, oid: i32) -> bool {
@@ -580,9 +575,7 @@ fn an_hp_blocked_mob_still_hears_the_hit() {
     let mut shield = data::model::skill::active_buff::ActiveBuff::passive_pump(9999, 1, Vec::new());
     shield.effect_flags = data::model::skill::effect_flag::HP_BLOCK;
     world
-        .objects
-        .get_component_mut::<data::model::components::skills::Buffs>(&MOB_OID)
-        .expect("mob buffs")
+        .comp_mut::<data::model::components::skills::Buffs>(MOB_OID)
         .0
         .push(shield);
     let hp_before = nvit(&world, MOB_OID).cur_hp;
@@ -612,7 +605,7 @@ fn a_received_trigger_reads_the_hp_percent_as_an_int() {
         pump(&mut world, TRIGGERED, 1, |s| {
             s.target_type = TargetType::Self_
         });
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         v.cur_hp = f64::from(v.max_hp) * share;
         combat::apply_attack_damage(&mut world, MOB_OID, PLAYER, 1.0, false, false, None, 0);
         assert_eq!(triggered(&world, PLAYER), fires, "at {share}");

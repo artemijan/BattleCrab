@@ -7,7 +7,6 @@ use super::*;
 use crate::game_loop::combat::{DamageHit, apply_door_damage, apply_physical_damage};
 use data::door_data::DoorOpenMethod;
 use data::model::components::player::AdminFlags;
-use data::model::components::stats::Vitals;
 use data::model::door::Door;
 use network::server_packets::sm_ids;
 
@@ -25,23 +24,15 @@ fn world_with_me() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// A red Coliseum tower (team 2) of a registered arena, and `ME` on `team`.
 fn coliseum_tower(world: &mut World, my_team: u8) {
     add_test_npc(world, NPC, NPC_ID, "UCTower", 45, 100, 0, 0);
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&NPC)
-        .unwrap()
-        .team = 2;
-    world
-        .objects
-        .get_component_mut::<model::Player>(&ME)
-        .unwrap()
-        .team = my_team;
+    world.comp_mut::<model::npc::Npc>(NPC).team = 2;
+    world.player_mut(ME).team = my_team;
     let mut arena = data::model::event::ColiseumState::default();
     arena.teams[1].tower = Some(NPC);
     world.events.underground_coliseum.arenas.push(arena);
 }
 
 fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
+    world.vitals(oid).cur_hp
 }
 
 fn system_messages(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
@@ -124,11 +115,7 @@ fn an_artefact_takes_no_damage() {
 }
 
 fn door_hp(world: &World, door: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Door>(&door)
-        .unwrap()
-        .current_hp
+    world.comp::<Door>(door).current_hp
 }
 
 /// `Door.reduceCurrentHp`: a wall's refused hit never reaches
@@ -182,11 +169,7 @@ fn a_broken_script_door_stays_attackable_but_takes_no_swing() {
         .objects
         .add_components(&door, data::model::door::AttackableDoor);
     let mut rx = ingame_player(&mut world, 1, ME, 50, 0, -100);
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 0;
+    world.comp_mut::<Door>(door).current_hp = 0;
     assert!(game_loop::siege::attackable_door(&world, ME, door));
     drain(&mut rx);
     game_loop::combat::handle_attack_hit(&mut world, ME, door, 300, false, false, 0);

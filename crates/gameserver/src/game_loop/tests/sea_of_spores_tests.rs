@@ -53,11 +53,7 @@ fn q745_the_outlaws_are_incoming() {
         "F176: no subclass, no start"
     );
 
-    world
-        .objects
-        .get_component_mut::<model::Player>(&PLAYER)
-        .unwrap()
-        .class_index = 1;
+    world.player_mut(PLAYER).class_index = 1;
     talk(&mut world, flutter, Q745);
     event(
         &mut world,

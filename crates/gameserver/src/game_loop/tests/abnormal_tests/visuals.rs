@@ -228,20 +228,12 @@ fn npc_info_carries_the_team_and_display_effect() {
     let clean = build(&world);
 
     // Blue team → one extra byte (`NpcInfoType::TEAM`, block length 1).
-    world
-        .objects
-        .get_component_mut::<Npc>(&NPC_OID)
-        .unwrap()
-        .team = 1;
+    world.comp_mut::<Npc>(NPC_OID).team = 1;
     let teamed = build(&world);
     assert_eq!(teamed.len() - clean.len(), 1, "the TEAM block is one byte");
 
     // Display effect → four more (`DISPLAY_EFFECT`, block length 4).
-    world
-        .objects
-        .get_component_mut::<Npc>(&NPC_OID)
-        .unwrap()
-        .display_effect = 3;
+    world.comp_mut::<Npc>(NPC_OID).display_effect = 3;
     let both = build(&world);
     assert_eq!(
         both.len() - teamed.len(),
@@ -251,7 +243,7 @@ fn npc_info_carries_the_team_and_display_effect() {
 
     // Back to Java's defaults: neither block is emitted.
     {
-        let n = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+        let n = world.comp_mut::<Npc>(NPC_OID);
         n.team = 0;
         n.display_effect = 0;
     }
@@ -260,7 +252,7 @@ fn npc_info_carries_the_team_and_display_effect() {
     // And an observer arriving *after* the change is told (the whole point of
     // storing it rather than only broadcasting the change packet).
     {
-        let n = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+        let n = world.comp_mut::<Npc>(NPC_OID);
         n.team = 2;
         n.display_effect = 7;
     }

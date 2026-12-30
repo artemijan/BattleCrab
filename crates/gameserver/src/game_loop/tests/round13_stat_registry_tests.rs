@@ -38,16 +38,12 @@ fn max_vital_buff(id: i32, stat: Stat, amount: f64) -> Skill {
 }
 
 fn hp(world: &World) -> (f64, i32) {
-    let v = world.objects.get_component::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals(PLAYER);
     (v.cur_hp, v.max_hp)
 }
 
 fn set_hp(world: &mut World, cur: f64) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp = cur;
+    world.vitals_mut(PLAYER).cur_hp = cur;
 }
 
 /// `MaxHp.continuousInstant`: a cast lands the buff, raises the max, then
@@ -132,10 +128,7 @@ fn a_negative_max_cp_heal_takes_cp_away() {
     effects::apply_continuous_effects(&mut world, PLAYER, PLAYER, &buff, None);
     advance_ticks(&mut world, 1);
 
-    let pv = world
-        .objects
-        .get_component::<PlayerVitals>(&PLAYER)
-        .unwrap();
+    let pv = world.comp::<PlayerVitals>(PLAYER);
     assert!(pv.max_cp > 0);
     // Halved max, then half of that taken from what is left.
     let expected = (f64::from(pv.max_cp) - f64::from(pv.max_cp) * 0.5).max(0.0);
@@ -170,12 +163,7 @@ fn an_amount_less_stat_buff_still_lands() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.data.skill_data.insert_for_test(note.clone());
-    let p_atk = |w: &World| {
-        w.objects
-            .get_component::<CombatStats>(&PLAYER)
-            .unwrap()
-            .p_atk
-    };
+    let p_atk = |w: &World| w.comp::<CombatStats>(PLAYER).p_atk;
     let before = p_atk(&world);
 
     assert!(effects::apply_continuous_effects(

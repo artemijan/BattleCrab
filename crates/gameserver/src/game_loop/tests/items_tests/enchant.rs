@@ -219,13 +219,11 @@ fn enchant_support_item_bonus_and_consume() {
         w.into_bytes()
     };
     drain(&mut rx);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EX_TRY_TO_PUT_ENCHANT_SUPPORT_ITEM,
-            &put_support,
-        ),
+        cp::ex_opcodes::REQUEST_EX_TRY_TO_PUT_ENCHANT_SUPPORT_ITEM,
+        &put_support,
     );
     let put_out = drain(&mut rx);
     assert!(

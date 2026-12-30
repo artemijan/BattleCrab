@@ -36,7 +36,7 @@ fn people(
         .map(|i| {
             let oid = 8500 + i;
             let rx = ingame_player(world, 1 + i as u32, oid, x + i * 10, y, z);
-            let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+            let p = world.player_mut(oid);
             p.level = level;
             p.exp = exp;
             p.class_id = class_id;
@@ -49,22 +49,18 @@ fn people(
 fn press(world: &mut World, client_id: u32, player: i32, npc: i32, command: &str) {
     world.objects.add_components(&player, LastFolkNpc(npc));
     game_loop::space::position::set_position(world, player, pos_of(world, npc).unwrap());
-    handle_request_bypass_to_server(
-        world,
-        client_id,
-        &bypass_body(&format!("npc_{npc}_{command}")),
-    );
+    bypass(world, client_id, &format!("npc_{npc}_{command}"));
 }
 
 fn level_up(world: &mut World, player: i32, level: i32) {
     let exp = world.data.experience.exp_for_level(level);
-    let p = world.objects.get_component_mut::<Player>(&player).unwrap();
+    let p = world.player_mut(player);
     p.level = level;
     p.exp = exp;
 }
 
 fn flags(world: &World, player: i32) -> (bool, bool) {
-    let p = world.objects.get_component::<Player>(&player).unwrap();
+    let p = world.player(player);
     (p.registered_on_event, p.on_event)
 }
 
@@ -130,11 +126,7 @@ fn the_cube_takes_its_own_levels_and_lets_go_of_who_cancels() {
 
     // A cursed weapon stays outside.
     world.events.krateis.registering = true;
-    world
-        .objects
-        .get_component_mut::<Player>(&me)
-        .unwrap()
-        .cursed_weapon_equipped_id = 8190;
+    world.player_mut(me).cursed_weapon_equipped_id = 8190;
     drain(&mut rx[0]);
     press(&mut world, 1, me, manager, "Register 1");
     assert!(has_sm(
@@ -188,19 +180,13 @@ fn a_cube_match_from_the_manager_and_back() {
         krateis_cube::on_monster_kill(&mut world, a);
     }
     player_do_die(&mut world, b, a);
-    let coins = |world: &World, who: i32| {
-        world
-            .objects
-            .get_component::<Inventory>(&who)
-            .unwrap()
-            .count_of(13067)
-    };
-    let exp = world.objects.get_component::<Player>(&b).unwrap().exp;
+    let coins = |world: &World, who: i32| world.bag(who).count_of(13067);
+    let exp = world.player(b).exp;
     advance_ticks(&mut world, 12_000);
     let arena = &world.events.krateis.arenas[0];
     assert!(!arena.active && arena.players.is_empty() && arena.watchers.is_empty());
     assert_eq!(coins(&world, b), 0);
-    assert_eq!(world.objects.get_component::<Player>(&b).unwrap().exp, exp);
+    assert_eq!(world.player(b).exp, exp);
     for who in [a, b] {
         assert!(!flags(&world, who).0 && !is_dead(&world, who));
         let at = pos_of(&world, who).unwrap();
@@ -264,7 +250,7 @@ pub(super) fn fight(world: &mut World, who: &[i32], curator: i32) {
 }
 
 fn fame(world: &World, player: i32) -> i32 {
-    world.objects.get_component::<Player>(&player).unwrap().fame
+    world.player(player).fame
 }
 
 #[test]
@@ -304,15 +290,10 @@ fn too_far_from_the_manager_cancels_the_match() {
 fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     let (mut world, mut db_rx, who, mut rx, curator) = coliseum();
     fight(&mut world, &who, curator);
-    let fighter = |world: &World, who: i32| {
-        *world
-            .objects
-            .get_component::<ColiseumFighter>(&who)
-            .unwrap()
-    };
+    let fighter = |world: &World, who: i32| *world.comp::<ColiseumFighter>(who);
     assert_eq!(fighter(&world, who[0]).room, Some(0));
     assert_eq!(fighter(&world, who[1]).room, Some(1));
-    let team = |who: i32| world.objects.get_component::<Player>(&who).unwrap().team;
+    let team = |who: i32| world.player(who).team;
     assert_eq!((team(who[0]), team(who[2])), (1, 2));
     assert!(!events::may_teleport_away(&mut world, who[0]));
 
@@ -373,7 +354,7 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     for &oid in &who {
         assert!(!underground_coliseum::is_fighting(&world, oid) && !is_dead(&world, oid));
         assert!((pos_of(&world, oid).unwrap().2 + 10_728).abs() < 50);
-        assert_eq!(world.objects.get_component::<Player>(&oid).unwrap().team, 0);
+        assert_eq!(world.player(oid).team, 0);
     }
     assert!(world.events.underground_coliseum.best_teams.is_empty());
     drain_db(&mut db_rx);
@@ -391,13 +372,7 @@ fn the_winner_stays_and_its_second_win_is_the_best_team() {
             .waiting
             .is_empty()
     );
-    let party = |world: &World, who: i32| {
-        world
-            .objects
-            .get_component::<model::components::social::PartyRef>(&who)
-            .unwrap()
-            .0
-    };
+    let party = |world: &World, who: i32| world.comp::<model::components::social::PartyRef>(who).0;
     let red = party(&world, who[2]);
     world.events.underground_coliseum.arenas[0]
         .waiting
@@ -520,11 +495,7 @@ fn make_clan(world: &mut World, id: i32, members: &[i32], level: i32) {
     clan.level = level;
     world.clans.insert(id, clan);
     for m in members {
-        world
-            .objects
-            .get_component_mut::<Player>(m)
-            .unwrap()
-            .clan_id = id;
+        world.player_mut(*m).clan_id = id;
     }
 }
 
@@ -586,7 +557,7 @@ fn the_ceremony_names_its_conditions() {
             .iter()
             .any(|p| p[0] == opcodes::NPC_HTML_MESSAGE)
     );
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("pledgegame?command=apply"));
+    bypass(&mut world, 1, "pledgegame?command=apply");
     assert_eq!(world.events.ceremony.registered, [who[0]]);
     assert!(flags(&world, who[0]).0);
     ceremony_of_chaos::handle_join(&mut world, 1);
@@ -607,14 +578,7 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     advance_ticks(&mut world, 601);
     let m = world.events.ceremony.matches[0].clone();
     assert_eq!(m.challengers.len(), 3);
-    let shown = |world: &World, who: i32| {
-        world
-            .objects
-            .get_component::<Player>(&who)
-            .unwrap()
-            .shown_name()
-            .to_string()
-    };
+    let shown = |world: &World, who: i32| world.player(who).shown_name().to_string();
     assert_eq!(shown(&world, who[1]), "Challenger2");
     assert_eq!(flags(&world, who[0]), (false, true));
     assert_eq!(game_loop::helpers::instance_of(&world, who[0]), m.instance);
@@ -720,13 +684,7 @@ fn the_month_crowns_its_ruler_once() {
         ceremony_of_chaos::on_login(&mut world, who[0]);
         ceremony_of_chaos::on_login(&mut world, who[1]);
     }
-    let ruler = |who: i32| {
-        world
-            .objects
-            .get_component::<Player>(&who)
-            .unwrap()
-            .true_hero
-    };
+    let ruler = |who: i32| world.player(who).true_hero;
     assert!(ruler(who[0]) && !ruler(who[1]));
     assert_eq!(item_count(&world, who[0], 35565), 1);
     assert_eq!(item_count(&world, who[0], 35564), 1);

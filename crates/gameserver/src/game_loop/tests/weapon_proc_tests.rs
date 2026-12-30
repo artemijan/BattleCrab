@@ -122,17 +122,11 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
 fn no_weapon_no_proc() {
     let (mut world, _rx) = proc_world();
     let staff = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap()
+        .bag(PLAYER)
         .paperdoll_item(data::model::inventory::PaperdollSlot::RHand)
         .unwrap()
         .object_id;
-    world
-        .objects
-        .get_component_mut::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap()
-        .unequip_item(staff);
+    world.bag_mut(PLAYER).unequip_item(staff);
     let good = skill(&world, BLESSED_BODY, 1);
     world.force_rolls([0]);
     apply_conditional_skills(
@@ -157,9 +151,7 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
     let gaiters = grant_and_equip(&mut world, PLAYER, 1, WOODEN_GAITERS);
     let toggle = skill(&world, SOUL_BERSERKER, 1);
     world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::skills::SkillBook>(PLAYER)
         .0
         .insert(SOUL_BERSERKER, 1);
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &toggle);
@@ -218,19 +210,11 @@ fn runes_in_the_bag_hold_their_passives() {
     give_item(&mut world, PLAYER, 990_201, XP_RUNE_50, 1);
     sweep(&mut world);
     assert_eq!(option_skill(&world, XP_RUNE_SKILL), Some(5));
-    world
-        .objects
-        .get_component_mut::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap()
-        .remove_by_object_id(990_201, 1);
+    world.bag_mut(PLAYER).remove_by_object_id(990_201, 1);
     sweep(&mut world);
     assert_eq!(option_skill(&world, XP_RUNE_SKILL), Some(3));
 
-    world
-        .objects
-        .get_component_mut::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap()
-        .remove_by_object_id(990_200, 1);
+    world.bag_mut(PLAYER).remove_by_object_id(990_200, 1);
     sweep(&mut world);
     assert_eq!(option_skill(&world, XP_RUNE_SKILL), None);
 }
@@ -280,11 +264,7 @@ fn shadow_snare_does_not_root_its_caster() {
     grant_and_equip(&mut world, PLAYER, 1, CURSED_STAFF_MAGIC_HOLD);
     let snare = skill(&world, SHADOW_SNARE, 1);
     learn_skill(&mut world, PLAYER, &snare);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_mp = 10_000.0;
+    world.vitals_mut(PLAYER).cur_mp = 10_000.0;
     drain(&mut rx);
 
     world.force_rolls([0; 64]);

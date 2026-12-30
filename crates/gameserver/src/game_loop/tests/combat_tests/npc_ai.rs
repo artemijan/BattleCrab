@@ -34,10 +34,7 @@ fn idle_monster_random_walks_near_spawn() {
     world.force_rolls([0, 500, 83]);
     ai::npc_ai_tick(&mut world);
 
-    let mv = world
-        .objects
-        .get_component::<Movement>(&npc_oid)
-        .expect("idle mob started a random walk");
+    let mv = world.comp::<Movement>(npc_oid);
     let from_spawn = ((mv.0.dest_x as f64).powi(2) + (mv.0.dest_y as f64).powi(2)).sqrt();
     assert!(
         from_spawn <= world.cfg.npc.max_drift_range as f64,
@@ -74,11 +71,7 @@ fn idle_npc_plays_random_social_animation() {
     world.objects.add_components(&npc_oid, cs);
     // Pretend the animation timer already elapsed (skip the 5–60 s wait).
     world.tick = 100;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&npc_oid)
-        .unwrap()
-        .next_animation_tick = Some(50);
+    world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
     drain(&mut a_rx);
 
     ai::npc_ai_tick(&mut world);
@@ -94,7 +87,7 @@ fn idle_npc_plays_random_social_animation() {
         "random idle animation is 2 or 3, got {action_id}"
     );
     // The 6 s throttle is now armed and the next attempt was rescheduled out.
-    let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
+    let ai = world.comp::<NpcAi>(npc_oid);
     assert_eq!(ai.last_social_tick, 100);
     assert!(
         ai.next_animation_tick.unwrap() > 100,
@@ -118,11 +111,7 @@ fn moving_npc_skips_random_animation() {
     );
     world.objects.add_components(&npc_oid, cs);
     world.tick = 100;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&npc_oid)
-        .unwrap()
-        .next_animation_tick = Some(50);
+    world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
     // Currently walking somewhere (`isMoving()`), so no idle animation.
     world.objects.add_components(
         &npc_oid,
@@ -153,7 +142,7 @@ fn moving_npc_skips_random_animation() {
         "a walking NPC plays no idle animation"
     );
     // Still rescheduled, but the throttle stayed unarmed (nothing broadcast).
-    let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
+    let ai = world.comp::<NpcAi>(npc_oid);
     assert_eq!(ai.last_social_tick, 0);
     assert!(ai.next_animation_tick.unwrap() > 100);
 }
@@ -196,14 +185,7 @@ fn aggressive_monster_aggros_idle_player() {
     // 140-tick window forced to plain hits; later swings roll from the rng).
     world.force_rolls([0, 99, 10, 0, 99, 10]);
     advance_world(&mut world, 140);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention,
-        NpcIntention::Attack
-    );
+    assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Attack);
     let packets = drain(&mut a_rx);
     assert!(
         packets
@@ -318,11 +300,7 @@ fn a_moving_mob_engages_at_twice_its_reach() {
         let them = combat::combatant(&world, 3001).unwrap();
         me.atk_range as f64 + me.collision_radius + them.collision_radius
     };
-    world
-        .objects
-        .get_component_mut::<Position>(&npc_oid)
-        .unwrap()
-        .x = (reach * 1.5) as i32;
+    world.position_mut(npc_oid).x = (reach * 1.5) as i32;
 
     // Standing, 1.5 reach is out of range: it closes in.
     world.force_roll(99); // no crowd shuffle
@@ -386,11 +364,7 @@ fn a_stunned_npc_plays_no_idle_animation() {
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 0, 0, 0);
     world.tick = 100;
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&npc_oid)
-        .unwrap()
-        .next_animation_tick = Some(50);
+    world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
     world.objects.add_components(
         &npc_oid,
         Buffs(vec![model::skill::active_buff::ActiveBuff {
@@ -410,7 +384,7 @@ fn a_stunned_npc_plays_no_idle_animation() {
         )),
         "a stunned NPC does not idle"
     );
-    let ai = world.objects.get_component::<NpcAi>(&npc_oid).unwrap();
+    let ai = world.comp::<NpcAi>(npc_oid);
     assert!(ai.next_animation_tick.unwrap() > 100, "still rescheduled");
 }
 
@@ -423,7 +397,7 @@ fn an_idle_mob_at_full_health_may_forget_its_attackers() {
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 100, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&npc_oid).unwrap();
+        let v = world.vitals_mut(npc_oid);
         v.cur_hp = f64::from(v.max_hp);
         v.cur_mp = f64::from(v.max_mp);
     }
@@ -491,10 +465,7 @@ fn a_minion_follows_its_leader_and_never_walks_home() {
     // (1000 − 200 + 30, 0 − 0 + 30).
     world.force_rolls([140, 0]);
     ai::npc_ai_tick(&mut world);
-    let mv = world
-        .objects
-        .get_component::<Movement>(&minion)
-        .expect("the minion heads back to its leader");
+    let mv = world.comp::<Movement>(minion);
     assert!(
         (mv.0.dest_x - 830).abs() <= 16 && (mv.0.dest_y - 30).abs() <= 16,
         "Java's point beside the leader, got ({}, {})",
@@ -504,16 +475,8 @@ fn a_minion_follows_its_leader_and_never_walks_home() {
 
     // Leader dead, minion far from where it was placed: it stays put.
     world.objects.remove_component::<Movement>(&minion);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&leader)
-        .unwrap()
-        .dead = true;
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&minion)
-        .unwrap()
-        .spawn_loc = (0, 0, 0);
+    world.vitals_mut(leader).dead = true;
+    world.comp_mut::<model::npc::Npc>(minion).spawn_loc = (0, 0, 0);
     ai::npc_ai_tick(&mut world);
     assert!(!world.objects.has_component::<Movement>(&minion));
 }
@@ -531,17 +494,13 @@ fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
     world
         .objects
         .add_components(&minion, crate::game_loop::npc::minions::MinionOf(leader));
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&minion)
-        .unwrap()
-        .spawn_loc = (3000, 0, 0);
+    world.comp_mut::<model::npc::Npc>(minion).spawn_loc = (3000, 0, 0);
 
     world.force_roll(99);
     ai::npc_ai_tick(&mut world);
 
     assert!(
-        world.objects.get_component::<Position>(&minion).unwrap().x < 1000,
+        world.position(minion).x < 1000,
         "not snapped to a spawn point"
     );
     assert!(
@@ -568,14 +527,7 @@ fn a_backing_archer_holds_a_move_to_intention() {
     world.force_rolls([99, 0]);
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention,
-        NpcIntention::MoveTo
-    );
+    assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::MoveTo);
     assert!(world.objects.has_component::<Movement>(&npc_oid));
 }
 
@@ -612,11 +564,7 @@ fn an_aggressive_monster_aggros_a_summon_in_range() {
     );
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 150, 0, 0);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&npc_oid)
-        .unwrap()
-        .global_aggro = 0;
+    world.comp_mut::<NpcAi>(npc_oid).global_aggro = 0;
 
     ai::npc_ai_tick(&mut world);
 
@@ -626,13 +574,6 @@ fn an_aggressive_monster_aggros_a_summon_in_range() {
         0.0,
         "the owner is out of range"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .unwrap()
-            .intention,
-        NpcIntention::Attack
-    );
+    assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Attack);
     assert!(is_auto_attackable(&world, npc_oid, summon));
 }

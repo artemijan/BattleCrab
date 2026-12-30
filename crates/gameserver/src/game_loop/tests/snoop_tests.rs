@@ -2,8 +2,6 @@
 
 use super::*;
 
-use data::model::Player;
-
 const SNOOP_OPCODE: u8 = 0xDB;
 
 #[test]
@@ -12,24 +10,15 @@ fn snoop_mirrors_the_targets_chat_to_the_gm() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _victim = ingame_player(&mut world, 2, 3002, 0, 0, 0);
 
-    on_packet(&mut world, 1, build_admin("snoop P3002"));
+    gm(&mut world, 1, "snoop P3002");
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .snoop_listeners
-            .contains(&3001),
+        world.player(3002).snoop_listeners.contains(&3001),
         "GM registered as a listener"
     );
     drain(&mut gm_rx);
 
     // The snooped player speaks → the GM gets a Snoop line.
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::SAY2], say2_body("secret plans", 0, None)].concat(),
-    );
+    send(&mut world, 2, cop::SAY2, say2_body("secret plans", 0, None));
     assert!(
         has_opcode(&drain(&mut gm_rx), SNOOP_OPCODE),
         "GM sees the snooped chat"
@@ -44,15 +33,11 @@ fn a_non_snooped_players_chat_reaches_no_snooper() {
     let _a = ingame_player(&mut world, 2, 3002, 100_000, 100_000, 0);
     let _b = ingame_player(&mut world, 3, 3003, 0, 0, 0);
 
-    on_packet(&mut world, 1, build_admin("snoop P3002"));
+    gm(&mut world, 1, "snoop P3002");
     drain(&mut gm_rx);
 
     // 3003 is not snooped and 3002 cannot hear it — no Snoop packet.
-    on_packet(
-        &mut world,
-        3,
-        [vec![cop::SAY2], say2_body("hello", 0, None)].concat(),
-    );
+    send(&mut world, 3, cop::SAY2, say2_body("hello", 0, None));
     assert!(
         !has_opcode(&drain(&mut gm_rx), SNOOP_OPCODE),
         "only the snooped player is mirrored"
@@ -66,7 +51,7 @@ fn snoop_quit_unlinks_both_sides() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _victim = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    on_packet(&mut world, 1, build_admin("snoop P3002"));
+    gm(&mut world, 1, "snoop P3002");
     drain(&mut gm_rx);
 
     let mut body = vec![cop::SNOOP_QUIT];
@@ -74,30 +59,16 @@ fn snoop_quit_unlinks_both_sides() {
     on_packet(&mut world, 1, body);
 
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .snoop_listeners
-            .is_empty(),
+        world.player(3002).snoop_listeners.is_empty(),
         "the target no longer lists the GM"
     );
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .snooped
-            .is_empty(),
+        world.player(3001).snooped.is_empty(),
         "and the GM no longer lists the target"
     );
 
     // The chat that used to be mirrored now is not.
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::SAY2], say2_body("still secret", 0, None)].concat(),
-    );
+    send(&mut world, 2, cop::SAY2, say2_body("still secret", 0, None));
     assert!(
         !has_opcode(&drain(&mut gm_rx), SNOOP_OPCODE),
         "no more snoop lines"
@@ -112,7 +83,7 @@ fn snoop_quit_for_an_absent_player_is_ignored() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _victim = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    on_packet(&mut world, 1, build_admin("snoop P3002"));
+    gm(&mut world, 1, "snoop P3002");
     drain(&mut gm_rx);
 
     let mut body = vec![cop::SNOOP_QUIT];
@@ -120,11 +91,7 @@ fn snoop_quit_for_an_absent_player_is_ignored() {
     on_packet(&mut world, 1, body);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .snooped,
+        world.player(3001).snooped,
         vec![3002],
         "the live link is untouched"
     );
@@ -140,14 +107,10 @@ fn snoop_mirrors_what_the_target_hears() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _a = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     let _b = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    on_packet(&mut world, 1, build_admin("snoop P3002"));
+    gm(&mut world, 1, "snoop P3002");
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        3,
-        [vec![cop::SAY2], say2_body("overheard", 0, None)].concat(),
-    );
+    send(&mut world, 3, cop::SAY2, say2_body("overheard", 0, None));
     let out = drain(&mut gm_rx);
     let snoop = out
         .iter()
@@ -158,12 +121,7 @@ fn snoop_mirrors_what_the_target_hears() {
         3002,
         "naming the snooped receiver"
     );
-    let speaker = world
-        .objects
-        .get_component::<Player>(&3003)
-        .unwrap()
-        .name
-        .clone();
+    let speaker = world.player(3003).name.clone();
     let utf16 = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
     assert!(
         snoop

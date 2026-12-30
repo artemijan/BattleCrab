@@ -12,24 +12,20 @@ fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
     let pet_oid = summoned_pet(&mut world);
     add_pet_exp(&mut world, OWNER, 5_000.0, 0.0);
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetOf>(&pet_oid)
-            .unwrap()
-            .level,
+        world.comp::<PetOf>(pet_oid).level,
         2,
         "exactly at the threshold"
     );
 
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     // (20000 - 5000) × (6.5 - 0.07 × 2) % = 954.
     assert_eq!(pet.exp, 4_046);
     assert_eq!(pet.level, 1, "below level 2's floor, so level 1");
     assert_eq!(pet.max_fed, 248, "with level 1's food capacity");
 
     pet_restore_exp(&mut world, pet_oid, 100.0);
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!((pet.level, pet.exp), (2, 5_000));
 }
 
@@ -69,11 +65,7 @@ fn a_pet_stored_dead_is_restored_dead() {
 
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
     assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .dead,
+        world.vitals(pet_oid).dead,
         "a pet stored with no HP comes back dead"
     );
 }
@@ -88,7 +80,7 @@ fn a_pet_at_the_cap_loses_its_share_on_death() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     add_pet_exp(&mut world, OWNER, 10_000_000.0, 0.0);
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!(pet.level, 3, "at the cap");
     assert_eq!(pet.exp, 79_999, "one short of the MAX_PET_LEVEL row");
 
@@ -114,11 +106,7 @@ fn reviving_a_pet_asks_its_owner() {
     let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
     crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
 
-    let req = world
-        .objects
-        .get_component::<Player>(&OWNER)
-        .unwrap()
-        .revive_request;
+    let req = world.player(OWNER).revive_request;
     let req = req.expect("the owner holds the proposal, not the pet");
     assert!(req.is_pet, "and it is flagged as a pet revival");
 }
@@ -139,21 +127,9 @@ fn declining_leaves_the_pet_dead() {
         &mut world, OWNER, false
     ));
 
+    assert!(world.vitals(pet_oid).dead, "still dead");
     assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .dead,
-        "still dead"
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&OWNER)
-            .unwrap()
-            .revive_request
-            .is_none(),
+        world.player(OWNER).revive_request.is_none(),
         "the proposal was consumed either way"
     );
 }
@@ -168,14 +144,7 @@ fn a_living_pet_is_not_proposed_for_resurrection() {
     let reviver = OWNER + 5;
     let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
     crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&OWNER)
-            .unwrap()
-            .revive_request
-            .is_none()
-    );
+    assert!(world.player(OWNER).revive_request.is_none());
 }
 
 /// Reviving the pet must not revive the *owner*: one field on the player
@@ -198,18 +167,8 @@ fn a_pet_revival_does_not_revive_the_owner() {
     crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
     crate::game_loop::death::handle_revive_answer(&mut world, OWNER, true);
 
-    assert!(
-        !world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .dead,
-        "the pet came back"
-    );
-    assert!(
-        world.objects.get_component::<Vitals>(&OWNER).unwrap().dead,
-        "the owner did not"
-    );
+    assert!(!world.vitals(pet_oid).dead, "the pet came back");
+    assert!(world.vitals(OWNER).dead, "the owner did not");
 }
 
 // ---------------------------------------------------------------------------
@@ -243,12 +202,7 @@ fn a_decayed_pet_corpse_destroys_the_collar_and_the_row() {
 
     assert_eq!(owner_has(&world, WOLF_COLLAR), 0, "the collar was consumed");
     assert!(
-        !world
-            .objects
-            .get_component::<PlayerPets>(&OWNER)
-            .unwrap()
-            .0
-            .contains_key(&collar),
+        !world.comp::<PlayerPets>(OWNER).0.contains_key(&collar),
         "and the saved row went with it"
     );
     assert!(pet_of(&world, OWNER).is_none(), "the owner has no pet");
@@ -281,13 +235,7 @@ fn a_decayed_pet_hands_its_inventory_back() {
         "the pet's cargo came back to the owner"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .items()
-            .len(),
+        world.comp::<PetInventory>(OWNER).0.items().len(),
         0,
         "and the pet's bag is empty"
     );
@@ -360,7 +308,7 @@ fn exp_lost_to_owner(by_summon: bool, at_war: bool, academy: Option<i32>) -> i64
     let exp = world.data.experience.exp_for_level(20) + 50_000;
     for (oid, clan_id) in [(OWNER, 701), (VICTIM, 702)] {
         world.clans.insert(clan_id, test_clan(clan_id, oid));
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         p.level = 20;
         p.exp = exp;
         p.clan_id = clan_id;
@@ -375,7 +323,7 @@ fn exp_lost_to_owner(by_summon: bool, at_war: bool, academy: Option<i32>) -> i64
     }
 
     crate::game_loop::death::player_do_die(&mut world, VICTIM, killer);
-    exp - world.objects.get_component::<Player>(&VICTIM).unwrap().exp
+    exp - world.player(VICTIM).exp
 }
 
 const VICTIM: i32 = OWNER + 7;
@@ -431,11 +379,7 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
         "a living servitor is not a resurrection target"
     );
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&pet)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(pet).dead = true;
     assert!(
         check_cast(&world, OWNER, res, pet).is_ok(),
         "a dead servitor is one — the leg the port was missing"
@@ -460,11 +404,7 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
     // A prompt open on the owner: only one for a pet stands in the way, one
     // for the owner's own revival does not.
     let mut propose = |is_pet: bool| {
-        world
-            .objects
-            .get_component_mut::<Player>(&OWNER)
-            .unwrap()
-            .revive_request = Some(data::model::ReviveRequest {
+        world.player_mut(OWNER).revive_request = Some(data::model::ReviveRequest {
             reviver: OWNER,
             restore_percent: 0.0,
             hp_percent: 0,
@@ -503,9 +443,7 @@ fn a_decayed_pet_hands_back_enchanted_items_and_announces_the_collar() {
     crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     let back = world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
+        .bag(OWNER)
         .first_of_item(3891)
         .copied()
         .expect("the item is with the owner");

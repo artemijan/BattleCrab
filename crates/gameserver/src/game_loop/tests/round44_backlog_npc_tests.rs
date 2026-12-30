@@ -63,11 +63,7 @@ fn running(world: &World, oid: i32) -> bool {
 }
 
 fn set_running(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Speeds>(&oid)
-        .unwrap()
-        .running = true;
+    world.comp_mut::<Speeds>(oid).running = true;
 }
 
 /// `Guard.isAutoAttackable`: `attacker.isMonster() && !attacker.isFakePlayer()`
@@ -158,11 +154,7 @@ fn a_pvp_on_a_fake_player_is_announced_on_the_announcement_channel() {
     world.cfg.custom_misc.announce_pk_pvp = true;
     world.cfg.custom_misc.announce_pk_pvp_normal_message = false;
     world.cfg.custom_misc.announce_pvp_msg = "$target fell to $killer".into();
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&FPC)
-        .unwrap()
-        .script_value = 1;
+    world.comp_mut::<model::npc::Npc>(FPC).script_value = 1;
     let killer = crate::game_loop::helpers::player_name_or_empty(&world, ME);
     let say = server_packets::creature_say(
         0,
@@ -208,9 +200,7 @@ fn a_fighting_fake_guard_is_attacked_on_the_first_click() {
     assert!(!attacking(&world), "not fighting: selected only");
     handle_action(&mut world, 1, &action_body(GUARD, 0));
     world
-        .objects
-        .get_component_mut::<data::model::components::combat::AttackState>(&FAKE_GUARD)
-        .unwrap()
+        .comp_mut::<data::model::components::combat::AttackState>(FAKE_GUARD)
         .auto_attacking = true;
     handle_action(&mut world, 1, &action_body(FAKE_GUARD, 0));
     assert!(attacking(&world), "fighting: attacked on selection");
@@ -240,9 +230,7 @@ fn kill_mob_by_fake(world: &mut World) {
     world.cfg.character.auto_loot = false;
     world.cfg.character.auto_loot_item_ids.clear();
     world
-        .objects
-        .get_component_mut::<AggroList>(&MOB)
-        .unwrap()
+        .comp_mut::<AggroList>(MOB)
         .0
         .entry(FPC)
         .or_default()
@@ -294,11 +282,11 @@ fn a_fake_player_drops_and_picks_up_its_loot() {
     assert_eq!(items.len(), 1, "one stack on the ground");
     let item = items[0];
     assert_eq!(fake_drops(&world), vec![item]);
-    let g = world.objects.get_component::<GroundItem>(&item).unwrap();
+    let g = world.comp::<GroundItem>(item);
     assert_eq!((g.count, g.protect_owner), (3, FPC));
 
-    let at = *world.objects.get_component::<Position>(&item).unwrap();
-    *world.objects.get_component_mut::<Position>(&FPC).unwrap() = Position {
+    let at = *world.position(item);
+    *world.position_mut(FPC) = Position {
         x: at.x + 400,
         ..at
     };
@@ -308,7 +296,7 @@ fn a_fake_player_drops_and_picks_up_its_loot() {
         "walking there"
     );
     assert!(running(&world, FPC), "and running");
-    *world.objects.get_component_mut::<Position>(&FPC).unwrap() = Position { x: at.x + 20, ..at };
+    *world.position_mut(FPC) = Position { x: at.x + 20, ..at };
     assert!(fake_player::think_pickup(&mut world, FPC));
     assert!(
         !world.objects.has_component::<GroundItem>(&item),

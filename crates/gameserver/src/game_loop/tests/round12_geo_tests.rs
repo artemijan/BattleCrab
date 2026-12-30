@@ -102,11 +102,7 @@ fn round12_a_friend_sweep_takes_a_standing_door() {
     let mut breached = test_door(9102, DoorOpenMethod::None);
     breached.y = 50;
     let breached = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, breached);
-    world
-        .objects
-        .get_component_mut::<model::door::Door>(&breached)
-        .unwrap()
-        .current_hp = 0;
+    world.comp_mut::<model::door::Door>(breached).current_hp = 0;
 
     let mut heal = sweep(AffectScope::PointBlank, AffectObject::Friend, 300);
     heal.effect_point = 100;
@@ -128,11 +124,7 @@ fn round12_range_sort_by_hp_reads_a_doors_hp() {
         &mut world,
         test_door(9101, DoorOpenMethod::None),
     );
-    world
-        .objects
-        .get_component_mut::<model::door::Door>(&gate)
-        .unwrap()
-        .current_hp = 500;
+    world.comp_mut::<model::door::Door>(gate).current_hp = 500;
     let skill = sweep(AffectScope::RangeSortByHp, AffectObject::All, 300);
     let hit = targets_affected(&mut world, CASTER, mob, &skill);
     let pos = |oid| hit.iter().position(|&o| o == oid);

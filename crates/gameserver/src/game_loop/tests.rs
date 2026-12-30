@@ -761,7 +761,7 @@ fn damage_trigger(skill_id: i32) -> model::skill::effects::DamageTrigger {
 }
 
 fn pvit(world: &World, oid: i32) -> Vitals {
-    *world.objects.get_component::<Vitals>(&oid).unwrap()
+    *world.vitals(oid)
 }
 
 /// `oid`'s current HP, or `0.0` once it has no `Vitals` — a corpse that has
@@ -775,11 +775,11 @@ fn hp_of(world: &World, oid: i32) -> f64 {
 }
 
 fn pcp(world: &World, oid: i32) -> PlayerVitals {
-    *world.objects.get_component::<PlayerVitals>(&oid).unwrap()
+    *world.comp::<PlayerVitals>(oid)
 }
 
 fn nvit(world: &World, oid: i32) -> Vitals {
-    *world.objects.get_component::<Vitals>(&oid).unwrap()
+    *world.vitals(oid)
 }
 
 /// Pin a swinger's auto-attack damage to a single number: no crit, no random
@@ -795,17 +795,14 @@ fn nvit(world: &World, oid: i32) -> Vitals {
 /// restores it from the class template — so a test that buffs or equips
 /// between measurements has to re-apply this.
 fn pin_swing_damage(world: &mut World, oid: i32) {
-    let p = world
-        .objects
-        .get_component_mut::<CombatStats>(&oid)
-        .expect("a combatant");
+    let p = world.comp_mut::<CombatStats>(oid);
     p.crit_hit = 0.0;
     p.accuracy = 10_000;
     p.random_dmg = 0;
 }
 
 fn pcs(world: &World, oid: i32) -> CombatStats {
-    *world.objects.get_component::<CombatStats>(&oid).unwrap()
+    *world.comp::<CombatStats>(oid)
 }
 
 fn register_cube(world: &mut World, cube: i32) {
@@ -1104,9 +1101,7 @@ fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
 /// standing in for the `Attackable.addDamageHate` a real hit would have done.
 fn add_hate(world: &mut World, npc: i32, attacker: i32, hate: f64, damage: f64) {
     world
-        .objects
-        .get_component_mut::<AggroList>(&npc)
-        .unwrap()
+        .comp_mut::<AggroList>(npc)
         .0
         .insert(attacker, model::npc::AggroInfo { hate, damage });
 }
@@ -1901,11 +1896,7 @@ fn ingame_caster(
     chr.skills = vec![(1177, 1, 0), (1015, 1, 0), (1068, 1, 0), (91, 1, 0)];
     let player = Player::from_char(&world.data, &chr);
     let out_rx = ingame_bundle(world, client_id, vec![], player);
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&object_id)
-        .unwrap()
-        .cur_cp = 100.0;
+    world.comp_mut::<PlayerVitals>(object_id).cur_cp = 100.0;
     out_rx
 }
 
@@ -1981,9 +1972,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
 /// freshly spawned mob) needs `add_components` with a built list instead.
 fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u64) {
     world
-        .objects
-        .get_component_mut::<Buffs>(&oid)
-        .expect("target has a Buffs component")
+        .comp_mut::<Buffs>(oid)
         .0
         .push(model::skill::active_buff::ActiveBuff {
             skill_id,
@@ -1998,12 +1987,7 @@ fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u64) {
 /// The creature must already carry `Reuses`; build the map and `add_components`
 /// it for one that does not.
 fn arm_reuse(world: &mut World, oid: i32, key: i32, reuse: model::SkillReuse) {
-    world
-        .objects
-        .get_component_mut::<Reuses>(&oid)
-        .expect("target has a Reuses component")
-        .0
-        .insert(key, reuse);
+    world.comp_mut::<Reuses>(oid).0.insert(key, reuse);
 }
 
 fn test_stat_modifier_effect() -> model::skill::effects::StatModifierEffect {
@@ -2168,10 +2152,7 @@ fn kill_mob(world: &mut World, mob_oid: i32, npc_id: i32, level: i32, roll: i32)
 /// of type `Warehouse`) and make it their last folk NPC, as talking to one
 /// does: Java's warehouse packets refuse anyone not at a keeper.
 fn stand_at_warehouse_keeper(world: &mut World, player: i32, oid: i32) {
-    let p = *world
-        .objects
-        .get_component::<model::components::space::Position>(&player)
-        .unwrap();
+    let p = *world.position(player);
     add_test_npc(world, oid, 99_301, "Warehouse", 1, p.x + 30, p.y, p.z);
     world
         .objects
@@ -2328,12 +2309,7 @@ fn inv_count(world: &World, item_id: i32) -> i64 {
 
 fn learn_skill(world: &mut World, oid: i32, skill: &Skill) {
     world.data.skill_data.insert_for_test(skill.clone());
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&oid)
-        .unwrap()
-        .0
-        .insert(skill.id, 1);
+    world.comp_mut::<SkillBook>(oid).0.insert(skill.id, 1);
 }
 
 /// The object id carried by a `CharInfo` (opcode + GC byte + x/y/z/vehicle).
@@ -2545,13 +2521,7 @@ fn make_macro_body(id: i32, name: &str, descr: &str, commands: &[(u8, i32, u8, &
 }
 
 fn player_shortcuts(world: &World, oid: i32) -> Vec<Shortcut> {
-    world
-        .objects
-        .get_component::<Shortcuts>(&oid)
-        .unwrap()
-        .iter()
-        .copied()
-        .collect()
+    world.comp::<Shortcuts>(oid).iter().copied().collect()
 }
 
 fn drain_db(rx: &mut db::CmdRx) -> Vec<db::DbCommand> {
@@ -2792,7 +2762,7 @@ fn friend_answer_body(response: i32) -> Vec<u8> {
 
 fn seed_friendship(world: &mut World, a: i32, b: i32) {
     let info = |world: &World, oid: i32| {
-        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        let p = world.player(oid);
         FriendInfo {
             char_id: oid,
             name: p.name.clone(),
@@ -2801,18 +2771,8 @@ fn seed_friendship(world: &mut World, a: i32, b: i32) {
         }
     };
     let (ia, ib) = (info(world, a), info(world, b));
-    world
-        .objects
-        .get_component_mut::<Friends>(&a)
-        .unwrap()
-        .0
-        .push(ib);
-    world
-        .objects
-        .get_component_mut::<Friends>(&b)
-        .unwrap()
-        .0
-        .push(ia);
+    world.comp_mut::<Friends>(a).0.push(ib);
+    world.comp_mut::<Friends>(b).0.push(ia);
 }
 
 /// `combat_test_world` + the real dist html root, for the quest tests.
@@ -3277,10 +3237,7 @@ fn dist_page(relative: &str, object_id: i32) -> String {
 /// Retune a spawned player's level and race in place, leaving the class as
 /// spawned — the setup every race-gated dialogue test needs.
 fn set_level_race(world: &mut World, object_id: i32, level: i32, race: i32) {
-    let p = world
-        .objects
-        .get_component_mut::<Player>(&object_id)
-        .unwrap();
+    let p = world.player_mut(object_id);
     p.level = level;
     p.race = race;
 }
@@ -3288,10 +3245,7 @@ fn set_level_race(world: &mut World, object_id: i32, level: i32, race: i32) {
 /// Level and class, with `base_class_id` following `class_id` — every caller
 /// that sets one sets the other. Race is left as spawned.
 fn set_level_class(world: &mut World, object_id: i32, level: i32, class_id: i32) {
-    let p = world
-        .objects
-        .get_component_mut::<Player>(&object_id)
-        .unwrap();
+    let p = world.player_mut(object_id);
     p.level = level;
     p.class_id = class_id;
     p.base_class_id = class_id;
@@ -3555,11 +3509,7 @@ fn shop_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn adena_of(world: &World, oid: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .unwrap()
-        .adena()
+    world.bag(oid).adena()
 }
 
 /// `oid`'s first inventory row holding `item_id`, for the tests that want a
@@ -3584,9 +3534,7 @@ fn item_oid(world: &World, oid: i32, item_id: i32) -> i32 {
 
 fn count_of_item(world: &World, oid: i32, item_id: i32) -> i64 {
     world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .unwrap()
+        .bag(oid)
         .items()
         .iter()
         .filter(|i| i.item_id == item_id)
@@ -3694,11 +3642,7 @@ fn enchant_level(world: &World, owner: i32, item_oid: i32) -> Option<i32> {
 }
 
 fn item_count(world: &World, player: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .unwrap()
-        .count_of(item_id)
+    world.bag(player).count_of(item_id)
 }
 
 /// A `<set name="handler">` shot item template (soulshot/spiritshot).
@@ -3859,6 +3803,31 @@ fn etc_status_mask(pkts: &[Vec<u8>]) -> Option<u8> {
 }
 
 /// Build a `//command` (SendBypassBuildCmd) packet from a full command line.
+/// A packet as the client sends it.
+fn send(world: &mut World, client_id: u32, opcode: u8, body: Vec<u8>) {
+    on_packet(world, client_id, [vec![opcode], body].concat());
+}
+
+/// The same behind `EX_PACKET`.
+fn send_ex(world: &mut World, client_id: u32, sub: u16, body: &[u8]) {
+    on_packet(world, client_id, ex_packet(sub, body));
+}
+
+/// `//command`, as a GM types it; without the slashes.
+fn gm(world: &mut World, client_id: u32, command: &str) {
+    send(
+        world,
+        client_id,
+        cop::SEND_BYPASS_BUILD_CMD,
+        build_cmd_body(command),
+    );
+}
+
+/// A click on a page's button. See [`handle_request_bypass_to_server`].
+fn bypass(world: &mut World, client_id: u32, command: &str) {
+    handle_request_bypass_to_server(world, client_id, &bypass_body(command));
+}
+
 fn build_admin(command_line: &str) -> Vec<u8> {
     [
         vec![cop::SEND_BYPASS_BUILD_CMD],
@@ -3987,7 +3956,7 @@ fn day_night_test_template(day_npc: i32, night_npc: i32) -> SpawnTemplate {
 // Helpers several test files used to carry their own copy of.
 
 fn hp(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
+    world.vitals(oid).cur_hp
 }
 
 fn effects_of(id: i32) -> Vec<data::model::skill::effects::SkillEffect> {
@@ -4009,11 +3978,11 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
 }
 
 fn mp_of(world: &World, oid: i32) -> f64 {
-    world.objects.get_component::<Vitals>(&oid).unwrap().cur_mp
+    world.vitals(oid).cur_mp
 }
 
 fn health(world: &World, npc: i32) -> f64 {
-    let v = world.objects.get_component::<Vitals>(&npc).unwrap();
+    let v = world.vitals(npc);
     v.cur_hp / f64::from(v.max_hp)
 }
 
@@ -4036,11 +4005,7 @@ fn door_open(world: &World, id: i32, door: i32) -> bool {
 }
 
 fn intention(world: &World, oid: i32) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&oid)
-        .unwrap()
-        .intention
+    world.comp::<NpcAi>(oid).intention
 }
 
 /// `RequestDropItem` body.
@@ -4066,11 +4031,7 @@ fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
 }
 
 fn mark_dead(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(oid).dead = true;
 }
 
 fn talk(world: &mut World, npc: i32, quest: &str) {
@@ -4109,7 +4070,7 @@ fn status(world: &World, id: i32) -> i32 {
 }
 
 fn pos(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -4138,11 +4099,7 @@ fn ground_item_count(world: &World) -> usize {
 }
 
 fn vitality_of(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .vitality_points
+    world.player(oid).vitality_points
 }
 
 fn land(world: &mut World, caster: i32, target: i32, id: i32) {
@@ -4180,7 +4137,7 @@ fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
 }
 
 fn at(world: &World, oid: i32) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y, p.z)
 }
 
@@ -4195,22 +4152,18 @@ fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
 }
 
 fn stand_by(world: &mut World, player: i32, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
+    let p = *world.position(npc);
     if let Some(me) = world.objects.get_component_mut::<Position>(&player) {
         (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
     }
 }
 
 fn class_id(world: &World, player: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .unwrap()
-        .class_id
+    world.player(player).class_id
 }
 
 fn player(world: &World, player: i32) -> &Player {
-    world.objects.get_component::<Player>(&player).unwrap()
+    world.player(player)
 }
 
 fn menu(world: &mut World, player: i32, npc: i32, ask: i32, reply: i32) {

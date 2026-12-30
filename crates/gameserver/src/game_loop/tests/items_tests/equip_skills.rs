@@ -17,20 +17,14 @@ fn world_with_dist() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.data.skill_data = dist::skills_owned();
     world.id_pool = 0x4900_0000..0x4900_0200;
     let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .entered_world = true;
+    world.player_mut(PLAYER).entered_world = true;
     (world, rx)
 }
 
 fn give(world: &mut World, item_id: i32) -> i32 {
     inventory::add_inventory_item(world, PLAYER, item_id, 1).unwrap();
     world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
+        .bag(PLAYER)
         .items()
         .iter()
         .filter(|i| i.item_id == item_id)
@@ -40,21 +34,11 @@ fn give(world: &mut World, item_id: i32) -> i32 {
 }
 
 fn granted(world: &World, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<OptionSkills>(&PLAYER)
-        .unwrap()
-        .0
-        .get(&skill_id)
-        .copied()
+    world.comp::<OptionSkills>(PLAYER).0.get(&skill_id).copied()
 }
 
 fn set_enchant(world: &mut World, item_oid: i32, level: i32) {
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_enchant(item_oid, level);
+    world.bag_mut(PLAYER).set_item_enchant(item_oid, level);
 }
 
 /// A `NORMAL` skill is held while the item is worn, and kept while another
@@ -87,14 +71,7 @@ fn over_grade_gear_still_gets_its_passives() {
     let (mut world, _rx) = world_with_dist();
     let weapon = give(&mut world, BEC_DE_CORBIN);
     items::use_equipable_item(&mut world, 1, PLAYER, weapon);
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .paperdoll_slot_of(weapon)
-            .is_some()
-    );
+    assert!(world.bag(PLAYER).paperdoll_slot_of(weapon).is_some());
     assert_eq!(granted(&world, 3599), Some(1));
 }
 
@@ -172,12 +149,7 @@ fn enter_world_gives_worn_gear_its_passives_back() {
     let weapon = give(&mut world, BEC_DE_CORBIN);
     items::use_equipable_item(&mut world, 1, PLAYER, ring);
     items::use_equipable_item(&mut world, 1, PLAYER, weapon);
-    world
-        .objects
-        .get_component_mut::<OptionSkills>(&PLAYER)
-        .unwrap()
-        .0
-        .clear();
+    world.comp_mut::<OptionSkills>(PLAYER).0.clear();
 
     crate::game_loop::items::item_skills::apply_at_enter_world(&mut world, PLAYER);
     assert_eq!(granted(&world, 3406), Some(1));
@@ -199,19 +171,11 @@ fn a_charm_summons_its_agathion_while_worn() {
     const VIRGO_CHARM: i32 = 48048; // ON_EQUIP 28118 → npc 13553
     let (mut world, mut rx) = world_with_dist();
     world
-        .objects
-        .get_component_mut::<StatModifiers>(&PLAYER)
-        .unwrap()
+        .comp_mut::<StatModifiers>(PLAYER)
         .add
         .insert(Stat::AgathionSlots, 1.0);
     let charm = give(&mut world, VIRGO_CHARM);
-    let agathion = |world: &World| {
-        world
-            .objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap()
-            .agathion_id
-    };
+    let agathion = |world: &World| world.player(PLAYER).agathion_id;
     drain(&mut rx);
 
     items::use_equipable_item(&mut world, 1, PLAYER, charm);

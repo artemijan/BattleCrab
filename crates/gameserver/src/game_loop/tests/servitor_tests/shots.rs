@@ -10,11 +10,7 @@ fn a_servitor_without_upkeep_is_never_charged() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     assert_eq!(
-        world
-            .objects
-            .get_component::<ServitorOf>(&oid)
-            .unwrap()
-            .next_consume_tick,
+        world.comp::<ServitorOf>(oid).next_consume_tick,
         u64::MAX,
         "no upkeep clock at all"
     );
@@ -44,9 +40,7 @@ fn a_pet_charges_shots_from_its_owner() {
     );
     assert!(
         world
-            .objects
-            .get_component::<model::components::combat::ChargedShots>(&pet_oid)
-            .unwrap()
+            .comp::<model::components::combat::ChargedShots>(pet_oid)
             .soulshot
     );
 }
@@ -62,14 +56,7 @@ fn the_shot_cost_follows_the_pets_level() {
     give_owner_shots(&mut world, 20);
 
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PetOf>(&pet_oid)
-            .unwrap()
-            .level,
-        2
-    );
+    assert_eq!(world.comp::<PetOf>(pet_oid).level, 2);
 
     crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true);
     assert_eq!(
@@ -398,9 +385,7 @@ fn a_pet_charges_spiritshots_from_its_owner() {
     assert_eq!(owner_spiritshots(&world), 8, "level 1 costs 2 per cast");
     assert!(
         world
-            .objects
-            .get_component::<model::components::combat::ChargedShots>(&pet_oid)
-            .unwrap()
+            .comp::<model::components::combat::ChargedShots>(pet_oid)
             .spiritshot
     );
 }
@@ -415,7 +400,7 @@ fn a_spiritshot_doubles_a_summons_magic_damage() {
         let pet_oid = summoned_pet(&mut world);
         add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
         {
-            let v = world.objects.get_component_mut::<Vitals>(&FOE).unwrap();
+            let v = world.vitals_mut(FOE);
             v.max_hp = 100_000;
             v.cur_hp = 100_000.0;
         }
@@ -440,12 +425,12 @@ fn a_spiritshot_doubles_a_summons_magic_damage() {
                 },
             );
         }
-        let before = world.objects.get_component::<Vitals>(&FOE).unwrap().cur_hp;
+        let before = world.vitals(FOE).cur_hp;
         // The per-cast magic-crit d1000 comes first: since round 8 a summon
         // has its template's 50 per mille, so pin a miss on both casts.
         world.force_rolls([999]);
         effects::apply_skill_effects(&mut world, pet_oid, FOE, &skill);
-        before - world.objects.get_component::<Vitals>(&FOE).unwrap().cur_hp
+        before - world.vitals(FOE).cur_hp
     };
 
     let plain = damage_with(false);
@@ -491,12 +476,7 @@ fn charge_left_after_a_cast(magic_type: i32) -> bool {
         &mut world, OWNER, pet_oid, &skill, false, false
     ));
     assert!(world.objects.has_component::<Casting>(&pet_oid));
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .auto_shots
-        .clear();
+    world.player_mut(OWNER).auto_shots.clear();
     advance_ticks(&mut world, 40);
     assert!(
         !world.objects.has_component::<Casting>(&pet_oid),
@@ -504,9 +484,7 @@ fn charge_left_after_a_cast(magic_type: i32) -> bool {
     );
     assert_eq!(owner_spiritshots(&world), 8, "charged once, two shots");
     world
-        .objects
-        .get_component::<model::components::combat::ChargedShots>(&pet_oid)
-        .unwrap()
+        .comp::<model::components::combat::ChargedShots>(pet_oid)
         .spiritshot
 }
 
@@ -569,11 +547,7 @@ fn an_exhausted_spiritshot_stack_retires_the_toggle() {
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     register_beast_spiritshot(&mut world);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .remove_item(BEAST_SPIRITSHOT, 10);
+    world.bag_mut(OWNER).remove_item(BEAST_SPIRITSHOT, 10);
     drain(&mut rx);
 
     assert!(!crate::game_loop::servitor::recharge_spiritshots(

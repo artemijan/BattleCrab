@@ -55,7 +55,6 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
 /// while the premium system is on, and a player standing in water can't fish.
 #[test]
 fn fishing_premium_and_underwater_gates() {
-    use data::model::components::space::Position;
     use data::model::inventory::{Inventory, PaperdollSlot};
     use data::zone_data::ZoneKind;
 
@@ -76,11 +75,7 @@ fn fishing_premium_and_underwater_gates() {
     let bait = |premium: bool| bait_row(FISH, premium);
 
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 20;
+    world.player_mut(3001).level = 20;
     let inv = Inventory::from_rows(&[
         item_row(0x4700_0011, ROD, 1, PaperdollSlot::RHand),
         item_row(0x4700_0012, BAIT, 10, PaperdollSlot::LHand),
@@ -119,11 +114,7 @@ fn fishing_premium_and_underwater_gates() {
     fishing::request_auto_fish(&mut world, 3001, false); // stop the auto-recast
 
     // --- Gate 2: standing in the water zone → can't fish. ---
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 500; // inside the water zone (160..1000)
+    world.position_mut(3001).x = 500; // inside the water zone (160..1000)
     fishing::request_auto_fish(&mut world, 3001, true);
     advance_ticks(&mut world, 12);
     assert_eq!(
@@ -165,11 +156,7 @@ fn fishing_shots_double_the_win_chance() {
     install_tackle(&mut world, ROD, BAIT, FISH);
 
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 20;
+    world.player_mut(3001).level = 20;
     let inv = Inventory::from_rows(&[
         item_row(0x4700_0021, ROD, 1, PaperdollSlot::RHand),
         item_row(0x4700_0022, BAIT, 5, PaperdollSlot::LHand),
@@ -191,11 +178,7 @@ fn fishing_shots_double_the_win_chance() {
     fishing::request_auto_fish(&mut world, 3001, false); // stop the auto-recast
 
     // --- Fishing shots on: the chance doubles to 80%, so the same 41 wins. ---
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .auto_shots = vec![FISH_SHOT];
+    world.player_mut(3001).auto_shots = vec![FISH_SHOT];
     world.force_roll(41); // reel win roll: 41 ≤ 80 → win
     world.force_roll(0); // catch-table roll
     fishing::request_auto_fish(&mut world, 3001, true);
@@ -231,11 +214,7 @@ fn fishing_zone_toggles_auto_fish_available() {
     install_tackle(&mut world, ROD, BAIT, FISH);
 
     let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 20;
+    world.player_mut(3001).level = 20;
     let inv = Inventory::from_rows(&[
         item_row(0x4700_0031, ROD, 1, PaperdollSlot::RHand),
         item_row(0x4700_0032, BAIT, 5, PaperdollSlot::LHand),
@@ -386,15 +365,11 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
 }
 
 fn set_angler_x(world: &mut World, x: i32) {
-    world
-        .objects
-        .get_component_mut::<Position>(&ANGLER)
-        .unwrap()
-        .x = x;
+    world.position_mut(ANGLER).x = x;
 }
 
 fn angler(world: &mut World) -> &mut Player {
-    world.objects.get_component_mut::<Player>(&ANGLER).unwrap()
+    world.player_mut(ANGLER)
 }
 
 /// Start the cast and report whether it was refused with `message_id`: the
@@ -570,14 +545,14 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     fd.insert_bait_for_test(BAIT, bait);
 
     let (exp0, sp0) = {
-        let p = world.objects.get_component::<Player>(&ANGLER).unwrap();
+        let p = world.player(ANGLER);
         (p.exp, p.sp)
     };
     fishing::request_auto_fish(&mut world, ANGLER, true);
     // Win, catch, then the XP rate 1 + 2 * 0.5 = 2.
     world.force_rolls([0, 0, 500_000]);
     advance_ticks(&mut world, 10);
-    let p = world.objects.get_component::<Player>(&ANGLER).unwrap();
+    let p = world.player(ANGLER);
     assert_eq!(p.exp - exp0, 5000, "2 * 1^2.2 * 1000, times the rod's 2.5");
     assert_eq!(p.sp - sp0, 2500, "1 * 1000, times 2.5");
     assert_eq!(item_count(&world, ANGLER, FISH), 1);

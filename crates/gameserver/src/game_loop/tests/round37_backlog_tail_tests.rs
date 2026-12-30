@@ -3,7 +3,7 @@
 
 use super::*;
 use data::model::components::combat::{Casting, Intent, QueuedAction};
-use data::model::components::space::{Movement, PathWait, Position};
+use data::model::components::space::{Movement, PathWait};
 use network::server_packets::opcodes;
 
 const ME: i32 = 37_101;
@@ -17,7 +17,7 @@ fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
 pub(crate) fn arrive_and_think(world: &mut World, oid: i32, x: i32) {
     world.objects.remove_component::<Movement>(&oid);
     world.objects.remove_component::<PathWait>(&oid);
-    world.objects.get_component_mut::<Position>(&oid).unwrap().x = x;
+    world.position_mut(oid).x = x;
     crate::game_loop::combat::player_cast_think(world, oid);
 }
 
@@ -29,11 +29,7 @@ fn a_far_cast_short_of_mp_walks_before_the_refusal() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 3_701;
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(3001).cur_mp = 0.0;
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
 
@@ -63,11 +59,7 @@ fn a_cast_target_dead_on_arrival_fails_silently() {
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(npc_oid).dead = true;
     crate::game_loop::combat::player_cast_think(&mut world, 3001);
     assert!(
         world.objects.has_component::<Intent>(&3001),

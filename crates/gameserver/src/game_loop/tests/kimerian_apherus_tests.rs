@@ -7,8 +7,7 @@ use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;
 use data::model::components::player::AdminFlags;
-use data::model::components::space::{InstanceSpawn, Position};
-use data::model::components::stats::Vitals;
+use data::model::components::space::InstanceSpawn;
 
 const KIMERIAN: i32 = 25745;
 const GHOST: i32 = 25746;
@@ -46,7 +45,7 @@ fn here(world: &World, npc_id: i32) -> Vec<i32> {
 }
 
 fn stand_at(world: &mut World, npc: i32) {
-    let p = *world.objects.get_component::<Position>(&npc).unwrap();
+    let p = *world.position(npc);
     game_loop::combat::death::teleport_player(world, PLAYER, p.x, p.y, p.z);
     game_loop::death::handle_appearing(world, 1);
 }
@@ -100,7 +99,7 @@ fn kimerian_the_way_in() {
         };
         let group = &template.groups[line.group_idx];
         if group.npcs[line.npc_idx].in_territory {
-            let p = world.objects.get_component::<Position>(&npc).unwrap();
+            let p = world.position(npc);
             assert!(
                 group.territories.iter().any(|t| t.contains_2d(p.x, p.y)),
                 "{}",
@@ -138,7 +137,7 @@ fn kimerian_help_and_traps() {
 
     let watchers = here(&world, 33137);
     let param = |world: &World, npc: i32, name: &str| {
-        let line = world.objects.get_component::<InstanceSpawn>(&npc).unwrap();
+        let line = world.comp::<InstanceSpawn>(npc);
         world.data.instance_templates.get(161).unwrap().groups[line.group_idx].npcs[line.npc_idx]
             .parameters
             .get(name)
@@ -178,10 +177,7 @@ fn kimerian_illusion_and_flight() {
         enter(&mut world);
         let kimerian = here(&world, KIMERIAN)[0];
         let escort = here(&world, GHOST);
-        let vitals = world
-            .objects
-            .get_component_mut::<Vitals>(&kimerian)
-            .unwrap();
+        let vitals = world.vitals_mut(kimerian);
         vitals.cur_hp = f64::from(vitals.max_hp) * 0.4;
         for _ in 0..2 {
             quests::notify_attack(&mut world, PLAYER, kimerian, KIMERIAN, None, false, 1.0);

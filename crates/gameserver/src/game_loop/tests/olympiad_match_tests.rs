@@ -7,7 +7,6 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::olympiad::{self, matches};
 use crate::game_loop::skills::cast::handle_request_magic_skill_use;
 use crate::game_loop::space::position::pos_of;
-use data::model::Player;
 use data::model::components::player::{LastFolkNpc, OlympiadObserver};
 use data::model::olympiad::{CompetitionType, DEFAULT_POINTS, MatchState, NobleStats};
 use network::server_packets::sm_ids;
@@ -33,11 +32,7 @@ fn oly_world() -> (World, Rx, Rx, db::CmdRx) {
 fn noble(world: &mut World, client: u32, oid: i32) -> Rx {
     let rx = ingame_player(world, client, oid, HOME.0, HOME.1, HOME.2);
     set_level_class(world, oid, 85, 148);
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .is_noble = true;
+    world.player_mut(oid).is_noble = true;
     let mut n = NobleStats::fresh(148, format!("N{oid}"), DEFAULT_POINTS);
     n.points = 50;
     world.olympiad.nobles.insert(oid, n);
@@ -72,11 +67,7 @@ fn to_battle(world: &mut World) {
 /// The clients are through with their loading screens.
 fn appear(world: &mut World) {
     for oid in [ONE, TWO] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .teleporting = false;
+        world.player_mut(oid).teleporting = false;
     }
 }
 
@@ -173,11 +164,7 @@ fn a_bout_from_the_notice_to_the_way_home() {
 fn the_unfit_lose_points_and_nobody_travels() {
     let (mut world, mut one, _two, _db) = oly_world();
     start(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&TWO)
-        .unwrap()
-        .class_index = 1;
+    world.player_mut(TWO).class_index = 1;
     run_until(&mut world, None);
     assert_eq!((points(&world, ONE), points(&world, TWO)), (50, 40));
     assert_eq!(world.olympiad.nobles[&ONE].comp_done, 0);
@@ -396,12 +383,7 @@ fn a_not_in_olympiad_passive_is_off_for_the_bout() {
             .is_some_and(|b| b.0.iter().any(|x| x.passive && x.skill_id == SEALED_RUNE))
     };
     let (mut world, _one, _two, _db) = oly_world();
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&ONE)
-        .unwrap()
-        .0
-        .insert(SEALED_RUNE, 1);
+    world.comp_mut::<SkillBook>(ONE).0.insert(SEALED_RUNE, 1);
     passive_skills::refresh_conditioned_passives(&mut world, ONE);
     assert!(pumped(&world), "in town: on");
 

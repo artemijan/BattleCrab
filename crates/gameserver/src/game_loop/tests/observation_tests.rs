@@ -9,7 +9,6 @@ use crate::game_loop::character::inventory;
 
 use crate::game_loop::space::observation;
 use data::model::components::player::Observing;
-use data::model::components::space::Position;
 
 const TOWER_ID: i32 = 31031;
 const TOWER_OID: i32 = 5301;
@@ -42,15 +41,11 @@ fn tower_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn observe(world: &mut World, param: &str) {
-    handle_request_bypass_to_server(
-        world,
-        CID,
-        &bypass_body(&format!("npc_{TOWER_OID}_observe {param}")),
-    );
+    bypass(world, CID, &format!("npc_{TOWER_OID}_observe {param}"));
 }
 
 fn pos_of(world: &World) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y, p.z)
 }
 
@@ -173,11 +168,7 @@ fn a_bad_index_or_a_non_tower_buys_nothing() {
     // The same command at an ordinary NPC.
     let other = TOWER_OID + 1;
     add_test_npc(&mut world, other, 30001, "Merchant", 70, 0, 0, 0);
-    handle_request_bypass_to_server(
-        &mut world,
-        CID,
-        &bypass_body(&format!("npc_{other}_observe 18")),
-    );
+    bypass(&mut world, CID, &format!("npc_{other}_observe 18"));
     assert!(
         !world.objects.has_component::<Observing>(&PLAYER),
         "only a BroadcastingTower sells seats"

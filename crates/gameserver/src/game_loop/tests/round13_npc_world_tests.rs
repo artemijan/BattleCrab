@@ -5,7 +5,6 @@ use super::minion_tests::minions_of;
 use super::*;
 
 use crate::game_loop::npc::minions::{self};
-use data::model::components::stats::Vitals;
 use data::model::npc::{AggroInfo, AggroList, Npc, NpcAi, NpcIntention};
 use data::npc_data::MinionHolder;
 
@@ -155,24 +154,19 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
     let escort = minions_of(&mut world, LEADER_OID);
     let gone = escort[0];
     {
-        let v = world.objects.get_component_mut::<Vitals>(&gone).unwrap();
+        let v = world.vitals_mut(gone);
         v.cur_hp = 0.0;
         v.dead = true;
     }
     minions::on_minion_die(&mut world, gone);
     crate::game_loop::npc::death::on_decay(&mut world, gone);
-    world
-        .objects
-        .get_component_mut::<AggroList>(&LEADER_OID)
-        .unwrap()
-        .0
-        .insert(
-            PLAYER,
-            AggroInfo {
-                hate: 50.0,
-                damage: 0.0,
-            },
-        );
+    world.comp_mut::<AggroList>(LEADER_OID).0.insert(
+        PLAYER,
+        AggroInfo {
+            hate: 50.0,
+            damage: 0.0,
+        },
+    );
 
     minions::handle_minion_respawn(&mut world, LEADER_OID, gone);
 
@@ -188,11 +182,7 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
         "with the leader's hate"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&back[0])
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(back[0]).intention,
         NpcIntention::Attack,
         "and goes after it"
     );
@@ -276,11 +266,11 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
     });
     world.data.npc_data.insert_for_test(t);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        let v = world.vitals_mut(3001);
         v.max_mp = 1000;
         v.cur_mp = 0.0;
     }
-    let mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().cur_mp;
+    let mp = |world: &World| world.vitals(3001).cur_mp;
 
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
     let period = data::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);

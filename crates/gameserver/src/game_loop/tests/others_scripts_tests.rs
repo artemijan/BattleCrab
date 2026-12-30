@@ -35,10 +35,10 @@ fn multisell_bypass_opens_an_npc_restricted_list() {
     let mut rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}"),
     );
 
     let pkts = drain(&mut rx);
@@ -111,10 +111,10 @@ fn multisell_bypass_refuses_a_foreign_npc() {
     let mut rx = ingame_player(&mut world, 1, 8803, 60, 0, 0);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}"),
     );
 
     assert!(
@@ -255,10 +255,10 @@ fn the_mammons_pages_open() {
 
     assert_eq!(talk_to_npc(&mut world, 1, &mut rx), page("31126.html"));
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Mammons 31126-01.html"));
+    bypass(&mut world, 1, "Script Mammons 31126-01.html");
     assert_eq!(served_html(&mut rx), Some(page("31126-01.html")));
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Mammons 31113.html"));
+    bypass(&mut world, 1, "Script Mammons 31113.html");
     assert_eq!(served_html(&mut rx), None, "not one of the event's pages");
 }
 
@@ -300,7 +300,7 @@ fn make_castle_lord(world: &mut World, player: i32) {
     let mut clan = test_clan(77, player);
     clan.castle_id = GLUDIO;
     world.clans.insert(77, clan);
-    let p = world.objects.get_component_mut::<Player>(&player).unwrap();
+    let p = world.player_mut(player);
     p.clan_id = 77;
     p.clan_leader = true; // Java `isClanLeader()` = clan.leaderId == objectId
     p.clan_privs = 0; // the leader holds every privilege regardless
@@ -381,46 +381,38 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
     drain(&mut rx);
 
     // Not the owner: the gates stay shut.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"
-        )),
+        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"),
     );
     assert!(!world.geo.doors.is_open(door1), "a stranger opens nothing");
 
     // The owning clan opens both gates.
     make_castle_lord(&mut world, 8811);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"
-        )),
+        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"),
     );
     assert!(world.geo.doors.is_open(door1), "gate 1 opened");
     assert!(world.geo.doors.is_open(door2), "gate 2 opened");
 
     // Closing works the same way.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 0"
-        )),
+        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 0"),
     );
     assert!(!world.geo.doors.is_open(door1), "gate 1 closed");
 
     // With the siege running the console refuses instead of toggling.
     world.sieges.get_mut(&GLUDIO).unwrap().in_progress = true;
     drain(&mut rx);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"
-        )),
+        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"),
     );
     assert!(
         !world.geo.doors.is_open(door1),
@@ -447,7 +439,7 @@ fn doorman_first_talk_needs_the_open_door_privilege() {
     clan.castle_id = GLUDIO;
     world.clans.insert(78, clan);
     {
-        let p = world.objects.get_component_mut::<Player>(&8812).unwrap();
+        let p = world.player_mut(8812);
         p.clan_id = 78;
         p.clan_privs = 0;
     }
@@ -457,11 +449,7 @@ fn doorman_first_talk_needs_the_open_door_privilege() {
         "no gate controls without CS_OPEN_DOOR: {refused}"
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&8812)
-        .unwrap()
-        .clan_privs = CS_OPEN_DOOR;
+    world.player_mut(8812).clan_privs = CS_OPEN_DOOR;
     let allowed = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
         allowed.contains("manageDoors"),
@@ -485,12 +473,10 @@ fn mercenary_manager_limit_page_names_the_castle() {
     make_castle_lord(&mut world, 8813);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script CastleMercenaryManager limit"
-        )),
+        &format!("npc_{NPC_OID}_Script CastleMercenaryManager limit"),
     );
     let html = drain(&mut rx)
         .iter()
@@ -519,7 +505,7 @@ fn mercenary_manager_needs_its_privilege() {
     clan.castle_id = GLUDIO;
     world.clans.insert(79, clan);
     {
-        let p = world.objects.get_component_mut::<Player>(&8814).unwrap();
+        let p = world.player_mut(8814);
         p.clan_id = 79;
         p.clan_privs = 0;
     }
@@ -531,11 +517,7 @@ fn mercenary_manager_needs_its_privilege() {
         "no console without CS_MERCENARIES: {refused}"
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&8814)
-        .unwrap()
-        .clan_privs = CS_MERCENARIES;
+    world.player_mut(8814).clan_privs = CS_MERCENARIES;
     let allowed = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
         allowed.contains("Script CastleMercenaryManager"),
@@ -563,10 +545,10 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
     drain(&mut rx);
     drain_db(&mut db);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script CastleWarehouse Receive")),
+        &format!("npc_{NPC_OID}_Script CastleWarehouse Receive"),
     );
     assert_eq!(
         world
@@ -584,10 +566,10 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
     );
 
     // A second claim finds nothing left.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script CastleWarehouse Receive")),
+        &format!("npc_{NPC_OID}_Script CastleWarehouse Receive"),
     );
     assert_eq!(
         world
@@ -623,20 +605,14 @@ fn mass_teleport_ousts_only_the_restart_territory() {
 
     area::handle_castle_mass_teleport(&mut world, NPC_OID);
 
-    let pos_in = *world
-        .objects
-        .get_component::<Position>(&8816)
-        .expect("player position");
+    let pos_in = *world.position(8816);
     // `ResidenceTeleportZone.oustAllPlayers`: `teleToLocation(getSpawnLoc(),
     // 200)`, scattered within 200 of the point.
     assert!(
         (pos_in.x - spawn.0).abs() <= 200 && (pos_in.y - spawn.1).abs() <= 200,
         "the player inside the territory was pulled to the oust point"
     );
-    let pos_out = *world
-        .objects
-        .get_component::<Position>(&8817)
-        .expect("player position");
+    let pos_out = *world.position(8817);
     assert_eq!(
         (pos_out.x, pos_out.y),
         (outside.0, outside.1),
@@ -675,11 +651,7 @@ fn castle_teleporter_serves_defenders_during_a_siege() {
     }
     // `getSiegeState()` is the player's own flag, stamped on the clan's
     // members when the siege starts (`updatePlayerSiegeStateFlags`).
-    world
-        .objects
-        .get_component_mut::<Player>(&8818)
-        .unwrap()
-        .siege_state = 2;
+    world.player_mut(8818).siege_state = 2;
     let at_war = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
         at_war.contains("teleportMe"),
@@ -1174,18 +1146,18 @@ fn arena_manager_charges_for_cp_recovery() {
     drain(&mut rx);
 
     // Broke: nothing is taken.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager CPrecovery")),
+        &format!("npc_{NPC_OID}_Script ArenaManager CPrecovery"),
     );
     assert_eq!(adena_of(&mut world, 8850), 0, "nothing to take");
 
     give_adena(&mut world, 8850, 5_000);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager CPrecovery")),
+        &format!("npc_{NPC_OID}_Script ArenaManager CPrecovery"),
     );
     assert_eq!(
         adena_of(&mut world, 8850),
@@ -1205,10 +1177,10 @@ fn arena_manager_sells_the_buff_package() {
     give_adena(&mut world, 8851, 5_000);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager Buff")),
+        &format!("npc_{NPC_OID}_Script ArenaManager Buff"),
     );
     assert_eq!(
         adena_of(&mut world, 8851),
@@ -1234,10 +1206,10 @@ fn arena_manager_buff_package_lands_all_six() {
     give_adena(&mut world, 8852, 5_000);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager Buff")),
+        &format!("npc_{NPC_OID}_Script ArenaManager Buff"),
     );
     for skill in [6805, 6806, 6807, 6808, 6804, 6812] {
         assert!(
@@ -1267,7 +1239,7 @@ fn symbol_maker_opens_the_dye_window() {
     ] {
         let button = format!("Script SymbolMaker {event}");
         assert!(html.contains(&button), "the dye page: {html}");
-        handle_request_bypass_to_server(&mut world, 1, &bypass_body(&button));
+        bypass(&mut world, 1, &button);
         assert!(
             has_opcode(&drain(&mut rx), window),
             "{event} opens its window"
@@ -1371,10 +1343,10 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     }
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
+        &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
     );
 
     let rows = rows_of(&world, 8801);
@@ -1383,10 +1355,10 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     assert_eq!(rows[0].enchant_level, 5, "with its enchant level");
 
     // The unfiltered verb still opens everything.
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {EXCHANGE_LIST}")),
+        &format!("npc_{NPC_OID}_multisell {EXCHANGE_LIST}"),
     );
     assert!(
         rows_of(&world, 8801).len() > 100,
@@ -1413,10 +1385,10 @@ fn an_equipped_item_is_not_offered() {
     }
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
+        &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
     );
 
     assert!(
@@ -1442,10 +1414,10 @@ fn the_exchange_consumes_the_paired_instance() {
     inventory::add_inventory_item(&mut world, 8801, 57, 347_250);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
+        &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
     );
     let rows = rows_of(&world, 8801);
     assert_eq!(rows.len(), 2, "one row per instance");
@@ -1457,7 +1429,7 @@ fn the_exchange_consumes_the_paired_instance() {
         &choose_body(EXCHANGE_LIST, plain_row as i32 + 1, 1, 0),
     );
 
-    let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
+    let inv = world.bag(8801);
     assert!(
         inv.item_by_object_id(plain).is_none(),
         "the chosen instance is gone"
@@ -1486,10 +1458,10 @@ fn a_mismatched_echo_is_refused() {
             .expect("sealed armour")[0];
         inventory::add_inventory_item(&mut world, 8801, ADENA, 1_000_000);
         drain(&mut rx);
-        handle_request_bypass_to_server(
+        bypass(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
+            &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
         );
         assert_eq!(rows_of(&world, 8801).len(), 1, "the window is open");
 
@@ -1499,7 +1471,7 @@ fn a_mismatched_echo_is_refused() {
             &choose_body(EXCHANGE_LIST, 1, amount, enchant),
         );
 
-        let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
+        let inv = world.bag(8801);
         assert!(
             inv.item_by_object_id(oid).is_some(),
             "x{amount} +{enchant}: the armour was not taken"
@@ -1553,11 +1525,7 @@ fn maintain_enchantment_carries_the_enchant_over() {
     }
     drain(&mut rx2);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell 1005")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_exc_multisell 1005"));
     let rows = rows_of(&world, 8802);
     let row = rows
         .iter()
@@ -1566,7 +1534,7 @@ fn maintain_enchantment_carries_the_enchant_over() {
 
     handle_multi_sell_choose(&mut world, 1, &choose_body(1005, row as i32 + 1, 1, 7));
 
-    let inv = world.objects.get_component::<Inventory>(&8802).unwrap();
+    let inv = world.bag(8802);
     let produced = inv
         .items()
         .iter()
@@ -1595,11 +1563,7 @@ fn mercenary_ticket_pickup_needs_the_privilege() {
     drain(&mut rx);
 
     // A clanless passer-by: refused, no walk starts.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(ticket, 0)].concat(),
-    );
+    send(&mut world, 1, cop::ACTION, action_body(ticket, 0));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(&654),
         "SM 654: no authority to cancel mercenary positioning"
@@ -1614,15 +1578,11 @@ fn mercenary_ticket_pickup_needs_the_privilege() {
     clan.castle_id = GLUDIO;
     world.clans.insert(79, clan);
     {
-        let p = world.objects.get_component_mut::<Player>(&8815).unwrap();
+        let p = world.player_mut(8815);
         p.clan_id = 79;
         p.clan_privs = CS_MERCENARIES;
     }
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(ticket, 0)].concat(),
-    );
+    send(&mut world, 1, cop::ACTION, action_body(ticket, 0));
     assert!(
         world.objects.has_component::<Intent>(&8815),
         "the privileged owner walks to the ticket"

@@ -76,7 +76,7 @@ fn join(world: &mut World, oid: i32, clan: i32) {
     let mut row = test_clan(clan, oid);
     row.members.push(clan_leader(oid));
     world.clans.insert(clan, row);
-    let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+    let p = world.player_mut(oid);
     p.clan_id = clan;
 }
 
@@ -132,7 +132,7 @@ fn take_the_barracks(world: &mut World) {
 }
 
 fn stand(world: &mut World, oid: i32, at: (i32, i32, i32)) {
-    let p = world.objects.get_component_mut::<Position>(&oid).unwrap();
+    let p = world.position_mut(oid);
     (p.x, p.y, p.z) = at;
     zones::revalidate_zone(world, oid, true);
 }
@@ -212,7 +212,7 @@ fn a_fortress_stands_with_its_people_and_its_pole() {
         fort::load(&mut world, vec![keep], Vec::new());
 
         let pole = fort::flagpole(&world, SHANTY).expect("the pole is found");
-        let pole = world.objects.get_component::<StaticObj>(&pole).unwrap();
+        let pole = world.comp::<StaticObj>(pole);
         assert_eq!(pole.static_id, 3);
         let people = [
             FortRole::Resident,
@@ -372,7 +372,7 @@ fn the_flag_on_the_pole_takes_the_fortress() {
     ground_items::pickup_ground_item(&mut s.world, 1, LEADER, flag.ground_oid);
     assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, LEADER);
     let worn = |world: &World| {
-        let bag = world.objects.get_component::<Inventory>(&LEADER).unwrap();
+        let bag = world.bag(LEADER);
         bag.first_of_item(COMBAT_FLAG)
             .map(|i| (i.object_id, bag.paperdoll_slot_of(i.object_id).is_some()))
     };
@@ -471,7 +471,7 @@ fn after_an_hour_the_battle_is_over() {
     assert_eq!(s.world.forts[&SHANTY].owner_id, OWNERS);
     assert!(commanders(&s.world).is_empty());
     assert!(!standing(&s.world, FortRole::NpcCommander).is_empty());
-    let side = s.world.objects.get_component::<Player>(&LEADER).unwrap();
+    let side = s.world.player(LEADER);
     assert_eq!(side.siege_state, 0);
 }
 
@@ -693,7 +693,7 @@ fn a_flagpole_can_be_selected() {
     let pole = fort::flagpole(&s.world, SHANTY).unwrap();
     stand(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
     handle_action(&mut s.world, 1, &action_body(pole, 0));
-    let selected = s.world.objects.get_component::<TargetRef>(&LEADER).unwrap();
+    let selected = s.world.comp::<TargetRef>(LEADER);
     assert_eq!(selected.0, Some(pole));
 }
 
@@ -703,10 +703,10 @@ fn a_late_attacker_is_on_the_attackers_side() {
     let mut s = scene();
     attack(&mut s.world);
     let side = |world: &mut World, oid| {
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         (p.siege_state, p.siege_side) = (0, 0);
         crate::game_loop::siege::set_side_on_login(world, oid);
-        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        let p = world.player(oid);
         (p.siege_state, p.siege_side)
     };
     assert_eq!(side(&mut s.world, LEADER), (1, SHANTY));

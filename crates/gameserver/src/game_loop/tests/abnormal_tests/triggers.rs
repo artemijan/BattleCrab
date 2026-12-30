@@ -564,9 +564,7 @@ fn magic_type_world(
     carrier.operate_type = model::skill::target::OperateType::Passive;
     world.data.skill_data.insert_for_test(carrier);
     world
-        .objects
-        .get_component_mut::<model::components::skills::SkillBook>(&CASTER)
-        .unwrap()
+        .comp_mut::<model::components::skills::SkillBook>(CASTER)
         .0
         .insert(9417, 1);
     (world, db, l)
@@ -736,9 +734,7 @@ fn call_skill_level_zero_uses_the_effectors_learned_level() {
     assert_eq!(level_of(&world, victim, 9418), None, "not learned: nothing");
 
     world
-        .objects
-        .get_component_mut::<model::components::skills::SkillBook>(&CASTER)
-        .unwrap()
+        .comp_mut::<model::components::skills::SkillBook>(CASTER)
         .0
         .insert(9418, 2);
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
@@ -781,9 +777,7 @@ fn call_learned_skill_fires_the_effectors_known_level() {
     assert_eq!(level_of(&world, victim, 9418), None, "not learned: nothing");
 
     world
-        .objects
-        .get_component_mut::<model::components::skills::SkillBook>(&CASTER)
-        .unwrap()
+        .comp_mut::<model::components::skills::SkillBook>(CASTER)
         .0
         .insert(9418, 3);
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);

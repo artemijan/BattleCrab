@@ -9,7 +9,6 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use data::model::components::space::Position;
 
 const SCRIPT: &str = "PrisonOfDarkness";
 const FRAGMENT: i32 = 17612;
@@ -64,7 +63,7 @@ fn at(world: &mut World, npc_id: i32) -> i32 {
 
 fn party_inside() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(92);
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     for (i, &mate) in PARTY.iter().enumerate().skip(1) {
         let _rx = ingame_player(&mut world, i as u32 + 1, mate, p.x, p.y, p.z);
         set_level(&mut world, mate, 92);
@@ -115,10 +114,10 @@ fn the_garden_wants_everyones_record() {
     let spot = pos_of(&world, device).unwrap();
     for (client, member) in [(2, PARTY[1]), (3, PARTY[2])] {
         put(&mut world, member, spot);
-        handle_request_bypass_to_server(
+        bypass(
             &mut world,
             client,
-            &bypass_body(&format!("npc_{device}_Script {SCRIPT} leaveRecord")),
+            &format!("npc_{device}_Script {SCRIPT} leaveRecord"),
         );
     }
     assert!(page(&mut world, &mut rx, "escapeGog").contains("Escape now"));
@@ -226,20 +225,14 @@ fn the_cannons_light() {
             })
         })
         .unwrap();
-    let npc = world
-        .objects
-        .get_component_mut::<data::model::npc::Npc>(&cannon)
-        .unwrap();
+    let npc = world.comp_mut::<data::model::npc::Npc>(cannon);
     npc.spawn_ref = line;
     let loc = world.data.spawn_data.spawns[line.0].groups[line.1].npcs[line.2]
         .loc
         .as_ref()
         .map(|l| (l.x, l.y))
         .unwrap();
-    let npc = world
-        .objects
-        .get_component_mut::<data::model::npc::Npc>(&cannon)
-        .unwrap();
+    let npc = world.comp_mut::<data::model::npc::Npc>(cannon);
     (npc.spawn_loc.0, npc.spawn_loc.1) = loc;
 
     let mut use_ball = |world: &mut World| {

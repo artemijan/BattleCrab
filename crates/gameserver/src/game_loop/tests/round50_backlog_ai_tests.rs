@@ -148,11 +148,7 @@ fn a_friendly_mob_is_open_to_a_pk_only() {
     let mut world = world_with_me();
     add_test_npc(&mut world, NPC, NPC_ID, "FriendlyMob", 20, 200, 0, 0);
     assert!(!is_auto_attackable(&world, ME, NPC));
-    world
-        .objects
-        .get_component_mut::<model::Player>(&ME)
-        .unwrap()
-        .reputation = -100;
+    world.player_mut(ME).reputation = -100;
     assert!(is_auto_attackable(&world, ME, NPC));
 }
 

@@ -82,11 +82,7 @@ fn link_html_checks_range_only() {
         game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
             .expect("spawned");
     world.objects.add_components(&PLAYER, LastFolkNpc(npc));
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(PLAYER).store_type = 1;
     drain(&mut rx);
     offer_html_action(&world, CID, "link common/attribute_info.htm");
     let link = bypass_body("common/attribute_info.htm");
@@ -148,11 +144,7 @@ fn come_here_calls_the_targeted_npc_over() {
     handle_request_bypass_to_server(&mut world, CID, &bypass_body("come_here"));
     assert_ne!(intention(&world), Some(NpcIntention::MoveTo), "not a GM");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .access_level = world.data.admin.highest_level();
+    world.player_mut(PLAYER).access_level = world.data.admin.highest_level();
     handle_request_bypass_to_server(&mut world, CID, &bypass_body("come_here"));
     assert_eq!(intention(&world), Some(NpcIntention::MoveTo));
 }

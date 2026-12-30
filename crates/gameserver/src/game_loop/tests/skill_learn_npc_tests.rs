@@ -41,13 +41,7 @@ fn learn(world: &mut World, id: i32, level: i32, kind: i32) {
 }
 
 fn knows(world: &World, id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .get(&id)
-        .copied()
+    world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
 /// The `ExAcquirableSkillListByClass` type on `rx`, if one went out.
@@ -265,11 +259,7 @@ fn acquire_skill_info_answers_per_type() {
 fn fisherman_lists_the_fishing_skills() {
     let (mut world, mut rx, fisher) = npc_world(20, PHOENIX_KNIGHT, 31562);
     drain(&mut rx);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{fisher}_FishSkillList")),
-    );
+    bypass(&mut world, 1, &format!("npc_{fisher}_FishSkillList"));
     assert_eq!(skill_list_type(&mut rx), Some(10));
 }
 
@@ -280,21 +270,12 @@ const SHIELD_CHARGE: i32 = 10008;
 /// An awakened Sigel Phoenix Knight with SP to spend, next to Trandon.
 fn sigel_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, npc) = npc_world(level, SIGEL_PHOENIX_KNIGHT, TRANDON);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .sp = 1_000_000;
+    world.player_mut(PLAYER).sp = 1_000_000;
     (world, rx, npc)
 }
 
 fn teach(world: &mut World, id: i32, level: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(id, level);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(id, level);
 }
 
 /// A learn with `<removeSkill>` takes the old skill out as `removeSkill`
@@ -327,12 +308,7 @@ fn a_learn_removes_the_replaced_skill_and_its_shortcut() {
     assert_eq!(knows(&world, SUPERIOR_AGGRESSION_AURA), Some(1));
     assert_eq!(knows(&world, AGGRESSION_AURA), None);
     assert!(
-        world
-            .objects
-            .get_component::<Shortcuts>(&PLAYER)
-            .unwrap()
-            .0
-            .is_empty(),
+        world.comp::<Shortcuts>(PLAYER).0.is_empty(),
         "the old skill's shortcut is deleted"
     );
     let out = drain(&mut rx);
@@ -415,11 +391,7 @@ fn reward_skills_grants_the_race_tree_from_85() {
     crate::game_loop::death::reward_skills(&mut world, PLAYER);
     assert_eq!(knows(&world, AIM), None, "not before 85");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .level = 85;
+    world.player_mut(PLAYER).level = 85;
     crate::game_loop::death::reward_skills(&mut world, PLAYER);
     assert_eq!(knows(&world, AIM), Some(1));
     assert_eq!(knows(&world, MENTAL_FORTRESS), Some(1));

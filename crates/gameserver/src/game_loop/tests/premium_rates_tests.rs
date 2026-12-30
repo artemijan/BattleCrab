@@ -32,12 +32,7 @@ fn drop_rates() -> PremiumConfig {
 
 pub(super) fn grant_premium(world: &mut World, oid: i32) {
     world.cfg.premium.enabled = true;
-    let account = world
-        .objects
-        .get_component::<Player>(&oid)
-        .unwrap()
-        .account
-        .clone();
+    let account = world.player(oid).account.clone();
     crate::game_loop::admin::premium::add_premium_time(
         world,
         &account,
@@ -280,12 +275,7 @@ fn the_premium_panel_reports_status_and_expiry_when_active() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world.cfg.premium.enabled = true;
-    let account = world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .account
-        .to_lowercase();
+    let account = world.player(PLAYER).account.to_lowercase();
     // 2100-01-01 00:00 UTC.
     world.premium.insert(account, 4_102_444_800_000);
     drain(&mut rx);

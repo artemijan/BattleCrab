@@ -64,14 +64,7 @@ fn small_pledge_crest_set_query_delete() {
     let crest_id = world.clans[&5000].crest_id;
     assert_ne!(crest_id, 0);
     assert_eq!(world.crests[&crest_id].data, img);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_crest_id,
-        crest_id
-    );
+    assert_eq!(world.player(3003).clan_crest_id, crest_id);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::THE_CREST_WAS_SUCCESSFULLY_REGISTERED)
@@ -98,14 +91,7 @@ fn small_pledge_crest_set_query_delete() {
         world.crests.is_empty(),
         "the last-allocated id is never reused, but the bitmap itself is dropped"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .clan_crest_id,
-        0
-    );
+    assert_eq!(world.player(3003).clan_crest_id, 0);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::THE_CLAN_MARK_HAS_BEEN_DELETED)
@@ -172,16 +158,8 @@ fn ally_crest_set_and_sync_on_membership_change() {
         c.ally_id = ally;
         c.ally_name = "Pact".into();
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .ally_id = 5000;
-    world
-        .objects
-        .get_component_mut::<Player>(&3003)
-        .unwrap()
-        .ally_id = 5000;
+    world.player_mut(3001).ally_id = 5000;
+    world.player_mut(3003).ally_id = 5000;
     drain_db(&mut db_rx);
 
     // A member clan's leader cannot set the ally crest.
@@ -206,14 +184,7 @@ fn ally_crest_set_and_sync_on_membership_change() {
         world.clans[&5001].ally_crest_id, crest_id,
         "pushed to every clan in the alliance"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .ally_crest_id,
-        crest_id
-    );
+    assert_eq!(world.player(3003).ally_crest_id, crest_id);
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::THE_CREST_WAS_SUCCESSFULLY_REGISTERED)
@@ -222,14 +193,7 @@ fn ally_crest_set_and_sync_on_membership_change() {
     // A member leaving picks up ally_crest_id = 0 (their own row only).
     clans::handle_ally_leave(&mut world, 2);
     assert_eq!(world.clans[&5001].ally_crest_id, 0);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3003)
-            .unwrap()
-            .ally_crest_id,
-        0
-    );
+    assert_eq!(world.player(3003).ally_crest_id, 0);
     assert_eq!(
         world.clans[&5000].ally_crest_id, crest_id,
         "the leader clan keeps its own crest"
@@ -243,14 +207,7 @@ fn ally_crest_set_and_sync_on_membership_change() {
     drain(&mut c_rx);
     clans::handle_request_answer_join_ally(&mut world, 3, &answer_body(1));
     assert_eq!(world.clans[&5002].ally_crest_id, crest_id);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3005)
-            .unwrap()
-            .ally_crest_id,
-        crest_id
-    );
+    assert_eq!(world.player(3005).ally_crest_id, crest_id);
 }
 
 // --- G18 slice 8: recruitment registry ---
@@ -267,25 +224,13 @@ fn the_large_clan_crest_is_mirrored_onto_online_members() {
     install_clan(&mut world, 5000, &[3001]);
     drain_db(&mut db_rx);
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .clan_crest_large_id,
-        0,
-        "no crest yet"
-    );
+    assert_eq!(world.player(3001).clan_crest_large_id, 0, "no crest yet");
 
     // Set it on the clan and run the same refresh the crest handlers use.
     world.clans.get_mut(&5000).unwrap().crest_large_id = 0x4243_4445;
     clans::refresh_clan_crest_on_members_for_test(&mut world, 5000);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .clan_crest_large_id,
+        world.player(3001).clan_crest_large_id,
         0x4243_4445,
         "the member now carries the large crest"
     );

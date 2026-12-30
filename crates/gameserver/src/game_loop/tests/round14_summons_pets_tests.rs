@@ -6,9 +6,7 @@ use super::servitor_tests::{CID, OWNER, PANTHER, give_collar, park_collar, servi
 use super::*;
 
 use crate::game_loop::servitor::{summon_pet, summon_servitor, unsummon};
-use data::model::Player;
-use data::model::components::stats::{Speeds, Vitals};
-use data::model::inventory::Inventory;
+use data::model::components::stats::Speeds;
 use network::server_packets::sm_ids;
 
 /// The pet manager the verbs are asked of (Lundy).
@@ -118,12 +116,7 @@ fn the_ticket_exchange_is_the_pet_managers_and_says_so() {
     add_test_npc(&mut world, MANAGER, 30827, "PetManager", 5, 60, 0, 0);
     add_test_npc(&mut world, NPC_OID + 31, 30001, "Merchant", 5, 60, 0, 0);
     crate::game_loop::character::inventory::add_inventory_item(&mut world, OWNER, 7585, 1).unwrap();
-    let count_of = |w: &World, id: i32| {
-        w.objects
-            .get_component::<Inventory>(&OWNER)
-            .unwrap()
-            .count_of(id)
-    };
+    let count_of = |w: &World, id: i32| w.bag(OWNER).count_of(id);
 
     crate::game_loop::servitor::evolve::handle_exchange(
         &mut world,
@@ -175,11 +168,7 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     let (mut world, _tx, _db, _l) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     with_town(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 55;
+    world.player_mut(3001).level = 55;
     register_npc(&mut world, 12621, "Npc", 55);
     let mut levels = rustc_hash::FxHashMap::default();
     levels.insert(
@@ -205,24 +194,14 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     assert!(crate::game_loop::admin::mounts::mount_player(
         &mut world, 3001, 12621, 2
     ));
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .is_flying()
-    );
+    assert!(world.player(3001).is_flying());
     drain(&mut rx);
     world.force_roll(0);
     {
-        let due = world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .mount_feed_due;
+        let due = world.player(3001).mount_feed_due;
         crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
     }
-    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    let p = world.player(3001);
     assert!(!p.is_mounted(), "out of feed → dismounted");
     let pos = crate::game_loop::space::position::maybe_position(&world, 3001).unwrap();
     assert!(
@@ -249,16 +228,8 @@ fn a_revived_pet_stands_up_for_its_viewers() {
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&pet)
-        .unwrap()
-        .dead = true;
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .revive_request = Some(model::ReviveRequest {
+    world.vitals_mut(pet).dead = true;
+    world.player_mut(OWNER).revive_request = Some(model::ReviveRequest {
         reviver: OWNER,
         restore_percent: 0.0,
         hp_percent: 0,
@@ -270,7 +241,7 @@ fn a_revived_pet_stands_up_for_its_viewers() {
     assert!(crate::game_loop::death::handle_revive_answer(
         &mut world, OWNER, true
     ));
-    assert!(!world.objects.get_component::<Vitals>(&pet).unwrap().dead);
+    assert!(!world.vitals(pet).dead);
     assert!(
         drain(&mut rx)
             .iter()
@@ -303,11 +274,7 @@ fn the_owner_re_sees_a_pet_with_its_bag_and_nothing_else() {
     // weapon/armour ints, which follow the two collision doubles).
     let alive_value = value_byte(&pkts[0]);
     assert_eq!(alive_value, 1);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&pet)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(pet).dead = true;
     crate::game_loop::servitor::send_info_to_owner(&world, OWNER, pet);
     let pkts = drain(&mut rx);
     assert_eq!(value_byte(&pkts[0]), 0);
@@ -331,18 +298,18 @@ fn a_summon_takes_the_run_speed_boost_under_its_cap() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     world.data.combat_caps.run_spd_boost = 0.0;
     let plain = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let base = *world.objects.get_component::<Speeds>(&plain).unwrap();
+    let base = *world.comp::<Speeds>(plain);
     unsummon(&mut world, plain);
 
     world.data.combat_caps.run_spd_boost = 20.0;
     let boosted = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let s = *world.objects.get_component::<Speeds>(&boosted).unwrap();
+    let s = *world.comp::<Speeds>(boosted);
     assert_eq!(s.run_spd, (base.run_spd + 20.0).min(350.0));
     assert_eq!(s.walk_spd, (base.walk_spd + 20.0).min(350.0));
     unsummon(&mut world, boosted);
 
     world.data.combat_caps.run_spd_boost = 1000.0;
     let capped = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let s = *world.objects.get_component::<Speeds>(&capped).unwrap();
+    let s = *world.comp::<Speeds>(capped);
     assert_eq!(s.run_spd, world.data.combat_caps.max_run_speed_summon);
 }

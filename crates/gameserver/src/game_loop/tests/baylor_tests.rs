@@ -127,10 +127,7 @@ fn both_baylors_come_and_fall() {
     for &baylor in &baylors {
         assert!(!world.objects.has_component::<CoreAiDisabled>(&baylor));
         // Round 6: `START_SCENE_12` turns his random animation off.
-        let activity = world
-            .objects
-            .get_component::<crate::game_loop::npc::spawn_scripts::SpawnActivity>(&baylor)
-            .unwrap();
+        let activity = world.comp::<crate::game_loop::npc::spawn_scripts::SpawnActivity>(baylor);
         assert!(!activity.random_animation && !activity.random_walk);
     }
 

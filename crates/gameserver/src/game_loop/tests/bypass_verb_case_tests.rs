@@ -81,10 +81,10 @@ fn a_registered_handler_verb_routes_whatever_its_casing() {
         npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([TRADER_ID])),
     });
     for spelling in ["multisell", "Multisell", "MULTISELL", "MuLtIsElL"] {
-        handle_request_bypass_to_server(
+        bypass(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_{spelling} {TRADER_LIST}")),
+            &format!("npc_{NPC_OID}_{spelling} {TRADER_LIST}"),
         );
         assert_eq!(
             opened_list(&drain(&mut rx)),
@@ -107,11 +107,7 @@ fn an_npc_instance_verb_stays_case_sensitive() {
 
     // Level < 10 — the first guard in `ClanTable.createClan`, and proof the
     // verb reached the handler at all.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_create_clan Myclan"));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
             &server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
@@ -119,11 +115,7 @@ fn an_npc_instance_verb_stays_case_sensitive() {
         "the exact spelling routes"
     );
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Create_Clan Myclan")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Create_Clan Myclan"));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).is_empty(),
         "a re-cased instance verb is unhandled, like Java's startsWith"
@@ -141,12 +133,10 @@ fn an_npc_instance_verb_stays_case_sensitive() {
 #[test]
 fn an_npc_scoped_link_serves_the_whitelisted_page() {
     let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Link fisherman/fishing_manual002.htm"
-        )),
+        &format!("npc_{NPC_OID}_Link fisherman/fishing_manual002.htm"),
     );
     let html = drain(&mut rx)
         .iter()
@@ -167,10 +157,10 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
 #[test]
 fn an_npc_scoped_link_refuses_a_page_outside_the_whitelist() {
     let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Link merchant/30097.htm")),
+        &format!("npc_{NPC_OID}_Link merchant/30097.htm"),
     );
     let html = drain(&mut rx)
         .iter()
@@ -205,7 +195,7 @@ fn player_help_opens_a_help_page() {
     world.data.root = DIST.to_string();
     drain(&mut rx);
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("player_help 7100.htm"));
+    bypass(&mut world, 1, "player_help 7100.htm");
 
     let html = html_packet(&drain(&mut rx)).expect("the page opens");
     assert!(!html.is_empty(), "and carries the file's text");
@@ -220,11 +210,7 @@ fn player_help_marks_the_dialog_item_bound() {
     world.data.root = DIST.to_string();
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("player_help classchange/7096-2.htm#7096"),
-    );
+    bypass(&mut world, 1, "player_help classchange/7096-2.htm#7096");
 
     let pkt = drain(&mut rx)
         .into_iter()
@@ -248,11 +234,7 @@ fn player_help_refuses_a_traversal_path() {
     world.data.root = DIST.to_string();
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("player_help ../../config/Server.ini"),
-    );
+    bypass(&mut world, 1, "player_help ../../config/Server.ini");
 
     assert!(
         html_packet(&drain(&mut rx)).is_none(),
@@ -269,11 +251,7 @@ fn territory_status_answers_for_an_unowned_castle() {
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_TerritoryStatus")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_TerritoryStatus"));
 
     let html = html_packet(&drain(&mut rx)).expect("the page opens");
     // `territorynoclan.htm` — Java's other branch, and it words itself
@@ -335,11 +313,7 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
     world.clans.insert(900, clan);
     drain(&mut rx);
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_TerritoryStatus")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_TerritoryStatus"));
 
     let html = html_packet(&drain(&mut rx)).expect("the page opens");
     assert!(html.contains("Lordy"), "the lord is named: {html}");

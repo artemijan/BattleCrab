@@ -3,7 +3,7 @@
 
 use super::*;
 use data::model::components::stats::StatModifiers;
-use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::inventory::PaperdollSlot;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
 
@@ -46,11 +46,7 @@ fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
 }
 
 fn worn(world: &World, oid: i32, slot: PaperdollSlot) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .unwrap()
-        .paperdoll_object_id(slot)
+    world.bag(oid).paperdoll_object_id(slot)
 }
 
 /// Armor Breaker: the chest comes off and stays off, then goes back on.
@@ -93,15 +89,11 @@ fn disarmor_takes_the_chest_off_for_the_buff() {
 fn convert_item_swaps_the_weapon() {
     let (mut world, [_a, mut b]) = world();
     let saber = grant_and_equip(&mut world, OTHER, 2, 123);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&OTHER)
-        .unwrap()
-        .set_item_enchant(saber, 3);
+    world.bag_mut(OTHER).set_item_enchant(saber, 3);
     drain(&mut b);
     let skill = dist::skills().get(1473, 1).unwrap().clone();
     effects::apply_skill_effects(&mut world, OTHER, OTHER, &skill);
-    let inv = world.objects.get_component::<Inventory>(&OTHER).unwrap();
+    let inv = world.bag(OTHER);
     assert!(inv.by_object_id(saber).is_none(), "the saber is gone");
     let rapier = inv.paperdoll_item(PaperdollSlot::RHand).unwrap();
     assert_eq!((rapier.item_id, rapier.enchant_level), (9209, 3));
@@ -124,16 +116,10 @@ fn compelling_sends_a_mob_to_the_caster() {
         .retain(|e| matches!(e, SkillEffect::Compelling));
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_continuous_effects(&mut world, PLAYER, NPC_OID, &skill, None);
-    let ai = world
-        .objects
-        .get_component::<data::model::npc::NpcAi>(&NPC_OID)
-        .unwrap();
+    let ai = world.comp::<data::model::npc::NpcAi>(NPC_OID);
     assert_eq!(ai.intention, data::model::npc::NpcIntention::MoveTo);
     effects::handle_buff_expire(&mut world, NPC_OID, 19504);
-    let ai = world
-        .objects
-        .get_component::<data::model::npc::NpcAi>(&NPC_OID)
-        .unwrap();
+    let ai = world.comp::<data::model::npc::NpcAi>(NPC_OID);
     assert_eq!(ai.intention, data::model::npc::NpcIntention::Active);
 }
 

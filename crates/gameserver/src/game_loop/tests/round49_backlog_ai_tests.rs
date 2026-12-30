@@ -7,7 +7,6 @@
 use super::round48_backlog_ai_tests::aim;
 use super::*;
 use data::model::components::combat::Casting;
-use data::model::components::space::Position;
 use data::model::npc::NpcAi;
 use data::model::skill::Skill;
 use data::model::skill::target::TargetType;
@@ -58,7 +57,7 @@ fn a_cast_at_a_departing_player_stops_only_when_the_mob_has_nothing_selected() {
         add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
         aim(&mut world, MOB, target);
         casting_at(&mut world, MOB, ME);
-        world.objects.get_component_mut::<Position>(&ME).unwrap().x = FAR_X;
+        world.position_mut(ME).x = FAR_X;
         visibility::update_region(&mut world, ME);
         assert_eq!(
             !world.objects.has_component::<Casting>(&MOB),
@@ -76,7 +75,7 @@ fn a_mob_walking_away_from_its_cast_target_stops_the_cast() {
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
     casting_at(&mut world, MOB, ME);
-    world.objects.get_component_mut::<Position>(&MOB).unwrap().x = FAR_X;
+    world.position_mut(MOB).x = FAR_X;
     visibility::update_npc_region(&mut world, MOB);
     assert!(!world.objects.has_component::<Casting>(&MOB));
 }
@@ -88,7 +87,7 @@ fn a_cast_at_a_player_still_in_view_keeps_going() {
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
     casting_at(&mut world, MOB, ME);
-    world.objects.get_component_mut::<Position>(&ME).unwrap().x = 2048 + 100;
+    world.position_mut(ME).x = 2048 + 100;
     visibility::update_region(&mut world, ME);
     assert!(world.objects.has_component::<Casting>(&MOB));
 }
@@ -168,19 +167,13 @@ fn the_minion_idle_buff_tries_every_buff_the_random_walk_only_the_first() {
     assert!(crate::game_loop::npc::cast::try_idle_buff(
         &mut world, MOB, false
     ));
-    assert_eq!(
-        world.objects.get_component::<NpcAi>(&MOB).unwrap().target,
-        MOB
-    );
+    assert_eq!(world.comp::<NpcAi>(MOB).target, MOB);
 
     let mut world = buff_world();
     assert!(crate::game_loop::npc::cast::try_idle_buff(
         &mut world, MOB, true
     ));
-    assert_eq!(
-        world.objects.get_component::<NpcAi>(&MOB).unwrap().target,
-        MATE
-    );
+    assert_eq!(world.comp::<NpcAi>(MOB).target, MATE);
 }
 
 fn summon_world() -> World {
@@ -253,19 +246,13 @@ fn is_auto_attackable_owes_the_get_hating_write_back() {
     world
         .objects
         .add_components(&FOLK, data::model::components::space::HiddenNpc);
-    world
-        .objects
-        .get_component_mut::<data::model::components::stats::Vitals>(&MATE)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(MATE).dead = true;
 
     assert!(!is_auto_attackable(&world, MOB, FOLK));
     assert!(!is_auto_attackable(&world, MOB, MATE));
     let aggro = |world: &World, t: i32| {
         world
-            .objects
-            .get_component::<data::model::npc::AggroList>(&MOB)
-            .unwrap()
+            .comp::<data::model::npc::AggroList>(MOB)
             .0
             .get(&t)
             .map(|i| i.hate)

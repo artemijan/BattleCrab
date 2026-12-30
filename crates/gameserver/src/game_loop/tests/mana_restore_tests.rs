@@ -48,18 +48,14 @@ fn cast(
 
 /// Drain the target so there is headroom to restore into.
 fn empty_mp(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_mp = 0.0;
+    world.vitals_mut(oid).cur_mp = 0.0;
 }
 
 /// Give the target a pool big enough that the overheal clamp can't mask what a
 /// test is actually measuring — the level-5 fixture's ~50 MP silently capped
 /// both halves of the penalty comparison at max and made them look equal.
 fn roomy_mp(world: &mut World, oid: i32) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.max_mp = 1000;
     v.cur_mp = 0.0;
 }
@@ -170,11 +166,7 @@ fn a_high_level_target_is_recharged_less() {
 fn restore_never_overheals() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let max_mp = world
-        .objects
-        .get_component::<Vitals>(&CASTER)
-        .unwrap()
-        .max_mp as f64;
+    let max_mp = world.vitals(CASTER).max_mp as f64;
 
     // Leave 5 MP of headroom, then try to restore 10_000.
     world
@@ -224,11 +216,7 @@ fn a_dead_target_is_not_recharged() {
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _t = ingame_caster(&mut world, TCID, TARGET, 0, 0);
     empty_mp(&mut world, TARGET);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&TARGET)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(TARGET).dead = true;
 
     cast(
         &mut world,
@@ -301,11 +289,7 @@ fn mana_charge_adds_to_the_recharged_amount() {
 fn percent_restores_scale_off_max_mp() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let max_mp = world
-        .objects
-        .get_component::<Vitals>(&CASTER)
-        .unwrap()
-        .max_mp as f64;
+    let max_mp = world.vitals(CASTER).max_mp as f64;
 
     empty_mp(&mut world, CASTER);
     cast(

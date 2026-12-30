@@ -8,10 +8,7 @@ use super::*;
 /// A quest state left CREATED, as by an earlier talk while eligible: the
 /// start button then reaches the script's own checks.
 pub(super) fn created(world: &mut World, quest: &str) {
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::CREATED;
 }
 

@@ -28,7 +28,7 @@ fn land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
 }
 
 fn set_hp(world: &mut World, oid: i32, max: i32, cur: f64) {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 

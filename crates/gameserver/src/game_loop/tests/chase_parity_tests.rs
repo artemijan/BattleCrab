@@ -46,11 +46,7 @@ fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
 }
 
 fn x_of(world: &World, object_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::components::space::Position>(&object_id)
-        .unwrap()
-        .x
+    world.position(object_id).x
 }
 
 pub(crate) fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
@@ -159,24 +155,12 @@ fn the_slack_stops_at_100_units() {
 #[test]
 fn a_long_leg_is_revalidated_two_seconds_in() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_at(1000);
-    assert!(
-        world
-            .objects
-            .get_component::<Movement>(&3001)
-            .unwrap()
-            .0
-            .total_ticks
-            > 30
-    );
+    assert!(world.comp::<Movement>(3001).0.total_ticks > 30);
     drain(&mut rx);
     advance_world(&mut world, 19);
     assert!(!swung(&mut rx), "nothing reads the gate before 2 s");
     let near = x_of(&world, 3001) + 110;
-    world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&npc_oid)
-        .unwrap()
-        .x = near;
+    world.position_mut(npc_oid).x = near;
     for _ in 0..4 {
         world.force_rolls([0, 0, 0, 99, 10]);
     }
@@ -193,11 +177,7 @@ fn a_walk_is_not_re_read_between_java_think_moments() {
     drain(&mut rx);
     advance_world(&mut world, 12);
     let near = x_of(&world, 3001) + 110;
-    world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&npc_oid)
-        .unwrap()
-        .x = near;
+    world.position_mut(npc_oid).x = near;
     advance_world(&mut world, 1);
     assert!(!swung(&mut rx));
     assert!(world.objects.get_component::<Following>(&3001).is_some());
@@ -293,10 +273,7 @@ fn a_moving_pawn_is_chased_100_units_deeper() {
         handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
         drain(&mut rx);
 
-        let Movement(m) = world
-            .objects
-            .get_component::<Movement>(&3001)
-            .expect("chase started");
+        let Movement(m) = world.comp::<Movement>(3001);
         m.dest_x
     }
 
@@ -433,20 +410,13 @@ fn the_walk_destination_and_packet_carry_the_raw_offset() {
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 26;
     spawn_gremlin(&mut world, npc_oid, 1000);
-    world
-        .objects
-        .get_component_mut::<CombatStats>(&3001)
-        .unwrap()
-        .atk_range = 500;
+    world.comp_mut::<CombatStats>(3001).atk_range = 500;
 
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
 
-    let Movement(m) = world
-        .objects
-        .get_component::<Movement>(&3001)
-        .expect("chase started");
+    let Movement(m) = world.comp::<Movement>(3001);
     assert_eq!(
         m.dest_x, 505,
         "walk ends 495 = offset - 5 from the pawn's centre, not 514 = offset + radii - 5"
@@ -474,19 +444,12 @@ fn a_height_difference_shortens_the_walk_offset() {
         let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_oid = NPC_OID + 27;
         spawn_gremlin_at(&mut world, npc_oid, 1000, target_z);
-        world
-            .objects
-            .get_component_mut::<CombatStats>(&3001)
-            .unwrap()
-            .atk_range = 500;
+        world.comp_mut::<CombatStats>(3001).atk_range = 500;
 
         handle_action(&mut world, 1, &action_body(npc_oid, 0));
         drain(&mut rx);
         handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-        let Movement(m) = world
-            .objects
-            .get_component::<Movement>(&3001)
-            .expect("chase started");
+        let Movement(m) = world.comp::<Movement>(3001);
         m.dest_x
     }
 

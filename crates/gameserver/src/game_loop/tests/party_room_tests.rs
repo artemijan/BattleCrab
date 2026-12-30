@@ -59,26 +59,20 @@ fn waiting_list_body(
 }
 
 fn open_board(world: &mut World, client_id: u32) {
-    on_packet(
+    send(
         world,
         client_id,
-        [
-            vec![cop::REQUEST_PARTY_MATCH_CONFIG],
-            match_config_body(1, -1, 1),
-        ]
-        .concat(),
+        cop::REQUEST_PARTY_MATCH_CONFIG,
+        match_config_body(1, -1, 1),
     );
 }
 
 fn create_room(world: &mut World, client_id: u32, min: i32, max: i32, cap: i32, title: &str) {
-    on_packet(
+    send(
         world,
         client_id,
-        [
-            vec![cop::REQUEST_PARTY_MATCH_LIST],
-            match_list_body(0, cap, min, max, 0, title),
-        ]
-        .concat(),
+        cop::REQUEST_PARTY_MATCH_LIST,
+        match_list_body(0, cap, min, max, 0, title),
     );
 }
 
@@ -217,13 +211,11 @@ fn exit_waiting_room_deregisters() {
     open_board(&mut world, 1);
     assert!(world.matching_rooms.is_waiting(3001));
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_EXIT_PARTY_MATCHING_WAITING_ROOM,
-            &[],
-        ),
+        cp::ex_opcodes::REQUEST_EXIT_PARTY_MATCHING_WAITING_ROOM,
+        &[],
     );
     assert!(!world.matching_rooms.is_waiting(3001));
 }
@@ -321,14 +313,11 @@ fn my_level_range_filter_hides_rooms_that_do_not_span_the_browser() {
     drain(&mut c_rx);
 
     // level_filter 0 = MY_LEVEL_RANGE
-    on_packet(
+    send(
         &mut world,
         3,
-        [
-            vec![cop::REQUEST_PARTY_MATCH_CONFIG],
-            match_config_body(1, -1, 0),
-        ]
-        .concat(),
+        cop::REQUEST_PARTY_MATCH_CONFIG,
+        match_config_body(1, -1, 0),
     );
     let pkts = drain(&mut c_rx);
     let (total, rooms) = parse_room_list(
@@ -360,14 +349,11 @@ fn the_leader_can_edit_the_room_and_everyone_gets_the_new_info() {
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
     drain(&mut rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::REQUEST_PARTY_MATCH_LIST],
-            match_list_body(room_id, 5, 30, 45, 2, "renamed"),
-        ]
-        .concat(),
+        cop::REQUEST_PARTY_MATCH_LIST,
+        match_list_body(room_id, 5, 30, 45, 2, "renamed"),
     );
 
     let room = world.matching_rooms.get(room_id).unwrap();
@@ -401,14 +387,11 @@ fn a_non_leader_cannot_edit_the_room() {
         .members
         .push(3002);
 
-    on_packet(
+    send(
         &mut world,
         2,
-        [
-            vec![cop::REQUEST_PARTY_MATCH_LIST],
-            match_list_body(room_id, 5, 30, 45, 2, "hijacked"),
-        ]
-        .concat(),
+        cop::REQUEST_PARTY_MATCH_LIST,
+        match_list_body(room_id, 5, 30, 45, 2, "hijacked"),
     );
     assert_eq!(world.matching_rooms.get(room_id).unwrap().title, "hunting");
 }
@@ -423,11 +406,7 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     set_level(&mut world, 3002, 70);
     set_level(&mut world, 3003, 40);
     for (oid, class) in [(3001, 10), (3002, 10), (3003, 20)] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .class_id = class;
+        world.player_mut(oid).class_id = class;
     }
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -438,38 +417,32 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     drain(&mut a_rx);
 
     // Level band 1..=50 keeps 3001 and 3003.
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
-            &waiting_list_body(1, 1, 50, &[], None),
-        ),
+        cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
+        &waiting_list_body(1, 1, 50, &[], None),
     );
     let (total, names) = parse_waiting_list(&drain(&mut a_rx)[0]);
     assert_eq!(total, 2);
     assert_eq!(names, vec!["P3001", "P3003"]);
 
     // Class filter narrows to 3001.
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
-            &waiting_list_body(1, 1, 50, &[10], None),
-        ),
+        cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
+        &waiting_list_body(1, 1, 50, &[10], None),
     );
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3001"]);
 
     // Name query is case-insensitive on both sides (Java only lowercases the
     // name, so an upper-case query never matched there).
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
-            &waiting_list_body(1, 1, 80, &[], Some("P3002")),
-        ),
+        cp::ex_opcodes::REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM,
+        &waiting_list_body(1, 1, 80, &[], Some("P3002")),
     );
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3002"]);
 }
@@ -484,10 +457,11 @@ fn join_room(world: &mut World, client_id: u32, room_id: i32, location: i32, lev
     w.write_i32(room_id);
     w.write_i32(location);
     w.write_i32(level);
-    on_packet(
+    send(
         world,
         client_id,
-        [vec![cop::REQUEST_PARTY_MATCH_DETAIL], w.into_bytes()].concat(),
+        cop::REQUEST_PARTY_MATCH_DETAIL,
+        w.into_bytes(),
     );
 }
 
@@ -618,13 +592,11 @@ fn withdrawing_returns_the_member_to_the_waiting_list() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_WITHDRAW_PARTY_ROOM,
-            &int_body(room_id),
-        ),
+        cp::ex_opcodes::REQUEST_WITHDRAW_PARTY_ROOM,
+        &int_body(room_id),
     );
 
     assert_eq!(
@@ -662,13 +634,11 @@ fn the_leader_can_kick_a_member() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
-            &int_body(3002),
-        ),
+        cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
+        &int_body(3002),
     );
 
     assert_eq!(
@@ -697,13 +667,11 @@ fn a_member_cannot_kick_and_a_partymate_cannot_be_kicked() {
     let room_id = two_player_room(&mut world);
 
     // A non-leader kicking is ignored outright.
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
-            &int_body(3001),
-        ),
+        cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
+        &int_body(3001),
     );
     assert_eq!(
         world.matching_rooms.get(room_id).unwrap().all_members(),
@@ -714,13 +682,11 @@ fn a_member_cannot_kick_and_a_partymate_cannot_be_kicked() {
     // kicker's party with itself, so this rule never fires there.)
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     drain(&mut a_rx);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
-            &int_body(3002),
-        ),
+        cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
+        &int_body(3002),
     );
     assert_eq!(
         world.matching_rooms.get(room_id).unwrap().all_members(),
@@ -749,10 +715,11 @@ fn the_leader_can_disband_the_room() {
     let mut w = PacketWriter::new();
     w.write_i32(room_id);
     w.write_i32(0); // Java reads and discards a second int
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM,
+        &w.into_bytes(),
     );
 
     assert!(world.matching_rooms.rooms.is_empty());
@@ -782,10 +749,11 @@ fn a_non_leader_cannot_disband() {
     let mut w = PacketWriter::new();
     w.write_i32(room_id);
     w.write_i32(0);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM, &w.into_bytes()),
+        cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM,
+        &w.into_bytes(),
     );
     assert_eq!(world.matching_rooms.rooms.len(), 1);
 }
@@ -802,13 +770,11 @@ fn the_leader_leaving_promotes_the_next_member_and_announces_it() {
     let room_id = two_player_room(&mut world);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_WITHDRAW_PARTY_ROOM,
-            &int_body(room_id),
-        ),
+        cp::ex_opcodes::REQUEST_WITHDRAW_PARTY_ROOM,
+        &int_body(room_id),
     );
 
     let room = world.matching_rooms.get(room_id).unwrap();
@@ -832,13 +798,11 @@ fn a_solo_leader_leaving_deletes_the_room_without_a_leader_change_message() {
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
     drain(&mut rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_WITHDRAW_PARTY_ROOM,
-            &int_body(room_id),
-        ),
+        cp::ex_opcodes::REQUEST_WITHDRAW_PARTY_ROOM,
+        &int_body(room_id),
     );
 
     assert!(world.matching_rooms.rooms.is_empty());
@@ -861,13 +825,11 @@ fn inviting_a_player_and_accepting_puts_them_in_the_room() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-            &name_body("P3002"),
-        ),
+        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
+        &name_body("P3002"),
     );
     let b_pkts = drain(&mut b_rx);
     let ask = b_pkts
@@ -879,10 +841,11 @@ fn inviting_a_player_and_accepting_puts_them_in_the_room() {
     assert_eq!(r.read_string().unwrap(), "hunting");
     assert!(requester_of(&world, 3002).is_some());
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM, &int_body(1)),
+        cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM,
+        &int_body(1),
     );
     assert_eq!(
         world.matching_rooms.get(room_id).unwrap().all_members(),
@@ -907,19 +870,18 @@ fn declining_an_invitation_tells_the_inviter_and_frees_both_slots() {
     create_room(&mut world, 1, 1, 80, 9, "hunting");
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-            &name_body("P3002"),
-        ),
+        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
+        &name_body("P3002"),
     );
     drain(&mut a_rx);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM, &int_body(0)),
+        cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM,
+        &int_body(0),
     );
 
     assert_eq!(
@@ -945,13 +907,11 @@ fn inviting_without_a_room_is_dropped_rather_than_crashing() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-            &name_body("P3002"),
-        ),
+        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
+        &name_body("P3002"),
     );
     assert!(drain(&mut b_rx).is_empty());
     assert!(!requester_of(&world, 3002).is_some());
@@ -1021,16 +981,13 @@ fn accepting_a_party_invite_from_a_room_leader_joins_the_room() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send(
         &mut world,
         1,
-        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("P3002", 1)].concat(),
+        cop::REQUEST_JOIN_PARTY,
+        join_party_body("P3002", 1),
     );
-    on_packet(
-        &mut world,
-        2,
-        [vec![cop::REQUEST_ANSWER_JOIN_PARTY], int_body(1)].concat(),
-    );
+    send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(1));
 
     assert_eq!(
         world.matching_rooms.get(room_id).unwrap().all_members(),
@@ -1065,7 +1022,7 @@ fn room_chat_reaches_every_member_and_nobody_else() {
     let mut w = PacketWriter::new();
     w.write_string("hello room");
     w.write_i32(data::enums::ChatType::PartyMatchRoom.client_id());
-    on_packet(&mut world, 1, [vec![cop::SAY2], w.into_bytes()].concat());
+    send(&mut world, 1, cop::SAY2, w.into_bytes());
 
     // Both members hear it (the speaker included), the outsider does not.
     for rx in [&mut a_rx, &mut b_rx] {

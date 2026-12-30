@@ -88,10 +88,11 @@ fn the_inbox_lists_mail_addressed_to_you_newest_first() {
     put_mail(&mut world, 3, 9001, 4444, "not yours");
     world.char_ids_by_name.insert("sender".into(), 9001);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST, &[]),
+        cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST,
+        &[],
     );
 
     let rows =
@@ -116,11 +117,7 @@ fn the_outbox_lists_mail_you_sent() {
     put_mail(&mut world, 2, 9001, 3001, "inbound");
     world.char_ids_by_name.insert("bob".into(), 9002);
 
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_SENT_POST_LIST, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_SENT_POST_LIST, &[]);
 
     let rows = parse_outbox(&ex_body_of(&drain(&mut rx), opcodes::EX_SHOW_SENT_POST_LIST).unwrap());
     assert_eq!(rows.len(), 1, "inbound mail is not in the outbox");
@@ -138,10 +135,11 @@ fn a_side_that_deleted_a_message_stops_seeing_it() {
     put_mail(&mut world, 1, 9001, 3001, "gone");
     world.mail.get_mut(1).unwrap().deleted_by_receiver = true;
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST, &[]),
+        cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST,
+        &[],
     );
     let rows =
         parse_inbox(&ex_body_of(&drain(&mut rx), opcodes::EX_SHOW_RECEIVED_POST_LIST).unwrap());
@@ -162,10 +160,11 @@ fn system_mail_shows_a_literal_system_sender() {
         NOW,
     ));
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST, &[]),
+        cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST,
+        &[],
     );
     let rows =
         parse_inbox(&ex_body_of(&drain(&mut rx), opcodes::EX_SHOW_RECEIVED_POST_LIST).unwrap());
@@ -249,16 +248,13 @@ fn mail_off_suppresses_the_listings_entirely() {
     drain(&mut rx);
     put_mail(&mut world, 1, 9001, 3001, "hidden");
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST, &[]),
+        cp::ex_opcodes::REQUEST_RECEIVED_POST_LIST,
+        &[],
     );
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_SENT_POST_LIST, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_SENT_POST_LIST, &[]);
     assert!(drain(&mut rx).is_empty());
 }
 
@@ -268,11 +264,7 @@ fn the_attachable_item_list_needs_a_peace_zone() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
     // `ingame_player` spawns outside any zone, so this is the non-peace path.
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::YOU_CANNOT_RECEIVE_OR_SEND_MAIL_WITH_ATTACHED_ITEMS_IN_NON_PEACE_ZONE_REGIONS]
@@ -307,9 +299,7 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
     });
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&3001)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(3001)
         .mask = data::zone_data::ZoneKind::Peace.bit();
     let bag = Inventory::from_rows(&[
         item_row_at(9001, 57, 5000, "INVENTORY", 0),
@@ -321,11 +311,7 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
     world.objects.add_components(&3001, bag);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]),
-    );
+    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]);
     let lists: Vec<_> = drain(&mut rx)
         .into_iter()
         .filter(|p| is_ex(p, opcodes::EX_REPLY_POST_ITEM_LIST))
@@ -405,9 +391,7 @@ fn mail_world() -> (
     let b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     for oid in [3001, 3002] {
         world
-            .objects
-            .get_component_mut::<model::components::space::ZoneFlags>(&oid)
-            .unwrap()
+            .comp_mut::<model::components::space::ZoneFlags>(oid)
             .mask = data::zone_data::ZoneKind::Peace.bit();
         crate::game_loop::mail::on_character_created(&mut world, &format!("P{oid}"), oid);
     }
@@ -454,13 +438,11 @@ fn sending_a_mail_charges_the_flat_fee_and_reaches_the_recipient() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", false, "hi", "there", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", false, "hi", "there", &[], 0),
     );
 
     assert_eq!(adena_of(&world, 3001), 10_000 - 100, "flat 100 adena fee");
@@ -496,13 +478,11 @@ fn each_attachment_slot_adds_a_thousand_adena_to_the_fee() {
     let potion_oid = item_oid(&world, 3001, 1060);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", false, "gift", "", &[(potion_oid, 2)], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", false, "gift", "", &[(potion_oid, 2)], 0),
     );
 
     assert_eq!(
@@ -516,11 +496,7 @@ fn each_attachment_slot_adds_a_thousand_adena_to_the_fee() {
     assert_eq!(attached.items().len(), 1);
     assert_eq!(attached.items()[0].count, 2);
     // The partial stack stays with the sender under its original object id.
-    let left = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .unwrap()
-        .item_by_object_id(potion_oid);
+    let left = world.bag(3001).item_by_object_id(potion_oid);
     assert_eq!(left.map(|(_, c)| c), Some(1));
 }
 
@@ -530,13 +506,11 @@ fn a_sender_who_cannot_cover_the_fee_is_refused() {
     give_adena(&mut world, 3001, 50); // fee is 100
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", false, "hi", "", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", false, "hi", "", &[], 0),
     );
     assert!(world.mail.inbox(3002).is_empty());
     assert_eq!(adena_of(&world, 3001), 50, "nothing is charged on refusal");
@@ -554,13 +528,11 @@ fn attached_adena_cannot_also_pay_the_fee() {
     let adena_oid = item_oid(&world, 3001, 57);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", false, "all of it", "", &[(adena_oid, 1000)], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", false, "all of it", "", &[(adena_oid, 1000)], 0),
     );
     assert!(world.mail.inbox(3002).is_empty());
     assert!(
@@ -585,13 +557,11 @@ fn mail_to_an_online_addressee_in_refusal_mode_is_refused() {
     );
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", false, "hi", "there", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", false, "hi", "there", &[], 0),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
@@ -607,26 +577,22 @@ fn mail_to_an_unknown_name_or_to_yourself_is_refused() {
     give_adena(&mut world, 3001, 10_000);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("Nobody", false, "hi", "", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("Nobody", false, "hi", "", &[], 0),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
             .contains(&sm_ids::WHEN_THE_RECIPIENT_DOESN_T_EXIST_OR_THE_CHARACTER_HAS_BEEN_DELETED_SENDING_MAIL_IS_NOT_POSSIBLE)
     );
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3001", false, "hi", "", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3001", false, "hi", "", &[], 0),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
@@ -643,13 +609,11 @@ fn mail_can_be_addressed_to_an_offline_character() {
     crate::game_loop::mail::on_character_created(&mut world, "Ghost", 4242);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("ghost", false, "knock", "", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("ghost", false, "knock", "", &[], 0),
     );
     assert_eq!(
         world.mail.inbox(4242).len(),
@@ -664,13 +628,11 @@ fn a_cod_mail_needs_a_price_and_an_item() {
     give_adena(&mut world, 3001, 10_000);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", true, "pay", "", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", true, "pay", "", &[], 0),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
@@ -678,13 +640,11 @@ fn a_cod_mail_needs_a_price_and_an_item() {
         )
     );
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", true, "pay", "", &[], 500),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", true, "pay", "", &[], 500),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
@@ -702,13 +662,11 @@ fn attachments_off_still_delivers_the_message_without_them() {
     let adena_oid = item_oid(&world, 3001, 57);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", true, "hi", "", &[(adena_oid, 500)], 500),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", true, "hi", "", &[(adena_oid, 500)], 500),
     );
     let inbox = world.mail.inbox(3002);
     assert_eq!(inbox.len(), 1, "the message still goes");
@@ -723,10 +681,11 @@ fn opening_an_inbox_message_marks_it_read_without_a_badge() {
     put_mail(&mut world, 77, 3001, 3002, "read me");
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_RECEIVED_POST, &int_body(77)),
+        cp::ex_opcodes::REQUEST_RECEIVED_POST,
+        &int_body(77),
     );
 
     let pkts = drain(&mut b_rx);
@@ -783,10 +742,11 @@ fn you_cannot_open_someone_elses_message() {
     put_mail(&mut world, 77, 9999, 3002, "private");
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_RECEIVED_POST, &int_body(77)),
+        cp::ex_opcodes::REQUEST_RECEIVED_POST,
+        &int_body(77),
     );
     // No mail packet comes back — only the illegal-action warning (the probe
     // punishes with `DefaultPunish` now, as in Java).
@@ -803,10 +763,11 @@ fn opening_a_sent_message_does_not_mark_it_read() {
     put_mail(&mut world, 77, 3001, 3002, "sent");
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_SENT_POST, &int_body(77)),
+        cp::ex_opcodes::REQUEST_SENT_POST,
+        &int_body(77),
     );
     let pkts = drain(&mut a_rx);
     assert!(ex_body_of(&pkts, opcodes::EX_SHOW_SENT_POST).is_some());
@@ -826,13 +787,11 @@ fn deleting_from_the_inbox_hides_it_and_keeps_the_senders_copy() {
     let mut w = PacketWriter::new();
     w.write_i32(1);
     w.write_i32(77);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_DELETE_RECEIVED_POST,
-            &w.into_bytes(),
-        ),
+        cp::ex_opcodes::REQUEST_DELETE_RECEIVED_POST,
+        &w.into_bytes(),
     );
 
     let m = world.mail.get(77).expect("the row survives for the sender");
@@ -856,15 +815,17 @@ fn a_message_both_sides_deleted_is_dropped_entirely() {
         w.write_i32(id);
         w.into_bytes()
     };
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_DELETE_RECEIVED_POST, &del(77)),
+        cp::ex_opcodes::REQUEST_DELETE_RECEIVED_POST,
+        &del(77),
     );
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_DELETE_SENT_POST, &del(77)),
+        cp::ex_opcodes::REQUEST_DELETE_SENT_POST,
+        &del(77),
     );
 
     assert!(
@@ -891,13 +852,11 @@ fn a_delete_batch_aborts_on_a_message_that_still_has_attachments() {
     w.write_i32(2);
     w.write_i32(77);
     w.write_i32(78);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_DELETE_RECEIVED_POST,
-            &w.into_bytes(),
-        ),
+        cp::ex_opcodes::REQUEST_DELETE_RECEIVED_POST,
+        &w.into_bytes(),
     );
 
     // Java returns out of the whole loop, so *neither* is deleted.
@@ -956,10 +915,11 @@ fn receiving_an_attachment_moves_the_item_and_clears_the_flag() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
 
     assert_eq!(
@@ -992,10 +952,11 @@ fn a_cod_receiver_pays_and_the_sender_is_credited() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
 
     assert_eq!(count_of(&world, 3002, 1060), 1);
@@ -1018,10 +979,11 @@ fn a_cod_receiver_who_cannot_pay_gets_nothing() {
     give_adena(&mut world, 3002, 100);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
 
     assert_eq!(count_of(&world, 3002, 1060), 0);
@@ -1043,10 +1005,11 @@ fn an_offline_senders_cod_payment_goes_into_their_stored_inventory() {
     drain(&mut b_rx);
     drain_db(&mut db);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
 
     assert_eq!(adena_of(&world, 3002), 500);
@@ -1075,13 +1038,11 @@ fn the_sender_can_cancel_and_take_the_items_back() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
-            &int_body(77),
-        ),
+        cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
+        &int_body(77),
     );
 
     assert_eq!(count_of(&world, 3001, 1060), 3, "items returned to sender");
@@ -1105,13 +1066,11 @@ fn cancelling_after_the_receiver_took_the_items_is_refused() {
     world.mail.get_mut(77).unwrap().has_attachments = false;
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
-            &int_body(77),
-        ),
+        cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
@@ -1127,13 +1086,11 @@ fn rejecting_returns_the_parcel_to_the_sender_as_a_new_message() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_REJECT_POST_ATTACHMENT,
-            &int_body(77),
-        ),
+        cp::ex_opcodes::REQUEST_REJECT_POST_ATTACHMENT,
+        &int_body(77),
     );
 
     // The original loses its items but the row stays.
@@ -1163,16 +1120,15 @@ fn attachment_actions_need_a_peace_zone() {
     let (mut world, _a, mut b_rx, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 1, 0);
     world
-        .objects
-        .get_component_mut::<model::components::space::ZoneFlags>(&3002)
-        .unwrap()
+        .comp_mut::<model::components::space::ZoneFlags>(3002)
         .mask = 0;
     drain(&mut b_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert_eq!(count_of(&world, 3002, 1060), 0);
     assert!(
@@ -1187,10 +1143,11 @@ fn you_cannot_take_an_attachment_addressed_to_someone_else() {
     mail_with_item(&mut world, 77, 9999, 3002, 1060, 1, 0);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert_eq!(count_of(&world, 3001, 1060), 0);
     assert!(world.mail.get(77).unwrap().has_attachments);
@@ -1211,10 +1168,7 @@ fn an_expired_mail_is_deleted_and_its_parcel_goes_to_the_senders_warehouse() {
     crate::game_loop::mail::handle_expiry(&mut world, 77);
 
     assert!(world.mail.get(77).is_none(), "the message is dropped");
-    let wh = world
-        .objects
-        .get_component::<model::inventory::Warehouse>(&3001)
-        .unwrap();
+    let wh = world.comp::<model::inventory::Warehouse>(3001);
     assert_eq!(wh.0.count_of(1060), 4, "the parcel went to the warehouse");
     for rx in [&mut a_rx, &mut b_rx] {
         assert!(
@@ -1279,13 +1233,11 @@ fn sending_a_mail_arms_its_expiry_timer() {
     give_adena(&mut world, 3001, 10_000);
     drain(&mut a_rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_SEND_POST,
-            &send_post_body("P3002", false, "hi", "", &[], 0),
-        ),
+        cp::ex_opcodes::REQUEST_SEND_POST,
+        &send_post_body("P3002", false, "hi", "", &[], 0),
     );
     let msg_id = world.mail.inbox(3002)[0].id;
     let timers = expiry_timers(&world, msg_id);
@@ -1466,11 +1418,7 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
 // --- R12b: `RequestSendPost` re-ported -------------------------------------
 
 fn send(world: &mut World, body: Vec<u8>) {
-    on_packet(
-        world,
-        1,
-        ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &body),
-    );
+    send_ex(world, 1, cp::ex_opcodes::REQUEST_SEND_POST, &body);
 }
 
 #[test]
@@ -1504,11 +1452,7 @@ fn an_access_level_without_transactions_cannot_send() {
             allow_transaction: false,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .access_level = 30;
+    world.player_mut(3001).access_level = 30;
     drain(&mut a_rx);
     send(&mut world, send_post_body("P3002", false, "x", "", &[], 0));
     assert!(world.mail.inbox(3002).is_empty());
@@ -1613,10 +1557,11 @@ fn attachments_too_heavy_to_carry_stay_in_the_mail() {
     // A million potions at weight 5: far past any weight limit.
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 1_000_000, 0);
     drain(&mut b_rx);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert_eq!(count_of(&world, 3002, 1060), 0);
     assert!(world.mail.get(77).unwrap().has_attachments);
@@ -1638,22 +1583,21 @@ fn an_open_item_window_blocks_taking_and_cancelling() {
     }
     drain(&mut a_rx);
     drain(&mut b_rx);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert!(ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE).contains(
         &sm_ids::YOU_CANNOT_RECEIVE_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS
     ));
     world.tick += 20; // past the transaction flood protector
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
-            &int_body(77),
-        ),
+        cp::ex_opcodes::REQUEST_CANCEL_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert!(
         ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
@@ -1668,10 +1612,11 @@ fn taking_attachments_resends_the_inbox() {
     let (mut world, _a, mut b_rx, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 3, 0);
     drain(&mut b_rx);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(cp::ex_opcodes::REQUEST_POST_ATTACHMENT, &int_body(77)),
+        cp::ex_opcodes::REQUEST_POST_ATTACHMENT,
+        &int_body(77),
     );
     assert_eq!(count_of(&world, 3002, 1060), 3);
     assert!(ex_body_of(&drain(&mut b_rx), opcodes::EX_SHOW_RECEIVED_POST_LIST).is_some());
@@ -1682,13 +1627,11 @@ fn rejecting_chimes_the_online_sender() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 3, 0);
     drain(&mut a_rx);
-    on_packet(
+    send_ex(
         &mut world,
         2,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_REJECT_POST_ATTACHMENT,
-            &int_body(77),
-        ),
+        cp::ex_opcodes::REQUEST_REJECT_POST_ATTACHMENT,
+        &int_body(77),
     );
     let out = drain(&mut a_rx);
     assert!(ex_body_of(&out, opcodes::EX_NOTICE_POST_ARRIVED).is_some());

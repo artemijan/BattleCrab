@@ -1,7 +1,7 @@
 //! Round 13 parity audit, utility effects (`build/utility.rs`).
 
 use super::*;
-use data::model::components::space::{Position, ZoneFlags};
+use data::model::components::space::ZoneFlags;
 use data::model::skill::Skill;
 use data::model::skill::effects::{EscapeDest, SkillEffect};
 
@@ -10,7 +10,7 @@ const OTHER: i32 = 13_002;
 const CID: u32 = 1;
 
 fn xy(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -58,11 +58,7 @@ fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
     let (mut world, ..) = combat_test_world();
     with_town(&mut world);
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .clan_id = 77;
+    world.player_mut(PLAYER).clan_id = 77;
     world
         .clan_halls
         .insert(21, hall(21, 77, (-100, -200, -300)));
@@ -92,7 +88,7 @@ fn a_flying_player_escapes_to_town_not_to_the_hall() {
     world.cfg.character.random_respawn_in_town = false;
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.clan_id = 77;
         p.mount_type = 2;
     }
@@ -153,9 +149,9 @@ fn teleport_to_target_revalidates_the_casters_zones() {
         OTHER,
         &instant(SkillEffect::TeleportToTarget),
     );
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     assert_ne!((p.x, p.y), (0, 0), "the caster dashed");
-    let flags = world.objects.get_component::<ZoneFlags>(&PLAYER).unwrap();
+    let flags = world.comp::<ZoneFlags>(PLAYER);
     assert_eq!(flags.last_validate, (p.x, p.y, p.z));
 }
 
@@ -233,9 +229,7 @@ fn the_flag_debuff_lands_and_holds_the_pvp_flag() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let flag = |w: &World| {
-        w.objects
-            .get_component::<data::model::components::combat::PvpState>(&PLAYER)
-            .unwrap()
+        w.comp::<data::model::components::combat::PvpState>(PLAYER)
             .flag
     };
     let report = dist::skills().get(6040, 1).unwrap().clone();
@@ -270,10 +264,7 @@ fn set_skill_of_an_unknown_skill_adds_nothing() {
             skill_level: 1,
         }),
     );
-    let book = world
-        .objects
-        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap();
+    let book = world.comp::<data::model::components::skills::SkillBook>(PLAYER);
     assert!(!book.0.contains_key(&999_999));
 }
 
@@ -285,10 +276,7 @@ fn a_fame_scroll_sends_user_info() {
     let scroll = dist::skills().get(9439, 1).unwrap().clone();
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
-    assert_eq!(
-        world.objects.get_component::<Player>(&PLAYER).unwrap().fame,
-        10_000
-    );
+    assert_eq!(world.player(PLAYER).fame, 10_000);
     assert!(
         drain(&mut rx)
             .iter()

@@ -122,10 +122,11 @@ fn a_flooded_target_action_menu_is_released() {
     assert!(flood::gate(&mut world, 1, FloodAction::PlayerAction));
     drain(&mut rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_TARGET_ACTION_MENU, &12345i32.to_le_bytes()),
+        exop::REQUEST_TARGET_ACTION_MENU,
+        &12345i32.to_le_bytes(),
     );
     let pkts = drain(&mut rx);
     assert_eq!(pkts.len(), 1, "only the refusal");
@@ -152,10 +153,11 @@ fn a_lower_case_link_keeps_its_dialog_anchor() {
 
     for command in ["link common/crafting_01.htm", "LINK common/crafting_01.htm"] {
         offer_html_action(&world, 1, command);
-        on_packet(
+        send(
             &mut world,
             1,
-            [vec![cop::REQUEST_BYPASS_TO_SERVER], bypass_body(command)].concat(),
+            cop::REQUEST_BYPASS_TO_SERVER,
+            bypass_body(command),
         );
         let html = drain(&mut rx)
             .into_iter()
@@ -284,12 +286,7 @@ fn learn(world: &mut World, id: i32, effect_point: i32, abnormal_type: &str) {
         cast_range: 600,
         ..Default::default()
     });
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(id, 1);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(id, 1);
 }
 
 /// Attack skills take turns (Java's `_skillIndex`) instead of the first one
@@ -361,8 +358,8 @@ fn a_running_buff_is_recast_only_near_its_end() {
         "100 s left: not recast"
     );
 
-    world.objects.get_component_mut::<Buffs>(&PLAYER).unwrap().0[0].expires_at_tick = tick + 20;
-    let before = world.objects.get_component::<Buffs>(&PLAYER).unwrap().0[0].expires_at_tick;
+    world.comp_mut::<Buffs>(PLAYER).0[0].expires_at_tick = tick + 20;
+    let before = world.comp::<Buffs>(PLAYER).0[0].expires_at_tick;
     use_items::tick(&mut world);
     let refreshed = world.objects.has_component::<Casting>(&PLAYER)
         || world

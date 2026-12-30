@@ -73,9 +73,7 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
     spike.next_action = model::skill::NextAction::Cast;
     world.data.skill_data.insert_for_test(spike);
     world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&CASTER)
-        .unwrap()
+        .comp_mut::<data::model::components::skills::SkillBook>(CASTER)
         .0
         .insert(9451, 1);
     let casting = |world: &World| {
@@ -225,7 +223,7 @@ fn an_end_effect_is_read_at_the_level_that_was_cast() {
     breath(2);
     let third = breath(3);
     let held = |world: &World| {
-        let buffs = world.objects.get_component::<Buffs>(&victim).unwrap();
+        let buffs = world.comp::<Buffs>(victim);
         let mut held = buffs.0.iter().filter(|b| b.skill_id == 9462);
         held.next().map(|b| b.skill_level)
     };
@@ -260,9 +258,7 @@ fn a_parked_damage_over_time_does_not_tick() {
     assert!(has_buff(&world, VICTIM, 9453));
     let set_in_use = |world: &mut World, in_use: bool| {
         world
-            .objects
-            .get_component_mut::<Buffs>(&VICTIM)
-            .unwrap()
+            .comp_mut::<Buffs>(VICTIM)
             .0
             .iter_mut()
             .find(|b| b.skill_id == 9453)
@@ -270,18 +266,8 @@ fn a_parked_damage_over_time_does_not_tick() {
             .in_use = in_use;
     };
     // HP and CP together, so the test does not care which one a tick drains.
-    let hp = |world: &World| {
-        world
-            .objects
-            .get_component::<Vitals>(&VICTIM)
-            .unwrap()
-            .cur_hp
-            + world
-                .objects
-                .get_component::<PlayerVitals>(&VICTIM)
-                .unwrap()
-                .cur_cp
-    };
+    let hp =
+        |world: &World| world.vitals(VICTIM).cur_hp + world.comp::<PlayerVitals>(VICTIM).cur_cp;
     let chain = effects::damage::tick_chain(&world, VICTIM, 9453);
 
     set_in_use(&mut world, false);

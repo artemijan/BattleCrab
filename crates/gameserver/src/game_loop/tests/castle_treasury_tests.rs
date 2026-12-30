@@ -391,15 +391,15 @@ fn chamberlain_vault_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn own_as_leader(world: &mut World, castle_id: i32, clan_id: i32) {
     own(world, castle_id, clan_id);
     world.clans.get_mut(&clan_id).unwrap().leader_id = 100;
-    let p = world.objects.get_component_mut::<Player>(&100).unwrap();
+    let p = world.player_mut(100);
     p.clan_id = clan_id;
 }
 
 pub(crate) fn chamberlain(world: &mut World, event: &str) {
-    handle_request_bypass_to_server(
+    bypass(
         world,
         1,
-        &bypass_body(&format!("npc_701_Script CastleChamberlain {event}")),
+        &format!("npc_701_Script CastleChamberlain {event}"),
     );
 }
 
@@ -727,25 +727,9 @@ fn the_crown_is_granted_once() {
 
     add_quest_items(&mut world, &[(6841, "Crown of Gludio", false)]);
     chamberlain(&mut world, "give_crown");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&100)
-            .unwrap()
-            .count_of(6841),
-        1,
-        "the crown"
-    );
+    assert_eq!(world.bag(100).count_of(6841), 1, "the crown");
     chamberlain(&mut world, "give_crown");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&100)
-            .unwrap()
-            .count_of(6841),
-        1,
-        "only ever one"
-    );
+    assert_eq!(world.bag(100).count_of(6841), 1, "only ever one");
 }
 
 /// `RequestBuyItem`'s slot gate — the "same G5 deferral as `shop.rs`" that both
@@ -759,11 +743,7 @@ fn a_purchase_that_does_not_fit_is_refused_before_charging() {
     let (mut world, _db, _rx) = shop_world();
 
     // Squeeze the bag shut: one free slot short of what the buy needs.
-    let used = world
-        .objects
-        .get_component::<Inventory>(&3001)
-        .unwrap()
-        .non_quest_size(&world.data.item_data) as i32;
+    let used = world.bag(3001).non_quest_size(&world.data.item_data) as i32;
     world.cfg.character.inventory_max_no_dwarf = used;
 
     let before = adena_of(&world, 3001);

@@ -162,13 +162,7 @@ fn helios_falls_in_three_forms() {
     assert!(has_buff(&world, second, RAGE));
     pass(&mut world, 10);
     let (blue, red) = (living(&world, BLUE)[0], living(&world, RED)[0]);
-    let invul = |oid: i32| {
-        world
-            .objects
-            .get_component::<AdminFlags>(&oid)
-            .unwrap()
-            .invul
-    };
+    let invul = |oid: i32| world.comp::<AdminFlags>(oid).invul;
     assert!(invul(blue) && invul(red));
     assert!(living(&world, MIMILLUS).is_empty());
     pass(&mut world, 10);

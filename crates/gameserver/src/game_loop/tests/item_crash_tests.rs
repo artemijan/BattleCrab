@@ -152,9 +152,7 @@ fn three_players() -> (World, db::CmdRx, Disk, Vec<UnboundedReceiver<bytes::Byte
         rxs.push(ingame_player_access(&mut world, client, oid, 0));
         crate::game_loop::mail::on_character_created(&mut world, &format!("P{oid}"), oid);
         world
-            .objects
-            .get_component_mut::<model::components::space::ZoneFlags>(&oid)
-            .unwrap()
+            .comp_mut::<model::components::space::ZoneFlags>(oid)
             .mask = data::zone_data::ZoneKind::Peace.bit();
     }
     inventory::add_inventory_item(&mut world, A, CRYSTAL, 10).unwrap();
@@ -304,11 +302,7 @@ fn a_private_store_sale_is_saved_on_both_sides() {
             locked: false,
         },
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&A)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(A).store_type = 1;
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_PRIVATE_STORE_BUY);
     w.write_i32(A);
@@ -445,10 +439,11 @@ fn mailed_items_and_their_payment_are_in_one_place() {
         if !sender_online {
             crate::game_loop::net::store_and_remove_player(&mut world, A);
         }
-        on_packet(
+        send_ex(
             &mut world,
             2,
-            ex_packet(exop::REQUEST_POST_ATTACHMENT, &id.to_le_bytes()),
+            exop::REQUEST_POST_ATTACHMENT,
+            &id.to_le_bytes(),
         );
         assert_eq!(item_count(&world, B, CRYSTAL), 4, "received");
         disk.survive(&mut db_rx);
@@ -470,10 +465,11 @@ fn a_cancelled_letter_gives_the_items_back_once() {
     let body = letter(&format!("P{B}"), &[(crystal, 4)], 0);
     on_packet(&mut world, 1, body);
     let id = world.mail.inbox(B)[0].id;
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(exop::REQUEST_CANCEL_POST_ATTACHMENT, &id.to_le_bytes()),
+        exop::REQUEST_CANCEL_POST_ATTACHMENT,
+        &id.to_le_bytes(),
     );
     assert_eq!(item_count(&world, A, CRYSTAL), 10, "taken back");
     disk.survive(&mut db_rx);
@@ -547,11 +543,7 @@ fn an_auctioned_item_and_its_price_are_in_one_place() {
         }
         w.write_i32(0);
         w.write_i32(0);
-        on_packet(
-            world,
-            1,
-            ex_packet(exop::REQUEST_COMMISSION_REGISTER, &w.into_bytes()),
-        );
+        send_ex(world, 1, exop::REQUEST_COMMISSION_REGISTER, &w.into_bytes());
         *world.commission.items.keys().next().expect("listed")
     };
     let by_id = |op: u16, id: i64| {

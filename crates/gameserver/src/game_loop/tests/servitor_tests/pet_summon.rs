@@ -18,7 +18,7 @@ fn a_collar_summons_its_pet() {
 
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
 
-    let link = world.objects.get_component::<PetOf>(&pet).unwrap();
+    let link = world.comp::<PetOf>(pet);
     assert_eq!(
         link.collar_object_id, collar,
         "bound to this collar, not the item type"
@@ -36,18 +36,8 @@ fn a_pet_follows_like_a_servitor() {
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
 
-    assert!(
-        world
-            .objects
-            .get_component::<ServitorOf>(&pet)
-            .unwrap()
-            .following
-    );
-    world
-        .objects
-        .get_component_mut::<Position>(&OWNER)
-        .unwrap()
-        .x = 900;
+    assert!(world.comp::<ServitorOf>(pet).following);
+    world.position_mut(OWNER).x = 900;
     servitor_follow_tick(&mut world, pet);
     assert!(world.objects.get_component::<Movement>(&pet).is_some());
 }
@@ -63,12 +53,7 @@ fn the_parked_collar_is_consumed_by_the_summon() {
     summon_pet(&mut world, OWNER).unwrap();
 
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&OWNER)
-            .unwrap()
-            .pending_pet_collar
-            .is_none(),
+        world.player(OWNER).pending_pet_collar.is_none(),
         "the holder was taken"
     );
     assert_eq!(
@@ -114,11 +99,7 @@ fn a_collar_not_in_the_inventory_cannot_summon() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .remove_item(WOLF_COLLAR, 1);
+    world.bag_mut(OWNER).remove_item(WOLF_COLLAR, 1);
 
     assert_eq!(summon_pet(&mut world, OWNER), None, "no collar, no pet");
 }
@@ -185,18 +166,8 @@ fn the_collar_cannot_be_given_to_its_own_pet() {
         world.tick += 100;
         let body = [&object_id.to_le_bytes()[..], &1i64.to_le_bytes()[..]].concat();
         crate::game_loop::servitor::handle_give_item_to_pet(world, CID, &body);
-        let in_bag = world
-            .objects
-            .get_component::<PetInventory>(&OWNER)
-            .unwrap()
-            .0
-            .count_of(WOLF_COLLAR);
-        let still_held = world
-            .objects
-            .get_component::<Inventory>(&OWNER)
-            .unwrap()
-            .by_object_id(object_id)
-            .is_some();
+        let in_bag = world.comp::<PetInventory>(OWNER).0.count_of(WOLF_COLLAR);
+        let still_held = world.bag(OWNER).by_object_id(object_id).is_some();
         (in_bag, still_held)
     };
     assert_eq!(give(&mut world, collar), (0, true), "the pet's own collar");
@@ -236,8 +207,8 @@ fn a_pet_is_not_a_summon_target() {
         ..Default::default()
     };
     let resolve = |world: &World| {
-        let caster = world.objects.get_component::<Player>(&OWNER).unwrap();
-        let pos = world.objects.get_component::<Position>(&OWNER).unwrap();
+        let caster = world.player(OWNER);
+        let pos = world.position(OWNER);
         resolve_cast_target(world, caster, pos, None, &heal, false, false)
     };
 
@@ -289,7 +260,7 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
     // production filter changed nothing — the test only proved it agreed with
     // itself. Sabotage caught it.
     let sell_entry_count = |world: &World, active: Option<i32>| -> i16 {
-        let inv = world.objects.get_component::<Inventory>(&OWNER).unwrap();
+        let inv = world.bag(OWNER);
         let pkt = network::trade::ex_buy_sell_list_sell(
             inv,
             &[],
@@ -367,32 +338,20 @@ fn the_pet_window_orders_reach_the_pet() {
         "PetAttack takes the target"
     );
     assert!(
-        !world
-            .objects
-            .get_component::<ServitorOf>(&pet)
-            .unwrap()
-            .following,
+        !world.comp::<ServitorOf>(pet).following,
         "and stops trailing"
     );
 
     handle_pet_action(&mut world, CID, OWNER, "PetStop", 0, false, false);
     assert_eq!(hate_on(&world, pet, FOE), 0.0, "PetStop drops the target");
     assert!(
-        world
-            .objects
-            .get_component::<ServitorOf>(&pet)
-            .unwrap()
-            .following,
+        world.comp::<ServitorOf>(pet).following,
         "and resumes following"
     );
 
     handle_pet_action(&mut world, CID, OWNER, "PetHold", 0, false, false);
     assert!(
-        !world
-            .objects
-            .get_component::<ServitorOf>(&pet)
-            .unwrap()
-            .following,
+        !world.comp::<ServitorOf>(pet).following,
         "PetHold toggles the follow off"
     );
 }
@@ -511,11 +470,7 @@ fn a_seated_player_cannot_use_a_collar() {
     world.data.skill_data = dist::skills_owned();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .sitting = true;
+    world.player_mut(OWNER).sitting = true;
     drain(&mut rx);
 
     items::use_equipable_item(&mut world, CID, OWNER, collar);
@@ -527,11 +482,7 @@ fn a_seated_player_cannot_use_a_collar() {
         server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING
     ));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .sitting = false;
+    world.player_mut(OWNER).sitting = false;
     items::use_equipable_item(&mut world, CID, OWNER, collar);
     advance_ticks(&mut world, 60);
     assert!(pet_of(&world, OWNER).is_some(), "standing, it works");
@@ -556,7 +507,7 @@ fn pet_info_carries_the_exp_bar() {
     let pet = summon_pet(&mut world, OWNER).unwrap();
     let npc_id = crate::game_loop::npc::npc_id_of(&world, pet).unwrap();
     let (level, this_level, next_level) = {
-        let p = world.objects.get_component::<PetOf>(&pet).unwrap();
+        let p = world.comp::<PetOf>(pet);
         let t = world.data.pet_data.get(npc_id).unwrap();
         (
             p.level,
@@ -566,7 +517,7 @@ fn pet_info_carries_the_exp_bar() {
     };
     let exp = this_level + 7;
     {
-        let p = world.objects.get_component_mut::<PetOf>(&pet).unwrap();
+        let p = world.comp_mut::<PetOf>(pet);
         p.exp = exp;
         p.sp = 1234;
     }
@@ -615,13 +566,7 @@ fn summoning_stamps_the_pets_level_onto_its_collar() {
     summon_pet(&mut world, OWNER).unwrap();
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&OWNER)
-            .unwrap()
-            .by_object_id(collar)
-            .unwrap()
-            .enchant_level,
+        world.bag(OWNER).by_object_id(collar).unwrap().enchant_level,
         3
     );
 }

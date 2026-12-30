@@ -179,11 +179,7 @@ fn menu_scripts_show_only_the_pages_their_buttons_open() {
         let (mut world, _db_rx, _link_rx) = quest_test_world();
         add_test_npc(&mut world, OWN, npc_id, "Folk", 5, 20, 0, 0);
         let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Player>(&PLAYER)
-            .unwrap()
-            .clan_id = 7;
+        world.player_mut(PLAYER).clan_id = 7;
         world.objects.add_components(&PLAYER, LastFolkNpc(OWN));
         drain(&mut rx);
         process_script_event(&mut world, 1, PLAYER, script, offered);

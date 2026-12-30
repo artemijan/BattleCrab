@@ -50,7 +50,7 @@ fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
     let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+        let v = world.vitals_mut(PLAYER);
         v.max_hp = 1000;
         v.cur_hp = 1000.0;
         v.max_mp = 500;
@@ -72,11 +72,7 @@ fn the_voiced_commands_toggle_membership() {
     let (mut world, mut rx) = potion_world();
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".apon", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".apon", 0, None));
     assert!(world.auto_potion_players.contains(&PLAYER), "joined");
     assert!(
         drain(&mut rx)
@@ -85,21 +81,13 @@ fn the_voiced_commands_toggle_membership() {
             .any(|t| t.contains("Auto potions is enabled")),
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".apoff", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".apoff", 0, None));
     assert!(!world.auto_potion_players.contains(&PLAYER), "left");
 
     // Below the minimum level, the command is refused.
     world.cfg.auto_potions.minimum_level = 50;
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SAY2], say2_body(".apon", 0, None)].concat(),
-    );
+    send(&mut world, 1, cop::SAY2, say2_body(".apon", 0, None));
     assert!(!world.auto_potion_players.contains(&PLAYER), "too low");
     assert!(
         drain(&mut rx)
@@ -148,11 +136,7 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
         .get_component_mut::<Inventory>(&PLAYER)
         .unwrap()
         .remove_item(HP_GOOD, 4);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp = 500.0;
+    world.vitals_mut(PLAYER).cur_hp = 500.0;
     crate::game_loop::automation::potions::tick(&mut world);
     assert_eq!(count_of(&world, HP_CHEAP), 4, "falls through the list");
 
@@ -168,11 +152,7 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
         5,
         "50 % is above the 30 % mark"
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_mp = 100.0;
+    world.vitals_mut(PLAYER).cur_mp = 100.0;
     crate::game_loop::automation::potions::tick(&mut world);
     assert_eq!(count_of(&world, MP_POTION), 4, "20 % is below it");
 }
@@ -205,11 +185,7 @@ fn death_removes_the_player_from_the_loop() {
     give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0013, PLAYER);
     world.auto_potion_players.insert(PLAYER);
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(PLAYER).dead = true;
     crate::game_loop::automation::potions::tick(&mut world);
     assert!(
         !world.auto_potion_players.contains(&PLAYER),
@@ -242,11 +218,7 @@ fn an_olympiad_competitor_is_dropped() {
     // handler lets nobody drink in the arena.
     world.cfg.auto_potions.in_olympiad = true;
     world.auto_potion_players.insert(PLAYER);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp = 100.0;
+    world.vitals_mut(PLAYER).cur_hp = 100.0;
     crate::game_loop::automation::potions::tick(&mut world);
     assert!(world.auto_potion_players.contains(&PLAYER), "kept");
     assert_eq!(count_of(&world, HP_GOOD), 5, "`ItemSkills` refuses there");
@@ -278,10 +250,7 @@ fn cp_has_its_own_pool() {
     give_to_player(&mut world, CP_POTION, 5, 0x4B00_0015, PLAYER);
     world.auto_potion_players.insert(PLAYER);
     {
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&PLAYER)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(PLAYER);
         pv.max_cp = 200;
         pv.cur_cp = 200.0;
     }
@@ -289,11 +258,7 @@ fn cp_has_its_own_pool() {
     crate::game_loop::automation::potions::tick(&mut world);
     assert_eq!(count_of(&world, CP_POTION), 5, "full CP, no drink");
 
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&PLAYER)
-        .unwrap()
-        .cur_cp = 50.0;
+    world.comp_mut::<PlayerVitals>(PLAYER).cur_cp = 50.0;
     crate::game_loop::automation::potions::tick(&mut world);
     assert_eq!(
         count_of(&world, CP_POTION),

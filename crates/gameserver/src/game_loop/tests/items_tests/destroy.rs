@@ -81,11 +81,7 @@ fn the_destroyed_item_disappears_with_a_message() {
 #[test]
 fn a_store_owner_cannot_destroy() {
     let (mut world, mut rx) = setup();
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(PLAYER).store_type = 1;
     drain(&mut rx);
     destroy(&mut world, 60_031, 1);
     assert_eq!(count(&world, PLAYER, ARROWS), 10);
@@ -154,11 +150,7 @@ fn a_gm_can_destroy_another_player_s_item() {
 #[test]
 fn an_augmented_item_follows_alt_allow_augment_destroy() {
     let (mut world, mut rx) = setup();
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_augmentation(60_032, 0, 111, 222);
+    world.bag_mut(PLAYER).set_augmentation(60_032, 0, 111, 222);
     world.cfg.character.alt_allow_augment_destroy = false;
     drain(&mut rx);
     destroy(&mut world, 60_032, 1);

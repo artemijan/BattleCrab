@@ -179,13 +179,11 @@ fn inviting_an_offline_name_without_a_room_says_not_online() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-            &name_body("Nobody"),
-        ),
+        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
+        &name_body("Nobody"),
     );
     assert!(has_sm(&drain(&mut rx), sm_ids::THAT_PLAYER_IS_NOT_ONLINE));
 }
@@ -209,13 +207,11 @@ fn a_room_leader_in_a_party_can_kick_a_member_outside_it() {
 
     let mut body = PacketWriter::new();
     body.write_i32(3002);
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
-            &body.into_bytes(),
-        ),
+        cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
+        &body.into_bytes(),
     );
     assert_eq!(world.matching_rooms.room_id_of(3002), None);
     assert!(!has_sm(

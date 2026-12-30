@@ -47,7 +47,7 @@ fn oid_body(oids: &[i32]) -> Vec<u8> {
 }
 
 fn send(world: &mut World, op: u16, oids: &[i32]) {
-    on_packet(world, CID, ex_packet(op, &oid_body(oids)));
+    send_ex(world, CID, op, &oid_body(oids));
 }
 
 fn load_both(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
@@ -181,10 +181,7 @@ fn a_slot_empties_only_for_its_own_item_and_close_ends_it() {
     assert!(got(&drain(&mut rx), opcodes::EX_ENCHANT_ONE_REMOVE_OK));
     send(&mut world, exop::REQUEST_NEW_ENCHANT_REMOVE_TWO, &[TOPAZ_B]);
     assert!(got(&drain(&mut rx), opcodes::EX_ENCHANT_TWO_REMOVE_OK));
-    let req = *world
-        .objects
-        .get_component::<CompoundRequest>(&PLAYER)
-        .unwrap();
+    let req = *world.comp::<CompoundRequest>(PLAYER);
     assert_eq!((req.item_one, req.item_two), (0, 0));
     send(&mut world, exop::REQUEST_NEW_ENCHANT_CLOSE, &[]);
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
@@ -202,10 +199,7 @@ fn retry_puts_both_items_back_at_once() {
         &drain(&mut rx),
         opcodes::EX_ENCHANT_RETRY_TO_PUT_ITEM_OK
     ));
-    let req = *world
-        .objects
-        .get_component::<CompoundRequest>(&PLAYER)
-        .unwrap();
+    let req = *world.comp::<CompoundRequest>(PLAYER);
     assert_eq!((req.item_one, req.item_two), (TOPAZ_A, TOPAZ_B));
     send(&mut world, exop::REQUEST_NEW_ENCHANT_CLOSE, &[]);
 
@@ -225,11 +219,7 @@ fn retry_puts_both_items_back_at_once() {
 fn a_private_store_is_refused_with_each_packets_own_failure() {
     let (mut world, mut rx) = compound_world();
     load_both(&mut world, &mut rx);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(PLAYER).store_type = 1;
     // F112: the second slot's own failure, not the first's.
     send(&mut world, exop::REQUEST_NEW_ENCHANT_PUSH_TWO, &[TOPAZ_B]);
     let out = drain(&mut rx);

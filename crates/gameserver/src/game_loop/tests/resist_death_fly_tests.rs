@@ -42,9 +42,7 @@ fn lethal() -> Skill {
 fn instant_kill_resist_evades_a_lethal_strike() {
     let (mut world, mut a, mut b) = two_players();
     world
-        .objects
-        .get_component_mut::<StatModifiers>(&VICTIM)
-        .unwrap()
+        .comp_mut::<StatModifiers>(VICTIM)
         .add
         .insert(Stat::InstantKillResist, 100.0);
     let before = hp(&world, VICTIM);

@@ -113,7 +113,7 @@ fn an_invite_is_still_accepted_after_a_wrong_answer() {
     on_packet(&mut world, 1, answer(TransactionKind::Friend, 1));
 
     for (oid, friend) in [(ASKED, ASKING), (ASKING, ASKED)] {
-        let friends = world.objects.get_component::<Friends>(&oid).unwrap();
+        let friends = world.comp::<Friends>(oid);
         assert!(friends.0.iter().any(|f| f.char_id == friend));
     }
 }

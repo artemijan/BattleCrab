@@ -15,7 +15,7 @@ const CASTER: i32 = 3001;
 const CID: u32 = 1;
 
 fn base_of(world: &World, oid: i32) -> BaseStats {
-    *world.objects.get_component::<BaseStats>(&oid).unwrap()
+    *world.comp::<BaseStats>(oid)
 }
 
 /// STR 40 → 43 doubles its bonus, CHA 41 → 47 makes it half as much again.
@@ -76,12 +76,7 @@ fn a_stat_up_buff_raises_the_base_stats_while_it_is_on() {
     world.data.skill_data.insert_for_test(buff.clone());
 
     let before = base_of(&world, CASTER);
-    let p_atk = |w: &World| {
-        w.objects
-            .get_component::<CombatStats>(&CASTER)
-            .unwrap()
-            .p_atk
-    };
+    let p_atk = |w: &World| w.comp::<CombatStats>(CASTER).p_atk;
     let atk_before = p_atk(&world);
     assert!(atk_before > 0.0);
 

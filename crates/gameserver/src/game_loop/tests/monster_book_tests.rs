@@ -20,7 +20,7 @@ fn hunters() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     {
         rxs.push(ingame_player(&mut world, 1 + i as u32, oid, x, 0, 0));
         let exp = world.data.experience.exp_for_level(99);
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         p.level = 99;
         p.exp = exp;
     }
@@ -98,11 +98,7 @@ fn the_book_lists_what_was_begun_and_pays_from_99() {
     // One card: 1, nothing taken, one kill.
     assert_eq!(book[3..], [1, 0, 1, 0, 0, 1, 0, 0, 0]);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER)
-        .unwrap()
-        .level = 98;
+    world.player_mut(KILLER).level = 98;
     reward(&mut world, 1);
     assert!(has_sm(
         &drain(&mut rxs[0]),

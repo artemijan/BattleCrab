@@ -6,7 +6,6 @@
 use super::*;
 use crate::game_loop::social::chat;
 use data::enums::ChatType;
-use data::model::Player;
 use network::server_packets::{opcodes, sm_ids};
 
 fn hero_body(text: &str) -> Vec<u8> {
@@ -79,11 +78,7 @@ fn a_non_hero_is_refused_unless_gm() {
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-        .objects
-        .get_component_mut::<Player>(&2001)
-        .unwrap()
-        .access_level = 100;
+    world.player_mut(2001).access_level = 100;
     chat::handle_say2(&mut world, 1, &hero_body("gm speaking"));
     assert!(
         drain(&mut listener_rx)

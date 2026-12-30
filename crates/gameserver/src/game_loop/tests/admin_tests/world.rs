@@ -476,14 +476,11 @@ fn server_shutdown_countdown_and_abort() {
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("server_shutdown 30"));
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert!(world.pending_shutdown.is_some(), "countdown armed");
     assert!(
@@ -505,14 +502,11 @@ fn server_shutdown_countdown_and_abort() {
     let stop = crate::game_loop::Shutdown::new();
     world.shutdown_signal = Some(stop.clone());
     on_packet(&mut world, 1, build_admin("server_shutdown 60"));
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     on_packet(&mut world, 1, build_admin("server_abort"));
     assert!(
@@ -565,13 +559,7 @@ fn tradeoff_refuses_trade_requests() {
     drain(&mut other_rx);
 
     on_packet(&mut world, 1, build_admin("tradeoff on"));
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&7901)
-            .unwrap()
-            .trade_refusal
-    );
+    assert!(world.player(7901).trade_refusal);
 
     // 7902 asks 7901 to trade — refused, no pending request lands.
     let mut body = Vec::new();
@@ -602,14 +590,11 @@ fn reload_config_rereads_ini() {
         data::config::FeatureConfig::load_from(data::DIST_GAME).allow_ride_wyvern_always;
     world.cfg.feature.allow_ride_wyvern_always = !in_the_ini; // drift from the ini
     on_packet(&mut world, 1, build_admin("reload config"));
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
     assert_eq!(
         world.cfg.feature.allow_ride_wyvern_always, in_the_ini,
@@ -647,11 +632,7 @@ fn debug_panel_geodata_toggle_draws_grid() {
     assert!(admin::debug_draw::flags(&world, 7951).1, "geo flag set");
 
     // Moving > 15 units redraws on the next beat (15 ticks).
-    world
-        .objects
-        .get_component_mut::<Position>(&7951)
-        .unwrap()
-        .x += 100;
+    world.position_mut(7951).x += 100;
     drain(&mut gm_rx);
     advance_ticks(&mut world, 16);
     assert!(
@@ -953,15 +934,15 @@ fn playmovie_movie_holder_bookkeeping() {
     assert_eq!(in_movie(&world), Some((101, true)), "still the first movie");
 
     // The end notice must echo the running movie's id to count.
-    on_packet(&mut world, 1, ex_packet(0x58, &102i32.to_le_bytes()));
+    send_ex(&mut world, 1, 0x58, &102i32.to_le_bytes());
     assert_eq!(in_movie(&world), Some((101, true)), "wrong id ignored");
-    on_packet(&mut world, 1, ex_packet(0x58, &101i32.to_le_bytes()));
+    send_ex(&mut world, 1, 0x58, &101i32.to_le_bytes());
     assert_eq!(in_movie(&world), None, "matching id ends the movie");
 
     // Esc ends an escapable movie (single viewer: the vote passes at once)…
     play(&mut world, "101");
     drain(&mut rx);
-    on_packet(&mut world, 1, ex_packet(0x90, &[]));
+    send_ex(&mut world, 1, 0x90, &[]);
     assert_eq!(in_movie(&world), None, "Esc ended the escapable movie");
     assert!(
         stop_sent(&drain(&mut rx), 101),
@@ -971,7 +952,7 @@ fn playmovie_movie_holder_bookkeeping() {
     // …but a non-escapable one ignores it (15 = SC_BOSS_FREYA_OPENING).
     play(&mut world, "15");
     assert_eq!(in_movie(&world), Some((15, false)));
-    on_packet(&mut world, 1, ex_packet(0x90, &[]));
+    send_ex(&mut world, 1, 0x90, &[]);
     assert_eq!(
         in_movie(&world),
         Some((15, false)),
@@ -1026,11 +1007,7 @@ fn admin_instancedestroy_warns_the_players_inside() {
         .concat(),
     );
     const S1_3: i32 = server_packets::S1_3_MESSAGE_ID;
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(S1_3, 1, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 1, 0));
 
     let pkts = drain(&mut inhabitant);
     let warned = pkts

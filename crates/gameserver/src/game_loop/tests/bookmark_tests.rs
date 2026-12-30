@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::game_loop::character::bookmarks;
-use crate::game_loop::client::dispatch::on_packet;
 use data::model::skill::condition::SkillCondition;
 use data::model::skill::effects::SkillEffect;
 use network::client_packets as cp;
@@ -28,7 +27,7 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn player(world: &World) -> &Player {
-    world.objects.get_component::<Player>(&ME).unwrap()
+    world.player(ME)
 }
 
 fn give(world: &mut World, item_id: i32, count: i64) {
@@ -43,10 +42,11 @@ fn request(world: &mut World, sub: i32, f: impl FnOnce(&mut PacketWriter)) {
     let mut w = PacketWriter::new();
     w.write_i32(sub);
     f(&mut w);
-    on_packet(
+    send_ex(
         world,
         1,
-        ex_packet(cp::ex_opcodes::EX_BOOKMARK_PACKET, &w.into_bytes()),
+        cp::ex_opcodes::EX_BOOKMARK_PACKET,
+        &w.into_bytes(),
     );
 }
 
@@ -72,11 +72,7 @@ fn the_book_adds_slots_up_to_eighteen() {
         effects: vec![SkillEffect::AddTeleportBookmarkSlot { amount: 3 }],
         ..Default::default()
     };
-    world
-        .objects
-        .get_component_mut::<Player>(&ME)
-        .unwrap()
-        .bookmark_slot = 2;
+    world.player_mut(ME).bookmark_slot = 2;
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, ME, ME, &book);
     assert_eq!(player(&world).bookmark_slot, 5);
@@ -88,19 +84,11 @@ fn the_book_adds_slots_up_to_eighteen() {
     ));
 
     let cond = [SkillCondition::CanBookmarkAddSlot { slots: 3 }];
-    world
-        .objects
-        .get_component_mut::<Player>(&ME)
-        .unwrap()
-        .bookmark_slot = 15;
+    world.player_mut(ME).bookmark_slot = 15;
     assert!(crate::game_loop::skills::conditions::check_for_test(
         &world, ME, ME, &cond
     ));
-    world
-        .objects
-        .get_component_mut::<Player>(&ME)
-        .unwrap()
-        .bookmark_slot = 16;
+    world.player_mut(ME).bookmark_slot = 16;
     assert!(!crate::game_loop::skills::conditions::check_for_test(
         &world, ME, ME, &cond
     ));
@@ -186,7 +174,7 @@ fn going_to_a_location() {
     go(&mut world, 1);
     assert!(has_sm(&drain(&mut rx), sm_ids::S1_DISAPPEARED));
     assert_eq!(count(&world, SCROLL), 1);
-    let pos = world.objects.get_component::<Position>(&ME).unwrap();
+    let pos = world.position(ME);
     assert_eq!((pos.x, pos.y), (5000, 6000));
 }
 
@@ -216,11 +204,9 @@ fn combat_and_death_refuse() {
     assert!(player(&world).bookmarks.is_empty());
 
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&ME)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(ME)
         .stance_until_tick = 0;
-    world.objects.get_component_mut::<Vitals>(&ME).unwrap().dead = true;
+    world.vitals_mut(ME).dead = true;
     go(&mut world, 1);
     assert!(has_sm(
         &drain(&mut rx),

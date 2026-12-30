@@ -15,10 +15,7 @@ const ITEMGET: &str = "ItemSound.quest_itemget";
 
 /// The player holding `quest` at `cond`.
 fn player_on(world: &mut World, quest: &str, cond: i32) {
-    let quests = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
     let qs = quests.0.entry(quest.to_string()).or_default();
     qs.state = model::quest::state::STARTED;
     qs.vars.insert("cond".into(), cond.to_string());

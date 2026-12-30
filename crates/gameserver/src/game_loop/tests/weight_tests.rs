@@ -110,11 +110,7 @@ fn the_limit_scales_with_con_and_the_config_multiplier() {
 
     // Raising CON raises the limit.
     let before = triple;
-    world
-        .objects
-        .get_component_mut::<BaseStats>(&PLAYER)
-        .unwrap()
-        .con += 10;
+    world.comp_mut::<BaseStats>(PLAYER).con += 10;
     assert!(
         weight::max_load(&world, PLAYER) > before,
         "more CON carries more"

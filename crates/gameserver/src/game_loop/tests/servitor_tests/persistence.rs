@@ -14,11 +14,11 @@ fn a_pet_with_no_saved_row_is_fresh() {
     park_collar(&mut world, collar);
 
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!(pet.level, 1, "fresh pet takes the template level");
     assert_eq!(pet.fed, pet.max_fed, "fresh pet starts fed");
     assert_eq!(pet.max_fed, 248, "max_meal for level 1");
-    let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
+    let v = world.vitals(pet_oid);
     assert_eq!(v.cur_hp, v.max_hp as f64, "fresh pet spawns at full HP");
 }
 
@@ -33,7 +33,7 @@ fn a_saved_pet_is_restored_from_its_row() {
     park_collar(&mut world, collar);
 
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!(
         pet.level, 2,
         "restored at the saved level, not the template's"
@@ -46,11 +46,7 @@ fn a_saved_pet_is_restored_from_its_row() {
     );
     assert_eq!(pet.max_fed, 300, "max_meal follows the restored level");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .cur_hp,
+        world.vitals(pet_oid).cur_hp,
         42.0,
         "wounded pet stays wounded"
     );
@@ -72,17 +68,11 @@ fn syncing_writes_live_pet_state_back() {
         .get_component_mut::<Vitals>(&pet_oid)
         .unwrap()
         .cur_hp = 33.0;
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 12;
+    world.comp_mut::<PetOf>(pet_oid).fed = 12;
 
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
     let row = world
-        .objects
-        .get_component::<PlayerPets>(&OWNER)
-        .unwrap()
+        .comp::<PlayerPets>(OWNER)
         .0
         .get(&collar)
         .unwrap()
@@ -104,16 +94,8 @@ fn a_pet_survives_an_unsummon_round_trip() {
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&pet_oid)
-        .unwrap()
-        .cur_hp = 25.0;
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 60;
+    world.vitals_mut(pet_oid).cur_hp = 25.0;
+    world.comp_mut::<PetOf>(pet_oid).fed = 60;
 
     // Owner logs out: state is captured, then the pet leaves the world.
     on_owner_leave_world(&mut world, OWNER);
@@ -124,17 +106,9 @@ fn a_pet_survives_an_unsummon_round_trip() {
 
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    let pet = *world.objects.get_component::<PetOf>(&pet_oid).unwrap();
+    let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!(pet.fed, 60, "it comes back as hungry as it was left");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .cur_hp,
-        25.0,
-        "and as wounded"
-    );
+    assert_eq!(world.vitals(pet_oid).cur_hp, 25.0, "and as wounded");
 }
 
 /// The collar of a pet that is out cannot be destroyed; once the pet is
@@ -170,12 +144,7 @@ fn destroying_the_collar_drops_the_saved_pet() {
     world.tick += 20; // past the Transaction flood protector
     items::handle_request_destroy_item(&mut world, CID, &body);
     assert!(
-        !world
-            .objects
-            .get_component::<PlayerPets>(&OWNER)
-            .unwrap()
-            .0
-            .contains_key(&collar),
+        !world.comp::<PlayerPets>(OWNER).0.contains_key(&collar),
         "the saved row goes with the collar"
     );
 }
@@ -193,14 +162,14 @@ fn a_pet_regenerates_from_its_pet_row() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&pet_oid).unwrap();
+        let v = world.vitals_mut(pet_oid);
         v.cur_hp = 10.0;
         v.cur_mp = 1.0;
     }
 
     crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
 
-    let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
+    let v = world.vitals(pet_oid);
     assert_eq!(v.cur_hp, 12.0, "regen_hp 2.0 from the pet row");
     assert!(
         (v.cur_mp - 1.9).abs() < 1e-6,
@@ -216,24 +185,12 @@ fn pet_regen_stops_at_full() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    let max_hp = world
-        .objects
-        .get_component::<Vitals>(&pet_oid)
-        .unwrap()
-        .max_hp;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&pet_oid)
-        .unwrap()
-        .cur_hp = max_hp as f64 - 0.5;
+    let max_hp = world.vitals(pet_oid).max_hp;
+    world.vitals_mut(pet_oid).cur_hp = max_hp as f64 - 0.5;
 
     crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .cur_hp,
+        world.vitals(pet_oid).cur_hp,
         max_hp as f64,
         "clamped, not overshot"
     );
@@ -246,11 +203,7 @@ fn pet_regen_uses_the_pet_multiplier() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&pet_oid)
-        .unwrap()
-        .cur_hp = 10.0;
+    world.vitals_mut(pet_oid).cur_hp = 10.0;
     // Double pets, and set the *monster* multiplier to something absurd that
     // must not apply.
     world.cfg.npc.pet_hp_regen_multiplier = 2.0;
@@ -258,11 +211,7 @@ fn pet_regen_uses_the_pet_multiplier() {
 
     crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&pet_oid)
-            .unwrap()
-            .cur_hp,
+        world.vitals(pet_oid).cur_hp,
         14.0,
         "2.0 regen × the pet multiplier, untouched by the monster one"
     );
@@ -277,7 +226,7 @@ fn a_dead_pet_does_not_regenerate() {
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
     crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
-    let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
+    let v = world.vitals(pet_oid);
     assert_eq!(v.cur_hp, 0.0, "a corpse stays a corpse");
     assert!(v.dead);
 }
@@ -296,11 +245,7 @@ fn a_pet_that_was_out_at_logout_comes_back() {
     wolf_with_exp_curve(&mut world);
     park_collar(&mut world, collar);
     let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    world
-        .objects
-        .get_component_mut::<PetOf>(&pet_oid)
-        .unwrap()
-        .fed = 42;
+    world.comp_mut::<PetOf>(pet_oid).fed = 42;
 
     // Log out with the pet out: the sync marks the row restorable.
     on_owner_leave_world(&mut world, OWNER);
@@ -310,9 +255,7 @@ fn a_pet_that_was_out_at_logout_comes_back() {
     );
     assert!(
         world
-            .objects
-            .get_component::<PlayerPets>(&OWNER)
-            .unwrap()
+            .comp::<PlayerPets>(OWNER)
             .0
             .get(&collar)
             .unwrap()
@@ -324,7 +267,7 @@ fn a_pet_that_was_out_at_logout_comes_back() {
     crate::game_loop::servitor::restore_pet_on_login(&mut world, OWNER);
     let back = pet_of(&world, OWNER).expect("the pet came back");
     assert_eq!(
-        world.objects.get_component::<PetOf>(&back).unwrap().fed,
+        world.comp::<PetOf>(back).fed,
         42,
         "and it came back in the state it left in"
     );
@@ -346,9 +289,7 @@ fn a_pet_put_away_before_logout_stays_away() {
     unsummon(&mut world, pet);
     assert!(
         !world
-            .objects
-            .get_component::<PlayerPets>(&OWNER)
-            .unwrap()
+            .comp::<PlayerPets>(OWNER)
             .0
             .get(&collar)
             .unwrap()
@@ -383,12 +324,7 @@ fn a_missing_collar_restores_nothing() {
     crate::game_loop::servitor::restore_pet_on_login(&mut world, OWNER);
     assert!(pet_of(&world, OWNER).is_none(), "nothing to restore");
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&OWNER)
-            .unwrap()
-            .pending_pet_collar
-            .is_none(),
+        world.player(OWNER).pending_pet_collar.is_none(),
         "and no dangling collar holder was left set"
     );
 }
@@ -421,11 +357,7 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
     teach_summon_skill(&mut world, summon_skill);
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, summon_skill, 1200, 0, 0).unwrap();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 77.0;
+    world.vitals_mut(servitor).cur_hp = 77.0;
     world.tick += 200 * 10; // 200 s of its 1200 s spent
 
     on_owner_leave_world(&mut world, OWNER);
@@ -436,18 +368,8 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
     let back = first_servitor(&world, OWNER).expect("the servitor came back");
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&back).unwrap().cur_hp,
-        77.0,
-        "with the HP it had"
-    );
-    let remaining = (world
-        .objects
-        .get_component::<ServitorOf>(&back)
-        .unwrap()
-        .expires_at_tick
-        - world.tick)
-        / 10;
+    assert_eq!(world.vitals(back).cur_hp, 77.0, "with the HP it had");
+    let remaining = (world.comp::<ServitorOf>(back).expires_at_tick - world.tick) / 10;
     assert!(
         (990..=1005).contains(&remaining),
         "and roughly its remaining lifetime, not a fresh 1200 s ({remaining})"
@@ -511,9 +433,7 @@ fn a_servitor_dismissed_before_logout_stays_away() {
     on_owner_leave_world(&mut world, OWNER);
     assert!(
         world
-            .objects
-            .get_component::<model::components::summons::PlayerSummons>(&OWNER)
-            .unwrap()
+            .comp::<model::components::summons::PlayerSummons>(OWNER)
             .0
             .is_empty(),
         "the stale row was cleared"
@@ -565,9 +485,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
         .unwrap()
         .add_item(&data.item_data, 7_100_055, 10307, 1);
     let snow = world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
+        .bag(OWNER)
         .items()
         .iter()
         .find(|i| i.item_id == 10307)
@@ -581,12 +499,12 @@ fn restore_reads_the_level_off_the_collar_enchant() {
     add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "restore 1");
 
-    let inv = world.objects.get_component::<Inventory>(&OWNER).unwrap();
+    let inv = world.bag(OWNER);
     assert_eq!(inv.count_of(10307), 0, "the seasonal collar is consumed");
     assert_eq!(inv.count_of(GREAT_WOLF_COLLAR), 1, "the base one is given");
     let pet = pet_of(&world, OWNER).expect("and the pet is summoned");
     assert_eq!(
-        world.objects.get_component::<PetOf>(&pet).unwrap().level,
+        world.comp::<PetOf>(pet).level,
         56,
         "at the level the collar's enchant recorded, not the minimum"
     );
@@ -638,20 +556,14 @@ fn a_pet_summoned_again_comes_back_with_its_buffs() {
     let buff = servitor_wind_walk(1200);
     world.data.skill_data.insert_for_test(buff.clone());
     let pet = summoned_pet(&mut world);
-    let collar = world
-        .objects
-        .get_component::<PetOf>(&pet)
-        .unwrap()
-        .collar_object_id;
+    let collar = world.comp::<PetOf>(pet).collar_object_id;
     effects::apply_continuous_effects(&mut world, OWNER, pet, &buff, None);
 
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
     unsummon(&mut world, pet);
     assert_eq!(
         world
-            .objects
-            .get_component::<model::components::summons::StoredSummonEffects>(&OWNER)
-            .unwrap()
+            .comp::<model::components::summons::StoredSummonEffects>(OWNER)
             .0
             .pets
             .get(&collar)
@@ -727,9 +639,7 @@ fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     teach_summon_skill(&mut world, 1111);
     world
-        .objects
-        .get_component_mut::<model::components::summons::PlayerSummons>(&OWNER)
-        .unwrap()
+        .comp_mut::<model::components::summons::PlayerSummons>(OWNER)
         .0 = vec![data::model::rows::SummonRow {
         summon_skill_id: 1111,
         cur_hp: 100,
@@ -739,11 +649,7 @@ fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
     let back = first_servitor(&world, OWNER).expect("restored");
     assert_eq!(
-        world
-            .objects
-            .get_component::<ServitorOf>(&back)
-            .unwrap()
-            .expires_at_tick,
+        world.comp::<ServitorOf>(back).expires_at_tick,
         world.tick,
         "its lifetime is what was stored: none"
     );
@@ -826,9 +732,7 @@ fn putting_away_a_loaded_pet_warns_about_the_locked_collar() {
 /// Summon the Wolf from the collar [`summoned_pet`] already handed out.
 fn summoned_pet_again(world: &mut World) -> i32 {
     let collar = world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
+        .bag(OWNER)
         .items()
         .iter()
         .find(|i| i.item_id == WOLF_COLLAR)

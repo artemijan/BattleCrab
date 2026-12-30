@@ -10,11 +10,7 @@ fn leave_world_sends_delete_object_to_watchers() {
     let _leaver_rx = ingame_player(&mut world, 1, 6301, 0, 0, 0);
     let mut near_rx = ingame_player(&mut world, 2, 6302, 500, 500, 0);
     let mut far_rx = ingame_player(&mut world, 3, 6303, 10_000, 10_000, 0);
-    world
-        .objects
-        .get_component_mut::<TargetRef>(&6302)
-        .unwrap()
-        .0 = Some(6301);
+    world.comp_mut::<TargetRef>(6302).0 = Some(6301);
 
     handle_logout(&mut world, 1);
 
@@ -26,7 +22,7 @@ fn leave_world_sends_delete_object_to_watchers() {
     );
     assert_eq!(delete_object_id(&to_near[1]), 6301);
     assert_eq!(
-        world.objects.get_component::<TargetRef>(&6302).unwrap().0,
+        world.comp::<TargetRef>(6302).0,
         None,
         "dangling target dropped"
     );
@@ -38,11 +34,10 @@ fn leave_world_sends_delete_object_to_watchers() {
 /// `CharInfo` carries no is-leader field (Java `Player.sendInfo`).
 #[test]
 fn clan_leader_crown_relation_sent_on_entering_view() {
-    use data::model::Player;
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _leader_rx = ingame_player(&mut world, 1, 6401, 0, 0, 0);
     {
-        let p = world.objects.get_component_mut::<Player>(&6401).unwrap();
+        let p = world.player_mut(6401);
         p.clan_id = 7;
         p.clan_leader = true;
     }
@@ -237,7 +232,7 @@ fn clan_mate_is_viewer_relative_but_ally_member_is_not() {
     let _mate_rx = ingame_player(&mut world, 2, 6512, 100, 0, 0);
     let _other_rx = ingame_player(&mut world, 3, 6513, 200, 0, 0);
     for (oid, clan, ally) in [(6511, 7, 3), (6512, 7, 3), (6513, 9, 0)] {
-        let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+        let p = world.player_mut(oid);
         p.clan_id = clan;
         p.ally_id = ally;
     }

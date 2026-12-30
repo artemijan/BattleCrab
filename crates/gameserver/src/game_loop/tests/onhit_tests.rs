@@ -8,25 +8,18 @@
 
 use super::*;
 
-use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
+use data::model::components::stats::{PlayerVitals, StatModifiers};
 use data::model::stats::Stat;
 
 const ATTACKER: i32 = 4001;
 const CID: u32 = 1;
 
 fn set_hp(world: &mut World, oid: i32, value: f64) {
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_hp = value;
+    world.vitals_mut(oid).cur_hp = value;
 }
 
 fn add_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
-    let mods = world
-        .objects
-        .get_component_mut::<StatModifiers>(&oid)
-        .expect("a statted actor");
+    let mods = world.comp_mut::<StatModifiers>(oid);
     *mods.add.entry(stat).or_insert(0.0) += amount;
 }
 
@@ -52,11 +45,7 @@ fn onhit_world() -> (World, i32) {
     drain(&mut a_rx);
     // `Npc::for_test`'s 1 000 000 pool is clamped by the damage path's recalc;
     // start from the template's real max.
-    let max = world
-        .objects
-        .get_component::<Vitals>(&npc_oid)
-        .unwrap()
-        .max_hp as f64;
+    let max = world.vitals(npc_oid).max_hp as f64;
     set_hp(&mut world, npc_oid, max);
     (world, npc_oid)
 }
@@ -214,11 +203,7 @@ fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
     add_stat(&mut world, ATTACKER, Stat::VampiricSum, 10_000.0);
 
     // Nearly full: only 3 HP missing, so only 3 come back from a 100 drain.
-    let max = world
-        .objects
-        .get_component::<Vitals>(&ATTACKER)
-        .unwrap()
-        .max_hp as f64;
+    let max = world.vitals(ATTACKER).max_hp as f64;
     set_hp(&mut world, ATTACKER, max - 3.0);
     world.force_rolls([0]);
     combat::apply_attack_damage(&mut world, ATTACKER, mob, 100.0, false, false, None, 0);
@@ -246,18 +231,14 @@ fn earth_skin_stops_life_drain_magic_from_healing_its_caster() {
     let _a = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     let _b = ingame_caster(&mut world, 2, WEARER, 50, 0);
     for oid in [ATTACKER, WEARER] {
-        world
-            .objects
-            .get_component_mut::<PlayerVitals>(&oid)
-            .unwrap()
-            .cur_cp = 0.0;
+        world.comp_mut::<PlayerVitals>(oid).cur_cp = 0.0;
     }
     let touch = world.data.skill_data.get(1147, 1).unwrap().clone();
     // What one attack gives its caster and takes from its target.
     // The pool is set each time: a buff landing or ending recalculates it.
     let reset = |world: &mut World| {
         for oid in [ATTACKER, WEARER] {
-            let vitals = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+            let vitals = world.vitals_mut(oid);
             vitals.max_hp = 100_000;
             vitals.cur_hp = 5_000.0;
         }
@@ -388,10 +369,7 @@ fn a_dead_target_and_a_dot_reflect_nothing() {
         None,
         0,
     );
-    assert!(
-        world.objects.get_component::<Vitals>(&mob).unwrap().dead,
-        "the mob died"
-    );
+    assert!(world.vitals(mob).dead, "the mob died");
     assert_eq!(
         hp(&world, ATTACKER),
         before,
@@ -408,7 +386,7 @@ fn the_reflected_amount_is_capped_by_the_reflectors_defence() {
     let (mut world, mob) = onhit_world();
     add_stat(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
     let (p_def, m_def) = {
-        let cs = world.objects.get_component::<CombatStats>(&mob).unwrap();
+        let cs = world.comp::<CombatStats>(mob);
         (cs.p_def, cs.m_def)
     };
     assert!(

@@ -84,11 +84,7 @@ fn a_logout_with_a_store_open_leaves_the_shop_behind() {
         "and it is tracked as an unattended shop"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .name_color,
+        world.player(5001).name_color,
         0x0080_8080,
         "OfflineSetNameColor recoloured the name"
     );
@@ -190,8 +186,6 @@ fn an_arriving_player_sees_the_unattended_shop() {
 /// `OfflineDisconnectFinished` takes the seller out of the world.
 #[test]
 fn buying_out_an_unattended_shop_sends_it_home() {
-    use data::model::inventory::Inventory;
-
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     enable_offline(&mut world);
     world.data.item_data = dist::items_owned();
@@ -201,9 +195,7 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     inventory::add_inventory_item(&mut world, 5001, 1458, 4).unwrap();
     inventory::add_inventory_item(&mut world, 5002, 57, 1000).unwrap();
     let crystal = world
-        .objects
-        .get_component::<Inventory>(&5001)
-        .unwrap()
+        .bag(5001)
         .items()
         .iter()
         .find(|i| i.item_id == 1458)
@@ -240,15 +232,7 @@ fn buying_out_an_unattended_shop_sends_it_home() {
         })
         .expect("the rows follow the sale");
     assert_eq!(rewritten, vec![(crystal, 2, 100)], "two crystals left");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&5002)
-            .unwrap()
-            .count_of(1458),
-        2,
-        "the buyer got them"
-    );
+    assert_eq!(world.bag(5002).count_of(1458), 2, "the buyer got them");
 
     // Buy the rest: the store empties, so the shop goes home.
     let mut w = PacketWriter::new();
@@ -290,11 +274,7 @@ fn an_unattended_shop_takes_no_damage() {
     handle_logout(&mut world, 1);
 
     combat::player_receive_damage(&mut world, 5001, 5002, 300.0);
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&5001).unwrap().cur_hp,
-        500.0,
-        "the hit is nullified"
-    );
+    assert_eq!(world.vitals(5001).cur_hp, 500.0, "the hit is nullified");
 
     // With the config off the same hit lands — and Java's `reduceHp` then runs
     // its "attacked players in craft/shops stand up" branch, which clears the
@@ -349,19 +329,11 @@ fn the_offline_command_confirms_before_detaching() {
     assert!(world.clients.contains_key(&1), "asking is not leaving");
 
     // "No" changes nothing.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(125, 0, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(125, 0, 0));
     assert!(world.clients.contains_key(&1), "answer 0 is a no-op");
 
     // "Yes" hands over to offline mode.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(125, 1, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(125, 1, 0));
     assert!(!world.clients.contains_key(&1), "the client detached");
     assert!(
         world.offline_traders.contains_key(&5001),
@@ -411,10 +383,7 @@ fn stored_shops_come_back_at_boot() {
         world.offline_traders.contains_key(&5001),
         "the fresh shop is back"
     );
-    let store = world
-        .objects
-        .get_component::<PrivateStore>(&5001)
-        .expect("with its store re-opened");
+    let store = world.comp::<PrivateStore>(5001);
     assert_eq!(store.title, "cheap crystals");
     assert_eq!(
         store.items.first().map(|i| (i.object_id, i.count, i.price)),
@@ -422,11 +391,7 @@ fn stored_shops_come_back_at_boot() {
         "the line is rebuilt from the stored row"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .store_type,
+        world.player(5001).store_type,
         1,
         "and the store byte is set, so shoppers can click it"
     );
@@ -493,7 +458,7 @@ fn a_restored_line_needs_the_item_to_still_exist() {
         }],
     );
 
-    let store = world.objects.get_component::<PrivateStore>(&5001).unwrap();
+    let store = world.comp::<PrivateStore>(5001);
     assert_eq!(
         store.items.len(),
         1,
@@ -531,8 +496,6 @@ fn entering_the_world_clears_the_stored_shop() {
 /// was left in a state nothing short of a relog could resolve.
 #[test]
 fn teleporting_an_offline_shop_completes_without_a_client() {
-    use data::model::Player;
-
     let (mut world, _db_tx, ..) = test_world();
     enable_offline(&mut world);
     let mut rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
@@ -540,23 +503,19 @@ fn teleporting_an_offline_shop_completes_without_a_client() {
     drain(&mut rx);
 
     // Detach: the shop stands, the session is gone.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(125, 1, 0)].concat(),
-    );
+    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(125, 1, 0));
     assert!(!world.clients.contains_key(&1), "detached");
     assert!(world.offline_traders.contains_key(&5001));
 
     // Teleport it, as `//teleportto` or a restart point would.
     crate::game_loop::death::teleport_player(&mut world, 5001, 9000, 9000, -1000);
 
-    let p = world.objects.get_component::<Player>(&5001).unwrap();
+    let p = world.player(5001);
     assert!(
         !p.teleporting,
         "the teleport completed inline — no client will ever send Appearing"
     );
-    let pos = world.objects.get_component::<Position>(&5001).unwrap();
+    let pos = world.position(5001);
     assert_eq!((pos.x, pos.y), (9000, 9000), "and it actually moved");
     assert!(
         !world.teleport_watchdog_due.contains_key(&5001),

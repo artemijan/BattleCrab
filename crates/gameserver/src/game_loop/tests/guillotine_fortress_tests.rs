@@ -200,10 +200,7 @@ fn shields_and_proofs() {
     let sadiac = npc_here(&mut world, SADIAC);
     let shielded = |world: &World| affected(world, sadiac, 15208);
     let mut hit = |world: &mut World, hp: f64, roll: i32| {
-        let v = world
-            .objects
-            .get_component_mut::<model::components::stats::Vitals>(&sadiac)
-            .unwrap();
+        let v = world.vitals_mut(sadiac);
         v.cur_hp = f64::from(v.max_hp) * hp;
         drain(&mut rx);
         world.force_rolls([roll; 8]);

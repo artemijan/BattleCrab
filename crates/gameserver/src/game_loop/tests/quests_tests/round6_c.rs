@@ -153,9 +153,7 @@ fn gludin_dailies_field_npc_answers_every_step() {
         );
 
         world
-            .objects
-            .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-            .unwrap()
+            .comp_mut::<data::model::components::social::Quests>(PLAYER)
             .0
             .get_mut(quest)
             .unwrap()

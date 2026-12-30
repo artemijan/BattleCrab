@@ -149,9 +149,7 @@ fn q139_shadow_fox_part1() {
     set_level(&mut world, MEMBER, 37);
     for oid in [PLAYER, MEMBER] {
         world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&oid)
-            .unwrap()
+            .comp_mut::<model::components::social::Quests>(oid)
             .0
             .entry(Q138.to_string())
             .or_default()

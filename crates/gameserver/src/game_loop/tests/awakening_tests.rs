@@ -50,11 +50,7 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
     let exp = world.data.experience.exp_for_level(85);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .exp = exp;
+    world.player_mut(PLAYER).exp = exp;
     (world, rx)
 }
 
@@ -68,20 +64,12 @@ pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     world
         .objects
         .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
 }
 
 fn talk(world: &mut World, npc: i32) {
     stand_by(world, PLAYER, npc);
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {Q10338}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {Q10338}"));
 }
 
 fn page(file: &str, npc: i32) -> String {
@@ -110,10 +98,7 @@ fn kill_all(world: &mut World, id: i32, npc_id: i32) {
 
 /// Strike `npc` at `hp_percent` of its HP (`onAttack`).
 pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
-    let v = world
-        .objects
-        .get_component_mut::<data::model::components::stats::Vitals>(&npc)
-        .unwrap();
+    let v = world.vitals_mut(npc);
     v.cur_hp = v.max_hp as f64 * hp_percent / 100.0;
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
     quests::notify_attack(world, PLAYER, npc, npc_id, None, false, 1.0);
@@ -203,7 +188,7 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
     for dual in [false, true] {
-        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        let p = world.player_mut(PLAYER);
         p.class_index = 1;
         p.subclasses = vec![model::SubClass {
             class_id: DUELIST,
@@ -220,7 +205,7 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
         event(&mut world, cellphine, Q10338, "33477-03.html");
         assert_eq!(cond(&world), None, "dual {dual}");
     }
-    let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+    let p = world.player_mut(PLAYER);
     p.class_index = 0;
     p.subclasses.clear();
 
@@ -384,16 +369,14 @@ fn accepting_the_dialog_awakens_a_duelist() {
             .kept_upon_awakening(TYRR_DUELIST, POWER_STRIKE, max, max)
     );
     world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<SkillBook>(PLAYER)
         .0
         .insert(POWER_STRIKE, max);
     drain(&mut rx);
 
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
     assert_eq!(class_id(&world, PLAYER), TYRR_DUELIST);
-    let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    let p = world.player(PLAYER);
     assert_eq!(p.base_class_id, TYRR_DUELIST);
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 0);
     assert_eq!(item_count(&world, PLAYER, TYRR_AWAKE_POWER), 1);
@@ -426,18 +409,14 @@ fn awakening_refuses_heroes_riders_and_a_declined_dialog() {
         server_packets::opcodes::ACTION_FAIL
     ));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .is_hero = true;
+    world.player_mut(PLAYER).is_hero = true;
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::YOU_CANNOT_AWAKEN_WHEN_YOU_ARE_A_HERO_OR_ON_THE_WAIT_LIST_FOR_HERO_STATUS
     ));
 
-    let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+    let p = world.player_mut(PLAYER);
     p.is_hero = false;
     p.mount_type = 1;
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
@@ -464,10 +443,7 @@ fn an_earth_lord_awakens_as_feoh() {
     let (mut world, mut rx) = destiny_world();
     set_level_race_class(&mut world, PLAYER, 85, ORC, EARTH_LORD);
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
-    let book = world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap();
+    let book = world.comp_mut::<SkillBook>(PLAYER);
     book.0
         .extend([(EARTHQUAKE, 28), (EMPOWER, 3), (COUNTER_CRITICAL, 1)]);
     let iss = spawn(&mut world, 33402);

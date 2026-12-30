@@ -6,7 +6,7 @@ use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, complete, ti_world};
 use super::*;
 use data::model::components::player::{AdminFlags, AdminVisuals};
-use data::model::components::space::{InMovie, Position};
+use data::model::components::space::InMovie;
 use game_loop::space::instances;
 
 const Q10292: &str = "Q10292_SevenSignsGirlOfDoubt";
@@ -20,7 +20,7 @@ const ELCADIA: i32 = 32787;
 const ERIS: i32 = 32792;
 
 fn at(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -42,11 +42,7 @@ fn press(world: &mut World, npc_id: i32, script: &str, button: &str) {
 }
 
 fn set_subclass(world: &mut World, index: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .class_index = index as _;
+    world.player_mut(PLAYER).class_index = index as _;
 }
 
 /// The movie the player is watching, which then ends.
@@ -289,9 +285,7 @@ fn elcadia_in_the_monastery() {
     assert!(!(1029450..=1029552).any(|line| says(&out, line)), "nothing");
     let until = world.tick + data::model::ticks::ms_to_ticks(15_000u64);
     world
-        .objects
-        .get_component_mut::<data::model::components::combat::AttackState>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::combat::AttackState>(PLAYER)
         .stance_until_tick = until;
     seconds(&mut world, 10);
     assert!(says(&drain(&mut rx), 1029550), "in a fight");

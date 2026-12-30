@@ -69,11 +69,7 @@ fn control_block_refuses_item_use() {
     drain(&mut out);
 
     items::handle_use_item(&mut world, CID, &use_item_body(sword));
-    let worn = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&CASTER)
-        .unwrap()
-        .paperdoll_slot_of(sword);
+    let worn = world.bag(CASTER).paperdoll_slot_of(sword);
     assert!(worn.is_none(), "item use is refused while control-blocked");
     assert!(drain(&mut out).is_empty(), "Java answers with nothing");
 }

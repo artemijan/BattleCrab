@@ -209,18 +209,12 @@ fn the_alarm_answers_only_its_owner() {
     let _orx = ingame_player(&mut world, 2, OTHER, x, y, z);
     set_level(&mut world, OTHER, 40);
     let mut quests = world
-        .objects
-        .get_component::<model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp::<model::components::social::Quests>(PLAYER)
         .clone();
     quests.0.retain(|k, _| k == Q184);
     world.objects.add_components(&OTHER, quests);
     for answer in ["3", "4", "5", "6"] {
-        handle_request_bypass_to_server(
-            &mut world,
-            2,
-            &bypass_body(&format!("npc_{alarm}_Script Alarm {answer}")),
-        );
+        bypass(&mut world, 2, &format!("npc_{alarm}_Script Alarm {answer}"));
     }
     let other_memo = world
         .objects

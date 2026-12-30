@@ -35,10 +35,7 @@ fn faction_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn side(world: &mut World, good: bool, evil: bool) {
-    let p = world
-        .objects
-        .get_component_mut::<model::Player>(&ME)
-        .unwrap();
+    let p = world.player_mut(ME);
     p.is_good = good;
     p.is_evil = evil;
 }
@@ -106,11 +103,7 @@ fn skill_see_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     register_npc(&mut world, MOB_ID, "Monster", 93);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 93, 0, 900, 0);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .intention = NpcIntention::Attack;
+    world.comp_mut::<NpcAi>(MOB).intention = NpcIntention::Attack;
     add_hate(&mut world, MOB, ME, 1.0, 0.0);
     register_npc(&mut world, TOTEM_ID, "EffectPoint", 80);
     add_test_npc(&mut world, TOTEM, TOTEM_ID, "EffectPoint", 80, 0, -1_200, 0);

@@ -36,7 +36,7 @@ fn grant(world: &mut World, stat: Stat, amount: f64) {
 }
 
 fn low_hp(world: &mut World) {
-    let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+    let v = world.vitals_mut(PLAYER);
     (v.max_hp, v.cur_hp) = (100_000, 10.0);
 }
 
@@ -54,7 +54,7 @@ fn an_instant_heal_adds_the_bonus_only_from_a_potion() {
     };
     low_hp(&mut world);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &heal);
-    let hp = |w: &World| w.objects.get_component::<Vitals>(&PLAYER).unwrap().cur_hp;
+    let hp = |w: &World| w.vitals(PLAYER).cur_hp;
     assert_eq!(hp(&world), 10.0 + 1000.0);
 
     low_hp(&mut world);
@@ -101,13 +101,13 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     assert_eq!(f64::from_le_bytes(regen[15..23].try_into().unwrap()), 60.0);
 
     // One tick with the potion's bonus, one without: 60 against 50.
-    let hp = |w: &World| w.objects.get_component::<Vitals>(&PLAYER).unwrap().cur_hp;
+    let hp = |w: &World| w.vitals(PLAYER).cur_hp;
     low_hp(&mut world);
     let before = hp(&world);
     let chain = effects::damage::tick_chain(&world, PLAYER, 2037);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1, chain);
     let with_bonus = hp(&world) - before;
-    for b in &mut world.objects.get_component_mut::<Buffs>(&PLAYER).unwrap().0 {
+    for b in &mut world.comp_mut::<Buffs>(PLAYER).0 {
         b.item_potion = false;
     }
     low_hp(&mut world);

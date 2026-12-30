@@ -91,7 +91,7 @@ fn q756_top_quality_petra() {
     assert_eq!(item_count(&world, MATE, ZAHAKS_PETRA), 1);
 
     let click = |world: &mut World| {
-        let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+        let inv = world.bag(PLAYER);
         let petra = inv.first_of_item(ZAHAKS_PETRA).unwrap().object_id;
         items::handle_use_item(world, 1, &use_item_body(petra));
     };
@@ -175,7 +175,7 @@ fn q10705_bottle_of_tautis_soul() {
         "maestro_ferguson_q10384_04.html",
     );
     assert_eq!(quest_cond(&world, PLAYER, Q10384), Some(1));
-    let quests = world.objects.get_component_mut::<Quests>(&PLAYER).unwrap();
+    let quests = world.comp_mut::<Quests>(PLAYER);
     let qs = quests.0.get_mut(Q10384).unwrap();
     qs.vars.insert("cond".into(), "3".into());
     let adena = item_count(&world, PLAYER, 57);

@@ -14,12 +14,7 @@ fn destroy_item_removes_from_inventory() {
     drain(&mut rx);
 
     inventory::add_inventory_item(&mut world, 9100, 57, 1000).expect("adena added");
-    let inv = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&9100)
-            .unwrap()
-            .count_of(57)
-    };
+    let inv = |w: &World| w.bag(9100).count_of(57);
     let adena_oid = item_oid(&world, 9100, 57);
 
     let destroy = |oid: i32, count: i64| -> Vec<u8> {
@@ -70,15 +65,7 @@ fn giving_adena_refreshes_the_adena_counter() {
         pkts.iter().any(|p| is_ex(p, 0x166)),
         "ExUserInfoInvenWeight sent"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9100)
-            .unwrap()
-            .adena(),
-        100_000,
-        "adena actually added"
-    );
+    assert_eq!(world.bag(9100).adena(), 100_000, "adena actually added");
 }
 
 /// Drop → the item leaves the inventory and becomes a `GroundItem` world entity
@@ -91,12 +78,7 @@ fn drop_and_pickup_ground_item() {
     let mut rx = ingame_player_access(&mut world, 1, 9200, 0);
     drain(&mut rx);
     inventory::add_inventory_item(&mut world, 9200, 57, 1000).expect("adena");
-    let count_of = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&9200)
-            .unwrap()
-            .count_of(57)
-    };
+    let count_of = |w: &World| w.bag(9200).count_of(57);
     let adena_oid = item_oid(&world, 9200, 57);
 
     // Drop 400 adena.
@@ -111,10 +93,7 @@ fn drop_and_pickup_ground_item() {
     on_packet(&mut world, 1, w.into_bytes());
 
     assert_eq!(count_of(&world), 600, "400 left the inventory");
-    let g = world
-        .objects
-        .get_component::<model::components::commerce::GroundItem>(&item_oid)
-        .expect("ground item spawned");
+    let g = world.comp::<model::components::commerce::GroundItem>(item_oid);
     assert_eq!((g.item_id, g.count), (57, 400));
     assert!(
         drain(&mut rx)
@@ -176,11 +155,7 @@ fn a_dropped_item_keeps_its_enchant_when_picked_back_up() {
     const SWORD: i32 = 1;
     inventory::add_inventory_item(&mut world, 9200, SWORD, 1).expect("sword");
     let sword_oid = item_oid(&world, 9200, SWORD);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&9200)
-        .unwrap()
-        .set_item_enchant(sword_oid, 7);
+    world.bag_mut(9200).set_item_enchant(sword_oid, 7);
 
     let ground_oid = world.next_npc_object_id;
     let mut w = PacketWriter::new();
@@ -194,9 +169,7 @@ fn a_dropped_item_keeps_its_enchant_when_picked_back_up() {
 
     assert_eq!(
         world
-            .objects
-            .get_component::<model::components::commerce::GroundItem>(&ground_oid)
-            .expect("ground item spawned")
+            .comp::<model::components::commerce::GroundItem>(ground_oid)
             .enchant,
         7,
         "the drop side records the enchant"
@@ -235,11 +208,7 @@ fn picking_up_an_enchanted_weapon_announces_it_and_says_obtained() {
     const SWORD: i32 = 1;
     inventory::add_inventory_item(&mut world, 9200, SWORD, 1).expect("sword");
     let sword_oid = item_oid(&world, 9200, SWORD);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&9200)
-        .unwrap()
-        .set_item_enchant(sword_oid, 3);
+    world.bag_mut(9200).set_item_enchant(sword_oid, 3);
     let ground_oid = world.next_npc_object_id;
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_DROP_ITEM);
@@ -352,16 +321,13 @@ fn dropped_item_lands_at_the_requested_location() {
         drop_packet_for(adena_oid, 100, DROP_AT.0, DROP_AT.1, DROP_AT.2),
     );
 
-    let pos = world
-        .objects
-        .get_component::<Position>(&ground_oid)
-        .expect("the stack reached the ground");
+    let pos = world.position(ground_oid);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         DROP_AT,
         "the ground item sits at the requested drop point"
     );
-    let player_pos = *world.objects.get_component::<Position>(&9300).unwrap();
+    let player_pos = *world.position(9300);
     assert_ne!(
         (pos.x, pos.y),
         (player_pos.x, player_pos.y),
@@ -638,9 +604,7 @@ fn bound_item_cannot_be_discarded() {
 
     assert!(
         world
-            .objects
-            .get_component::<Inventory>(&9300)
-            .unwrap()
+            .bag(9300)
             .items()
             .iter()
             .any(|it| it.item_id == BOUND_BOX),
@@ -672,7 +636,7 @@ fn distant_ground_item_is_walked_to_before_pickup() {
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 9400, 0);
-    let start = *world.objects.get_component::<Position>(&9400).unwrap();
+    let start = *world.position(9400);
     drain(&mut rx);
 
     // 500 units away — far outside `maybeMoveToPawn`'s 36 + collision radius.
@@ -687,12 +651,7 @@ fn distant_ground_item_is_walked_to_before_pickup() {
         0,
         DropSource::Npc,
     );
-    let held = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&9400)
-            .unwrap()
-            .count_of(57)
-    };
+    let held = |w: &World| w.bag(9400).count_of(57);
     assert_eq!(held(&world), 0, "sanity: no adena to start with");
     drain(&mut rx);
 
@@ -736,7 +695,7 @@ fn distant_ground_item_is_walked_to_before_pickup() {
         !world.objects.has_component::<Intent>(&9400),
         "thinkPickUp's setIntention(AI_INTENTION_IDLE) clears the intention"
     );
-    let end = *world.objects.get_component::<Position>(&9400).unwrap();
+    let end = *world.position(9400);
     assert!(
         ((end.x - start.x) as f64).hypot((end.y - start.y) as f64) > 400.0,
         "the character actually travelled to the loot"
@@ -753,12 +712,8 @@ fn seated_player_cannot_pick_up() {
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 9401, 0);
-    let start = *world.objects.get_component::<Position>(&9401).unwrap();
-    world
-        .objects
-        .get_component_mut::<Player>(&9401)
-        .unwrap()
-        .sitting = true;
+    let start = *world.position(9401);
+    world.player_mut(9401).sitting = true;
     // At the player's feet, so only the REST gate can refuse it.
     let item_oid = spawn_ground_item(
         &mut world,
@@ -1045,21 +1000,12 @@ fn drop_a_short_sword(prepare: impl FnOnce(&mut World, i32)) -> (Vec<Vec<u8>>, b
     w.write_i32(DROP_AT.2);
     on_packet(&mut world, 1, w.into_bytes());
 
-    let kept = world
-        .objects
-        .get_component::<Inventory>(&9300)
-        .unwrap()
-        .by_object_id(sword_oid)
-        .is_some();
+    let kept = world.bag(9300).by_object_id(sword_oid).is_some();
     (drain(&mut rx), kept)
 }
 
 fn augment_item(world: &mut World, oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Inventory>(&9300)
-        .unwrap()
-        .set_augmentation(oid, 0, 111, 222);
+    world.bag_mut(9300).set_augmentation(oid, 0, 111, 222);
 }
 
 /// `Item.isDropable()` is false for an augmented item at
@@ -1089,18 +1035,14 @@ fn an_augmented_item_drops_when_augment_trade_is_allowed() {
 #[test]
 fn an_item_with_a_visual_id_cannot_be_discarded() {
     let (out, kept) = drop_a_short_sword(|world, oid| {
-        world
-            .objects
-            .get_component_mut::<Inventory>(&9300)
-            .unwrap()
-            .set_item_appearance(
-                oid,
-                model::inventory::ItemAppearance {
-                    visual_id: 2,
-                    stone_id: 0,
-                    life_time: 0,
-                },
-            );
+        world.bag_mut(9300).set_item_appearance(
+            oid,
+            model::inventory::ItemAppearance {
+                visual_id: 2,
+                stone_id: 0,
+                life_time: 0,
+            },
+        );
     });
     assert!(kept, "the sword stays in the inventory");
     assert!(
@@ -1127,9 +1069,7 @@ fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
     carried.ensoul_options = [0, 77];
     carried.ensoul_special_option = 88;
     world
-        .objects
-        .get_component_mut::<data::model::components::commerce::GroundItem>(&ground)
-        .unwrap()
+        .comp_mut::<data::model::components::commerce::GroundItem>(ground)
         .carried = Some(carried);
     let view = ground_item_view(&world, ground).unwrap();
     assert!(view.augmented);

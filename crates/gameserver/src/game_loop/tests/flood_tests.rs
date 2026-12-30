@@ -32,21 +32,13 @@ fn a_second_action_inside_the_window_is_dropped() {
     add_test_npc(&mut world, 9001, 70001, "Folk", 10, 20, 0, 0);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(9001, 0)].concat(),
-    );
+    send(&mut world, 1, cop::ACTION, action_body(9001, 0));
     assert!(
         !drain(&mut rx).is_empty(),
         "the first click is answered (target selected)"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(9001, 0)].concat(),
-    );
+    send(&mut world, 1, cop::ACTION, action_body(9001, 0));
     assert!(
         drain(&mut rx).is_empty(),
         "the second click inside the interval is dropped by the flood gate"
@@ -63,11 +55,7 @@ fn a_gm_is_exempt_from_the_gate() {
     drain(&mut rx);
 
     for i in 0..3 {
-        on_packet(
-            &mut world,
-            1,
-            [vec![cop::ACTION], action_body(9002, 0)].concat(),
-        );
+        send(&mut world, 1, cop::ACTION, action_body(9002, 0));
         assert!(
             !drain(&mut rx).is_empty(),
             "GM click {i} answered — no flood limit applies"
@@ -88,16 +76,8 @@ fn flooding_one_slot_does_not_gate_another() {
     add_test_npc(&mut world, 9003, 70003, "Folk", 10, 20, 0, 0);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(9003, 0)].concat(),
-    );
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(9003, 0)].concat(),
-    );
+    send(&mut world, 1, cop::ACTION, action_body(9003, 0));
+    send(&mut world, 1, cop::ACTION, action_body(9003, 0));
     drain(&mut rx);
 
     // A Transaction-slot packet still gets through on its own fresh window,
@@ -133,7 +113,7 @@ fn the_kick_punishment_drops_the_session() {
     drain(&mut rx);
 
     let click = |world: &mut World| {
-        on_packet(world, 1, [vec![cop::ACTION], action_body(9004, 0)].concat());
+        send(world, 1, cop::ACTION, action_body(9004, 0));
     };
     click(&mut world); // allowed
     click(&mut world); // refusal 1
@@ -194,7 +174,7 @@ fn the_jail_punishment_jails_the_character() {
     );
     let _rx = ingame_player(&mut world, 1, 5008, 0, 0, 0);
     add_test_npc(&mut world, 9008, 70008, "Folk", 10, 20, 0, 0);
-    let jailed = |world: &World| world.objects.get_component::<Player>(&5008).unwrap().jailed;
+    let jailed = |world: &World| world.player(5008).jailed;
 
     let click = [vec![cop::ACTION], action_body(9008, 0)].concat();
     on_packet(&mut world, 1, click.clone());
@@ -220,7 +200,7 @@ fn the_ex_packet_path_is_gated_by_sub_opcode() {
     let body = [&1i32.to_le_bytes()[..], &100i64.to_le_bytes()[..]].concat();
     let mut refused = |world: &mut World| {
         drain(&mut rx);
-        on_packet(world, 1, ex_packet(exop::REQUEST_BID_ITEM_AUCTION, &body));
+        send_ex(world, 1, exop::REQUEST_BID_ITEM_AUCTION, &body);
         texts(&drain(&mut rx)).contains(&"You are bidding too fast.".to_string())
     };
 
@@ -279,7 +259,7 @@ fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
         drain(&mut listener);
         for _ in 0..lines {
             let line = say2_body("hello", ty.client_id(), None);
-            on_packet(world, 1, [vec![cop::SAY2], line].concat());
+            send(world, 1, cop::SAY2, line);
         }
         let heard = drain(&mut listener)
             .iter()

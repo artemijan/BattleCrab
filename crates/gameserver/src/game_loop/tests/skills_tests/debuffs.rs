@@ -27,11 +27,7 @@ fn single_target_debuff_lands_and_reports_chance() {
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
     // Debuff applied to the mob: run speed recomputed to base 120 × 0.80 = 96.
-    let speed = world
-        .objects
-        .get_component::<Speeds>(&npc_oid)
-        .unwrap()
-        .run_spd;
+    let speed = world.comp::<Speeds>(npc_oid).run_spd;
     assert!(
         (speed - 96.0).abs() < 1e-6,
         "run speed debuffed to 96, got {speed}"
@@ -69,11 +65,7 @@ fn single_target_debuff_resisted_leaves_target_and_reports() {
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
     // No debuff: run speed stays at the mob's base 120.
-    let speed = world
-        .objects
-        .get_component::<Speeds>(&npc_oid)
-        .unwrap()
-        .run_spd;
+    let speed = world.comp::<Speeds>(npc_oid).run_spd;
     assert!(
         (speed - 120.0).abs() < 1e-6,
         "run speed unchanged on resist, got {speed}"
@@ -163,21 +155,18 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
         }];
         s
     };
-    let hp = |w: &World, oid: i32| w.objects.get_component::<Vitals>(&oid).unwrap().cur_hp;
+    let hp = |w: &World, oid: i32| w.vitals(oid).cur_hp;
     // `Npc::for_test` seeds a 1 000 000 HP pool, but the damage path's stat
     // recalculation clamps it to template 40001's real 100 — which alone would
     // read as 999 900 "damage". Start at that real max so the before/after
     // difference is the burst and nothing else.
     let normalise = |w: &mut World, oid: i32| {
-        w.objects.get_component_mut::<Vitals>(&oid).unwrap().cur_hp = 100.0;
+        w.vitals_mut(oid).cur_hp = 100.0;
     };
     // The crit roll reads the *caster's* `m_crit_hit`; the fixture player has
     // none, so nothing would ever crit.
     let make_critter = |w: &mut World| {
-        w.objects
-            .get_component_mut::<CombatStats>(&3001)
-            .unwrap()
-            .m_crit_hit = 200.0;
+        w.comp_mut::<CombatStats>(3001).m_crit_hit = 200.0;
     };
 
     // --- resisted: crit rolled, land roll lost ---
@@ -286,11 +275,7 @@ fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
     chr.skills = vec![(1418, 1, 0)];
     let bundle = Player::from_char(&world.data, &chr);
     let mut rx = ingame_bundle(&mut world, 1, vec![], bundle);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5801)
-        .unwrap()
-        .cur_mp = 200.0;
+    world.vitals_mut(5801).cur_mp = 200.0;
     drain(&mut rx);
 
     handle_action(&mut world, 1, &action_body(5801, 0)); // self-target
@@ -304,7 +289,7 @@ fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
         "Celestial Shield lands as one buff"
     );
     assert_eq!(
-        world.objects.get_component::<Buffs>(&5801).unwrap().0[0].effect_flags
+        world.comp::<Buffs>(5801).0[0].effect_flags
             & (model::skill::effect_flag::HP_BLOCK | model::skill::effect_flag::MP_BLOCK),
         model::skill::effect_flag::HP_BLOCK | model::skill::effect_flag::MP_BLOCK,
         "both HP_BLOCK and MP_BLOCK set"
@@ -313,11 +298,7 @@ fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
     // Zero CP so a landed hit reduces HP directly, not absorbed by CP first
     // (the synthetic attacker oid below reads as "playable", which triggers
     // that absorb branch in `player_receive_damage`).
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&5801)
-        .unwrap()
-        .cur_cp = 0.0;
+    world.comp_mut::<PlayerVitals>(5801).cur_cp = 0.0;
     let hp_before = pvit(&world, 5801).cur_hp;
     // A huge non-DoT hit: refused outright.
     combat::apply_physical_damage(
@@ -364,16 +345,8 @@ fn a_trait_resistance_lowers_the_lethal_chance() {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-        let max = world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .max_hp as f64;
-        world
-            .objects
-            .get_component_mut::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp = max;
+        let max = world.vitals(npc_oid).max_hp as f64;
+        world.vitals_mut(npc_oid).cur_hp = max;
 
         let mut skill = world.data.skill_data.get(1160, 1).expect("fixture").clone();
         skill.id = 9900;
@@ -393,11 +366,7 @@ fn a_trait_resistance_lowers_the_lethal_chance() {
         // halved 50. A skill with no damage effect rolls no magic crit.
         world.force_rolls([0, 60]);
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-        world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp
+        world.vitals(npc_oid).cur_hp
     };
 
     assert_eq!(lethal(false), 1.0, "unresisted, the lethal lands");
@@ -425,7 +394,7 @@ fn lethal_skill(world: &World, full_lethal: f64) -> model::skill::Skill {
 
 /// Fill `oid`'s HP bar and return its size.
 fn fill_hp(world: &mut World, oid: i32) -> f64 {
-    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    let v = world.vitals_mut(oid);
     v.cur_hp = f64::from(v.max_hp);
     v.cur_hp
 }
@@ -444,14 +413,7 @@ fn a_fractional_lethal_chance_keeps_its_fraction() {
     // full-lethal roll.
     world.force_rolls([0, 5]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp,
-        1.0
-    );
+    assert_eq!(world.vitals(npc_oid).cur_hp, 1.0);
 }
 
 /// `effected.isMonster() || effected.isSummon()`: a lethal that lands on any
@@ -466,14 +428,7 @@ fn a_lethal_leaves_a_non_monster_npcs_hp_alone() {
     let skill = lethal_skill(&world, 100.0);
     world.force_rolls([0, 0]);
     effects::apply_skill_effects(&mut world, 3001, guard, &skill);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&guard)
-            .unwrap()
-            .cur_hp,
-        full
-    );
+    assert_eq!(world.vitals(guard).cur_hp, full);
 }
 
 /// `effector.isPlayer() && !getAccessLevel().canGiveDamage()` refuses the
@@ -492,21 +447,10 @@ fn a_caster_without_give_damage_cannot_lethal() {
             give_damage: false,
             ..Default::default()
         });
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .access_level = 80;
+    world.player_mut(3001).access_level = 80;
     let full = fill_hp(&mut world, npc_oid);
     let skill = lethal_skill(&world, 100.0);
     world.force_rolls([0, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp,
-        full
-    );
+    assert_eq!(world.vitals(npc_oid).cur_hp, full);
 }

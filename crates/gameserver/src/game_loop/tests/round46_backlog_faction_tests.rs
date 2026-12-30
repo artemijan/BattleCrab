@@ -19,13 +19,13 @@ const GOOD2: i32 = 4603;
 const MANAGER_OID: i32 = NPC_OID + 4_600;
 
 fn set_side(world: &mut World, oid: i32, good: bool, evil: bool) {
-    let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
+    let p = world.player_mut(oid);
     p.is_good = good;
     p.is_evil = evil;
 }
 
 fn player(world: &World, oid: i32) -> &Player {
-    world.objects.get_component::<Player>(&oid).unwrap()
+    world.player(oid)
 }
 
 fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
@@ -110,11 +110,7 @@ fn the_pvp_title_ladder_stands_down_for_the_sides() {
             title: "Fighter".to_string(),
         }];
         world.cfg.custom_misc.faction_system_enabled = enabled;
-        world
-            .objects
-            .get_component_mut::<Player>(&GOOD)
-            .unwrap()
-            .pvp_kills = 100_000;
+        world.player_mut(GOOD).pvp_kills = 100_000;
         pvp::update_pvp_title_and_color(&mut world, GOOD, false);
         assert_eq!(
             player(&world, GOOD).title.contains('®'),
@@ -392,18 +388,9 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
             .iter()
             .any(|t| t == "You are now fighting for the Dawn faction."),
     );
-    let pos = *world
-        .objects
-        .get_component::<data::model::components::space::Position>(&GOOD)
-        .unwrap();
-    let vitals = *world
-        .objects
-        .get_component::<data::model::components::stats::Vitals>(&GOOD)
-        .unwrap();
-    let pvitals = *world
-        .objects
-        .get_component::<data::model::components::stats::PlayerVitals>(&GOOD)
-        .unwrap();
+    let pos = *world.position(GOOD);
+    let vitals = *world.vitals(GOOD);
+    let pvitals = *world.comp::<data::model::components::stats::PlayerVitals>(GOOD);
     let snapshot = db::PlayerSnapshot::of(player(&world, GOOD), &pos, &vitals, &pvitals);
     assert_eq!(snapshot.faction, 1, "written back as good");
 }

@@ -70,11 +70,7 @@ fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     set_level_race_class(&mut world, PLAYER, level, ERTHEIA, class_id);
     let exp = world.data.experience.exp_for_level(level);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .exp = exp;
+    world.player_mut(PLAYER).exp = exp;
     (world, rx)
 }
 
@@ -89,15 +85,13 @@ fn set_quest(world: &mut World, quest: &str, cond: Option<i32>) {
         None => state::COMPLETED,
     };
     world
-        .objects
-        .get_component_mut::<Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<Quests>(PLAYER)
         .0
         .insert(quest.to_string(), QuestState { state, vars });
 }
 
 fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
@@ -106,16 +100,12 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     world
         .objects
         .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {script} {event}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
 }
 
 fn talk(world: &mut World, npc: i32, quest: &str) {
     stand_by(world, PLAYER, npc);
-    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {quest}")));
+    bypass(world, 1, &format!("npc_{npc}_Script {quest}"));
 }
 
 fn first_talk(world: &mut World, npc: i32) {
@@ -137,15 +127,11 @@ fn page(dir: &str, file: &str, npc: i32) -> String {
 }
 
 fn class_id(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&PLAYER)
-        .unwrap()
-        .class_id
+    world.player(PLAYER).class_id
 }
 
 fn position(world: &World) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     (p.x, p.y)
 }
 
@@ -228,19 +214,11 @@ fn navaris_letter_shows_from_38_and_its_popup_teleports() {
     if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
         (me.x, me.y) = (0, 0);
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .transform_id = 1;
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Q10751_teleport"));
+    world.player_mut(PLAYER).transform_id = 1;
+    bypass(&mut world, 1, "Q10751_teleport");
     assert_eq!(position(&world), (0, 0), "transformed: refused");
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .transform_id = 0;
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Q10751_teleport"));
+    world.player_mut(PLAYER).transform_id = 0;
+    bypass(&mut world, 1, "Q10751_teleport");
     assert_eq!(position(&world), (-80_565, 251_763));
 }
 
@@ -354,11 +332,7 @@ fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     let katalin = spawn(&mut world, KATALIN);
     stand_by(&mut world, PLAYER, katalin);
     drain(&mut rx);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{katalin}_Script")),
-    );
+    bypass(&mut world, 1, &format!("npc_{katalin}_Script"));
     assert_eq!(
         html(&mut rx),
         format!(

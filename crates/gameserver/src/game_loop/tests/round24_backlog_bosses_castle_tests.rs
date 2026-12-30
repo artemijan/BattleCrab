@@ -18,11 +18,7 @@ fn owner_at_chamberlain() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let mut clan = test_clan(500, 100);
     clan.castle_id = GLUDIO;
     world.clans.insert(500, clan);
-    world
-        .objects
-        .get_component_mut::<Player>(&100)
-        .unwrap()
-        .clan_id = 500;
+    world.player_mut(100).clan_id = 500;
     (world, rx)
 }
 

@@ -72,17 +72,13 @@ fn quest_q00420_little_wing() {
         add_test_npc(&mut world, oid, npc, "Folk", 40, 100, 200, 0);
     }
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 40;
+    world.player_mut(3001).level = 40;
     let q = "Q00420_LittleWing";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
     let cond = |w: &World| quest_cond(w, 3001, q);
 
@@ -176,12 +172,9 @@ fn quest_q00420_little_wing() {
     add_quest_items(&mut w2, &[(DELUXE_FAIRY_STONE, "q", true)]);
     add_test_npc(&mut w2, NPC_OID, NYMPH_ROSE, "Monster", 40, 110, 200, 0);
     let mut rx2 = ingame_player(&mut w2, 1, 3001, 100, 200, 0);
-    w2.objects.get_component_mut::<Player>(&3001).unwrap().level = 40;
+    w2.player_mut(3001).level = 40;
     {
-        let quests = w2
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&3001)
-            .unwrap();
+        let quests = w2.comp_mut::<model::components::social::Quests>(3001);
         let qs = quests.0.entry(q.to_string()).or_default();
         qs.state = model::quest::state::STARTED;
         qs.vars.insert("cond".to_string(), "6".to_string());
@@ -222,10 +215,7 @@ fn little_wing_at(cond: i32, vars: &[(&str, &str)]) -> World {
     );
     add_test_npc(&mut world, NPC_OID, 30747, "Folk", 40, 100, 200, 0); // Mimyu
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    let quests = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&3001)
-        .unwrap();
+    let quests = world.comp_mut::<model::components::social::Quests>(3001);
     let qs = quests.0.entry("Q00420_LittleWing".to_string()).or_default();
     qs.state = model::quest::state::STARTED;
     qs.vars.insert("cond".to_string(), cond.to_string());
@@ -242,12 +232,10 @@ fn q00420_fairy_dust_reward_is_one_flute() {
     give_item(&mut world, 3001, 0x0420_a000, 3499, 1);
     give_item(&mut world, 3001, 0x0420_a001, 3831, 1);
     world.force_roll(0);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script Q00420_LittleWing 30747-13.html"
-        )),
+        &format!("npc_{NPC_OID}_Script Q00420_LittleWing 30747-13.html"),
     );
     let flutes: i64 = [3500, 3501, 3502]
         .iter()
@@ -276,7 +264,6 @@ fn q00420_shamhai_eggs_drop_from_both_basilisks() {
 fn quest_q00421_little_wings_big_adventure() {
     use data::model::components::social::Quests;
     use data::model::components::summons::{PetOf, SummonRef};
-    use data::model::inventory::Inventory;
 
     const CRONOS: i32 = 30610;
     const MIMYU: i32 = 30747;
@@ -319,26 +306,17 @@ fn quest_q00421_little_wings_big_adventure() {
         .collect();
 
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 45;
+    world.player_mut(3001).level = 45;
     // One Dragonflute of Wind, enchant 60 (its enchant level is the hatchling's).
     give_item(&mut world, 3001, FLUTE_OID, FLUTE, 1);
 
     let set_enchant = |w: &mut World, level: i32| {
-        w.objects
-            .get_component_mut::<Inventory>(&3001)
-            .unwrap()
-            .set_item_enchant_level(FLUTE, level);
+        w.bag_mut(3001).set_item_enchant_level(FLUTE, level);
     };
     let memo = |w: &World| quest_var_int(w, 3001, q, "memoState");
     let started = |w: &World| quest_started(w, 3001, q);
     let set_hits = |w: &mut World, n: i32| {
-        w.objects
-            .get_component_mut::<Quests>(&3001)
-            .unwrap()
+        w.comp_mut::<Quests>(3001)
             .0
             .get_mut(q)
             .unwrap()
@@ -346,10 +324,10 @@ fn quest_q00421_little_wings_big_adventure() {
             .insert("hits".into(), n.to_string());
     };
     let event = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
     let bind_pet = |w: &mut World, oid: i32, collar: i32| {
         add_test_npc(w, oid, HATCHLING, "Pet", 55, 130, 200, 0);
@@ -395,7 +373,7 @@ fn quest_q00421_little_wings_big_adventure() {
     );
     assert_eq!(memo(&world), 100, "memoState 100 on start");
     assert_eq!(
-        world.objects.get_component::<Quests>(&3001).unwrap().0[q]
+        world.comp::<Quests>(3001).0[q]
             .vars
             .get("fluteObjectId")
             .map(|s| s.as_str()),
@@ -472,11 +450,7 @@ fn quest_q00421_little_wings_big_adventure() {
     // --- Redemption: Mimyu grows the hatchling into a strider. ---
     talk(&mut world, mimyu); // memoState 15, pet present, no leaves → 16
     assert_eq!(memo(&world), 16, "Mimyu readies the transformation");
-    world
-        .objects
-        .get_component_mut::<SummonRef>(&3001)
-        .unwrap()
-        .pet = None; // dismiss the hatchling
+    world.comp_mut::<SummonRef>(3001).pet = None; // dismiss the hatchling
     talk(&mut world, mimyu); // memoState 16, no summon, bound flute → the Bugle
     assert_eq!(item_count(&world, 3001, BUGLE), 1, "Dragon Bugle awarded");
     assert_eq!(item_count(&world, 3001, FLUTE), 0, "the flute is consumed");
@@ -507,7 +481,7 @@ fn quest_q00421_guardian_ambush_despawns() {
     let mut rx = ingame_player(&mut world, 1, 3001, 300, 300, 0);
     let q = "Q00421_LittleWingsBigAdventure";
     {
-        let quests = world.objects.get_component_mut::<Quests>(&3001).unwrap();
+        let quests = world.comp_mut::<Quests>(3001);
         let qs = quests.0.entry(q.to_string()).or_default();
         qs.state = model::quest::state::STARTED;
         qs.vars.insert("cond".to_string(), "2".to_string());

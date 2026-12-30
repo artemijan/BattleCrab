@@ -67,30 +67,17 @@ fn a_negative_add_hate_lowers_the_hate_and_calms_the_mob() {
     register(&mut world, ORC_ID, "Monster", &[], 0);
     add_test_npc(&mut world, MOB, ORC_ID, "Monster", 5, 100, 0, 0);
     set_hate(&mut world, MOB, CASTER, 300.0);
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .intention = NpcIntention::Attack;
+    world.comp_mut::<NpcAi>(MOB).intention = NpcIntention::Attack;
 
     let erase = skill(15, SkillEffect::AddHate { power: -300.0 });
     effects::apply_skill_effects(&mut world, CASTER, MOB, &erase);
 
     assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&MOB)
-            .unwrap()
-            .0
-            .is_empty(),
+        world.comp::<AggroList>(MOB).0.is_empty(),
         "the list is cleared"
     );
     assert_ne!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(MOB).intention,
         NpcIntention::Attack,
         "and the mob stops attacking"
     );
@@ -113,14 +100,7 @@ fn get_agro_calls_clan_mates_in_help_range() {
 
     assert!(hate_on(&world, MOB, CASTER) > 0.0, "the target is taunted");
     assert!(hate_on(&world, MATE, CASTER) >= 200.0, "the mate is called");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MATE)
-            .unwrap()
-            .intention,
-        NpcIntention::Attack
-    );
+    assert_eq!(world.comp::<NpcAi>(MATE).intention, NpcIntention::Attack);
     assert_eq!(
         hate_on(&world, FAR_MATE, CASTER),
         0.0,
@@ -147,14 +127,7 @@ fn target_cancel_drops_a_mobs_top_hate() {
     let bash = skill(352, SkillEffect::TargetCancel { chance: 100 });
     effects::apply_skill_effects(&mut world, CASTER, MOB, &bash);
     assert_eq!(hate_on(&world, MOB, CASTER), 0.0);
-    assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&MOB)
-            .unwrap()
-            .0
-            .is_empty()
-    );
+    assert!(world.comp::<AggroList>(MOB).0.is_empty());
 }
 
 /// `if (effected.isRaid()) return;` — a raid boss is never shaken off.
@@ -222,15 +195,8 @@ fn add_hate_skips_a_servitor() {
 
 fn dead_spoiled_mob(world: &mut World) {
     add_test_npc(world, MOB, 40778, "Monster", 5, 50, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&MOB)
-        .unwrap()
-        .dead = true;
-    let npc = world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&MOB)
-        .unwrap();
+    world.vitals_mut(MOB).dead = true;
+    let npc = world.comp_mut::<model::npc::Npc>(MOB);
     npc.spoiler_object_id = CASTER;
     npc.sweep_items = Some(vec![(57, 1)]);
 }

@@ -35,11 +35,7 @@ fn fate_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn talk(world: &mut World, npc: i32) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{npc}_Script {Q10331}")),
-    );
+    bypass(world, 1, &format!("npc_{npc}_Script {Q10331}"));
 }
 
 fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
@@ -48,11 +44,7 @@ fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
 }
 
 fn script_value(world: &World, npc: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc)
-        .unwrap()
-        .script_value
+    world.comp::<data::model::npc::Npc>(npc).script_value
 }
 
 /// A started Q10331 and a fresh Labyrinth with the player beside the officer.
@@ -163,7 +155,7 @@ fn room_one_clears_when_every_operative_falls() {
     assert_eq!(status(&world, id), 3);
     assert!(!world.objects.has_component::<NpcFollow>(&officer));
     advance_world(&mut world, 300);
-    let at = *world.objects.get_component::<Position>(&officer).unwrap();
+    let at = *world.position(officer);
     assert_eq!(
         (at.x, at.y),
         (-117040, 212502),
@@ -217,9 +209,7 @@ fn room_three_ends_after_six_waves() {
     advance_ticks(&mut world, 3);
     assert_eq!(
         world
-            .objects
-            .get_component::<data::model::npc::Npc>(&generator)
-            .unwrap()
+            .comp::<data::model::npc::Npc>(generator)
             .display_effect,
         1
     );
@@ -277,7 +267,7 @@ fn nemertess_falls_and_the_quest_moves_on() {
         9,
         "the timer on the deleted NPC still runs"
     );
-    let ai = world.objects.get_component::<NpcAi>(&officer).unwrap();
+    let ai = world.comp::<NpcAi>(officer);
     assert_eq!(ai.intention, data::model::npc::NpcIntention::MoveTo);
 }
 
@@ -309,7 +299,7 @@ fn the_quest_window_probe_does_not_run_the_talk_twice() {
         q.vars.insert("cond".into(), "2".into());
     }
     drain(&mut rx);
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(&format!("npc_{sebion}_Script")));
+    bypass(&mut world, 1, &format!("npc_{sebion}_Script"));
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         dist_page(
@@ -352,24 +342,10 @@ fn franco_changes_a_human_fighter_into_a_warrior() {
         )
     );
     event(&mut world, franco, Q10331, "classChange;11");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PLAYER)
-            .unwrap()
-            .class_id,
-        0
-    );
+    assert_eq!(world.player(PLAYER).class_id, 0);
 
     event(&mut world, franco, Q10331, "classChange;1");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&PLAYER)
-            .unwrap()
-            .class_id,
-        1
-    );
+    assert_eq!(world.player(PLAYER).class_id, 1);
     assert_eq!(
         quest_html(&mut rx),
         dist_page(

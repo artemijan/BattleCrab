@@ -22,11 +22,7 @@ fn quest_q00109_multi_cond_one_time() {
     drain(&mut rx);
     quest_talk(&mut world, q, pierce);
     assert!(any_html(&mut rx).contains("level 81 or above"));
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 81;
+    world.player_mut(3001).level = 81;
 
     quest_talk(&mut world, q, pierce);
     drain(&mut rx);
@@ -55,13 +51,10 @@ fn quest_q00109_multi_cond_one_time() {
     assert!(any_html(&mut rx).contains("Kahman"));
 
     // Kahman pays out; one-time exit keeps the COMPLETED state.
-    let (adena, exp) = (
-        item_count(&world, 3001, 57),
-        world.objects.get_component::<Player>(&3001).unwrap().exp,
-    );
+    let (adena, exp) = (item_count(&world, 3001, 57), world.player(3001).exp);
     quest_event(&mut world, q, kahman, "31554-02.html");
     assert_eq!(item_count(&world, 3001, 57), adena + 900990);
-    assert!(world.objects.get_component::<Player>(&3001).unwrap().exp > exp);
+    assert!(world.player(3001).exp > exp);
     assert!(
         quest_completed(&world, 3001, q),
         "one-time quest stays COMPLETED"
@@ -84,49 +77,29 @@ fn quest_q00110_to_the_primeval_isle() {
     add_test_npc(&mut world, NPC_OID, 31338, "Folk", 70, 100, 0, 0); // Anton
     add_test_npc(&mut world, NPC_OID + 1, 32113, "Folk", 70, 100, 0, 0); // Marquez
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 75;
+    world.player_mut(3001).level = 75;
     let q = "Q00110_ToThePrimevalIsle";
     // Below the min level the empty-html gate blocks state creation.
     let _rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .level = 70;
-    handle_request_bypass_to_server(
-        &mut world,
-        2,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
+    world.player_mut(3002).level = 70;
+    bypass(&mut world, 2, &format!("npc_{NPC_OID}_Script {q}"));
     assert_eq!(
         quest_cond(&world, 3002, q),
         None,
         "level-70 player can't start (empty-html gate)"
     );
     // Level-75 player: accept from Anton, deliver to Marquez.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
     drain(&mut rx);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q} 31338-05.html")),
+        &format!("npc_{NPC_OID}_Script {q} 31338-05.html"),
     );
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // F62: the accept page shows, and Anton's reminder is his own page.
     assert!(any_html(&mut rx).contains("Let me fetch the book"));
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
     assert!(any_html(&mut rx).contains("Please take that book"));
     assert_eq!(
         item_count(&world, 3001, 8777),
@@ -134,10 +107,10 @@ fn quest_q00110_to_the_primeval_isle() {
         "Anton hands over the Ancient Book"
     );
     let a = item_count(&world, 3001, 57);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{}_Script {q} 32113-04.html", NPC_OID + 1)),
+        &format!("npc_{}_Script {q} 32113-04.html", NPC_OID + 1),
     );
     assert_eq!(
         item_count(&world, 3001, 57),
@@ -154,11 +127,7 @@ fn quest_q00110_to_the_primeval_isle() {
         "book consumed on the one-time exit"
     );
     // One-time exit → COMPLETED, so a fresh talk is refused (not restarted).
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
     assert_ne!(
         quest_cond(&world, 3001, q),
         Some(1),
@@ -173,17 +142,9 @@ fn quest_q00124_meeting_the_elroki() {
     add_test_npc(&mut world, NPC_OID, 32113, "Folk", 70, 100, 0, 0); // Marquez
     add_test_npc(&mut world, NPC_OID + 1, 32115, "Folk", 70, 100, 0, 0); // Asamah
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 75;
+    world.player_mut(3001).level = 75;
     let q = "Q00124_MeetingTheElroki";
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script {q}")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
     // Walk the cond chain 1 → 6 (on_event ignores which NPC fires the event).
     for (ev, expect) in [
         ("32113-03.html", 1),
@@ -193,11 +154,7 @@ fn quest_q00124_meeting_the_elroki() {
         ("32117-05.html", 5),
         ("32118-04.html", 6),
     ] {
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_Script {q} {ev}")),
-        );
+        bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q} {ev}"));
         assert_eq!(
             quest_cond(&world, 3001, q),
             Some(expect),
@@ -211,11 +168,7 @@ fn quest_q00124_meeting_the_elroki() {
     );
     // Asamah pays out and finishes the quest.
     let a = item_count(&world, 3001, 57);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{}_Script {q}", NPC_OID + 1)),
-    );
+    bypass(&mut world, 1, &format!("npc_{}_Script {q}", NPC_OID + 1));
     assert_eq!(
         item_count(&world, 3001, 57),
         a + 100013,
@@ -256,17 +209,13 @@ fn quest_q00111_elrokian_hunters_proof() {
     add_test_npc(&mut world, asamah, 32115, "Folk", 70, 100, 0, 0);
     add_test_npc(&mut world, kirikachin, 32116, "Folk", 70, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 75;
+    world.player_mut(3001).level = 75;
     let q = "Q00111_ElrokianHuntersProof";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
     // Start (memo 1 / cond 1) and walk the intro dialog steps.
     talk(&mut world, marquez);
@@ -389,17 +338,13 @@ fn run_help_quest(p: HelpQuest) {
     add_test_npc(&mut world, second, p.second_npc, "Folk", 40, 100, 200, 0);
 
     let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = p.min_level - 1;
+    world.player_mut(3001).level = p.min_level - 1;
     let q = p.q;
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
 
     // --- Level gate: the refusal page carries no accept button. ---
@@ -409,11 +354,7 @@ fn run_help_quest(p: HelpQuest) {
         !refusal.contains(p.accept),
         "{q}: under-level page offers no start: {refusal}"
     );
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = p.min_level;
+    world.player_mut(3001).level = p.min_level;
     talk(&mut world, start);
     let intro = served_any_html(&mut rx).expect("intro");
     assert!(
@@ -580,20 +521,16 @@ fn formal_wear_world(
         add_test_npc(&mut world, oid, npc, "Folk", 85, 100, 200, 0);
     }
     let rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 85;
+    world.player_mut(3001).level = 85;
     (world, rx)
 }
 
 fn quest_event(world: &mut World, q: &str, npc: i32, e: &str) {
-    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+    bypass(world, 1, &format!("npc_{npc}_Script {q} {e}"));
 }
 
 fn quest_talk(world: &mut World, q: &str, npc: i32) {
-    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+    bypass(world, 1, &format!("npc_{npc}_Script {q}"));
 }
 
 #[test]
@@ -637,11 +574,7 @@ fn quest_q00037_make_formal_wear() {
     quest_talk(&mut world, q, alexis);
     let html = served_any_html(&mut rx).expect("greeting");
     assert!(!html.contains("30842-03.htm"), "under 85 refused: {html}");
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 85;
+    world.player_mut(3001).level = 85;
 
     quest_event(&mut world, q, alexis, "30842-03.htm");
     assert_eq!(cond(&world), Some(1));
@@ -898,10 +831,7 @@ fn in_search_of_cloth_credits_the_member_picked() {
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
     let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
     let q = "Q00034_InSearchOfCloth";
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&3005)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(3005);
     let st = qs.0.entry(q.to_string()).or_default();
     st.state = model::quest::state::STARTED;
     st.vars.insert("cond".to_string(), "4".to_string());
@@ -935,10 +865,7 @@ fn name_of_evil_1_credits_the_member_picked() {
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
     let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
     let q = "Q00125_TheNameOfEvil1";
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&3005)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(3005);
     let st = qs.0.entry(q.to_string()).or_default();
     st.state = model::quest::state::STARTED;
     st.vars.insert("cond".to_string(), "3".to_string());
@@ -1057,17 +984,13 @@ fn quest_q00125_the_name_of_evil_1() {
         add_test_npc(&mut world, oid, npc, "Folk", 78, 100, 200, 0);
     }
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 78;
+    world.player_mut(3001).level = 78;
     let q = "Q00125_TheNameOfEvil1";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
     let mut rx = _rx;
 
@@ -1075,10 +998,7 @@ fn quest_q00125_the_name_of_evil_1() {
     // CREATED state but does not start the quest.)
     talk(&mut world, mushika);
     {
-        let quests = world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&3001)
-            .unwrap();
+        let quests = world.comp_mut::<model::components::social::Quests>(3001);
         quests
             .0
             .entry("Q00124_MeetingTheElroki".to_string())
@@ -1207,27 +1127,20 @@ fn quest_q00126_the_name_of_evil_2() {
         add_test_npc(&mut world, oid, npc, "Folk", 78, 100, 200, 0);
     }
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 78;
+    world.player_mut(3001).level = 78;
     let q = "Q00126_TheNameOfEvil2";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
     let cond = |w: &World| quest_cond(w, 3001, q);
 
     // Prereq: The Name of Evil - 1 (125) complete.
     talk(&mut world, asamah);
     {
-        let quests = world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&3001)
-            .unwrap();
+        let quests = world.comp_mut::<model::components::social::Quests>(3001);
         quests
             .0
             .entry("Q00125_TheNameOfEvil1".to_string())
@@ -1369,18 +1282,14 @@ fn quest_q00032_an_obvious_lie() {
         add_test_npc(&mut world, oid, npc, "Folk", 46, 100, 200, 0);
     }
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 46;
+    world.player_mut(3001).level = 46;
     let q = "Q00032_AnObviousLie";
     let ev = |w: &mut World, npc: i32, e: &str| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q} {e}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
     };
     let cond = |w: &World| quest_cond(w, 3001, q);
     let talk = |w: &mut World, npc: i32| {
-        handle_request_bypass_to_server(w, 1, &bypass_body(&format!("npc_{npc}_Script {q}")));
+        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
 
     // Accept → Gentler's map → Miki takes it (cond 3).

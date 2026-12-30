@@ -47,17 +47,8 @@ fn vitality_point_up_fills_the_pool_without_rates() {
     world.cfg.character.enable_vitality = true;
     world.cfg.rates.rate_vitality_gain = 5.0;
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let points = |w: &World| {
-        w.objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .unwrap()
-            .vitality_points
-    };
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .vitality_points = 1000;
+    let points = |w: &World| w.player(PLAYER).vitality_points;
+    world.player_mut(PLAYER).vitality_points = 1000;
     let skill = Skill {
         id: 9793,
         level: 1,
@@ -75,11 +66,7 @@ fn vitality_exp_rate_scales_the_configured_multiplier() {
     let (mut world, ..) = combat_test_world();
     world.cfg.rates.rate_vitality_exp_multiplier = 2.0;
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .vitality_points = 1000;
+    world.player_mut(PLAYER).vitality_points = 1000;
     let bonus = |w: &World| crate::game_loop::character::vitality::vitality_exp_bonus(w, PLAYER);
     assert_eq!(bonus(&world), 2.0);
     set_mul_modifier(&mut world, PLAYER, Stat::VitalityExpRate, 1.3);

@@ -7,9 +7,7 @@ use super::*;
 /// A quest state in CREATED, as a talk to the quest's NPC leaves it.
 fn create_quest(world: &mut World, quest: &str) {
     world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::social::Quests>(PLAYER)
         .0
         .entry(quest.to_string())
         .or_default();

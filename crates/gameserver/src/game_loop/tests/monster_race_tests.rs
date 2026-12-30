@@ -233,7 +233,7 @@ fn buying_a_ticket_charges_adena_pools_the_bet_and_mints_it() {
     monster_race::race_bypass(&mut world, 1, 100, 600, "BuyTicket 12");
     monster_race::race_bypass(&mut world, 1, 100, 600, "BuyTicket 21");
 
-    let inv = world.objects.get_component::<Inventory>(&100).unwrap();
+    let inv = world.bag(100);
     let ticket = inv
         .items()
         .iter()
@@ -268,23 +268,11 @@ fn cashing_a_winning_ticket_pays_out_and_consumes_it() {
     ingame_player(&mut world, 1, 100, 0, 0, 0);
     // A race-1 ticket on lane 3, 500-adena bet (ct2 = 5).
     let oid = inventory::add_inventory_item(&mut world, 100, 4443, 1).unwrap()[0];
-    world
-        .objects
-        .get_component_mut::<Inventory>(&100)
-        .unwrap()
-        .set_ticket_fields(oid, 3, 1, 5);
+    world.bag_mut(100).set_ticket_fields(oid, 3, 1, 5);
 
     monster_race::race_bypass(&mut world, 1, 100, 600, &format!("CalculateWin {oid}"));
 
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&100)
-            .unwrap()
-            .items()
-            .iter()
-            .all(|i| i.object_id != oid)
-    );
+    assert!(world.bag(100).items().iter().all(|i| i.object_id != oid));
     assert_eq!(race_adena(&world, 100), 1_000); // 500 * 2.0
 }
 

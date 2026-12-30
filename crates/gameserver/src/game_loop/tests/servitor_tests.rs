@@ -57,12 +57,7 @@ fn teach_summon_skill(world: &mut World, skill_id: i32) {
         }],
         ..Default::default()
     });
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OWNER)
-        .unwrap()
-        .0
-        .insert(skill_id, 1);
+    world.comp_mut::<SkillBook>(OWNER).0.insert(skill_id, 1);
 }
 
 /// Add `skill_id` at level 1 to [`PANTHER`]'s template, so the servitor
@@ -147,9 +142,7 @@ pub(super) fn give_collar(world: &mut World) -> i32 {
         .unwrap()
         .add_item(&data.item_data, 7_100_001, WOLF_COLLAR, 1);
     world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .unwrap()
+        .bag(OWNER)
         .items()
         .iter()
         .find(|i| i.item_id == WOLF_COLLAR)
@@ -174,11 +167,7 @@ fn stored_servitor_buffs(world: &World, skill: i32) -> Option<Vec<(i32, i32)>> {
 }
 
 pub(super) fn park_collar(world: &mut World, collar_oid: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .pending_pet_collar = Some(collar_oid);
+    world.player_mut(OWNER).pending_pet_collar = Some(collar_oid);
 }
 
 /// Give the Wolf template a level-2 row so level-dependent lookups have
@@ -219,9 +208,7 @@ fn saved_row(
 
 fn put_saved(world: &mut World, row: data::model::rows::PetRow) {
     world
-        .objects
-        .get_component_mut::<PlayerPets>(&OWNER)
-        .unwrap()
+        .comp_mut::<PlayerPets>(OWNER)
         .0
         .insert(row.collar_object_id, row);
 }
@@ -269,7 +256,7 @@ fn put_food_in_pet(world: &mut World, count: i64) {
 }
 
 fn fed(world: &World, pet_oid: i32) -> i32 {
-    world.objects.get_component::<PetOf>(&pet_oid).unwrap().fed
+    world.comp::<PetOf>(pet_oid).fed
 }
 
 /// Extend the Wolf with a level-2 row that costs 5000 exp and a real
@@ -328,7 +315,7 @@ pub(super) fn summoned_pet(world: &mut World) -> i32 {
 }
 
 fn pet_exp(world: &World, pet_oid: i32) -> i64 {
-    world.objects.get_component::<PetOf>(&pet_oid).unwrap().exp
+    world.comp::<PetOf>(pet_oid).exp
 }
 
 const BEAST_SOULSHOT: i32 = 6645;

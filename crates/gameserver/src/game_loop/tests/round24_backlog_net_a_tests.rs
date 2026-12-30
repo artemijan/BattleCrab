@@ -84,11 +84,7 @@ fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
         .copied()
         .expect("transformed");
     assert_eq!((st.transform_id, st.display_id), (111, display));
-    assert_eq!(
-        world.objects.get_component::<Position>(&PET).unwrap().z,
-        0,
-        "no template, no lift"
-    );
+    assert_eq!(world.position(PET).z, 0, "no template, no lift");
     let after = crate::game_loop::servitor::summon_info_packet(&world, PET, OTHER, 0, false)
         .expect("SummonInfo");
     assert_eq!(after.len(), before.len() + 4, "the TRANSFORMATION block");
@@ -166,7 +162,7 @@ fn a_snap_inside_one_zone_cell_does_not_revalidate_zones() {
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     // The fixture's template has no speed, and nobody drifts at speed 0.
     {
-        let speeds = world.objects.get_component_mut::<Speeds>(&ME).unwrap();
+        let speeds = world.comp_mut::<Speeds>(ME);
         speeds.run_spd = 120.0;
         speeds.running = true;
     }
@@ -180,7 +176,7 @@ fn a_snap_inside_one_zone_cell_does_not_revalidate_zones() {
         &validate_position_body(1400, 1000, 0, 0),
     );
     assert_eq!(
-        world.objects.get_component::<Position>(&ME).unwrap().x,
+        world.position(ME).x,
         1400,
         "out of sync: the server takes the report"
     );

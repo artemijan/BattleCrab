@@ -128,10 +128,7 @@ fn a_gm_gets_the_targetable_door_info() {
     drain(&mut gm);
     drain(&mut pl);
     let expected = |world: &World, targetable: bool| {
-        let d = world
-            .objects
-            .get_component::<data::model::door::Door>(&door)
-            .unwrap();
+        let d = world.comp::<data::model::door::Door>(door);
         let t = world.data.door_data.get(d.door_id).unwrap();
         server_packets::static_object_info_door(
             d,

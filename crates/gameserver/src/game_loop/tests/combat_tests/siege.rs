@@ -24,11 +24,7 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
     assert!(attackable(&world), "siege PvP once the siege starts");
 
     // A player outside the siege zone is not part of it (position-based check).
-    world
-        .objects
-        .get_component_mut::<Position>(&4002)
-        .unwrap()
-        .x = 5000;
+    world.position_mut(4002).x = 5000;
     assert!(
         !attackable(&world),
         "outside the siege zone → not attackable"
@@ -83,23 +79,19 @@ fn siege_start_evicts_non_owners_to_town() {
     );
     let _o = ingame_player(&mut world, 1, 9002, 500, 500, 0); // owner-clan member in the zone
     let _n = ingame_player(&mut world, 2, 9003, 600, 600, 0); // non-owner in the zone
-    world
-        .objects
-        .get_component_mut::<Player>(&9002)
-        .unwrap()
-        .clan_id = 500;
+    world.player_mut(9002).clan_id = 500;
 
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
 
     // Owner-clan member stays in the battlefield.
-    let op = *world.objects.get_component::<Position>(&9002).unwrap();
+    let op = *world.position(9002);
     assert_eq!(
         world.data.zone_data.siege_castle_at(op.x, op.y, op.z),
         Some(3),
         "owner clan holds the castle"
     );
     // Non-owner is teleported out of the siege zone.
-    let np = *world.objects.get_component::<Position>(&9003).unwrap();
+    let np = *world.position(9003);
     assert_ne!(
         world.data.zone_data.siege_castle_at(np.x, np.y, np.z),
         Some(3),
@@ -219,20 +211,12 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.sieges.insert(3, siege);
 
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_id = 700;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .dead = true;
+    world.player_mut(3001).clan_id = 700;
+    world.vitals_mut(3001).dead = true;
 
     // "To castle" → respawn inside the castle.
     handle_request_restart_point(&mut world, 1, &restart_to(2));
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (500, 600, 105),
@@ -240,14 +224,10 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     );
 
     // "To village" → the ordinary town respawn (siege role doesn't hijack it).
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(3001).dead = true;
     world.force_roll(0);
     handle_request_restart_point(&mut world, 1, &restart_to(0));
-    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (1000, 1000, 12),
@@ -318,16 +298,8 @@ fn siege_sides_world_rx(
     }
     let a = ingame_player(&mut world, 1, 4001, 500, 500, 0);
     let b = ingame_player(&mut world, 2, 4002, 510, 510, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&4001)
-        .unwrap()
-        .clan_id = 500;
-    world
-        .objects
-        .get_component_mut::<Player>(&4002)
-        .unwrap()
-        .clan_id = 700;
+    world.player_mut(4001).clan_id = 500;
+    world.player_mut(4002).clan_id = 700;
     (world, a, b)
 }
 
@@ -514,11 +486,7 @@ fn the_castle_owner_defends_without_a_roster_row() {
     assert!(siege.is_defender(500), "the owner defends");
     assert_eq!(siege.clans[0].kind, model::siege::SiegeClanType::Owner);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .siege_state,
+        world.player(4001).siege_state,
         2,
         "its members are marked as defenders"
     );
@@ -707,11 +675,7 @@ fn the_bell_leaves_the_jailed_and_observers_alone() {
     world.data.map_region = data::MapRegionData::load_from(ROOT).into();
     let _j = ingame_player(&mut world, 3, 4003, 600, 600, 0);
     let _o = ingame_player(&mut world, 4, 4004, 610, 610, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&4003)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(4003).jailed = true;
     world.objects.add_components(
         &4004,
         data::model::components::player::Observing {
@@ -722,7 +686,7 @@ fn the_bell_leaves_the_jailed_and_observers_alone() {
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
 
     let at = |w: &World, oid| {
-        let p = *w.objects.get_component::<Position>(&oid).unwrap();
+        let p = *w.position(oid);
         (p.x, p.y)
     };
     assert_eq!(at(&world, 4003), (600, 600), "the jailed player stays");

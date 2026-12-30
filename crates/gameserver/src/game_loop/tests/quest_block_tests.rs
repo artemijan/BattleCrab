@@ -28,11 +28,7 @@ fn at_step(level: i32, quest: &str, step: &str) -> (World, UnboundedReceiver<byt
 /// The same, with a subclass under way.
 fn noble_at(step: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = at_step(85, NOBLESSE, step);
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .class_index = 1;
+    world.player_mut(PLAYER).class_index = 1;
     (world, rx)
 }
 
@@ -105,7 +101,7 @@ fn evas_avatar_waits_in_the_hidden_space_and_makes_the_noble() {
     go_to(&mut world, avatar);
     talk(&mut world, avatar, NOBLESSE);
     assert!(quest_completed(&world, PLAYER, NOBLESSE));
-    let player = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    let player = world.player(PLAYER);
     assert!(player.is_noble && !player.is_exalted);
     assert_eq!(hold(&world, 7694), 1, "the tiara");
 }
@@ -298,10 +294,7 @@ fn a_line_on_the_world_channel_counts() {
     w.write_string("hello");
     w.write_i32(data::enums::ChatType::World as i32);
     crate::game_loop::social::chat::handle_say2(&mut world, 1, &w.into_bytes());
-    let quests = world
-        .objects
-        .get_component::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let quests = world.comp::<model::components::social::Quests>(PLAYER);
     assert_eq!(
         quests.0[QUEST].vars.get("chat").map(String::as_str),
         Some("1")
@@ -359,10 +352,7 @@ fn the_four_reports_reach_the_blackbird_clan() {
     for (i, item) in [46_135, 46_136, 46_137].into_iter().enumerate() {
         give_item(&mut world, PLAYER, 91_000 + i as i32, item, 1);
     }
-    let quests = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
     let qs = quests.0.entry(LAST.to_string()).or_default();
     qs.state = model::quest::state::STARTED;
     qs.vars.insert("cond".into(), "2".into());

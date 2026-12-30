@@ -5,7 +5,6 @@
 use super::*;
 use crate::game_loop::skills::effects::summoning;
 use data::model::components::space::Position;
-use data::model::components::stats::Vitals;
 use data::model::skill::effects::SkillEffect;
 
 const A: i32 = 3001;
@@ -37,7 +36,7 @@ fn a_death_blow_fires_power_of_darkness() {
     insert(&mut world, &[28009, 19221]);
     land_skill_on_target(&mut world, 28009, A);
     let max = {
-        let v = world.objects.get_component_mut::<Vitals>(&A).unwrap();
+        let v = world.vitals_mut(A);
         v.cur_hp = 100.0;
         v.max_hp
     };
@@ -54,10 +53,7 @@ fn a_death_blow_fires_power_of_darkness() {
     assert!(!crate::game_loop::skills::abnormal::has_buff(
         &world, A, 28009
     ));
-    assert_eq!(
-        world.objects.get_component::<Vitals>(&A).unwrap().cur_hp,
-        f64::from(max)
-    );
+    assert_eq!(world.vitals(A).cur_hp, f64::from(max));
 }
 
 /// Belief of the Exalted: the caster jumps to its selected player, unless the
@@ -69,14 +65,14 @@ fn teleport_to_player_goes_to_the_selection() {
     let _b = ingame_caster(&mut world, 2, B, 1500, 700);
     crate::game_loop::combat::target::set_ref(&mut world, A, Some(B));
 
-    world.objects.get_component_mut::<Vitals>(&B).unwrap().dead = true;
+    world.vitals_mut(B).dead = true;
     drain(&mut a_rx);
     summoning::teleport_to_player(&mut world, A);
     assert_eq!(pos(&world, A), (0, 0));
     assert!(drain(&mut a_rx).iter().any(|p| p.first() == Some(&0x62)
         && sm_id(p) == server_packets::sm_ids::C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED));
 
-    world.objects.get_component_mut::<Vitals>(&B).unwrap().dead = false;
+    world.vitals_mut(B).dead = false;
     summoning::teleport_to_player(&mut world, A);
     assert_eq!(pos(&world, A), (1500, 700));
 }
@@ -88,11 +84,7 @@ fn teleport_to_player_refuses_an_event_participant() {
     let _a = ingame_caster(&mut world, 1, A, 0, 0);
     let _b = ingame_caster(&mut world, 2, B, 1500, 700);
     crate::game_loop::combat::target::set_ref(&mut world, A, Some(B));
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&B)
-        .unwrap()
-        .on_event = true;
+    world.player_mut(B).on_event = true;
     summoning::teleport_to_player(&mut world, A);
     assert_eq!(pos(&world, A), (0, 0));
 }

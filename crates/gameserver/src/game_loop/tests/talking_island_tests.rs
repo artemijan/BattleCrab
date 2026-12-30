@@ -49,10 +49,7 @@ pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
 }
 
 pub(super) fn complete(world: &mut World, quest: &str) {
-    let qs = world
-        .objects
-        .get_component_mut::<model::components::social::Quests>(&PLAYER)
-        .unwrap();
+    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
 }
 
@@ -201,11 +198,8 @@ fn q10542_museum_run() {
     let toyron = npcs(&world, TOYRON)[0];
 
     let stand_by = |world: &mut World, npc: i32| {
-        let p = *world.objects.get_component::<Position>(&npc).unwrap();
-        let me = world
-            .objects
-            .get_component_mut::<Position>(&PLAYER)
-            .unwrap();
+        let p = *world.position(npc);
+        let me = world.position_mut(PLAYER);
         (me.x, me.y, me.z) = (p.x + 30, p.y, p.z);
     };
     stand_by(&mut world, toyron);
@@ -598,12 +592,12 @@ fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
     game_loop::helpers::set_player_var(&mut world, PLAYER, "TI_YESEGIRA_MOVIE", "true");
     let device = npc_here(&mut world, 33180);
     event(&mut world, device, "YeSegiraTeleportDevice", "observatory");
-    let p = *world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = *world.position(PLAYER);
     assert!(
         (p.x + 114675).abs() <= 50 && (p.y - 230171).abs() <= 50,
         "{p:?}"
     );
-    let movie = world.objects.get_component::<InMovie>(&PLAYER).unwrap();
+    let movie = world.comp::<InMovie>(PLAYER);
     let movie_id = movie.movie_id;
     assert_eq!(
         game_loop::helpers::player_var(&world, PLAYER, "TI_YESEGIRA_MOVIE"),

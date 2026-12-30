@@ -28,12 +28,12 @@ fn a_gm_command_is_recorded_with_its_target_while_gm_audit_is_on() {
     let _player = ingame_player_access(&mut world, 2, PLAYER, 0);
     crate::game_loop::combat::target::set_target(&mut world, 1, GM, Some(PLAYER));
 
-    on_packet(&mut world, 1, build_admin("heal 100"));
+    gm(&mut world, 1, "heal 100");
     // Somebody who is no GM does nothing, so nothing is recorded.
-    on_packet(&mut world, 2, build_admin("heal 100"));
+    gm(&mut world, 2, "heal 100");
     // Nor is a GM's command with `GMAudit` off.
     world.cfg.general.gm_audit = false;
-    on_packet(&mut world, 1, build_admin("heal 200"));
+    gm(&mut world, 1, "heal 200");
 
     let records = audit.finish(Category::GmAudit);
     assert_eq!(records.len(), 1, "{records:?}");

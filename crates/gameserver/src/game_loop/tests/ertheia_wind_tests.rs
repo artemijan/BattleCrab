@@ -181,11 +181,7 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
 
         let mob = npc_here(&mut world, mob);
-        world
-            .objects
-            .get_component_mut::<model::npc::Npc>(&mob)
-            .unwrap()
-            .champion = true;
+        world.comp_mut::<model::npc::Npc>(mob).champion = true;
         // Every roll of the kill hits, the quest's included.
         world.force_rolls([0; 1000]);
         game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
@@ -377,10 +373,7 @@ const Q10777: &str = "Q10777_ReportsFromCrumaTowerPart2";
 /// owls appear at fixed spots).
 fn stand_at(world: &mut World, oid: i32) {
     let (x, y, z) = pos_of(world, oid).unwrap();
-    let me = world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap();
+    let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (x, y, z);
 }
 

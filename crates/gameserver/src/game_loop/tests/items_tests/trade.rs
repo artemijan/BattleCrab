@@ -17,7 +17,7 @@ fn heal_on_other_restores_hp_with_formula() {
         .unwrap()
         .m_crit_hit = 0.0;
     let set_hp = |world: &mut World, cur_hp: f64| {
-        let vitals = world.objects.get_component_mut::<Vitals>(&3002).unwrap();
+        let vitals = world.vitals_mut(3002);
         vitals.max_hp = 1_000;
         vitals.cur_hp = cur_hp;
     };
@@ -69,7 +69,7 @@ fn heal_on_other_restores_hp_with_formula() {
 #[test]
 fn buy_bypass_opens_buy_and_sell_tabs() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(&format!("npc_{NPC_OID}_Buy 3")));
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Buy 3"));
     let pkts = drain(&mut rx);
     let tabs: Vec<_> = pkts
         .iter()
@@ -86,11 +86,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
 
     // A non-merchant NPC refuses the same bypass.
     add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 120, 0, 0);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{}_Buy 3", NPC_OID + 1)),
-    );
+    bypass(&mut world, 1, &format!("npc_{}_Buy 3", NPC_OID + 1));
     let pkts = drain(&mut rx);
     assert!(
         !pkts
@@ -103,7 +99,6 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
 /// and a buyer purchases — items move seller→buyer, adena buyer→seller.
 #[test]
 fn private_store_sell_and_buy() {
-    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -125,20 +120,10 @@ fn private_store_sell_and_buy() {
     w.write_i64(4);
     w.write_i64(100);
     on_packet(&mut world, 1, w.into_bytes());
+    assert_eq!(world.player(9600).store_type, 1, "store active");
     assert_eq!(
         world
-            .objects
-            .get_component::<Player>(&9600)
-            .unwrap()
-            .store_type,
-        1,
-        "store active"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::commerce::PrivateStore>(&9600)
-            .unwrap()
+            .comp::<model::components::commerce::PrivateStore>(9600)
             .items
             .len(),
         1
@@ -154,49 +139,13 @@ fn private_store_sell_and_buy() {
     w.write_i64(100);
     on_packet(&mut world, 2, w.into_bytes());
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9601)
-            .unwrap()
-            .count_of(1458),
-        4,
-        "buyer got 4 crystals"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9601)
-            .unwrap()
-            .count_of(57),
-        600,
-        "buyer paid 400"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9600)
-            .unwrap()
-            .count_of(1458),
-        6,
-        "seller has 6 left"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9600)
-            .unwrap()
-            .count_of(57),
-        400,
-        "seller earned 400"
-    );
+    assert_eq!(world.bag(9601).count_of(1458), 4, "buyer got 4 crystals");
+    assert_eq!(world.bag(9601).count_of(57), 600, "buyer paid 400");
+    assert_eq!(world.bag(9600).count_of(1458), 6, "seller has 6 left");
+    assert_eq!(world.bag(9600).count_of(57), 400, "seller earned 400");
     // Store emptied of its offered stock → closed.
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9600)
-            .unwrap()
-            .store_type,
+        world.player(9600).store_type,
         0,
         "store closed when sold out"
     );
@@ -206,7 +155,6 @@ fn private_store_sell_and_buy() {
 /// confirm → the offered items swap.
 #[test]
 fn player_trade_swaps_items() {
-    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -246,9 +194,7 @@ fn player_trade_swaps_items() {
     on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
     assert_eq!(
         world
-            .objects
-            .get_component::<model::components::commerce::Trade>(&9700)
-            .unwrap()
+            .comp::<model::components::commerce::Trade>(9700)
             .partner,
         9701
     );
@@ -257,12 +203,7 @@ fn player_trade_swaps_items() {
     on_packet(&mut world, 1, add(a_oid, 4));
     on_packet(&mut world, 2, add(b_oid, 3));
     assert_eq!(
-        world
-            .objects
-            .get_component::<model::components::commerce::Trade>(&9700)
-            .unwrap()
-            .items[0]
-            .count,
+        world.comp::<model::components::commerce::Trade>(9700).items[0].count,
         4
     );
 
@@ -270,18 +211,8 @@ fn player_trade_swaps_items() {
     on_packet(&mut world, 1, one_int(cop::TRADE_DONE, 1));
     on_packet(&mut world, 2, one_int(cop::TRADE_DONE, 1));
 
-    let a_inv = |w: &World, id: i32| {
-        w.objects
-            .get_component::<Inventory>(&9700)
-            .unwrap()
-            .count_of(id)
-    };
-    let b_inv = |w: &World, id: i32| {
-        w.objects
-            .get_component::<Inventory>(&9701)
-            .unwrap()
-            .count_of(id)
-    };
+    let a_inv = |w: &World, id: i32| w.bag(9700).count_of(id);
+    let b_inv = |w: &World, id: i32| w.bag(9701).count_of(id);
     assert_eq!(
         (a_inv(&world, 1458), a_inv(&world, 1459)),
         (6, 3),
@@ -336,9 +267,7 @@ fn trade_offers_follow_java_add_rules() {
     };
     let offered = |world: &World| {
         world
-            .objects
-            .get_component::<model::components::commerce::Trade>(&9700)
-            .unwrap()
+            .comp::<model::components::commerce::Trade>(9700)
             .items
             .iter()
             .map(|s| s.count)
@@ -444,7 +373,6 @@ fn store_sell_body(store_player: i32, lines: &[(i32, i32, i64, i64)]) -> Vec<u8>
 /// into it — items customer→owner, adena owner→customer.
 #[test]
 fn private_buy_store_takes_items_and_pays_out() {
-    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -458,22 +386,14 @@ fn private_buy_store_takes_items_and_pays_out() {
 
     // Wanted: 4 crystals at 100 adena each (400 total, affordable).
     on_packet(&mut world, 1, set_buy_list(&[(1458, 4, 100)]));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9610)
-            .unwrap()
-            .store_type,
-        3,
-        "the buy store is open"
-    );
+    assert_eq!(world.player(9610).store_type, 3, "the buy store is open");
 
     // The customer offers ten, but only four are wanted — the rest stay put.
     // The line's first field is the slot in the wanted list (1-based).
     world.tick += 20; // past the Transaction flood protector
     on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 10, 100)]));
     {
-        let seller_inv = world.objects.get_component::<Inventory>(&9611).unwrap();
+        let seller_inv = world.bag(9611);
         assert_eq!(
             seller_inv.count_of(1458),
             6,
@@ -486,11 +406,7 @@ fn private_buy_store_takes_items_and_pays_out() {
         );
     }
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9610)
-            .unwrap()
-            .store_type,
+        world.player(9610).store_type,
         0,
         "a filled buy store closes"
     );
@@ -499,22 +415,20 @@ fn private_buy_store_takes_items_and_pays_out() {
     on_packet(&mut world, 1, set_buy_list(&[(1458, 4, 100)]));
     world.tick += 20; // past the Transaction flood protector
     on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 3, 100)]));
-    let seller_inv = world.objects.get_component::<Inventory>(&9611).unwrap();
+    let seller_inv = world.bag(9611);
     assert_eq!(
         seller_inv.count_of(1458),
         3,
         "three more crystals handed over"
     );
     assert_eq!(seller_inv.count_of(57), 700, "paid 300 more adena");
-    let owner_inv = world.objects.get_component::<Inventory>(&9610).unwrap();
+    let owner_inv = world.bag(9610);
     assert_eq!(owner_inv.count_of(1458), 7, "the owner received them");
     assert_eq!(owner_inv.count_of(57), 300, "and spent 300 more");
     // One line still wanted, so the store stays open.
     assert_eq!(
         world
-            .objects
-            .get_component::<model::components::commerce::PrivateBuyStore>(&9610)
-            .unwrap()
+            .comp::<model::components::commerce::PrivateBuyStore>(9610)
             .items[0]
             .count,
         1,
@@ -525,11 +439,7 @@ fn private_buy_store_takes_items_and_pays_out() {
     world.tick += 20; // past the Transaction flood protector
     on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 1, 100)]));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9610)
-            .unwrap()
-            .store_type,
+        world.player(9610).store_type,
         0,
         "a filled buy store closes"
     );
@@ -548,15 +458,7 @@ fn private_buy_store_refuses_an_unaffordable_list() {
     // 10 × 100 = 1000 adena wanted, but only 100 in the purse.
     on_packet(&mut world, 1, set_buy_list(&[(1458, 10, 100)]));
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9612)
-            .unwrap()
-            .store_type,
-        0,
-        "the store never opened"
-    );
+    assert_eq!(world.player(9612).store_type, 0, "the store never opened");
     assert!(
         has_system_message(
             &drain(&mut rx),
@@ -585,25 +487,13 @@ fn private_buy_store_enforces_the_slot_limit() {
     ];
     on_packet(&mut world, 1, set_buy_list(&five));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9613)
-            .unwrap()
-            .store_type,
+        world.player(9613).store_type,
         0,
         "five lines is one over the limit"
     );
 
     on_packet(&mut world, 1, set_buy_list(&five[..4]));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9613)
-            .unwrap()
-            .store_type,
-        3,
-        "four lines is fine"
-    );
+    assert_eq!(world.player(9613).store_type, 3, "four lines is fine");
 }
 
 /// **A package store sells its whole list as one lot.** `/packagesale` (player
@@ -613,7 +503,6 @@ fn private_buy_store_enforces_the_slot_limit() {
 #[test]
 fn package_store_is_all_or_nothing() {
     use data::model::components::commerce::PrivateStore;
-    use data::model::inventory::Inventory;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -665,22 +554,8 @@ fn package_store_is_all_or_nothing() {
     w.write_i64(5);
     w.write_i64(200);
     on_packet(&mut world, 1, w.into_bytes());
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9700)
-            .unwrap()
-            .store_type,
-        8,
-        "PACKAGE_SELL"
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<PrivateStore>(&9700)
-            .unwrap()
-            .packaged
-    );
+    assert_eq!(world.player(9700).store_type, 8, "PACKAGE_SELL");
+    assert!(world.comp::<PrivateStore>(9700).packaged);
 
     // Buying only one of the two lines is refused — nothing moves.
     let mut w = PacketWriter::new();
@@ -692,23 +567,11 @@ fn package_store_is_all_or_nothing() {
     w.write_i64(100);
     on_packet(&mut world, 2, w.into_bytes());
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9701)
-            .unwrap()
-            .count_of(57),
+        world.bag(9701).count_of(57),
         10_000,
         "a partial package purchase pays nothing"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&9701)
-            .unwrap()
-            .count_of(1458),
-        0,
-        "…and delivers nothing"
-    );
+    assert_eq!(world.bag(9701).count_of(1458), 0, "…and delivers nothing");
 
     // Taking the whole package works: 5×100 + 5×200 = 1500 adena.
     let mut w = PacketWriter::new();
@@ -723,7 +586,7 @@ fn package_store_is_all_or_nothing() {
     w.write_i64(200);
     on_packet(&mut world, 2, w.into_bytes());
 
-    let buyer = world.objects.get_component::<Inventory>(&9701).unwrap();
+    let buyer = world.bag(9701);
     assert_eq!(buyer.count_of(1458), 5, "first line delivered");
     assert_eq!(buyer.count_of(1459), 5, "second line delivered");
     assert_eq!(
@@ -731,15 +594,7 @@ fn package_store_is_all_or_nothing() {
         10_000 - 1_500,
         "and paid for as one lot"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&9700)
-            .unwrap()
-            .store_type,
-        0,
-        "the emptied store closes"
-    );
+    assert_eq!(world.player(9700).store_type, 0, "the emptied store closes");
 }
 
 /// **`SetPrivateStoreWholeMsg` (ex 0x47) titles the package store** and echoes
@@ -755,13 +610,11 @@ fn package_store_title_round_trips() {
 
     let mut body = PacketWriter::new();
     body.write_string("Whole lot!");
-    on_packet(
+    send_ex(
         &mut world,
         1,
-        ex_packet(
-            cp::ex_opcodes::SET_PRIVATE_STORE_WHOLE_MSG,
-            &body.into_bytes(),
-        ),
+        cp::ex_opcodes::SET_PRIVATE_STORE_WHOLE_MSG,
+        &body.into_bytes(),
     );
 
     assert_eq!(
@@ -797,7 +650,7 @@ fn a_shop_window_suppresses_item_list_refreshes_briefly() {
     );
 
     // The merchant's buy window blocks them.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(&format!("npc_{NPC_OID}_Buy 3")));
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Buy 3"));
     assert!(
         drain(&mut rx)
             .iter()

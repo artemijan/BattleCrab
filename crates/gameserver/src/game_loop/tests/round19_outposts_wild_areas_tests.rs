@@ -120,7 +120,7 @@ fn a_dinosaur_spawns_with_its_multiplier() {
     let (mut world, _rx) = world_of(85);
     let ornit = npc_here(&mut world, 22742);
     let vars = |world: &World, key: &str| {
-        let npc = world.objects.get_component::<Npc>(&ornit).unwrap();
+        let npc = world.comp::<Npc>(ornit);
         npc.vars.get(key).copied()
     };
     assert_eq!(vars(&world, "SKILL_MULTIPLER"), Some(1));

@@ -187,7 +187,7 @@ fn boot_spawns_a_living_boss_with_its_stored_hp() {
 #[test]
 fn a_living_boss_stands_at_her_stored_spot_in_its_region() {
     use crate::game_loop::npc::bosses::orfen::ORFEN;
-    use data::model::components::space::{Position, RegionCell};
+    use data::model::components::space::RegionCell;
 
     for (boss_id, spot) in [
         (QUEEN, (-20_000, 180_000, -5_000)),
@@ -201,11 +201,11 @@ fn a_living_boss_stands_at_her_stored_spot_in_its_region() {
             .npcs_with_id(boss_id)
             .first()
             .expect("the boss is in the id index");
-        let at = world.objects.get_component::<Position>(&oid).unwrap();
+        let at = world.position(oid);
         assert_eq!((at.x, at.y), (spot.0, spot.1), "boss {boss_id}");
         let region = data::model::region::region_of(at.x, at.y, at.z);
         assert_eq!(
-            world.objects.get_component::<RegionCell>(&oid).unwrap().0,
+            world.comp::<RegionCell>(oid).0,
             region,
             "boss {boss_id}'s region cell"
         );
@@ -240,24 +240,13 @@ fn respawnall_puts_the_grand_bosses_back() {
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 7207, 100);
     drain(&mut gm_rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("respawnall"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "respawnall");
     // `respawnall` is `confirmDlg="true"` — answer "yes".
-    on_packet(
+    send(
         &mut world,
         1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
+        cop::DLG_ANSWER,
+        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
     );
 
     // The command really ran: it tells the GMs so.
@@ -479,18 +468,11 @@ fn a_live_boss_is_stored_with_its_place_and_health() {
     crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(QUEEN).first().expect("the Queen is up");
     {
-        let p = world
-            .objects
-            .get_component_mut::<data::model::components::space::Position>(&oid)
-            .unwrap();
+        let p = world.position_mut(oid);
         p.x = -21_000;
         p.y = 182_000;
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&oid)
-        .unwrap()
-        .cur_hp = 1_234.0;
+    world.vitals_mut(oid).cur_hp = 1_234.0;
 
     let before = world.scheduler.len();
     crate::game_loop::npc::bosses::grand_boss::handle_store_tick(&mut world);

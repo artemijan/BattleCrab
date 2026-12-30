@@ -54,7 +54,7 @@ fn drop_search_amounts_print_like_java_doubles() {
 #[test]
 fn a_decay_timer_from_before_a_relog_does_not_touch_the_new_session() {
     use crate::game_loop::skills::effects::souls::increase_souls;
-    let souls = |world: &World| world.objects.get_component::<Player>(&3001).unwrap().souls;
+    let souls = |world: &World| world.player(3001).souls;
     let (mut world, ..) = test_world();
     let _old = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     increase_souls(&mut world, 3001, 3);

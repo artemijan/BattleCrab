@@ -150,7 +150,7 @@ fn fakechat_answers_with_the_fake_players_off() {
     let _pl = ingame_player(&mut world, 2, PL, 50, 2, 3);
     let mut run = |world: &mut World, line: &str| {
         drain(&mut rx);
-        on_packet(world, 1, build_admin(line));
+        gm(world, 1, line);
         texts(&drain(&mut rx))
     };
 

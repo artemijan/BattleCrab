@@ -6,17 +6,11 @@ use crate::game_loop::tests::skill_shield_tests::gear;
 use data::item_data::kinds::{ActionType, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::item_data::{SLOT_DECO, SLOT_R_HAND};
-use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 3001;
 
 fn worn(world: &World, oid: i32, item: i32) -> bool {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .unwrap()
-        .paperdoll_slot_of(item)
-        .is_some()
+    world.bag(oid).paperdoll_slot_of(item).is_some()
 }
 
 /// A store owner is told why, and gets `ActionFailed`.
@@ -29,11 +23,7 @@ fn a_store_owner_cannot_use_items() {
         .item_data
         .insert_for_test(gear(7701, ItemKind::Weapon, SLOT_R_HAND));
     give_item(&mut world, PLAYER, 50_001, 7701, 1);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .store_type = 1;
+    world.player_mut(PLAYER).store_type = 1;
     drain(&mut rx);
 
     items::handle_use_item(&mut world, 1, &use_item_body(50_001));

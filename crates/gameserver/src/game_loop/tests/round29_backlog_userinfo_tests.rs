@@ -64,12 +64,7 @@ fn a_passive_pump_sends_only_the_changed_blocks() {
         .data
         .skill_data
         .insert_for_test(passive(29_001, Stat::PhysicalAttack));
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
-        .0
-        .insert(29_001, 1);
+    world.comp_mut::<SkillBook>(OID).0.insert(29_001, 1);
     drain(&mut rx);
 
     passive_skills::refresh_conditioned_passives(&mut world, OID);
@@ -95,12 +90,7 @@ fn the_night_flip_sends_the_stats_block() {
     let (mut world, ..) = cast_test_world();
     world.data.skill_data = dist::skills_owned();
     let mut rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&OID)
-        .unwrap()
-        .0
-        .insert(SHADOW_SENSE, 1);
+    world.comp_mut::<SkillBook>(OID).0.insert(SHADOW_SENSE, 1);
     world.forced_now_millis = Some(DAY);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
     drain(&mut rx);
@@ -176,11 +166,7 @@ fn a_clan_passive_sends_only_the_changed_blocks() {
     clan.members = vec![clan_leader(LEADER), clan_member_p(MEMBER)];
     world.clans.insert(CLAN_ID, clan);
     for oid in [LEADER, MEMBER] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = CLAN_ID;
+        world.player_mut(oid).clan_id = CLAN_ID;
     }
     drain(&mut a);
     drain(&mut b);

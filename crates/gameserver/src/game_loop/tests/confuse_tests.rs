@@ -52,9 +52,7 @@ fn confuse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 pub(crate) fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
     world
-        .objects
-        .get_component_mut::<AggroList>(&npc)
-        .unwrap()
+        .comp_mut::<AggroList>(npc)
         .0
         .entry(target)
         .or_default()
@@ -200,11 +198,7 @@ fn a_confused_mob_turns_on_a_bystander() {
         "the bystander is now the most hated ({on_bystander} vs {on_caster})"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&VICTIM_OID)
-            .unwrap()
-            .intention,
+        world.comp::<NpcAi>(VICTIM_OID).intention,
         NpcIntention::Attack,
         "and the mob is woken into an attack"
     );
@@ -239,12 +233,7 @@ fn confuse_adds_a_target_without_erasing_the_old_hate() {
         hate_on(&world, VICTIM_OID, CASTER)
     );
     assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&VICTIM_OID)
-            .unwrap()
-            .0
-            .contains_key(&CASTER),
+        world.comp::<AggroList>(VICTIM_OID).0.contains_key(&CASTER),
         "and the caster stays on the aggro list"
     );
 }

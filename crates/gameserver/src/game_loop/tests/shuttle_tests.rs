@@ -235,7 +235,7 @@ fn a_gms_fence_shows_bars_the_way_and_goes() {
     gm_says(&mut world, &format!("setfencestate {fence} 1"));
     assert!(!barred(&world), "open");
     gm_says(&mut world, &format!("setfencestate {fence} 9"));
-    let state = |w: &World| w.objects.get_component::<Fence>(&fence).unwrap().state;
+    let state = |w: &World| w.comp::<Fence>(fence).state;
     assert_eq!(state(&world), FenceState::Opened, "no such state");
     gm_says(&mut world, &format!("setfencestate {fence} 3"));
     assert!(barred(&world), "unseen, but there");

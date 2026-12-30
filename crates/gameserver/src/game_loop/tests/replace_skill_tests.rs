@@ -11,19 +11,12 @@ use data::model::stats::Stat;
 const PLAYER: i32 = 3001;
 
 fn book(world: &World) -> rustc_hash::FxHashMap<i32, i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .clone()
+    world.comp::<SkillBook>(PLAYER).0.clone()
 }
 
 fn panel(world: &World) -> (i32, i32) {
     let sc = world
-        .objects
-        .get_component::<Shortcuts>(&PLAYER)
-        .unwrap()
+        .comp::<Shortcuts>(PLAYER)
         .0
         .values()
         .next()
@@ -48,12 +41,7 @@ fn resonant_halo_swaps_the_skills_while_it_lasts() {
     }
     let halo = skills.get(19430, 1).unwrap().clone();
     world.data.skill_data.insert_for_test(halo.clone());
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(11509, 3);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(11509, 3);
     let sc = Shortcut {
         slot: 0,
         page: 0,
@@ -109,9 +97,7 @@ fn add_max_magic_critical_rate_lifts_the_cap() {
         ..Default::default()
     };
     let m_crit = |w: &World| {
-        w.objects
-            .get_component::<model::components::stats::CombatStats>(&PLAYER)
-            .unwrap()
+        w.comp::<model::components::stats::CombatStats>(PLAYER)
             .m_crit_hit
     };
     crate::game_loop::stats::context::with_stat_ctx(&mut world, PLAYER, |ctx| {

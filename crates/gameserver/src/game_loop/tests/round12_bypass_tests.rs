@@ -102,16 +102,8 @@ fn unstuck_refuses_jailed_players_and_observers() {
         ..Default::default()
     });
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_hp = 100.0;
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .jailed = true;
+    world.vitals_mut(3001).cur_hp = 100.0;
+    world.player_mut(3001).jailed = true;
     drain(&mut rx);
 
     cmd(&mut world, 1, 52);
@@ -122,11 +114,7 @@ fn unstuck_refuses_jailed_players_and_observers() {
     );
     assert!(!world.objects.has_component::<Casting>(&3001));
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .jailed = false;
+    world.player_mut(3001).jailed = false;
     world.objects.add_components(
         &3001,
         Observing {
@@ -153,11 +141,7 @@ fn unstuck_at_the_stock_interval_sends_the_retail_line() {
         ..Default::default()
     });
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_hp = 100.0;
+    world.vitals_mut(3001).cur_hp = 100.0;
     drain(&mut rx);
 
     cmd(&mut world, 1, 52);
@@ -313,7 +297,7 @@ fn the_mail_and_friends_tabs_reach_the_board() {
         ("_friendlist", "Friends List"),
         ("_friendblocklist", "Ignore list"),
     ] {
-        handle_request_bypass_to_server(&mut world, 1, &bypass_body(command));
+        bypass(&mut world, 1, command);
         assert_eq!(board_pages(&drain(&mut rx)), 3, "{command} serves a page");
         assert_eq!(
             world.cb_last_bypass.get(&3001),
@@ -352,7 +336,7 @@ fn tutorial_buttons_reach_the_targetless_handlers() {
         "setFile's missing-page text, got {page}"
     );
 
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("tutorial_close"));
+    bypass(&mut world, 1, "tutorial_close");
     assert!(has_opcode(
         &drain(&mut rx),
         server_packets::opcodes::TUTORIAL_CLOSE_HTML
@@ -367,9 +351,9 @@ fn a_help_link_with_a_bad_item_id_sends_nothing() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("player_help 1.htm#x"));
+    bypass(&mut world, 1, "player_help 1.htm#x");
     assert!(htmls(&drain(&mut rx)).is_empty());
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("player_help 1.htm#7"));
+    bypass(&mut world, 1, "player_help 1.htm#7");
     assert_eq!(htmls(&drain(&mut rx)).len(), 1);
 }
 
@@ -400,11 +384,7 @@ fn drop_mob_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn the_drop_list_scope_is_the_drop_type_name() {
     let (mut world, mut rx) = drop_mob_world();
     let mut view = |world: &mut World, tail: &str| {
-        handle_request_bypass_to_server(
-            world,
-            1,
-            &bypass_body(&format!("NpcViewMod dropList {tail}")),
-        );
+        bypass(world, 1, &format!("NpcViewMod dropList {tail}"));
         board_pages(&drain(&mut rx)) > 0
     };
     assert!(view(&mut world, &format!("DROP {NPC_OID}")));
@@ -429,9 +409,9 @@ fn npc_view_with_a_bad_id_does_not_fall_back_to_the_target() {
         &3001,
         data::model::components::combat::TargetRef(Some(NPC_OID)),
     );
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("NpcViewMod view abc"));
+    bypass(&mut world, 1, "NpcViewMod view abc");
     assert!(htmls(&drain(&mut rx)).is_empty());
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("NpcViewMod view"));
+    bypass(&mut world, 1, "NpcViewMod view");
     assert_eq!(htmls(&drain(&mut rx)).len(), 1, "no argument: the target");
 }
 
@@ -458,19 +438,11 @@ fn a_tower_seat_is_charged_with_its_message() {
     );
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     inventory::add_inventory_item(&mut world, 3001, 57, 1000).unwrap();
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .registered_on_event = true;
+    world.player_mut(3001).registered_on_event = true;
     drain(&mut rx);
 
     let observe = |world: &mut World| {
-        handle_request_bypass_to_server(
-            world,
-            1,
-            &bypass_body(&format!("npc_{TOWER_OID}_observe 18")),
-        );
+        bypass(world, 1, &format!("npc_{TOWER_OID}_observe 18"));
     };
     observe(&mut world);
     assert_eq!(
@@ -478,11 +450,7 @@ fn a_tower_seat_is_charged_with_its_message() {
         vec!["Cannot use while registered on an event.".to_string()]
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .registered_on_event = false;
+    world.player_mut(3001).registered_on_event = false;
     observe(&mut world);
     let pkts = drain(&mut rx);
     assert!(

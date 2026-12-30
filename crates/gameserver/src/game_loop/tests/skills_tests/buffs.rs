@@ -177,24 +177,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     w.write_i32(cp::combat::RequestAcquireSkill::CLASS);
     handle_request_acquire_skill(&mut world, 1, &w.into_bytes());
 
-    assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&2001)
-            .unwrap()
-            .0
-            .get(&91),
-        Some(&1)
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&2001)
-            .expect("player")
-            .sp,
-        100,
-        "200 SP - levelUpSp(100)"
-    );
+    assert_eq!(world.comp::<SkillBook>(2001).0.get(&91), Some(&1));
+    assert_eq!(world.player(2001).sp, 100, "200 SP - levelUpSp(100)");
     // Java's class learn: the SP `UserInfo`, "You have earned", the item
     // list, the shortcuts, the action list, then `SkillList` and
     // `AcquireSkillList`; no `AcquireSkillDone`.
@@ -360,54 +344,32 @@ fn buff_on_monster_modifies_stats_and_reverts() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 21;
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
-    let base_p_atk = world
-        .objects
-        .get_component::<CombatStats>(&npc_oid)
-        .unwrap()
-        .p_atk;
+    let base_p_atk = world.comp::<CombatStats>(npc_oid).p_atk;
     assert!(base_p_atk > 0.0, "sanity: the mob has a base pAtk");
 
     // Might (+8% pAtk), forced onto the mob; lands after hit_time (10 ticks).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, true));
     advance_ticks(&mut world, 12);
-    let buffed = world
-        .objects
-        .get_component::<CombatStats>(&npc_oid)
-        .unwrap()
-        .p_atk;
+    let buffed = world.comp::<CombatStats>(npc_oid).p_atk;
     assert!(
         (buffed - base_p_atk * 1.08).abs() < 1e-6,
         "Might raises the mob pAtk 8% ({base_p_atk} -> {buffed})"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Buffs>(&npc_oid)
-            .unwrap()
-            .0
-            .len(),
+        world.comp::<Buffs>(npc_oid).0.len(),
         1,
         "buff tracked on the mob"
     );
 
     // abnormal_time 20 s = 200 ticks → expiry reverts the stat.
     advance_ticks(&mut world, 205);
-    let reverted = world
-        .objects
-        .get_component::<CombatStats>(&npc_oid)
-        .unwrap()
-        .p_atk;
+    let reverted = world.comp::<CombatStats>(npc_oid).p_atk;
     assert!(
         (reverted - base_p_atk).abs() < 1e-6,
         "expiry reverts the mob pAtk"
     );
     assert!(
-        world
-            .objects
-            .get_component::<Buffs>(&npc_oid)
-            .unwrap()
-            .0
-            .is_empty(),
+        world.comp::<Buffs>(npc_oid).0.is_empty(),
         "buff removed on expiry"
     );
 }
@@ -552,7 +514,7 @@ fn dances_and_toggles_are_not_stored_by_default() {
     let rows = save.skill_buffs.clone();
     crate::game_loop::skills::effects::handle_buff_expire(&mut world, 3001, 9601);
     crate::game_loop::skills::effects::restore_persisted_buffs(&mut world, 3001, &rows);
-    let buffs = world.objects.get_component::<Buffs>(&3001).unwrap();
+    let buffs = world.comp::<Buffs>(3001);
     let back = buffs.0.iter().find(|b| b.skill_id == 9601).expect("back");
     assert_eq!(back.expires_at_tick, u64::MAX);
 }
@@ -674,12 +636,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
 
     let mut rx = ingame_player_access(&mut world, 1, 5001, 0);
     drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5001)
-        .unwrap()
-        .0
-        .insert(618, 1);
+    world.comp_mut::<SkillBook>(5001).0.insert(618, 1);
     // A second, independent transform skill: Doom Wraith's own 4 h reuse means
     // re-clicking *it* is refused by the reuse gate long before any condition
     // runs (Java checks `isSkillDisabled` at `useMagic`'s top, well ahead of
@@ -691,17 +648,13 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         .unwrap()
         .0
         .insert(617, 1);
-    let base_run = world
-        .objects
-        .get_component::<Speeds>(&5001)
-        .unwrap()
-        .run_spd;
+    let base_run = world.comp::<Speeds>(5001).run_spd;
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(618, false));
     advance_world(&mut world, 40); // hitTime 2500 ms + finish, well inside 40 × 100 ms ticks
 
     {
-        let p = world.objects.get_component::<Player>(&5001).unwrap();
+        let p = world.player(5001);
         assert_eq!(
             p.transform_id, 2,
             "transformed into Doom Wraith (transformationId 2)"
@@ -709,20 +662,11 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         assert_eq!(p.transform_display_id, 2, "display id == id on this dist");
     }
     assert!(
-        world
-            .objects
-            .get_component::<SkillBook>(&5001)
-            .unwrap()
-            .0
-            .contains_key(&586),
+        world.comp::<SkillBook>(5001).0.contains_key(&586),
         "transform's granted skill (Rolling Attack) present"
     );
     assert_ne!(
-        world
-            .objects
-            .get_component::<Speeds>(&5001)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(5001).run_spd,
         base_run,
         "run speed overridden by the transform template"
     );
@@ -764,7 +708,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     // A TvT entrant cannot transform at all — Java's `isRegisteredOnEvent()`
     // leg, which sends a plain text line rather than a SystemMessage.
     {
-        let p = world.objects.get_component::<Player>(&5001).unwrap();
+        let p = world.player(5001);
         assert_eq!(p.transform_id, 0, "reverted before the event check");
     }
     // Clear the reuse the first cast left, or the refusal below would be the
@@ -781,33 +725,20 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         "an event entrant's transform click never starts a cast"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .transform_id,
+        world.player(5001).transform_id,
         0,
         "…and they stay themselves"
     );
     world.events.tvt.player_list.clear();
-    let p = world.objects.get_component::<Player>(&5001).unwrap();
+    let p = world.player(5001);
     assert_eq!(p.transform_id, 0, "reverted");
     assert_eq!(p.transform_display_id, 0, "display cleared");
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&5001)
-            .unwrap()
-            .0
-            .contains_key(&586),
+        !world.comp::<SkillBook>(5001).0.contains_key(&586),
         "transform skill removed"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&5001)
-            .unwrap()
-            .run_spd,
+        world.comp::<Speeds>(5001).run_spd,
         base_run,
         "run speed restored"
     );
@@ -828,11 +759,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         "mounted refusal sent"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .transform_id,
+        world.player(5001).transform_id,
         0,
         "no transform applied while mounted"
     );
@@ -861,11 +788,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
         "sitting refusal sent"
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .transform_id,
+        world.player(5001).transform_id,
         0,
         "no transform applied while sitting"
     );
@@ -953,12 +876,7 @@ fn soul_guard_switched_on_and_off_leaves_mp_alone() {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     let mut rx = ingame_player_access(&mut world, 1, 5102, 0);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5102)
-        .unwrap()
-        .0
-        .insert(SOUL_GUARD, 1);
+    world.comp_mut::<SkillBook>(5102).0.insert(SOUL_GUARD, 1);
     let before = pvit(&world, 5102);
     let p_def = pcs(&world, 5102).p_def;
 
@@ -1022,9 +940,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
         world.objects.add_components(&3001, ClassBank::default());
     }
     world
-        .objects
-        .get_component_mut::<ClassBank>(&3001)
-        .unwrap()
+        .comp_mut::<ClassBank>(3001)
         .effects
         .insert(1, (vec![stale], Vec::new()));
     let _ = drain_db(&mut db);

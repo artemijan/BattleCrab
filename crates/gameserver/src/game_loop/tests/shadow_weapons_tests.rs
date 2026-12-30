@@ -37,11 +37,7 @@ fn shadow_test_world() -> (World, db::CmdRx) {
 
 /// Talk the desk: `bypass -h npc_<oid>_Script ShadowWeapons`.
 fn talk_shadow_desk(world: &mut World) {
-    handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ShadowWeapons")),
-    );
+    bypass(world, 1, &format!("npc_{NPC_OID}_Script ShadowWeapons"));
 }
 
 fn mana_of(world: &World, player: i32, item_id: i32) -> Option<i32> {
@@ -112,11 +108,7 @@ fn a_coupon_buys_a_shadow_weapon_charged_with_its_duration() {
     talk_shadow_desk(&mut world);
     drain(&mut rx);
     // The page's link — the same bypass the client sends when clicked.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell 306893001")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_multisell 306893001"));
     assert!(
         drain(&mut rx)
             .iter()
@@ -253,12 +245,7 @@ fn at_zero_mana_the_shadow_weapon_unequips_and_disappears() {
         "the item is gone"
     );
     assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER_OID)
-            .unwrap()
-            .paperdoll_slot_of(item_oid)
-            .is_none(),
+        world.bag(PLAYER_OID).paperdoll_slot_of(item_oid).is_none(),
         "and no longer on the paperdoll"
     );
     assert!(
@@ -281,11 +268,7 @@ fn the_mana_countdown_warns_at_ten_five_and_one() {
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
     let item_oid = equip_shadow_weapon(&mut world, &mut rx);
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER_OID)
-        .unwrap()
-        .set_mana_left(item_oid, 11);
+    world.bag_mut(PLAYER_OID).set_mana_left(item_oid, 11);
     drain(&mut rx);
 
     let mut seen = Vec::new();
@@ -553,13 +536,7 @@ fn a_time_limited_item_expires() {
             .unwrap()
             .add_item(&data.item_data, item_oid, item_id, 1);
     }
-    let stamp = world
-        .objects
-        .get_component::<Inventory>(&PLAYER_OID)
-        .unwrap()
-        .by_object_id(item_oid)
-        .unwrap()
-        .time;
+    let stamp = world.bag(PLAYER_OID).by_object_id(item_oid).unwrap().time;
     assert!(
         stamp >= before + minutes * 60_000,
         "stamped {minutes} min out"
@@ -617,9 +594,7 @@ fn a_time_limited_item_expires_in_the_warehouse() {
     world.objects.add_components(&PLAYER_OID, warehouse);
     let stored = |world: &World| {
         world
-            .objects
-            .get_component::<Warehouse>(&PLAYER_OID)
-            .unwrap()
+            .comp::<Warehouse>(PLAYER_OID)
             .0
             .by_object_id(item_oid)
             .is_some()

@@ -17,10 +17,7 @@ fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 pub(crate) fn player(world: &World) -> &data::model::Player {
-    world
-        .objects
-        .get_component::<data::model::Player>(&PLAYER)
-        .unwrap()
+    world.player(PLAYER)
 }
 
 /// A skill of one instant effect.
@@ -40,29 +37,15 @@ fn give_fame_credits_the_effector() {
     const OTHER: i32 = 3002;
     let (mut world, _rx) = player_world();
     let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);
-    let fame = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::Player>(&oid)
-            .unwrap()
-            .fame
-    };
+    let fame = |world: &World, oid: i32| world.player(oid).fame;
     for (oid, amount) in [(PLAYER, 100), (OTHER, 40)] {
-        world
-            .objects
-            .get_component_mut::<data::model::Player>(&oid)
-            .unwrap()
-            .fame = amount;
+        world.player_mut(oid).fame = amount;
     }
     let scroll = instant(9843, SkillEffect::GiveFame { fame: 250 });
     effects::apply_skill_effects(&mut world, PLAYER, OTHER, &scroll);
     assert_eq!((fame(&world, PLAYER), fame(&world, OTHER)), (350, 40));
 
-    world
-        .objects
-        .get_component_mut::<Vitals>(&OTHER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(OTHER).dead = true;
     effects::apply_skill_effects(&mut world, PLAYER, OTHER, &scroll);
     assert_eq!(fame(&world, PLAYER), 350);
 }
@@ -92,20 +75,14 @@ fn vitality_recovers_only_in_a_peace_zone() {
     let skill = treat();
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .vitality_points = 1000;
+    world.player_mut(PLAYER).vitality_points = 1000;
 
     let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
     assert_eq!(player(&world).vitality_points, 1000, "outside town");
 
     world
-        .objects
-        .get_component_mut::<data::model::components::space::ZoneFlags>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::space::ZoneFlags>(PLAYER)
         .mask |= data::zone_data::ZoneKind::Peace.bit();
     let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
@@ -150,16 +127,8 @@ fn stat_bonus_speed_adds_dex_over_55() {
         let buff = dex_buff(9841, with);
         world.data.skill_data.insert_for_test(buff.clone());
         effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &buff);
-        let dex = world
-            .objects
-            .get_component::<BaseStats>(&PLAYER)
-            .unwrap()
-            .dex;
-        let spd = world
-            .objects
-            .get_component::<Speeds>(&PLAYER)
-            .unwrap()
-            .run_spd;
+        let dex = world.comp::<BaseStats>(PLAYER).dex;
+        let spd = world.comp::<Speeds>(PLAYER).run_spd;
         (dex, spd)
     };
     let (dex, plain) = run(false);
@@ -177,7 +146,7 @@ fn physical_damage_save_hp_keeps_ten_percent() {
     let (mut world, _rx) = player_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 1, 50, 0, 0);
     {
-        let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+        let v = world.vitals_mut(NPC_OID);
         (v.max_hp, v.cur_hp) = (1000, 500.0);
     }
     let bomb = Skill {
@@ -190,14 +159,7 @@ fn physical_damage_save_hp_keeps_ten_percent() {
         ..dist::skills().get(10803, 1).unwrap().clone()
     };
     effects::apply_skill_effects(&mut world, PLAYER, NPC_OID, &bomb);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&NPC_OID)
-            .unwrap()
-            .cur_hp,
-        100.0
-    );
+    assert_eq!(world.vitals(NPC_OID).cur_hp, 100.0);
 
     // Already under the line: F33 floors the cut at 0 rather than healing.
     world
@@ -206,14 +168,7 @@ fn physical_damage_save_hp_keeps_ten_percent() {
         .unwrap()
         .cur_hp = 50.0;
     effects::apply_skill_effects(&mut world, PLAYER, NPC_OID, &bomb);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Vitals>(&NPC_OID)
-            .unwrap()
-            .cur_hp,
-        50.0
-    );
+    assert_eq!(world.vitals(NPC_OID).cur_hp, 50.0);
 }
 
 /// A made-up revelation skill, and the ability passive that raises it from
@@ -242,9 +197,7 @@ fn set_book(world: &mut World, skills: &[(i32, i32)]) {
         )
     });
     let book = &mut world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap()
+        .comp_mut::<data::model::components::skills::SkillBook>(PLAYER)
         .0;
     book.clear();
     book.extend(skills.iter().copied());
@@ -252,9 +205,7 @@ fn set_book(world: &mut World, skills: &[(i32, i32)]) {
 
 fn unbind_level(world: &World) -> Option<i32> {
     world
-        .objects
-        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap()
+        .comp::<data::model::components::skills::SkillBook>(PLAYER)
         .0
         .get(&UNBIND)
         .copied()
@@ -293,11 +244,7 @@ fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     assert_eq!(unbind_level(&world), Some(4), "another level");
 
     set_book(&mut world, &[(UNBIND, 3), (GUIDANCE, 1)]);
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .transform_id = 1;
+    world.player_mut(PLAYER).transform_id = 1;
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
     assert_eq!(unbind_level(&world), Some(3));
 }
@@ -320,7 +267,7 @@ fn power_of_sayha_goes_to_the_summoned_portal() {
         },
     );
     let at = |world: &World| {
-        let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+        let p = world.position(PLAYER);
         (p.x, p.y)
     };
     let strangers = spawn_npc_at(&mut world, PORTAL, 300, 0, 0, 0).unwrap();
@@ -360,9 +307,7 @@ fn an_item_pack_gives_its_enchanted_item() {
     );
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &pack);
     let given: Vec<_> = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap()
+        .bag(PLAYER)
         .items()
         .iter()
         .filter(|i| i.item_id == HELM)

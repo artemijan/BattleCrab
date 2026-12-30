@@ -347,13 +347,9 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         world.cfg.character.max_personal_fame_points = 1_000_000;
         world.cfg.character.fame_for_dead_players = false;
         let rx = ingame_caster(&mut world, CID, PLAYER, POS.0, POS.1);
-        world
-            .objects
-            .get_component_mut::<Position>(&PLAYER)
-            .unwrap()
-            .z = POS.2;
+        world.position_mut(PLAYER).z = POS.2;
         {
-            let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+            let p = world.player_mut(PLAYER);
             p.clan_id = 700;
             p.level = level;
             p.class_id = class_id;
@@ -369,7 +365,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     // class.
     let build = || build_at(40, 2);
 
-    let fame = |w: &World| w.objects.get_component::<Player>(&PLAYER).unwrap().fame;
+    let fame = |w: &World| w.player(PLAYER).fame;
 
     // `startFameTask`: below level 40, or before the second class, nothing is
     // armed.
@@ -402,11 +398,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     // Walking out ends it — the task notices at its next firing and stops
     // re-arming, which is this port's stand-in for `stopFameTask()`.
     let (mut world, _rx) = build();
-    world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap()
-        .x = 0;
+    world.position_mut(PLAYER).x = 0;
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 0, "no pay outside the zone");
     assert!(
@@ -417,18 +409,10 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     // A corpse in the zone is skipped while `FameForDeadPlayers` is off, but
     // the task keeps running — Java only skips the payment, not the task.
     let (mut world, _rx) = build();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(PLAYER).dead = true;
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 0, "a corpse earns nothing…");
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .dead = false;
+    world.vitals_mut(PLAYER).dead = false;
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 125, "…but earns again once it stands up");
 }

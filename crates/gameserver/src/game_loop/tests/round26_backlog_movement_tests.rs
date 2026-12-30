@@ -13,7 +13,7 @@ const MOB: i32 = 9361;
 
 fn player_at(world: &mut World, x: i32, y: i32) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 1, PLAYER, x, y, 0);
-    let s = world.objects.get_component_mut::<Speeds>(&PLAYER).unwrap();
+    let s = world.comp_mut::<Speeds>(PLAYER);
     s.run_spd = 100.0;
     s.running = true;
     rx
@@ -117,11 +117,7 @@ fn a_pick_up_chase_searches_and_goes_straight_without_a_path() {
     combat::player_combat_tick(&mut world);
     assert!(requests(&paths).is_empty(), "one search in flight");
 
-    let seq = world
-        .objects
-        .get_component::<PathWait>(&PLAYER)
-        .unwrap()
-        .seq;
+    let seq = world.comp::<PathWait>(PLAYER).seq;
     drain(&mut rx);
     handle_path_result(
         &mut world,
@@ -165,11 +161,7 @@ fn a_routed_chase_zeroes_the_pawn_offset() {
     );
     combat::start_pickup_intent(&mut world, PLAYER, item);
     let to = requests(&paths)[0].to;
-    let seq = world
-        .objects
-        .get_component::<PathWait>(&PLAYER)
-        .unwrap()
-        .seq;
+    let seq = world.comp::<PathWait>(PLAYER).seq;
 
     handle_path_result(
         &mut world,
@@ -186,14 +178,7 @@ fn a_routed_chase_zeroes_the_pawn_offset() {
         panic!("no move");
     };
     assert!(m.geo_path.is_some());
-    assert_eq!(
-        world
-            .objects
-            .get_component::<MoveToPawnState>(&PLAYER)
-            .unwrap()
-            .offset,
-        0
-    );
+    assert_eq!(world.comp::<MoveToPawnState>(PLAYER).offset, 0);
 }
 
 /// `moveTo` keeps the AI's target: a mob walking in the ATTACK intention
@@ -219,7 +204,7 @@ fn a_move_to_in_attack_announces_move_to_pawn_at_offset_zero() {
     assert_eq!(read_i32(&pawn, 1), MOB);
     assert_eq!(read_i32(&pawn, 5), PLAYER);
     assert_eq!(read_i32(&pawn, 9), 0);
-    let ai = *world.objects.get_component::<NpcAi>(&MOB).unwrap();
+    let ai = *world.comp::<NpcAi>(MOB);
     assert_eq!((ai.target, ai.pawn_offset), (PLAYER, 0));
 }
 

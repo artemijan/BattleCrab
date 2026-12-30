@@ -10,16 +10,8 @@ fn nuke_kills_at_zero_hp() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    world
-        .objects
-        .get_component_mut::<PlayerVitals>(&3002)
-        .unwrap()
-        .cur_cp = 0.0;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3002)
-        .unwrap()
-        .cur_hp = 5.0;
+    world.comp_mut::<PlayerVitals>(3002).cur_cp = 0.0;
+    world.vitals_mut(3002).cur_hp = 5.0;
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     advance_ticks(&mut world, 45);
@@ -59,11 +51,7 @@ fn cast_nuke_damages_siege_door() {
         &mut world,
         test_door(24190001, DoorOpenMethod::None),
     );
-    world
-        .objects
-        .get_component_mut::<Door>(&door)
-        .unwrap()
-        .current_hp = 100_000;
+    world.comp_mut::<Door>(door).current_hp = 100_000;
     let mut rx = ingame_caster(&mut world, 1, 3001, 150, 0); // within Wind Strike's 600 cast range
 
     // Ctrl-cast Wind Strike (1177, EnemyOnly) at the gate.
@@ -77,12 +65,7 @@ fn cast_nuke_damages_siege_door() {
     advance_ticks(&mut world, 45); // launch (35) + finish (5) with margin
 
     assert!(
-        world
-            .objects
-            .get_component::<Door>(&door)
-            .unwrap()
-            .current_hp
-            < 100_000,
+        world.comp::<Door>(door).current_hp < 100_000,
         "the nuke damaged the gate"
     );
     let pkts = drain(&mut rx);
@@ -179,20 +162,12 @@ fn nuke_kills_monster_and_rewards() {
     );
     world.objects.add_components(&npc_oid, cs);
 
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .exp = 4000; // level 5 on the test table
+    world.player_mut(3001).exp = 4000; // level 5 on the test table
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
 
     // Monsters are valid Enemy targets without ctrl.
-    let exp_before = world
-        .objects
-        .get_component::<Player>(&3001)
-        .expect("player")
-        .exp;
+    let exp_before = world.player(3001).exp;
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     assert!(
         world.objects.has_component::<Casting>(&3001),
@@ -207,12 +182,7 @@ fn nuke_kills_monster_and_rewards() {
 
     assert!(nvit(&world, npc_oid).dead, "the nuke killed it");
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .exp
-            > exp_before,
+        world.player(3001).exp > exp_before,
         "XP rewarded through the same death path"
     );
     let packets = drain(&mut a_rx);
@@ -232,11 +202,7 @@ fn nuke_on_a_far_higher_level_monster_is_resisted_to_one_damage() {
     // A nuke now carries Java's ±10 % `randomMod`; this test compares two
     // casts, so the spread is switched off rather than averaged out.
     zero_random_damage(&mut world, 3001);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .exp = 4000; // level 5
+    world.player_mut(3001).exp = 4000; // level 5
 
     let npc_oid = NPC_OID + 31;
     add_test_npc(&mut world, npc_oid, 40099, "Monster", 60, 100, 0, 0);
@@ -278,11 +244,7 @@ fn nuke_on_a_far_higher_level_monster_is_resisted_to_one_damage() {
 fn nuke_on_a_same_level_monster_deals_full_damage() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .exp = 4000; // level 5
+    world.player_mut(3001).exp = 4000; // level 5
 
     let npc_oid = NPC_OID + 32;
     add_test_npc(&mut world, npc_oid, 40098, "Monster", 5, 100, 0, 0);
@@ -325,7 +287,7 @@ fn nuke_on_a_same_level_monster_deals_full_damage() {
 #[test]
 fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     use model::components::space::Position;
-    use model::components::stats::{CombatStats, Vitals};
+    use model::components::stats::CombatStats;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // caster at (0,0)
@@ -341,10 +303,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     world.objects.add_components(&npc_oid, cs);
     // Deterministic land roll: crit rate > 0 so the blow can land, no random spread.
     {
-        let c = world
-            .objects
-            .get_component_mut::<CombatStats>(&3001)
-            .unwrap();
+        let c = world.comp_mut::<CombatStats>(3001);
         c.crit_hit = 1000.0;
         c.random_dmg = 0;
     }
@@ -364,11 +323,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         nvit(&world, npc_oid).cur_hp < hp0,
         "FatalBlow dealt damage (was a no-op before)"
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .cur_hp = hp0;
+    world.vitals_mut(npc_oid).cur_hp = hp0;
 
     // Backstab from behind — lands. The first blow woke the mob, whose think
     // in the blow turned it on the caster; put its back to them again.
@@ -376,11 +331,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     world
         .objects
         .remove_component::<model::components::space::Movement>(&npc_oid);
-    world
-        .objects
-        .get_component_mut::<Position>(&npc_oid)
-        .unwrap()
-        .heading = 0;
+    world.position_mut(npc_oid).heading = 0;
     let backstab = world.data.skill_data.get(30, 1).expect("Backstab").clone();
     world.force_rolls([0, 999_999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);
@@ -388,11 +339,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         nvit(&world, npc_oid).cur_hp < hp0,
         "Backstab from the flank landed"
     );
-    world
-        .objects
-        .get_component_mut::<Vitals>(&npc_oid)
-        .unwrap()
-        .cur_hp = hp0;
+    world.vitals_mut(npc_oid).cur_hp = hp0;
 
     // Turn the mob to face the caster (heading 0x8000 = west) → caster is now in
     // front → Backstab silently fails, dealing no damage.
@@ -415,8 +362,6 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
 /// `HpDrain` family, which used to cast but deal (and drain) nothing.
 #[test]
 fn vampiric_touch_deals_damage_and_heals_caster() {
-    use model::components::stats::Vitals;
-
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 15;
@@ -431,12 +376,12 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     // Wound the caster (with ample headroom) so the lifesteal isn't
     // overheal-clamped away.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&3001).unwrap();
+        let v = world.vitals_mut(3001);
         v.max_hp = 100_000;
         v.cur_hp = 1.0;
     }
     let npc_hp_before = nvit(&world, npc_oid).cur_hp;
-    let caster_hp_before = world.objects.get_component::<Vitals>(&3001).unwrap().cur_hp;
+    let caster_hp_before = world.vitals(3001).cur_hp;
     drain(&mut a_rx);
 
     let skill = world
@@ -454,7 +399,7 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
         dmg > 0.0,
         "Vampiric Touch dealt damage (was a silent no-op before)"
     );
-    let healed = world.objects.get_component::<Vitals>(&3001).unwrap().cur_hp - caster_hp_before;
+    let healed = world.vitals(3001).cur_hp - caster_hp_before;
     assert!(
         (healed - 0.40 * dmg).abs() < 1.0,
         "caster healed {healed}, expected 40% of {dmg}"
@@ -476,12 +421,7 @@ fn heal_percent_restores_a_share_of_max_hp() {
 
     let mut rx = ingame_player_access(&mut world, 1, 5301, 0);
     drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5301)
-        .unwrap()
-        .0
-        .insert(181, 1);
+    world.comp_mut::<SkillBook>(5301).0.insert(181, 1);
 
     let max_hp = pvit(&world, 5301).max_hp as f64;
     // Revival's own `<condition name="RemainHpPer">` is `LESS 10` on the
@@ -489,11 +429,7 @@ fn heal_percent_restores_a_share_of_max_hp() {
     // The fixture used to sit at 20 % and cast anyway, because no condition
     // was enforced (G34 S1).
     let low = max_hp * 0.05;
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5301)
-        .unwrap()
-        .cur_hp = low;
+    world.vitals_mut(5301).cur_hp = low;
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(181, false));
     advance_world(&mut world, 40); // hitTime 1500 ms, well inside 40 × 100 ms ticks
@@ -530,31 +466,15 @@ fn lethal_half_kill_sets_player_cp_to_1() {
     let mut b_rx = ingame_player_access(&mut world, 2, 5602, 0);
     drain(&mut a_rx);
     drain(&mut b_rx);
-    world
-        .objects
-        .get_component_mut::<Position>(&5602)
-        .unwrap()
-        .x = 30;
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5601)
-        .unwrap()
-        .0
-        .insert(344, 1);
+    world.position_mut(5602).x = 30;
+    world.comp_mut::<SkillBook>(5601).0.insert(344, 1);
     // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
     arm(&mut world, 5601, 11);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5601)
-        .unwrap()
-        .cur_mp = 200.0;
+    world.vitals_mut(5601).cur_mp = 200.0;
     // A level-1 default has a tiny naked CP pool (possibly already ≤ 1) —
     // give the target real headroom so "drained to 1" is an observable drop.
     {
-        let pv = world
-            .objects
-            .get_component_mut::<PlayerVitals>(&5602)
-            .unwrap();
+        let pv = world.comp_mut::<PlayerVitals>(5602);
         pv.max_cp = 50;
         pv.cur_cp = 50.0;
     }
@@ -566,11 +486,7 @@ fn lethal_half_kill_sets_player_cp_to_1() {
     advance_world(&mut world, 30); // hitTime 1080 ms
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<PlayerVitals>(&5602)
-            .unwrap()
-            .cur_cp,
+        world.comp::<PlayerVitals>(5602).cur_cp,
         1.0,
         "half-kill drains CP to 1"
     );
@@ -600,28 +516,15 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
     let mut b_rx = ingame_player_access(&mut world, 2, 5622, 0);
     drain(&mut a_rx);
     drain(&mut b_rx);
-    world
-        .objects
-        .get_component_mut::<Position>(&5622)
-        .unwrap()
-        .x = 30;
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5621)
-        .unwrap()
-        .0
-        .insert(344, 1);
+    world.position_mut(5622).x = 30;
+    world.comp_mut::<SkillBook>(5621).0.insert(344, 1);
     arm(&mut world, 5621, 11);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5621)
-        .unwrap()
-        .cur_mp = 200.0;
+    world.vitals_mut(5621).cur_mp = 200.0;
     // Survive the blow: the counter bails on a dead target, so a one-shot
     // victim would silently lose the second roll and look like a missing
     // call site.
     {
-        let v = world.objects.get_component_mut::<Vitals>(&5622).unwrap();
+        let v = world.vitals_mut(5622);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
@@ -678,19 +581,10 @@ fn lethal_spares_a_raid_boss() {
 
     let mut a_rx = ingame_player_access(&mut world, 1, 5611, 0);
     drain(&mut a_rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5611)
-        .unwrap()
-        .0
-        .insert(344, 1);
+    world.comp_mut::<SkillBook>(5611).0.insert(344, 1);
     // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
     arm(&mut world, 5611, 11);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5611)
-        .unwrap()
-        .cur_mp = 200.0;
+    world.vitals_mut(5611).cur_mp = 200.0;
 
     let npc_oid = NPC_OID + 10;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 3404, 30, 0, 0, 1_000_000, 100);
@@ -884,7 +778,7 @@ fn magic_damage_varies_with_the_casters_random_spread() {
         let (mut world, ..) = cast_test_world();
         let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
         let _b = ingame_caster(&mut world, 2, 3002, 100, 0);
-        let v = world.objects.get_component_mut::<Vitals>(&3002).unwrap();
+        let v = world.vitals_mut(3002);
         v.max_hp = HP;
         v.cur_hp = f64::from(HP);
         let r = pcs(&world, 3001).random_dmg;

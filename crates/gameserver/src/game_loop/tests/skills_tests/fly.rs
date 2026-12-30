@@ -37,7 +37,7 @@ pub(crate) fn install_fence_region(world: &mut World) {
 }
 
 fn xy(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y)
 }
 
@@ -65,11 +65,7 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
     apply_due_tasks(&mut world);
     assert_eq!(xy(&world, 3001), (300, 0));
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .blink_active,
+        world.player(3001).blink_active,
         "the next ValidatePosition must not snap the caster back"
     );
 
@@ -195,11 +191,7 @@ fn self_targeted_rush_dashes_cast_range_ahead() {
     dash.effect_point = 0;
     dash.effects = Vec::new();
     learn_skill(&mut world, 3001, &dash);
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .heading = 0; // due east
+    world.position_mut(3001).heading = 0; // due east
     drain(&mut a_rx);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, false));
@@ -220,11 +212,7 @@ fn back_step_warps_cast_range_behind_the_caster() {
     step.effect_point = 0;
     step.effects = Vec::new();
     learn_skill(&mut world, 3001, &step);
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .heading = 0; // facing due east, so "back" is west
+    world.position_mut(3001).heading = 0; // facing due east, so "back" is west
     drain(&mut a_rx);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, false));
@@ -251,11 +239,7 @@ fn sidesteps_land_on_the_targets_flanks() {
         let mut step = rush(TargetType::Enemy);
         step.fly = Some(fly);
         learn_skill(&mut world, 3001, &step);
-        world
-            .objects
-            .get_component_mut::<Position>(&3002)
-            .unwrap()
-            .heading = 0;
+        world.position_mut(3002).heading = 0;
         // The fixture's players are points; give them the radii the landing
         // distance is made of.
         for (oid, radius) in [(3001, 9.0), (3002, 12.0)] {
@@ -388,11 +372,7 @@ fn knock_down_floors_the_victim_once() {
         &world, 3002
     ));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&3002)
-            .unwrap()
-            .heading,
+        world.position(3002).heading,
         32767, // 180° × 182.044444444, truncated
         "facing west, back toward the effector"
     );
@@ -427,11 +407,7 @@ fn blink_warps_along_its_angle_from_the_heading() {
     for (angle, x) in [(180, 200), (0, -200)] {
         let (mut world, ..) = cast_test_world();
         let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        world
-            .objects
-            .get_component_mut::<Position>(&3001)
-            .unwrap()
-            .heading = 0;
+        world.position_mut(3001).heading = 0;
 
         apply_skill_effects(&mut world, 3001, 3001, &blink_skill(angle));
         assert_eq!(xy(&world, 3001), (x, 0), "angle {angle}");
@@ -556,7 +532,7 @@ fn pull_back_drags_the_victim_to_the_effector() {
 
     apply_skill_effects(&mut world, 3001, 3002, &pull());
     assert_eq!(xy(&world, 3002), (0, 0));
-    let z = |w: &World, oid| w.objects.get_component::<Position>(&oid).unwrap().z;
+    let z = |w: &World, oid| w.position(oid).z;
     assert_eq!(z(&world, 3002), z(&world, 3001) + 20);
 
     let b_pkts = drain(&mut b_rx);

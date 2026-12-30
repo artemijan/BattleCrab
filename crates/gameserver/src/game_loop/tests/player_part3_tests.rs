@@ -28,7 +28,7 @@ fn flag(world: &mut World, oid: i32) {
 }
 
 fn player_mut(world: &mut World, oid: i32) -> &mut Player {
-    world.objects.get_component_mut::<Player>(&oid).unwrap()
+    world.player_mut(oid)
 }
 
 fn auto_attackable(world: &World, attacker: i32, target: i32) -> bool {
@@ -114,12 +114,7 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
         id: 10020,
         ..base.clone()
     });
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&A)
-        .unwrap()
-        .0
-        .insert(10020, 1);
+    world.comp_mut::<SkillBook>(A).0.insert(10020, 1);
     for id in [1177, 10020] {
         let key = world.data.skill_data.get(id, 1).unwrap().reuse_key();
         let until_tick = world.tick + 60;
@@ -210,7 +205,7 @@ fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
     use crate::game_loop::combat::duel::can_duel;
     let (mut world, _rx) = two_players();
     let full = |world: &mut World| {
-        let v = world.objects.get_component_mut::<Vitals>(&A).unwrap();
+        let v = world.vitals_mut(A);
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     };
@@ -248,22 +243,7 @@ fn a_noble_on_a_strider_gets_siege_assault_for_the_ride() {
     assert!(crate::game_loop::admin::mounts::mount(
         &mut world, A, 12526, 1, false
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<OptionSkills>(&A)
-            .unwrap()
-            .0
-            .get(&325),
-        Some(&1)
-    );
+    assert_eq!(world.comp::<OptionSkills>(A).0.get(&325), Some(&1));
     crate::game_loop::admin::mounts::dismount(&mut world, A);
-    assert!(
-        !world
-            .objects
-            .get_component::<OptionSkills>(&A)
-            .unwrap()
-            .0
-            .contains_key(&325)
-    );
+    assert!(!world.comp::<OptionSkills>(A).0.contains_key(&325));
 }

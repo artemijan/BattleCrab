@@ -22,7 +22,7 @@
 use super::*;
 
 use crate::game_loop::skills::effects as port;
-use data::model::components::stats::{AttackTraits, DefenceTraits, Vitals};
+use data::model::components::stats::{AttackTraits, DefenceTraits};
 use data::model::skill::traits::{TraitType, WeaknessTrait};
 use data::model::stats::Stat;
 
@@ -492,20 +492,14 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
         );
     }
     for oid in [attacker, counterer] {
-        let cs = world
-            .objects
-            .get_component_mut::<CombatStats>(&oid)
-            .expect("combat stats");
+        let cs = world.comp_mut::<CombatStats>(oid);
         cs.p_atk = 100.0;
         cs.p_def = 100.0;
     }
     // `dummy_char` spawns with an empty HP bar, and a dead actor takes no
     // counter — give the one about to be countered something to lose.
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&attacker)
-            .expect("vitals");
+        let v = world.vitals_mut(attacker);
         v.max_hp = 10_000;
         v.cur_hp = 10_000.0;
         v.dead = false;
@@ -535,11 +529,7 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
             .get_component_mut::<data::model::components::stats::PlayerVitals>(&attacker)
             .expect("cp")
             .cur_cp = 0.0;
-        let before = world
-            .objects
-            .get_component::<Vitals>(&attacker)
-            .expect("vitals")
-            .cur_hp;
+        let before = world.vitals(attacker).cur_hp;
         world.force_roll(0); // the counter chance roll
         crate::game_loop::skills::effects::damage::calc_counter_attack(
             world,
@@ -548,22 +538,10 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
             MELEE_SKILL,
             false,
         );
-        let after = world
-            .objects
-            .get_component::<Vitals>(&attacker)
-            .expect("vitals")
-            .cur_hp;
+        let after = world.vitals(attacker).cur_hp;
         // Refill so each run measures its own hit.
-        let max_hp = world
-            .objects
-            .get_component::<Vitals>(&attacker)
-            .expect("vitals")
-            .max_hp as f64;
-        world
-            .objects
-            .get_component_mut::<Vitals>(&attacker)
-            .expect("vitals")
-            .cur_hp = max_hp;
+        let max_hp = world.vitals(attacker).max_hp as f64;
+        world.vitals_mut(attacker).cur_hp = max_hp;
         before - after
     };
 

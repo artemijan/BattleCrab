@@ -26,12 +26,12 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
             auto_attacking: true,
         },
     );
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters TELEPORT")),
+        &format!("npc_{NPC_OID}_Script ElrokiTeleporters TELEPORT"),
     );
-    let pos = world.objects.get_component::<Position>(&5001).unwrap();
+    let pos = world.position(5001);
     assert_eq!((pos.x, pos.y), (60, 0), "still standing at the chasm");
 
     // Stance over: ferried to the island.
@@ -40,12 +40,12 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
         .get_component_mut::<model::components::combat::AttackState>(&5001)
         .unwrap()
         .stance_until_tick = 0;
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters TELEPORT")),
+        &format!("npc_{NPC_OID}_Script ElrokiTeleporters TELEPORT"),
     );
-    let pos = world.objects.get_component::<Position>(&5001).unwrap();
+    let pos = world.position(5001);
     // z is geo-grounded + 5 by `teleport_player` (Java `teleToLocation`).
     assert_eq!(
         (pos.x, pos.y, pos.z),
@@ -104,10 +104,10 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
         0,
     );
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    handle_request_bypass_to_server(
+    bypass(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{gatekeeper_oid}_Script PaganTeleporters")),
+        &format!("npc_{gatekeeper_oid}_Script PaganTeleporters"),
     );
     assert!(
         world.geo.doors.is_open(OUTER_DOOR),
@@ -164,11 +164,7 @@ fn tunatun_hands_out_one_whip_at_level_82() {
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
     // Under-leveled: refused.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script Tunatun whip")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script Tunatun whip"));
     assert_eq!(item_count(&world, 5001, WHIP), 0, "level 5 gets nothing");
 
     // Level 82: whip granted — once.
@@ -177,17 +173,9 @@ fn tunatun_hands_out_one_whip_at_level_82() {
         .get_component_mut::<Player>(&5001)
         .unwrap()
         .level = 82;
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script Tunatun whip")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script Tunatun whip"));
     assert_eq!(item_count(&world, 5001, WHIP), 1, "whip granted");
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script Tunatun whip")),
-    );
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script Tunatun whip"));
     assert_eq!(item_count(&world, 5001, WHIP), 1, "never a second whip");
 }
 
@@ -708,9 +696,7 @@ fn a_raised_animal_grows_only_for_its_feeder() {
     let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_1);
     let _rx2 = ingame_player(&mut world, 2, 5002, 60, 10, 0);
     world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&(NPC_OID + 900))
-        .unwrap()
+        .comp_mut::<model::npc::Npc>(NPC_OID + 900)
         .vars
         .insert("feeder".into(), 5001);
 
@@ -738,15 +724,9 @@ fn the_second_stage_tames_a_beast_that_eats_from_the_owners_bag() {
         "the wild one is gone"
     );
     let beast = find_npc_object_id(&mut world, TAMED_KOOKABURRA).expect("tamed");
-    let t = *world
-        .objects
-        .get_component::<model::components::summons::TamedBeastOf>(&beast)
-        .unwrap();
+    let t = *world.comp::<model::components::summons::TamedBeastOf>(beast);
     assert_eq!((t.owner, t.food_item), (5001, GOLDEN_SPICE));
-    let npc = world
-        .objects
-        .get_component::<model::npc::Npc>(&beast)
-        .unwrap();
+    let npc = world.comp::<model::npc::Npc>(beast);
     assert!(npc.show_summon_animation);
     assert_eq!(
         npc.title_override.as_deref(),
@@ -828,20 +808,13 @@ fn trex_sizes_you_up_before_charging() {
     // The scan warms up (global_aggro -10 → 0) and notices the player: the
     // curiosity gate trips instead of an immediate charge.
     advance_world(&mut world, 130);
-    let sv = world
-        .objects
-        .get_component::<model::npc::Npc>(&(NPC_OID + 700))
-        .unwrap()
-        .script_value;
+    let sv = world.comp::<model::npc::Npc>(NPC_OID + 700).script_value;
     assert_eq!(sv, 1, "noticed — and paused, not charging");
 
     // Six seconds later the sizing-up ends: state resets and he commits.
     advance_world(&mut world, 100);
     let (sv, hate) = {
-        let n = world
-            .objects
-            .get_component::<model::npc::Npc>(&(NPC_OID + 700))
-            .unwrap();
+        let n = world.comp::<model::npc::Npc>(NPC_OID + 700);
         let h = world
             .objects
             .get_component::<AggroList>(&(NPC_OID + 700))
@@ -862,10 +835,7 @@ fn trex_berserk_locks_the_ladder() {
     add_test_npc(&mut world, NPC_OID + 700, 22215, "Monster", 76, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 200, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&(NPC_OID + 700))
-            .unwrap();
+        let v = world.vitals_mut(NPC_OID + 700);
         v.cur_hp = v.max_hp as f64 * 0.4;
     }
     let mut aggro = AggroList::default();
@@ -879,19 +849,11 @@ fn trex_berserk_locks_the_ladder() {
     world.objects.add_components(&(NPC_OID + 700), aggro);
 
     quests::notify_spell_finished(&mut world, NPC_OID + 700, 22215, 5087, NPC_OID + 700);
-    let n = world
-        .objects
-        .get_component::<model::npc::Npc>(&(NPC_OID + 700))
-        .unwrap();
+    let n = world.comp::<model::npc::Npc>(NPC_OID + 700);
     assert_eq!(n.script_value, 3, "ladder locked");
     // The +555 lands, then `seed_attack` (the port's addAttackPlayerDesire)
     // stacks its own attack-desire hate on top — the floor is what matters.
-    let hate = world
-        .objects
-        .get_component::<AggroList>(&(NPC_OID + 700))
-        .unwrap()
-        .0[&5001]
-        .hate;
+    let hate = world.comp::<AggroList>(NPC_OID + 700).0[&5001].hate;
     assert!(hate >= 655.0, "hate slammed on the most hated ({hate})");
 }
 
@@ -1089,7 +1051,7 @@ fn four_sepulchers_admission_and_first_wave() {
         _ => panic!("the ritual should admit them"),
     }
     for oid in [5001, 5002, 5003, 5004] {
-        let pos = world.objects.get_component::<Position>(&oid).unwrap();
+        let pos = world.position(oid);
         assert!(pos.x > 179000, "teleported into the hall");
         assert_eq!(
             item_count(&world, oid, fs::ENTRANCE_PASS),
@@ -1120,11 +1082,7 @@ fn four_sepulchers_admission_and_first_wave() {
 
     // Clearing the wave pays a key chest at the last corpse.
     let mob = find_npc_object_id(&mut world, 18120).unwrap_or(0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&mob)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(mob).dead = true;
     // One in two the key chest comes (`getRandomBoolean()`); pin it.
     world.force_rolls([1]);
     fs::handle_wave_check(&mut world, 1);
@@ -1144,7 +1102,7 @@ fn four_sepulchers_boss_pays_goblets() {
     let _rxs = fs_party(&mut world, [5001, 5002, 5003, 5004]);
     // Stand the party in the hall.
     for oid in [5001, 5002, 5003, 5004] {
-        let p = world.objects.get_component_mut::<Position>(&oid).unwrap();
+        let p = world.position_mut(oid);
         p.x = FS_HALL.0;
         p.y = FS_HALL.1;
         p.z = -7218;
@@ -1211,22 +1169,9 @@ fn creature_see_spooks_the_ornithomimus_once() {
     let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
 
     quests::handle_creature_see_sweep(&mut world);
-    let sv = |world: &World| {
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&(NPC_OID + 700))
-            .unwrap()
-            .script_value
-    };
+    let sv = |world: &World| world.comp::<model::npc::Npc>(NPC_OID + 700).script_value;
     assert_eq!(sv(&world), 1, "the Ornit spooked on first sight");
-    assert!(
-        world
-            .objects
-            .get_component::<Speeds>(&(NPC_OID + 700))
-            .unwrap()
-            .running,
-        "and it runs"
-    );
+    assert!(world.comp::<Speeds>(NPC_OID + 700).running, "and it runs");
 
     // Same player, second sweep: already seen — the flee arm must not re-fire.
     if let Some(n) = world
@@ -1337,10 +1282,7 @@ fn taming_gives_bring_up_with_love_its_jewel() {
         feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
         assert!(find_npc_object_id(&mut world, TAMED_KOOKABURRA).is_some());
         assert_eq!(item_count(&world, 5001, JEWEL), jewels, "roll {jewel_roll}");
-        let quests = world
-            .objects
-            .get_component::<model::components::social::Quests>(&5001)
-            .unwrap();
+        let quests = world.comp::<model::components::social::Quests>(5001);
         assert_eq!(
             quests.0[Q20].vars.get("cond").map(String::as_str),
             Some(cond)

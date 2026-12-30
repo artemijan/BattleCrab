@@ -37,27 +37,15 @@ fn mob_hating_player(world: &mut World, hate: f64) {
 /// The mob has turned on the player: its AI target (`NpcAi.target`), which
 /// is what a forget compares against.
 fn aim_at_player(world: &mut World) {
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .target = PLAYER;
+    world.comp_mut::<NpcAi>(MOB).target = PLAYER;
 }
 
 fn intention(world: &World) -> NpcIntention {
-    world
-        .objects
-        .get_component::<NpcAi>(&MOB)
-        .unwrap()
-        .intention
+    world.comp::<NpcAi>(MOB).intention
 }
 
 fn global_aggro(world: &World) -> i32 {
-    world
-        .objects
-        .get_component::<NpcAi>(&MOB)
-        .unwrap()
-        .global_aggro
+    world.comp::<NpcAi>(MOB).global_aggro
 }
 
 fn hate_count(world: &World) -> usize {
@@ -128,7 +116,7 @@ fn a_calm_mob_still_drifts_back_towards_its_spawn() {
     mob_hating_player(&mut world, 100.0);
     // Drag it well past `MAX_DRIFT_RANGE` from its spawn anchor.
     {
-        let pos = world.objects.get_component_mut::<Position>(&MOB).unwrap();
+        let pos = world.position_mut(MOB);
         pos.x = 900;
     }
     drain(&mut rx);
@@ -206,11 +194,7 @@ fn a_second_attacker_on_the_list_keeps_the_mob_engaged() {
     aim_at_player(&mut world);
     drain(&mut rx);
 
-    world
-        .objects
-        .get_component_mut::<Position>(&PLAYER)
-        .unwrap()
-        .x = 3 * 2048 + 100;
+    world.position_mut(PLAYER).x = 3 * 2048 + 100;
     visibility::update_region(&mut world, PLAYER);
 
     assert_eq!(hate_count(&world), 1, "only the departed target is dropped");
@@ -290,11 +274,7 @@ fn a_merchant_takes_no_damage_and_no_hate() {
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let merchant = NPC_OID + 1;
     add_test_npc(&mut world, merchant, MOB_ID + 1, "Merchant", 20, 100, 0, 0);
-    let hp = world
-        .objects
-        .get_component::<Vitals>(&merchant)
-        .unwrap()
-        .cur_hp;
+    let hp = world.vitals(merchant).cur_hp;
 
     combat::apply_physical_damage(
         &mut world,
@@ -303,7 +283,7 @@ fn a_merchant_takes_no_damage_and_no_hate() {
         10_000.0,
         combat::DamageHit::default(),
     );
-    let v = world.objects.get_component::<Vitals>(&merchant).unwrap();
+    let v = world.vitals(merchant);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, hp);
     assert_eq!(

@@ -235,11 +235,7 @@ fn polearm_with_mastery_sweeps_neighbours() {
     add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 55, 0, 0);
     add_test_npc(&mut world, NPC_OID + 2, 20001, "Monster", 5, 900, 0, 0);
     // Face them (heading 0 = +x).
-    world
-        .objects
-        .get_component_mut::<Position>(&ATTACKER)
-        .unwrap()
-        .heading = 0;
+    world.position_mut(ATTACKER).heading = 0;
     drain(&mut out);
 
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
@@ -268,11 +264,7 @@ fn each_swept_target_rolls_its_own_hit() {
     grant_hit_number(&mut world, 1.0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
     add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 55, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Position>(&ATTACKER)
-        .unwrap()
-        .heading = 0;
+    world.position_mut(ATTACKER).heading = 0;
     drain(&mut out);
 
     // Main: lands (0), no crit (99), random 0 (no shield, no shield roll).
@@ -308,11 +300,7 @@ fn sweep_is_capped_by_attack_count() {
             0,
         );
     }
-    world
-        .objects
-        .get_component_mut::<Position>(&ATTACKER)
-        .unwrap()
-        .heading = 0;
+    world.position_mut(ATTACKER).heading = 0;
     drain(&mut out);
 
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
@@ -333,11 +321,7 @@ fn sweep_respects_the_attack_angle() {
 
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0); // ahead (+x)
     add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, -40, 0, 0); // directly behind
-    world
-        .objects
-        .get_component_mut::<Position>(&ATTACKER)
-        .unwrap()
-        .heading = 0; // facing +x
+    world.position_mut(ATTACKER).heading = 0; // facing +x
     drain(&mut out);
 
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
@@ -365,11 +349,7 @@ fn focus_attack_gives_up_the_polearm_sweep() {
 
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
     add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 55, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Position>(&ATTACKER)
-        .unwrap()
-        .heading = 0;
+    world.position_mut(ATTACKER).heading = 0;
 
     // Focus Attack up: `PHYSICAL_POLEARM_TARGET_SINGLE` above 0.
     set_add_modifier(&mut world, ATTACKER, Stat::PhysicalPolearmTargetSingle, 1.0);
@@ -414,9 +394,7 @@ fn npc_mid_swing_does_not_swing_again() {
     assert_eq!(swings(&mut out), 1, "one swing while the first is running");
 
     let end = world
-        .objects
-        .get_component::<data::model::components::combat::AttackState>(&GUARD)
-        .expect("swing state")
+        .comp::<data::model::components::combat::AttackState>(GUARD)
         .attack_end_tick;
     world.tick = end;
     combat::do_auto_attack(&mut world, GUARD, NPC_OID);

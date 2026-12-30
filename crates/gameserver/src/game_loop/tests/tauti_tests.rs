@@ -11,7 +11,6 @@ use crate::game_loop::npc::death::npc_do_die;
 use data::model::command_channel::CommandChannel;
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;
-use data::model::components::stats::Vitals;
 
 const SCRIPT: &str = "TautiWarzone";
 const KEUCEREUS: i32 = 32548;
@@ -90,7 +89,7 @@ pub(super) fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str
 
 /// The player's blow that leaves `ratio` of the HP.
 pub(super) fn strike(world: &mut World, npc: i32, ratio: f64) {
-    let vitals = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+    let vitals = world.vitals_mut(npc);
     vitals.cur_hp = f64::from(vitals.max_hp) * ratio;
     combat::npc_receive_damage(world, npc, PLAYER, 1.0, combat::DamageHit::SKILL);
 }

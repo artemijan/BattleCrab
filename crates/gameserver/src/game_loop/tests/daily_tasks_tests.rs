@@ -10,11 +10,7 @@ use data::model::{MAX_VITALITY_POINTS, Player};
 use db::DbCommand;
 
 fn set_vitality(world: &mut World, oid: i32, points: i32) {
-    world
-        .objects
-        .get_component_mut::<Player>(&oid)
-        .unwrap()
-        .vitality_points = points;
+    world.player_mut(oid).vitality_points = points;
 }
 
 #[test]
@@ -138,11 +134,7 @@ fn a_pending_clan_leader_transfer_applies_on_the_weekly_reset() {
     assert_eq!(world.clans[&clan_id].leader_id, 3002, "leadership moved");
     assert_eq!(world.clans[&clan_id].new_leader_id, 0, "stamp cleared");
     assert!(
-        world
-            .objects
-            .get_component::<Player>(&3002)
-            .unwrap()
-            .clan_leader,
+        world.player(3002).clan_leader,
         "the new leader's flag is set"
     );
 }

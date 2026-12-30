@@ -8,7 +8,6 @@ use crate::game_loop::character::faction;
 use crate::game_loop::quests;
 use data::enums::Faction;
 use data::model::components::social::Quests;
-use data::model::components::space::Position;
 use network::client_packets::ex_opcodes as exop;
 use network::server_packets::sm_ids;
 
@@ -27,7 +26,7 @@ fn set_points(world: &mut World, points: i32) {
 
 /// A party mate holding `quest` at `cond`, standing `offset` from the player.
 pub(super) fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
-    let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
+    let p = world.position(PLAYER);
     let (x, y, z) = (p.x + offset, p.y, p.z);
     let _rx = ingame_player(world, 2, MATE, x, y, z);
     set_level(world, MATE, 85);
@@ -99,11 +98,7 @@ fn factions_window() {
     drain(&mut rx);
     let mut body = PLAYER.to_le_bytes().to_vec();
     body.push(1);
-    on_packet(
-        &mut world,
-        1,
-        ex_packet(exop::REQUEST_USER_FACTION_INFO, &body),
-    );
+    send_ex(&mut world, 1, exop::REQUEST_USER_FACTION_INFO, &body);
     let pkts = drain(&mut rx);
     let pkt = pkts
         .iter()

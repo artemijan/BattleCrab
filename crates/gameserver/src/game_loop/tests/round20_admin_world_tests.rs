@@ -3,7 +3,6 @@
 use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;
 
-use data::model::components::space::Position;
 use network::server_packets::sm_ids;
 
 const GM: i32 = 8301;
@@ -48,7 +47,7 @@ fn has_html(pkts: &[Vec<u8>]) -> bool {
 }
 
 fn pos_of(world: &World, oid: i32) -> (i32, i32, i32) {
-    let p = world.objects.get_component::<Position>(&oid).unwrap();
+    let p = world.position(oid);
     (p.x, p.y, p.z)
 }
 
@@ -400,11 +399,7 @@ fn recall_messages_and_jail() {
         vec!["Usage: //recall <playername>".to_string()]
     );
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PL)
-        .unwrap()
-        .jailed = true;
+    world.player_mut(PL).jailed = true;
     gm_cmd(&mut world, &format!("recall P{PL}"));
     assert_eq!(
         texts(&drain(&mut gm)),
@@ -412,11 +407,7 @@ fn recall_messages_and_jail() {
     );
     assert_eq!(pos_of(&world, PL).0, 5000, "stays in jail");
 
-    world
-        .objects
-        .get_component_mut::<Player>(&PL)
-        .unwrap()
-        .jailed = false;
+    world.player_mut(PL).jailed = false;
     drain(&mut pl);
     gm_cmd(&mut world, &format!("recall P{PL}"));
     assert_eq!(
@@ -654,10 +645,7 @@ fn debug_value_is_on_or_off() {
 fn movement_debug_refuses_while_moving() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     {
-        let speeds = world
-            .objects
-            .get_component_mut::<data::model::components::stats::Speeds>(&GM)
-            .unwrap();
+        let speeds = world.comp_mut::<data::model::components::stats::Speeds>(GM);
         speeds.run_spd = 100.0;
         speeds.running = true;
     }

@@ -119,14 +119,7 @@ fn a_confirmed_trade_takes_no_more_items() {
         &drain(&mut b),
         sm_ids::YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED
     ));
-    assert!(
-        world
-            .objects
-            .get_component::<Trade>(&B)
-            .unwrap()
-            .items
-            .is_empty()
-    );
+    assert!(world.comp::<Trade>(B).items.is_empty());
 }
 
 #[test]

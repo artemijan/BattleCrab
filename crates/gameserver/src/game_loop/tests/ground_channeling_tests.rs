@@ -78,13 +78,9 @@ fn ground_channel_burns_the_point_and_drains_mp() {
     add_test_npc(&mut world, outside, 20001, "Monster", 5, 900, 0, 0);
     // The fixture caster has 50 MP; give the channel room to breathe. The mob
     // gets a deep HP pool so it survives (a dead mob despawns mid-test).
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_mp = 10_000.0;
+    world.vitals_mut(CASTER).cur_mp = 10_000.0;
     {
-        let v = world.objects.get_component_mut::<Vitals>(&in_fire).unwrap();
+        let v = world.vitals_mut(in_fire);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
@@ -158,13 +154,9 @@ fn ticks_stop_when_the_cast_ends() {
     learn_skill(&mut world, CASTER, &skill);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 500, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_mp = 10_000.0;
+    world.vitals_mut(CASTER).cur_mp = 10_000.0;
     {
-        let v = world.objects.get_component_mut::<Vitals>(&mob).unwrap();
+        let v = world.vitals_mut(mob);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
@@ -199,18 +191,11 @@ fn a_mob_walking_in_mid_channel_burns() {
     // Starts outside the 200 circle around (500, 0)…
     add_test_npc(&mut world, latecomer, 20001, "Monster", 5, 850, 0, 0);
     {
-        let v = world
-            .objects
-            .get_component_mut::<Vitals>(&latecomer)
-            .unwrap();
+        let v = world.vitals_mut(latecomer);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_mp = 10_000.0;
+    world.vitals_mut(CASTER).cur_mp = 10_000.0;
 
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9202, false));
     advance_ticks(&mut world, 5);
@@ -322,16 +307,10 @@ fn channeling_cast_time_is_static() {
     };
 
     let hit_of = |world: &World, skill: &Skill| {
-        let p = world.objects.get_component::<Player>(&CASTER).unwrap();
-        let base = world
-            .objects
-            .get_component::<model::components::stats::BaseStats>(&CASTER)
-            .unwrap();
-        let mods = world
-            .objects
-            .get_component::<model::components::stats::StatModifiers>(&CASTER)
-            .unwrap();
-        let combat = world.objects.get_component::<CombatStats>(&CASTER).unwrap();
+        let p = world.player(CASTER);
+        let base = world.comp::<model::components::stats::BaseStats>(CASTER);
+        let mods = world.comp::<model::components::stats::StatModifiers>(CASTER);
+        let combat = world.comp::<CombatStats>(CASTER);
         formulas::timing::calc_cast_times(p, base, mods, combat, &world.data, skill, false, None)
     };
 
@@ -387,11 +366,7 @@ fn reagent_is_required_and_consumed_at_cast_start() {
         world.objects.has_component::<Casting>(&CASTER),
         "with a symbol it casts"
     );
-    let left = world
-        .objects
-        .get_component::<Inventory>(&CASTER)
-        .unwrap()
-        .count_of(8876);
+    let left = world.bag(CASTER).count_of(8876);
     assert_eq!(left, 1, "one symbol paid at cast start");
 }
 
@@ -472,11 +447,7 @@ fn start_stance(world: &mut World, client: u32, caster: i32, target: i32) {
     world
         .objects
         .add_components(&caster, TargetRef(Some(target)));
-    world
-        .objects
-        .get_component_mut::<Vitals>(&caster)
-        .unwrap()
-        .cur_mp = 10_000.0;
+    world.vitals_mut(caster).cur_mp = 10_000.0;
     handle_request_magic_skill_use(world, client, &magic_skill_use_body(STANCE, false));
 }
 
