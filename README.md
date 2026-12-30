@@ -85,4 +85,7 @@ the [conventions](docs/CONVENTIONS.md) first.
 
 ## License
 
-[MIT](LICENSE.md).
+Copyright (C) 2024 Artem Fedorov
+
+[GNU General Public License, version 3](LICENSE) or, at your option, any later
+version. Files that carry their own notice keep it.
