@@ -1,5 +1,5 @@
-//! Party matching rooms (G30) — slice 1: the waiting list, room creation and
-//! editing, and the two browse lists.
+//! Party matching rooms (G30): the waiting list, room creation and editing, the
+//! two browse lists, and joining, leaving, kicking, disbanding and inviting.
 
 use super::*;
 
@@ -7,6 +7,22 @@ use data::model::components::social::InMatchingRoom;
 use data::model::matching_room::MatchingMemberType;
 use network::server_packets::opcodes;
 use network::server_packets::sm_ids;
+
+/// `N` players of level 40 standing together, clients 1.. and objects 3001..;
+/// their queues are empty.
+fn room_world<const N: usize>() -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
+    let (mut world, ..) = test_world();
+    let mut rxs =
+        std::array::from_fn(|i| ingame_player(&mut world, i as u32 + 1, 3001 + i as i32, 0, 0, 0));
+    for (i, rx) in rxs.iter_mut().enumerate() {
+        set_level(&mut world, 3001 + i as i32, 40);
+        drain(rx);
+    }
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    (world, rxs)
+}
 
 /// `RequestPartyMatchConfig` body: page, location, level-filter.
 fn match_config_body(page: i32, location: i32, level_filter: i32) -> Vec<u8> {
@@ -162,10 +178,8 @@ fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
 }
 
 #[test]
-fn opening_the_board_registers_the_player_as_looking_for_party() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
+fn the_board_lists_a_player_as_looking_for_party_until_it_is_closed() {
+    let (mut world, [mut rx]) = room_world();
 
     assert!(!world.matching_rooms.is_waiting(3001));
     open_board(&mut world, 1);
@@ -180,13 +194,19 @@ fn opening_the_board_registers_the_player_as_looking_for_party() {
         .find(|p| p[0] == opcodes::LIST_PARTY_WAITING)
         .expect("the board answers with the room list");
     assert_eq!(parse_room_list(list).0, 0, "no rooms exist yet");
+
+    send_ex(
+        &mut world,
+        1,
+        cp::ex_opcodes::REQUEST_EXIT_PARTY_MATCHING_WAITING_ROOM,
+        &[],
+    );
+    assert!(!world.matching_rooms.is_waiting(3001), "closed again");
 }
 
 #[test]
 fn a_party_member_who_is_not_the_leader_cannot_browse() {
-    let (mut world, ..) = test_world();
-    let mut leader_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut member_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let (mut world, [mut leader_rx, mut member_rx]) = room_world();
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     drain(&mut leader_rx);
     drain(&mut member_rx);
@@ -203,40 +223,25 @@ fn a_party_member_who_is_not_the_leader_cannot_browse() {
     assert!(world.matching_rooms.is_waiting(3001));
 }
 
-#[test]
-fn exit_waiting_room_deregisters() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-    open_board(&mut world, 1);
-    assert!(world.matching_rooms.is_waiting(3001));
-
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_EXIT_PARTY_MATCHING_WAITING_ROOM,
-        &[],
-    );
-    assert!(!world.matching_rooms.is_waiting(3001));
-}
-
+/// The creator leads the new room and is no longer looking for a party. The
+/// packets go out in Java's order: the constructor's `addMember` (room info,
+/// member list) before `onRoomCreation` (room list, then the "created"
+/// message). The title is kept whole; only the history column is 21 wide.
 #[test]
 fn creating_a_room_leaves_the_waiting_list_and_sends_the_room_windows() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = room_world();
     open_board(&mut world, 1);
     drain(&mut rx);
 
-    create_room(&mut world, 1, 20, 60, 9, "hunting");
+    let title = "A party room title of thirty-two";
+    create_room(&mut world, 1, 20, 60, 9, title);
 
     let room_id = world
         .matching_rooms
         .room_id_of(3001)
         .expect("the creator leads the new room");
     let room = world.matching_rooms.get(room_id).unwrap();
-    assert_eq!(room.title, "hunting");
+    assert_eq!(room.title, title);
     assert_eq!((room.min_level, room.max_level), (20, 60));
     assert_eq!(room.max_members, 9);
     assert_eq!(room.all_members(), vec![3001]);
@@ -246,20 +251,25 @@ fn creating_a_room_leaves_the_waiting_list_and_sends_the_room_windows() {
     );
 
     let pkts = drain(&mut rx);
-    assert!(has_opcode(&pkts, opcodes::PARTY_ROOM_INFO));
-    assert!(has_opcode(&pkts, opcodes::LIST_PARTY_WAITING));
-    assert!(ids_after_opcode(&pkts, opcodes::EX).contains(&opcodes::EX_PARTY_ROOM_MEMBER));
+    let sent = |what: &str, is: fn(&[u8]) -> bool| {
+        pkts.iter()
+            .position(|p| is(p))
+            .unwrap_or_else(|| panic!("no {what}"))
+    };
+    let info = sent("room info", |p| p[0] == opcodes::PARTY_ROOM_INFO);
+    let members = sent("members", |p| is_ex(p, opcodes::EX_PARTY_ROOM_MEMBER));
+    let list = sent("room list", |p| p[0] == opcodes::LIST_PARTY_WAITING);
+    let created = sent("message", |p| p[0] == opcodes::SYSTEM_MESSAGE);
+    assert!(info < members, "room info, then the member list");
+    assert!(members < list, "the room window before the room list");
+    assert!(list < created, "the list, then the message");
     assert_eq!(
         ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::YOU_HAVE_CREATED_A_PARTY_ROOM]
     );
 
     // The creator is the room's PARTY_LEADER in its own member list.
-    let members = pkts
-        .iter()
-        .find(|p| is_ex(p, opcodes::EX_PARTY_ROOM_MEMBER))
-        .map(|p| parse_room_members(p))
-        .unwrap();
+    let members = parse_room_members(&pkts[members]);
     assert_eq!(members.0, MatchingMemberType::PartyLeader.id());
     assert_eq!(
         members.1,
@@ -269,13 +279,7 @@ fn creating_a_room_leaves_the_waiting_list_and_sends_the_room_windows() {
 
 #[test]
 fn a_second_player_sees_the_room_in_the_list() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [_a_rx, mut b_rx]) = room_world();
 
     create_room(&mut world, 1, 20, 60, 9, "hunting");
     drain(&mut b_rx);
@@ -297,16 +301,8 @@ fn a_second_player_sees_the_room_in_the_list() {
 fn my_level_range_filter_hides_rooms_that_do_not_span_the_browser() {
     // Guards the fix for Java's inverted MY_LEVEL_RANGE test, which would show
     // no room here at all.
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
+    let (mut world, [_a_rx, _b_rx, mut c_rx]) = room_world();
     set_level(&mut world, 3002, 70);
-    set_level(&mut world, 3003, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    drain(&mut c_rx);
 
     create_room(&mut world, 1, 20, 60, 9, "low"); // spans 40
     create_room(&mut world, 2, 65, 80, 9, "high"); // does not
@@ -341,10 +337,7 @@ fn my_level_range_filter_hides_rooms_that_do_not_span_the_browser() {
 
 #[test]
 fn the_leader_can_edit_the_room_and_everyone_gets_the_new_info() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = room_world();
     create_room(&mut world, 1, 20, 60, 9, "hunting");
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
     drain(&mut rx);
@@ -370,22 +363,9 @@ fn the_leader_can_edit_the_room_and_everyone_gets_the_new_info() {
 }
 
 #[test]
-fn a_non_leader_cannot_edit_the_room() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    create_room(&mut world, 1, 20, 60, 9, "hunting");
-    let room_id = world.matching_rooms.room_id_of(3001).unwrap();
-    world
-        .matching_rooms
-        .get_mut(room_id)
-        .unwrap()
-        .members
-        .push(3002);
+fn a_non_leader_can_neither_edit_nor_disband_the_room() {
+    let (mut world, [_a_rx, _b_rx]) = room_world();
+    let room_id = two_player_room(&mut world);
 
     send(
         &mut world,
@@ -394,23 +374,18 @@ fn a_non_leader_cannot_edit_the_room() {
         match_list_body(room_id, 5, 30, 45, 2, "hijacked"),
     );
     assert_eq!(world.matching_rooms.get(room_id).unwrap().title, "hunting");
+
+    disband_room(&mut world, 2, room_id);
+    assert_eq!(world.matching_rooms.rooms.len(), 1);
 }
 
 #[test]
 fn browsing_the_waiting_list_filters_by_level_class_and_name() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
+    let (mut world, [mut a_rx, _b_rx, _c_rx]) = room_world();
     set_level(&mut world, 3002, 70);
-    set_level(&mut world, 3003, 40);
     for (oid, class) in [(3001, 10), (3002, 10), (3003, 20)] {
         world.player_mut(oid).class_id = class;
     }
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    drain(&mut c_rx);
     for cid in [1, 2, 3] {
         open_board(&mut world, cid);
     }
@@ -447,10 +422,6 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3002"]);
 }
 
-// ---------------------------------------------------------------------------
-// Slice 2 — join, leave, kick, disband, invite
-// ---------------------------------------------------------------------------
-
 /// Drive a join of `room_id` (or, with 0, a location+level lookup).
 fn join_room(world: &mut World, client_id: u32, room_id: i32, location: i32, level: i32) {
     let mut w = PacketWriter::new();
@@ -472,15 +443,30 @@ fn two_player_room(world: &mut World) -> i32 {
     room_id
 }
 
+fn disband_room(world: &mut World, client_id: u32, room_id: i32) {
+    let mut w = PacketWriter::new();
+    w.write_i32(room_id);
+    w.write_i32(0); // Java reads and discards a second int
+    send_ex(
+        world,
+        client_id,
+        cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM,
+        &w.into_bytes(),
+    );
+}
+
+fn invite_to_room(world: &mut World, client_id: u32, name: &str) {
+    send_ex(
+        world,
+        client_id,
+        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
+        &name_body(name),
+    );
+}
+
 #[test]
 fn joining_a_room_notifies_both_sides() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
 
     create_room(&mut world, 1, 20, 60, 9, "hunting");
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
@@ -500,11 +486,8 @@ fn joining_a_room_notifies_both_sides() {
 
     // The leader is told someone entered and gets a refreshed member list.
     let a_pkts = drain(&mut a_rx);
-    assert!(
-        ids_after_opcode(&a_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_HAS_ENTERED_THE_PARTY_ROOM)
-    );
-    assert!(ids_after_opcode(&a_pkts, opcodes::EX).contains(&opcodes::EX_PARTY_ROOM_MEMBER));
+    assert!(has_sm(&a_pkts, sm_ids::C1_HAS_ENTERED_THE_PARTY_ROOM));
+    assert!(got(&a_pkts, opcodes::EX_PARTY_ROOM_MEMBER));
 
     // The joiner gets the room window + the member list, listed as a plain
     // waiting player (they are not in the leader's party).
@@ -525,69 +508,36 @@ fn joining_a_room_notifies_both_sides() {
     );
 }
 
+/// A joiner outside the level band is refused, and so is one too many: the cap
+/// of 2 counts the leader.
 #[test]
-fn a_joiner_outside_the_level_band_is_refused() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 75);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    create_room(&mut world, 1, 20, 60, 9, "hunting");
-    let room_id = world.matching_rooms.room_id_of(3001).unwrap();
-    drain(&mut b_rx);
+fn a_joiner_who_does_not_fit_the_room_is_refused() {
+    for (label, level, seats) in [("above the level band", 75, 9), ("no seat left", 40, 2)] {
+        let (mut world, [_a_rx, _b_rx, mut c_rx]) = room_world();
+        set_level(&mut world, 3003, level);
+        create_room(&mut world, 1, 20, 60, seats, "hunting");
+        let room_id = world.matching_rooms.room_id_of(3001).unwrap();
+        join_room(&mut world, 2, room_id, -1, 40);
+        drain(&mut c_rx);
 
-    join_room(&mut world, 2, room_id, -1, 75);
+        join_room(&mut world, 3, room_id, -1, level);
 
-    assert_eq!(
-        world.matching_rooms.get(room_id).unwrap().all_members(),
-        vec![3001]
-    );
-    assert_eq!(
-        ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_ENTER_THAT_PARTY_ROOM]
-    );
-}
-
-#[test]
-fn a_full_room_refuses_further_joiners() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    for oid in [3001, 3002, 3003] {
-        set_level(&mut world, oid, 40);
+        assert_eq!(
+            world.matching_rooms.get(room_id).unwrap().all_members(),
+            vec![3001, 3002],
+            "{label}"
+        );
+        assert_eq!(
+            ids_after_opcode(&drain(&mut c_rx), opcodes::SYSTEM_MESSAGE),
+            vec![sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_ENTER_THAT_PARTY_ROOM],
+            "{label}"
+        );
     }
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    drain(&mut c_rx);
-
-    create_room(&mut world, 1, 1, 80, 2, "duo"); // cap 2, leader included
-    let room_id = world.matching_rooms.room_id_of(3001).unwrap();
-    join_room(&mut world, 2, room_id, -1, 40);
-    drain(&mut c_rx);
-    join_room(&mut world, 3, room_id, -1, 40);
-
-    assert_eq!(
-        world.matching_rooms.get(room_id).unwrap().all_members(),
-        vec![3001, 3002]
-    );
-    assert_eq!(
-        ids_after_opcode(&drain(&mut c_rx), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_ENTER_THAT_PARTY_ROOM]
-    );
 }
 
 #[test]
 fn withdrawing_returns_the_member_to_the_waiting_list() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -610,26 +560,17 @@ fn withdrawing_returns_the_member_to_the_waiting_list() {
     assert!(!world.objects.has_component::<InMatchingRoom>(&3002));
 
     let b_pkts = drain(&mut b_rx);
-    assert!(
-        ids_after_opcode(&b_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_HAVE_EXITED_THE_PARTY_ROOM)
-    );
-    assert!(ids_after_opcode(&b_pkts, opcodes::EX).contains(&opcodes::EX_CLOSE_PARTY_ROOM));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_HAS_LEFT_THE_PARTY_ROOM)
-    );
+    assert!(has_sm(&b_pkts, sm_ids::YOU_HAVE_EXITED_THE_PARTY_ROOM));
+    assert!(got(&b_pkts, opcodes::EX_CLOSE_PARTY_ROOM));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::C1_HAS_LEFT_THE_PARTY_ROOM
+    ));
 }
 
 #[test]
 fn the_leader_can_kick_a_member() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -645,25 +586,19 @@ fn the_leader_can_kick_a_member() {
         world.matching_rooms.get(room_id).unwrap().all_members(),
         vec![3001]
     );
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_HAVE_BEEN_OUSTED_FROM_THE_PARTY_ROOM)
-    );
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_HAS_BEEN_KICKED_FROM_THE_PARTY_ROOM)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        sm_ids::YOU_HAVE_BEEN_OUSTED_FROM_THE_PARTY_ROOM
+    ));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::C1_HAS_BEEN_KICKED_FROM_THE_PARTY_ROOM
+    ));
 }
 
 #[test]
 fn a_member_cannot_kick_and_a_partymate_cannot_be_kicked() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, _b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
 
     // A non-leader kicking is ignored outright.
@@ -693,80 +628,34 @@ fn a_member_cannot_kick_and_a_partymate_cannot_be_kicked() {
         vec![3001, 3002],
         "a party-mate must be removed through the party UI"
     );
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_CANNOT_DISMISS_A_PARTY_MEMBER_BY_FORCE)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::YOU_CANNOT_DISMISS_A_PARTY_MEMBER_BY_FORCE
+    ));
 }
 
 #[test]
 fn the_leader_can_disband_the_room() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    let mut w = PacketWriter::new();
-    w.write_i32(room_id);
-    w.write_i32(0); // Java reads and discards a second int
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM,
-        &w.into_bytes(),
-    );
+    disband_room(&mut world, 1, room_id);
 
     assert!(world.matching_rooms.rooms.is_empty());
     for (rx, oid) in [(&mut a_rx, 3001), (&mut b_rx, 3002)] {
         let pkts = drain(rx);
-        assert!(
-            ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE)
-                .contains(&sm_ids::THE_PARTY_ROOM_HAS_BEEN_DISBANDED)
-        );
-        assert!(ids_after_opcode(&pkts, opcodes::EX).contains(&opcodes::EX_CLOSE_PARTY_ROOM));
+        assert!(has_sm(&pkts, sm_ids::THE_PARTY_ROOM_HAS_BEEN_DISBANDED));
+        assert!(got(&pkts, opcodes::EX_CLOSE_PARTY_ROOM));
         assert!(world.matching_rooms.is_waiting(oid));
         assert!(!world.objects.has_component::<InMatchingRoom>(&oid));
     }
 }
 
 #[test]
-fn a_non_leader_cannot_disband() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    let room_id = two_player_room(&mut world);
-
-    let mut w = PacketWriter::new();
-    w.write_i32(room_id);
-    w.write_i32(0);
-    send_ex(
-        &mut world,
-        2,
-        cp::ex_opcodes::REQUEST_DISMISS_PARTY_ROOM,
-        &w.into_bytes(),
-    );
-    assert_eq!(world.matching_rooms.rooms.len(), 1);
-}
-
-#[test]
 fn the_leader_leaving_promotes_the_next_member_and_announces_it() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [_a_rx, mut b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
     drain(&mut b_rx);
 
@@ -780,20 +669,17 @@ fn the_leader_leaving_promotes_the_next_member_and_announces_it() {
     let room = world.matching_rooms.get(room_id).unwrap();
     assert_eq!(room.leader, 3002);
     assert_eq!(room.all_members(), vec![3002]);
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::THE_LEADER_OF_THE_PARTY_ROOM_HAS_CHANGED)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        sm_ids::THE_LEADER_OF_THE_PARTY_ROOM_HAS_CHANGED
+    ));
 }
 
 #[test]
 fn a_solo_leader_leaving_deletes_the_room_without_a_leader_change_message() {
     // Java leaks the room here (see MatchingRoomManager::remove_member) and
     // still announces a leader change.
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = room_world();
     create_room(&mut world, 1, 1, 80, 9, "solo");
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
     drain(&mut rx);
@@ -811,121 +697,69 @@ fn a_solo_leader_leaving_deletes_the_room_without_a_leader_change_message() {
     assert!(!sms.contains(&sm_ids::THE_LEADER_OF_THE_PARTY_ROOM_HAS_CHANGED));
 }
 
+/// The invited player gets the dialog with the inviter's name and the room's
+/// title. A yes puts them in the room, a no is told to the inviter; either
+/// frees both sides for the next request.
 #[test]
-fn inviting_a_player_and_accepting_puts_them_in_the_room() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    create_room(&mut world, 1, 1, 80, 9, "hunting");
-    let room_id = world.matching_rooms.room_id_of(3001).unwrap();
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+fn a_room_invitation_is_accepted_or_declined() {
+    for accept in [true, false] {
+        let (mut world, [mut a_rx, mut b_rx]) = room_world();
+        create_room(&mut world, 1, 1, 80, 9, "hunting");
+        let room_id = world.matching_rooms.room_id_of(3001).unwrap();
+        drain(&mut b_rx);
 
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-        &name_body("P3002"),
-    );
-    let b_pkts = drain(&mut b_rx);
-    let ask = b_pkts
-        .iter()
-        .find(|p| is_ex(p, opcodes::EX_ASK_JOIN_PARTY_ROOM))
-        .expect("the invitation dialog");
-    let mut r = commons::network::PacketReader::new(&ask[3..]);
-    assert_eq!(r.read_string().unwrap(), "P3001");
-    assert_eq!(r.read_string().unwrap(), "hunting");
-    assert!(requester_of(&world, 3002).is_some());
+        invite_to_room(&mut world, 1, "P3002");
+        let b_pkts = drain(&mut b_rx);
+        let ask = b_pkts
+            .iter()
+            .find(|p| is_ex(p, opcodes::EX_ASK_JOIN_PARTY_ROOM))
+            .expect("the invitation dialog");
+        let mut r = commons::network::PacketReader::new(&ask[3..]);
+        assert_eq!(r.read_string().unwrap(), "P3001");
+        assert_eq!(r.read_string().unwrap(), "hunting");
+        assert!(requester_of(&world, 3002).is_some());
+        drain(&mut a_rx);
 
-    send_ex(
-        &mut world,
-        2,
-        cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM,
-        &int_body(1),
-    );
-    assert_eq!(
-        world.matching_rooms.get(room_id).unwrap().all_members(),
-        vec![3001, 3002]
-    );
-    assert!(
-        !requester_of(&world, 3002).is_some(),
-        "the request is released on both sides"
-    );
-    assert!(!own_request_pending(&world, 3001));
+        send_ex(
+            &mut world,
+            2,
+            cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM,
+            &int_body(i32::from(accept)),
+        );
+
+        let members = world.matching_rooms.get(room_id).unwrap().all_members();
+        assert_eq!(members.contains(&3002), accept);
+        assert!(members.contains(&3001));
+        assert_eq!(
+            ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
+                &sm_ids::THE_RECIPIENT_OF_YOUR_INVITATION_DID_NOT_ACCEPT_THE_PARTY_MATCHING_INVITATION
+            ),
+            !accept
+        );
+        assert!(requester_of(&world, 3002).is_none(), "accept {accept}");
+        assert!(!own_request_pending(&world, 3001), "accept {accept}");
+    }
 }
 
+/// Inviting without a room is dropped: Java builds `ExAskJoinPartyRoom` from
+/// `getMatchingRoom().getTitle()` with no null check. The target is looked up
+/// before anything else, so an unknown name still answers "not online".
 #[test]
-fn declining_an_invitation_tells_the_inviter_and_frees_both_slots() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    create_room(&mut world, 1, 1, 80, 9, "hunting");
-    let room_id = world.matching_rooms.room_id_of(3001).unwrap();
+fn inviting_without_a_room_is_dropped() {
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
 
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-        &name_body("P3002"),
-    );
-    drain(&mut a_rx);
-    send_ex(
-        &mut world,
-        2,
-        cp::ex_opcodes::ANSWER_JOIN_PARTY_ROOM,
-        &int_body(0),
-    );
-
-    assert_eq!(
-        world.matching_rooms.get(room_id).unwrap().all_members(),
-        vec![3001]
-    );
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE).contains(
-            &sm_ids::THE_RECIPIENT_OF_YOUR_INVITATION_DID_NOT_ACCEPT_THE_PARTY_MATCHING_INVITATION
-        )
-    );
-    assert!(!own_request_pending(&world, 3001));
-    assert!(!requester_of(&world, 3002).is_some());
-}
-
-#[test]
-fn inviting_without_a_room_is_dropped_rather_than_crashing() {
-    // Java builds ExAskJoinPartyRoom from `getMatchingRoom().getTitle()` with
-    // no null check.
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_ASK_JOIN_PARTY_ROOM,
-        &name_body("P3002"),
-    );
+    invite_to_room(&mut world, 1, "P3002");
     assert!(drain(&mut b_rx).is_empty());
-    assert!(!requester_of(&world, 3002).is_some());
+    assert!(requester_of(&world, 3002).is_none());
+
+    drain(&mut a_rx);
+    invite_to_room(&mut world, 1, "Nobody");
+    assert!(has_sm(&drain(&mut a_rx), sm_ids::THAT_PLAYER_IS_NOT_ONLINE));
 }
 
 #[test]
 fn logging_out_removes_the_player_from_the_room_and_the_waiting_list() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, _b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
     drain(&mut a_rx);
 
@@ -939,21 +773,15 @@ fn logging_out_removes_the_player_from_the_room_and_the_waiting_list() {
         !world.matching_rooms.is_waiting(3002),
         "the leaver must not be left advertising themselves"
     );
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_HAS_LEFT_THE_PARTY_ROOM)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::C1_HAS_LEFT_THE_PARTY_ROOM
+    ));
 }
 
 #[test]
 fn leaving_the_party_also_leaves_the_room() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     drain(&mut a_rx);
@@ -969,13 +797,7 @@ fn leaving_the_party_also_leaves_the_room() {
 
 #[test]
 fn accepting_a_party_invite_from_a_room_leader_joins_the_room() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    set_level(&mut world, 3001, 40);
-    set_level(&mut world, 3002, 40);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = room_world();
     create_room(&mut world, 1, 1, 80, 9, "hunting");
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
     drain(&mut a_rx);
@@ -1004,16 +826,7 @@ fn accepting_a_party_invite_from_a_room_leader_joins_the_room() {
 
 #[test]
 fn room_chat_reaches_every_member_and_nobody_else() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    for oid in [3001, 3002, 3003] {
-        set_level(&mut world, oid, 40);
-    }
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    drain(&mut c_rx);
+    let (mut world, [mut a_rx, mut b_rx, mut c_rx]) = room_world();
     two_player_room(&mut world);
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -1037,17 +850,51 @@ fn room_chat_reaches_every_member_and_nobody_else() {
 
 /// Java `_activeRequester`: who asked `oid`.
 fn requester_of(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<data::model::Player>(&oid)
-        .and_then(|p| p.active_request)
-        .map(|r| r.requester)
+    world.player(oid).active_request.map(|r| r.requester)
 }
 
 /// Java `_requestExpireTime > now`: `oid`'s own request is still running.
 fn own_request_pending(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&oid)
-        .is_some_and(|p| p.request_expire_tick > world.tick)
+    world.player(oid).request_expire_tick > world.tick
+}
+
+/// A room leader outside his own level band is refused, and no room is made
+/// (J, fixed: Java registers a leader-less room).
+#[test]
+fn a_room_leader_outside_his_band_is_refused() {
+    let (mut world, [mut rx]) = room_world();
+    create_room(&mut world, 1, 90, 99, 9, "hunt");
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_ENTER_THAT_PARTY_ROOM
+    ));
+    assert!(world.matching_rooms.room_id_of(3001).is_none());
+}
+
+/// J, fixed: Java's oust reads the *leader's* party for both sides, so a room
+/// leader in any party could kick nobody. Only a partymate is protected.
+#[test]
+fn a_room_leader_in_a_party_can_kick_a_member_outside_it() {
+    let (mut world, [mut a_rx, mut b_rx, _c_rx]) = room_world();
+    make_party(&mut world, &[3001, 3003], LootRule::FindersKeepers);
+    let room_id = two_player_room(&mut world);
+    assert_eq!(world.matching_rooms.room_id_of(3002), Some(room_id));
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    send_ex(
+        &mut world,
+        1,
+        cp::ex_opcodes::REQUEST_OUST_FROM_PARTY_ROOM,
+        &int_body(3002),
+    );
+    assert_eq!(world.matching_rooms.room_id_of(3002), None);
+    assert!(!has_sm(
+        &drain(&mut a_rx),
+        sm_ids::YOU_CANNOT_DISMISS_A_PARTY_MEMBER_BY_FORCE
+    ));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        sm_ids::YOU_HAVE_BEEN_OUSTED_FROM_THE_PARTY_ROOM
+    ));
 }

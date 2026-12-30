@@ -36,10 +36,8 @@ fn spawn_nurse(world: &mut World, oid: i32, master: i32) {
     world
         .objects
         .add_components(&oid, crate::game_loop::npc::minions::MinionOf(master));
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-    }
+    let v = world.vitals_mut(oid);
+    (v.max_mp, v.cur_mp) = (10_000, 10_000.0);
 }
 
 /// `add_test_npc` gives every NPC 100 HP regardless of its template, so a test
@@ -100,89 +98,36 @@ fn the_queen_spawns_her_nurses_and_royal_guards() {
     );
 }
 
-/// A wounded Queen is healed by her nurses.
-#[test]
-fn nurses_heal_a_wounded_queen() {
-    let (mut world, _db, _l) = queen_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-    spawn_nurse(&mut world, QUEEN_OID + 1, QUEEN_OID);
-    let wounded = wound_to_half(&mut world, QUEEN_OID);
-
-    queen_ant::handle_heal_tick(&mut world, QUEEN_OID);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
-
-    assert!(hp(&world, QUEEN_OID) > wounded, "the Queen was healed");
-}
-
 /// **The larva takes priority.** With both wounded, the nurses heal the larva
 /// and the Queen goes untended — which is the fight: leave the larva up and
-/// you are fighting a Queen whose healers are busy.
-#[test]
-fn the_larva_takes_priority_over_the_queen() {
-    let (mut world, _db, _l) = queen_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-    spawn_nurse(&mut world, QUEEN_OID + 1, QUEEN_OID);
-    queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
-    let larva = find_npc_object_id(&mut world, LARVA).unwrap();
-
-    let queen_before = wound_to_half(&mut world, QUEEN_OID);
-    let larva_before = wound_to_half(&mut world, larva);
-
-    queen_ant::handle_heal_tick(&mut world, QUEEN_OID);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
-
-    assert!(hp(&world, larva) > larva_before, "the larva was healed");
-    assert_eq!(hp(&world, QUEEN_OID), queen_before, "and the Queen was not");
-}
-
-/// With the larva dead, the nurses switch to the Queen — the same rotation,
-/// different target, which is what killing the larva buys the party.
-#[test]
-fn killing_the_larva_frees_the_nurses_for_the_queen() {
-    let (mut world, _db, _l) = queen_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-    spawn_nurse(&mut world, QUEEN_OID + 1, QUEEN_OID);
-    queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
-    let larva = find_npc_object_id(&mut world, LARVA).unwrap();
-
-    let wounded = wound_to_half(&mut world, QUEEN_OID);
-    world.vitals_mut(larva).dead = true;
-
-    queen_ant::handle_heal_tick(&mut world, QUEEN_OID);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
-
-    assert!(
-        hp(&world, QUEEN_OID) > wounded,
-        "the nurses turned to the Queen"
-    );
-}
-
-/// A nurse belonging to a *different* master is not part of this Queen's
+/// you are fighting a Queen whose healers are busy. Killing it turns them to
+/// the Queen. A nurse belonging to a *different* master is not part of this
 /// rotation — the lookup is by master, not by npc id.
 #[test]
-fn a_nurse_of_another_master_does_not_heal_this_queen() {
+fn her_own_nurses_heal_the_larva_first_and_then_the_queen() {
     let (mut world, _db, _l) = queen_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-    // Nurse owned by someone else entirely.
-    spawn_nurse(&mut world, QUEEN_OID + 1, QUEEN_OID + 999);
-    let wounded = wound_to_half(&mut world, QUEEN_OID);
+    // At home, where the leash leaves her be.
+    let (x, y, z) = queen_ant::QUEEN_HOME;
+    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, x, y, z);
+    queen_ant::on_queen_spawned(&mut world, QUEEN_OID); // starts the 1 s beat
+    let larva = find_npc_object_id(&mut world, LARVA).unwrap();
+    let queen_hp = wound_to_half(&mut world, QUEEN_OID);
+    let larva_hp = wound_to_half(&mut world, larva);
+    let both = |world: &World| (hp(world, larva), hp(world, QUEEN_OID));
 
-    queen_ant::handle_heal_tick(&mut world, QUEEN_OID);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
+    spawn_nurse(&mut world, QUEEN_OID + 500, QUEEN_OID + 999);
+    advance_ticks(&mut world, 60);
+    assert_eq!(both(&world), (larva_hp, queen_hp), "not her nurse, no heal");
 
-    assert_eq!(
-        hp(&world, QUEEN_OID),
-        wounded,
-        "not this Queen's nurse, no heal"
-    );
+    spawn_nurse(&mut world, QUEEN_OID + 501, QUEEN_OID);
+    advance_ticks(&mut world, 60);
+    let (larva_now, queen_now) = both(&world);
+    assert!(larva_now > larva_hp, "the larva was healed");
+    assert_eq!(queen_now, queen_hp, "and the Queen was not");
+
+    mark_dead(&mut world, larva);
+    advance_ticks(&mut world, 60);
+    assert!(hp(&world, QUEEN_OID) > queen_hp, "the nurses turned to her");
 }
 
 /// The larva is rooted but mortal: Salvation's `onSpawn` is
@@ -399,116 +344,68 @@ fn nurse_faction_call_heals_the_hurt_caller() {
 }
 
 /// Round 6: Java `onAggroRangeEnter` — a player more than 8 levels above one of
-/// her NPCs who walks into its range is cursed one time in four (4515 for a
-/// fighter, 4215 for a mage), and the NPC stops hating them either way.
+/// her NPCs who walks into its range is cursed one time in four (a fighter is
+/// petrified by 4515, a mage silenced by 4215), and the NPC stops hating them
+/// either way.
 #[test]
-fn an_overlevelled_player_entering_her_range_is_cursed() {
+fn an_overlevelled_player_entering_her_range_is_cursed_by_class() {
     use crate::game_loop::skills::abnormal::has_buff;
     const PLAYER: i32 = 9960;
-    let (mut world, _db, _l) = queen_world();
-    for id in [4215, 4515] {
-        world.data.skill_data.insert_for_test(Skill {
-            id,
-            level: 1,
-            abnormal_time: 120,
-            abnormal_type: format!("CURSE_{id}"),
-            effects: vec![model::skill::effects::SkillEffect::BlockActions {
-                allowed_skills: vec![],
-            }],
-            ..Default::default()
-        });
-    }
-    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 60, 0, 0);
-    let seed_hate = |world: &mut World| {
-        world.objects.add_components(
-            &QUEEN_OID,
-            model::npc::AggroList(
-                [(
-                    PLAYER,
-                    model::npc::AggroInfo {
-                        hate: 1.0,
-                        damage: 0.0,
-                    },
-                )]
-                .into_iter()
-                .collect(),
-            ),
+    // Human Fighter before the Queen, Human Mystic before a nurse.
+    for (class_id, npc_id, curse, other) in [(0, QUEEN, 4515, 4215), (10, NURSE, 4215, 4515)] {
+        let (mut world, _db, _l) = queen_world();
+        for id in [4215, 4515] {
+            world.data.skill_data.insert_for_test(Skill {
+                id,
+                abnormal_time: 120,
+                abnormal_type: format!("CURSE_{id}"),
+                effects: vec![model::skill::effects::SkillEffect::BlockActions {
+                    allowed_skills: vec![],
+                }],
+                ..Default::default()
+            });
+        }
+        let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+        world.player_mut(PLAYER).class_id = class_id;
+        add_test_npc(&mut world, QUEEN_OID, npc_id, "Monster", 40, 60, 0, 0);
+        let enter = |world: &mut World| {
+            queen_ant::on_aggro_range_enter(world, QUEEN_OID, npc_id, PLAYER);
+        };
+
+        // Exactly 8 above: nothing, not even a roll.
+        world.player_mut(PLAYER).level = 48;
+        add_hate(&mut world, QUEEN_OID, PLAYER, 1.0, 0.0);
+        enter(&mut world);
+        assert_eq!(
+            hate_on(&world, QUEEN_OID, PLAYER),
+            1.0,
+            "{curse}: 48 vs 40 is not cursed"
         );
-    };
-    let hate = |world: &World| {
-        world
-            .objects
-            .get_component::<model::npc::AggroList>(&QUEEN_OID)
-            .and_then(|a| a.0.get(&PLAYER).map(|e| e.hate))
-    };
 
-    // Exactly 8 above: nothing, not even a roll.
-    {
-        let p = world.player_mut(PLAYER);
-        p.level = 48;
-        p.class_id = 0; // Human Fighter
+        // Nine above, the 1-in-4 misses: no curse, but the hate is dropped.
+        world.player_mut(PLAYER).level = 49;
+        world.force_rolls([1]);
+        enter(&mut world);
+        assert!(!has_buff(&world, PLAYER, curse), "{curse}: missed");
+        assert_eq!(
+            hate_on(&world, QUEEN_OID, PLAYER),
+            0.0,
+            "{curse}: stopHating either way"
+        );
+
+        // The roll lands.
+        world.force_rolls([0]);
+        enter(&mut world);
+        assert!(has_buff(&world, PLAYER, curse), "class {class_id}: {curse}");
+        assert!(!has_buff(&world, PLAYER, other), "class {class_id}");
+
+        // Already carrying it: no second roll is taken.
+        world.force_rolls([0]);
+        enter(&mut world);
+        assert_eq!(
+            world.forced_rolls_len(),
+            1,
+            "{curse}: the abnormal check comes first"
+        );
     }
-    seed_hate(&mut world);
-    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
-    assert_eq!(hate(&world), Some(1.0), "48 vs 40 is not cursed");
-
-    // Nine above, the 1-in-4 misses: no curse, but the hate is dropped.
-    world
-        .objects
-        .get_component_mut::<Player>(&PLAYER)
-        .unwrap()
-        .level = 49;
-    world.force_rolls([1]);
-    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
-    assert!(!has_buff(&world, PLAYER, 4515));
-    assert_eq!(hate(&world), Some(0.0), "stopHating either way");
-
-    // The roll lands: a fighter is petrified.
-    seed_hate(&mut world);
-    world.force_rolls([0]);
-    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
-    assert!(has_buff(&world, PLAYER, 4515), "a fighter gets RAID_CURSE2");
-    assert!(!has_buff(&world, PLAYER, 4215));
-
-    // Already carrying it: no second roll is taken.
-    world.force_rolls([0]);
-    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID, QUEEN, PLAYER);
-    assert_eq!(
-        world.forced_rolls_len(),
-        1,
-        "the abnormal check comes first"
-    );
-    world.clear_forced_rolls();
-}
-
-/// Round 6: a mage walking into her range is silenced (4215), not petrified.
-#[test]
-fn an_overlevelled_mage_entering_her_range_is_silenced() {
-    use crate::game_loop::skills::abnormal::has_buff;
-    const PLAYER: i32 = 9961;
-    let (mut world, _db, _l) = queen_world();
-    for id in [4215, 4515] {
-        world.data.skill_data.insert_for_test(Skill {
-            id,
-            level: 1,
-            abnormal_time: 120,
-            abnormal_type: format!("CURSE_{id}"),
-            effects: vec![model::skill::effects::SkillEffect::BlockActions {
-                allowed_skills: vec![],
-            }],
-            ..Default::default()
-        });
-    }
-    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    add_test_npc(&mut world, QUEEN_OID + 1, NURSE, "Monster", 40, 60, 0, 0);
-    {
-        let p = world.player_mut(PLAYER);
-        p.level = 60;
-        p.class_id = 10; // Human Mystic
-    }
-    world.force_rolls([0]);
-    queen_ant::on_aggro_range_enter(&mut world, QUEEN_OID + 1, NURSE, PLAYER);
-    assert!(has_buff(&world, PLAYER, 4215), "a mage gets RAID_CURSE");
-    assert!(!has_buff(&world, PLAYER, 4515));
 }

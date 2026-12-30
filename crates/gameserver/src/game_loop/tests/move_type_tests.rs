@@ -96,29 +96,8 @@ fn cp_gain_per_tick(world: &mut World) -> f64 {
 // The movement multiplier
 // ---------------------------------------------------------------------------
 
-/// The "Calculate Movement bonus" block, identical in all three regen
-/// finalizers. The load-bearing oddity: **walking falls through every branch**
-/// and gets no multiplier, so walking regen (×1.0) is *worse* than standing
-/// still (×1.1). That is Java as written.
-#[test]
-fn movement_regen_multipliers_match_java() {
-    assert_eq!(movement_regen_multiplier(MoveType::Sitting), 1.5);
-    assert_eq!(movement_regen_multiplier(MoveType::Standing), 1.1);
-    assert_eq!(movement_regen_multiplier(MoveType::Running), 0.7);
-    assert_eq!(
-        movement_regen_multiplier(MoveType::Walking),
-        1.0,
-        "walking gets no multiplier at all"
-    );
-    assert!(
-        movement_regen_multiplier(MoveType::Walking)
-            < movement_regen_multiplier(MoveType::Standing),
-        "walking regenerates slower than standing still — Java's fall-through, not a bug"
-    );
-}
-
 /// `Creature.getMoveType`: moving+running → Running, moving alone → Walking,
-/// otherwise Standing. (Sitting has no source on this port.)
+/// otherwise Standing.
 #[test]
 fn move_type_follows_movement_and_run_flag() {
     let (mut world, _db, _l) = cast_test_world();
@@ -138,113 +117,63 @@ fn move_type_follows_movement_and_run_flag() {
     assert_eq!(move_type_of(&world, PLAYER), MoveType::Walking);
 }
 
-/// The regen rate actually tracks the move type. Before this slice the port
-/// hard-coded the standing 1.1 for every state, so a running player
-/// regenerated ~57% faster than they should have.
+/// The "Calculate Movement bonus" block, identical in all three regen
+/// finalizers. **Walking falls through every branch** and gets no multiplier,
+/// so it regenerates slower than standing still: Java as written, not a bug.
+/// The port once hard-coded the standing 1.1 for every state.
 #[test]
 fn regen_rate_tracks_the_move_type() {
+    assert_eq!(movement_regen_multiplier(MoveType::Walking), 1.0);
     let (mut world, _db, _l) = regen_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    set_moving(&mut world, PLAYER, false, false);
-    let standing = hp_gain_per_tick(&mut world);
     set_moving(&mut world, PLAYER, true, false);
     let walking = hp_gain_per_tick(&mut world);
-    set_moving(&mut world, PLAYER, true, true);
-    let running = hp_gain_per_tick(&mut world);
+    assert!(walking > 0.0);
 
-    assert!(
-        standing > walking,
-        "standing ({standing}) beats walking ({walking})"
-    );
-    assert!(
-        walking > running,
-        "walking ({walking}) beats running ({running})"
-    );
-    // The ratios are the raw multipliers: 1.1 / 1.0 / 0.7.
-    assert!(
-        (standing / walking - 1.1).abs() < 1e-6,
-        "standing/walking == 1.1, got {}",
-        standing / walking
-    );
-    assert!(
-        (running / walking - 0.7).abs() < 1e-6,
-        "running/walking == 0.7, got {}",
-        running / walking
-    );
+    for (label, moving, running, sitting, ratio) in [
+        ("standing", false, false, false, 1.1),
+        ("running", true, true, false, 0.7),
+        ("sitting", false, false, true, 1.5),
+    ] {
+        set_moving(&mut world, PLAYER, moving, running);
+        world.player_mut(PLAYER).sitting = sitting;
+        let got = hp_gain_per_tick(&mut world) / walking;
+        assert!((got - ratio).abs() < 1e-6, "{label}: {got} of walking");
+    }
 }
 
 // ---------------------------------------------------------------------------
 // The regen stat pipeline (`HpRegen`/`MpRegen`/`CpRegen`)
 // ---------------------------------------------------------------------------
 
-/// The gap this slice closes on the way past: `regen_player` never consulted
-/// `StatModifiers`, so a flat `HpRegen` buff changed nothing. Java ends every
-/// regen finalizer in `Stat.defaultValue` = `mul*base + add + moveTypeValue`.
+/// `regen_player` never consulted `StatModifiers`, so the regen buffs changed
+/// nothing. Java ends each of the three finalizers in `Stat.defaultValue` =
+/// `mul*base + add + moveTypeValue`: a `Per` modifier (Focus Mind 191)
+/// multiplies the base, not the flat `Diff` (Regeneration 1044) beside it.
 #[test]
-fn hp_regen_stat_modifiers_now_reach_the_regen_tick() {
-    let (mut world, _db, _l) = regen_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    set_moving(&mut world, PLAYER, false, false);
+fn regen_stat_modifiers_reach_the_regen_tick() {
+    let pools: [(Stat, fn(&mut World) -> f64); 3] = [
+        (Stat::RegenerateHpRate, hp_gain_per_tick),
+        (Stat::RegenerateMpRate, mp_gain_per_tick),
+        (Stat::RegenerateCpRate, cp_gain_per_tick),
+    ];
+    for (stat, gain) in pools {
+        let (mut world, _db, _l) = regen_world();
+        let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        set_moving(&mut world, PLAYER, false, false);
 
-    let bare = hp_gain_per_tick(&mut world);
-
-    // A flat +10 `HpRegen` (Java `Diff` mode), as Regeneration 1044 grants.
-    set_add_modifier(&mut world, PLAYER, Stat::RegenerateHpRate, 10.0);
-    let buffed = hp_gain_per_tick(&mut world);
-    assert!(
-        (buffed - bare - 10.0).abs() < 1e-6,
-        "a flat +10 adds exactly 10: {bare} -> {buffed}"
-    );
-
-    // And a `Per` modifier multiplies the base, not the already-added flat.
-    world
-        .objects
-        .get_component_mut::<StatModifiers>(&PLAYER)
-        .unwrap()
-        .add
-        .clear();
-    set_mul_modifier(&mut world, PLAYER, Stat::RegenerateHpRate, 2.0);
-    let doubled = hp_gain_per_tick(&mut world);
-    assert!(
-        (doubled - bare * 2.0).abs() < 1e-6,
-        "×2 doubles the base: {bare} -> {doubled}"
-    );
-}
-
-/// The same for MP — `MpRegen` is the bigger of the two families (12 learnable
-/// skills: Focus Mind 191, Mana Recovery 214, Armor Mastery 142, …).
-#[test]
-fn mp_regen_stat_modifiers_now_reach_the_regen_tick() {
-    let (mut world, _db, _l) = regen_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    set_moving(&mut world, PLAYER, false, false);
-
-    let bare = mp_gain_per_tick(&mut world);
-    set_add_modifier(&mut world, PLAYER, Stat::RegenerateMpRate, 7.0);
-    let buffed = mp_gain_per_tick(&mut world);
-    assert!(
-        (buffed - bare - 7.0).abs() < 1e-6,
-        "a flat +7 MP regen lands: {bare} -> {buffed}"
-    );
-}
-
-/// And for CP, whose finalizer is a function of its own.
-#[test]
-fn cp_regen_stat_modifiers_reach_the_regen_tick() {
-    let (mut world, _db, _l) = regen_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    set_moving(&mut world, PLAYER, false, false);
-
-    let bare = cp_gain_per_tick(&mut world);
-    assert!(bare > 0.0, "sanity: CP regenerates");
-    set_mul_modifier(&mut world, PLAYER, Stat::RegenerateCpRate, 2.0);
-    set_add_modifier(&mut world, PLAYER, Stat::RegenerateCpRate, 5.0);
-    let buffed = cp_gain_per_tick(&mut world);
-    assert!(
-        (buffed - (bare * 2.0 + 5.0)).abs() < 1e-6,
-        "×2 on the base, then the flat +5: {bare} -> {buffed}"
-    );
+        let bare = gain(&mut world);
+        assert!(bare > 0.0, "{stat:?} regenerates");
+        for (add, mul) in [(5.0, 1.0), (0.0, 2.0), (5.0, 2.0)] {
+            set_add_modifier(&mut world, PLAYER, stat, add);
+            set_mul_modifier(&mut world, PLAYER, stat, mul);
+            let buffed = gain(&mut world);
+            assert!(
+                (buffed - (bare * mul + add)).abs() < 1e-6,
+                "{stat:?} x{mul} +{add}: {bare} -> {buffed}"
+            );
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

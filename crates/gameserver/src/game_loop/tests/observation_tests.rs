@@ -44,38 +44,29 @@ fn observe(world: &mut World, param: &str) {
     bypass(world, CID, &format!("npc_{TOWER_OID}_observe {param}"));
 }
 
-fn pos_of(world: &World) -> (i32, i32, i32) {
-    let p = world.position(PLAYER);
-    (p.x, p.y, p.z)
-}
-
-fn adena(world: &World) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .map(|i| i.adena())
-        .unwrap_or(0)
-}
-
 /// Pay the fee, get moved to the seat and put into free-look — then come back
 /// to exactly where you started.
 #[test]
 fn a_tower_seat_is_bought_entered_and_left() {
     let (mut world, mut rx) = tower_world();
     inventory::add_inventory_item(&mut world, PLAYER, 57, 1000).unwrap();
-    let home = pos_of(&world);
+    let home = at(&world, PLAYER);
     drain(&mut rx);
 
     observe(&mut world, "18");
 
-    assert_eq!(adena(&world), 1000 - SEAT_COST, "the seat is paid for");
+    assert_eq!(
+        adena_of(&world, PLAYER),
+        1000 - SEAT_COST,
+        "the seat is paid for"
+    );
     assert!(
         world.objects.has_component::<Observing>(&PLAYER),
         "and the viewer is observing"
     );
     // X/Y exactly; Z is compared loosely because `teleport_player` snaps the
     // arrival to the geodata surface, as every teleport in the port does.
-    let seat = pos_of(&world);
+    let seat = at(&world, PLAYER);
     assert_eq!((seat.0, seat.1), (COLISEUM_A.0, COLISEUM_A.1), "the seat");
     assert!(
         (seat.2 - COLISEUM_A.2).abs() <= 32,
@@ -94,7 +85,7 @@ fn a_tower_seat_is_bought_entered_and_left() {
         !world.objects.has_component::<Observing>(&PLAYER),
         "no longer observing"
     );
-    let back = pos_of(&world);
+    let back = at(&world, PLAYER);
     assert_eq!(
         (back.0, back.1),
         (home.0, home.1),
@@ -117,14 +108,18 @@ fn a_tower_seat_is_bought_entered_and_left() {
 fn a_seat_that_cannot_be_paid_for_is_not_entered() {
     let (mut world, mut rx) = tower_world();
     inventory::add_inventory_item(&mut world, PLAYER, 57, SEAT_COST - 1).unwrap();
-    let home = pos_of(&world);
+    let home = at(&world, PLAYER);
     drain(&mut rx);
 
     observe(&mut world, "18");
 
     assert!(!world.objects.has_component::<Observing>(&PLAYER));
-    assert_eq!(pos_of(&world), home, "nobody moved");
-    assert_eq!(adena(&world), SEAT_COST - 1, "and nothing was taken");
+    assert_eq!(at(&world, PLAYER), home, "nobody moved");
+    assert_eq!(
+        adena_of(&world, PLAYER),
+        SEAT_COST - 1,
+        "and nothing was taken"
+    );
 }
 
 /// A summon would be stranded by the teleport, so Java refuses first.
@@ -143,7 +138,7 @@ fn a_player_with_a_summon_is_refused() {
         !world.objects.has_component::<Observing>(&PLAYER),
         "refused while a summon is out"
     );
-    assert_eq!(adena(&world), 1000, "and nothing was charged");
+    assert_eq!(adena_of(&world, PLAYER), 1000, "and nothing was charged");
 }
 
 /// The index is range-checked against the table, and the bypass only answers
@@ -163,7 +158,7 @@ fn a_bad_index_or_a_non_tower_buys_nothing() {
         !world.objects.has_component::<Observing>(&PLAYER),
         "no index"
     );
-    assert_eq!(adena(&world), 1000);
+    assert_eq!(adena_of(&world, PLAYER), 1000);
 
     // The same command at an ordinary NPC.
     let other = TOWER_OID + 1;
@@ -173,7 +168,7 @@ fn a_bad_index_or_a_non_tower_buys_nothing() {
         !world.objects.has_component::<Observing>(&PLAYER),
         "only a BroadcastingTower sells seats"
     );
-    assert_eq!(adena(&world), 1000);
+    assert_eq!(adena_of(&world, PLAYER), 1000);
 }
 
 /// `Action.runImpl`'s observer gate: a spectator clicks nothing. Without it the
@@ -188,7 +183,7 @@ fn a_spectator_cannot_click_anything() {
     inventory::add_inventory_item(&mut world, PLAYER, 57, 1000).unwrap();
     observe(&mut world, "18");
     assert!(world.objects.has_component::<Observing>(&PLAYER));
-    let seat = pos_of(&world);
+    let seat = at(&world, PLAYER);
     let neighbour = TOWER_OID + 5;
     add_test_npc(
         &mut world,

@@ -2,24 +2,39 @@ use super::*;
 use crate::game_loop::character::player_info;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::npc::doors;
+use data::model::siege::Siege;
+
+fn siege_in_progress(castle_id: i32) -> Siege {
+    let mut siege = Siege::new(castle_id);
+    siege.in_progress = true;
+    siege
+}
+
+/// (auto-attackable, relation bits) for the RelationChanged about `about`:
+/// the `SEND_MULTI` form, whose first entry starts after the count.
+fn relation_about(pkts: &[Vec<u8>], about: i32) -> Option<(u8, i32)> {
+    let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    pkts.iter()
+        .find(|p| {
+            p[0] == server_packets::opcodes::RELATION_CHANGED && p[1] == 0x04 && int(p, 4) == about
+        })
+        .map(|p| (p[12], int(p, 8)))
+}
 
 /// Melee-attacking a player inside a peace zone is refused with the peaceful-
-/// zone message (`Creature.onForcedAttack`), and no attack intent is set.
+/// zone message (`Creature.onForcedAttack`), and no attack intent is set;
+/// outside one the same attack sets it (the swing then flags the attacker on
+/// landing, covered by the combat path).
 #[test]
-fn melee_player_in_peace_zone_is_refused() {
-    use data::model::components::combat::Intent;
+fn melee_on_a_player_is_refused_only_in_a_peace_zone() {
+    use data::model::PlayerIntent;
     use data::model::components::space::ZoneFlags;
     let (mut world, ..) = test_world();
     let mut a_rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 30, 0, 0);
-    // Both inside a peace zone.
-    world
-        .objects
-        .get_component_mut::<ZoneFlags>(&5001)
-        .unwrap()
-        .mask = data::zone_data::ZoneKind::Peace.bit();
-    world.comp_mut::<ZoneFlags>(5002).mask = data::zone_data::ZoneKind::Peace.bit();
-    // Select first, then the attack-click.
+    for oid in [5001, 5002] {
+        world.comp_mut::<ZoneFlags>(oid).mask = data::zone_data::ZoneKind::Peace.bit();
+    }
     combat::start_attack_intent(&mut world, 1, 5001, 5002);
 
     assert!(
@@ -34,20 +49,11 @@ fn melee_player_in_peace_zone_is_refused() {
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL
     );
-}
 
-/// Melee-attacking a player outside a peace zone sets the attack intent (the
-/// swing then flags the attacker on landing, covered by the combat path).
-#[test]
-fn melee_player_outside_peace_zone_starts_attack() {
-    use data::model::PlayerIntent;
-    use data::model::components::combat::Intent;
-    let (mut world, ..) = test_world();
-    let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 5002, 30, 0, 0);
-
+    for oid in [5001, 5002] {
+        world.comp_mut::<ZoneFlags>(oid).mask = 0;
+    }
     combat::start_attack_intent(&mut world, 1, 5001, 5002);
-
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&5001).map(|i| i.0),
@@ -60,100 +66,80 @@ fn melee_player_outside_peace_zone_starts_attack() {
 }
 
 /// Hostile casts between players are refused while either side stands in a
-/// peace zone (`Enemy`/`EnemyOnly.java` → SM 2167), while friendly skills
-/// still land; revalidation pushes the peace compass code.
+/// peace zone (`Enemy`/`EnemyOnly.java` → SM 2167), and go through once both
+/// stand outside; friendly skills still land either way. Revalidation pushes
+/// the peace compass code.
 #[test]
 fn peace_zone_blocks_hostile_casts_between_players() {
-    let (mut world, ..) = cast_test_world();
-    insert_zone(
-        &mut world,
-        data::zone_data::ZoneKind::Peace,
-        -500,
-        500,
-        -500,
-        500,
-    );
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    zones::revalidate_zone(&mut world, 3001, true);
-    zones::revalidate_zone(&mut world, 3002, true);
+    use server_packets::compass_zone;
+    for (what, caster_x, target_x, refused) in [
+        ("both inside", 100, 150, true),
+        ("only the target inside", 0, 100, true),
+        ("only the caster inside", 100, 0, true),
+        ("both outside", 0, 30, false),
+    ] {
+        let (mut world, ..) = cast_test_world();
+        insert_zone(
+            &mut world,
+            data::zone_data::ZoneKind::Peace,
+            60,
+            200,
+            -500,
+            500,
+        );
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, caster_x, 0);
+        let mut b_rx = ingame_caster(&mut world, 2, 3002, target_x, 0);
+        zones::revalidate_zone(&mut world, 3001, true);
+        zones::revalidate_zone(&mut world, 3002, true);
 
-    // The initial revalidate reports the peace compass code.
-    let a_pkts = drain(&mut a_rx);
-    assert_eq!(
-        a_pkts
+        // The initial revalidate reports the compass code.
+        let compass: Vec<_> = drain(&mut a_rx)
             .iter()
             .filter_map(|p| compass_code(p))
-            .collect::<Vec<_>>(),
-        vec![server_packets::compass_zone::PEACE]
-    );
+            .collect();
+        let code = if caster_x == 100 {
+            compass_zone::PEACE
+        } else {
+            compass_zone::GENERAL
+        };
+        assert_eq!(compass, [code], "{what}");
 
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+        handle_action(&mut world, 1, &action_body(3002, 0));
+        drain(&mut a_rx);
+        drain(&mut b_rx);
 
-    // Force-use nuke on the player target: refused with SM 2167 and no cast.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::YOU_CANNOT_USE_SKILLS_THAT_MAY_HARM_OTHER_PLAYERS_IN_HERE
-    );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(!world.objects.has_component::<Casting>(&3001));
-    assert!(
-        b_rx.try_recv().is_err(),
-        "the target hears nothing about the refused cast"
-    );
+        // Force-use nuke on the player target.
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+        assert_eq!(
+            world.objects.has_component::<Casting>(&3001),
+            !refused,
+            "{what}"
+        );
+        if !refused {
+            continue;
+        }
+        assert_eq!(
+            sm_id(&a_rx.try_recv().unwrap()),
+            server_packets::sm_ids::YOU_CANNOT_USE_SKILLS_THAT_MAY_HARM_OTHER_PLAYERS_IN_HERE,
+            "{what}"
+        );
+        assert_eq!(
+            a_rx.try_recv().unwrap()[0],
+            server_packets::opcodes::ACTION_FAIL,
+            "{what}"
+        );
+        assert!(
+            b_rx.try_recv().is_err(),
+            "{what}: the target hears nothing about the refused cast"
+        );
 
-    // A friendly skill (Battle Heal, TARGET type) is not gated.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "heal must start casting in a peace zone"
-    );
-}
-
-/// The peace gate only guards playable-vs-playable: with only the *attacker*
-/// outside, hitting a player inside the zone is still refused; and once
-/// both stand outside, the same cast goes through.
-#[test]
-fn peace_zone_gate_checks_both_sides() {
-    let (mut world, ..) = cast_test_world();
-    insert_zone(
-        &mut world,
-        data::zone_data::ZoneKind::Peace,
-        60,
-        200,
-        -500,
-        500,
-    );
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // outside
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0); // inside
-    zones::revalidate_zone(&mut world, 3001, true);
-    zones::revalidate_zone(&mut world, 3002, true);
-
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    drain(&mut a_rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::YOU_CANNOT_USE_SKILLS_THAT_MAY_HARM_OTHER_PLAYERS_IN_HERE
-    );
-    assert!(!world.objects.has_component::<Casting>(&3001));
-
-    // Move the target out of the zone and revalidate: the cast now starts.
-    world
-        .objects
-        .get_component_mut::<Position>(&3002)
-        .unwrap()
-        .x = 30;
-    zones::revalidate_zone(&mut world, 3002, true);
-    drain(&mut a_rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(world.objects.has_component::<Casting>(&3001));
+        // A friendly skill (Battle Heal, TARGET type) is not gated.
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
+        assert!(
+            world.objects.has_component::<Casting>(&3001),
+            "{what}: heal must start casting"
+        );
+    }
 }
 
 /// Entering/leaving a `WaterZone` flips the swim-speed branch
@@ -189,11 +175,7 @@ fn water_zone_flips_swim_state_and_speeds() {
     assert_eq!(world.comp::<Speeds>(3001).move_speed(), 120.0);
 
     // Wade in: swim speeds take over and a fresh UserInfo goes out.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 5500;
+    world.position_mut(3001).x = 5500;
     zones::revalidate_zone(&mut world, 3001, false);
     let speeds = *world.comp::<Speeds>(3001);
     assert!(speeds.swimming);
@@ -209,11 +191,7 @@ fn water_zone_flips_swim_state_and_speeds() {
     );
 
     // Wade out: ground speeds return.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 0;
+    world.position_mut(3001).x = 0;
     zones::revalidate_zone(&mut world, 3001, false);
     let speeds = *world.comp::<Speeds>(3001);
     assert!(!speeds.swimming);
@@ -227,25 +205,16 @@ fn water_zone_flips_swim_state_and_speeds() {
 #[test]
 fn siege_zone_combat_messages_and_leave_flag() {
     use data::model::components::combat::PvpState;
-    use data::model::components::space::{Position, ZoneFlags};
-    use data::model::siege::Siege;
+    use data::model::components::space::ZoneFlags;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
-    world.sieges.insert(3, {
-        let mut s = Siege::new(3);
-        s.in_progress = true;
-        s
-    });
+    world.sieges.insert(3, siege_in_progress(3));
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0); // outside
     zones::revalidate_zone(&mut world, 3001, true); // baseline, no transition
     drain(&mut rx);
 
     // Enter the active siege zone → combat-zone message, still unflagged.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 5500;
+    world.position_mut(3001).x = 5500;
     zones::revalidate_zone(&mut world, 3001, false);
     assert!(world.comp::<ZoneFlags>(3001).in_active_siege);
     assert!(
@@ -284,14 +253,9 @@ fn siege_zone_combat_messages_and_leave_flag() {
 /// the icon from the zone.
 #[test]
 fn siege_zone_broadcasts_attackable_relation_on_enter() {
-    use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
-    world.sieges.insert(3, {
-        let mut s = Siege::new(3);
-        s.in_progress = true;
-        s
-    });
+    world.sieges.insert(3, siege_in_progress(3));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // already inside
     zones::revalidate_zone(&mut world, 3001, true);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 0, 0); // outside
@@ -304,18 +268,8 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
     world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
-    // (auto-attackable, relation bits) for the RelationChanged about `about`:
-    // the `SEND_MULTI` form, whose first entry starts after the count.
-    let rc = |pkts: &[Vec<u8>], about: i32| -> Option<(u8, i32)> {
-        pkts.iter().find_map(|p| {
-            (p[0] == server_packets::opcodes::RELATION_CHANGED
-                && p[1] == 0x04
-                && i32::from_le_bytes(p[4..8].try_into().unwrap()) == about)
-                .then(|| (p[12], i32::from_le_bytes(p[8..12].try_into().unwrap())))
-        })
-    };
-    let (a_attackable, a_rel) = rc(&drain(&mut a_rx), 3002).expect("A is told about B");
-    let (b_attackable, b_rel) = rc(&drain(&mut b_rx), 3001).expect("B is told about A");
+    let (a_attackable, a_rel) = relation_about(&drain(&mut a_rx), 3002).expect("A is told about B");
+    let (b_attackable, b_rel) = relation_about(&drain(&mut b_rx), 3001).expect("B is told about A");
     assert_eq!(a_attackable, 1, "A sees B as attackable");
     assert_eq!(b_attackable, 1, "B sees A as attackable");
     assert_eq!(
@@ -327,14 +281,10 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
 
     // Give them opposing sides and the icon appears: INSIEGE both ways, ENEMY
     // because the states differ, and ATTACKER on the besieger's own crown.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .siege_state = 2;
+    world.player_mut(3001).siege_state = 2;
     world.player_mut(3002).siege_state = 1;
     pvp::broadcast_siege_relation(&world, 3002);
-    let (_, rel) = rc(&drain(&mut a_rx), 3002).expect("A is told about B again");
+    let (_, rel) = relation_about(&drain(&mut a_rx), 3002).expect("A is told about B again");
     assert_eq!(
         rel & (0x200 | 0x1000 | 0x400),
         0x200 | 0x1000 | 0x400,
@@ -347,15 +297,9 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
 /// distinct from UserInfo's (where the leader bit is `0x40`).
 #[test]
 fn siege_relation_carries_clan_leader_crown_bit() {
-    use data::model::components::space::Position;
-    use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
-    world.sieges.insert(3, {
-        let mut s = Siege::new(3);
-        s.in_progress = true;
-        s
-    });
+    world.sieges.insert(3, siege_in_progress(3));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // clan leader, inside
     {
         let p = world.player_mut(3001);
@@ -370,25 +314,14 @@ fn siege_relation_carries_clan_leader_crown_bit() {
 
     // B walks into the active siege zone; the relation broadcast about the leader
     // (3001) must set the crown bit alongside the siege enemy bits.
-    world
-        .objects
-        .get_component_mut::<Position>(&3002)
-        .unwrap()
-        .x = 5500;
+    world.position_mut(3002).x = 5500;
     world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
-    let leader_crown_rc = drain(&mut b_rx).iter().any(|p| {
-        p[0] == server_packets::opcodes::RELATION_CHANGED
-            && p[1] == 0x04
-            && i32::from_le_bytes(p[4..8].try_into().unwrap()) == 3001
-            && {
-                let rel = i32::from_le_bytes(p[8..12].try_into().unwrap());
-                rel & 0x80 != 0 // RELATION_LEADER (crown)
-            }
-    });
+    // RELATION_LEADER (crown).
+    let (_, rel) = relation_about(&drain(&mut b_rx), 3001).expect("B is told about the leader");
     assert!(
-        leader_crown_rc,
+        rel & 0x80 != 0,
         "the leader's siege RelationChanged sets the 0x80 crown bit"
     );
 }
@@ -398,12 +331,11 @@ fn siege_relation_carries_clan_leader_crown_bit() {
 /// then: not for a non-participant in the same zone, and not once the siege ends.
 #[test]
 fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
-    use data::model::siege::{Siege, SiegeClanType};
+    use data::model::siege::SiegeClanType;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
     world.sieges.insert(3, {
-        let mut s = Siege::new(3);
-        s.in_progress = true;
+        let mut s = siege_in_progress(3);
         s.add_clan(77, SiegeClanType::Attacker);
         s
     });
@@ -452,11 +384,7 @@ fn zone_revalidation_distance_filter() {
     assert!(world.comp::<Speeds>(3001).swimming);
 
     // A 50-unit drift out of the zone edge: unforced revalidate is skipped.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 6040;
+    world.position_mut(3001).x = 6040;
     zones::revalidate_zone(&mut world, 3001, false);
     assert!(
         world.comp::<Speeds>(3001).swimming,
@@ -685,7 +613,6 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
 /// targetable even to a non-GM. Outside any residence the grade stays 0.
 #[test]
 fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
-    use data::model::siege::Siege;
     let (mut world, ..) = test_world();
     let mut template = test_door(9001, data::door_data::DoorOpenMethod::None);
     template.show_hp = true;
@@ -703,11 +630,7 @@ fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
     assert_eq!(int(so, 13), 0, "untargetable");
 
     insert_siege_zone(&mut world, 3, -500, 500, -500, 500);
-    world.sieges.insert(3, {
-        let mut s = Siege::new(3);
-        s.in_progress = true;
-        s
-    });
+    world.sieges.insert(3, siege_in_progress(3));
     doors::broadcast_status(&world, door_oid);
     let pkts = drain(&mut rx);
     let dsu = pkts.iter().find(|p| is_door_status(p)).unwrap();

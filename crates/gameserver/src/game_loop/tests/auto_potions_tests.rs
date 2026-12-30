@@ -3,8 +3,7 @@
 
 use super::*;
 
-use data::model::components::stats::{PlayerVitals, Vitals};
-use data::model::inventory::Inventory;
+use crate::game_loop::automation::potions;
 
 const PLAYER: i32 = 3001;
 /// Two HP potions, in preference order, plus one MP potion.
@@ -29,23 +28,7 @@ fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
     // Potions that restore through an item skill, like the real ones.
     for (item_id, skill_id) in [(HP_GOOD, 9101), (HP_CHEAP, 9102), (MP_POTION, 9103)] {
-        let mut t = data::item_data::template::ItemTemplate::default();
-        t.item_id = item_id;
-        t.name = format!("Potion {item_id}");
-        t.is_stackable = true;
-        t.handler = data::item_data::kinds::ItemHandler::ItemSkills;
-        t.item_skills = vec![(skill_id, 1)];
-        // The dist's potions: `default_action = SKILL_REDUCE` +
-        // `immediate_effect`, which is what makes the handler consume one.
-        t.default_action = data::item_data::kinds::ActionType::SkillReduce;
-        t.immediate_effect = true;
-        world.data.item_data.insert_for_test(t);
-        world.data.skill_data.insert_for_test(Skill {
-            id: skill_id,
-            level: 1,
-            name: format!("Restore {item_id}"),
-            ..Default::default()
-        });
+        insert_skill_item(&mut world, item_id, skill_id);
     }
 
     let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
@@ -59,20 +42,13 @@ fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn count_of(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .map_or(0, |i| i.count_of(item_id))
-}
-
 /// `.apon` joins the loop, `.apoff` leaves it, and the level gate refuses.
 #[test]
 fn the_voiced_commands_toggle_membership() {
     let (mut world, mut rx) = potion_world();
     drain(&mut rx);
 
-    send(&mut world, 1, cop::SAY2, say2_body(".apon", 0, None));
+    say(&mut world, ".apon");
     assert!(world.auto_potion_players.contains(&PLAYER), "joined");
     assert!(
         drain(&mut rx)
@@ -81,13 +57,13 @@ fn the_voiced_commands_toggle_membership() {
             .any(|t| t.contains("Auto potions is enabled")),
     );
 
-    send(&mut world, 1, cop::SAY2, say2_body(".apoff", 0, None));
+    say(&mut world, ".apoff");
     assert!(!world.auto_potion_players.contains(&PLAYER), "left");
 
     // Below the minimum level, the command is refused.
     world.cfg.auto_potions.minimum_level = 50;
     drain(&mut rx);
-    send(&mut world, 1, cop::SAY2, say2_body(".apon", 0, None));
+    say(&mut world, ".apon");
     assert!(!world.auto_potion_players.contains(&PLAYER), "too low");
     assert!(
         drain(&mut rx)
@@ -110,8 +86,12 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
 
     // Full pools: nothing is drunk, and the "out of potions" line stays quiet
     // because the player *carries* some.
-    crate::game_loop::automation::potions::tick(&mut world);
-    assert_eq!(count_of(&world, HP_GOOD), 5, "no drink at full HP");
+    potions::tick(&mut world);
+    assert_eq!(
+        item_count(&world, PLAYER, HP_GOOD),
+        5,
+        "no drink at full HP"
+    );
     assert!(
         !drain(&mut rx)
             .iter()
@@ -121,40 +101,40 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
     );
 
     // Drop below 70 % HP: the preferred potion goes first.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_hp = 500.0;
-    crate::game_loop::automation::potions::tick(&mut world);
-    assert_eq!(count_of(&world, HP_GOOD), 4, "the preferred potion");
-    assert_eq!(count_of(&world, HP_CHEAP), 5, "the fallback is untouched");
+    world.vitals_mut(PLAYER).cur_hp = 500.0;
+    potions::tick(&mut world);
+    assert_eq!(
+        item_count(&world, PLAYER, HP_GOOD),
+        4,
+        "the preferred potion"
+    );
+    assert_eq!(
+        item_count(&world, PLAYER, HP_CHEAP),
+        5,
+        "the fallback is untouched"
+    );
 
     // With the preferred one gone, the fallback is used.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .remove_item(HP_GOOD, 4);
+    world.bag_mut(PLAYER).remove_item(HP_GOOD, 4);
     world.vitals_mut(PLAYER).cur_hp = 500.0;
-    crate::game_loop::automation::potions::tick(&mut world);
-    assert_eq!(count_of(&world, HP_CHEAP), 4, "falls through the list");
+    potions::tick(&mut world);
+    assert_eq!(
+        item_count(&world, PLAYER, HP_CHEAP),
+        4,
+        "falls through the list"
+    );
 
     // MP has its own, lower threshold: 50 % is fine, 20 % is not.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .cur_mp = 250.0;
-    crate::game_loop::automation::potions::tick(&mut world);
+    world.vitals_mut(PLAYER).cur_mp = 250.0;
+    potions::tick(&mut world);
     assert_eq!(
-        count_of(&world, MP_POTION),
+        item_count(&world, PLAYER, MP_POTION),
         5,
         "50 % is above the 30 % mark"
     );
     world.vitals_mut(PLAYER).cur_mp = 100.0;
-    crate::game_loop::automation::potions::tick(&mut world);
-    assert_eq!(count_of(&world, MP_POTION), 4, "20 % is below it");
+    potions::tick(&mut world);
+    assert_eq!(item_count(&world, PLAYER, MP_POTION), 4, "20 % is below it");
 }
 
 /// **Java's noisy message, kept verbatim:** carrying no configured potion at
@@ -166,7 +146,7 @@ fn an_empty_bag_is_reported_every_tick() {
     drain(&mut rx);
 
     for _ in 0..2 {
-        crate::game_loop::automation::potions::tick(&mut world);
+        potions::tick(&mut world);
         assert!(
             drain(&mut rx)
                 .iter()
@@ -186,19 +166,15 @@ fn death_removes_the_player_from_the_loop() {
     world.auto_potion_players.insert(PLAYER);
 
     world.vitals_mut(PLAYER).dead = true;
-    crate::game_loop::automation::potions::tick(&mut world);
+    potions::tick(&mut world);
     assert!(
         !world.auto_potion_players.contains(&PLAYER),
         "dropped, not skipped"
     );
 
     // Reviving does not put them back.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&PLAYER)
-        .unwrap()
-        .dead = false;
-    crate::game_loop::automation::potions::tick(&mut world);
+    world.vitals_mut(PLAYER).dead = false;
+    potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));
 }
 
@@ -211,7 +187,7 @@ fn an_olympiad_competitor_is_dropped() {
     world.auto_potion_players.insert(PLAYER);
     world.olympiad.in_mode.insert(PLAYER);
 
-    crate::game_loop::automation::potions::tick(&mut world);
+    potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));
 
     // With the flag on, the same player stays, but the potion's own
@@ -219,9 +195,13 @@ fn an_olympiad_competitor_is_dropped() {
     world.cfg.auto_potions.in_olympiad = true;
     world.auto_potion_players.insert(PLAYER);
     world.vitals_mut(PLAYER).cur_hp = 100.0;
-    crate::game_loop::automation::potions::tick(&mut world);
+    potions::tick(&mut world);
     assert!(world.auto_potion_players.contains(&PLAYER), "kept");
-    assert_eq!(count_of(&world, HP_GOOD), 5, "`ItemSkills` refuses there");
+    assert_eq!(
+        item_count(&world, PLAYER, HP_GOOD),
+        5,
+        "`ItemSkills` refuses there"
+    );
 }
 
 /// CP is watched too, through its own component and its own threshold.
@@ -229,21 +209,7 @@ fn an_olympiad_competitor_is_dropped() {
 fn cp_has_its_own_pool() {
     const CP_POTION: i32 = 5592;
     let (mut world, _rx) = potion_world();
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = CP_POTION;
-    t.name = "CP Potion".into();
-    t.is_stackable = true;
-    t.handler = data::item_data::kinds::ItemHandler::ItemSkills;
-    t.item_skills = vec![(9104, 1)];
-    t.default_action = data::item_data::kinds::ActionType::SkillReduce;
-    t.immediate_effect = true;
-    world.data.item_data.insert_for_test(t);
-    world.data.skill_data.insert_for_test(Skill {
-        id: 9104,
-        level: 1,
-        name: "Restore CP".into(),
-        ..Default::default()
-    });
+    insert_skill_item(&mut world, CP_POTION, 9104);
     world.cfg.auto_potions.cp.enabled = true;
     world.cfg.auto_potions.cp.percentage = 70;
     world.cfg.auto_potions.cp.item_ids = vec![CP_POTION];
@@ -255,13 +221,17 @@ fn cp_has_its_own_pool() {
         pv.cur_cp = 200.0;
     }
 
-    crate::game_loop::automation::potions::tick(&mut world);
-    assert_eq!(count_of(&world, CP_POTION), 5, "full CP, no drink");
+    potions::tick(&mut world);
+    assert_eq!(
+        item_count(&world, PLAYER, CP_POTION),
+        5,
+        "full CP, no drink"
+    );
 
     world.comp_mut::<PlayerVitals>(PLAYER).cur_cp = 50.0;
-    crate::game_loop::automation::potions::tick(&mut world);
+    potions::tick(&mut world);
     assert_eq!(
-        count_of(&world, CP_POTION),
+        item_count(&world, PLAYER, CP_POTION),
         4,
         "25 % is below the 70 % mark"
     );

@@ -176,17 +176,11 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     // Step into region (2, 0): the NPC appears.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 2 * 2048 + 10;
+    world.position_mut(3001).x = 2 * 2048 + 10;
     visibility::update_region(&mut world, 3001);
     let packets = drain(&mut rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_INFO),
+        has_opcode(&packets, server_packets::opcodes::NPC_INFO),
         "NpcInfo on entering visibility range"
     );
 
@@ -231,9 +225,7 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
     visibility::update_region(&mut world, 3001);
     let packets = drain(&mut rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_INFO),
+        has_opcode(&packets, server_packets::opcodes::NPC_INFO),
         "NpcInfo on re-entering visibility range"
     );
     assert!(
@@ -307,39 +299,44 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
     assert!(rx.try_recv().is_err());
 }
 
-/// With `AltGameViewNpc` on, a shift-click (`Action`, action_id 1) on an NPC
-/// opens the `NpcViewMod` info window instead of interacting — Java `Action`
-/// case 1 → `Npc.onActionShift` → `NpcActionShift`'s `ALT_GAME_VIEWNPC`
-/// branch, which sets the target first, then sends the html.
+/// A player's shift-click (`Action`, action_id 1) on an NPC selects it and
+/// never starts an attack or a talk. With `AltGameViewNpc` it also opens the
+/// `NpcViewMod` info window (Java `Action` case 1 → `Npc.onActionShift` →
+/// `NpcActionShift`'s `ALT_GAME_VIEWNPC` branch), and never the admin one,
+/// which `NpcActionShift` gates on `isGM()`; without it (the default) it is a
+/// plain select (`onAction(player, false)`).
 #[test]
-fn shift_click_npc_opens_view_window_when_alt_game_view_npc() {
-    let (mut world, ..) = test_world();
-    world.cfg.npc.alt_game_view_npc = true;
-    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+fn a_players_shift_click_views_the_npc_only_when_configured() {
+    for view_npc in [true, false] {
+        let (mut world, ..) = admin_world();
+        world.data.root = data::DIST_GAME.to_string();
+        world.cfg.npc.alt_game_view_npc = view_npc;
+        add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
+        let mut rx = ingame_player_access(&mut world, 1, 3001, 0);
 
-    handle_action(&mut world, 1, &action_body(NPC_OID, 1));
+        handle_action(&mut world, 1, &action_body(NPC_OID, 1));
 
-    assert_eq!(
-        world.comp::<TargetRef>(3001).0,
-        Some(NPC_OID),
-        "target set like NpcActionShift"
-    );
-    let pkts = drain(&mut rx);
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::MY_TARGET_SELECTED),
-        "target selected"
-    );
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
-        "info window opened"
-    );
-    assert!(
-        !world.objects.has_component::<Intent>(&3001),
-        "the info window must not start an attack/interact"
-    );
+        assert_eq!(
+            world.comp::<TargetRef>(3001).0,
+            Some(NPC_OID),
+            "view {view_npc}"
+        );
+        assert!(
+            !world.objects.has_component::<Intent>(&3001),
+            "view {view_npc}: no attack or talk"
+        );
+        let pkts = drain(&mut rx);
+        assert!(
+            has_opcode(&pkts, server_packets::opcodes::MY_TARGET_SELECTED),
+            "view {view_npc}"
+        );
+        let html = pkts.iter().find_map(|p| decode_npc_html(p));
+        assert_eq!(html.is_some(), view_npc, "the info window: {html:?}");
+        assert!(
+            !html.is_some_and(|h| h.contains("<title>NPC Info</title>")),
+            "admin window is GM-only"
+        );
+    }
 }
 
 /// The info pages print the NPC's own elements: the template's attack
@@ -349,10 +346,10 @@ fn the_npc_info_pages_read_the_templates_elements() {
     use data::model::stats::Element;
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
-    let mut t = world.data.npc_data.get(30001).unwrap().clone();
-    t.base_attack_element = Some((Element::Wind, 120));
-    t.base_element_res = [10, 20, 30, 40, 50, 60];
-    world.data.npc_data.insert_for_test(t);
+    edit_npc(&mut world, 30001, |t| {
+        t.base_attack_element = Some((Element::Wind, 120));
+        t.base_element_res = [10, 20, 30, 40, 50, 60];
+    });
 
     assert_eq!(
         crate::game_loop::skills::effects::damage::element_readout(&world, NPC_OID),
@@ -367,31 +364,32 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut t = world.data.npc_data.get(20001).unwrap().clone();
-    t.mp_reward = Some(data::npc_data::MpReward {
-        value: 20,
-        percent: true,
-        ticks: 10,
-        party: false,
+    edit_npc(&mut world, 20001, |t| {
+        t.mp_reward = Some(data::npc_data::MpReward {
+            value: 20,
+            percent: true,
+            ticks: 10,
+            party: false,
+        });
     });
-    world.data.npc_data.insert_for_test(t);
     let max_mp = {
         let v = world.vitals_mut(3001);
         v.max_mp = 1000;
         v.cur_mp = 0.0;
         f64::from(v.max_mp)
     };
-    let mp = |world: &World| world.vitals(3001).cur_mp;
-
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
-    assert_eq!(mp(&world), 0.0, "nothing at once");
+    assert_eq!(mp_of(&world, 3001), 0.0, "nothing at once");
 
     let period = data::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
     advance_ticks(&mut world, period);
-    assert!((mp(&world) - max_mp * 0.02).abs() < 1e-6, "one tick: 2%");
+    assert!(
+        (mp_of(&world, 3001) - max_mp * 0.02).abs() < 1e-6,
+        "one tick: 2%"
+    );
     advance_ticks(&mut world, period * 20);
     assert!(
-        (mp(&world) - max_mp * 0.2).abs() < 1e-6,
+        (mp_of(&world, 3001) - max_mp * 0.2).abs() < 1e-6,
         "all ten: 20%, then it stops"
     );
 }
@@ -401,7 +399,7 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
 #[test]
 fn an_mp_reward_is_read_from_its_tag() {
     use data::npc_data::{MpReward, NPCS_DIR, NpcData};
-    let data = crate::game_loop::testutils::with_datapack_file(
+    let data = with_datapack_file(
         NPCS_DIR,
         r#"<list>
             <npc id="90401" level="5" type="Monster" name="Shared">
@@ -434,25 +432,6 @@ fn an_mp_reward_is_read_from_its_tag() {
         })
     );
     assert_eq!(reward(90403), None);
-}
-
-/// Without `AltGameViewNpc` (the default), a shift-click on an NPC is just a
-/// plain select (Java `onAction(player, false)`) — no info window.
-#[test]
-fn shift_click_npc_without_alt_game_view_npc_only_selects() {
-    let (mut world, ..) = test_world();
-    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-
-    handle_action(&mut world, 1, &action_body(NPC_OID, 1));
-
-    assert_eq!(world.comp::<TargetRef>(3001).0, Some(NPC_OID));
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
-        "no info window without the config flag"
-    );
 }
 
 /// A **GM**'s shift-click opens the admin `npcinfo.htm` window, not the player
@@ -514,58 +493,24 @@ fn gm_shift_click_npc_opens_admin_npc_info_window() {
 /// `//spawn`, quest spawns) keeps Java's red `--`.
 #[test]
 fn gm_npc_info_names_the_spawn_file() {
-    use data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate};
-
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     // Index 0 is the `spawn_ref` sentinel a runtime spawn carries, so the line
     // under test has to sit past it for the "unreferenced" half to mean
     // anything — an unrelated template holds that slot.
-    world.data.spawn_data.spawns.push(SpawnTemplate {
-        file: "Other/Filler.xml".to_string(),
-        name: None,
-        ai: None,
-        parameters: Default::default(),
-        territories: Vec::new(),
-        banned_territories: Vec::new(),
-        groups: Vec::new(),
-    });
+    let filler = spawn_line_template(spawn_line(30002));
+    world.data.spawn_data.spawns.push(filler);
     let template_idx = world.data.spawn_data.spawns.len();
-    world.data.spawn_data.spawns.push(SpawnTemplate {
-        file: "Giran/Giran.xml".to_string(),
-        name: Some("Giran".to_string()),
-        ai: None,
-        parameters: Default::default(),
-        territories: Vec::new(),
-        banned_territories: Vec::new(),
-        groups: vec![SpawnGroup {
-            name: Some("dayTime".to_string()),
-            spawn_by_default: true,
-            territories: Vec::new(),
-            banned_territories: Vec::new(),
-            npcs: vec![NpcSpawnDef {
-                npc_id: 30001,
-                count: 1,
-                loc: None,
-                respawn_secs: 60,
-                respawn_random_secs: 0,
-                chase_range: 0,
-                db_save: false,
-                locations: Vec::new(),
-                minions: Vec::new(),
-                parameters: Default::default(),
-            }],
-        }],
-    });
+    let mut line = spawn_line_template(spawn_line(30001));
+    line.file = "Giran/Giran.xml".into();
+    line.groups[0].name = Some("dayTime".into());
+    world.data.spawn_data.spawns.push(line);
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
 
     // A runtime spawn (the default `(0, 0, 0)` reference) shows the placeholder.
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("admin npc info window");
+    let html = served_html(&mut rx).expect("admin npc info window");
     assert!(
         !html.contains("Giran/Giran.xml"),
         "an unreferenced npc must not borrow another line's file"
@@ -573,16 +518,9 @@ fn gm_npc_info_names_the_spawn_file() {
 
     // Point the NPC at the spawn line above: now the file, name and group all
     // resolve off that template.
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&NPC_OID)
-        .unwrap()
-        .spawn_ref = (template_idx, 0, 0);
+    world.comp_mut::<model::npc::Npc>(NPC_OID).spawn_ref = (template_idx, 0, 0);
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("admin npc info window");
+    let html = served_html(&mut rx).expect("admin npc info window");
     assert!(
         html.contains("Giran/Giran.xml"),
         "spawn file path shown in the GM window"
@@ -590,32 +528,13 @@ fn gm_npc_info_names_the_spawn_file() {
     assert!(html.contains("dayTime"), "spawn group still resolves");
 }
 
-/// A non-GM never reaches the admin window even with `AltGameViewNpc` on —
-/// Java's `NpcActionShift` gates it on `isGM()` and falls through to the
-/// player-facing `NpcViewMod` view.
-#[test]
-fn non_gm_shift_click_gets_player_view_not_admin_window() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    world.cfg.npc.alt_game_view_npc = true;
-    add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
-    let mut rx = ingame_player_access(&mut world, 1, 3001, 0);
-
-    handle_action(&mut world, 1, &action_body(NPC_OID, 1));
-
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("player info window");
-    assert!(
-        !html.contains("<title>NPC Info</title>"),
-        "admin window is GM-only"
-    );
-}
-
 /// The admin window's `Skills` button (`bypass NpcViewMod skills <objId>`) —
 /// Java `sendNpcSkillView`: one icon/name/id/level row per template skill,
 /// through `Skills.htm`. The verb was unrouted, so the button did nothing.
+///
+/// `view`/`skills`/`aggrolist` take an **optional** object id and fall back to
+/// the player's current target (Java's shared `st.hasMoreElements()` prologue);
+/// only `dropList` demands its arguments.
 #[test]
 fn npc_view_skills_page_lists_the_npcs_skills() {
     let (mut world, ..) = admin_world();
@@ -637,10 +556,7 @@ fn npc_view_skills_page_lists_the_npcs_skills() {
 
     bypass(&mut world, 1, &format!("NpcViewMod skills {NPC_OID}"));
 
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("skill view sent");
+    let html = served_html(&mut rx).expect("skill view sent");
     assert!(html.contains("NPC Skill List"), "Skills.htm served");
     assert!(html.contains("Test Mob"), "%npc_name% substituted");
     assert!(
@@ -650,6 +566,15 @@ fn npc_view_skills_page_lists_the_npcs_skills() {
     assert!(
         !html.contains("9999"),
         "an id with no skill template is skipped, like Java's null addSkill"
+    );
+
+    handle_action(&mut world, 1, &action_body(NPC_OID, 0)); // select it
+    drain(&mut rx);
+    bypass(&mut world, 1, "NpcViewMod skills");
+    assert_eq!(
+        served_html(&mut rx),
+        Some(html),
+        "the argument-less form uses the current target"
     );
 }
 
@@ -684,10 +609,7 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
 
     bypass(&mut world, 1, &format!("NpcViewMod aggrolist {NPC_OID}"));
 
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("aggro view sent");
+    let html = served_html(&mut rx).expect("aggro view sent");
     assert!(html.contains("NPC Aggro List"), "AggroList.htm served");
     assert!(html.contains("P3001"), "the attacking player is named");
     assert!(
@@ -702,29 +624,6 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
     );
 }
 
-/// `view`/`skills`/`aggrolist` take an **optional** object id and fall back to
-/// the player's current target (Java's shared `st.hasMoreElements()` prologue);
-/// only `dropList` demands its arguments.
-#[test]
-fn npc_view_verbs_fall_back_to_the_current_target() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
-    let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
-    handle_action(&mut world, 1, &action_body(NPC_OID, 0)); // select it
-    drain(&mut rx);
-
-    bypass(&mut world, 1, "NpcViewMod skills");
-
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| decode_npc_html(p))
-            .any(|h| h.contains("NPC Skill List")),
-        "the argument-less form uses the current target"
-    );
-}
-
 /// The drop page is a **community-board** html (Java `Util.sendCBHtml`), each
 /// row carrying the item's own icon and a `DecimalFormat("0.00##")` chance.
 /// All three were wrong: it went out as an `NpcHtmlMessage`, every row used
@@ -736,7 +635,7 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     world.data.root = data::DIST_GAME.to_string();
     world.cfg.rates.death_drop_chance_multiplier = 1.0;
     world.cfg.rates.death_drop_amount_multiplier = 1.0;
-    world.data.item_data = crate::game_loop::testutils::with_datapack_file(
+    world.data.item_data = with_datapack_file(
         data::item_data::ITEMS_DIR,
         r#"<list>
             <item id="90501" type="EtcItem" name="Trinket"><set name="icon" val="icon.test_trinket" /></item>
@@ -827,15 +726,11 @@ fn action_on_far_npc_walks_in_then_opens_chat_window() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     let packets = drain(&mut rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
+        has_opcode(&packets, server_packets::opcodes::MOVE_TO_PAWN),
         "out-of-range talk click must start walking toward the NPC"
     );
     assert!(
-        !packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
+        !has_opcode(&packets, server_packets::opcodes::NPC_HTML_MESSAGE),
         "no dialog yet — still far away"
     );
     assert!(matches!(
@@ -849,9 +744,7 @@ fn action_on_far_npc_walks_in_then_opens_chat_window() {
     advance_world(&mut world, 400);
     let packets = drain(&mut rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
+        has_opcode(&packets, server_packets::opcodes::NPC_HTML_MESSAGE),
         "chat window must open once the walk-in arrives"
     );
     assert!(
@@ -965,10 +858,10 @@ fn chat_bypass_walks_merchant_dialog_pages() {
     // Landing page (`Npc.showChatWindow(player, 0)`), via the NPC click.
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    let landing = drain(&mut rx).iter().find_map(|p| decode_npc_html(p));
+    let landing = served_html(&mut rx);
     // The trade button: the page it names.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Chat 2"));
-    let page = drain(&mut rx).iter().find_map(|p| decode_npc_html(p));
+    let page = served_html(&mut rx);
     let _ = std::fs::remove_dir_all(&root);
 
     let landing = landing.expect("landing page");
@@ -983,6 +876,14 @@ fn chat_bypass_walks_merchant_dialog_pages() {
         page.contains(&format!("npc_{NPC_OID}_Buy 8102001")),
         "buy button carries the objectId: {page}"
     );
+}
+
+/// 100 ticks of movement and nothing else.
+fn walk(world: &mut World) {
+    for _ in 0..100 {
+        world.tick += 1;
+        visibility::movement_tick(world);
+    }
 }
 
 /// Walking across a region boundary out of / back into an observer's 3×3
@@ -1007,10 +908,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         watcher_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
     );
-    for _ in 0..100 {
-        world.tick += 1;
-        visibility::movement_tick(&mut world);
-    }
+    walk(&mut world);
     assert!(
         !world.objects.has_component::<Movement>(&6201),
         "move must have finished"
@@ -1056,10 +954,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         mover_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
     );
-    for _ in 0..100 {
-        world.tick += 1;
-        visibility::movement_tick(&mut world);
-    }
+    walk(&mut world);
     // CharInfo, its paired RelationChanged (Java `sendInfo`), the in-flight
     // move, then the arrival `MoveToLocation`.
     let to_watcher = drain(&mut watcher_rx);
@@ -1090,14 +985,7 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 34;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 200, 0, 0);
 
     // Select the far monster (plain click just targets it).
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
@@ -1115,16 +1003,12 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
     );
     let packets = drain(&mut a_rx);
     assert!(
-        !packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE),
+        !has_opcode(&packets, server_packets::opcodes::SYSTEM_MESSAGE),
         "no system message either — there is no refusal to report, the click \
          simply does not reach the attack handler"
     );
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL),
+        has_opcode(&packets, server_packets::opcodes::ACTION_FAIL),
         "just the handler's trailing ActionFailed"
     );
 
@@ -1266,20 +1150,7 @@ fn an_npc_spawns_at_its_whole_maximum() {
     assert_eq!((v.cur_hp, v.cur_mp), (127.0, 40.0));
 }
 
-// ---------------------------------------------------------------------------
-// Round 8: the NPC side of the stat finalizers
-// ---------------------------------------------------------------------------
-
-/// One stat modifier as a skill effect would carry it.
-fn npc_stat_mod(
-    stat: data::model::stats::Stat,
-    mode: data::model::stats::StatModifierType,
-    amount: f64,
-) -> data::model::skill::effects::StatModifierEffect {
-    stat_modifier(stat, mode, amount)
-}
-
-/// Round 8: the NPC finalizers Java runs and the port skipped or rounded.
+/// The NPC finalizers Java runs and the port skipped or rounded.
 /// A level-85 template with DEX 21, WIT 20 (the test world's stat bonus is
 /// 1.0 everywhere):
 /// - `PAccuracyFinalizer`: `sqrt(21)·5 + 85 + (85−69) + 1 + 2` = 126.91 →
@@ -1309,7 +1180,7 @@ fn npc_finalizers_fill_the_magic_stats_and_truncate() {
     assert!((cs.m_crit_hit - 50.0).abs() < 1e-9, "{}", cs.m_crit_hit);
 }
 
-/// Round 8: buffs reach the NPC's magic stats and attack range, and the
+/// Buffs reach the NPC's magic stats and attack range, and the
 /// defence floor is the raw template value × 0.2.
 ///
 /// `PDefenseFinalizer` on a level-85 mob with `<defence physical=100>`:
@@ -1335,11 +1206,11 @@ fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
             1,
             1,
             vec![
-                npc_stat_mod(Stat::PhysicalDefence, Per, -90.0),
-                npc_stat_mod(Stat::PhysicalDefence, Diff, -80.0),
-                npc_stat_mod(Stat::MagicCriticalRate, Per, 100.0),
-                npc_stat_mod(Stat::PhysicalAttackRange, Diff, 100.0),
-                npc_stat_mod(Stat::MagicEvasionRate, Diff, -50.0),
+                stat_modifier(Stat::PhysicalDefence, Per, -90.0),
+                stat_modifier(Stat::PhysicalDefence, Diff, -80.0),
+                stat_modifier(Stat::MagicCriticalRate, Per, 100.0),
+                stat_modifier(Stat::PhysicalAttackRange, Diff, 100.0),
+                stat_modifier(Stat::MagicEvasionRate, Diff, -50.0),
             ],
         ),
     ]);
@@ -1359,7 +1230,7 @@ fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
     assert_eq!(cs.magic_evasion, 151);
 }
 
-/// Round 8: a template with `<defence shield=148 shieldRate=20>` blocks only
+/// A template with `<defence shield=148 shieldRate=20>` blocks only
 /// while its left hand holds a shield; before, every NPC's shield stats were
 /// zero. With the test world's CON bonus of 1 the rate stays 20.
 #[test]
@@ -1426,13 +1297,7 @@ fn a_target_up_to_3000_away_in_z_can_be_selected() {
     game_loop::combat::target::set_target(&mut world, 1, 3001, Some(3002));
     assert_eq!(world.comp::<TargetRef>(3001).0, Some(3002));
     game_loop::combat::target::set_target(&mut world, 1, 3001, Some(3003));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&3001)
-            .and_then(|t| t.0),
-        None
-    );
+    assert_eq!(world.comp::<TargetRef>(3001).0, None);
 }
 
 /// **`Action`'s own refusals.** An action id other than 0 (click) or 1

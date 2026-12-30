@@ -214,9 +214,10 @@ fn the_teleport_offset_is_the_radius_whatever_the_flag() {
     assert_eq!(c.teleport_offset(), 0, "a negative radius is not a radius");
 }
 
-/// Entering the world arms the window; the first deliberate action ends it.
-/// While it holds, an aggressive monster does not notice the player at all
-/// (`Attackable.getHating`'s `isSpawnProtected` arm).
+/// Entering the world arms the window; the first deliberate action ends it, or
+/// its own clock (`PlayerSpawnProtection` seconds; 0 never arms it, Java's
+/// `> 0` guard). While it holds, an aggressive monster does not notice the
+/// player at all (`Attackable.getHating`'s `isSpawnProtected` arm).
 #[test]
 fn spawn_protection_hides_a_new_arrival_until_they_act() {
     use crate::game_loop::combat::spawn_protection;
@@ -225,89 +226,58 @@ fn spawn_protection_hides_a_new_arrival_until_they_act() {
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 61;
     add_test_npc(&mut world, npc_oid, 40061, "Monster", 20, 60, 0, 0);
+    let check = |world: &World, protected: bool, case: &str| {
+        let armed = spawn_protection::is_protected(world, 3001);
+        assert_eq!(armed, protected, "{case}");
+        let noticed = ai::perception::notices_target(world, npc_oid, 3001);
+        assert_eq!(noticed, !protected, "{case}: the monster");
+    };
+    check(&world, false, "not armed yet");
 
-    // Not protected until armed — the monster notices normally.
-    assert!(
-        ai::perception::notices_target(&world, npc_oid, 3001),
-        "an unprotected player is visible to a monster"
-    );
-
+    world.cfg.character.player_spawn_protection = 0;
     spawn_protection::arm(&mut world, 3001);
-    assert!(spawn_protection::is_protected(&world, 3001));
-    assert!(
-        !ai::perception::notices_target(&world, npc_oid, 3001),
-        "a spawn-protected player is ignored by aggressive monsters"
-    );
-
-    // `onActionRequest` ends it, and the monster sees them again.
-    spawn_protection::on_action_request(&mut world, 1, 3001);
-    assert!(!spawn_protection::is_protected(&world, 3001));
-    assert!(ai::perception::notices_target(&world, npc_oid, 3001));
-}
-
-/// The window is a *ceiling*, not a duration: it also lapses on its own.
-#[test]
-fn spawn_protection_expires_on_its_own_clock() {
-    use crate::game_loop::combat::spawn_protection;
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    check(&world, false, "a zero key");
 
     world.cfg.character.player_spawn_protection = 3;
     spawn_protection::arm(&mut world, 3001);
-    assert!(spawn_protection::is_protected(&world, 3001));
-    world.tick += 3 * crate::game_loop::time::TICKS_PER_SECOND;
-    assert!(
-        !spawn_protection::is_protected(&world, 3001),
-        "the window closes after PlayerSpawnProtection seconds"
-    );
-}
+    check(&world, true, "armed");
+    spawn_protection::on_action_request(&mut world, 1, 3001);
+    check(&world, false, "after an action");
 
-/// `PlayerSpawnProtection = 0` disables the feature outright — Java guards the
-/// arming with `if (Config.PLAYER_SPAWN_PROTECTION > 0)`.
-#[test]
-fn a_zero_spawn_protection_never_arms() {
-    use crate::game_loop::combat::spawn_protection;
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.cfg.character.player_spawn_protection = 0;
     spawn_protection::arm(&mut world, 3001);
-    assert!(!spawn_protection::is_protected(&world, 3001));
+    let window = 3 * crate::game_loop::time::TICKS_PER_SECOND;
+    world.tick += window - 1;
+    check(&world, true, "just before the end");
+    world.tick += 1;
+    check(&world, false, "the window has run out");
 }
 
 /// `PlayerTeleportProtection`: a finished teleport makes the player
 /// invulnerable (`Player.isInvul` → `isHpBlocked`), until the first
-/// deliberate action.
+/// deliberate action. Shipped at 0, where a teleport arms nothing.
 #[test]
 fn teleport_protection_is_invulnerability_until_the_first_action() {
     use crate::game_loop::combat::{damage_message, death as restart, spawn_protection};
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.cfg.character.player_teleport_protection = 5;
+    use crate::game_loop::skills::abnormal::is_hp_blocked;
+    for (seconds, protected) in [(0, false), (5, true)] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        world.cfg.character.player_teleport_protection = seconds;
 
-    restart::teleport_player(&mut world, 3001, 100, 100, 0);
-    restart::handle_appearing(&mut world, 1);
-    assert!(spawn_protection::is_teleport_protected(&world, 3001));
-    assert!(damage_message::is_invul(&world, 3001));
-    assert!(crate::game_loop::skills::abnormal::is_hp_blocked(
-        &world, 3001
-    ));
+        restart::teleport_player(&mut world, 3001, 100, 100, 0);
+        restart::handle_appearing(&mut world, 1);
+        let state = |world: &World| {
+            [
+                spawn_protection::is_teleport_protected(world, 3001),
+                damage_message::is_invul(world, 3001),
+                is_hp_blocked(world, 3001),
+            ]
+        };
+        assert_eq!(state(&world), [protected; 3], "{seconds} s, landed");
 
-    spawn_protection::on_action_request(&mut world, 1, 3001);
-    assert!(!spawn_protection::is_teleport_protected(&world, 3001));
-    assert!(!crate::game_loop::skills::abnormal::is_hp_blocked(
-        &world, 3001
-    ));
-}
-
-/// Shipped at 0: a teleport arms nothing.
-#[test]
-fn a_zero_teleport_protection_never_arms() {
-    use crate::game_loop::combat::{death as restart, spawn_protection};
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    restart::teleport_player(&mut world, 3001, 100, 100, 0);
-    restart::handle_appearing(&mut world, 1);
-    assert!(!spawn_protection::is_teleport_protected(&world, 3001));
+        spawn_protection::on_action_request(&mut world, 1, 3001);
+        assert_eq!(state(&world), [false; 3], "{seconds} s, after an action");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -409,96 +379,66 @@ fn the_enchant_ceilings_derive_as_salvation_does() {
 // Cluster 4 — clan and alliance timers
 // ---------------------------------------------------------------------------
 
-/// The port once hardcoded `CLAN_DISSOLVE_DELAY_MS`; the delay must follow
-/// `DaysToPassToDissolveAClan` (7 on this dist).
+/// Each clan and alliance delay reads its own day key. They were constants,
+/// and the four alliance penalties one shared constant: all of them ship as
+/// one day, so every key gets a value of its own here. The alliance ones are
+/// told apart by the `ally_penalty_type` Java stamps alongside.
 #[test]
-fn the_clan_dissolve_delay_follows_the_config() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let day = crate::game_loop::time::MILLIS_PER_DAY;
-    assert_eq!(
-        crate::game_loop::clans::clan_dissolve_delay_ms(&world),
-        7 * day,
-        "the shipped DaysToPassToDissolveAClan is 7"
-    );
-    world.cfg.character.alt_clan_dissolve_days = 3;
-    assert_eq!(
-        crate::game_loop::clans::clan_dissolve_delay_ms(&world),
-        3 * day
-    );
-}
-
-/// The other two clan day-keys, which were also constants.
-#[test]
-fn the_clan_join_and_create_penalties_follow_their_keys() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let day = crate::game_loop::time::MILLIS_PER_DAY;
-    assert_eq!(crate::game_loop::clans::clan_join_penalty_ms(&world), day);
-    assert_eq!(
-        crate::game_loop::clans::clan_create_cooldown_ms(&world),
-        10 * day,
-        "DaysBeforeCreateAClan is the one that is not 1"
-    );
-    world.cfg.character.alt_clan_join_days = 4;
-    world.cfg.character.alt_clan_create_days = 2;
-    assert_eq!(
-        crate::game_loop::clans::clan_join_penalty_ms(&world),
-        4 * day
-    );
-    assert_eq!(
-        crate::game_loop::clans::clan_create_cooldown_ms(&world),
-        2 * day
-    );
-}
-
-/// The four alliance penalties are four *different* keys, distinguished by the
-/// `ally_penalty_type` Java stamps alongside each. They all ship as 1 day,
-/// which is exactly why one shared constant went unnoticed — so the test moves
-/// each key independently.
-#[test]
-fn each_ally_penalty_type_reads_its_own_key() {
+fn each_clan_delay_reads_its_own_day_key() {
     use crate::game_loop::clans::alliance::ally_penalty_ms;
+    use crate::game_loop::clans::{
+        clan_create_cooldown_ms, clan_dissolve_delay_ms, clan_join_penalty_ms,
+    };
     use data::model::clan::{
         ALLY_PENALTY_TYPE_CLAN_DISMISSED, ALLY_PENALTY_TYPE_CLAN_LEAVED,
         ALLY_PENALTY_TYPE_DISMISS_CLAN, ALLY_PENALTY_TYPE_DISSOLVE_ALLY,
     };
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let day = crate::game_loop::time::MILLIS_PER_DAY;
+    let cfg = &mut world.cfg.character;
+    cfg.alt_ally_join_days_when_leaved = 2;
+    cfg.alt_ally_join_days_when_dismissed = 3;
+    cfg.alt_accept_clan_days_when_dismissed = 4;
+    cfg.alt_create_ally_days_when_dissolved = 5;
+    cfg.alt_clan_dissolve_days = 6;
+    cfg.alt_clan_join_days = 8;
+    cfg.alt_clan_create_days = 9;
 
-    // Shipped: all four are one day.
-    for t in [
-        ALLY_PENALTY_TYPE_CLAN_LEAVED,
-        ALLY_PENALTY_TYPE_CLAN_DISMISSED,
-        ALLY_PENALTY_TYPE_DISMISS_CLAN,
-        ALLY_PENALTY_TYPE_DISSOLVE_ALLY,
+    let ally = |penalty| ally_penalty_ms(&world, penalty);
+    for (key, delay, days) in [
+        (
+            "DaysBeforeJoinAllyWhenLeaved",
+            ally(ALLY_PENALTY_TYPE_CLAN_LEAVED),
+            2,
+        ),
+        (
+            "DaysBeforeJoinAllyWhenDismissed",
+            ally(ALLY_PENALTY_TYPE_CLAN_DISMISSED),
+            3,
+        ),
+        (
+            "DaysBeforeAcceptNewClanWhenDismissed",
+            ally(ALLY_PENALTY_TYPE_DISMISS_CLAN),
+            4,
+        ),
+        (
+            "DaysBeforeCreateNewAllyWhenDissolved",
+            ally(ALLY_PENALTY_TYPE_DISSOLVE_ALLY),
+            5,
+        ),
+        (
+            "DaysToPassToDissolveAClan",
+            clan_dissolve_delay_ms(&world),
+            6,
+        ),
+        ("DaysBeforeJoinAClan", clan_join_penalty_ms(&world), 8),
+        ("DaysBeforeCreateAClan", clan_create_cooldown_ms(&world), 9),
     ] {
-        assert_eq!(ally_penalty_ms(&world, t), day, "penalty type {t}");
+        assert_eq!(
+            delay,
+            days * crate::game_loop::time::MILLIS_PER_DAY,
+            "{key}"
+        );
     }
-
-    // Move each key to a distinct value and check the fan-out is one-to-one.
-    world.cfg.character.alt_ally_join_days_when_leaved = 2;
-    world.cfg.character.alt_ally_join_days_when_dismissed = 3;
-    world.cfg.character.alt_accept_clan_days_when_dismissed = 4;
-    world.cfg.character.alt_create_ally_days_when_dissolved = 5;
-    assert_eq!(
-        ally_penalty_ms(&world, ALLY_PENALTY_TYPE_CLAN_LEAVED),
-        2 * day,
-        "DaysBeforeJoinAllyWhenLeaved"
-    );
-    assert_eq!(
-        ally_penalty_ms(&world, ALLY_PENALTY_TYPE_CLAN_DISMISSED),
-        3 * day,
-        "DaysBeforeJoinAllyWhenDismissed"
-    );
-    assert_eq!(
-        ally_penalty_ms(&world, ALLY_PENALTY_TYPE_DISMISS_CLAN),
-        4 * day,
-        "DaysBeforeAcceptNewClanWhenDismissed"
-    );
-    assert_eq!(
-        ally_penalty_ms(&world, ALLY_PENALTY_TYPE_DISSOLVE_ALLY),
-        5 * day,
-        "DaysBeforeCreateNewAllyWhenDissolved"
-    );
 }
 
 /// The over-enchant sweep destroys the offending **instance**, not every item
@@ -704,140 +644,100 @@ fn the_effect_tick_ratio_drives_both_cadence_and_amount() {
 /// them straight away (`Inventory.ArmorSetListener`), so the set cannot be
 /// re-equipped to refire them. The port granted the skills ready to use.
 ///
-/// The skill's own reuse wins where it declares one — the config is only the
-/// fallback — so the test pins both arms.
+/// The skill's own reuse wins where it declares one; the config is only the
+/// fallback, and at `0` there is none (Java's `> 0` guard).
 #[test]
 fn armour_set_actives_are_granted_on_cooldown() {
     use data::model::components::skills::Reuses;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    // Two granted actives: one with its own reuse, one without.
     const OWN_REUSE: i32 = 9_401;
     const NO_REUSE: i32 = 9_402;
-    for (id, reuse) in [(OWN_REUSE, 5_000), (NO_REUSE, 0)] {
-        world.data.skill_data.insert_for_test(Skill {
-            id,
-            level: 1,
-            reuse_delay: reuse,
-            ..Default::default()
-        });
+
+    // Java's `> 0` guard: 0 turns the stamp off, a skill's own reuse with it.
+    for (config_ms, own, fallback) in [(60_000, Some(5_000), Some(60_000)), (0, None, None)] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        for (id, reuse) in [(OWN_REUSE, 5_000), (NO_REUSE, 0)] {
+            world.data.skill_data.insert_for_test(Skill {
+                id,
+                level: 1,
+                reuse_delay: reuse,
+                ..Default::default()
+            });
+        }
+        let key = &mut world.cfg.character.armor_set_equip_active_skill_reuse_ms;
+        if config_ms == 0 {
+            *key = 0;
+        }
+        assert_eq!(*key, config_ms, "shipped, or off");
+
+        crate::game_loop::items::armor_sets::stamp_equip_reuse_for_test(
+            &mut world,
+            3001,
+            &[(OWN_REUSE, 1), (NO_REUSE, 1)],
+        );
+
+        let total = |skill: i32| {
+            let reuses = world.objects.get_component::<Reuses>(&3001)?;
+            reuses.0.get(&skill).map(|r| r.total_ms)
+        };
+        assert_eq!(total(OWN_REUSE), own, "key {config_ms}: its own");
+        assert_eq!(total(NO_REUSE), fallback, "key {config_ms}: the key's");
     }
-
-    crate::game_loop::items::armor_sets::stamp_equip_reuse_for_test(
-        &mut world,
-        3001,
-        &[(OWN_REUSE, 1), (NO_REUSE, 1)],
-    );
-
-    let reuses = world.comp::<Reuses>(3001);
-    assert_eq!(
-        reuses.0.get(&OWN_REUSE).map(|r| r.total_ms),
-        Some(5_000),
-        "a skill with its own reuse keeps it"
-    );
-    assert_eq!(
-        reuses.0.get(&NO_REUSE).map(|r| r.total_ms),
-        Some(60_000),
-        "one without falls back to ArmorSetEquipActiveSkillReuse"
-    );
-}
-
-/// `0` disables the stamp outright, which is Java's `> 0` guard.
-#[test]
-fn a_zero_armour_set_reuse_stamps_nothing() {
-    use data::model::components::skills::Reuses;
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.data.skill_data.insert_for_test(Skill {
-        id: 9_403,
-        level: 1,
-        reuse_delay: 0,
-        ..Default::default()
-    });
-    world.cfg.character.armor_set_equip_active_skill_reuse_ms = 0;
-    crate::game_loop::items::armor_sets::stamp_equip_reuse_for_test(
-        &mut world,
-        3001,
-        &[(9_403, 1)],
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<Reuses>(&3001)
-            .is_none_or(|r| r.0.is_empty()),
-        "the > 0 guard means no stamp at all"
-    );
 }
 
 // ---------------------------------------------------------------------------
 // Cluster 7 — character creation, and what a kill drops in your lap
 // ---------------------------------------------------------------------------
 
-/// **The divergence.** Java's ordinary auto-loot arm carries
-/// `!item.hasExImmediateEffect()`, so a herb is *excluded* from plain
-/// `AutoLoot` and only `AutoLootHerbs` can pick one up. The port applied
-/// `AutoLoot` to everything, so on this dist — `AutoLoot = True`,
-/// `AutoLootHerbs = False` — herbs were vacuumed into the inventory instead of
-/// dropping for the walk-over pickup that is the point of a herb.
+/// Java's ordinary auto-loot arm carries `!item.hasExImmediateEffect()`, so a
+/// herb is excluded from plain `AutoLoot` and only `AutoLootHerbs` can pick
+/// one up. The port applied `AutoLoot` to everything, so on this dist
+/// (`AutoLoot = True`, `AutoLootHerbs = False`) herbs were vacuumed into the
+/// inventory instead of dropping for the walk-over pickup that is the point
+/// of a herb. `AutoLootItemIds` overrides every other flag, which is why Java
+/// tests it first.
 #[test]
-fn herbs_are_excluded_from_ordinary_auto_loot() {
+fn what_is_auto_looted_follows_the_flags() {
     use crate::game_loop::combat::death::auto_loots_for_test as auto_loots;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
     const HERB: i32 = 8_600;
     const PLAIN: i32 = 8_601;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
     for (id, herb) in [(HERB, true), (PLAIN, false)] {
         let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = id;
         t.ex_immediate_effect = herb;
         world.data.item_data.insert_for_test(t);
     }
-
-    // The shipped pair: auto-loot on, herbs off.
-    world.cfg.character.auto_loot = true;
-    world.cfg.character.auto_loot_herbs = false;
-    assert!(
-        auto_loots(&world, PLAIN, false),
-        "an ordinary drop is looted"
-    );
-    assert!(
-        !auto_loots(&world, HERB, false),
-        "a herb is not — AutoLoot does not reach it"
-    );
-
-    // Only its own key can.
-    world.cfg.character.auto_loot_herbs = true;
-    assert!(auto_loots(&world, HERB, false), "AutoLootHerbs picks it up");
-
-    // …and with ordinary auto-loot off, the herb key still governs herbs.
-    world.cfg.character.auto_loot = false;
-    assert!(auto_loots(&world, HERB, false));
-    assert!(!auto_loots(&world, PLAIN, false));
-}
-
-/// `AutoLootItemIds` overrides every other flag, which is why Java tests it
-/// first.
-#[test]
-fn the_auto_loot_id_list_overrides_every_other_flag() {
-    use crate::game_loop::combat::death::auto_loots_for_test as auto_loots;
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    const HERB: i32 = 8_602;
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = HERB;
-    t.ex_immediate_effect = true;
-    world.data.item_data.insert_for_test(t);
-
-    world.cfg.character.auto_loot = false;
     world.cfg.character.auto_loot_raids = false;
-    world.cfg.character.auto_loot_herbs = false;
-    assert!(!auto_loots(&world, HERB, false), "everything off");
-    world.cfg.character.auto_loot_item_ids.insert(HERB);
-    assert!(
-        auto_loots(&world, HERB, true),
-        "the id list wins even for a herb on a raid"
-    );
+
+    // (AutoLoot, AutoLootHerbs, a listed id) -> (plain, herb)
+    for (auto_loot, herbs, listed, expected) in [
+        (true, false, None, (true, false)),
+        (true, true, None, (true, true)),
+        // With ordinary auto-loot off, the herb key still governs herbs.
+        (false, true, None, (false, true)),
+        (false, false, None, (false, false)),
+        (false, false, Some(HERB), (false, true)),
+    ] {
+        let cfg = &mut world.cfg.character;
+        cfg.auto_loot = auto_loot;
+        cfg.auto_loot_herbs = herbs;
+        cfg.auto_loot_item_ids = listed.into_iter().collect();
+        let looted = (
+            auto_loots(&world, PLAIN, false),
+            auto_loots(&world, HERB, false),
+        );
+        let case = format!("loot {auto_loot}, herbs {herbs}, listed {listed:?}");
+        assert_eq!(looted, expected, "{case}");
+        // `AutoLootRaids` is off: a raid's plain item drops, its herb goes by
+        // the same keys as any other.
+        let from_raid = (
+            auto_loots(&world, PLAIN, true),
+            auto_loots(&world, HERB, true),
+        );
+        assert_eq!(from_raid, (false, expected.1), "{case}, a raid");
+    }
 }
 
 /// `ForbiddenNames` rejects a name *containing* a listed substring, in any
@@ -968,33 +868,25 @@ fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// The cap itself: all the exp in the world stops a character one point short
-/// of the last row's threshold (`getExpForLevel(MAX_LEVEL) - 1`).
+/// All the exp in the world stops a character one point short of the last
+/// row's threshold (`getExpForLevel(MAX_LEVEL) - 1`). `PlayerStat.setLevel`
+/// clamps at `MAX_LEVEL - 1` for everyone who sets a level outright — the
+/// community board, the subclass swap, `//set_level` — which the exp cap
+/// cannot catch: they never go through `addExp`.
 #[test]
 fn a_character_stops_one_level_below_the_table() {
     let (mut world, _db, _l) = capped_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     crate::game_loop::death::add_exp_and_sp(&mut world, 3001, 1e18, 0.0, false);
-
     let p = world.player(3001);
-    assert_eq!((p.level, p.exp), (20, 19_999));
-}
+    assert_eq!((p.level, p.exp), (20, 19_999), "by experience");
 
-/// `PlayerStat.setLevel` clamps at `MAX_LEVEL - 1` for everyone who sets a
-/// level outright — the community board, the subclass swap, `//set_level`.
-/// The exp cap cannot catch those: they never go through `addExp`.
-#[test]
-fn setting_a_level_outright_is_clamped_to_the_cap() {
-    let (mut world, _db, _l) = capped_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    crate::game_loop::death::set_level(&mut world, 3001, 120);
-    assert_eq!(world.player(3001).level, 20);
-
-    // The lower bound is Java's too — `setLevel` never goes below 1.
-    crate::game_loop::death::set_level(&mut world, 3001, -5);
-    assert_eq!(world.player(3001).level, 1);
+    // The lower bound is Java's too: `setLevel` never goes below 1.
+    for (asked, level) in [(-5, 1), (120, 20)] {
+        crate::game_loop::death::set_level(&mut world, 3001, asked);
+        assert_eq!(world.player(3001).level, level, "set to {asked}");
+    }
 }
 
 /// The shipped pair, `AutoLoot = False` with `AutoLootItemIds = 57`: adena

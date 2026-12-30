@@ -7,6 +7,7 @@
 //! against a skill. The ranged branch is the other half of the same formula:
 //! an archer's skill uses `weaponMod` 70 *plus* a second `pAtk + power` term.
 
+use super::skills_tests::arm;
 use super::*;
 
 use data::item_data::SLOT_L_HAND;
@@ -52,11 +53,7 @@ fn shield_world() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     // Zero the caster's random-damage spread: with `random_dmg == 0` the
     // damage path consumes no roll for it, which keeps every forced sequence
     // below aligned and every hit exactly reproducible.
-    world
-        .objects
-        .get_component_mut::<CombatStats>(&CASTER)
-        .unwrap()
-        .random_dmg = 0;
+    world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
     (world, victim, v_rx)
 }
 
@@ -79,22 +76,11 @@ fn hit_for(world: &mut World, victim: i32, skill: &Skill, rolls: &[i32]) -> f64 
 
 /// Put the shield in the victim's left hand.
 fn equip_shield(world: &mut World, oid: i32) {
-    let World { objects, data, .. } = world;
-    let inv = objects
-        .get_component_mut::<Inventory>(&oid)
-        .expect("a player target");
-    let oid = inv.add_item(&data.item_data, 0x5100_0001, SHIELD_ID, 1);
-    let changed = inv.equip_item(
-        &data.item_data,
-        oid,
-        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-    );
-    assert!(!changed.is_empty(), "the shield equipped (oid {oid})");
-    assert!(
-        inv.paperdoll_item(model::inventory::PaperdollSlot::LHand)
-            .is_some(),
-        "…into the left hand"
-    );
+    arm(world, oid, SHIELD_ID);
+    let held = world
+        .bag(oid)
+        .paperdoll_item(model::inventory::PaperdollSlot::LHand);
+    assert_eq!(held.map(|i| i.item_id), Some(SHIELD_ID), "it equipped");
 }
 
 fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Skill {

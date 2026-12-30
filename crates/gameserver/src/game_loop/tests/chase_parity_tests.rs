@@ -57,10 +57,19 @@ pub(crate) fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
 
 /// A gremlin at `x`, targeted and attacked by a fresh player at the origin.
 fn attack_gremlin_at(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    attack_gremlin_on_tick(x, 0)
+}
+
+/// [`attack_gremlin_at`], the click landing on `click_tick`.
+pub(super) fn attack_gremlin_on_tick(
+    x: i32,
+    click_tick: u64,
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 21;
     spawn_gremlin(&mut world, npc_oid, x);
+    world.tick = click_tick;
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
@@ -98,13 +107,17 @@ fn a_standing_target_is_walked_up_to_before_the_first_swing() {
     }
 }
 
-/// The follow itself hands out nothing while the walk is running: the think
-/// right after `startFollow` neither swings nor drops the follow.
+/// The follow itself hands out nothing while the walk is running: neither the
+/// think right after `startFollow` nor a second click swings or drops the
+/// follow. `CreatureAI.onIntentionAttack` on the target already attacked is
+/// `clientActionFailed()` and nothing else, no think, so clicking attack again
+/// mid-walk cannot be used to swing from the slack band.
 #[test]
-fn a_walking_follower_does_not_read_the_slack() {
+fn a_walking_follower_never_gets_the_slack() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_at(100);
+    let following = |world: &World| world.objects.get_component::<Following>(&3001).copied();
     assert_eq!(
-        world.objects.get_component::<Following>(&3001).copied(),
+        following(&world),
         Some(Following {
             target_object_id: npc_oid,
             offset: 20,
@@ -112,9 +125,14 @@ fn a_walking_follower_does_not_read_the_slack() {
         "startFollow registered at the plain attack range (target is standing still)"
     );
     drain(&mut rx);
+
     combat::player_combat_tick(&mut world);
-    assert!(!swung(&mut rx));
-    assert!(world.objects.get_component::<Following>(&3001).is_some());
+    assert!(!swung(&mut rx), "the next think");
+    assert!(following(&world).is_some(), "the next think");
+
+    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
+    assert!(!swung(&mut rx), "a repeated click");
+    assert!(following(&world).is_some(), "a repeated click");
 }
 
 /// `notifyActionArrived` → `maybeMoveToPawn` while following: a walk that ends
@@ -150,17 +168,29 @@ fn the_slack_stops_at_100_units() {
 
 /// `moveToLocation` schedules `notifyActionArrivedRevalidate` 2 s into a leg
 /// longer than 3 s: a walker that is inside `reach + 100` by then engages
-/// without finishing the leg. A standing target cannot be that close 2 s into
-/// such a leg, so this one steps toward the walker just before.
+/// without finishing the leg. Between Java's think moments nothing reads the
+/// gate and the walk simply goes on. A standing target cannot be that close
+/// 2 s into such a leg, so this one steps toward the walker just before.
 #[test]
-fn a_long_leg_is_revalidated_two_seconds_in() {
+fn a_long_leg_is_revalidated_two_seconds_in_and_not_before() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_at(1000);
     assert!(world.comp::<Movement>(3001).0.total_ticks > 30);
     drain(&mut rx);
-    advance_world(&mut world, 19);
+    let step_near = |world: &mut World| {
+        let near = x_of(world, 3001) + 110;
+        world.position_mut(npc_oid).x = near;
+    };
+
+    advance_world(&mut world, 12);
+    step_near(&mut world);
+    advance_world(&mut world, 1);
+    assert!(!swung(&mut rx), "1.3 s: no think is due");
+    assert!(world.objects.get_component::<Following>(&3001).is_some());
+    world.position_mut(npc_oid).x = 1000;
+
+    advance_world(&mut world, 6);
     assert!(!swung(&mut rx), "nothing reads the gate before 2 s");
-    let near = x_of(&world, 3001) + 110;
-    world.position_mut(npc_oid).x = near;
+    step_near(&mut world);
     for _ in 0..4 {
         world.force_rolls([0, 0, 0, 99, 10]);
     }
@@ -168,19 +198,6 @@ fn a_long_leg_is_revalidated_two_seconds_in() {
     assert!(swung(&mut rx), "the 2 s revalidate engages inside the band");
     let distance = x_of(&world, npc_oid) - x_of(&world, 3001);
     assert!(distance > 39 && distance <= 139, "engaged at {distance}");
-}
-
-/// The same step closer without a revalidate due: the walk simply goes on.
-#[test]
-fn a_walk_is_not_re_read_between_java_think_moments() {
-    let (mut world, mut rx, npc_oid) = attack_gremlin_at(1000);
-    drain(&mut rx);
-    advance_world(&mut world, 12);
-    let near = x_of(&world, 3001) + 110;
-    world.position_mut(npc_oid).x = near;
-    advance_world(&mut world, 1);
-    assert!(!swung(&mut rx));
-    assert!(world.objects.get_component::<Following>(&3001).is_some());
 }
 
 /// A runner is still caught: the chase aims 100 units deeper, and one of
@@ -214,19 +231,6 @@ fn a_fleeing_target_is_caught_inside_the_slack() {
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     let distance = distance_at_first_swing(&mut world, &mut rx, npc_oid);
     assert!(distance <= 139, "swung {distance} away");
-}
-
-/// `CreatureAI.onIntentionAttack` on the target already attacked:
-/// `clientActionFailed()` and nothing else — no think, so clicking attack again
-/// mid-walk cannot be used to swing from the slack band, and the running
-/// follow is left alone.
-#[test]
-fn repeating_the_attack_does_not_grant_the_slack() {
-    let (mut world, mut rx, npc_oid) = attack_gremlin_at(100);
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-    assert!(!swung(&mut rx));
-    assert!(world.objects.get_component::<Following>(&3001).is_some());
 }
 
 /// `maybeMoveToPawn`: `if (((Creature) target).isMoving()) offset -= 100;`
@@ -464,65 +468,42 @@ fn a_height_difference_shortens_the_walk_offset() {
 /// `CreatureFollowTaskManager.follow`: `if (!creature.isInsideRadius3D(
 /// followTarget, 3000)) { ai.setIntention(AI_INTENTION_IDLE); return; }` —
 /// past 3000 units the follow gives up outright ("the target is too far, maybe
-/// also teleported") instead of starting a cross-map walk. `addAttackFollow`
-/// runs `follow()` once immediately, so this fires on the very first think.
+/// also teleported") instead of starting a cross-map walk, and inside it the
+/// same click chases. `addAttackFollow` runs `follow()` once immediately, so
+/// this fires on the very first think.
 #[test]
-fn a_follow_gives_up_past_3000_units() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 29;
-    spawn_gremlin(&mut world, npc_oid, 4000);
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
-        "no cross-map walk"
-    );
-    assert!(
-        world.objects.get_component::<Movement>(&3001).is_none(),
-        "and no server-side path"
-    );
-    assert!(
-        world.objects.get_component::<Intent>(&3001).is_none(),
-        "AI_INTENTION_IDLE"
-    );
-    assert!(
-        world.objects.get_component::<Following>(&3001).is_none(),
-        "the follow is unregistered with it"
-    );
-}
-
-/// Inside 3000 the same click chases normally — the bail is a distance gate,
-/// not a blanket refusal.
-#[test]
-fn a_follow_inside_3000_units_still_chases() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 30;
-    spawn_gremlin(&mut world, npc_oid, 2500);
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
-        "2500 units is a walk, not a write-off"
-    );
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "and the intention survives"
-    );
+fn a_follow_gives_up_only_past_3000_units() {
+    for (distance, chases) in [(2500, true), (4000, false)] {
+        let (world, mut rx, _npc_oid) = attack_gremlin_at(distance);
+        assert_eq!(
+            drain_count(&mut rx, server_packets::opcodes::MOVE_TO_PAWN) > 0,
+            chases,
+            "{distance}: MoveToPawn"
+        );
+        assert_eq!(
+            world.objects.has_component::<Movement>(&3001),
+            chases,
+            "{distance}: the server-side path"
+        );
+        assert_eq!(
+            matches!(
+                world.objects.get_component::<Intent>(&3001),
+                Some(Intent(model::PlayerIntent::Attack { .. }))
+            ),
+            chases,
+            "{distance}: the ATTACK intention"
+        );
+        assert_eq!(
+            world.objects.has_component::<Intent>(&3001),
+            chases,
+            "{distance}: AI_INTENTION_IDLE past the limit"
+        );
+        assert_eq!(
+            world.objects.has_component::<Following>(&3001),
+            chases,
+            "{distance}: the follow"
+        );
+    }
 }
 
 /// A shift-cast's `dontMove` refusal and the walk gate measure differently, and

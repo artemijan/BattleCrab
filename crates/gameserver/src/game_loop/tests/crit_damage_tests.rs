@@ -20,139 +20,61 @@ use data::model::stats::{Stat, StatQualifier};
 // The formula itself
 // ---------------------------------------------------------------------------
 
-/// A non-crit swing must not read the crit stats at all — otherwise every
-/// crit-damage buff would silently become a flat damage buff.
+/// A non-crit swing must not read the crit stats at all, otherwise every
+/// crit-damage buff would silently become a flat damage buff. On a crit the
+/// multiplier scales the attack, and the flat add lands **after** the soulshot
+/// multiply and **inside** the ×77 / ÷pDef: Java's bracketing, which is what
+/// makes `cAtkAdd` worth far more than its face value.
 #[test]
-fn crit_stats_do_not_touch_a_normal_hit() {
-    let huge = CritDamage {
-        mul: 10.0,
-        add: 1000.0,
+fn auto_attack_crit_damage_follows_javas_bracketing() {
+    // pAtk 100, no proximity bonus, pDef 50: the base attack term is 100.
+    let swing = |critical: bool, crit: CritDamage, soulshot: bool| {
+        formulas::physical::calc_auto_attack_damage(
+            100.0,
+            1.0,
+            Position::Front,
+            50.0,
+            critical,
+            crit,
+            soulshot,
+            1.0,
+            false,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+        )
     };
-    let plain = formulas::physical::calc_auto_attack_damage(
-        100.0,
-        1.0,
-        Position::Front,
-        50.0,
-        false,
-        CritDamage::default(),
-        false,
-        1.0,
-        false,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-    );
-    let with_stats = formulas::physical::calc_auto_attack_damage(
-        100.0,
-        1.0,
-        Position::Front,
-        50.0,
-        false,
-        huge,
-        false,
-        1.0,
-        false,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-    );
+    let crit = |mul: f64, add: f64| CritDamage { mul, add };
+
     assert_eq!(
-        plain, with_stats,
+        swing(false, CritDamage::default(), false),
+        swing(false, crit(10.0, 1000.0), false),
         "a non-crit ignores cAtk/cAtkAdd entirely"
     );
-}
-
-/// The multiplier scales the crit, and the flat add lands **after** the
-/// soulshot multiply and **inside** the ×77 / ÷pDef — Java's bracketing, which
-/// is what makes `cAtkAdd` worth far more than its face value.
-#[test]
-fn crit_multiplier_and_flat_add_follow_javas_bracketing() {
-    // pAtk 100, no prox bonus, pDef 50 → base attack term is 100.
-    let doubled = formulas::physical::calc_auto_attack_damage(
-        100.0,
-        1.0,
-        Position::Front,
-        50.0,
-        true,
-        CritDamage { mul: 4.0, add: 0.0 },
-        false,
-        1.0,
-        false,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-    );
-    let default_crit = formulas::physical::calc_auto_attack_damage(
-        100.0,
-        1.0,
-        Position::Front,
-        50.0,
-        true,
-        CritDamage::default(),
-        false,
-        1.0,
-        false,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-    );
-    assert!(
-        (doubled - default_crit * 2.0).abs() < 1e-9,
-        "cAtk 4 is twice cAtk 2"
-    );
-
-    // cAtkAdd = 50 → attack becomes (100*2 + 50) = 250, ×77 / 50.
-    let with_add = formulas::physical::calc_auto_attack_damage(
-        100.0,
-        1.0,
-        Position::Front,
-        50.0,
-        true,
-        CritDamage {
-            mul: 2.0,
-            add: 50.0,
-        },
-        false,
-        1.0,
-        false,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-    );
-    assert!(
-        (with_add - (250.0 * 77.0 / 50.0)).abs() < 1e-9,
-        "cAtkAdd lands inside the ×77, got {with_add}"
-    );
-
-    // With soulshots the add is applied *after* the ss multiply, so it is
-    // NOT scaled: (100·2·2.01 + 50) rather than ((100·2 + 50)·2.01).
-    let ss = formulas::physical::calc_auto_attack_damage(
-        100.0,
-        1.0,
-        Position::Front,
-        50.0,
-        true,
-        CritDamage {
-            mul: 2.0,
-            add: 50.0,
-        },
-        true,
-        1.0,
-        false,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-    );
-    assert!(
-        (ss - (452.0 * 77.0 / 50.0)).abs() < 1e-9,
-        "soulshots do not scale cAtkAdd, got {ss}"
-    );
+    for (stats, soulshot, attack, why) in [
+        (CritDamage::default(), false, 200.0, "the plain crit is ×2"),
+        (crit(4.0, 0.0), false, 400.0, "cAtk 4 is twice cAtk 2"),
+        (
+            crit(2.0, 50.0),
+            false,
+            250.0,
+            "cAtkAdd lands inside the ×77",
+        ),
+        // (100·2·2.01 + 50) rather than ((100·2 + 50)·2.01).
+        (
+            crit(2.0, 50.0),
+            true,
+            452.0,
+            "soulshots do not scale cAtkAdd",
+        ),
+    ] {
+        let got = swing(true, stats, soulshot);
+        assert!(
+            (got - attack * 77.0 / 50.0).abs() < 1e-9,
+            "{why}, got {got}"
+        );
+    }
 }
 
 /// The magic branch takes its own multiplier (`MAGIC_CRITICAL_DAMAGE`), and

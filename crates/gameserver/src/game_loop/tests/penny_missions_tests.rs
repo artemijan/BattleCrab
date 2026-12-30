@@ -22,15 +22,11 @@ const Q582: &str = "Q00582_WashBloodWithBlood";
 const Q583: &str = "Q00583_MeaningOfSurvival";
 const Q584: &str = "Q00584_NeverSayGoodBye";
 
-/// The player's level now. `set_level` leaves the exp behind, so the first
-/// reward would work the level out again from next to nothing.
-fn level(world: &World) -> i32 {
-    world.player(PLAYER).level
-}
-
 /// Runs 580 to its reward.
 fn beyond_the_memories(world: &mut World, hadel: i32) {
-    let before = level(world);
+    // `set_level` leaves the exp behind, so the reward works the level out
+    // again from next to nothing.
+    let before = player(world, PLAYER).level;
     talk(world, hadel, Q580);
     event(world, hadel, Q580, "33344-04.htm");
     assert_eq!(quest_cond(world, PLAYER, Q580), Some(1));
@@ -49,7 +45,9 @@ fn beyond_the_memories(world: &mut World, hadel: i32) {
 
 /// Runs one of 581–584 to its reward.
 fn swampland_daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monsters: &[i32]) {
-    let before = level(world);
+    // `set_level` leaves the exp behind, so the reward works the level out
+    // again from next to nothing.
+    let before = player(world, PLAYER).level;
     talk(world, npc, quest);
     event(world, npc, quest, &format!("{npc_id}-03.htm"));
     assert_eq!(quest_cond(world, PLAYER, quest), Some(1), "{quest}");

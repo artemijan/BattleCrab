@@ -127,15 +127,11 @@ fn compelling_sends_a_mob_to_the_caster() {
 #[test]
 fn blink_swap_trades_places() {
     let (mut world, _rx) = world();
-    let at = |w: &World, oid| {
-        let p = crate::game_loop::space::position::maybe_position(w, oid).unwrap();
-        (p.x, p.y)
-    };
-    let (a, b) = (at(&world, PLAYER), at(&world, OTHER));
+    let (a, b) = (pos(&world, PLAYER), pos(&world, OTHER));
     let mut skill = dist::skills().get(11272, 1).unwrap().clone();
     skill
         .effects
         .retain(|e| matches!(e, SkillEffect::BlinkSwap));
     effects::apply_skill_effects(&mut world, PLAYER, OTHER, &skill);
-    assert_eq!((at(&world, PLAYER), at(&world, OTHER)), (b, a));
+    assert_eq!((pos(&world, PLAYER), pos(&world, OTHER)), (b, a));
 }

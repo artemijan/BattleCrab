@@ -1,10 +1,9 @@
 //! `ReplaceSkillBySkill` and `AddMaxMagicCriticalRate`, from the Essence
 //! branch, Salvation's handlers.
 
+use super::skill_learn_npc_tests::teach_with_shortcuts;
 use super::*;
-use data::model::components::player::Shortcuts;
 use data::model::components::skills::{ReplacedSkills, SkillBook};
-use data::model::shortcut::{Shortcut, ShortcutType};
 use data::model::skill::effects::StatModifierEffect;
 use data::model::stats::Stat;
 
@@ -15,13 +14,7 @@ fn book(world: &World) -> rustc_hash::FxHashMap<i32, i32> {
 }
 
 fn panel(world: &World) -> (i32, i32) {
-    let sc = world
-        .comp::<Shortcuts>(PLAYER)
-        .0
-        .values()
-        .next()
-        .copied()
-        .unwrap();
+    let sc = player_shortcuts(world, PLAYER)[0];
     (sc.id, sc.level)
 }
 
@@ -41,20 +34,7 @@ fn resonant_halo_swaps_the_skills_while_it_lasts() {
     }
     let halo = skills.get(19430, 1).unwrap().clone();
     world.data.skill_data.insert_for_test(halo.clone());
-    world.comp_mut::<SkillBook>(PLAYER).0.insert(11509, 3);
-    let sc = Shortcut {
-        slot: 0,
-        page: 0,
-        kind: ShortcutType::Skill,
-        id: 11509,
-        level: 3,
-        sub_level: 0,
-        character_type: 1,
-        shared_reuse_group: -1,
-    };
-    let mut panel_map = Shortcuts::default();
-    panel_map.0.insert(sc.client_slot(), sc);
-    world.objects.add_components(&PLAYER, panel_map);
+    teach_with_shortcuts(&mut world, PLAYER, &[(11509, 3)]);
     drain(&mut rx);
 
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &halo);

@@ -134,7 +134,7 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
         w.sieges.insert(1, siege_with_attacker(1));
         // The stored date is what the chain reads; boot stamps it in
         // production, and this test drives `run_auto_task` directly.
-        w.castles.iter_mut().find(|c| c.id == 1).unwrap().siege_date = siege_at;
+        w.castle_mut(1).unwrap().siege_date = siege_at;
         crate::game_loop::siege::run_auto_task(&mut w, 1, siege_at - remaining);
         assert!(
             !w.sieges[&1].in_progress,
@@ -148,12 +148,7 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
     }
 
     // Once the moment has passed, it starts.
-    world
-        .castles
-        .iter_mut()
-        .find(|c| c.id == 1)
-        .unwrap()
-        .siege_date = siege_at;
+    world.castle_mut(1).unwrap().siege_date = siege_at;
     crate::game_loop::siege::run_auto_task(&mut world, 1, siege_at + 1);
     assert!(
         world.sieges[&1].in_progress,
@@ -181,12 +176,7 @@ fn an_hour_chosen_after_arming_is_honoured() {
     // a Sunday that call returns *today* 20:00 while `fixed` has already rolled
     // to next week, so the "later hour" the test needs would be earlier.
     let chosen = fixed + 4 * 60 * 60 * 1000;
-    world
-        .castles
-        .iter_mut()
-        .find(|c| c.id == 1)
-        .unwrap()
-        .siege_date = chosen;
+    world.castle_mut(1).unwrap().siege_date = chosen;
 
     // At the old fixed moment the siege must NOT begin — the chain re-reads and
     // sees the chosen date still ahead.
@@ -210,18 +200,13 @@ fn an_hour_chosen_after_arming_is_honoured() {
 #[test]
 fn ending_a_siege_reopens_the_hour_picking_window() {
     let (mut world, _db, _l) = schedule_world();
-    world
-        .castles
-        .iter_mut()
-        .find(|c| c.id == 1)
-        .unwrap()
-        .time_registration_over = true;
+    world.castle_mut(1).unwrap().time_registration_over = true;
     world.sieges.get_mut(&1).unwrap().in_progress = true;
 
     let before = commons::util::now_millis();
     crate::game_loop::siege::end_siege(&mut world, 1);
 
-    let c = world.castles.iter().find(|c| c.id == 1).unwrap();
+    let c = world.castle(1).unwrap();
     assert!(
         !c.time_registration_over,
         "the owner may pick the next siege's hour again"
@@ -285,32 +270,8 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
 /// A minimal clan holding `castle_id` — enough for the overlay's owner lookup.
 fn owning_clan(id: i32, castle_id: i32) -> Clan {
     Clan {
-        id,
-        name: format!("Clan{id}"),
-        leader_id: id * 10,
-        level: 5,
-        reputation_score: 0,
         castle_id,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
+        ..test_clan(id, id * 10)
     }
 }
 
@@ -450,19 +411,14 @@ fn the_auto_task_corrects_a_missed_date_and_seats_the_owner() {
     let (mut world, _db, _l) = schedule_world();
     world.clans.insert(10, owning_clan(10, 1));
     let sunday = 3 * DAY_MS;
-    world
-        .castles
-        .iter_mut()
-        .find(|c| c.id == 1)
-        .unwrap()
-        .siege_date = sunday + 16 * HOUR_MS;
+    world.castle_mut(1).unwrap().siege_date = sunday + 16 * HOUR_MS;
     let mut rx = ingame_player(&mut world, 9, 9009, 0, 0, 0);
     drain(&mut rx);
 
     let now = sunday + 2 * DAY_MS; // the Tuesday after
     crate::game_loop::siege::start_auto_task(&mut world, 1, now);
 
-    let c = world.castles.iter().find(|c| c.id == 1).unwrap();
+    let c = world.castle(1).unwrap();
     assert_eq!(c.siege_date, sunday + 16 * HOUR_MS + 14 * DAY_MS);
     assert!(has_system_message(
         &drain(&mut rx),
@@ -487,12 +443,7 @@ fn registering_during_a_siege_hears_the_deadline_has_passed() {
         },
     );
     let siege_at = 3 * DAY_MS + 16 * HOUR_MS;
-    world
-        .castles
-        .iter_mut()
-        .find(|c| c.id == 1)
-        .unwrap()
-        .siege_date = siege_at;
+    world.castle_mut(1).unwrap().siege_date = siege_at;
 
     crate::game_loop::siege::run_auto_task(&mut world, 1, siege_at + 1);
     assert!(world.sieges[&1].in_progress);

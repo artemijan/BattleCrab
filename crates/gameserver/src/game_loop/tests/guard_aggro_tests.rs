@@ -2,8 +2,6 @@
 
 use super::*;
 
-use data::model::npc::{NpcAi, NpcIntention};
-
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 const GUARD_ID: i32 = 41100;
@@ -72,20 +70,38 @@ fn set_reputation(world: &mut World, oid: i32, rep: i32) {
 // ---------------------------------------------------------------------------
 // Guard aggro.
 
+/// A guard hunts a PK within its hardcoded 500 units, not the template's
+/// `aggroRange` of 450, and nobody else.
+///
+/// Regression: guards carry `isAggressive="true"`/`aggroRange="450"`, so the
+/// generic aggro scan used to seed hate on anyone who walked up to one and the
+/// guard would then beat a lawful player to death. Java never reaches that
+/// scan's target filter for a guard — `Player.isAutoAttackable` is only true
+/// for a `Monster` attacker — so proximity alone must mean nothing.
 #[test]
-fn guard_aggros_a_pk_in_range() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
-    set_reputation(&mut world, PLAYER, -500);
-    calm_over(&mut world, GUARD_OID);
+fn a_guard_hunts_pks_within_500_and_nobody_else() {
+    for (label, npc_id, npc_type, distance, reputation, hunted) in [
+        ("a PK in range", GUARD_ID, "Guard", 300, -500, true),
+        ("a PK past aggroRange", GUARD_ID, "Guard", 480, -500, true),
+        ("a PK out of range", GUARD_ID, "Guard", 700, -500, false),
+        ("a lawful player", GUARD_ID, "Guard", 300, 0, false),
+        ("the same point blank", GUARD_ID, "Guard", 40, 0, false),
+        ("a PK by a monster", LONER_ID, "Monster", 300, -500, false),
+    ] {
+        let (mut world, _db, _l) = guard_world();
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        add_test_npc(&mut world, GUARD_OID, npc_id, npc_type, 20, distance, 0, 0);
+        set_reputation(&mut world, PLAYER, reputation);
+        calm_over(&mut world, GUARD_OID);
 
-    advance_world(&mut world, 20);
+        advance_world(&mut world, 20);
 
-    assert!(
-        hate_on(&world, GUARD_OID, PLAYER) > 0.0,
-        "a guard must aggro a PK standing 300 units away"
-    );
+        assert_eq!(
+            hate_on(&world, GUARD_OID, PLAYER) > 0.0,
+            hunted,
+            "{label}, {distance} away"
+        );
+    }
 }
 
 /// Round 7: the guard scan sits inside `if (_globalAggro >= 0)` like the
@@ -156,89 +172,6 @@ fn a_guard_joins_a_guard_swinging_at_a_player() {
     );
 }
 
-#[test]
-fn guard_ignores_a_lawful_player_at_the_same_distance() {
-    // The distinguishing case: same guard, same spot, clean reputation.
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 300, 0, 0);
-    set_reputation(&mut world, PLAYER, 0);
-    calm_over(&mut world, GUARD_OID);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, GUARD_OID, PLAYER),
-        0.0,
-        "a lawful player walks past a guard untouched"
-    );
-}
-
-#[test]
-fn guard_ignores_a_pk_beyond_500_units() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    // 700 away: outside the hardcoded 500 guard range.
-    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 700, 0, 0);
-    set_reputation(&mut world, PLAYER, -500);
-    calm_over(&mut world, GUARD_OID);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, GUARD_OID, PLAYER),
-        0.0,
-        "the guard range is 500, not the template aggroRange"
-    );
-}
-
-#[test]
-fn guard_ignores_a_lawful_player_standing_point_blank() {
-    // Regression: guards carry `isAggressive="true"`/`aggroRange="450"`, so the
-    // generic aggro scan used to seed hate on anyone who walked up to one and
-    // the guard would then beat a lawful player to death. Java never reaches
-    // that scan's target filter for a guard — `Player.isAutoAttackable` is only
-    // true for a `Monster` attacker — so proximity alone must mean nothing.
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 40, 0, 0);
-    set_reputation(&mut world, PLAYER, 0);
-    // `global_aggro` starts at -10 and only climbs one step per think, so the
-    // generic aggro scan is suppressed for the first ten thinks. Clear it, or
-    // the guard sits inert for the whole test and it proves nothing.
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&GUARD_OID)
-        .unwrap()
-        .global_aggro = 0;
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, GUARD_OID, PLAYER),
-        0.0,
-        "a guard must not aggro a lawful player standing next to it"
-    );
-}
-
-#[test]
-fn a_plain_monster_does_not_inherit_the_pk_rule() {
-    // Only `Guard` templates hunt PKs; a passive monster stays passive.
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, GUARD_OID, LONER_ID, "Monster", 10, 300, 0, 0);
-    set_reputation(&mut world, PLAYER, -500);
-    calm_over(&mut world, GUARD_OID);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, GUARD_OID, PLAYER),
-        0.0,
-        "a non-Guard monster ignores reputation"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Faction calls.
 
@@ -257,24 +190,44 @@ fn strike(world: &mut World, attacker: i32) {
     combat::npc_receive_damage(world, GUARD_OID, attacker, 1.0, combat::DamageHit::SKILL);
 }
 
+/// Who answers a struck mob: a clan-mate within `clanHelpRange` 300 plus both
+/// collision radii, unless its `ignoreNpcId` names the caller, which beats a
+/// shared clan. `NpcTemplate.isClan` reads the generic `ALL` on the *caller's*
+/// side only: an `ALL` caller pulls a neighbour of any faction, an `ALL`
+/// neighbour does not answer an ORC's call.
 #[test]
-fn attacked_mob_pulls_its_clan_mate_in() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
-    strike(&mut world, PLAYER);
+fn a_struck_mob_calls_its_clan_within_the_help_range() {
+    for (label, caller, mate, ignores_caller, mate_x, called) in [
+        ("a clan-mate", "ORC", "ORC", false, 200, true),
+        ("another faction", "ORC", "LIZARDMAN", false, 200, false),
+        ("out of clanHelpRange", "ORC", "ORC", false, 1000, false),
+        ("ignoreNpcId", "ORC", "ORC", true, 200, false),
+        ("an ALL caller", "ALL", "LIZARDMAN", false, 200, true),
+        ("an ALL neighbour", "ORC", "ALL", false, 200, false),
+    ] {
+        let (mut world, _db, _l) = guard_world();
+        let mut mate = clan_template(ORC_B_ID, &[mate]);
+        if ignores_caller {
+            mate.ignore_clan_npc_ids.push(ORC_A_ID);
+        }
+        world.data.npc_data.insert_for_test(mate);
+        world
+            .data
+            .npc_data
+            .insert_for_test(clan_template(ORC_A_ID, &[caller]));
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        engaged_pair(&mut world, ORC_B_ID, mate_x, 100.0);
+        strike(&mut world, PLAYER);
 
-    advance_world(&mut world, 20);
+        advance_world(&mut world, 20);
 
-    assert!(
-        hate_on(&world, MATE_OID, PLAYER) > 0.0,
-        "an ORC clan-mate 100 units away should join the fight"
-    );
-    assert_eq!(
-        world.comp::<NpcAi>(MATE_OID).intention,
-        NpcIntention::Attack,
-        "the recruit switches to the attack loop"
-    );
+        assert_eq!(hate_on(&world, MATE_OID, PLAYER) > 0.0, called, "{label}");
+        assert_eq!(
+            intention(&world, MATE_OID) == NpcIntention::Attack,
+            called,
+            "{label}: the recruit switches to the attack loop"
+        );
+    }
 }
 
 /// `AttackableAI.onEvtAggression` sets the recruit **running** before it
@@ -312,124 +265,6 @@ fn a_recruited_clan_mate_runs_rather_than_walks() {
                 && p.get(1..5) == Some(&MATE_OID.to_le_bytes()[..])
         }),
         "ChangeMoveType must reach the client or the recruit still animates as walking"
-    );
-}
-
-#[test]
-fn a_different_faction_is_not_pulled_in() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engaged_pair(&mut world, LONER_ID, 200, 100.0);
-    strike(&mut world, PLAYER);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "LIZARDMAN doesn't answer an ORC's call"
-    );
-}
-
-#[test]
-fn no_call_when_the_target_never_attacked_this_mob() {
-    // Hate but zero damage — e.g. seeded by an aggro-range scan. Java checks
-    // `getAttackByList`, so this must NOT pull the camp.
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engaged_pair(&mut world, ORC_B_ID, 200, 0.0);
-    strike(&mut world, PLAYER);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "merely being noticed by a mob must not pull its whole faction"
-    );
-}
-
-#[test]
-fn clan_mate_beyond_the_help_range_is_not_pulled_in() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    // clanHelpRange 300 + collision 10 + 10 = 320; put the mate at 900.
-    engaged_pair(&mut world, ORC_B_ID, 1000, 100.0);
-    strike(&mut world, PLAYER);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "out of clanHelpRange"
-    );
-}
-
-#[test]
-fn an_ignored_npc_id_refuses_the_call() {
-    let (mut world, _db, _l) = guard_world();
-    {
-        // ORC_B refuses calls from ORC_A specifically, despite sharing ORC.
-        let mut t = world.data.npc_data.get(ORC_B_ID).unwrap().clone();
-        t.ignore_clan_npc_ids.push(ORC_A_ID);
-        world.data.npc_data.insert_for_test(t);
-    }
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
-    strike(&mut world, PLAYER);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "ignoreNpcId beats a shared clan"
-    );
-}
-
-/// `NpcTemplate.isClan` is asked of the *caller*: an `ALL` caller pulls a
-/// neighbour of any faction.
-#[test]
-fn all_clan_caller_pulls_any_faction() {
-    let (mut world, _db, _l) = guard_world();
-    {
-        let mut t = clan_template(ORC_A_ID, &["ALL"]);
-        t.clan_help_range = 300;
-        world.data.npc_data.insert_for_test(t);
-    }
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engaged_pair(&mut world, LONER_ID, 200, 100.0);
-    strike(&mut world, PLAYER);
-
-    advance_world(&mut world, 20);
-
-    assert!(
-        hate_on(&world, MATE_OID, PLAYER) > 0.0,
-        "an ALL-clan caller pulls a LIZARDMAN neighbour in"
-    );
-}
-
-/// Round 13: the neighbour's `ALL` is not read — an `ALL` mob does not answer
-/// an ORC's call (Java `isClan` checks only its own side for the generic id).
-#[test]
-fn all_clan_neighbour_ignores_another_factions_call() {
-    let (mut world, _db, _l) = guard_world();
-    {
-        let mut t = clan_template(ORC_B_ID, &["ALL"]);
-        t.clan_help_range = 300;
-        world.data.npc_data.insert_for_test(t);
-    }
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
-    strike(&mut world, PLAYER);
-
-    advance_world(&mut world, 20);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "an ALL-clan neighbour does not answer an ORC caller"
     );
 }
 
@@ -483,20 +318,36 @@ fn the_faction_is_called_on_a_blow_not_on_a_think() {
 }
 
 /// Round 7: the attacker joins the attack-by list in `NpcStatus.reduceHp`,
-/// after the blow has notified the AI, so the very first blow calls nobody
-/// and the second does.
+/// after the blow has notified the AI, so the very first blow calls nobody and
+/// the second does. Hate without damage, as an aggro-range scan seeds it, does
+/// not count: Java asks `getAttackByList`, and merely being noticed by a mob
+/// must not pull its whole faction.
 #[test]
 fn the_first_blow_calls_nobody_the_second_does() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, GUARD_OID, ORC_A_ID, "Monster", 10, 100, 0, 0);
-    add_test_npc(&mut world, MATE_OID, ORC_B_ID, "Monster", 10, 200, 0, 0);
+    for noticed in [false, true] {
+        let (mut world, _db, _l) = guard_world();
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        if noticed {
+            engaged_pair(&mut world, ORC_B_ID, 200, 0.0);
+        } else {
+            add_test_npc(&mut world, GUARD_OID, ORC_A_ID, "Monster", 10, 100, 0, 0);
+            add_test_npc(&mut world, MATE_OID, ORC_B_ID, "Monster", 10, 200, 0, 0);
+        }
 
-    strike(&mut world, PLAYER);
-    assert_eq!(hate_on(&world, MATE_OID, PLAYER), 0.0, "first blow");
+        strike(&mut world, PLAYER);
+        advance_world(&mut world, 20);
+        assert_eq!(
+            hate_on(&world, MATE_OID, PLAYER),
+            0.0,
+            "first blow, noticed = {noticed}"
+        );
 
-    strike(&mut world, PLAYER);
-    assert!(hate_on(&world, MATE_OID, PLAYER) > 0.0, "second blow");
+        strike(&mut world, PLAYER);
+        assert!(
+            hate_on(&world, MATE_OID, PLAYER) > 0.0,
+            "second blow, noticed = {noticed}"
+        );
+    }
 }
 
 /// Round 7: the call names the creature that struck, not the one the mob
@@ -539,88 +390,40 @@ fn one_shot_kill(world: &mut World, mate_npc_id: i32, mate_x: i32, killer: i32) 
     crate::game_loop::npc::death::npc_do_die(world, GUARD_OID, killer);
 }
 
+/// Who hears a mob that died before its first think. The `doDie` block scans
+/// `getClanHelpRange()` flat, where the call on a blow widens it by both
+/// collision radii: the mate 310 from the corpse is inside 300 + 10 + 10 but
+/// outside 300. `!killer.getActingPlayer().isGM()`: a GM clearing a spawn does
+/// not leave the camp aggroed behind them. `killer.isPlayable()`: another NPC
+/// (a summoned mob finishing off a faction-mate, a scripted execution) calls
+/// nobody.
 #[test]
-fn a_one_shot_mob_still_calls_its_clan() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    one_shot_kill(&mut world, ORC_B_ID, 200, PLAYER);
+fn a_one_shot_mob_still_calls_its_clan_on_a_player() {
+    const KILLER_NPC: i32 = NPC_OID + 5;
+    for (label, mate_id, mate_x, killer, access_level, called) in [
+        ("a clan-mate", ORC_B_ID, 200, PLAYER, 0, true),
+        ("another faction", LONER_ID, 200, PLAYER, 0, false),
+        ("310 from the corpse", ORC_B_ID, 410, PLAYER, 0, false),
+        ("a GM's kill", ORC_B_ID, 200, PLAYER, 70, false),
+        ("an NPC's kill", ORC_B_ID, 200, KILLER_NPC, 0, false),
+    ] {
+        let (mut world, _db, _l) = guard_world();
+        world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        world.player_mut(PLAYER).access_level = access_level;
+        assert_eq!(
+            world.player(PLAYER).is_gm(&world.data),
+            access_level == 70,
+            "fixture precondition: access level 70 is a GM"
+        );
+        add_test_npc(&mut world, KILLER_NPC, LONER_ID, "Monster", 10, 120, 0, 0);
+        one_shot_kill(&mut world, mate_id, mate_x, killer);
 
-    assert!(
-        hate_on(&world, MATE_OID, PLAYER) > 0.0,
-        "the clan-mate of a mob killed before its first think must still aggro the killer"
-    );
-    assert_eq!(
-        world.comp::<NpcAi>(MATE_OID).intention,
-        NpcIntention::Attack,
-        "the recruit switches to the attack loop"
-    );
-}
-
-#[test]
-fn a_different_faction_ignores_a_death_call() {
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    one_shot_kill(&mut world, LONER_ID, 200, PLAYER);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "LIZARDMAN doesn't answer a dying ORC either"
-    );
-}
-
-#[test]
-fn a_death_call_does_not_reach_past_the_bare_help_range() {
-    // Java's `doDie` block scans `getClanHelpRange()` flat — unlike
-    // `thinkAttack`, it does *not* widen by the caller's collision radius. The
-    // mate sits at 310 from the corpse: inside thinkAttack's 300 + 10 + 10, but
-    // outside the death call's 300.
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    one_shot_kill(&mut world, ORC_B_ID, 410, PLAYER);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "the on-death scan is the bare clanHelpRange"
-    );
-}
-
-#[test]
-fn a_gm_kill_calls_nobody() {
-    // `!killer.getActingPlayer().isGM()` — a GM clearing a spawn must not leave
-    // the whole camp aggroed behind them.
-    let (mut world, _db, _l) = guard_world();
-    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.player_mut(PLAYER).access_level = 70;
-    assert!(
-        world.player(PLAYER).is_gm(&world.data),
-        "fixture precondition: access level 70 is a GM"
-    );
-
-    one_shot_kill(&mut world, ORC_B_ID, 200, PLAYER);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "a GM's kill calls no clan"
-    );
-}
-
-#[test]
-fn a_monster_killing_a_monster_calls_nobody() {
-    // `killer.isPlayable()` — the killer here is another NPC (a summoned mob
-    // finishing off a faction-mate, a scripted execution), which in Java calls
-    // nobody.
-    let (mut world, _db, _l) = guard_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 5, LONER_ID, "Monster", 10, 120, 0, 0);
-    one_shot_kill(&mut world, ORC_B_ID, 200, NPC_OID + 5);
-
-    assert_eq!(
-        hate_on(&world, MATE_OID, NPC_OID + 5),
-        0.0,
-        "an NPC killer is not playable, so the faction is not called"
-    );
+        assert_eq!(hate_on(&world, MATE_OID, killer) > 0.0, called, "{label}");
+        assert_eq!(
+            intention(&world, MATE_OID) == NpcIntention::Attack,
+            called,
+            "{label}: the recruit switches to the attack loop"
+        );
+    }
 }

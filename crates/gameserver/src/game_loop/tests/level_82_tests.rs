@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, beside, created, kill, new_day, npc_here, ti_world,
+    PLAYER, beside, created, give_quest, kill, kill_until, new_day, npc_here, ti_world,
 };
 
 const TUNATUN: i32 = 31537;
@@ -53,13 +53,7 @@ fn q20_bring_up_with_love() {
     give_item(&mut world, PLAYER, 9_000_001, 15533, 1);
     event(&mut world, tunatun, Q20, "31537-16.html");
     assert!(!quest_completed(&world, PLAYER, Q20), "cond 2 first");
-    world
-        .comp_mut::<model::components::social::Quests>(PLAYER)
-        .0
-        .get_mut(Q20)
-        .unwrap()
-        .vars
-        .insert("cond".into(), "2".into());
+    give_quest(&mut world, PLAYER, Q20, "2");
     event(&mut world, tunatun, Q20, "31537-16.html");
     assert!(quest_completed(&world, PLAYER, Q20));
     assert_eq!(item_count(&world, PLAYER, 9553), 1);
@@ -77,7 +71,7 @@ fn q631_delicious_top_choice_meat() {
     talk(&mut world, tunatun, Q631);
     event(&mut world, tunatun, Q631, "quest_accept");
     assert_eq!(quest_cond(&world, PLAYER, Q631), Some(1));
-    crate::game_loop::testutils::story::kill_until(&mut world, Q631, 18893, 1);
+    kill_until(&mut world, Q631, 18893, 1);
     assert_eq!(item_count(&world, PLAYER, 15534), 120);
     event(&mut world, tunatun, Q631, "quest_accept");
     assert_eq!(quest_cond(&world, PLAYER, Q631), Some(2), "F176");
@@ -173,7 +167,7 @@ fn q238_success_failure_of_business() {
     event(&mut world, helvetica, Q238, "32641-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q238), Some(3));
     assert_eq!(item_count(&world, PLAYER, 14867), 0);
-    crate::game_loop::testutils::story::kill_until(&mut world, Q238, 22659, 3);
+    kill_until(&mut world, Q238, 22659, 3);
     talk(&mut world, helvetica, Q238);
     assert!(quest_completed(&world, PLAYER, Q238));
     assert_eq!(
@@ -209,7 +203,7 @@ fn q239_wont_you_join_us() {
     talk(&mut world, athenia, Q239);
     event(&mut world, athenia, Q239, "32643-07.html");
     assert_eq!(quest_cond(&world, PLAYER, Q239), Some(3));
-    crate::game_loop::testutils::story::kill_until(&mut world, Q239, 22656, 3);
+    kill_until(&mut world, Q239, 22656, 3);
     talk(&mut world, athenia, Q239);
     assert!(quest_completed(&world, PLAYER, Q239));
     assert_eq!(item_count(&world, PLAYER, 14866), 0);
@@ -243,7 +237,7 @@ pub(super) fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
     let (mut world, rx) = ti_world(84);
     let mut rxs = vec![rx];
     let soldier = beside(&mut world, SOLDIER);
-    let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
+    let (x, y, z) = at(&world, PLAYER);
     for i in 1..size {
         rxs.push(ingame_player(&mut world, 1 + i as u32, PLAYER + i, x, y, z));
         set_level(&mut world, PLAYER + i, 84);
@@ -337,13 +331,13 @@ fn q454_the_soldier_is_lost() {
     let (mut world, soldier, mut rxs) = by_the_soldier(1);
     take_up(&mut world, PLAYER, soldier);
     press(&mut world, PLAYER, soldier, "agree2");
-    let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
+    let (x, y, z) = at(&world, PLAYER);
     // Through one of the seed's teleports he comes along.
     game_loop::death::teleport_player(&mut world, PLAYER, x + 6000, y, z);
     seconds(&mut world, 3);
     assert_eq!(
-        game_loop::space::position::pos_of(&world, soldier).map(|p| p.0),
-        game_loop::space::position::pos_of(&world, PLAYER).map(|p| p.0),
+        at(&world, soldier).0,
+        at(&world, PLAYER).0,
         "through after the leader"
     );
     game_loop::death::teleport_player(&mut world, PLAYER, x, y + 10_000, z);
@@ -393,7 +387,7 @@ fn q454_the_leader_leaves() {
     despawn(&mut world, PLAYER);
     seconds(&mut world, 3);
     assert!(npcs_of(&mut world, SOLDIER).is_empty());
-    let (x, y, z) = game_loop::space::position::pos_of(&world, PLAYER + 1).unwrap();
+    let (x, y, z) = at(&world, PLAYER + 1);
     let ermian = game_loop::npc::spawn::spawn_npc_at(&mut world, ERMIAN, x + 30, y, z, 0).unwrap();
     press(&mut world, PLAYER + 1, ermian, "");
     assert!(quest_completed(&world, PLAYER + 1, Q454), "F209: not stuck");
@@ -402,4 +396,28 @@ fn q454_the_leader_leaves() {
 fn despawn(world: &mut World, player: i32) {
     let client = game_loop::helpers::client_for_player(world, player).unwrap();
     game_loop::net::on_disconnect(world, client);
+}
+
+/// Q454: an auto-attack blow on the soldier calms him (script value 1) and
+/// he gasps two seconds later; a skill's hit is not `ON_CREATURE_ATTACKED`.
+#[test]
+fn q454_a_struck_soldier_gasps() {
+    const GASP: i32 = 1_620_046;
+    let (mut world, mut rx) = ti_world(84);
+    let soldier = beside(&mut world, SOLDIER);
+    let script_value = |world: &World| world.comp::<model::npc::Npc>(soldier).script_value;
+    combat::npc_receive_damage(&mut world, soldier, PLAYER, 10.0, combat::DamageHit::SKILL);
+    assert_eq!(script_value(&world), 0, "a skill is not an attack");
+    drain(&mut rx);
+    combat::npc_receive_damage(
+        &mut world,
+        soldier,
+        PLAYER,
+        10.0,
+        combat::DamageHit::default(),
+    );
+    assert_eq!(script_value(&world), 1);
+    assert!(!says(&drain(&mut rx), GASP), "not yet");
+    seconds(&mut world, 3);
+    assert!(says(&drain(&mut rx), GASP));
 }

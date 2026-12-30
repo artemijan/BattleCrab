@@ -28,7 +28,8 @@ fn timed_buff(id: i32, abnormal_type: &str, abnormal_time: i32) -> Skill {
     }
 }
 
-fn land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
+/// Registers `skill` and lands it as `caster`'s continuous effect.
+fn register_and_land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_continuous_effects(world, caster, target, skill, None);
 }
@@ -41,11 +42,9 @@ fn last_with(pkts: &[Vec<u8>], opcode: u8) -> Option<Vec<u8>> {
 }
 
 fn buff_on(world: &World, oid: i32, skill_id: i32) -> model::skill::active_buff::ActiveBuff {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id).cloned())
-        .expect("the buff landed")
+    let buffs = world.comp::<Buffs>(oid);
+    let landed = buffs.0.iter().find(|x| x.skill_id == skill_id);
+    landed.expect("the buff landed").clone()
 }
 
 /// `PartySpelled` as Java writes one buff row.
@@ -78,12 +77,12 @@ fn party_spelled_shows_a_members_buffs_to_the_party_without_toggles() {
         abnormal_time: 0,
         ..timed_buff(9601, "TEST_TOGGLE", 0)
     };
-    land(&mut world, A, A, &toggle);
+    register_and_land(&mut world, A, A, &toggle);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
     let buff = timed_buff(9602, "TEST_PARTY_BUFF", 600);
-    land(&mut world, A, A, &buff);
+    register_and_land(&mut world, A, A, &buff);
     let client_id = buff_on(&world, A, 9602).abnormal_type_client_id;
     let expected = party_spelled_bytes(0, A, &[(9602, 2, client_id, 600)]);
     assert_eq!(
@@ -105,7 +104,7 @@ fn party_spelled_goes_out_when_a_buffed_player_joins() {
     let (mut world, ..) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, A, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, B, 100, 0);
-    land(&mut world, A, A, &timed_buff(9602, "TEST_PARTY_BUFF", 600));
+    register_and_land(&mut world, A, A, &timed_buff(9602, "TEST_PARTY_BUFF", 600));
     let client_id = buff_on(&world, A, 9602).abnormal_type_client_id;
     let party = make_party(&mut world, &[B], LootRule::FindersKeepers);
     drain(&mut a_rx);
@@ -129,7 +128,7 @@ fn party_spelled_is_not_sent_for_a_player_out_of_a_party() {
     let (mut world, ..) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, A, 0, 0);
     drain(&mut a_rx);
-    land(&mut world, A, A, &timed_buff(9602, "TEST_PARTY_BUFF", 600));
+    register_and_land(&mut world, A, A, &timed_buff(9602, "TEST_PARTY_BUFF", 600));
     assert_eq!(last_with(&drain(&mut a_rx), 0xF4), None);
 }
 
@@ -150,7 +149,7 @@ fn party_spelled_shows_a_servitors_buffs_to_its_owner() {
             .expect("summoned");
     drain(&mut a_rx);
 
-    land(
+    register_and_land(
         &mut world,
         A,
         servitor,
@@ -176,7 +175,7 @@ fn short_buff_status_update_shows_and_clears_a_healing_potion() {
     let mut a_rx = ingame_caster(&mut world, 1, A, 0, 0);
     drain(&mut a_rx);
 
-    land(&mut world, A, A, &timed_buff(9604, "HP_RECOVER", 15));
+    register_and_land(&mut world, A, A, &timed_buff(9604, "HP_RECOVER", 15));
     let out = drain(&mut a_rx);
     let mut w = PacketWriter::new();
     w.write_u8(0xFA);
@@ -213,7 +212,7 @@ fn npc_info_abnormal_visual_effect_follows_an_npcs_visual_set() {
         abnormal_visuals: vec![7],
         ..timed_buff(9605, "TEST_VISUAL", 30)
     };
-    land(&mut world, A, NPC_OID, &stun);
+    register_and_land(&mut world, A, NPC_OID, &stun);
     let mut w = PacketWriter::new();
     w.write_u8(0x4B);
     w.write_i32(NPC_OID);
@@ -284,8 +283,8 @@ fn target_window_buffs_skip_toggles_and_name_their_caster() {
         abnormal_time: 0,
         ..timed_buff(9611, "TEST_TOGGLE", 0)
     };
-    land(&mut world, B, B, &toggle);
-    land(&mut world, A, B, &timed_buff(9612, "TEST_BUFF", 60));
+    register_and_land(&mut world, B, B, &toggle);
+    register_and_land(&mut world, A, B, &timed_buff(9612, "TEST_BUFF", 60));
 
     let buffs = world.comp::<Buffs>(B);
     let pkt = network::enter_world::ex_abnormal_status_update_from_target(
@@ -317,7 +316,7 @@ fn target_window_buffs_skip_toggles_and_name_their_caster() {
 fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     let (mut world, ..) = combat_test_world();
     let _a_rx = ingame_caster(&mut world, 1, A, 0, 0);
-    land(&mut world, A, A, &timed_buff(9613, "TEST_LONG", 40_000));
+    register_and_land(&mut world, A, A, &timed_buff(9613, "TEST_LONG", 40_000));
 
     let buffs = world.comp::<Buffs>(A);
     let row = buffs.0.iter().find(|b| b.skill_id == 9613).unwrap();
@@ -329,4 +328,34 @@ fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     assert_eq!(pkt[15..17], i16::MAX.to_le_bytes(), "the marker");
     assert_eq!(i32::from_le_bytes(pkt[17..21].try_into().unwrap()), secs);
     assert_eq!(pkt.len(), 21);
+}
+
+/// `BuffInfo.setInUse(true)`: a buff coming back into use is felt again, but
+/// one restored at login (`hideStartMessage`) says nothing.
+#[test]
+fn a_restored_buff_coming_back_into_use_is_not_felt() {
+    for restored in [false, true] {
+        let (mut world, ..) = test_world();
+        let mut rx = ingame_player(&mut world, 1, A, 0, 0, 0);
+        world.data.skill_data.insert_for_test(Skill {
+            id: 9_241,
+            name: "Restored".into(),
+            ..Default::default()
+        });
+        let mut buff = model::skill::active_buff::ActiveBuff::passive_pump(9_241, 1, Vec::new());
+        buff.passive = false;
+        buff.hide_start_message = restored;
+        world.comp_mut::<Buffs>(A).0.push(buff);
+        drain(&mut rx);
+        // Hidden before, in use now: `setInUse(true)`.
+        effects::notify_buff_list_change(&world, A, &[(9_241, 1, false, true, 0, 0)], None);
+        assert_eq!(
+            has_sm(
+                &drain(&mut rx),
+                server_packets::sm_ids::S1_S_EFFECT_CAN_BE_FELT
+            ),
+            !restored,
+            "restored at login: {restored}"
+        );
+    }
 }

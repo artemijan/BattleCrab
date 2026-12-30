@@ -160,11 +160,6 @@ fn spirit_of_the_cat_unsummons_every_servitor() {
     assert!(servitors_of(&world, OWNER).is_empty());
 }
 
-fn set_hp(world: &mut World, oid: i32, cur: f64, max: i32) {
-    let v = world.vitals_mut(oid);
-    (v.max_hp, v.cur_hp) = (max, cur);
-}
-
 /// Servitor Balance Life (11299): the owner and both bears end on the
 /// pooled HP percentage — here (250 + 1000 + 1000) / 3000 = 75 %.
 #[test]
@@ -174,9 +169,9 @@ fn servitor_balance_life_pools_owner_and_servitors() {
     cast_bear(&mut world);
     cast_bear(&mut world);
     let bears = servitors_of(&world, OWNER);
-    set_hp(&mut world, OWNER, 250.0, 1000);
+    set_hp_pool(&mut world, OWNER, 250.0, 1000);
     for &bear in &bears {
-        set_hp(&mut world, bear, 1000.0, 1000);
+        set_hp_pool(&mut world, bear, 1000.0, 1000);
     }
     // The effect alone: the skill's HealOverTime buff would recompute the
     // owner's real max HP over the hand-set pool.

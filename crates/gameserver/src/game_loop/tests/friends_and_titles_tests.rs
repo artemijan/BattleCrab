@@ -38,51 +38,45 @@ fn names(parts: &[&str]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// A memo loses its tags, and all of itself with a bypass in it; what is left
+/// is stored, written and shown. One of over 50 characters changes nothing.
 #[test]
 fn a_memo_is_filtered_stored_and_shown() {
-    let (mut world, mut db, mut a_rx, _b) = world_of_two();
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_UPDATE_FRIEND_MEMO,
-        &names(&["P7952", "met <b>here</b>"]),
-    );
-    let memo = world.comp::<FriendMemos>(A).0[&B].clone();
-    assert_eq!(memo, "met here");
-    assert!(drain_db(&mut db).iter().any(|c| matches!(
-        c,
-        db::DbCommand::UpdateFriendMemo { char_id: A, friend_id: B, memo } if memo == "met here"
-    )));
-    let out = drain(&mut a_rx);
-    let detail = out
-        .iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_FRIEND_DETAIL_INFO))
-        .expect("detail");
-    assert!(contains_utf16(detail, "met here"));
-}
-
-#[test]
-fn a_memo_over_fifty_is_ignored() {
-    let (mut world, mut db, _a, _b) = world_of_two();
-    let long = "x".repeat(51);
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_UPDATE_FRIEND_MEMO,
-        &names(&["P7952", &long]),
-    );
-    assert!(!world.comp::<FriendMemos>(A).0.contains_key(&B));
-    assert!(
-        !drain_db(&mut db)
+    let (fifty, over) = ("x".repeat(50), "x".repeat(51));
+    for (sent, stored) in [
+        ("met <b>here</b>", Some("met here")),
+        ("a < b", Some("a < b")),
+        ("<a action=\"bypass -h x\">hi</a>", Some("")),
+        (fifty.as_str(), Some(fifty.as_str())),
+        (over.as_str(), None),
+    ] {
+        let (mut world, mut db, mut a_rx, _b) = world_of_two();
+        send_ex(
+            &mut world,
+            1,
+            exop::REQUEST_UPDATE_FRIEND_MEMO,
+            &names(&["P7952", sent]),
+        );
+        let memo = world.comp::<FriendMemos>(A).0.get(&B).cloned();
+        assert_eq!(memo.as_deref(), stored, "{sent}");
+        let written = drain_db(&mut db).into_iter().find_map(|c| match c {
+            db::DbCommand::UpdateFriendMemo {
+                char_id: A,
+                friend_id: B,
+                memo,
+            } => Some(memo),
+            _ => None,
+        });
+        assert_eq!(written.as_deref(), stored, "{sent}");
+        let out = drain(&mut a_rx);
+        let detail = out
             .iter()
-            .any(|c| matches!(c, db::DbCommand::UpdateFriendMemo { .. }))
-    );
-}
-
-#[test]
-fn a_bypass_memo_is_dropped() {
-    assert_eq!(FriendMemos::filter("<a action=\"bypass -h x\">hi</a>"), "");
-    assert_eq!(FriendMemos::filter("a < b"), "a < b");
+            .find(|p| is_ex(p, server_packets::opcodes::EX_FRIEND_DETAIL_INFO))
+            .expect("detail");
+        if let Some(memo) = stored.filter(|m| !m.is_empty()) {
+            assert!(contains_utf16(detail, memo), "{sent}");
+        }
+    }
 }
 
 #[test]
@@ -180,18 +174,18 @@ fn the_color_title_item_buys_a_title() {
     let (mut world, _db, mut a_rx, _b) = world_of_two();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
-    inventory::add_inventory_item(&mut world, A, COLOR_TITLE, 1).unwrap();
-    drain(&mut a_rx);
     let mut w = PacketWriter::new();
     w.write_i32(2);
     w.write_string("Brave");
     w.write_i32(COLOR_TITLE);
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_CHANGE_NICKNAME_COLOR,
-        &w.into_bytes(),
-    );
+    let brave = w.into_bytes();
+
+    send_ex(&mut world, 1, exop::REQUEST_CHANGE_NICKNAME_COLOR, &brave);
+    assert_eq!(world.player(A).title, "", "no item, no title");
+
+    inventory::add_inventory_item(&mut world, A, COLOR_TITLE, 1).unwrap();
+    drain(&mut a_rx);
+    send_ex(&mut world, 1, exop::REQUEST_CHANGE_NICKNAME_COLOR, &brave);
     let p = world.player(A);
     assert_eq!((p.title.as_str(), p.title_color), ("Brave", 0x97F8FC));
     assert_eq!(count_of_item(&world, A, COLOR_TITLE), 0);
@@ -203,23 +197,6 @@ fn the_color_title_item_buys_a_title() {
         &drain(&mut a_rx),
         server_packets::opcodes::NICK_NAME_CHANGED
     ));
-}
-
-#[test]
-fn no_item_no_title() {
-    let (mut world, _db, _a, _b) = world_of_two();
-    world.data.item_data = dist::items_owned();
-    let mut w = PacketWriter::new();
-    w.write_i32(2);
-    w.write_string("Brave");
-    w.write_i32(COLOR_TITLE);
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_CHANGE_NICKNAME_COLOR,
-        &w.into_bytes(),
-    );
-    assert_eq!(world.player(A).title, "");
 }
 
 #[test]

@@ -145,26 +145,43 @@ fn assert_one_entry(pkt: &[u8], change: i16, object_id: i32, item_id: i32, count
     assert_eq!(pkt[22..30], count.to_le_bytes(), "count");
 }
 
-/// `PetFood.useFood` → `Pet.destroyItem`: the owner is told the pet's food
-/// stack went down by one (a modified entry, as the stack survives).
+/// Feeding by hand through the pet window. `PetFood.useFood` →
+/// `Pet.destroyItem`: the owner is told the pet's food stack went down by one
+/// (a modified entry, as the stack survives). What its species does not eat
+/// (Java `canEatFoodId`) is refused and kept.
 #[test]
-fn a_pet_eating_from_its_bag_sends_pet_inventory_update() {
+fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
     register_food(&mut world, 100);
-    park_collar(&mut world, collar);
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    let pet_oid = plain_wolf(&mut world);
     put_food_in_pet(&mut world, 2);
     world.comp_mut::<PetOf>(pet_oid).fed = 50;
     let food_oid = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let _ = drain(&mut rx);
 
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &food_oid.to_le_bytes());
-
+    assert_eq!(fed(&world, pet_oid), 150, "hand-fed one helping");
     let updates = pet_inventory_updates(&drain(&mut rx));
     assert_eq!(updates.len(), 1, "one PetInventoryUpdate");
     assert_one_entry(&updates[0].1, 2, food_oid, WOLF_FOOD, 1);
+
+    world.tick += 20; // past the item flood protector
+    world.comp_mut::<PetOf>(pet_oid).fed = 50;
+    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &food_oid.to_le_bytes());
+    assert_eq!(fed(&world, pet_oid), 150);
+    assert_eq!(pet_item_count(&world, WOLF_FOOD), 0, "the last one is gone");
+
+    insert_adena_template(&mut world);
+    let adena = give_pet_item(&mut world, 7_400_001, 57, 1);
+    world.tick += 20;
+    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &adena.to_le_bytes());
+    assert_eq!(fed(&world, pet_oid), 150, "bar untouched");
+    assert_eq!(
+        pet_item_count(&world, 57),
+        1,
+        "and the item is not consumed"
+    );
 }
 
 /// `Pet.transferItem` (`RequestGetItemFromPet`): a partial take modifies the
@@ -174,21 +191,18 @@ fn a_pet_eating_from_its_bag_sends_pet_inventory_update() {
 fn taking_from_the_pet_sends_pet_inventory_update() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
     register_food(&mut world, 100);
-    park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).unwrap();
+    plain_wolf(&mut world);
     put_food_in_pet(&mut world, 5);
     let in_pet = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
-    let take = |count: i64| {
-        let mut body = in_pet.to_le_bytes().to_vec();
-        body.extend_from_slice(&count.to_le_bytes());
-        body
-    };
     let _ = drain(&mut rx);
 
     world.tick += 20;
-    crate::game_loop::servitor::handle_get_item_from_pet(&mut world, CID, &take(2));
+    crate::game_loop::servitor::handle_get_item_from_pet(
+        &mut world,
+        CID,
+        &transfer_body(in_pet, 2),
+    );
     let packets = drain(&mut rx);
     let updates = pet_inventory_updates(&packets);
     assert_eq!(updates.len(), 1);
@@ -200,7 +214,11 @@ fn taking_from_the_pet_sends_pet_inventory_update() {
     assert!(updates[0].0 < owner_update, "the pet's update goes first");
 
     world.tick += 20;
-    crate::game_loop::servitor::handle_get_item_from_pet(&mut world, CID, &take(3));
+    crate::game_loop::servitor::handle_get_item_from_pet(
+        &mut world,
+        CID,
+        &transfer_body(in_pet, 3),
+    );
     let updates = pet_inventory_updates(&drain(&mut rx));
     assert_eq!(updates.len(), 1);
     assert_one_entry(&updates[0].1, 3, in_pet, WOLF_FOOD, 3);

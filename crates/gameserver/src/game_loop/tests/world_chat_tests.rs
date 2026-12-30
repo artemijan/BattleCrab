@@ -66,7 +66,7 @@ fn a_world_chat_line_reaches_every_online_player_and_spends_a_point() {
 
     let own = drain(&mut speaker_rx);
     assert!(
-        own.iter().any(|p| p[0] == opcodes::SAY2),
+        has_opcode(&own, opcodes::SAY2),
         "the speaker hears their own line (Java broadcasts to all players, \
          with no self-exclusion)"
     );
@@ -127,11 +127,7 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
         .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 0);
     chat::handle_say2(&mut world, 1, &world_body("first"));
-    assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2)
-    );
+    assert!(has_opcode(&drain(&mut listener_rx), opcodes::SAY2));
     drain(&mut rx);
 
     chat::handle_say2(&mut world, 1, &world_body("too soon"));
@@ -200,72 +196,45 @@ fn jail_silences_world_chat_unless_gm() {
     world.player_mut(2001).access_level = 100;
     chat::handle_say2(&mut world, 1, &world_body("gm speaking"));
     assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
+        has_opcode(&drain(&mut listener_rx), opcodes::SAY2),
         "a GM passes the jail gate"
     );
 }
 
 /// The daily reset clears the counter for the online population in memory,
 /// tells each of them their refreshed quota, and fires the one UPDATE that
-/// covers the offline rows.
+/// covers the offline rows. With the channel off it is a no-op in **both**
+/// halves: Java returns before the UPDATE as well as before the in-memory loop.
 #[test]
-fn the_daily_reset_clears_the_quota_online_and_offline() {
-    let (mut world, _tx, mut db_rx, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    set_up_speaker(&mut world, 2001, 40);
-    world
-        .comp_mut::<PlayerVariables>(2001)
-        .set_int(WORLD_CHAT_USED, 7);
-    drain(&mut rx);
-    while db_rx.try_recv().is_ok() {}
+fn the_daily_reset_clears_the_quota_only_while_the_channel_is_on() {
+    for enabled in [true, false] {
+        let (mut world, _tx, mut db_rx, ..) = test_world();
+        let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
+        set_up_speaker(&mut world, 2001, 40);
+        world
+            .comp_mut::<PlayerVariables>(2001)
+            .set_int(WORLD_CHAT_USED, 7);
+        world.cfg.general.world_chat_enabled = enabled;
+        drain(&mut rx);
+        drain_db(&mut db_rx);
 
-    crate::game_loop::upkeep::daily_tasks::run_reset(&mut world, false);
+        crate::game_loop::upkeep::daily_tasks::run_reset(&mut world, false);
 
-    assert_eq!(used(&world, 2001), 0, "online counter cleared in memory");
-    assert_eq!(
-        quota_left(&drain(&mut rx)),
-        Some(10),
-        "and the client is told the full allowance is back"
-    );
-    let mut cmds = Vec::new();
-    while let Ok(c) = db_rx.try_recv() {
-        cmds.push(c);
+        let left = if enabled { 0 } else { 7 };
+        assert_eq!(used(&world, 2001), left, "on: {enabled}");
+        if enabled {
+            assert_eq!(
+                quota_left(&drain(&mut rx)),
+                Some(10),
+                "the client is told the full allowance is back"
+            );
+        }
+        assert_eq!(
+            drain_db(&mut db_rx)
+                .iter()
+                .any(|c| matches!(c, DbCommand::ResetWorldChatPoints)),
+            enabled,
+            "the offline population's UPDATE"
+        );
     }
-    assert!(
-        cmds.iter()
-            .any(|c| matches!(c, DbCommand::ResetWorldChatPoints)),
-        "the offline population's UPDATE is queued"
-    );
-}
-
-/// With the channel off the reset is a no-op in **both** halves — Java returns
-/// before the UPDATE as well as before the in-memory loop, so a stored counter
-/// is left exactly as it was.
-#[test]
-fn the_daily_reset_is_gated_on_the_channel_being_enabled() {
-    let (mut world, _tx, mut db_rx, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    set_up_speaker(&mut world, 2001, 40);
-    world
-        .comp_mut::<PlayerVariables>(2001)
-        .set_int(WORLD_CHAT_USED, 7);
-    world.cfg.general.world_chat_enabled = false;
-    drain(&mut rx);
-    while db_rx.try_recv().is_ok() {}
-
-    crate::game_loop::upkeep::daily_tasks::run_reset(&mut world, false);
-
-    assert_eq!(used(&world, 2001), 7, "the stored counter is untouched");
-    let mut cmds = Vec::new();
-    while let Ok(c) = db_rx.try_recv() {
-        cmds.push(c);
-    }
-    assert!(
-        !cmds
-            .iter()
-            .any(|c| matches!(c, DbCommand::ResetWorldChatPoints)),
-        "no UPDATE queued either"
-    );
 }

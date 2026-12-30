@@ -3,6 +3,7 @@
 
 use super::*;
 use data::EnchantData;
+use data::enchant_data::{EnchantScroll, TargetGates};
 use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
 
@@ -98,11 +99,9 @@ fn add_scroll_packet(scroll_oid: i32, target_oid: i32) -> Vec<u8> {
 
 /// `RequestExTryToPutEnchantTargetItem` — name the item the scroll will hit.
 fn put_target_packet(target_oid: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(target_oid);
     ex_packet(
         cp::ex_opcodes::REQUEST_EX_TRY_TO_PUT_ENCHANT_TARGET_ITEM,
-        &w.into_bytes(),
+        &int_body(target_oid),
     )
 }
 
@@ -160,11 +159,7 @@ fn enchant_scroll_success_and_failure() {
 
     // At +4 the chance is 40%, so a roll of 50% fails → weapon destroyed,
     // crystals returned.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .set_item_enchant(sword_oid, 4);
+    world.bag_mut(PLAYER).set_item_enchant(sword_oid, 4);
     on_packet(&mut world, 1, add_scroll_packet(scroll_oid, sword_oid));
     on_packet(&mut world, 1, put_target_packet(sword_oid));
     world.tick += 20;
@@ -203,11 +198,7 @@ fn enchant_support_item_bonus_and_consume() {
         item_oid(&world, 9850, SUPPORT),
     );
     // The support requires the target already at +3.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&9850)
-        .unwrap()
-        .set_item_enchant(sword, 3);
+    world.bag_mut(9850).set_item_enchant(sword, 3);
 
     arm_enchant(&mut world, scroll, sword);
     // Support: body is (supportObjId, enchantObjId).
@@ -364,6 +355,54 @@ fn pressing_enchant_within_two_seconds_is_punished_and_costs_nothing() {
     assert_eq!(scrolls_left(&world), 2, "and now a scroll is consumed");
 }
 
-// ---------------------------------------------------------------------------
-// Item handlers restored with row 6 (`Book`, `RollingDice`, `PetFood`)
-// ---------------------------------------------------------------------------
+fn weapon(enchant_limit: i32) -> ItemTemplate {
+    ItemTemplate {
+        item_id: 91720,
+        kind: ItemKind::Weapon,
+        type2: data::item_data::TYPE2_WEAPON,
+        crystal_type: CrystalType::A,
+        enchant_enabled: true,
+        enchant_limit,
+        ..Default::default()
+    }
+}
+
+fn scroll() -> EnchantScroll {
+    EnchantScroll {
+        id: 729,
+        target_grade: CrystalType::A,
+        min_enchant: 0,
+        max_enchant: 127,
+        safe_enchant: 0,
+        bonus_rate: 0.0,
+        scroll_group_id: 0,
+        random_min: 1,
+        random_max: 1,
+        item_ids: Default::default(),
+    }
+}
+
+/// `AbstractEnchantItem.isValid` refuses an item at its template enchant
+/// limit whatever `DisableOverEnchanting` says; the port had gated it on the
+/// config.
+#[test]
+fn an_item_at_its_enchant_limit_is_never_valid() {
+    let data = EnchantData::empty();
+    let gates = TargetGates::default();
+    assert!(data.is_target_valid(&scroll(), true, &weapon(10), 9, gates));
+    assert!(!data.is_target_valid(&scroll(), true, &weapon(10), 10, gates));
+    assert!(data.is_target_valid(&scroll(), true, &weapon(0), 10, gates));
+}
+
+/// `EnchantScroll.addItem(id, altScrollGroupId)`: a whitelisted item reads its
+/// own scroll group when the row names one.
+#[test]
+fn a_whitelisted_item_reads_its_alternative_scroll_group() {
+    let mut s = scroll();
+    s.scroll_group_id = 3;
+    s.item_ids.insert(1, 7);
+    s.item_ids.insert(2, 3);
+    assert_eq!(s.scroll_group_for(1), 7);
+    assert_eq!(s.scroll_group_for(2), 3);
+    assert_eq!(s.scroll_group_for(99), 3);
+}

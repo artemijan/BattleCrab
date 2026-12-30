@@ -246,6 +246,7 @@ pub(crate) fn unhurt_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes
         ..Default::default()
     };
     world.objects.add_components(&PLAYER, flags);
+    game_loop::quests::handle_creature_see_sweep(&mut world);
     (world, rx)
 }
 

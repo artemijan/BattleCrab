@@ -11,13 +11,13 @@ fn debuff_block_refuses_incoming_debuffs() {
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
     // Baseline: the stun lands.
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(abnormal::is_blocked_from_actions(&world, VICTIM));
     effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
 
     // Under debuff block it does not.
-    land(&mut world, DBLOCK_ID, VICTIM);
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, DBLOCK_ID);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(
         !abnormal::is_blocked_from_actions(&world, VICTIM),
         "a debuff-blocked target refuses the stun entirely"
@@ -47,7 +47,7 @@ fn an_invulnerable_target_is_debuff_blocked() {
         },
     );
     assert!(abnormal::is_debuff_blocked(&world, VICTIM));
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(!abnormal::is_blocked_from_actions(&world, VICTIM));
 }
 
@@ -64,7 +64,7 @@ fn control_block_refuses_item_use() {
         .insert_for_test(gear(7701, ItemKind::Weapon, SLOT_R_HAND));
     let sword = 50_001;
     give_item(&mut world, CASTER, sword, 7701, 1);
-    land(&mut world, CBLOCK_ID, CASTER);
+    land(&mut world, CASTER, CASTER, CBLOCK_ID);
     drain(&mut out);
 
     items::handle_use_item(&mut world, CID, &use_item_body(sword));
@@ -79,7 +79,7 @@ fn control_block_refuses_item_use() {
 fn control_block_refuses_a_move_click() {
     let (mut world, _db, _l) = cc2_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    land(&mut world, CBLOCK_ID, CASTER);
+    land(&mut world, CASTER, CASTER, CBLOCK_ID);
     drain(&mut out);
 
     handle_move_to_location(&mut world, CID, &move_body((500, 0, 0), (0, 0, 0), 1));
@@ -126,17 +126,17 @@ fn buff_block_refuses_buffs_and_lets_debuffs_through() {
     world.data.skill_data.insert_for_test(good);
 
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    land(&mut world, BUFFBLOCK_ID, CASTER);
+    land(&mut world, CASTER, CASTER, BUFFBLOCK_ID);
     assert!(abnormal::is_buff_blocked(&world, CASTER), "the flag is up");
 
-    land(&mut world, 9324, CASTER);
+    land(&mut world, CASTER, CASTER, 9324);
     assert!(
         !has_buff(&world, CASTER, 9324),
         "a buff cannot land on a buff-blocked target — not even their own"
     );
 
     // A debuff is explicitly *not* blocked by this flag.
-    land(&mut world, ROOT_ID, CASTER);
+    land(&mut world, CASTER, CASTER, ROOT_ID);
     assert!(
         has_buff(&world, CASTER, ROOT_ID),
         "a debuff still lands — `!skill.isBad()` is the gate, not `isDebuff()`"
@@ -240,7 +240,7 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
         "from behind, no block"
     );
     world.clear_forced_rolls();
-    land(&mut world, 9327, CASTER);
+    land(&mut world, CASTER, CASTER, 9327);
     assert_eq!(
         attacked(&mut world),
         (SHIELD_SUCCEED, 0),
@@ -299,14 +299,14 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
 
     // Without the boost the cap holds at 2.
     for id in 9371..9374 {
-        land(&mut world, id, CASTER);
+        land(&mut world, CASTER, CASTER, id);
     }
     assert_eq!(buff_count(&world), 2, "the base cap of 2 holds");
 
     // With it, four fit (2 base + 2 granted) — the boost itself occupies one.
-    land(&mut world, 9361, CASTER);
+    land(&mut world, CASTER, CASTER, 9361);
     for id in 9371..9374 {
-        land(&mut world, id, CASTER);
+        land(&mut world, CASTER, CASTER, id);
     }
     assert_eq!(
         buff_count(&world),
@@ -314,8 +314,8 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
         "Divine Inspiration's slots are real, not cosmetic"
     );
 
-    land(&mut world, 9375, CASTER);
-    land(&mut world, 9376, CASTER);
+    land(&mut world, CASTER, CASTER, 9375);
+    land(&mut world, CASTER, CASTER, 9376);
     assert!(
         !has_buff(&world, CASTER, 9375) && has_buff(&world, CASTER, 9376),
         "still one dance at a time"
@@ -324,7 +324,7 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
 
     // The slots go with the boost: the next buff finds the cap at 2.
     effects::handle_buff_expire(&mut world, CASTER, 9361);
-    land(&mut world, 9374, CASTER);
+    land(&mut world, CASTER, CASTER, 9374);
     assert_eq!(buff_count(&world), 2, "given back");
     assert!(has_buff(&world, CASTER, 9374));
 }
@@ -361,9 +361,9 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
     world.data.skill_data.insert_for_test(dispeller);
 
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    land(&mut world, 9381, CASTER);
-    land(&mut world, 9382, CASTER);
-    land(&mut world, 9383, CASTER);
+    land(&mut world, CASTER, CASTER, 9381);
+    land(&mut world, CASTER, CASTER, 9382);
+    land(&mut world, CASTER, CASTER, 9383);
 
     let has = |world: &World, id: i32| has_buff(world, CASTER, id);
     assert!(!has(&world, 9381), "the ordinary MAGICAL_STANCE buff goes");
@@ -388,7 +388,7 @@ fn an_abnormal_shield_spends_one_block_per_debuff() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
-    land(&mut world, 9340, VICTIM);
+    land(&mut world, CASTER, VICTIM, 9340);
     assert_eq!(
         world
             .objects
@@ -396,12 +396,12 @@ fn an_abnormal_shield_spends_one_block_per_debuff() {
             .map(|b| b.0),
         Some(1)
     );
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(
         !has_buff(&world, VICTIM, STUN_ID),
         "the shield resists the first debuff"
     );
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(has_buff(&world, VICTIM, STUN_ID), "and the second lands");
 
     effects::handle_buff_expire(&mut world, VICTIM, 9340);
@@ -436,13 +436,13 @@ fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
     };
 
     for id in 9391..9394 {
-        land(&mut world, id, CASTER);
+        land(&mut world, CASTER, CASTER, id);
     }
     assert_eq!(held(&world, 9391..9394), 2, "the triggered pool holds 2");
     assert!(!has_buff(&world, CASTER, 9391), "the oldest proc went");
 
     for id in 9394..9397 {
-        land(&mut world, id, CASTER);
+        land(&mut world, CASTER, CASTER, id);
     }
     assert_eq!(
         held(&world, 9394..9397),
@@ -461,7 +461,7 @@ fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
     }
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     for id in 9500..9525 {
-        land(&mut world, id, VICTIM);
+        land(&mut world, CASTER, VICTIM, id);
     }
     let debuffs = (9500..9525)
         .filter(|&id| has_buff(&world, VICTIM, id))

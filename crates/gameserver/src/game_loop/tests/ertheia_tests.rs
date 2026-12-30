@@ -2,13 +2,14 @@
 //! Mysterious Wizard and the instances Fortress of the Dead (254) and
 //! Chamber of Prophecies (255), on the real templates and htmls.
 
+use super::ertheia_newbie_tests::{self, ERTHEIA_FIGHTER, kill_beside};
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, beside};
 use data::model::components::social::Quests;
 use data::model::quest::{QuestState, state};
 use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
-const PLAYER: i32 = 7305;
 const Q10751: &str = "Q10751_WindsOfFateEncounters";
 const Q10752: &str = "Q10752_WindsOfFateAPromise";
 const Q10753: &str = "Q10753_WindsOfFateChoices";
@@ -46,8 +47,6 @@ const WHITE_ROSE: i32 = 39551;
 const ATHREAS_BELONGINGS: i32 = 39550;
 const SAYHAS_BOX_M: i32 = 40269;
 
-const ERTHEIA: i32 = 6;
-const ERTHEIA_FIGHTER: i32 = 182;
 const MARAUDER: i32 = 184;
 const RIPPER: i32 = 186;
 const STRATOMANCER: i32 = 187;
@@ -60,15 +59,13 @@ const DOOR_4: i32 = 17230104;
 
 const SPOT: (i32, i32, i32) = (-80_565, 251_763, -3_080);
 
-/// An Ertheia of `level` and `class_id` in Faeron.
-fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
+/// An Ertheia of `level` and `class_id` in Faeron, with the exp of it.
+fn transfer_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = ertheia_newbie_tests::ertheia_world(level, class_id);
     // The dist's `MaximumPlayerLevel = 110`, incremented; the config
     // default (81) would cap the instances' level conditions.
     world.cfg.character.maximum_player_level = 111;
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    set_level_race_class(&mut world, PLAYER, level, ERTHEIA, class_id);
+    step(&mut world, PLAYER, SPOT);
     let exp = world.data.experience.exp_for_level(level);
     world.player_mut(PLAYER).exp = exp;
     (world, rx)
@@ -90,49 +87,30 @@ fn set_quest(world: &mut World, quest: &str, cond: Option<i32>) {
         .insert(quest.to_string(), QuestState { state, vars });
 }
 
-fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    let p = *world.position(PLAYER);
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
-}
-
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+/// [`event`], [`talk`] and [`first_talk`] by a player who walks up first.
+fn event_at(world: &mut World, npc: i32, script: &str, button: &str) {
     stand_by(world, PLAYER, npc);
-    world
-        .objects
-        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
-    bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
+    event(world, npc, script, button);
 }
 
-fn talk(world: &mut World, npc: i32, quest: &str) {
+fn talk_at(world: &mut World, npc: i32, quest: &str) {
     stand_by(world, PLAYER, npc);
-    bypass(world, 1, &format!("npc_{npc}_Script {quest}"));
+    talk(world, npc, quest);
 }
 
-fn first_talk(world: &mut World, npc: i32) {
+fn first_talk_at(world: &mut World, npc: i32) {
     stand_by(world, PLAYER, npc);
-    let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
-    world
-        .objects
-        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
-    quests::notify_first_talk(world, 1, PLAYER, npc, npc_id);
+    first_talk(world, PLAYER, npc);
 }
 
-/// The first `NpcHtmlMessage` waiting on `rx`, empty when none was sent.
-fn html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
+/// The first plain `NpcHtmlMessage` waiting on `rx`, empty when none was sent;
+/// the quest window is [`quest_html`].
+fn npc_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     served_html(rx).unwrap_or_default()
 }
 
 fn page(dir: &str, file: &str, npc: i32) -> String {
     dist_page(&format!("data/scripts/{dir}/{file}"), npc)
-}
-
-fn class_id(world: &World) -> i32 {
-    world.player(PLAYER).class_id
-}
-
-fn position(world: &World) -> (i32, i32) {
-    let p = world.position(PLAYER);
-    (p.x, p.y)
 }
 
 /// Kill every living monster of the instance.
@@ -155,21 +133,8 @@ fn clear_monsters(world: &mut World, id: i32) {
         world.instances.status(id)
     );
     for npc in monsters {
-        game_loop::npc::death::npc_do_die(world, npc, PLAYER);
+        slay(world, PLAYER, npc);
     }
-}
-
-fn door_open(world: &World, id: i32, door_id: i32) -> bool {
-    world.instances.get(id).unwrap().doors.iter().any(|oid| {
-        world
-            .objects
-            .get_component::<data::model::door::Door>(oid)
-            .is_some_and(|d| d.door_id == door_id)
-            && world
-                .objects
-                .get_component::<data::model::components::space::InstanceDoorOpen>(oid)
-                .is_some_and(|o| o.0)
-    })
 }
 
 fn entered(world: &World, template: i32) -> i32 {
@@ -198,7 +163,7 @@ pub(super) fn npc_log_counts(pkt: &[u8]) -> Vec<(i32, i32)> {
 /// `Q10751_teleport` refuses a transformed player and then teleports.
 #[test]
 fn navaris_letter_shows_from_38_and_its_popup_teleports() {
-    let (mut world, mut rx) = ertheia_world(37, ERTHEIA_FIGHTER);
+    let (mut world, mut rx) = transfer_world(37, ERTHEIA_FIGHTER);
     // The level 30–39 letter (10760) would show its own mark at login.
     set_quest(&mut world, "Q10760_LettersFromTheQueenOrcBarracks", None);
     drain(&mut rx);
@@ -216,21 +181,21 @@ fn navaris_letter_shows_from_38_and_its_popup_teleports() {
     }
     world.player_mut(PLAYER).transform_id = 1;
     bypass(&mut world, 1, "Q10751_teleport");
-    assert_eq!(position(&world), (0, 0), "transformed: refused");
+    assert_eq!(pos(&world, PLAYER), (0, 0), "transformed: refused");
     world.player_mut(PLAYER).transform_id = 0;
     bypass(&mut world, 1, "Q10751_teleport");
-    assert_eq!(position(&world), (-80_565, 251_763));
+    assert_eq!(pos(&world, PLAYER), (-80_565, 251_763));
 }
 
 /// The whole of Q10751 on a fighter: Katalin, Raymond, five skeletons with
 /// the kill log, Telesha and the wizard, then the Marauder transfer.
 #[test]
 fn an_ertheia_fighter_becomes_a_marauder() {
-    let (mut world, mut rx) = ertheia_world(40, ERTHEIA_FIGHTER);
-    let navari = spawn(&mut world, NAVARI);
-    talk(&mut world, navari, Q10751);
+    let (mut world, mut rx) = transfer_world(40, ERTHEIA_FIGHTER);
+    let navari = beside(&mut world, NAVARI);
+    talk_at(&mut world, navari, Q10751);
     drain(&mut rx);
-    event(&mut world, navari, Q10751, "33931-02.htm");
+    event_at(&mut world, navari, Q10751, "33931-02.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(2));
     assert_eq!(
         quest_html(&mut rx),
@@ -241,18 +206,17 @@ fn an_ertheia_fighter_becomes_a_marauder() {
         )
     );
 
-    let katalin = spawn(&mut world, KATALIN);
-    event(&mut world, katalin, Q10751, "33943-02.html");
+    let katalin = beside(&mut world, KATALIN);
+    event_at(&mut world, katalin, Q10751, "33943-02.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(4));
-    let raymond = spawn(&mut world, RAYMOND);
-    event(&mut world, raymond, Q10751, "30289-03.html");
+    let raymond = beside(&mut world, RAYMOND);
+    event_at(&mut world, raymond, Q10751, "30289-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(6));
     assert_eq!(item_count(&world, PLAYER, WIND_SPIRIT_REALMS_RELIC), 1);
 
     drain(&mut rx);
     for kill in 1..=5 {
-        let skeleton = spawn(&mut world, SKELETON_WARRIOR);
-        game_loop::npc::death::npc_do_die(&mut world, skeleton, PLAYER);
+        kill_beside(&mut world, SKELETON_WARRIOR);
         let log = find_ex_opcode(&mut rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST)
             .expect("ExQuestNpcLogList");
         assert_eq!(npc_log_counts(&log), vec![(575113, kill)]);
@@ -260,36 +224,35 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     }
     let telesha = npcs_of(&mut world, TELESHA)[0];
     // A sixth kill beside her summons no second Telesha.
-    let skeleton = spawn(&mut world, SKELETON_WARRIOR);
-    game_loop::npc::death::npc_do_die(&mut world, skeleton, PLAYER);
+    kill_beside(&mut world, SKELETON_WARRIOR);
     assert_eq!(npcs_of(&mut world, TELESHA).len(), 1);
 
-    first_talk(&mut world, telesha);
+    first_talk_at(&mut world, telesha);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page(
             "quests/Q10751_WindsOfFateEncounters",
             "33981-01.html",
             telesha
         )
     );
-    event(&mut world, telesha, Q10751, "SPAWN_WIZZARD");
+    event_at(&mut world, telesha, Q10751, "SPAWN_WIZZARD");
     assert!(npcs_of(&mut world, TELESHA).is_empty());
     let wizard = npcs_of(&mut world, MYSTERIOUS_WIZARD)[0];
     drain(&mut rx);
-    first_talk(&mut world, wizard);
+    first_talk_at(&mut world, wizard);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("ai/others/MysteriousWizard", "33980-05.html", wizard)
     );
-    event(&mut world, wizard, Q10751, "33980-06.html");
+    event_at(&mut world, wizard, Q10751, "33980-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(7));
     assert_eq!(item_count(&world, PLAYER, WIND_SPIRIT_REALMS_RELIC), 2);
 
-    event(&mut world, raymond, Q10751, "30289-07.html");
+    event_at(&mut world, raymond, Q10751, "30289-07.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(8));
-    event(&mut world, katalin, Q10751, "33943-11.html");
-    assert_eq!(class_id(&world), MARAUDER);
+    event_at(&mut world, katalin, Q10751, "33943-11.html");
+    assert_eq!(class_id(&world, PLAYER), MARAUDER);
     assert!(quest_completed(&world, PLAYER, Q10751));
     assert_eq!(item_count(&world, PLAYER, WIND_SPIRIT_REALMS_RELIC), 0);
     assert_eq!(item_count(&world, PLAYER, PAULINA_EQUIPMENT_SET), 1);
@@ -299,17 +262,17 @@ fn an_ertheia_fighter_becomes_a_marauder() {
 /// mage away.
 #[test]
 fn katalin_offers_q10752_to_a_level_76_marauder() {
-    let (mut world, mut rx) = ertheia_world(75, MARAUDER);
+    let (mut world, mut rx) = transfer_world(75, MARAUDER);
     set_quest(&mut world, Q10751, None);
-    let katalin = spawn(&mut world, KATALIN);
+    let katalin = beside(&mut world, KATALIN);
     let dir = "quests/Q10752_WindsOfFateAPromise";
     drain(&mut rx);
-    talk(&mut world, katalin, Q10752);
-    assert_eq!(html(&mut rx), page(dir, "33943-12.html", katalin));
+    talk_at(&mut world, katalin, Q10752);
+    assert_eq!(npc_html(&mut rx), page(dir, "33943-12.html", katalin));
     set_level(&mut world, PLAYER, 76);
-    talk(&mut world, katalin, Q10752);
+    talk_at(&mut world, katalin, Q10752);
     assert_eq!(quest_html(&mut rx), page(dir, "33943-01.htm", katalin));
-    event(&mut world, katalin, Q10752, "33943-05.html");
+    event_at(&mut world, katalin, Q10752, "33943-05.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10752), Some(1));
 }
 
@@ -325,16 +288,16 @@ fn katalin_offers_q10752_to_a_level_76_marauder() {
 /// class-gate page, leaving Q10752's grey button alone.
 #[test]
 fn the_quest_window_drops_a_quest_with_nothing_to_say() {
-    let (mut world, mut rx) = ertheia_world(85, STRATOMANCER);
+    let (mut world, mut rx) = transfer_world(85, STRATOMANCER);
     set_quest(&mut world, Q10751, None);
     set_quest(&mut world, Q10752, None);
     set_quest(&mut world, Q10753, Some(2));
-    let katalin = spawn(&mut world, KATALIN);
+    let katalin = beside(&mut world, KATALIN);
     stand_by(&mut world, PLAYER, katalin);
     drain(&mut rx);
     bypass(&mut world, 1, &format!("npc_{katalin}_Script"));
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         format!(
             "<html><body><font color=\"a62f31\"><button icon=\"quest\" align=\"left\" \
              action=\"bypass npc_{katalin}_Script Q10766_ANewCraft\"><fstring>576601</fstring>\
@@ -350,38 +313,38 @@ fn the_quest_window_drops_a_quest_with_nothing_to_say() {
 /// Karla's `checkClass` then leads to the Ripper.
 #[test]
 fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
-    let (mut world, mut rx) = ertheia_world(76, MARAUDER);
+    let (mut world, mut rx) = transfer_world(76, MARAUDER);
     set_quest(&mut world, Q10752, Some(8));
-    let bookshelf = spawn(&mut world, BROKEN_BOOKSHELF);
-    event(&mut world, bookshelf, FORTRESS, "enterInstance");
+    let bookshelf = beside(&mut world, BROKEN_BOOKSHELF);
+    event_at(&mut world, bookshelf, FORTRESS, "enterInstance");
     let id = entered(&world, FORTRESS_TEMPLATE);
 
     for soldier in alive(&world, id, VAMPIRIC_SOLDIER) {
-        game_loop::npc::death::npc_do_die(&mut world, soldier, PLAYER);
+        slay(&mut world, PLAYER, soldier);
     }
     advance_ticks(&mut world, 3);
     let hellman = alive(&world, id, VON_HELLMAN)[0];
     drain(&mut rx);
-    game_loop::npc::death::npc_do_die(&mut world, hellman, PLAYER);
+    slay(&mut world, PLAYER, hellman);
     assert!(alive(&world, id, VON_HELLMAN).is_empty(), "deleted");
     advance_ticks(&mut world, 3);
     let kain = alive(&world, id, KAIN_FORTRESS)[0];
 
-    first_talk(&mut world, kain);
+    first_talk_at(&mut world, kain);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("instances/FortressOfTheDead", "33979.html", kain)
     );
-    event(&mut world, kain, FORTRESS, "spawnWizard");
+    event_at(&mut world, kain, FORTRESS, "spawnWizard");
     let wizard = alive(&world, id, MYSTERIOUS_WIZARD)[0];
     drain(&mut rx);
-    first_talk(&mut world, wizard);
+    first_talk_at(&mut world, wizard);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("ai/others/MysteriousWizard", "33980.html", wizard)
     );
-    event(&mut world, wizard, WIZARD_AI, "33980-01.html");
-    event(&mut world, wizard, FORTRESS, "endCinematic");
+    event_at(&mut world, wizard, WIZARD_AI, "33980-01.html");
+    event_at(&mut world, wizard, FORTRESS, "endCinematic");
     assert_eq!(quest_cond(&world, PLAYER, Q10752), Some(9));
     assert_eq!(
         item_count(&world, PLAYER, KAIN_PROPHECY_MACHINE_FRAGMENT),
@@ -392,16 +355,16 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     advance_ticks(&mut world, 251);
     assert_eq!(game_loop::helpers::instance_of(&world, PLAYER), 0);
 
-    let karla = spawn(&mut world, KARLA);
-    event(&mut world, karla, Q10752, "checkClass");
+    let karla = beside(&mut world, KARLA);
+    event_at(&mut world, karla, Q10752, "checkClass");
     assert_eq!(quest_cond(&world, PLAYER, Q10752), Some(11));
     assert_eq!(
         item_count(&world, PLAYER, KAIN_PROPHECY_MACHINE_FRAGMENT),
         0
     );
-    let katalin = spawn(&mut world, KATALIN);
-    event(&mut world, katalin, Q10752, "33943-10.html");
-    assert_eq!(class_id(&world), RIPPER);
+    let katalin = beside(&mut world, KATALIN);
+    event_at(&mut world, katalin, Q10752, "33943-10.html");
+    assert_eq!(class_id(&world, PLAYER), RIPPER);
     assert!(quest_completed(&world, PLAYER, Q10752));
 }
 
@@ -409,12 +372,11 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
 /// kill log lists the non-zero counters, and nine drops reach cond 3.
 #[test]
 fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
-    let (mut world, mut rx) = ertheia_world(85, RIPPER);
+    let (mut world, mut rx) = transfer_world(85, RIPPER);
     set_quest(&mut world, Q10753, Some(2));
     drain(&mut rx);
     world.force_roll(99);
-    let eye = spawn(&mut world, NEBULITE_EYE);
-    game_loop::npc::death::npc_do_die(&mut world, eye, PLAYER);
+    kill_beside(&mut world, NEBULITE_EYE);
     world.clear_forced_rolls();
     let log = find_ex_opcode(&mut rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST)
         .expect("ExQuestNpcLogList");
@@ -428,20 +390,17 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
         NEBULITE_WATCH,
     ] {
         world.force_roll(99);
-        let npc = spawn(&mut world, npc_id);
-        game_loop::npc::death::npc_do_die(&mut world, npc, PLAYER);
+        kill_beside(&mut world, npc_id);
         world.clear_forced_rolls();
     }
     // A losing roll drops nothing.
     world.force_roll(50);
-    let golem = spawn(&mut world, NEBULITE_GOLEM);
-    game_loop::npc::death::npc_do_die(&mut world, golem, PLAYER);
+    kill_beside(&mut world, NEBULITE_GOLEM);
     world.clear_forced_rolls();
     assert_eq!(quest_var_int(&world, PLAYER, Q10753, "FlaskCount"), 0);
     for _ in 0..3 {
         world.force_roll(99);
-        let npc = spawn(&mut world, NEBULITE_GOLEM);
-        game_loop::npc::death::npc_do_die(&mut world, npc, PLAYER);
+        kill_beside(&mut world, NEBULITE_GOLEM);
         world.clear_forced_rolls();
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(3));
@@ -451,53 +410,53 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
 /// and her next talk clears the boxes.
 #[test]
 fn athreas_boxes_turn_up_her_belongings() {
-    let (mut world, mut rx) = ertheia_world(85, RIPPER);
+    let (mut world, mut rx) = transfer_world(85, RIPPER);
     // Athrea stands among her boxes.
     if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
         (me.x, me.y, me.z) = (101_979, 103_310, -3_506);
     }
     set_quest(&mut world, Q10753, Some(8));
     give_item(&mut world, PLAYER, 9_000_001, WHITE_ROSE, 1);
-    let athrea = spawn(&mut world, ATHREA);
-    event(&mut world, athrea, Q10753, "30758-04.html");
+    let athrea = beside(&mut world, ATHREA);
+    event_at(&mut world, athrea, Q10753, "30758-04.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(9));
     let boxes = npcs_of(&mut world, ATHREAS_BOX);
     assert_eq!(boxes.len(), 16);
     // She is busy until the hunt's timer runs out.
     drain(&mut rx);
-    event(&mut world, athrea, Q10753, "30758-02.html");
+    event_at(&mut world, athrea, Q10753, "30758-02.html");
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("quests/Q10753_WindsOfFateChoices", "busy.html", athrea)
     );
 
-    first_talk(&mut world, boxes[0]);
+    first_talk_at(&mut world, boxes[0]);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("quests/Q10753_WindsOfFateChoices", "33997.html", boxes[0])
     );
     world.force_roll(99);
-    event(&mut world, boxes[0], Q10753, "open");
+    event_at(&mut world, boxes[0], Q10753, "open");
     world.clear_forced_rolls();
     assert_eq!(item_count(&world, PLAYER, ATHREAS_BELONGINGS), 0);
     drain(&mut rx);
-    first_talk(&mut world, boxes[0]);
+    first_talk_at(&mut world, boxes[0]);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("quests/Q10753_WindsOfFateChoices", "33997-1.html", boxes[0]),
         "an opened box"
     );
     for &b in &boxes[1..5] {
         world.force_roll(0);
-        event(&mut world, b, Q10753, "open");
+        event_at(&mut world, b, Q10753, "open");
         world.clear_forced_rolls();
     }
     assert_eq!(item_count(&world, PLAYER, ATHREAS_BELONGINGS), 4);
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(10));
 
-    talk(&mut world, athrea, Q10753);
+    talk_at(&mut world, athrea, Q10753);
     assert!(npcs_of(&mut world, ATHREAS_BOX).is_empty());
-    event(&mut world, athrea, Q10753, "30758-09.html");
+    event_at(&mut world, athrea, Q10753, "30758-09.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(11));
 }
 
@@ -506,24 +465,24 @@ fn athreas_boxes_turn_up_her_belongings() {
 /// wizard, and Kain's exit (cond 17).
 #[test]
 fn the_chamber_of_prophecies_runs_its_rooms() {
-    let (mut world, mut rx) = ertheia_world(85, STRATOMANCER);
+    let (mut world, mut rx) = transfer_world(85, STRATOMANCER);
     set_quest(&mut world, Q10753, Some(15));
     give_item(&mut world, PLAYER, 9_000_001, PROPHECY_MACHINE, 1);
-    let gereth = spawn(&mut world, GERETH);
-    event(&mut world, gereth, CHAMBER, "enterInstance");
+    let gereth = beside(&mut world, GERETH);
+    event_at(&mut world, gereth, CHAMBER, "enterInstance");
     let id = entered(&world, CHAMBER_TEMPLATE);
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(16));
     assert_eq!(item_count(&world, PLAYER, PROPHECY_MACHINE), 0);
 
     let kain = alive(&world, id, KAIN_CHAMBER)[0];
     drain(&mut rx);
-    first_talk(&mut world, kain);
+    first_talk_at(&mut world, kain);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("instances/ChamberOfProphecies", "31639.html", kain)
     );
-    event(&mut world, kain, CHAMBER, "teleport");
-    assert_eq!(position(&world), (-88_503, 184_754));
+    event_at(&mut world, kain, CHAMBER, "teleport");
+    assert_eq!(pos(&world, PLAYER), (-88_503, 184_754));
     assert_eq!(alive(&world, id, HELPER_VAN_HALTER).len(), 1);
 
     // Room 1 cleared: the next status beat opens door 2 five seconds on.
@@ -542,24 +501,24 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
     let grail = alive(&world, id, GRAIL)[0];
     assert!(door_open(&world, id, DOOR_4));
 
-    event(&mut world, grail, CHAMBER, "33996-02.html");
+    event_at(&mut world, grail, CHAMBER, "33996-02.html");
     assert_eq!(item_count(&world, PLAYER, ATELIA), 1);
     assert!(alive(&world, id, GRAIL).is_empty());
     let wizard = alive(&world, id, MYSTERIOUS_WIZARD)[0];
     drain(&mut rx);
-    first_talk(&mut world, wizard);
+    first_talk_at(&mut world, wizard);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("instances/ChamberOfProphecies", "33980.html", wizard)
     );
-    event(&mut world, wizard, CHAMBER, "33980-05.html");
+    event_at(&mut world, wizard, CHAMBER, "33980-05.html");
     assert_eq!(world.instances.status(id), 6);
     advance_ticks(&mut world, 21);
     assert!(alive(&world, id, MYSTERIOUS_WIZARD).is_empty());
 
     let kain = alive(&world, id, KAIN_CHAMBER)[0];
     drain(&mut rx);
-    event(&mut world, kain, CHAMBER, "exit");
+    event_at(&mut world, kain, CHAMBER, "exit");
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::THIS_DUNGEON_WILL_EXPIRE_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES
@@ -573,18 +532,18 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
 /// Sayha's Seer.
 #[test]
 fn navari_makes_a_sayhas_seer() {
-    let (mut world, mut rx) = ertheia_world(85, STRATOMANCER);
+    let (mut world, mut rx) = transfer_world(85, STRATOMANCER);
     set_quest(&mut world, Q10753, Some(18));
     give_item(&mut world, PLAYER, 9_000_001, ATELIA, 1);
-    let navari = spawn(&mut world, NAVARI);
+    let navari = beside(&mut world, NAVARI);
     drain(&mut rx);
-    talk(&mut world, navari, Q10753);
+    talk_at(&mut world, navari, Q10753);
     assert_eq!(
-        html(&mut rx),
+        npc_html(&mut rx),
         page("quests/Q10753_WindsOfFateChoices", "33931-01.html", navari)
     );
-    event(&mut world, navari, Q10753, "33931-04a.html");
-    assert_eq!(class_id(&world), SAYHA_SEER);
+    event_at(&mut world, navari, Q10753, "33931-04a.html");
+    assert_eq!(class_id(&world, PLAYER), SAYHA_SEER);
     assert!(quest_completed(&world, PLAYER, Q10753));
     assert_eq!(item_count(&world, PLAYER, SAYHAS_BOX_M), 1);
     assert_eq!(item_count(&world, PLAYER, ATELIA), 0);

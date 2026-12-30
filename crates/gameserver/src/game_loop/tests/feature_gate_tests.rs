@@ -252,62 +252,50 @@ fn trade_chat_needs_level_twenty_and_shout_does_not() {
 
 /// `MinimumChatLevel` (**0**, inert) gates General, Shout and Whisper — three
 /// handlers, **three different system messages**, which is why it cannot be
-/// written once and shared. Trade is deliberately absent: it has its own
-/// literal 20 instead.
+/// written once and shared (Whisper's is in `chat_guard_tests`). Trade is
+/// deliberately absent: it has its own literal 20 instead. A GM is exempt — the
+/// same `isGM()` the scope branches read, so a GM is not silenced by a level
+/// floor meant for new accounts.
 #[test]
-fn minimum_chat_level_gates_three_channels_with_their_own_messages() {
-    for (chat_type, sm) in [
-        (
-            ChatType::General,
-            server_packets::sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
-        ),
-        (
-            ChatType::Shout,
-            server_packets::sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER,
-        ),
+fn minimum_chat_level_gates_general_and_shout_with_their_own_messages() {
+    use server_packets::sm_ids::{
+        GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER as GENERAL_REFUSED,
+        SHOUT_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER as SHOUT_REFUSED,
+    };
+    for (chat_type, level, is_gm, refusal) in [
+        (ChatType::General, 29, false, Some(GENERAL_REFUSED)),
+        (ChatType::General, 30, false, None),
+        (ChatType::General, 29, true, None),
+        (ChatType::Shout, 29, false, Some(SHOUT_REFUSED)),
+        (ChatType::Shout, 30, false, None),
+        (ChatType::Shout, 29, true, None),
     ] {
         let (mut world, _rx) = gated_world();
         world.cfg.general.minimum_chat_level = 30;
         let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
-        world.player_mut(100).level = 29;
+        let mut listener_rx = ingame_player(&mut world, 2, 101, 83_410, 148_510, -3_400);
+        set_level(&mut world, 100, level);
+        if is_gm {
+            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+            world.player_mut(100).access_level = 100;
+        }
         drain(&mut rx);
+        drain(&mut listener_rx);
 
         crate::game_loop::social::chat::handle_say2(
             &mut world,
             1,
             &say2_body("hi", chat_type as i32, None),
         );
-        assert!(
-            has_sm(&drain(&mut rx), sm),
-            "{chat_type:?} must refuse with its own message"
+        let row = format!("{chat_type:?} at level {level}, gm = {is_gm}");
+        let answer = drain(&mut rx);
+        for sm in [GENERAL_REFUSED, SHOUT_REFUSED] {
+            assert_eq!(has_sm(&answer, sm), refusal == Some(sm), "{row}: {sm}");
+        }
+        assert_eq!(
+            has_opcode(&drain(&mut listener_rx), server_packets::opcodes::SAY2),
+            refusal.is_none(),
+            "{row}: the line is delivered"
         );
     }
-}
-
-/// A GM is exempt from the level gate — the same `isGM()` the scope branches
-/// read, so a GM is not silenced by a level floor meant for new accounts.
-#[test]
-fn the_chat_level_gate_exempts_a_gm() {
-    let (mut world, _rx) = gated_world();
-    world.cfg.general.minimum_chat_level = 30;
-    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
-    {
-        let p = world.player_mut(100);
-        p.level = 29;
-        p.access_level = 100;
-    }
-    drain(&mut rx);
-    crate::game_loop::social::chat::handle_say2(
-        &mut world,
-        1,
-        &say2_body("hi", ChatType::General as i32, None),
-    );
-    assert!(
-        !has_sm(
-            &drain(&mut rx),
-            server_packets::sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BY_NON_PREMIUM_USERS_LV_S1_OR_LOWER
-        ),
-        "the override holder is not refused"
-    );
 }

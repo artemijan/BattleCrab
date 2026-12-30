@@ -1,14 +1,14 @@
-//! Skill conditions — G34 S1 (`skills::conditions`, PLAN_G34_SKILL_PARITY.md).
-//!
-//! These run against the **real dist skills**, not fixtures, because the point
-//! of the slice is that the datapack's own `<conditions>` blocks are now
-//! honoured. Before S1 every one of these casts succeeded.
+//! Skill conditions (`skills::conditions`). The casts at the top run against
+//! the **real dist skills**, whose own `<conditions>` blocks gate them; the
+//! single conditions below are built in the test.
 
+use super::skills_tests::arm;
 use super::*;
 use crate::game_loop::skills::cast::handle_request_magic_skill_use;
+use crate::game_loop::skills::conditions::check_for_test;
 use crate::game_loop::space::position::set_position;
 use data::model::components::skills::SkillBook;
-use data::model::components::stats::Vitals;
+use data::model::skill::condition::SkillCondition;
 use network::server_packets::sm_ids;
 
 const CID: u32 = 1;
@@ -37,20 +37,6 @@ fn teach(world: &mut World, skill_id: i32) {
     world.comp_mut::<SkillBook>(CASTER).0.insert(skill_id, 1);
 }
 
-/// Put `item_id` in the right hand. The object id is derived from the item id
-/// so two calls in one test don't collide in the container — swapping weapons
-/// mid-test is the point of the `EquipWeapon` case.
-fn arm(world: &mut World, item_id: i32) {
-    let mut inv = world.bag(CASTER).clone();
-    let oid = inv.add_item(&world.data.item_data, 0x5900_0000 + item_id, item_id, 1);
-    inv.equip_item(
-        &world.data.item_data,
-        oid,
-        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-    );
-    world.objects.add_components(&CASTER, inv);
-}
-
 fn cast(world: &mut World, skill_id: i32) {
     handle_request_magic_skill_use(world, CID, &magic_skill_use_body(skill_id, false));
     advance_world(world, 30);
@@ -77,7 +63,7 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
     assert_eq!(world.player(CASTER).charges, 0, "…and builds no Force");
 
     // A dagger is a weapon, but not one of DUAL/DUALBLUNT/SWORD/BLUNT.
-    arm(&mut world, BONE_DAGGER);
+    arm(&mut world, CASTER, BONE_DAGGER);
     drain(&mut rx);
     cast(&mut world, SONIC_FOCUS);
     assert_eq!(
@@ -87,7 +73,7 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
     );
 
     // The listed type does. Sonic Mastery supplies the `MAX_MOMENTUM` cap.
-    arm(&mut world, LONG_SWORD);
+    arm(&mut world, CASTER, LONG_SWORD);
     teach(&mut world, SONIC_MASTERY);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, CASTER);
     drain(&mut rx);
@@ -107,7 +93,7 @@ fn op_energy_max_refuses_at_the_cap_with_its_own_message() {
     let (mut world, _a, _b, _c) = dist_world();
     let mut rx = ingame_player_access(&mut world, CID, CASTER, 0);
     teach(&mut world, SONIC_FOCUS);
-    arm(&mut world, LONG_SWORD);
+    arm(&mut world, CASTER, LONG_SWORD);
     world.player_mut(CASTER).charges = 1; // the level-1 cap
 
     drain(&mut rx);
@@ -135,11 +121,7 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
     let max_hp = pvit(&world, CASTER).max_hp as f64;
 
     // 20 % — above the threshold, so Java refuses and no healing happens.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_hp = max_hp * 0.2;
+    world.vitals_mut(CASTER).cur_hp = max_hp * 0.2;
     drain(&mut rx);
     cast(&mut world, REVIVAL);
     assert!(
@@ -149,11 +131,7 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
     );
 
     // 5 % — inside the band, the heal lands.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&CASTER)
-        .unwrap()
-        .cur_hp = max_hp * 0.05;
+    world.vitals_mut(CASTER).cur_hp = max_hp * 0.05;
     drain(&mut rx);
     cast(&mut world, REVIVAL);
     assert!(
@@ -255,11 +233,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     assert!(check_summon_target_status(&world, MEMBER).is_none());
 
     // Dead.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&MEMBER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(MEMBER).dead = true;
     assert_eq!(
         check_summon_target_status(&world, MEMBER).map(|(id, _)| id),
         Some(sm_ids::C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED)
@@ -430,18 +404,17 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     assert!(!at_caster(&world), "no means no");
 }
 
-// ---------------------------------------------------------------------------
-// Row 18: the live tail's five conditions
-// ---------------------------------------------------------------------------
-
-use crate::game_loop::skills::conditions::check_for_test;
-use data::model::skill::condition::SkillCondition;
+/// A world without the datapack: the condition is built in the test.
+fn light_world() -> World {
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world
+}
 
 /// `OpMainjob` — the summon spellbooks refuse on a subclass.
 #[test]
 fn op_mainjob_wants_the_base_class() {
-    let (mut world, ..) = dist_world();
-    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut world = light_world();
     let conds = [SkillCondition::OpMainjob];
 
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
@@ -456,8 +429,7 @@ fn op_mainjob_wants_the_base_class() {
 /// one it bars only that transformation.
 #[test]
 fn cannot_use_in_transform_reads_the_id_when_it_has_one() {
-    let (mut world, ..) = dist_world();
-    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut world = light_world();
     let any = [SkillCondition::CannotUseInTransform { transform_id: 0 }];
     let one = [SkillCondition::CannotUseInTransform { transform_id: 111 }];
 
@@ -478,8 +450,7 @@ fn cannot_use_in_transform_reads_the_id_when_it_has_one() {
 /// `OpPledge` — a clan of at least the given level.
 #[test]
 fn op_pledge_wants_a_clan_of_that_level() {
-    let (mut world, ..) = dist_world();
-    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut world = light_world();
     let conds = [SkillCondition::OpPledge { level: 5 }];
 
     assert!(
@@ -487,34 +458,7 @@ fn op_pledge_wants_a_clan_of_that_level() {
         "clanless: refused"
     );
 
-    let mut clan = data::model::clan::Clan {
-        id: 77,
-        name: "C".into(),
-        leader_id: CASTER,
-        level: 4,
-        reputation_score: 0,
-        castle_id: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
-    };
+    let mut clan = test_clan(77, CASTER);
     clan.level = 4;
     world.clans.insert(77, clan);
     world.player_mut(CASTER).clan_id = 77;
@@ -523,7 +467,7 @@ fn op_pledge_wants_a_clan_of_that_level() {
         "level 4 is below 5"
     );
 
-    world.clans.get_mut(&77).expect("clan").level = 5;
+    world.clans.get_mut(&77).unwrap().level = 5;
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
 }
 
@@ -531,8 +475,7 @@ fn op_pledge_wants_a_clan_of_that_level() {
 /// way round the membership test reads.
 #[test]
 fn op_check_residence_reads_the_clans_hall() {
-    let (mut world, ..) = dist_world();
-    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut world = light_world();
     let within = [SkillCondition::OpCheckResidence {
         residence_ids: vec![36, 37],
         is_within: true,
@@ -548,7 +491,7 @@ fn op_check_residence_reads_the_clans_hall() {
     assert!(!check_for_test(&world, CASTER, CASTER, &without));
 
     world.clan_halls.insert(36, hall(36, 77, (0, 0, 0)));
-    world.clans.insert(77, clan_owning_for_cond(77));
+    world.clans.insert(77, test_clan(77, 0));
     world.player_mut(CASTER).clan_id = 77;
     assert!(check_for_test(&world, CASTER, CASTER, &within), "owns 36");
     assert!(!check_for_test(&world, CASTER, CASTER, &without));
@@ -578,8 +521,7 @@ fn op_check_residence_reads_the_clans_hall() {
 /// is **0** here, so that window never arms.)
 #[test]
 fn can_summon_is_refused_while_spawn_protected() {
-    let (mut world, ..) = dist_world();
-    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut world = light_world();
     let conds = [SkillCondition::CanSummon];
 
     assert!(
@@ -587,6 +529,7 @@ fn can_summon_is_refused_while_spawn_protected() {
         "unprotected, the summon is allowed"
     );
 
+    world.cfg.character.player_spawn_protection = 600;
     crate::game_loop::combat::spawn_protection::arm(&mut world, CASTER);
     assert!(
         crate::game_loop::combat::spawn_protection::is_protected(&world, CASTER),
@@ -599,9 +542,7 @@ fn can_summon_is_refused_while_spawn_protected() {
 
     // The first deliberate action ends the window and the summon is allowed
     // again — Java's `onActionRequest`.
-    if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
-        p.spawn_protect_end_tick = 0;
-    }
+    world.player_mut(CASTER).spawn_protect_end_tick = 0;
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
 }
 
@@ -677,36 +618,4 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
         Some(vec![sm_ids::YOU_CANNOT_SUMMON_DURING_COMBAT]),
         "in combat"
     );
-}
-
-/// A clan the residence condition can read: id and level only.
-fn clan_owning_for_cond(id: i32) -> data::model::clan::Clan {
-    data::model::clan::Clan {
-        id,
-        name: format!("C{id}"),
-        leader_id: 0,
-        level: 5,
-        reputation_score: 0,
-        castle_id: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
-    }
 }

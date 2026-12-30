@@ -27,10 +27,6 @@ fn flag(world: &mut World, oid: i32) {
     );
 }
 
-fn player_mut(world: &mut World, oid: i32) -> &mut Player {
-    world.player_mut(oid)
-}
-
 fn auto_attackable(world: &World, attacker: i32, target: i32) -> bool {
     crate::game_loop::combat::pvp::is_player_auto_attackable(world, attacker, target)
 }
@@ -49,13 +45,13 @@ fn party_clan_and_ally_mates_are_not_auto_attackable() {
     world.objects.remove_component::<PartyRef>(&A);
     world.objects.remove_component::<PartyRef>(&B);
 
-    player_mut(&mut world, A).clan_id = 11;
-    player_mut(&mut world, B).clan_id = 11;
+    world.player_mut(A).clan_id = 11;
+    world.player_mut(B).clan_id = 11;
     assert!(!auto_attackable(&world, A, B), "clan mate");
 
-    player_mut(&mut world, B).clan_id = 12;
-    player_mut(&mut world, A).ally_id = 50;
-    player_mut(&mut world, B).ally_id = 50;
+    world.player_mut(B).clan_id = 12;
+    world.player_mut(A).ally_id = 50;
+    world.player_mut(B).ally_id = 50;
     assert!(!auto_attackable(&world, A, B), "alliance mate");
 }
 
@@ -64,8 +60,8 @@ fn party_clan_and_ally_mates_are_not_auto_attackable() {
 #[test]
 fn a_declared_war_opens_the_declarer_to_its_target() {
     let (mut world, _rx) = two_players();
-    player_mut(&mut world, A).clan_id = 21;
-    player_mut(&mut world, B).clan_id = 22;
+    world.player_mut(A).clan_id = 21;
+    world.player_mut(B).clan_id = 22;
     // Clan 22 (B's) declared on clan 21 (A's).
     world
         .clan_wars
@@ -99,7 +95,7 @@ fn guards_take_pks_only() {
     assert!(!auto_attackable(&world, guard, B), "flagged, not a PK");
     assert!(auto_attackable(&world, mob, B));
     assert!(!auto_attackable(&world, friendly, B));
-    player_mut(&mut world, B).reputation = -100;
+    world.player_mut(B).reputation = -100;
     assert!(auto_attackable(&world, guard, B), "a PK");
 }
 
@@ -212,21 +208,21 @@ fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
     full(&mut world);
     assert_eq!(can_duel(&world, A), Ok(()));
 
-    player_mut(&mut world, A).jailed = true;
+    world.player_mut(A).jailed = true;
     assert_eq!(
         can_duel(&world, A),
         Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_ENGAGED_IN_BATTLE)
     );
-    player_mut(&mut world, A).jailed = false;
+    world.player_mut(A).jailed = false;
 
-    player_mut(&mut world, A).cursed_weapon_equipped_id = 8190;
+    world.player_mut(A).cursed_weapon_equipped_id = 8190;
     assert_eq!(
         can_duel(&world, A),
         Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_IN_A_CHAOTIC_OR_PURPLE_STATE)
     );
-    player_mut(&mut world, A).cursed_weapon_equipped_id = 0;
+    world.player_mut(A).cursed_weapon_equipped_id = 0;
 
-    player_mut(&mut world, A).mount_type = 1;
+    world.player_mut(A).mount_type = 1;
     assert_eq!(
         can_duel(&world, A),
         Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_RIDING_A_BOAT_FENRIR_OR_STRIDER)
@@ -239,7 +235,7 @@ fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
 fn a_noble_on_a_strider_gets_siege_assault_for_the_ride() {
     use data::model::components::skills::OptionSkills;
     let (mut world, _rx) = two_players();
-    player_mut(&mut world, A).is_noble = true;
+    world.player_mut(A).is_noble = true;
     assert!(crate::game_loop::admin::mounts::mount(
         &mut world, A, 12526, 1, false
     ));

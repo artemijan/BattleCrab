@@ -385,3 +385,16 @@ pub(crate) fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
     }
     p
 }
+
+/// The body all three crest-setting requests share: length, then bitmap.
+pub(crate) fn crest_body(data: &[u8]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_i32(data.len() as i32);
+    w.write_bytes(data);
+    w.into_bytes()
+}
+
+/// A `/command` of a player, by its number.
+pub(crate) fn user_cmd(world: &mut World, client_id: u32, id: i32) {
+    game_loop::client::user_commands::handle_bypass_user_cmd(world, client_id, &user_cmd_body(id));
+}

@@ -60,17 +60,23 @@ fn the_quest_list_is_ordered_by_id_and_deduplicated() {
 /// Before this, the port loaded the row into the component and wrote it
 /// straight back on the next flush, so a quest renamed between builds left a
 /// `QuestState` no code could reach and no restart could clear.
+///
+/// A *known* quest's state survives — the filter is by registry membership, not
+/// a blanket wipe. Pinned because the failure mode of getting this wrong is
+/// deleting every player's quest progress at once.
 #[test]
-fn an_unknown_quest_state_is_dropped_from_the_live_component() {
+fn only_an_unknown_quest_state_is_dropped_from_the_live_component() {
     for delete_rows in [false, true] {
         let (mut world, _tx, mut db_rx, _link) = test_world();
         world.cfg.general.auto_delete_invalid_quest_data = delete_rows;
+        let names = world.quests.names();
+        let known = *names.first().expect("the registry has scripts");
 
         let mut chr = dummy_char(4201, "Quester");
-        chr.quests.insert(
-            "NoSuchQuest".to_string(),
-            data::model::quest::QuestState::default(),
-        );
+        for quest in ["NoSuchQuest", known] {
+            let state = data::model::quest::QuestState::default();
+            chr.quests.insert(quest.to_string(), state);
+        }
         let mut bundle = data::model::Player::from_char(&world.data, &chr);
         assert!(
             bundle.quests.0.contains_key("NoSuchQuest"),
@@ -83,8 +89,12 @@ fn an_unknown_quest_state_is_dropped_from_the_live_component() {
             4201,
         );
         assert!(
-            bundle.quests.0.is_empty(),
+            !bundle.quests.0.contains_key("NoSuchQuest"),
             "delete_rows = {delete_rows}: the live state is dropped regardless"
+        );
+        assert!(
+            bundle.quests.0.contains_key(known),
+            "delete_rows = {delete_rows}: {known} is registered and must survive"
         );
 
         // …and only the True branch queues the row deletion.
@@ -96,36 +106,6 @@ fn an_unknown_quest_state_is_dropped_from_the_live_component() {
             "AutoDeleteInvalidQuestData = {delete_rows}: row deletion"
         );
     }
-}
-
-/// A *known* quest's state survives — the filter is by registry membership, not
-/// a blanket wipe. Pinned because the failure mode of getting this wrong is
-/// deleting every player's quest progress at once.
-#[test]
-fn a_known_quest_state_is_left_alone() {
-    let (world, _tx, _db, _link) = test_world();
-    let known = world
-        .quests
-        .names()
-        .first()
-        .copied()
-        .expect("the registry has scripts");
-
-    let mut chr = dummy_char(4202, "Quester");
-    chr.quests
-        .insert(known.to_string(), data::model::quest::QuestState::default());
-    chr.quests.insert(
-        "NoSuchQuest".to_string(),
-        data::model::quest::QuestState::default(),
-    );
-    let mut bundle = data::model::Player::from_char(&world.data, &chr);
-    crate::game_loop::client::lobby::select::drop_invalid_quest_states(&world, &mut bundle, 4202);
-
-    assert!(
-        bundle.quests.0.contains_key(known),
-        "{known} is registered and must survive"
-    );
-    assert!(!bundle.quests.0.contains_key("NoSuchQuest"));
 }
 
 /// An NPC no real script knows.

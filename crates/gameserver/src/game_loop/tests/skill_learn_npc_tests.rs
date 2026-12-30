@@ -1,11 +1,12 @@
 //! The trainer-taught skill trees on the real data: Trandon's subclass
-//! certification skills, the Monk of Chaos's revelations, the fishing list,
-//! and `RequestAcquireSkillInfo`.
+//! certification skills, the Monk of Chaos's revelations, the Healer
+//! Trainer's transfer skills, the fishing list, and `RequestAcquireSkillInfo`.
 
 use super::*;
 use crate::game_loop::character::{certification, subclass};
 use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
-use data::model::components::player::LastFolkNpc;
+use data::model::components::player::{LastFolkNpc, Shortcuts};
+use data::model::shortcut::{Shortcut, ShortcutType};
 
 const PLAYER: i32 = 7601;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
@@ -17,6 +18,7 @@ const PHOENIX_KNIGHT: i32 = 90;
 const SIGEL_PHOENIX_KNIGHT: i32 = 148;
 const GLADIATOR: i32 = 2;
 
+const ADENA: i32 = 57;
 const SUB_CERTIFICATE: i32 = 10280;
 const SUB_PATK: i32 = 1956;
 const CHAOS_POMANDER: i32 = 37374;
@@ -40,7 +42,8 @@ fn learn(world: &mut World, id: i32, level: i32, kind: i32) {
     handle_request_acquire_skill(world, 1, &acquire_skill_body(id, level, kind));
 }
 
-fn knows(world: &World, id: i32) -> Option<i32> {
+/// The level of the skill in the book.
+fn book_level(world: &World, id: i32) -> Option<i32> {
     world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
@@ -81,14 +84,14 @@ fn trandon_certifies_and_the_certification_skill_follows_the_list() {
 
     // On the subclass: no list, and a forged learn is refused.
     learn(&mut world, SUB_PATK, 1, 6);
-    assert_eq!(knows(&world, SUB_PATK), None);
+    assert_eq!(book_level(&world, SUB_PATK), None);
 
     subclass::set_active_class(&mut world, PLAYER, 0);
     drain(&mut rx);
     event(&mut world, trandon, "Trandon", "learnSubSkill");
     assert_eq!(skill_list_type(&mut rx), Some(6), "the SUBCLASS list");
     learn(&mut world, SUB_PATK, 1, 6);
-    assert_eq!(knows(&world, SUB_PATK), Some(1));
+    assert_eq!(book_level(&world, SUB_PATK), Some(1));
     assert_eq!(
         item_count(&world, PLAYER, SUB_CERTIFICATE),
         0,
@@ -106,12 +109,12 @@ fn trandon_certifies_and_the_certification_skill_follows_the_list() {
     // Through a switch and back it comes from the list again.
     subclass::set_active_class(&mut world, PLAYER, 1);
     assert_eq!(
-        knows(&world, SUB_PATK),
+        book_level(&world, SUB_PATK),
         Some(1),
         "granted on the subclass too"
     );
     subclass::set_active_class(&mut world, PLAYER, 0);
-    assert_eq!(knows(&world, SUB_PATK), Some(1));
+    assert_eq!(book_level(&world, SUB_PATK), Some(1));
     assert!(
         player(&world, PLAYER)
             .skills_by_index
@@ -121,11 +124,14 @@ fn trandon_certifies_and_the_certification_skill_follows_the_list() {
         "never banked"
     );
 
-    // The reset: certificate gone, fee paid, skill and list gone.
-    give_item(&mut world, PLAYER, 990_020, 57, 10_000_000);
+    // The reset: fee paid, list and skill gone, whatever its level in the book
+    // (the list names level 1), and its shortcut with it.
+    teach_with_shortcuts(&mut world, PLAYER, &[(SUB_PATK, 2)]);
+    give_item(&mut world, PLAYER, 990_020, ADENA, 10_000_000);
     event(&mut world, trandon, "Trandon", "deleteSubSkill");
-    assert_eq!(knows(&world, SUB_PATK), None);
-    assert_eq!(item_count(&world, PLAYER, 57), 0);
+    assert_eq!(book_level(&world, SUB_PATK), None);
+    assert!(player_shortcuts(&world, PLAYER).is_empty());
+    assert_eq!(item_count(&world, PLAYER, ADENA), 0);
     assert!(certification::skill_list(&world, PLAYER, certification::SUB_SKILL_LIST).is_empty());
     assert_eq!(
         game_loop::helpers::player_var(&world, PLAYER, "SubSkill-1-65"),
@@ -146,9 +152,9 @@ fn revelations_learn_two_and_cancel_for_the_fee() {
     learn(&mut world, UNBIND, 1, 11);
     learn(&mut world, PREVISION, 1, 11);
     learn(&mut world, DISPARITION, 1, 11);
-    assert_eq!(knows(&world, UNBIND), Some(1));
-    assert_eq!(knows(&world, PREVISION), Some(1));
-    assert_eq!(knows(&world, DISPARITION), None, "two at most");
+    assert_eq!(book_level(&world, UNBIND), Some(1));
+    assert_eq!(book_level(&world, PREVISION), Some(1));
+    assert_eq!(book_level(&world, DISPARITION), None, "two at most");
     assert_eq!(item_count(&world, PLAYER, CHAOS_POMANDER), 1);
     assert_eq!(
         game_loop::helpers::player_var_int(&world, PLAYER, "RevelationSkill1", 0),
@@ -157,12 +163,15 @@ fn revelations_learn_two_and_cancel_for_the_fee() {
 
     // F93: the dual class's revelations need the dual class.
     learn(&mut world, 1996, 1, 12);
-    assert_eq!(knows(&world, 1996), None);
+    assert_eq!(book_level(&world, 1996), None);
 
-    give_item(&mut world, PLAYER, 990_031, 57, 100_000_000);
+    // The cancel is `removeSkill`: the shortcuts go too.
+    teach_with_shortcuts(&mut world, PLAYER, &[(UNBIND, 1), (PREVISION, 1)]);
+    give_item(&mut world, PLAYER, 990_031, ADENA, 100_000_000);
     event(&mut world, monk, "MonkOfChaos", "CancelRevelationSkills");
-    assert_eq!(knows(&world, UNBIND), None);
-    assert_eq!(knows(&world, PREVISION), None);
+    assert_eq!(book_level(&world, UNBIND), None);
+    assert_eq!(book_level(&world, PREVISION), None);
+    assert!(player_shortcuts(&world, PLAYER).is_empty());
     assert_eq!(
         item_count(&world, PLAYER, CHAOS_POMANDER),
         3,
@@ -191,7 +200,7 @@ fn revelations_need_an_awakened_85() {
         )
     );
     learn(&mut world, UNBIND, 1, 11);
-    assert_eq!(knows(&world, UNBIND), None);
+    assert_eq!(book_level(&world, UNBIND), None);
     assert_eq!(item_count(&world, PLAYER, CHAOS_POMANDER), 1);
 }
 
@@ -278,37 +287,60 @@ fn teach(world: &mut World, id: i32, level: i32) {
     world.comp_mut::<SkillBook>(PLAYER).0.insert(id, level);
 }
 
+/// `skills` in the player's book, each with a shortcut on the panel.
+pub(super) fn teach_with_shortcuts(world: &mut World, player: i32, skills: &[(i32, i32)]) {
+    let mut panel = Shortcuts::default();
+    for (slot, &(id, level)) in skills.iter().enumerate() {
+        world.comp_mut::<SkillBook>(player).0.insert(id, level);
+        let sc = Shortcut {
+            slot: slot as i32,
+            page: 0,
+            kind: ShortcutType::Skill,
+            id,
+            level,
+            sub_level: 0,
+            character_type: 1,
+            shared_reuse_group: -1,
+        };
+        panel.0.insert(sc.client_slot(), sc);
+    }
+    world.objects.add_components(&player, panel);
+}
+
+/// The Healer Trainer's cleanse takes a transfer skill off as `removeSkill`
+/// does: its shortcut goes too, its book refunded once.
+#[test]
+fn healer_cleanse_removes_the_transfer_skill_and_its_shortcut() {
+    const CARDINAL: i32 = 97;
+    const BLESSED_BLOOD: i32 = 1531;
+    const CARDINAL_BOOK: i32 = 15307;
+    let (mut world, _rx, trainer) = npc_world(85, CARDINAL, 30022);
+    teach_with_shortcuts(&mut world, PLAYER, &[(BLESSED_BLOOD, 7)]);
+    give_item(&mut world, PLAYER, 990_100, ADENA, 10_000_000);
+
+    event(&mut world, trainer, "HealerTrainer", "SkillTransferCleanse");
+
+    assert_eq!(book_level(&world, BLESSED_BLOOD), None);
+    assert!(player_shortcuts(&world, PLAYER).is_empty());
+    assert_eq!(item_count(&world, PLAYER, CARDINAL_BOOK), 1, "refunded");
+    assert_eq!(item_count(&world, PLAYER, ADENA), 0, "the fee");
+}
+
 /// A learn with `<removeSkill>` takes the old skill out as `removeSkill`
 /// does, its shortcut with it, and the `SkillList` that follows closes with
 /// the learned id.
 #[test]
 fn a_learn_removes_the_replaced_skill_and_its_shortcut() {
-    use data::model::components::player::Shortcuts;
-    use data::model::shortcut::{Shortcut, ShortcutType};
-
     let (mut world, mut rx, _npc) = sigel_world(85);
-    teach(&mut world, AGGRESSION_AURA, 1);
-    let sc = Shortcut {
-        slot: 0,
-        page: 0,
-        kind: ShortcutType::Skill,
-        id: AGGRESSION_AURA,
-        level: 1,
-        sub_level: 0,
-        character_type: 1,
-        shared_reuse_group: -1,
-    };
-    let mut panel = Shortcuts::default();
-    panel.0.insert(sc.client_slot(), sc);
-    world.objects.add_components(&PLAYER, panel);
+    teach_with_shortcuts(&mut world, PLAYER, &[(AGGRESSION_AURA, 1)]);
     drain(&mut rx);
 
     learn(&mut world, SUPERIOR_AGGRESSION_AURA, 1, 0);
 
-    assert_eq!(knows(&world, SUPERIOR_AGGRESSION_AURA), Some(1));
-    assert_eq!(knows(&world, AGGRESSION_AURA), None);
+    assert_eq!(book_level(&world, SUPERIOR_AGGRESSION_AURA), Some(1));
+    assert_eq!(book_level(&world, AGGRESSION_AURA), None);
     assert!(
-        world.comp::<Shortcuts>(PLAYER).0.is_empty(),
+        player_shortcuts(&world, PLAYER).is_empty(),
         "the old skill's shortcut is deleted"
     );
     let out = drain(&mut rx);
@@ -334,7 +366,7 @@ fn an_enchanted_skill_needs_its_enchant_at_the_next_level() {
     );
     learn(&mut world, SHIELD_CHARGE, 2, 0);
     assert_eq!(
-        knows(&world, SHIELD_CHARGE),
+        book_level(&world, SHIELD_CHARGE),
         Some(1),
         "level 2 has no +1 variant"
     );
@@ -343,7 +375,7 @@ fn an_enchanted_skill_needs_its_enchant_at_the_next_level() {
         .objects
         .add_components(&PLAYER, SkillEnchants::default());
     learn(&mut world, SHIELD_CHARGE, 2, 0);
-    assert_eq!(knows(&world, SHIELD_CHARGE), Some(2));
+    assert_eq!(book_level(&world, SHIELD_CHARGE), Some(2));
 }
 
 /// `Folk.showSkillList` leaves out a skill a `ReplaceSkillBySkill` swapped
@@ -389,10 +421,10 @@ fn reward_skills_grants_the_race_tree_from_85() {
 
     let (mut world, _rx, _npc) = npc_world(84, PHOENIX_KNIGHT, TRANDON);
     crate::game_loop::death::reward_skills(&mut world, PLAYER);
-    assert_eq!(knows(&world, AIM), None, "not before 85");
+    assert_eq!(book_level(&world, AIM), None, "not before 85");
 
     world.player_mut(PLAYER).level = 85;
     crate::game_loop::death::reward_skills(&mut world, PLAYER);
-    assert_eq!(knows(&world, AIM), Some(1));
-    assert_eq!(knows(&world, MENTAL_FORTRESS), Some(1));
+    assert_eq!(book_level(&world, AIM), Some(1));
+    assert_eq!(book_level(&world, MENTAL_FORTRESS), Some(1));
 }

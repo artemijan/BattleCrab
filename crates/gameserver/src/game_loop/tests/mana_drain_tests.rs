@@ -15,167 +15,29 @@ use data::model::skill::effects::SkillEffect;
 // calcManaDam
 // ---------------------------------------------------------------------------
 
-/// `(sqrt(mAtk) * power * (targetMaxMp / 97)) / mDef` — worth pinning term by
-/// term, because it shares no structure with the HP magic formula.
+/// `(sqrt(mAtk) * power * (targetMaxMp / 97)) / mDef`, term by term: it shares
+/// no structure with the HP magic formula. The target's max MP multiplies
+/// directly; spiritshots scale `mAtk` **before** the root (sqrt 2, not 2); a
+/// crit triples, then clamps to the skill's own `criticalLimit`; and Java's
+/// failure block only *halves* (no `damage = 1` floor on a full resist, as
+/// `calcMagicDam` has).
 #[test]
 fn mana_dam_follows_the_java_formula() {
+    use MagicFailure::{Half, None, Resisted};
     // sqrt(100)=10, ×power 20 = 200, ×(970/97 = 10) = 2000, ÷mDef 50 = 40.
-    let d = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    assert!((d - 40.0).abs() < 1e-9, "expected 40, got {d}");
-}
-
-/// The target's **max MP is a direct multiplier** — the same nuke drains far
-/// more from a high-MP mage than from a fighter. This is the term that makes
-/// the effect feel different from an HP nuke.
-#[test]
-fn a_bigger_mp_pool_is_drained_harder() {
-    let small = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        500.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    let big = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        1000.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    assert!(
-        (big - small * 2.0).abs() < 1e-9,
-        "double the pool, double the drain: {small} -> {big}"
-    );
-}
-
-/// A crit triples the drain and then clamps to the skill's own
-/// `criticalLimit` — a cap with no equivalent in any HP formula.
-#[test]
-fn a_crit_triples_the_drain_and_then_clamps_to_the_limit() {
-    let base = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    let crit = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        true,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    assert!((crit - base * 3.0).abs() < 1e-9, "×3 when under the cap");
-
-    // Same crit against a 100 cap: clamped, not tripled.
-    let capped = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        true,
-        100.0,
-        1.0,
-        1.0,
-    );
-    assert!(
-        (capped - 100.0).abs() < 1e-9,
-        "clamped to criticalLimit, got {capped}"
-    );
-}
-
-/// Spiritshots scale `mAtk` **before** the square root, so the drain grows by
-/// `sqrt(bonus)` rather than the bonus itself — the opposite of how
-/// `calc_magic_dam` applies them.
-#[test]
-fn spiritshots_scale_matk_before_the_square_root() {
-    let plain = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    let sps = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        2.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    assert!(
-        (sps - plain * 2.0_f64.sqrt()).abs() < 1e-9,
-        "×sqrt(2), not ×2: {plain} -> {sps}"
-    );
-}
-
-/// Java's failure block here only ever *halves* — unlike `calcMagicDam` there
-/// is no `damage = 1` floor on a full resist, so both verdicts do the same
-/// thing. Ported as written.
-#[test]
-fn a_resisted_drain_is_halved_not_floored() {
-    let full = formulas::magic::calc_mana_dam(
-        100.0,
-        50.0,
-        970.0,
-        20.0,
-        1.0,
-        MagicFailure::None,
-        false,
-        7000.0,
-        1.0,
-        1.0,
-    );
-    for failure in [MagicFailure::Half, MagicFailure::Resisted] {
+    for (label, max_mp, shots, failure, crit, limit, want) in [
+        ("plain", 970.0, 1.0, None, false, 7000.0, 40.0),
+        ("double the pool", 1940.0, 1.0, None, false, 7000.0, 80.0),
+        ("crit", 970.0, 1.0, None, true, 7000.0, 120.0),
+        ("crit over the limit", 970.0, 1.0, None, true, 100.0, 100.0),
+        ("shots", 970.0, 2.0, None, false, 7000.0, 40.0 * 2f64.sqrt()),
+        ("half", 970.0, 1.0, Half, false, 7000.0, 20.0),
+        ("resisted", 970.0, 1.0, Resisted, false, 7000.0, 20.0),
+    ] {
         let d = formulas::magic::calc_mana_dam(
-            100.0, 50.0, 970.0, 20.0, 1.0, failure, false, 7000.0, 1.0, 1.0,
+            100.0, 50.0, max_mp, 20.0, shots, failure, crit, limit, 1.0, 1.0,
         );
-        assert!((d - full / 2.0).abs() < 1e-9, "{failure:?} halves, got {d}");
+        assert!((d - want).abs() < 1e-9, "{label}: expected {want}, got {d}");
     }
 }
 
@@ -183,60 +45,24 @@ fn a_resisted_drain_is_halved_not_floored() {
 // calcMagicAffected
 // ---------------------------------------------------------------------------
 
-/// The drain's own landing roll: a noisy mAtk-vs-mDef comparison. With the
-/// gaussian pinned to 0 the deterministic term decides, so equal attack and
-/// defence sits exactly on the boundary (`d > 0` is strict → refused).
+/// The drain's own landing roll: twice the mAtk against the mDef, plus half a
+/// gaussian, over 0 (strictly). The gaussian makes it a *roll* rather than a
+/// threshold: a big enough swing flips either verdict.
 #[test]
 fn magic_affected_compares_attack_against_defence() {
-    // attack = 2*mAtk = 200 vs defence 200 → d = 0, refused (strict >).
-    assert!(
-        !formulas::magic::calc_magic_affected(100.0, 200.0, 0.0),
-        "a dead heat does not land"
-    );
-    // A clear mAtk edge lands.
-    assert!(
-        formulas::magic::calc_magic_affected(100.0, 50.0, 0.0),
-        "more attack than defence lands"
-    );
-    // And a clear deficit does not.
-    assert!(
-        !formulas::magic::calc_magic_affected(10.0, 500.0, 0.0),
-        "far more defence than attack fails"
-    );
-}
-
-/// The gaussian is what makes it a *roll* rather than a threshold: a big enough
-/// swing flips either verdict.
-#[test]
-fn the_gaussian_can_flip_the_verdict_either_way() {
-    // Overwhelming attack, but a bad enough draw still fails.
-    assert!(
-        formulas::magic::calc_magic_affected(100.0, 0.0, 0.0),
-        "baseline lands"
-    );
-    assert!(
-        !formulas::magic::calc_magic_affected(100.0, 0.0, -4.0),
-        "a bad draw loses it"
-    );
-    // Overwhelming defence, but a good enough draw lands it.
-    assert!(
-        !formulas::magic::calc_magic_affected(10.0, 500.0, 0.0),
-        "baseline fails"
-    );
-    assert!(
-        formulas::magic::calc_magic_affected(10.0, 500.0, 4.0),
-        "a good draw wins it"
-    );
-}
-
-/// A zero-mAtk actor would divide by zero in Java and get NaN (which compares
-/// false); the port guards explicitly and reaches the same verdict.
-#[test]
-fn a_zero_attack_actor_never_lands_the_drain() {
-    assert!(
-        !formulas::magic::calc_magic_affected(0.0, 0.0, 5.0),
-        "no attack, no drain, whatever the roll"
-    );
+    for (label, m_atk, defence, gaussian, lands) in [
+        ("a dead heat", 100.0, 200.0, 0.0, false),
+        ("more attack", 100.0, 50.0, 0.0, true),
+        ("far more defence", 10.0, 500.0, 0.0, false),
+        ("far more defence, a good draw", 10.0, 500.0, 4.0, true),
+        ("no defence", 100.0, 0.0, 0.0, true),
+        ("no defence, a bad draw", 100.0, 0.0, -4.0, false),
+        // Java divides by zero and compares a NaN, which is false too.
+        ("no attack, a good draw", 0.0, 0.0, 5.0, false),
+    ] {
+        let got = formulas::magic::calc_magic_affected(m_atk, defence, gaussian);
+        assert_eq!(got, lands, "{label}");
+    }
 }
 
 // ---------------------------------------------------------------------------

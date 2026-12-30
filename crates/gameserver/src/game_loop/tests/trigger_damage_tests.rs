@@ -24,7 +24,7 @@ fn timed_buff(id: i32, bad: bool) -> Skill {
 
 /// The damage a `MagicalDamageByAbnormal` hit does to `OTHER` carrying
 /// `good` buffs and one debuff, on fixed rolls.
-fn hit(good: i32) -> f64 {
+fn damage_with_buffs(good: i32) -> f64 {
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let _b = ingame_caster(&mut world, 2, OTHER, 50, 0);
@@ -61,7 +61,7 @@ fn hit(good: i32) -> f64 {
 /// debuff counts for nothing.
 #[test]
 fn magical_damage_by_abnormal_grows_with_the_targets_buffs() {
-    let (none, two) = (hit(0), hit(2));
+    let (none, two) = (damage_with_buffs(0), damage_with_buffs(2));
     assert!(none > 0.0);
     let ratio = two / none;
     assert!((ratio - 1.9 / 1.3).abs() < 0.01, "{ratio}");

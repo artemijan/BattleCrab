@@ -10,7 +10,6 @@ use crate::game_loop::skills::alter::AlterSkillActive;
 use crate::game_loop::skills::effects::handle_buff_expire;
 use data::enums::FlyType;
 use data::model::components::combat::{AirBound, TargetRef};
-use data::model::components::skills::SkillBook;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::TargetType;
@@ -80,13 +79,6 @@ fn offer(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32)> {
     })
 }
 
-fn advance(world: &mut World, ms: i32) {
-    for _ in 0..data::model::ticks::ms_to_ticks(ms) {
-        world.tick += 1;
-        apply_due_tasks(world);
-    }
-}
-
 /// A push offers the Sigel knock-back chain skill (10250) for 3 seconds, and
 /// the offer is withdrawn when the time runs out.
 #[test]
@@ -97,7 +89,7 @@ fn a_knock_back_offers_the_chain_skill_for_three_seconds() {
     assert_eq!(offer(&mut rx), Some((10250, 10250, 3)));
     assert!(world.objects.has_component::<AlterSkillActive>(&ALLY));
 
-    advance(&mut world, 3000);
+    seconds(&mut world, 3);
     assert_eq!(offer(&mut rx), Some((-1, -1, -1)));
     assert!(!world.objects.has_component::<AlterSkillActive>(&ALLY));
 }
@@ -146,8 +138,7 @@ fn a_chain_skill_on_cooldown_is_not_offered() {
         reuse_delay: 30_000,
         ..Default::default()
     };
-    world.data.skill_data.insert_for_test(chain.clone());
-    world.comp_mut::<SkillBook>(ALLY).0.insert(10250, 1);
+    learn_skill(&mut world, ALLY, &chain);
     crate::game_loop::skills::cast::add_time_stamp(&mut world, ALLY, &chain, 30_000);
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
@@ -175,8 +166,7 @@ fn using_a_skill_withdraws_the_offer() {
         target_type: TargetType::Self_,
         ..Default::default()
     };
-    world.data.skill_data.insert_for_test(any);
-    world.comp_mut::<SkillBook>(ALLY).0.insert(9722, 1);
+    learn_skill(&mut world, ALLY, &any);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     drain(&mut rx);
 

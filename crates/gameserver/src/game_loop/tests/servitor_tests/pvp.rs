@@ -4,13 +4,12 @@
 use super::*;
 
 /// Java `Creature.doAttack` flags `getActingPlayer()`, and `Summon`'s is its
-/// **owner** — so setting your pet on another player flags *you*.
-///
-/// Without this a player can attack through their summon and never go purple:
-/// the victim can't retaliate without taking the karma, which is the shape of
-/// an exploit rather than a cosmetic gap.
+/// **owner**, so setting your pet on another player flags *you*; else a player
+/// could attack through their summon and never go purple. The owner enters
+/// combat stance too: theirs is what blocks their own sit and logout.
 #[test]
-fn a_real_summon_swing_flags_the_owner() {
+fn a_real_summon_swing_flags_the_owner_and_draws_them_into_combat() {
+    use model::components::combat::{AttackState, PvpState};
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let victim = OWNER + 7;
@@ -19,13 +18,16 @@ fn a_real_summon_swing_flags_the_owner() {
 
     combat::do_auto_attack(&mut world, servitor, victim);
 
-    let flagged = world
-        .objects
-        .get_component::<model::components::combat::PvpState>(&OWNER)
-        .is_some_and(|s| s.flag > 0);
     assert!(
-        flagged,
+        world
+            .objects
+            .get_component::<PvpState>(&OWNER)
+            .is_some_and(|s| s.flag > 0),
         "the owner is flagged by their summon's actual swing"
+    );
+    assert!(
+        world.comp::<AttackState>(OWNER).stance_until_tick > world.tick,
+        "the owner is in combat stance"
     );
 }
 
@@ -88,9 +90,7 @@ fn a_summon_killing_blow_credits_its_owner() {
     // tick — this test is about who the damage is credited to, not about
     // attack timing.
     world
-        .objects
-        .get_component_mut::<AggroList>(&FOE)
-        .unwrap()
+        .comp_mut::<AggroList>(FOE)
         .0
         .entry(servitor)
         .or_default()

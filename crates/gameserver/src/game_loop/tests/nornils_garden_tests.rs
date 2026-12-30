@@ -12,7 +12,7 @@ const Q10387: &str = "Q10387_SoullessOne";
 const ZERO: i32 = 25901;
 const DOORS: [i32; 3] = [16200015, 16200016, 16200201];
 
-fn alive(world: &World, ids: std::ops::RangeInclusive<i32>) -> Vec<i32> {
+fn living_of(world: &World, ids: std::ops::RangeInclusive<i32>) -> Vec<i32> {
     world
         .instances
         .get(instance_of(world, PLAYER))
@@ -25,11 +25,11 @@ fn alive(world: &World, ids: std::ops::RangeInclusive<i32>) -> Vec<i32> {
 }
 
 fn clones(world: &World) -> usize {
-    alive(world, 19299..=19304).len()
+    living_of(world, 19299..=19304).len()
 }
 
-fn slay(world: &mut World, ids: std::ops::RangeInclusive<i32>) {
-    for npc in alive(world, ids) {
+fn slay_all(world: &mut World, ids: std::ops::RangeInclusive<i32>) {
+    for npc in living_of(world, ids) {
         npc_do_die(world, npc, PLAYER);
     }
 }
@@ -82,7 +82,7 @@ fn three_halls_and_spicula_zero() {
 
     // The first generator: clones once it sees somebody, and again when they
     // are gone, and only then can it be hit.
-    let boz = alive(&world, 19298..=19298)[0];
+    let boz = living_of(&world, 19298..=19298)[0];
     assert!(!targetable(&world, boz), "F220");
     pass(&mut world, 30);
     assert_eq!(clones(&world), 0);
@@ -92,22 +92,22 @@ fn three_halls_and_spicula_zero() {
     assert_eq!(clones(&world), 5);
     pass(&mut world, 21);
     assert_eq!(clones(&world), 5);
-    let clone = alive(&world, 19302..=19302)[0];
+    let clone = living_of(&world, 19302..=19302)[0];
     let hate = world.comp::<model::npc::AggroList>(clone);
     assert!(hate.0.contains_key(&PLAYER), "they come for the player");
-    slay(&mut world, 19299..=19304);
+    slay_all(&mut world, 19299..=19304);
     assert!(!targetable(&world, boz));
     pass(&mut world, 21);
     assert_eq!(clones(&world), 5);
     assert!(targetable(&world, boz));
     npc_do_die(&mut world, boz, PLAYER);
     assert_eq!(doors(&world), [true, false, false]);
-    slay(&mut world, 19299..=19304);
+    slay_all(&mut world, 19299..=19304);
     pass(&mut world, 41);
     assert_eq!(clones(&world), 0, "no more of them");
 
     // The second hall: each of four generators leaves a wave.
-    let second: Vec<i32> = alive(&world, 19305..=19305)
+    let second: Vec<i32> = living_of(&world, 19305..=19305)
         .into_iter()
         .filter(|&o| pos_of(&world, o).unwrap().0 > -116_000)
         .collect();
@@ -120,7 +120,7 @@ fn three_halls_and_spicula_zero() {
     }
     pass(&mut world, 16);
     assert!(!doors(&world)[1], "the clones first");
-    slay(&mut world, 19299..=19304);
+    slay_all(&mut world, 19299..=19304);
     pass(&mut world, 16);
     assert_eq!(doors(&world), [true, true, false], "F220");
     assert_eq!(clones(&world), 9);
@@ -128,14 +128,14 @@ fn three_halls_and_spicula_zero() {
     assert_eq!(clones(&world), 9, "once");
 
     // The third.
-    slay(&mut world, 19403..=19403);
+    slay_all(&mut world, 19403..=19403);
     pass(&mut world, 11);
     assert!(!doors(&world)[2]);
-    slay(&mut world, 19299..=19304);
+    slay_all(&mut world, 19299..=19304);
     pass(&mut world, 11);
     assert_eq!(doors(&world), [true; 3], "F220");
 
-    let zero = alive(&world, ZERO..=ZERO)[0];
+    let zero = living_of(&world, ZERO..=ZERO)[0];
     stand_at(&mut world, zero);
     quests::notify_attack(&mut world, PLAYER, zero, ZERO, None, false, 1.0);
     assert_eq!(doors(&world), [true, true, false], "shut in");
@@ -144,7 +144,7 @@ fn three_halls_and_spicula_zero() {
     game_loop::combat::death::teleport_player(&mut world, MATE, x, y, z);
     npc_do_die(&mut world, zero, PLAYER);
     assert_eq!(quest_cond(&world, MATE, Q10387), Some(3));
-    assert!(alive(&world, 19305..=19305).is_empty());
+    assert!(living_of(&world, 19305..=19305).is_empty());
     assert_eq!(clones(&world), 6);
     let now = world.now_millis();
     assert!(world.instances.instance_time(PLAYER, 231, now).0.is_some());
@@ -157,7 +157,7 @@ fn three_halls_and_spicula_zero() {
 #[test]
 fn spicula_zeros_skills() {
     let (mut world, _rx, _) = enter();
-    let zero = alive(&world, ZERO..=ZERO)[0];
+    let zero = living_of(&world, ZERO..=ZERO)[0];
     stand_at(&mut world, zero);
     for (hp, rolls, skill) in [
         (1.0, vec![0, 0, 0, 0, 0], None),

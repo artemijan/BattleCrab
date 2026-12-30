@@ -26,10 +26,6 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn player(world: &World) -> &Player {
-    world.player(ME)
-}
-
 fn give(world: &mut World, item_id: i32, count: i64) {
     inventory::add_inventory_item(world, ME, item_id, count);
 }
@@ -75,7 +71,7 @@ fn the_book_adds_slots_up_to_eighteen() {
     world.player_mut(ME).bookmark_slot = 2;
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, ME, ME, &book);
-    assert_eq!(player(&world).bookmark_slot, 5);
+    assert_eq!(world.player(ME).bookmark_slot, 5);
     let out = drain(&mut rx);
     assert!(out.iter().any(|p| is_ex(p, INFO)));
     assert!(has_sm(
@@ -113,7 +109,7 @@ fn saving_a_location() {
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_BOOKMARK_THIS_LOCATION_BECAUSE_YOU_DO_NOT_HAVE_A_MY_TELEPORT_FLAG
     ));
-    assert!(player(&world).bookmarks.is_empty());
+    assert!(world.player(ME).bookmarks.is_empty());
 
     give(&mut world, FLAG, 2);
     drain(&mut rx);
@@ -124,7 +120,7 @@ fn saving_a_location() {
     // dummy, slots, count.
     assert_eq!(&info[3..15], &[0, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0]);
     assert_eq!(count(&world, FLAG), 1);
-    let b = &player(&world).bookmarks[&1];
+    let b = &world.player(ME).bookmarks[&1];
     assert_eq!(
         (b.x, b.y, b.name.as_str(), b.tag.as_str()),
         (1000, 2000, "Home", "H")
@@ -137,15 +133,15 @@ fn saving_a_location() {
         w.write_i32(4);
         w.write_string("T");
     });
-    assert_eq!(player(&world).bookmarks[&1].name, "Town");
-    assert_eq!(player(&world).bookmarks[&1].icon, 4);
+    assert_eq!(world.player(ME).bookmarks[&1].name, "Town");
+    assert_eq!(world.player(ME).bookmarks[&1].icon, 4);
     give(&mut world, FLAG, 1);
     save(&mut world, "Second", 2, "");
     request(&mut world, 3, |w| w.write_i32(1));
-    assert!(!player(&world).bookmarks.contains_key(&1));
+    assert!(!world.player(ME).bookmarks.contains_key(&1));
     save(&mut world, "Third", 3, "");
-    assert_eq!(player(&world).bookmarks[&1].name, "Third");
-    assert_eq!(player(&world).bookmarks[&2].name, "Second");
+    assert_eq!(world.player(ME).bookmarks[&1].name, "Third");
+    assert_eq!(world.player(ME).bookmarks[&2].name, "Second");
 }
 
 /// Going spends a scroll and teleports; with no scroll it refuses. F44: an
@@ -155,8 +151,8 @@ fn going_to_a_location() {
     let (mut world, mut rx) = world();
     bookmarks::add_slots(&mut world, ME, 3);
     world.cfg.general.bookmark_consume_item_id = 0;
-    crate::game_loop::character::bookmarks::add(&mut world, ME, 5000, 6000, 0, 1, "", "Far");
-    assert!(player(&world).bookmarks.contains_key(&1));
+    bookmarks::add(&mut world, ME, 5000, 6000, 0, 1, "", "Far");
+    assert!(world.player(ME).bookmarks.contains_key(&1));
 
     drain(&mut rx);
     go(&mut world, 1);
@@ -201,7 +197,7 @@ fn combat_and_death_refuse() {
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_DURING_A_BATTLE
     ));
-    assert!(player(&world).bookmarks.is_empty());
+    assert!(world.player(ME).bookmarks.is_empty());
 
     world
         .comp_mut::<model::components::combat::AttackState>(ME)
@@ -229,7 +225,7 @@ fn no_bookmark_zones_refuse() {
     set_position(&mut world, ME, (5500, 5500, 0));
     save(&mut world, "Before", 1, "");
     assert!(
-        player(&world).bookmarks.contains_key(&1),
+        world.player(ME).bookmarks.contains_key(&1),
         "a zone without the flag"
     );
     assert_eq!(count(&world, FLAG), 1);
@@ -257,6 +253,6 @@ fn no_bookmark_zones_refuse() {
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_IN_THIS_AREA
     ));
-    assert_eq!(player(&world).bookmarks.len(), 1);
+    assert_eq!(world.player(ME).bookmarks.len(), 1);
     assert_eq!((count(&world, FLAG), count(&world, SCROLL)), (1, 1));
 }

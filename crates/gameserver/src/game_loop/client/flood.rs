@@ -564,85 +564,50 @@ mod tests {
     }
 
     /// The punishment fires on the Nth *refused* request inside one interval,
-    /// not the Nth request overall (Java counts only the refusals).
+    /// not the Nth request overall (Java counts only the refusals), and on
+    /// every one after it.
     #[test]
-    fn punishment_fires_at_the_limit_of_refusals() {
-        let mut fp = FloodProtectors::new();
-        let c = FloodProtectorConfig {
-            interval: 10,
-            punishment_limit: 3,
-            punishment_type: FloodPunishment::Kick,
-            ..Default::default()
-        };
-        let a = FloodAction::Transaction;
-
-        assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Allow);
-        assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Reject); // count 1
-        assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Reject); // count 2
-        assert_eq!(
-            fp.can_perform(a, &c, 100, 1),
-            FloodOutcome::RejectAndPunish(FloodPunishment::Kick),
-            "third refusal reaches the limit"
-        );
-    }
-
-    /// `PunishmentLimit = 0` (what every slot ships as) means never punish, no
-    /// matter how hard the client floods.
-    #[test]
-    fn punishment_limit_zero_never_punishes() {
-        let mut fp = FloodProtectors::new();
-        let c = FloodProtectorConfig {
-            interval: 10,
-            punishment_limit: 0,
-            punishment_type: FloodPunishment::Ban,
-            ..Default::default()
-        };
-        let a = FloodAction::Transaction;
-        assert!(fp.can_perform(a, &c, 100, 1).is_allowed());
-        for _ in 0..50 {
-            assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Reject);
+    fn punishment_fires_at_the_limit_of_refusals_in_one_window() {
+        use FloodPunishment::{Ban, Kick, None};
+        // What each request gets: `+` allowed, `-` refused, `!` punished.
+        let cases = [
+            ("the third refusal", 3, Kick, &[(100, "+--!!")][..]),
+            // What every slot ships as.
+            ("limit 0 never punishes", 0, Ban, &[(100, "+---------")]),
+            // Java tests the string against kick/ban/jail.
+            ("type none never punishes", 1, None, &[(100, "+---")]),
+            // A client that floods a little, waits and floods a little again.
+            (
+                "the count restarts with the window",
+                3,
+                Kick,
+                &[(100, "+--"), (110, "+--!")],
+            ),
+        ];
+        for (label, punishment_limit, punishment_type, bursts) in cases {
+            let mut fp = FloodProtectors::new();
+            let c = FloodProtectorConfig {
+                punishment_limit,
+                punishment_type,
+                ..cfg(10)
+            };
+            for &(tick, expected) in bursts {
+                let got: String = expected
+                    .chars()
+                    .map(
+                        |_| match fp.can_perform(FloodAction::Transaction, &c, tick, 1) {
+                            FloodOutcome::Allow => '+',
+                            FloodOutcome::Reject => '-',
+                            FloodOutcome::RejectAndPunish(p) => {
+                                assert_eq!(p, punishment_type, "{label}");
+                                '!'
+                            }
+                        },
+                    )
+                    .collect();
+                assert_eq!(got, expected, "{label}, tick {tick}");
+            }
         }
-    }
-
-    /// A type of `none` disables the punishment even with a limit set — Java
-    /// tests the string against kick/ban/jail and falls through otherwise.
-    #[test]
-    fn punishment_type_none_never_punishes() {
-        let mut fp = FloodProtectors::new();
-        let c = FloodProtectorConfig {
-            interval: 10,
-            punishment_limit: 1,
-            punishment_type: FloodPunishment::None,
-            ..Default::default()
-        };
-        let a = FloodAction::Transaction;
-        assert!(fp.can_perform(a, &c, 100, 1).is_allowed());
-        assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Reject);
-    }
-
-    /// The refusal counter resets when the window rolls over, so a client that
-    /// floods a little, waits, then floods a little again is never punished.
-    #[test]
-    fn the_refusal_count_resets_with_the_window() {
-        let mut fp = FloodProtectors::new();
-        let c = FloodProtectorConfig {
-            interval: 10,
-            punishment_limit: 3,
-            punishment_type: FloodPunishment::Kick,
-            ..Default::default()
-        };
-        let a = FloodAction::Transaction;
-
-        assert!(fp.can_perform(a, &c, 100, 1).is_allowed());
-        assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Reject);
-        assert_eq!(fp.can_perform(a, &c, 100, 1), FloodOutcome::Reject); // count 2
-
-        assert!(fp.can_perform(a, &c, 110, 1).is_allowed(), "window rolls");
-        assert_eq!(
-            fp.can_perform(a, &c, 110, 1),
-            FloodOutcome::Reject,
-            "count restarted at 1, well under the limit of 3"
-        );
     }
 
     /// Every Java call site must be reachable from the tables, and every slot

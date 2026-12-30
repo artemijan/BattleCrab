@@ -27,10 +27,6 @@ fn ability_world(level: i32, class: i32) -> (World, UnboundedReceiver<bytes::Byt
     (world, rx)
 }
 
-fn send(world: &mut World, sub: u16, body: &[u8]) {
-    send_ex(world, 1, sub, body);
-}
-
 /// `RequestAcquireAbilityList` with everything in the first tree.
 fn learn(world: &mut World, skills: &[(i32, i32)]) {
     let mut w = PacketWriter::new();
@@ -42,10 +38,15 @@ fn learn(world: &mut World, skills: &[(i32, i32)]) {
     }
     w.write_i32(0);
     w.write_i32(0);
-    send(world, exop::REQUEST_ACQUIRE_ABILITY_LIST, &w.into_bytes());
+    send_ex(
+        world,
+        1,
+        exop::REQUEST_ACQUIRE_ABILITY_LIST,
+        &w.into_bytes(),
+    );
 }
 
-fn knows(world: &World, id: i32) -> Option<i32> {
+fn ability_level(world: &World, id: i32) -> Option<i32> {
     world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
@@ -79,21 +80,21 @@ fn finish(world: &mut World) {
 #[test]
 fn the_window_needs_85_and_an_awakened_class() {
     let (mut world, mut rx) = ability_world(84, SIGEL_PHOENIX_KNIGHT);
-    send(&mut world, exop::REQUEST_ABILITY_WND_OPEN, &[]);
+    send_ex(&mut world, 1, exop::REQUEST_ABILITY_WND_OPEN, &[]);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::REACH_LEVEL_85_TO_USE_THE_ABILITY
     ));
 
     let (mut world, mut rx) = ability_world(90, PHOENIX_KNIGHT);
-    send(&mut world, exop::REQUEST_ABILITY_WND_OPEN, &[]);
+    send_ex(&mut world, 1, exop::REQUEST_ABILITY_WND_OPEN, &[]);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN
     ));
 
     let (mut world, mut rx) = ability_world(90, SIGEL_PHOENIX_KNIGHT);
-    send(&mut world, exop::REQUEST_ABILITY_WND_OPEN, &[]);
+    send_ex(&mut world, 1, exop::REQUEST_ABILITY_WND_OPEN, &[]);
     assert_eq!(ap_list(&mut rx), Some((1, 6, 0, vec![])));
 }
 
@@ -101,8 +102,8 @@ fn the_window_needs_85_and_an_awakened_class() {
 fn learning_spends_points_and_holds_the_request_300ms() {
     let (mut world, mut rx) = ability_world(91, SIGEL_PHOENIX_KNIGHT);
     learn(&mut world, &[(SHIELD, 3), (BARRIER, 2)]);
-    assert_eq!(knows(&world, SHIELD), Some(3));
-    assert_eq!(knows(&world, BARRIER), Some(2));
+    assert_eq!(ability_level(&world, SHIELD), Some(3));
+    assert_eq!(ability_level(&world, BARRIER), Some(2));
     assert_eq!(used(&world), 5);
     let (_, points, spent, skills) = ap_list(&mut rx).unwrap();
     assert_eq!((points, spent), (7, 5));
@@ -111,13 +112,13 @@ fn learning_spends_points_and_holds_the_request_300ms() {
     // A second learn inside the 300 ms is ignored.
     assert!(world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
     learn(&mut world, &[(SHIELD, 3), (BARRIER, 2), (ARMOR_DEFENSE, 1)]);
-    assert_eq!(knows(&world, ARMOR_DEFENSE), None);
+    assert_eq!(ability_level(&world, ARMOR_DEFENSE), None);
 
     finish(&mut world);
     assert!(!world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
     // Row 2 counts the five points the request names as known.
     learn(&mut world, &[(SHIELD, 3), (BARRIER, 2), (ARMOR_DEFENSE, 1)]);
-    assert_eq!(knows(&world, ARMOR_DEFENSE), Some(1));
+    assert_eq!(ability_level(&world, ARMOR_DEFENSE), Some(1));
     assert_eq!(used(&world), 6);
 }
 
@@ -126,8 +127,8 @@ fn a_row_needs_its_points_spent_in_the_tree() {
     let (mut world, mut rx) = ability_world(95, SIGEL_PHOENIX_KNIGHT);
     learn(&mut world, &[(SHIELD, 1), (ARMOR_DEFENSE, 1)]);
     // Sorted by row: the shield is learned, then the row-2 skill refused.
-    assert_eq!(knows(&world, SHIELD), Some(1));
-    assert_eq!(knows(&world, ARMOR_DEFENSE), None);
+    assert_eq!(ability_level(&world, SHIELD), Some(1));
+    assert_eq!(ability_level(&world, ARMOR_DEFENSE), None);
     assert!(has_opcode(
         &drain(&mut rx),
         server_packets::opcodes::ACTION_FAIL
@@ -153,16 +154,16 @@ fn a_plain_subclass_or_no_points_learns_nothing() {
         }];
         p.class_index = 1;
         learn(&mut world, &[(SHIELD, 1)]);
-        assert_eq!(knows(&world, SHIELD), learned, "dual class: {dual}");
+        assert_eq!(ability_level(&world, SHIELD), learned, "dual class: {dual}");
     }
 
     let (mut world, _rx) = ability_world(85, SIGEL_PHOENIX_KNIGHT);
     // One point at 85; spending it leaves none.
     learn(&mut world, &[(SHIELD, 1)]);
-    assert_eq!(knows(&world, SHIELD), Some(1));
+    assert_eq!(ability_level(&world, SHIELD), Some(1));
     finish(&mut world);
     learn(&mut world, &[(SHIELD, 2)]);
-    assert_eq!(knows(&world, SHIELD), Some(1));
+    assert_eq!(ability_level(&world, SHIELD), Some(1));
 }
 
 #[test]
@@ -171,19 +172,19 @@ fn reset_costs_sp_and_takes_every_ability_skill() {
     learn(&mut world, &[(SHIELD, 3), (BARRIER, 2)]);
     finish(&mut world);
 
-    send(&mut world, exop::REQUEST_RESET_ABILITY_POINT, &[]);
+    send_ex(&mut world, 1, exop::REQUEST_RESET_ABILITY_POINT, &[]);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_FOR_THIS
     ));
-    assert_eq!(knows(&world, SHIELD), Some(3));
+    assert_eq!(ability_level(&world, SHIELD), Some(3));
     assert!(!world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
 
     world.player_mut(PLAYER).sp = RESET_SP + 7;
-    send(&mut world, exop::REQUEST_RESET_ABILITY_POINT, &[]);
+    send_ex(&mut world, 1, exop::REQUEST_RESET_ABILITY_POINT, &[]);
     assert_eq!(world.player(PLAYER).sp, 7);
-    assert_eq!(knows(&world, SHIELD), None);
-    assert_eq!(knows(&world, BARRIER), None);
+    assert_eq!(ability_level(&world, SHIELD), None);
+    assert_eq!(ability_level(&world, BARRIER), None);
     // The points come back with the follow-up.
     assert_eq!(used(&world), 5);
     finish(&mut world);
@@ -205,10 +206,10 @@ fn login_drops_ability_skills_the_points_do_not_cover() {
         .unwrap()
         .set_int(ABILITY_POINTS_USED_MAIN_CLASS, 1);
     assert!(ability::check_ability_skill_count(&mut world, PLAYER));
-    assert_eq!(knows(&world, SHIELD), None);
-    assert_eq!(knows(&world, BARRIER), None);
+    assert_eq!(ability_level(&world, SHIELD), None);
+    assert_eq!(ability_level(&world, BARRIER), None);
 
     world.comp_mut::<SkillBook>(PLAYER).0.insert(SHIELD, 3);
     assert!(!ability::check_ability_skill_count(&mut world, PLAYER));
-    assert_eq!(knows(&world, SHIELD), Some(3));
+    assert_eq!(ability_level(&world, SHIELD), Some(3));
 }

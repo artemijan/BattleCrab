@@ -26,19 +26,14 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::social::chat;
 use crate::game_loop::{clans, helpers};
 
-/// Build a clan of `members` (first is leader) directly in the world and wire
-/// the members' Player clan fields — the fixture every lifecycle test starts
-/// from.
+/// Build a level-1 clan of `members` (first is leader) directly in the world
+/// and wire the members' Player clan fields — the fixture every lifecycle test
+/// starts from.
 pub(super) fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
-            id: clan_id,
-            name: format!("Clan{clan_id}"),
-            leader_id: member_oids[0],
             level: 1,
-            reputation_score: 0,
-            castle_id: 0,
             members: member_oids
                 .iter()
                 .map(|&o| {
@@ -49,25 +44,7 @@ pub(super) fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32])
                     m
                 })
                 .collect(),
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(clan_id, member_oids[0])
         },
     );
     for (i, &oid) in member_oids.iter().enumerate() {
@@ -90,12 +67,6 @@ fn invite_body(target_oid: i32, pledge_type: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-fn answer_body(answer: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(answer);
-    w.into_bytes()
-}
-
 pub(super) fn pad_clan(world: &mut World, clan_id: i32, to: usize) {
     let c = world.clans.get_mut(&clan_id).unwrap();
     let mut i = 0;
@@ -106,4 +77,52 @@ pub(super) fn pad_clan(world: &mut World, clan_id: i32, to: usize) {
         });
         i += 1;
     }
+}
+
+/// `RequestExPledgeMissionReward` holds a `RewardRequest` for 300 ms; a
+/// claim arriving inside it is dropped, and one after it is paid.
+#[test]
+fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
+    use data::daily_mission_data::{DailyMission, MissionHandler};
+
+    const PLAYER: i32 = 9170;
+    let (mut world, ..) = test_world();
+    let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    world.clans.insert(77, test_clan(77, PLAYER));
+    world.player_mut(PLAYER).clan_id = 77;
+    // Two open missions, paying 10 and 20 clan reputation (item -200).
+    for (id, reputation) in [(1, 10), (2, 20)] {
+        world.data.daily_missions.insert_for_test(DailyMission {
+            id,
+            required_completions: 1,
+            rewards: vec![(-200, reputation)],
+            class_restriction: vec![],
+            handler: MissionHandler::JoinClan,
+            min_level: 0,
+            max_level: 127,
+            win_only: false,
+            daily_reset: false,
+            is_one_time: true,
+            is_main_class_only: false,
+            is_dual_class_only: false,
+            is_displayed_when_not_available: true,
+        });
+    }
+    clans::mission::on_clan_join(&mut world, PLAYER);
+    let reputation_after_claim = |world: &mut World, id: i32| {
+        send_ex(
+            world,
+            1,
+            cp::ex_opcodes::EX_PLEDGE_MISSION_REWARD,
+            &id.to_le_bytes(),
+        );
+        world.clans[&77].reputation_score
+    };
+
+    assert_eq!(reputation_after_claim(&mut world, 1), 10, "paid");
+    assert_eq!(reputation_after_claim(&mut world, 2), 10, "locked");
+    advance_ticks(&mut world, 2);
+    assert_eq!(reputation_after_claim(&mut world, 2), 10, "200 ms: locked");
+    advance_ticks(&mut world, 1);
+    assert_eq!(reputation_after_claim(&mut world, 2), 30, "300 ms: paid");
 }

@@ -3,6 +3,19 @@
 
 use super::*;
 
+/// A world with the dist's templates, stat bonuses, items and skills, and the
+/// ends of its channels.
+fn dist_char_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let mut data = GameData::for_test();
+    data.player_templates = dist::player_templates_owned();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(data::DIST_GAME).into();
+    data.item_data = dist::items_owned();
+    data.skill_data = dist::skills_owned();
+    let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
+    (new_world(link_tx, 7, 3, 0, data, db_tx), db_rx, link_rx)
+}
+
 /// Real-data stat parity: a level-1 Human Mystic loaded with the original's
 /// starting gear (replayed through the equip-slot logic)
 /// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
@@ -15,13 +28,8 @@ use super::*;
 /// client, and move only when the class template or the starting gear does.
 #[test]
 fn human_mystic_lvl1_full_loadout_matches_java_client() {
-    const DIST: &str = data::DIST_GAME;
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    data.skill_trees = dist::skill_trees_owned();
+    let (mut world, _db, _link) = dist_char_world();
+    world.data.skill_trees = dist::skill_trees_owned();
 
     let class_id = 10; // Human Mystic
 
@@ -31,9 +39,9 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     let mut inv = Inventory::new();
     for (i, item_id) in [6, 425, 461].into_iter().enumerate() {
         let oid = 1000 + i as i32;
-        inv.add_item(&data.item_data, oid, item_id, 1);
+        inv.add_item(&world.data.item_data, oid, item_id, 1);
         inv.equip_item(
-            &data.item_data,
+            &world.data.item_data,
             oid,
             data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
@@ -44,14 +52,15 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     chr.class_id = class_id;
     chr.base_class_id = class_id;
     chr.items = items;
-    chr.skills = data
+    chr.skills = world
+        .data
         .skill_trees
         .initial_skills(class_id)
         .into_iter()
         .map(|(id, lvl)| (id, lvl, 0))
         .collect(); // 118, 163, 214, 1177, 1216
 
-    let b = Player::from_char(&data, &chr);
+    let b = Player::from_char(&world.data, &chr);
     let c = &b.combat;
     // Displayed via `(int)`/`as i32` truncation, matching the Java client panel.
     assert_eq!(c.p_atk as i32, 3, "p.atk");
@@ -74,9 +83,6 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     // --- Now drive the real enter-world refresh tail (expertise + conditioned
     // passives, in the order `handle_enter_world` runs them) and confirm the
     // in-world stats still match — this is where the reported 349 shows up. ---
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
     crate::game_loop::client::lobby::enter_world::spawn_into(b, &mut world);
     expertise::refresh_expertise_penalty(&mut world, 4212);
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
@@ -99,15 +105,7 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
 /// multiplier floor holds at 399 × 0.7 = 279.
 #[test]
 fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
+    let (mut world, _db, _link) = dist_char_world();
 
     let mut chr = dummy_char(4211, "Robe");
     chr.class_id = 10;
@@ -135,11 +133,7 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
 
     // Take the robe legs off: a robe chest over bare legs reads as NONE, so
     // `refresh_conditioned_passives` swaps Spellcraft's bonus for its penalty.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&4211)
-        .unwrap()
-        .unequip_item(1003);
+    world.bag_mut(4211).unequip_item(1003);
     passive_skills::refresh_conditioned_passives(&mut world, 4211);
     assert_eq!(
         pcs(&world, 4211).m_atk_spd,
@@ -158,14 +152,8 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
 /// keeps the armor grade-penalty out of it, isolating the weapon-condition bug.
 #[test]
 fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
-    const DIST: &str = data::DIST_GAME;
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    data.skill_trees = dist::skill_trees_owned();
-    data.initial_equipment = data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
+    let (mut world, _db, _link) = dist_char_world();
+    world.data.skill_trees = dist::skill_trees_owned();
 
     let class_id = 10; // Human Mystic
 
@@ -175,9 +163,9 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     let mut inv = Inventory::new();
     for (i, item_id) in [6, 425, 461, 15149].into_iter().enumerate() {
         let oid = 2000 + i as i32;
-        inv.add_item(&data.item_data, oid, item_id, 1);
+        inv.add_item(&world.data.item_data, oid, item_id, 1);
         inv.equip_item(
-            &data.item_data,
+            &world.data.item_data,
             oid,
             data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
@@ -191,7 +179,8 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     chr.items = items;
     // Every skill a level-7 mystic can reach (autoGet + learnable), i.e. what the
     // character would have after "reaching level 7 and getting skills".
-    chr.skills = data
+    chr.skills = world
+        .data
         .skill_trees
         .all_available_skills(class_id, 7, &rustc_hash::FxHashMap::default(), true, true)
         .into_iter()
@@ -205,10 +194,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
         chr.skills.iter().any(|&(id, _, _)| id == 249),
         "level-7 mystic has Weapon Mastery (249)"
     );
-
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     // 1. Character select: the delevel filter (`filter_skills_on_select` →
     // `maybe_skill_remove_on_delevel`), replicated on `chr.skills`.
@@ -261,147 +246,66 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     );
 }
 
-/// G19 `ShieldDefence`/`ShieldDefenceRate` effects: Shield Mastery (153, a
-/// widely-learned shield-user passive) level 4 pumps both `+60% ShieldDefence`
-/// and `+100% ShieldDefenceRate` (`PER` mode) on top of the equipped shield's
-/// own `sDef`/`rShld` — previously silently dropped (`ShieldDefenceRate` was
-/// already parsed but never folded into `game_loop::combat::shield_stats`,
-/// which read the raw item stat directly; `ShieldDefence` wasn't even parsed).
-/// Passives fold into `StatModifiers` at `Player::from_char`, so this checks
-/// `combat::combatant`'s finalized `shield_def`/`shield_rate` directly rather
-/// than going through the cast pipeline.
+/// Real dist passives fold into `StatModifiers` at `Player::from_char` and
+/// reach the stat they name; each did nothing before its G19 slice.
+///
+/// - Shield Mastery (153) level 4: `+60 % ShieldDefence` and `+100 %
+///   ShieldDefenceRate` (`PER`) on top of the shield's own `sDef`/`rShld`.
+/// - Archery (431): `+50 DIFF PhysicalAttackRange` past the bow's own
+///   `pAtkRange`, under `<weaponType>BOW</weaponType>`: unarmed it is inert.
+/// - Assassination (432): `FatalBlowRate` `+3 PER` raises `Stat::BlowRate`, the
+///   caster-side multiplier of `calc_blow_success` (whose own boundary shift is
+///   covered by `formulas::tests::blow_success_rate_cap_and_threshold`).
 #[test]
-fn shield_mastery_passive_raises_shield_block_stats() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
+fn shield_bow_and_blow_passives_raise_their_stats() {
+    const HOPLON: i32 = 628; // sDef 128, rShld 20
+    const BOW: i32 = 14; // pAtkRange 500
+    let (mut world, _db, _link) = dist_char_world();
+    // A character with `item` in paperdoll `slot` who knows `skills`.
+    let build = |world: &World, oid: i32, item: Option<(i32, i32)>, skills: &[(i32, i32)]| {
+        let mut chr = dummy_char(oid, &format!("P{oid}"));
+        chr.items = item
+            .map(|(item_id, slot)| paperdoll_row(oid + 1000, item_id, slot))
+            .into_iter()
+            .collect();
+        chr.skills = skills.iter().map(|&(id, level)| (id, level, 0)).collect();
+        Player::from_char(&world.data, &chr)
+    };
 
-    // Item 628 "Hoplon" (sDef 128, rShld 20) in LHand (slot 7).
-    let mut bare = dummy_char(5201, "Bare");
-    bare.items = vec![paperdoll_row(1, 628, 7)];
-    let bare_bundle = Player::from_char(&world.data, &bare);
-    crate::game_loop::client::lobby::enter_world::spawn_into(bare_bundle, &mut world);
-    let bare_shield = combat::combatant(&world, 5201).expect("bare combatant");
-    assert_eq!(
-        bare_shield.shield_def, 128.0,
-        "no skill: raw sDef unchanged"
-    );
-
-    let mut masted = dummy_char(5202, "Masted");
-    masted.items = vec![paperdoll_row(2, 628, 7)];
-    masted.skills = vec![(153, 4, 0)];
-    let masted_bundle = Player::from_char(&world.data, &masted);
-    crate::game_loop::client::lobby::enter_world::spawn_into(masted_bundle, &mut world);
-    let masted_shield = combat::combatant(&world, 5202).expect("masted combatant");
-    assert_eq!(
-        masted_shield.shield_def,
-        128.0 * 1.6,
-        "Shield Mastery lvl4: sDef × 1.6 (+60% PER)"
-    );
+    let mut shield = |oid: i32, skills: &[(i32, i32)]| {
+        let bundle = build(&world, oid, Some((HOPLON, 7)), skills);
+        crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut world);
+        let c = combat::combatant(&world, oid).expect("combatant");
+        (c.shield_def, c.shield_rate)
+    };
+    let (bare_def, bare_rate) = shield(5201, &[]);
+    let (def, rate) = shield(5202, &[(153, 4)]);
+    assert_eq!(bare_def, 128.0, "no skill: raw sDef unchanged");
+    assert_eq!(def, 128.0 * 1.6, "Shield Mastery 4: sDef +60 %");
     assert!(
-        (masted_shield.shield_rate - bare_shield.shield_rate * 2.0).abs() < 1e-9,
-        "Shield Mastery lvl4: rShld × 2.0 (+100% PER), CON bonus cancels in the ratio: {} vs {}",
-        masted_shield.shield_rate,
-        bare_shield.shield_rate
-    );
-}
-
-/// G19 `PhysicalAttackRange`: Archery (431, real dist data — `<weaponType>
-/// BOW</weaponType>`-conditioned, `+50 DIFF`) raises the reach of a bow past
-/// its own `pAtkRange` (item 14 "Bow", 500). Before this slice the effect
-/// name fell through to nothing (`combat.atk_range` read the equipped
-/// weapon's raw range with no stat modifier applied at all — the same gap
-/// `ShieldDefenceRate` had before an earlier slice). The weapon condition
-/// gate is also checked: unarmed, Archery must be inert.
-#[test]
-fn archery_passive_raises_bow_attack_range() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
-
-    // Item 14 "Bow" (pAtkRange 500) in RHand (slot 5, two-handed).
-    let mut bare = dummy_char(5401, "Bare Bow");
-    bare.items = vec![paperdoll_row(1, 14, 5)];
-    let bare_bundle = Player::from_char(&world.data, &bare);
-    assert_eq!(
-        bare_bundle.combat.atk_range, 500,
-        "no skill: raw bow range unchanged"
+        (rate - bare_rate * 2.0).abs() < 1e-9,
+        "Shield Mastery 4: rShld +100 %, the CON bonus cancels: {rate} vs {bare_rate}"
     );
 
-    let mut archer = dummy_char(5402, "Archer");
-    archer.items = vec![paperdoll_row(2, 14, 5)];
-    archer.skills = vec![(431, 1, 0)]; // Archery
-    let archer_bundle = Player::from_char(&world.data, &archer);
+    let reach = |oid: i32, item: Option<(i32, i32)>, skills: &[(i32, i32)]| {
+        build(&world, oid, item, skills).combat.atk_range
+    };
+    let bow = Some((BOW, 5));
+    assert_eq!(reach(5401, bow, &[]), 500, "no skill: raw bow range");
+    assert_eq!(reach(5402, bow, &[(431, 1)]), 550, "Archery: +50");
     assert_eq!(
-        archer_bundle.combat.atk_range, 550,
-        "Archery: +50 bow range"
-    );
-
-    // The `<weaponType>BOW</weaponType>` condition: unarmed, Archery must not
-    // leak its bonus onto the bare-fist range.
-    let unarmed_bare = dummy_char(5403, "Unarmed Bare");
-    let unarmed_bare_bundle = Player::from_char(&world.data, &unarmed_bare);
-    let mut unarmed_archer = dummy_char(5404, "Unarmed Archer");
-    unarmed_archer.skills = vec![(431, 1, 0)];
-    let unarmed_archer_bundle = Player::from_char(&world.data, &unarmed_archer);
-    assert_eq!(
-        unarmed_archer_bundle.combat.atk_range, unarmed_bare_bundle.combat.atk_range,
+        reach(5404, None, &[(431, 1)]),
+        reach(5403, None, &[]),
         "Archery is inert without a bow equipped"
     );
-}
 
-/// G19 `FatalBlowRate`: Assassination (432, real dist data, unconditioned
-/// `PER +3`) raises `Stat::BlowRate`, the caster-side multiplier
-/// `formulas::physical::calc_blow_success` folds into the Backstab/Lethal-Blow-style
-/// landing roll. Before this slice `Stat::BlowRate` didn't exist and the
-/// formula had no term for it at all — the skill was a passive that did
-/// nothing. Checked at the `StatModifiers` level (the formula's own boundary
-/// shift is covered by `formulas::tests::blow_success_rate_cap_and_threshold`).
-#[test]
-fn assassination_passive_raises_blow_rate_stat() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
-
-    let bare = dummy_char(5501, "Bare");
-    let bare_bundle = Player::from_char(&world.data, &bare);
-    assert_eq!(
-        bare_bundle.stat_modifiers.mul.get(&Stat::BlowRate),
-        None,
-        "no skill: no modifier at all"
-    );
-
-    let mut assassin = dummy_char(5502, "Assassin");
-    assassin.skills = vec![(432, 1, 0)]; // Assassination
-    let assassin_bundle = Player::from_char(&world.data, &assassin);
-    let mul = assassin_bundle
-        .stat_modifiers
-        .mul
-        .get(&Stat::BlowRate)
-        .copied()
-        .unwrap_or(0.0);
-    assert!(
-        (mul - 1.03).abs() < 1e-9,
-        "Assassination: +3% PER -> ×1.03, got {mul}"
-    );
+    let blow = |oid: i32, skills: &[(i32, i32)]| {
+        let bundle = build(&world, oid, None, skills);
+        bundle.stat_modifiers.mul.get(&Stat::BlowRate).copied()
+    };
+    assert_eq!(blow(5501, &[]), None, "no skill: no modifier at all");
+    let mul = blow(5502, &[(432, 1)]).expect("Assassination's modifier");
+    assert!((mul - 1.03).abs() < 1e-9, "Assassination: +3 %, got {mul}");
 }
 
 /// `ExStorageMaxCount`'s field order: Salvation's Java writes the
@@ -415,15 +319,7 @@ fn assassination_passive_raises_blow_rate_stat() {
 /// client is told.
 #[test]
 fn ex_storage_max_count_reports_the_configured_capacities() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
+    let (world, _db, _link) = dist_char_world();
     let cfg = world.cfg.character.clone();
 
     // `ex(0x2F)` = one opcode byte + the two-byte ex id, then 12 ints.
@@ -491,124 +387,95 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
 }
 
 /// A **passive** carrying a rate effect (`MagicMpCost` / `Reuse`) has to reach
-/// the rate tables.
+/// the rate tables, and the cast.
 ///
 /// `conditioned_passive_buffs` keeps only `StatModifier` effects, so a passive
-/// whose *only* effect is a rate produced no buff and reached no table at all
-/// — Inner Rhythm (428) advertised "−10 % MP for songs and dances" and did
-/// exactly nothing. Six more learnable passives were inert the same way
-/// (164, 435, 436, 615, 945, 1527), plus the Clarity/Apella/boss-jewel item
-/// skills.
-#[test]
-fn a_passive_rate_skill_actually_discounts_the_skill_it_names() {
-    /// Inner Rhythm: `MagicMpCost -10 PER`, `magicType 3` (songs and dances).
-    const INNER_RHYTHM: i32 = 428;
-    /// Champion Song — `magicType 3`, `mpConsume 60`.
-    const SONG: i32 = 364;
-    /// Wind Strike — an ordinary magic skill, a different `magicType`.
-    const WIND_STRIKE: i32 = 1177;
-
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-    let _rx = ingame_player_access(&mut world, 1, 7711, 0);
-
-    let song = world.data.skill_data.get(SONG, 1).expect("song").clone();
-    let nuke = world
-        .data
-        .skill_data
-        .get(WIND_STRIKE, 1)
-        .expect("wind strike")
-        .clone();
-    let mp = |w: &World, s: &Skill| effects::mp_consume_for(w, 7711, s);
-
-    let (song_before, nuke_before) = (mp(&world, &song), mp(&world, &nuke));
-    assert_eq!(song_before, 60, "sanity: the dist still prices it at 60");
-
-    world.comp_mut::<SkillBook>(7711).0.insert(INNER_RHYTHM, 1);
-    passive_skills::refresh_conditioned_passives(&mut world, 7711);
-
-    assert_eq!(
-        mp(&world, &song),
-        54,
-        "−10 % of 60 — the discount the skill description promises"
-    );
-    // The bucket is the *skill's* magicType, so a nuke is untouched: a rate
-    // that leaked across buckets would look like a working discount too.
-    assert_eq!(
-        mp(&world, &nuke),
-        nuke_before,
-        "a skill outside magicType 3 is unaffected"
-    );
-
-    // Unlearning restores it — the rebuild is wholesale, not a one-way merge.
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&7711)
-        .unwrap()
-        .0
-        .remove(&INNER_RHYTHM);
-    passive_skills::refresh_conditioned_passives(&mut world, 7711);
-    assert_eq!(mp(&world, &song), song_before, "and it comes back off");
-}
-
-/// End to end, the way a GM actually tests it: `//add_skill 428 1`, then cast
-/// a real dance and measure the MP that actually left the bar.
+/// whose *only* effect is a rate produced no buff and reached no table at all:
+/// Inner Rhythm (428) advertised "−10 % MP for songs and dances" and did
+/// nothing. Six more learnable passives were inert the same way (164, 435, 436,
+/// 615, 945, 1527), plus the Clarity/Apella/boss-jewel item skills.
 ///
-/// The unit-level test above calls `mp_consume_for` directly, one layer below
-/// the cast path — this one goes through the admin command and
-/// `RequestMagicSkillUse` so nothing between them can quietly skip the rate.
+/// Driven the way a GM tests it, `//add_skill 428 1` and a real song, so that
+/// nothing between the admin command, `RequestMagicSkillUse` and the bar can
+/// skip the rate.
 #[test]
-fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
-    const CHAMPION_SONG: i32 = 364;
+fn inner_rhythm_discounts_songs_and_nothing_else() {
+    /// `MagicMpCost -10 PER`, `magicType 3` (songs and dances).
+    const INNER_RHYTHM: i32 = 428;
+    /// Champion Song, `magicType 3`.
+    const SONG: i32 = 364;
+    /// Wind Strike, an ordinary magic skill of a different `magicType`.
+    const WIND_STRIKE: i32 = 1177;
     const OID: i32 = 7721;
 
-    let cast_cost = |learn_inner_rhythm: bool| -> f64 {
+    let singer = || {
         let (mut world, ..) = test_world();
         world.data = dist::game_data_owned();
-        let _rx = ingame_player_access(&mut world, 1, OID, 100);
+        let rx = ingame_player_access(&mut world, 1, OID, 100);
         // Java's `//add_skill` needs a player target (no self fallback).
-        world
-            .objects
-            .add_components(&OID, data::model::components::combat::TargetRef(Some(OID)));
+        world.objects.add_components(&OID, TargetRef(Some(OID)));
         // A real MP pool rather than a hand-set one: `//add_skill` recomputes
-        // max vitals, and a level-1 character's ~40 MP would be clamped back
-        // under the song's 60 anyway.
+        // max vitals, and a level-1 character's ~40 MP would not pay a song.
         death::set_level(&mut world, OID, 78);
-        {
-            let max = world.vitals(OID).max_mp;
-            let v = world.vitals_mut(OID);
-            v.cur_mp = max as f64;
-        }
+        let v = world.vitals_mut(OID);
+        v.cur_mp = f64::from(v.max_mp);
         crate::game_loop::admin::use_admin_command(
             &mut world,
             1,
-            &format!("admin_add_skill {CHAMPION_SONG} 1"),
+            &format!("admin_add_skill {SONG} 1"),
             false,
         );
-        if learn_inner_rhythm {
-            crate::game_loop::admin::use_admin_command(
-                &mut world,
-                1,
-                "admin_add_skill 428 1",
-                false,
-            );
-        }
-        let before = world.vitals(OID).cur_mp;
-        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(CHAMPION_SONG, false));
-        advance_world(&mut world, 40); // hitTime 2500 ms
-        let after = world.vitals(OID).cur_mp;
-        before - after
+        (world, rx)
+    };
+    let listed = |world: &World| {
+        [SONG, WIND_STRIKE].map(|id| {
+            let skill = skill_by_id(world, id, 1).expect("on the dist");
+            effects::mp_consume_for(world, OID, &skill)
+        })
+    };
+    let sing = |world: &mut World| {
+        let before = mp_of(world, OID);
+        handle_request_magic_skill_use(world, 1, &magic_skill_use_body(SONG, false));
+        advance_world(world, 40); // hitTime 2500 ms
+        before - mp_of(world, OID)
     };
 
-    let plain = cast_cost(false);
+    let (mut world, _rx) = singer();
+    let price = skill_by_id(&world, SONG, 1).expect("the song").mp_consume;
+    let [song, nuke] = listed(&world);
+    assert_eq!(song, price, "sanity: no discount yet");
+    assert_eq!(sing(&mut world), f64::from(price), "nor in the cast");
+
+    let (mut world, _rx) = singer();
+    let discounted = price - price / 10;
+    crate::game_loop::admin::use_admin_command(
+        &mut world,
+        1,
+        &format!("admin_add_skill {INNER_RHYTHM} 1"),
+        false,
+    );
+    // The bucket is the *skill's* magicType: a rate that leaked across buckets
+    // would look like a working discount too.
+    assert_eq!(listed(&world), [discounted, nuke], "10 % off songs only");
+    // The rebuild is wholesale, not a one-way merge.
+    crate::game_loop::skills::remove_player_skill(&mut world, OID, INNER_RHYTHM);
+    passive_skills::refresh_conditioned_passives(&mut world, OID);
     assert_eq!(
-        plain, 60.0,
-        "sanity: the song really costs its listed 60 MP"
+        listed(&world),
+        [price, nuke],
+        "unlearned, it comes back off"
+    );
+
+    crate::game_loop::admin::use_admin_command(
+        &mut world,
+        1,
+        &format!("admin_add_skill {INNER_RHYTHM} 1"),
+        false,
     );
     assert_eq!(
-        cast_cost(true),
-        54.0,
-        "Inner Rhythm takes 10 % off the MP that actually leaves the bar"
+        sing(&mut world),
+        f64::from(discounted),
+        "10 % off the MP that actually leaves the bar"
     );
 }
 

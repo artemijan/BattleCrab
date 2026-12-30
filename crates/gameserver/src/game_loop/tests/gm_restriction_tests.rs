@@ -43,12 +43,6 @@ fn say_line(pkt: &[u8]) -> Option<(String, String)> {
     Some((name, r.read_string()?))
 }
 
-fn gm_world() -> World {
-    let (mut world, ..) = test_world();
-    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world
-}
-
 /// **The divergence this cluster was opened for.** `GMSkillRestriction` is
 /// **True** on this dist, which means a GM is bound by every skill condition
 /// like anyone else. The port skipped them all, behind a comment asserting the
@@ -59,7 +53,7 @@ fn gm_world() -> World {
 #[test]
 fn gm_skill_restriction_true_binds_a_gm_to_skill_conditions() {
     for (key, expect_allowed) in [(true, false), (false, true)] {
-        let mut world = gm_world();
+        let (mut world, ..) = admin_world();
         world.cfg.general.gm_skill_restriction = key;
         let _rx = ingame_player_access(&mut world, 1, 7301, GM_LEVEL);
         let _t = ingame_player(&mut world, 2, 7302, 0, 0, 0);
@@ -91,7 +85,7 @@ fn gm_restart_fighting_exempts_only_a_gm_and_only_while_set() {
         (true, 0, false),
         (false, 0, false),
     ] {
-        let mut world = gm_world();
+        let (mut world, ..) = admin_world();
         world.cfg.general.gm_restart_fighting = key;
         let mut rx = ingame_player_access(&mut world, 1, 7305, access);
         crate::game_loop::combat::refresh_attack_stance(&mut world, 7305);
@@ -119,7 +113,7 @@ fn gm_restart_fighting_exempts_only_a_gm_and_only_while_set() {
 #[test]
 fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
     for key in [false, true] {
-        let mut world = gm_world();
+        let (mut world, ..) = admin_world();
         world.cfg.general.gm_trade_restricted_items = key;
         world.data.item_data = data::dist::items_owned();
         let mut rx = ingame_player_access(&mut world, 1, 7306, GM_LEVEL);
@@ -153,7 +147,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
 #[test]
 fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
     for (key, announced) in [(true, "hello [P7307]"), (false, "hello")] {
-        let mut world = gm_world();
+        let (mut world, ..) = admin_world();
         world.cfg.general.gm_announcer_name = key;
         let _gm_rx = ingame_player_access(&mut world, 1, 7307, GM_LEVEL);
         let mut other_rx = ingame_player(&mut world, 2, 7308, 0, 0, 0);
@@ -188,7 +182,7 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
 #[test]
 fn use_super_haste_as_gm_speed_redirects_the_command() {
     // Off: the multiplier moves.
-    let mut world = gm_world();
+    let (mut world, ..) = admin_world();
     let _rx = ingame_player_access(&mut world, 1, 7309, GM_LEVEL);
     gm(&mut world, 1, "gmspeed 3");
     assert!(
@@ -203,7 +197,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     // skill lands instead, at the level the argument names.
     /// `AdminSuperHaste.SUPER_HASTE_ID`.
     const SUPER_HASTE: i32 = 7029;
-    let mut world = gm_world();
+    let (mut world, ..) = admin_world();
     for level in 1..=4 {
         world.data.skill_data.insert_for_test(Skill {
             id: SUPER_HASTE,
@@ -243,19 +237,23 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
 }
 
 /// `GMDebugHtmlPaths` (**True** here): a GM is told the path of every html the
-/// server serves them, and an ordinary player is not.
+/// server serves them, and an ordinary player is not. The key gates it.
 ///
 /// Java prints `newPath.substring(5)` — the path without its leading `data/`,
 /// as a datapack author would write it — as a general-chat line from "HTML".
 #[test]
-fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
-    for (access, expect_line) in [(GM_LEVEL, true), (0, false)] {
-        let mut world = gm_world();
+fn only_a_gm_is_shown_html_paths_and_only_while_the_key_is_on() {
+    for (key, access, expect_line) in [
+        (true, GM_LEVEL, true),
+        (true, 0, false),
+        (false, GM_LEVEL, false),
+    ] {
+        let (mut world, ..) = admin_world();
         world.data.root = data::DIST_GAME.to_string();
         // `test_world` leaves this off deliberately: it is `True` on the dist
         // and in Java, but switching it on globally would add a chat line to
         // every packet-exact admin fixture that opens a dialog.
-        world.cfg.general.gm_debug_html_paths = true;
+        world.cfg.general.gm_debug_html_paths = key;
         let mut rx = ingame_player_access(&mut world, 1, 7311, access);
         drain(&mut rx);
 
@@ -264,28 +262,15 @@ fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
             7311,
             format!("{}data/html/npcdefault.htm", world.data.root),
         );
-        let saw = drain(&mut rx)
+        let row = format!("GMDebugHtmlPaths = {key}, access {access}");
+        let sent = drain(&mut rx);
+        let saw = sent
             .iter()
             .filter_map(|p| say_line(p))
             .any(|(name, text)| name == "HTML" && text == "html/npcdefault.htm");
-        assert_eq!(saw, expect_line, "access {access}");
+        assert_eq!(saw, expect_line, "{row}");
+        assert_eq!(sent.is_empty(), !expect_line, "{row}: nothing else is sent");
     }
-}
-
-/// The key still gates it with a GM present.
-#[test]
-fn the_html_path_line_is_off_when_the_key_is() {
-    let mut world = gm_world();
-    world.data.root = data::DIST_GAME.to_string();
-    world.cfg.general.gm_debug_html_paths = false;
-    let mut rx = ingame_player_access(&mut world, 1, 7312, GM_LEVEL);
-    drain(&mut rx);
-    let _ = crate::game_loop::helpers::read_htm_for(
-        &world,
-        7312,
-        format!("{}data/html/npcdefault.htm", world.data.root),
-    );
-    assert!(drain(&mut rx).is_empty());
 }
 
 /// `DefaultAccessLevel` (**0** here) promotes a character resolving to level 0,

@@ -429,3 +429,35 @@ pub(crate) fn info(pkts: &[Vec<u8>]) -> Option<Vec<(i32, i32, u8)>> {
             .collect(),
     )
 }
+
+/// The first text of every system message that begins with one, whatever its
+/// id. [`texts`] reads `S1_2` only.
+pub(crate) fn sm_texts(pkts: &[Vec<u8>]) -> Vec<String> {
+    pkts.iter().filter_map(|p| sysmsg_text(p)).collect()
+}
+
+/// The ids of the system messages among `pkts`.
+pub(crate) fn sm_ids_of(pkts: &[Vec<u8>]) -> Vec<i16> {
+    ids_after_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+}
+
+pub(crate) fn i32_at(p: &[u8], at: usize) -> i32 {
+    i32::from_le_bytes(p[at..at + 4].try_into().unwrap())
+}
+
+/// The first NPC window among `pkts`.
+pub(crate) fn html_among(pkts: &[Vec<u8>]) -> Option<String> {
+    pkts.iter().find_map(|p| decode_npc_html(p))
+}
+
+pub(crate) fn count_opcode(pkts: &[Vec<u8>], opcode: u8) -> usize {
+    pkts.iter().filter(|p| p.first() == Some(&opcode)).count()
+}
+
+/// The mask of the last `UserInfo` among `pkts`.
+pub(crate) fn last_user_info_mask(pkts: &[Vec<u8>]) -> Option<[u8; 3]> {
+    pkts.iter()
+        .rev()
+        .find(|p| p[0] == network::user_info::OPCODE_USER_INFO)
+        .map(|p| p[11..14].try_into().unwrap())
+}

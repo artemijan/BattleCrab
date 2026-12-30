@@ -36,41 +36,28 @@ fn lethal() -> Skill {
     }
 }
 
-/// `INSTANT_KILL_RESIST` 100 always evades: the victim reads "has evaded",
-/// the attacker "went astray", and nothing is executed.
+/// A lethal strike executes; `INSTANT_KILL_RESIST` 100 always evades it: the
+/// victim reads "has evaded", the attacker "went astray", and the HP stays.
 #[test]
 fn instant_kill_resist_evades_a_lethal_strike() {
+    use server_packets::sm_ids;
     let (mut world, mut a, mut b) = two_players();
+    let before = hp(&world, VICTIM);
+    drain(&mut b);
+    effects::apply_skill_effects(&mut world, ATTACKER, VICTIM, &lethal());
+    assert_eq!(hp(&world, VICTIM), 1.0, "no resist");
+    assert!(has_sm(&drain(&mut b), sm_ids::LETHAL_STRIKE));
+
+    world.vitals_mut(VICTIM).cur_hp = before;
     world
         .comp_mut::<StatModifiers>(VICTIM)
         .add
         .insert(Stat::InstantKillResist, 100.0);
-    let before = hp(&world, VICTIM);
     drain(&mut a);
-    drain(&mut b);
     effects::apply_skill_effects(&mut world, ATTACKER, VICTIM, &lethal());
-    assert_eq!(hp(&world, VICTIM), before);
-    assert!(has_sm(
-        &drain(&mut b),
-        server_packets::sm_ids::C1_HAS_EVADED_C2_S_ATTACK
-    ));
-    assert!(has_sm(
-        &drain(&mut a),
-        server_packets::sm_ids::C1_S_ATTACK_WENT_ASTRAY
-    ));
-}
-
-/// With no resist the same strike executes.
-#[test]
-fn without_the_resist_the_strike_lands() {
-    let (mut world, _a, mut b) = two_players();
-    drain(&mut b);
-    effects::apply_skill_effects(&mut world, ATTACKER, VICTIM, &lethal());
-    assert_eq!(hp(&world, VICTIM), 1.0);
-    assert!(has_sm(
-        &drain(&mut b),
-        server_packets::sm_ids::LETHAL_STRIKE
-    ));
+    assert_eq!(hp(&world, VICTIM), before, "resist 100");
+    assert!(has_sm(&drain(&mut b), sm_ids::C1_HAS_EVADED_C2_S_ATTACK));
+    assert!(has_sm(&drain(&mut a), sm_ids::C1_S_ATTACK_WENT_ASTRAY));
 }
 
 fn ignore_death() -> Skill {

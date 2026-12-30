@@ -61,7 +61,7 @@ pub(super) fn fixture() -> Fixture {
     }
 }
 
-fn event(f: &mut Fixture, event: &str) -> Option<String> {
+fn ask_controller(f: &mut Fixture, event: &str) -> Option<String> {
     let npc = f.controller;
     clan_airships::on_controller_event(&mut f.world, NORTH, LEADER, npc, event)
 }
@@ -99,7 +99,7 @@ fn licensed(f: &mut Fixture) {
 pub(super) fn summoned_and_docked(f: &mut Fixture) -> i32 {
     licensed(f);
     give_item(&mut f.world, LEADER, STONE_OID, STARSTONE, 5);
-    event(f, "summon");
+    ask_controller(f, "summon");
     let ship = the_ship(&f.world).expect("summoned");
     run_until(f, |w| {
         w.air_ship_docks[NORTH].docked == Some(ship) && !airships::is_moving(w, ship)
@@ -125,7 +125,7 @@ fn steer(f: &mut Fixture, command: i32, p1: i32, p2: i32) {
 
 /// Aboard, at the helm, holding it.
 pub(super) fn captain(f: &mut Fixture, ship: i32) {
-    event(f, "board");
+    ask_controller(f, "board");
     walk_on_deck(f, ship, (0x16e, 0, 0x6b));
     clan_airships::airship_action(&mut f.world, LEADER, 1);
     assert_eq!(ship_state(&f.world, ship).captain, LEADER);
@@ -154,9 +154,13 @@ fn the_dock_data_passes_java_s_validity_check() {
 
 #[test]
 fn registering_a_license() {
+    fn answered_with(f: &mut Fixture, id: i16) -> bool {
+        ask_controller(f, "register");
+        has_sm(&drain(&mut f.rx), id)
+    }
     let mut f = fixture();
     drain(&mut f.rx);
-    event(&mut f, "register");
+    ask_controller(&mut f, "register");
     let out = drain(&mut f.rx);
     let need = out
         .iter()
@@ -172,14 +176,22 @@ fn registering_a_license() {
     );
     assert!(!f.world.air_ship_licenses.contains_key(&CLAN));
 
+    // With the licence item, a small clan is still refused.
     give_item(&mut f.world, LEADER, LICENSE_OID, LICENSE, 1);
+    f.world.clans.get_mut(&CLAN).unwrap().level = 4;
+    assert!(answered_with(
+        &mut f,
+        sm_ids::IN_ORDER_TO_ACQUIRE_AN_AIRSHIP_THE_CLAN_S_LEVEL_MUST_BE_LEVEL_5_OR_ABOVE
+    ));
+    assert!(!f.world.air_ship_licenses.contains_key(&CLAN));
+
+    f.world.clans.get_mut(&CLAN).unwrap().level = 5;
     drain_db(&mut f.db);
-    event(&mut f, "register");
-    assert_eq!(f.world.air_ship_licenses.get(&CLAN), Some(&600));
-    assert!(has_sm(
-        &drain(&mut f.rx),
+    assert!(answered_with(
+        &mut f,
         sm_ids::THE_AIRSHIP_SUMMON_LICENSE_HAS_BEEN_ENTERED_YOUR_CLAN_CAN_NOW_SUMMON_THE_AIRSHIP
     ));
+    assert_eq!(f.world.air_ship_licenses.get(&CLAN), Some(&600));
     assert!(drain_db(&mut f.db).iter().any(|c| matches!(
         c,
         db::DbCommand::SaveAirShip {
@@ -188,23 +200,9 @@ fn registering_a_license() {
         }
     )));
 
-    event(&mut f, "register");
-    assert!(has_sm(
-        &drain(&mut f.rx),
+    assert!(answered_with(
+        &mut f,
         sm_ids::THE_AIRSHIP_SUMMON_LICENSE_HAS_ALREADY_BEEN_ACQUIRED
-    ));
-}
-
-#[test]
-fn a_small_clan_cannot_register() {
-    let mut f = fixture();
-    f.world.clans.get_mut(&CLAN).unwrap().level = 4;
-    give_item(&mut f.world, LEADER, LICENSE_OID, LICENSE, 1);
-    drain(&mut f.rx);
-    event(&mut f, "register");
-    assert!(has_sm(
-        &drain(&mut f.rx),
-        sm_ids::IN_ORDER_TO_ACQUIRE_AN_AIRSHIP_THE_CLAN_S_LEVEL_MUST_BE_LEVEL_5_OR_ABOVE
     ));
 }
 
@@ -212,7 +210,7 @@ fn a_small_clan_cannot_register() {
 fn summoning_flies_in_docks_and_leaves_after_five_minutes() {
     let mut f = fixture();
     drain(&mut f.rx);
-    event(&mut f, "summon");
+    ask_controller(&mut f, "summon");
     assert!(has_sm(
         &drain(&mut f.rx),
         sm_ids::AN_AIRSHIP_CANNOT_BE_SUMMONED_BECAUSE_EITHER_YOU_HAVE_NOT_REGISTERED_YOUR_AIRSHIP_LICENSE_OR_THE_AIRSHIP_HAS_NOT_YET_BEEN_SUMMONED
@@ -227,7 +225,7 @@ fn summoning_flies_in_docks_and_leaves_after_five_minutes() {
 
     // Another summon at the same dock.
     drain(&mut f.rx);
-    event(&mut f, "summon");
+    ask_controller(&mut f, "summon");
     assert!(has_sm(
         &drain(&mut f.rx),
         sm_ids::THE_CLAN_OWNED_AIRSHIP_ALREADY_EXISTS
@@ -246,7 +244,7 @@ fn summoning_flies_in_docks_and_leaves_after_five_minutes() {
 fn taking_the_helm() {
     let mut f = fixture();
     let ship = summoned_and_docked(&mut f);
-    event(&mut f, "board");
+    ask_controller(&mut f, "board");
     drain(&mut f.rx);
     clan_airships::airship_action(&mut f.world, LEADER, 1);
     assert!(has_sm(
@@ -407,7 +405,7 @@ fn landing_with_riders_sets_them_down_and_keeps_the_fuel() {
 fn fuel_burns_and_an_empty_tank_crawls() {
     let mut f = fixture();
     let ship = summoned_and_docked(&mut f);
-    event(&mut f, "board");
+    ask_controller(&mut f, "board");
     f.world.comp_mut::<AirShip>(ship).fuel = 45;
     drain(&mut f.rx);
     let before = f.world.tick;
@@ -440,7 +438,7 @@ fn energy_star_stones_refuel_from_on_board() {
     items::handle_use_item(&mut f.world, 1, &use_item_body(STONE_OID));
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 3);
 
-    event(&mut f, "board");
+    ask_controller(&mut f, "board");
     f.world.comp_mut::<AirShip>(ship).fuel = 500;
     drain(&mut f.rx);
     items::handle_use_item(&mut f.world, 1, &use_item_body(STONE_OID));
@@ -465,10 +463,8 @@ fn energy_star_stones_refuel_from_on_board() {
 }
 
 /// Whether an html page sent to the player says `text` (UTF-16 on the wire).
-fn says(out: &[Vec<u8>], text: &str) -> bool {
-    let wide: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    out.iter()
-        .any(|p| p.windows(wide.len()).any(|w| w == wide.as_slice()))
+fn page_says(out: &[Vec<u8>], text: &str) -> bool {
+    out.iter().any(|p| contains_utf16(p, text))
 }
 
 #[test]
@@ -491,7 +487,7 @@ fn lekon_sells_the_license() {
     f.world.data.root = data::DIST_GAME.to_string();
     drain(&mut f.rx);
     assert!(
-        says(&licence(&mut f), "enough Energy Star Stones"),
+        page_says(&licence(&mut f), "enough Energy Star Stones"),
         "no stones"
     );
     give_item(&mut f.world, LEADER, STONE_OID, STARSTONE, 10);
@@ -503,12 +499,12 @@ fn lekon_sells_the_license() {
         ),
         (0, 1)
     );
-    assert!(says(
+    assert!(page_says(
         &licence(&mut f),
         "already have a Airship Summon License"
     ));
     f.world.player_mut(LEADER).clan_leader = false;
-    assert!(says(&licence(&mut f), "Only a Clan Leader"));
+    assert!(page_says(&licence(&mut f), "Only a Clan Leader"));
 }
 
 #[test]
@@ -531,17 +527,17 @@ fn nottingale_sends_those_without_a_ship_to_lekon() {
     };
     drain(&mut f.rx);
     let out = ask(&mut f, "32627-02.html");
-    assert!(says(&out, "go meet Engineer Lekon"));
+    assert!(page_says(&out, "go meet Engineer Lekon"));
     assert!(
         out.iter()
             .any(|p| p[0] == server_packets::opcodes::RADAR_CONTROL)
     );
 
     licensed(&mut f);
-    assert!(says(&ask(&mut f, "32627-02.html"), "chief enemies"));
+    assert!(page_says(&ask(&mut f, "32627-02.html"), "chief enemies"));
     // While the clan's ship is out, it is Lekon again.
     clan_airships::spawn(&mut f.world, CLAN, DOCKS[NORTH].spawn);
-    assert!(says(
+    assert!(page_says(
         &ask(&mut f, "32627-02.html"),
         "go meet Engineer Lekon"
     ));

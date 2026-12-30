@@ -24,7 +24,7 @@ fn lucky_exempts_a_newbie_from_the_death_exp_penalty() {
         !crate::game_loop::death::is_lucky(&world, CASTER),
         "level alone is not enough — the buff has to be up"
     );
-    land(&mut world, LUCKY, CASTER);
+    land(&mut world, CASTER, CASTER, LUCKY);
     assert!(
         crate::game_loop::death::is_lucky(&world, CASTER),
         "a level-5 character holding Lucky is exempt"
@@ -60,7 +60,7 @@ fn focus_attack_grants_the_single_target_stat_and_gives_it_back() {
     };
     assert_eq!(stat(&world), 0.0, "nothing before the toggle");
 
-    land(&mut world, 9414, CASTER);
+    land(&mut world, CASTER, CASTER, 9414);
     assert!(
         stat(&world) > 0.0,
         "the toggle grants it, got {}",
@@ -152,7 +152,7 @@ fn shadow_sense_grants_its_accuracy_only_at_night() {
 
     let accuracy = |world: &World| stat_add(world, CASTER, Stat::AccuracyCombat);
 
-    land(&mut world, 294, CASTER);
+    land(&mut world, CASTER, CASTER, 294);
     // The buff is up either way; only the clock decides.
     assert!(
         has_buff(&world, CASTER, 294),

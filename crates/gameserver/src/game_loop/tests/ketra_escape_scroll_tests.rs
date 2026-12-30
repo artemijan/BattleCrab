@@ -16,13 +16,6 @@ const SCROLL_OID: i32 = 990_301;
 /// Skill 9976's `Teleport`.
 const KETRA: (i32, i32) = (146718, -67185);
 
-fn count(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .map_or(0, |i| i.count_of(item_id))
-}
-
 /// J, fixed: an etc item with skills but no handler and no default action gets
 /// `ItemSkills` and `SKILL_REDUCE` when every one of its skills teleports.
 /// Anything else stays as the datapack has it.
@@ -100,17 +93,25 @@ fn the_ketra_scroll_takes_you_to_the_outpost() {
     give_item(&mut world, PLAYER, SCROLL_OID, KETRA_SCROLL, 2);
     drain(&mut rx);
 
-    items::handle_use_item(&mut world, 1, &use_item_body(SCROLL_OID));
+    use_item(&mut world, SCROLL_OID);
     assert!(
         world
             .objects
             .has_component::<data::model::components::combat::Casting>(&PLAYER),
         "the scroll casts its skill"
     );
-    assert_eq!(count(&world, KETRA_SCROLL), 1, "one scroll spent");
+    assert_eq!(
+        item_count(&world, PLAYER, KETRA_SCROLL),
+        1,
+        "one scroll spent"
+    );
 
     advance_ticks(&mut world, 40);
     let (x, y, _) = position::pos_of(&world, PLAYER).unwrap();
     assert_eq!((x, y), KETRA, "landed at the outpost");
-    assert_eq!(count(&world, KETRA_SCROLL), 1, "and no second one");
+    assert_eq!(
+        item_count(&world, PLAYER, KETRA_SCROLL),
+        1,
+        "and no second one"
+    );
 }

@@ -129,27 +129,21 @@ mod tests {
     /// Java `Door.getDamage()` — `6 - ceil(cur/max * 6)`. The `ceil` means the
     /// grade is a *sixth*, not a percentage: the first crack only appears once
     /// the gate is below 5/6 HP, and a gate on its last hit point still shows 5.
+    /// A door of no castle and no fort never shows cracks.
     #[test]
-    fn the_damage_grade_walks_zero_to_six() {
-        assert_eq!(damage_grade(1000, 1000, true), 0, "untouched");
-        assert_eq!(
-            damage_grade(900, 1000, true),
-            0,
-            "still within the top sixth"
-        );
-        assert_eq!(damage_grade(800, 1000, true), 1, "the first crack");
-        assert_eq!(damage_grade(500, 1000, true), 3, "half");
-        assert_eq!(damage_grade(1, 1000, true), 5, "one HP is not yet breached");
-        assert_eq!(damage_grade(0, 1000, true), 6, "breached");
-        // Defensive: a template with no HP can't divide.
-        assert_eq!(damage_grade(0, 0, true), 0);
-    }
-
-    /// `if (getCastle() == null && getFort() == null) return 0`: a door of no
-    /// residence never shows cracks, whatever its HP.
-    #[test]
-    fn a_door_of_no_residence_has_no_damage_grade() {
-        assert_eq!(damage_grade(0, 1000, false), 0);
-        assert_eq!(damage_grade(500, 1000, false), 0);
+    fn the_damage_grade_of_a_residence_door_walks_zero_to_six() {
+        for (case, hp, max_hp, residence, grade) in [
+            ("untouched", 1000, 1000, true, 0),
+            ("still within the top sixth", 900, 1000, true, 0),
+            ("the first crack", 800, 1000, true, 1),
+            ("half", 500, 1000, true, 3),
+            ("one HP is not yet breached", 1, 1000, true, 5),
+            ("breached", 0, 1000, true, 6),
+            ("a template with no HP can't divide", 0, 0, true, 0),
+            ("no residence, at half", 500, 1000, false, 0),
+            ("no residence, breached", 0, 1000, false, 0),
+        ] {
+            assert_eq!(damage_grade(hp, max_hp, residence), grade, "{case}");
+        }
     }
 }

@@ -11,6 +11,7 @@ use data::model::skill::effects::SkillEffect;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
+/// Two casters 50 apart, and what each is sent.
 pub(crate) fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     let (mut world, ..) = cast_test_world();
     let a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
@@ -32,6 +33,7 @@ fn timed(world: &mut World, id: i32, abnormal_type: &str, debuff: bool) -> Skill
     s
 }
 
+/// When the player's `id` buff runs out.
 fn expiry(world: &World, id: i32) -> Option<u64> {
     world
         .objects
@@ -143,10 +145,8 @@ fn faceoff_refuses_someone_elses_heal() {
         effects: vec![SkillEffect::Heal { power: 100.0 }],
         ..Default::default()
     };
-    {
-        let v = world.vitals_mut(PLAYER);
-        (v.max_hp, v.cur_hp) = (5000, 1000.0);
-    }
+    let v = world.vitals_mut(PLAYER);
+    (v.max_hp, v.cur_hp) = (5000, 1000.0);
     effects::apply_skill_effects(&mut world, OTHER, PLAYER, &heal);
     assert_eq!(hp(&world, PLAYER), 1000.0);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &heal);

@@ -19,12 +19,6 @@ fn instance_manager_allocates_unique_ids() {
     assert!(world.instances.contains(b), "the other survives");
 }
 
-fn saw_char_info(packets: &[Vec<u8>]) -> bool {
-    packets
-        .iter()
-        .any(|p| p.first() == Some(&opcodes::CHAR_INFO))
-}
-
 #[test]
 fn players_share_visibility_only_within_an_instance() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -35,7 +29,7 @@ fn players_share_visibility_only_within_an_instance() {
     // Same instance (both overworld) → they see each other on enter.
     visibility::on_enter_world(&world, 1, 100);
     assert!(
-        saw_char_info(&drain(&mut rx_a)),
+        has_opcode(&drain(&mut rx_a), opcodes::CHAR_INFO),
         "same instance: CharInfo exchanged"
     );
 
@@ -43,15 +37,9 @@ fn players_share_visibility_only_within_an_instance() {
     world.objects.add_components(&100, InstanceId(7));
     visibility::on_enter_world(&world, 1, 100);
     assert!(
-        !saw_char_info(&drain(&mut rx_a)),
+        !has_opcode(&drain(&mut rx_a), opcodes::CHAR_INFO),
         "different instances: invisible to each other"
     );
-}
-
-fn saw_npc_info(packets: &[Vec<u8>]) -> bool {
-    packets
-        .iter()
-        .any(|p| p.first() == Some(&opcodes::NPC_INFO))
 }
 
 #[test]
@@ -64,7 +52,7 @@ fn npcs_are_visible_only_within_their_instance() {
     world.objects.add_components(&100, InstanceId(3));
     visibility::on_enter_world(&world, 1, 100);
     assert!(
-        !saw_npc_info(&drain(&mut rx)),
+        !has_opcode(&drain(&mut rx), opcodes::NPC_INFO),
         "an instanced player doesn't see overworld NPCs"
     );
 
@@ -72,7 +60,7 @@ fn npcs_are_visible_only_within_their_instance() {
     world.objects.add_components(&800, InstanceId(3));
     visibility::on_enter_world(&world, 1, 100);
     assert!(
-        saw_npc_info(&drain(&mut rx)),
+        has_opcode(&drain(&mut rx), opcodes::NPC_INFO),
         "a same-instance NPC is visible"
     );
 }
@@ -94,6 +82,26 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             .npc_data
             .insert_for_test(data::npc_data::default_template(npc_id));
     }
+    let group = |name: &str, spawn_by_default, at| SpawnGroup {
+        name: name.into(),
+        spawn_by_default,
+        territories: Vec::new(),
+        banned_territories: Vec::new(),
+        npcs: vec![TemplateSpawn {
+            npc_id,
+            x: at,
+            y: at,
+            z: 100,
+            heading: 0,
+            count: 1,
+            respawn_secs: 0,
+            respawn_random_secs: 0,
+            in_territory: false,
+            parameters: Default::default(),
+            minions: Vec::new(),
+            spawn_animation: false,
+        }],
+    };
     world
         .data
         .instance_templates
@@ -102,48 +110,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(5000, 5000, 100, 0)],
             exit: ExitType::Origin,
-            groups: vec![
-                SpawnGroup {
-                    name: "default".into(),
-                    spawn_by_default: true,
-                    territories: Vec::new(),
-                    banned_territories: Vec::new(),
-                    npcs: vec![TemplateSpawn {
-                        npc_id,
-                        x: 5000,
-                        y: 5000,
-                        z: 100,
-                        heading: 0,
-                        count: 1,
-                        respawn_secs: 0,
-                        respawn_random_secs: 0,
-                        in_territory: false,
-                        parameters: Default::default(),
-                        minions: Vec::new(),
-                        spawn_animation: false,
-                    }],
-                },
-                SpawnGroup {
-                    name: "onDemand".into(),
-                    spawn_by_default: false,
-                    territories: Vec::new(),
-                    banned_territories: Vec::new(),
-                    npcs: vec![TemplateSpawn {
-                        npc_id,
-                        x: 5100,
-                        y: 5100,
-                        z: 100,
-                        heading: 0,
-                        count: 1,
-                        respawn_secs: 0,
-                        respawn_random_secs: 0,
-                        in_territory: false,
-                        parameters: Default::default(),
-                        minions: Vec::new(),
-                        spawn_animation: false,
-                    }],
-                },
-            ],
+            groups: vec![group("default", true, 5000), group("onDemand", false, 5100)],
             ..test_instance(template_id)
         });
 }
@@ -182,31 +149,18 @@ fn an_instance_door_shuts_its_own_way_alone() {
 }
 
 /// Register a door template (closed by default) so instance door copies resolve
-/// their coordinates, and add it to instance template 910's doorlist.
+/// their coordinates.
 fn seed_door_template(world: &mut World) {
     world.data.door_data.insert_for_test(DoorTemplate {
-        id: TEST_DOOR_ID,
-        name: "test_door".into(),
         node_x: [1000; 4],
         node_y: [1000; 4],
         node_z: 0,
-        height: 150,
-        collision_radius: 20,
-        check_collision: true,
         x: 1000,
         y: 1000,
         z: 0,
-        hp_max: 100,
-        p_def: 0,
-        m_def: 0,
-        targetable: false,
-        show_hp: false,
-        open_by_default: false,
-        open_method: DoorOpenMethod::None,
         open_time: 0,
         close_time: -1,
-        random_time: 0,
-        is_wall: false,
+        ..test_door(TEST_DOOR_ID, DoorOpenMethod::None)
     });
 }
 
@@ -352,12 +306,6 @@ fn destroy_ousts_members_and_despawns_npcs() {
     );
 }
 
-fn saw_delete_object(packets: &[Vec<u8>]) -> bool {
-    packets
-        .iter()
-        .any(|p| p.first() == Some(&opcodes::DELETE_OBJECT))
-}
-
 /// An instanced NPC's despawn `DeleteObject` reaches same-instance players only
 /// — the overworld player standing on the same spot never learns of it (G27
 /// slice 6: NPC-lifecycle broadcasts are instance-scoped).
@@ -377,11 +325,11 @@ fn instanced_npc_despawn_reaches_only_the_instance() {
     crate::game_loop::npc::death::despawn_npc(&mut world, 800, region);
 
     assert!(
-        saw_delete_object(&drain(&mut rx_in)),
+        has_opcode(&drain(&mut rx_in), opcodes::DELETE_OBJECT),
         "the same-instance player sees the despawn"
     );
     assert!(
-        !saw_delete_object(&drain(&mut rx_out)),
+        !has_opcode(&drain(&mut rx_out), opcodes::DELETE_OBJECT),
         "the overworld player on the same spot does not"
     );
 }

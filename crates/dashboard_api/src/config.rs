@@ -436,7 +436,20 @@ mod secret_tests {
     use super::*;
 
     #[test]
-    fn rejects_an_empty_secret() {
+    fn a_session_secret_needs_the_least_number_of_characters() {
+        // Long enough in bytes but not in characters: `len()` would let it pass.
+        let multibyte = "é".repeat(MIN_SESSION_SECRET_LEN - 1);
+        assert!(multibyte.len() >= MIN_SESSION_SECRET_LEN);
+        for (what, secret, ok) in [
+            ("short", "tooshort".to_string(), false),
+            ("one short", "a".repeat(MIN_SESSION_SECRET_LEN - 1), false),
+            ("multi-byte", multibyte, false),
+            ("at the floor", "a".repeat(MIN_SESSION_SECRET_LEN), true),
+            ("`openssl rand -hex 32`", "0123456789abcdef".repeat(4), true),
+        ] {
+            assert_eq!(validate_session_secret(&secret).is_ok(), ok, "{what}");
+        }
+
         let err = validate_session_secret("").unwrap_err();
         assert!(err.contains(SESSION_SECRET_ENV));
         // The message has to say how to produce one, not just that it is wrong.
@@ -448,19 +461,6 @@ mod secret_tests {
         // If this ever fails, debug builds would boot straight into the FATAL
         // path the fallback exists to avoid.
         assert!(validate_session_secret(DEBUG_FALLBACK_SESSION_SECRET).is_ok());
-    }
-
-    #[test]
-    fn rejects_a_short_secret() {
-        assert!(validate_session_secret("tooshort").is_err());
-        assert!(validate_session_secret(&"a".repeat(MIN_SESSION_SECRET_LEN - 1)).is_err());
-    }
-
-    #[test]
-    fn accepts_a_secret_at_or_above_the_floor() {
-        assert!(validate_session_secret(&"a".repeat(MIN_SESSION_SECRET_LEN)).is_ok());
-        // What `openssl rand -hex 32` actually emits.
-        assert!(validate_session_secret(&"0123456789abcdef".repeat(4)).is_ok());
     }
 
     /// The shipped ini must define no SMTP key at all.
@@ -505,14 +505,5 @@ mod secret_tests {
         assert_eq!(value_or_off(" Off "), (String::new(), true));
         assert_eq!(value_or_off(""), (String::new(), false));
         assert_eq!(value_or_off("0x4AAA"), ("0x4AAA".to_string(), false));
-    }
-
-    #[test]
-    fn counts_characters_not_bytes() {
-        // A multi-byte string long enough in bytes but not in characters must
-        // still be rejected — otherwise `len()` would wave it through.
-        let short_but_multibyte = "é".repeat(MIN_SESSION_SECRET_LEN - 1);
-        assert!(short_but_multibyte.len() >= MIN_SESSION_SECRET_LEN);
-        assert!(validate_session_secret(&short_but_multibyte).is_err());
     }
 }

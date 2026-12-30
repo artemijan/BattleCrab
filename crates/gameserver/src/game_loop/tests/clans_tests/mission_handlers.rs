@@ -18,7 +18,12 @@ const A: i32 = 3001;
 const B: i32 = 3002;
 const TOKEN: i32 = 45811;
 
-fn mission(id: i32, handler: MissionHandler, required: i32, one_time: bool) -> DailyMission {
+pub(super) fn test_mission(
+    id: i32,
+    handler: MissionHandler,
+    required: i32,
+    one_time: bool,
+) -> DailyMission {
     DailyMission {
         id,
         required_completions: required,
@@ -68,11 +73,11 @@ fn entry(world: &World, oid: i32, id: i32) -> Option<MissionEntry> {
         .and_then(|e| e.0.get(&id).copied())
 }
 
-fn status(world: &World, oid: i32, id: i32) -> Option<MissionStatus> {
+fn entry_status(world: &World, oid: i32, id: i32) -> Option<MissionStatus> {
     entry(world, oid, id).map(|e| e.status)
 }
 
-fn claim(world: &mut World, client_id: u32, id: i32) {
+pub(super) fn claim(world: &mut World, client_id: u32, id: i32) {
     send_ex(
         world,
         client_id,
@@ -118,7 +123,7 @@ fn finish_quest(world: &mut World, kind: QuestType) {
 #[test]
 fn daily_quests_count_and_a_repeatable_claim_starts_over() {
     let (mut world, mut db_rx, mut a, _b) =
-        setup(vec![mission(7001, MissionHandler::Quest, 2, false)]);
+        setup(vec![test_mission(7001, MissionHandler::Quest, 2, false)]);
     finish_quest(&mut world, QuestType::OneTime);
     finish_quest(&mut world, QuestType::Repeatable);
     assert_eq!(entry(&world, A, 7001), None);
@@ -127,7 +132,10 @@ fn daily_quests_count_and_a_repeatable_claim_starts_over() {
     let e = entry(&world, A, 7001).unwrap();
     assert_eq!((e.status, e.progress), (MissionStatus::NotAvailable, 1));
     finish_quest(&mut world, QuestType::Daily);
-    assert_eq!(status(&world, A, 7001), Some(MissionStatus::Available));
+    assert_eq!(
+        entry_status(&world, A, 7001),
+        Some(MissionStatus::Available)
+    );
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::StoreDailyMission {
@@ -172,7 +180,8 @@ fn a_daily_exit_completes_and_sets_the_restart_time() {
 /// the first claim (Java opened it and refused that claim).
 #[test]
 fn a_finished_count_pays_on_the_first_claim() {
-    let (mut world, _db, _a, _b) = setup(vec![mission(7002, MissionHandler::Fishing, 3, true)]);
+    let (mut world, _db, _a, _b) =
+        setup(vec![test_mission(7002, MissionHandler::Fishing, 3, true)]);
     world.comp_mut::<DailyMissionEntries>(A).0.insert(
         7002,
         MissionEntry {
@@ -182,42 +191,46 @@ fn a_finished_count_pays_on_the_first_claim() {
     );
     claim(&mut world, 1, 7002);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
-    assert_eq!(status(&world, A, 7002), Some(MissionStatus::Completed));
+    assert_eq!(
+        entry_status(&world, A, 7002),
+        Some(MissionStatus::Completed)
+    );
 }
 
 /// A raid boss killed in an instance counts for the party members near it;
-/// one killed in the open world counts for nobody.
+/// one killed in the open world, or a plain monster, counts for nobody.
 #[test]
 fn an_instanced_raid_kill_counts_for_the_party_in_range() {
-    let (mut world, _db, _a, _b) = setup(vec![mission(7003, MissionHandler::Boss, 1, true)]);
+    let (mut world, _db, _a, _b) = setup(vec![test_mission(7003, MissionHandler::Boss, 1, true)]);
     make_party(&mut world, &[A, B], LootRule::FindersKeepers);
     world.position_mut(B).x = 50_000;
 
-    add_test_npc(&mut world, NPC_OID, 29_001, "RaidBoss", 40, 0, 0, 0);
-    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, A);
-    assert_eq!(entry(&world, A, 7003), None, "open world");
-
-    add_test_npc(&mut world, NPC_OID + 1, 29_001, "RaidBoss", 40, 0, 0, 0);
-    world.objects.add_components(&(NPC_OID + 1), InstanceId(7));
-    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 1, A);
-    assert_eq!(status(&world, A, 7003), Some(MissionStatus::Available));
-    assert_eq!(entry(&world, B, 7003), None, "out of range");
-}
-
-/// A plain monster in an instance doesn't count.
-#[test]
-fn an_instanced_monster_kill_does_not_count() {
-    let (mut world, _db, _a, _b) = setup(vec![mission(7003, MissionHandler::Boss, 1, true)]);
-    add_test_npc(&mut world, NPC_OID, 20_001, "Monster", 40, 0, 0, 0);
-    world.objects.add_components(&NPC_OID, InstanceId(7));
-    crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, A);
-    assert_eq!(entry(&world, A, 7003), None);
+    for (npc, npc_id, kind, instance, counts) in [
+        (NPC_OID, 29_001, "RaidBoss", 0, None),
+        (NPC_OID + 1, 20_001, "Monster", 7, None),
+        (
+            NPC_OID + 2,
+            29_001,
+            "RaidBoss",
+            7,
+            Some(MissionStatus::Available),
+        ),
+    ] {
+        add_test_npc(&mut world, npc, npc_id, kind, 40, 0, 0, 0);
+        if instance != 0 {
+            world.objects.add_components(&npc, InstanceId(instance));
+        }
+        slay(&mut world, A, npc);
+        let case = format!("{kind} in instance {instance}");
+        assert_eq!(entry_status(&world, A, 7003), counts, "{case}");
+        assert_eq!(entry(&world, B, 7003), None, "{case}: out of range");
+    }
 }
 
 /// Fishing counts a landed fish inside the level window only.
 #[test]
 fn fishing_counts_wins_within_the_level_window() {
-    let mut m = mission(7004, MissionHandler::Fishing, 2, true);
+    let mut m = test_mission(7004, MissionHandler::Fishing, 2, true);
     m.min_level = 30;
     m.max_level = 39;
     let (mut world, _db, _a, _b) = setup(vec![m]);
@@ -235,16 +248,25 @@ fn fishing_counts_wins_within_the_level_window() {
 /// Olympiad: both sides count, or the winner alone with `winOnly`.
 #[test]
 fn olympiad_counts_both_sides_unless_win_only() {
-    let mut win_only = mission(7006, MissionHandler::Olympiad, 1, true);
+    let mut win_only = test_mission(7006, MissionHandler::Olympiad, 1, true);
     win_only.win_only = true;
     let (mut world, _db, _a, _b) = setup(vec![
-        mission(7005, MissionHandler::Olympiad, 1, true),
+        test_mission(7005, MissionHandler::Olympiad, 1, true),
         win_only,
     ]);
     mission::on_olympiad_result(&mut world, Some(A), Some(B));
-    assert_eq!(status(&world, A, 7005), Some(MissionStatus::Available));
-    assert_eq!(status(&world, B, 7005), Some(MissionStatus::Available));
-    assert_eq!(status(&world, A, 7006), Some(MissionStatus::Available));
+    assert_eq!(
+        entry_status(&world, A, 7005),
+        Some(MissionStatus::Available)
+    );
+    assert_eq!(
+        entry_status(&world, B, 7005),
+        Some(MissionStatus::Available)
+    );
+    assert_eq!(
+        entry_status(&world, A, 7006),
+        Some(MissionStatus::Available)
+    );
     assert_eq!(entry(&world, B, 7006), None);
 }
 
@@ -255,7 +277,7 @@ fn olympiad_counts_both_sides_unless_win_only() {
 fn a_siege_start_opens_it_for_the_clans_online_members() {
     const OTHER: i32 = 5001;
     const C: i32 = 3003;
-    let mut m = mission(7007, MissionHandler::Siege, 1, false);
+    let mut m = test_mission(7007, MissionHandler::Siege, 1, false);
     m.max_level = 50;
     let (mut world, _db, _a, _b) = setup(vec![m]);
     let _c = ingame_player(&mut world, 3, C, 0, 0, 0);
@@ -279,13 +301,19 @@ fn a_siege_start_opens_it_for_the_clans_online_members() {
     });
     world.sieges.insert(3, siege);
     mission::on_siege_start(&mut world, 3);
-    assert_eq!(status(&world, A, 7007), Some(MissionStatus::Available));
+    assert_eq!(
+        entry_status(&world, A, 7007),
+        Some(MissionStatus::Available)
+    );
     assert_eq!(entry(&world, B, 7007), None, "above the window");
     assert_eq!(entry(&world, C, 7007), None, "pending defender");
 
     world.sieges.get_mut(&3).unwrap().clans[1].kind = SiegeClanType::Owner;
     mission::on_siege_start(&mut world, 3);
-    assert_eq!(status(&world, C, 7007), Some(MissionStatus::Available));
+    assert_eq!(
+        entry_status(&world, C, 7007),
+        Some(MissionStatus::Available)
+    );
 }
 
 /// Founding a clan opens the join-clan mission. F119: a later join before
@@ -293,7 +321,8 @@ fn a_siege_start_opens_it_for_the_clans_online_members() {
 #[test]
 fn founding_a_clan_opens_join_clan_and_a_rejoin_keeps_it() {
     const C: i32 = 3003;
-    let (mut world, _db, _a, _b) = setup(vec![mission(7008, MissionHandler::JoinClan, 1, true)]);
+    let (mut world, _db, _a, _b) =
+        setup(vec![test_mission(7008, MissionHandler::JoinClan, 1, true)]);
     let mut c = ingame_player(&mut world, 3, C, 0, 0, 0);
     world.player_mut(C).level = 40;
     let clan = crate::game_loop::clans::create_clan(&mut world, C, "Founders");
@@ -302,11 +331,17 @@ fn founding_a_clan_opens_join_clan_and_a_rejoin_keeps_it() {
     assert_eq!((e.status, e.progress), (MissionStatus::Available, 1));
 
     mission::on_clan_join(&mut world, C);
-    assert_eq!(status(&world, C, 7008), Some(MissionStatus::Available));
+    assert_eq!(
+        entry_status(&world, C, 7008),
+        Some(MissionStatus::Available)
+    );
     drain(&mut c);
     claim(&mut world, 3, 7008);
     assert_eq!(count_of_item(&world, C, TOKEN), 1);
-    assert_eq!(status(&world, C, 7008), Some(MissionStatus::Completed));
+    assert_eq!(
+        entry_status(&world, C, 7008),
+        Some(MissionStatus::Completed)
+    );
 }
 
 /// Joining a clan sends the mission count and window, as
@@ -314,7 +349,8 @@ fn founding_a_clan_opens_join_clan_and_a_rejoin_keeps_it() {
 #[test]
 fn joining_a_clan_sends_the_mission_window() {
     const C: i32 = 3003;
-    let (mut world, _db, _a, _b) = setup(vec![mission(7008, MissionHandler::JoinClan, 1, true)]);
+    let (mut world, _db, _a, _b) =
+        setup(vec![test_mission(7008, MissionHandler::JoinClan, 1, true)]);
     let mut c = ingame_player(&mut world, 3, C, 0, 0, 0);
     drain(&mut c);
     crate::game_loop::clans::add_clan_member(&mut world, CLAN, C, 0);
@@ -324,14 +360,21 @@ fn joining_a_clan_sends_the_mission_window() {
             .any(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_MISSION_REWARD_COUNT))
     );
     assert_eq!(info(&pkts), Some(vec![(7008, 0, 2)]));
-    assert_eq!(status(&world, C, 7008), Some(MissionStatus::Available));
+    assert_eq!(
+        entry_status(&world, C, 7008),
+        Some(MissionStatus::Available)
+    );
 }
 
 /// Every login opens the month mission unless it was completed.
 #[test]
 fn a_login_opens_the_month_mission_unless_completed() {
-    let (mut world, mut db_rx, _a, _b) =
-        setup(vec![mission(7009, MissionHandler::LoginMonth, 1, true)]);
+    let (mut world, mut db_rx, _a, _b) = setup(vec![test_mission(
+        7009,
+        MissionHandler::LoginMonth,
+        1,
+        true,
+    )]);
     world.comp_mut::<DailyMissionEntries>(B).0.insert(
         7009,
         MissionEntry {
@@ -343,7 +386,10 @@ fn a_login_opens_the_month_mission_unless_completed() {
     mission::on_login(&mut world, B);
     let e = entry(&world, A, 7009).unwrap();
     assert_eq!((e.status, e.progress), (MissionStatus::Available, 1));
-    assert_eq!(status(&world, B, 7009), Some(MissionStatus::Completed));
+    assert_eq!(
+        entry_status(&world, B, 7009),
+        Some(MissionStatus::Completed)
+    );
     let stored = drain_db(&mut db_rx)
         .into_iter()
         .filter(|c| matches!(c, db::DbCommand::StoreDailyMission { .. }))

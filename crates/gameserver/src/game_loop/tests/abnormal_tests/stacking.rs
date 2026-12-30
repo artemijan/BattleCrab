@@ -26,56 +26,56 @@ fn pa_up(id: i32, level: i32, amount: f64) -> Skill {
     s
 }
 
-fn entry(world: &World, oid: i32, skill_id: i32) -> Option<model::skill::active_buff::ActiveBuff> {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id).cloned())
-}
-
 /// Java: `if ((skill.isAbnormalInstant() || existingSkill.isIrreplaceableBuff())
 /// && ids differ) existingInfo.setInUse(false)` — the herb does not erase the
 /// buff it overrides, it parks it. While parked the buff adds nothing and shows
-/// no icon; once the herb ends, `updateEffectList` puts it back in use.
+/// no icon; once the herb ends, `updateEffectList` puts it back in use. To the
+/// bearer it reads as removed, then as felt again (`BuffInfo.setInUse`).
+/// Without the herb flag the higher level simply replaces.
 #[test]
 fn an_herb_parks_the_buff_it_overrides_and_gives_it_back() {
+    use network::server_packets::sm_ids::{
+        S1_S_EFFECT_CAN_BE_FELT, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED,
+    };
     let (mut world, _db, _l) = cc2_world();
     world.data.skill_data.insert_for_test(pa_up(MIGHT, 1, 10.0));
     let mut herb = pa_up(HERB, 2, 100.0);
     herb.abnormal_instant = true;
     world.data.skill_data.insert_for_test(herb);
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    // One line for the buff that goes, one for the buff that comes.
+    let mut removed_and_felt = || {
+        let pkts = drain(&mut out);
+        [THE_EFFECT_OF_S1_HAS_BEEN_REMOVED, S1_S_EFFECT_CAN_BE_FELT].map(|id| sm_count(&pkts, id))
+    };
 
-    land(&mut world, MIGHT, CASTER);
-    land(&mut world, HERB, CASTER);
-    let might = entry(&world, CASTER, MIGHT).expect("the overridden buff stays on the list");
+    land(&mut world, CASTER, CASTER, MIGHT);
+    removed_and_felt();
+    land(&mut world, CASTER, CASTER, HERB);
+    let might = buff_of(&world, CASTER, MIGHT).expect("the overridden buff stays on the list");
     assert!(!might.in_use && !might.on_buff_bar(), "parked: no icon");
-    assert!(entry(&world, CASTER, HERB).is_some_and(|h| h.in_use));
+    assert!(buff_of(&world, CASTER, HERB).is_some_and(|h| h.in_use));
     assert_eq!(
         stat_add(&world, CASTER, Stat::PhysicalAttack),
         100.0,
         "only the herb's P. Atk counts while the buff is parked"
     );
+    assert_eq!(removed_and_felt(), [1, 1], "the parked buff, the herb");
 
     effects::handle_buff_expire(&mut world, CASTER, HERB);
     assert!(
-        entry(&world, CASTER, MIGHT).is_some_and(|m| m.in_use),
+        buff_of(&world, CASTER, MIGHT).is_some_and(|m| m.in_use),
         "the herb gone, the buff is back in use"
     );
     assert_eq!(stat_add(&world, CASTER, Stat::PhysicalAttack), 10.0);
-}
+    assert_eq!(removed_and_felt(), [1, 1], "the herb, the buff back");
 
-/// The same pair without the herb flag: the higher level simply replaces.
-#[test]
-fn without_the_herb_flag_the_higher_level_replaces() {
-    let (mut world, _db, _l) = cc2_world();
-    world.data.skill_data.insert_for_test(pa_up(MIGHT, 1, 10.0));
     world.data.skill_data.insert_for_test(pa_up(HERB, 2, 100.0));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    land(&mut world, MIGHT, CASTER);
-    land(&mut world, HERB, CASTER);
-    assert!(entry(&world, CASTER, MIGHT).is_none());
+    land(&mut world, CASTER, CASTER, HERB);
+    assert!(
+        buff_of(&world, CASTER, MIGHT).is_none(),
+        "no herb: the higher level replaces"
+    );
 }
 
 /// `else if (skill.isIrreplaceableBuff()) info.setInUse(false)`: a lower
@@ -90,16 +90,16 @@ fn a_lower_irreplaceable_buff_lands_hidden() {
     world.data.skill_data.insert_for_test(lower);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    land(&mut world, MIGHT, CASTER);
-    land(&mut world, HERB, CASTER);
+    land(&mut world, CASTER, CASTER, MIGHT);
+    land(&mut world, CASTER, CASTER, HERB);
     assert!(
-        entry(&world, CASTER, HERB).is_some_and(|b| !b.in_use),
+        buff_of(&world, CASTER, HERB).is_some_and(|b| !b.in_use),
         "landed, but hidden"
     );
-    assert!(entry(&world, CASTER, MIGHT).is_some_and(|b| b.in_use));
+    assert!(buff_of(&world, CASTER, MIGHT).is_some_and(|b| b.in_use));
 
     effects::handle_buff_expire(&mut world, CASTER, MIGHT);
-    assert!(entry(&world, CASTER, HERB).is_some_and(|b| b.in_use));
+    assert!(buff_of(&world, CASTER, HERB).is_some_and(|b| b.in_use));
 }
 
 /// `subordinationAbnormalType`: two poisons of one abnormal type stack when
@@ -114,11 +114,10 @@ fn subordinate_poisons_from_two_casters_stack() {
         s.subordination_abnormal_type = "POISON".into();
         world.data.skill_data.insert_for_test(s);
     }
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let _rx = caster_and_victim(&mut world);
     let _o = ingame_caster(&mut world, 3, OTHER, 0, 50);
 
-    land(&mut world, POISON_A, VICTIM);
+    land(&mut world, CASTER, VICTIM, POISON_A);
     let b = skill_by_id(&world, POISON_B, 1).unwrap();
     effects::apply_skill_effects(&mut world, OTHER, VICTIM, &b);
     assert!(
@@ -127,7 +126,7 @@ fn subordinate_poisons_from_two_casters_stack() {
     );
 
     effects::handle_buff_expire(&mut world, VICTIM, POISON_B);
-    land(&mut world, POISON_B, VICTIM);
+    land(&mut world, CASTER, VICTIM, POISON_B);
     assert!(
         !has_buff(&world, VICTIM, POISON_A) && has_buff(&world, VICTIM, POISON_B),
         "one caster's second poison replaces the first"
@@ -156,17 +155,17 @@ fn a_cast_ends_the_buffs_removed_on_any_action() {
     });
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    land(&mut world, STEALTH, CASTER);
+    land(&mut world, CASTER, CASTER, STEALTH);
     let quiet = skill_by_id(&world, QUIET_SPELL, 1).unwrap();
-    crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &quiet, CASTER);
+    start_casting(&mut world, CID, CASTER, &quiet, CASTER);
     assert!(
         has_buff(&world, CASTER, STEALTH),
         "a withoutAction skill leaves it"
     );
-    crate::game_loop::skills::cast::stop_casting(&mut world, CASTER);
+    stop_casting(&mut world, CASTER);
 
     let spell = skill_by_id(&world, SPELL, 1).unwrap();
-    crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &spell, CASTER);
+    start_casting(&mut world, CID, CASTER, &spell, CASTER);
     assert!(!has_buff(&world, CASTER, STEALTH), "any other cast ends it");
 }
 
@@ -185,12 +184,12 @@ fn a_cast_pays_its_fame_and_refuses_without_it() {
     world.player_mut(CASTER).fame = 5000;
 
     let famed = skill_by_id(&world, FAMED, 1).unwrap();
-    crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &famed, CASTER);
+    start_casting(&mut world, CID, CASTER, &famed, CASTER);
     assert_eq!(fame(&world), 2000);
     assert!(world.objects.has_component::<Casting>(&CASTER));
-    crate::game_loop::skills::cast::stop_casting(&mut world, CASTER);
+    stop_casting(&mut world, CASTER);
 
-    crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &famed, CASTER);
+    start_casting(&mut world, CID, CASTER, &famed, CASTER);
     assert_eq!(fame(&world), 2000, "2000 does not cover 3000");
     assert!(
         !world.objects.has_component::<Casting>(&CASTER),
@@ -210,9 +209,8 @@ fn a_cast_pays_its_clan_reputation_and_refuses_without_it() {
     let mut s = pa_up(COSTLY, 1, 0.0);
     s.target_type = TargetType::Self_;
     s.clan_rep_consume = 300;
-    world.data.skill_data.insert_for_test(s);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world.comp_mut::<SkillBook>(CASTER).0.insert(COSTLY, 1);
+    learn_skill(&mut world, CASTER, &s);
     let mut clan = test_clan(CLAN, CASTER);
     clan.reputation_score = 500;
     world.clans.insert(CLAN, clan);
@@ -226,13 +224,13 @@ fn a_cast_pays_its_clan_reputation_and_refuses_without_it() {
         &drain(&mut out),
         sm_ids::S1_CLAN_REPUTATION_HAS_BEEN_CONSUMED
     ));
-    crate::game_loop::skills::cast::stop_casting(&mut world, CASTER);
+    stop_casting(&mut world, CASTER);
     drain(&mut out);
 
     let costly = skill_by_id(&world, COSTLY, 1).unwrap();
     for at_start in [false, true] {
         if at_start {
-            crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &costly, CASTER);
+            start_casting(&mut world, CID, CASTER, &costly, CASTER);
         } else {
             use_magic(&mut world, CID, CASTER, COSTLY, false, false);
         }
@@ -303,7 +301,7 @@ fn buff_messages_follow_buff_info() {
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     drain(&mut out);
 
-    land(&mut world, MIGHT, CASTER);
+    land(&mut world, CASTER, CASTER, MIGHT);
     let pkts = drain(&mut out);
     assert_eq!(
         sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT),
@@ -312,7 +310,7 @@ fn buff_messages_follow_buff_info() {
     );
     assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 0);
 
-    land(&mut world, MIGHT, CASTER);
+    land(&mut world, CASTER, CASTER, MIGHT);
     let pkts = drain(&mut out);
     assert_eq!(
         sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
@@ -326,7 +324,7 @@ fn buff_messages_follow_buff_info() {
     assert_eq!(sm_count(&pkts, S1_HAS_WORN_OFF), 1, "ran its course");
     assert_eq!(sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED), 0);
 
-    land(&mut world, MIGHT, CASTER);
+    land(&mut world, CASTER, CASTER, MIGHT);
     drain(&mut out);
     effects::handle_buff_expire(&mut world, CASTER, MIGHT);
     let pkts = drain(&mut out);
@@ -337,7 +335,7 @@ fn buff_messages_follow_buff_info() {
     );
     assert_eq!(sm_count(&pkts, S1_HAS_WORN_OFF), 0);
 
-    land(&mut world, MIGHT, CASTER);
+    land(&mut world, CASTER, CASTER, MIGHT);
     drain(&mut out);
     effects::handle_buff_finish(&mut world, CASTER, MIGHT, effects::FinishType::Silent);
     let pkts = drain(&mut out);
@@ -348,7 +346,7 @@ fn buff_messages_follow_buff_info() {
     );
     assert_eq!(sm_count(&pkts, S1_HAS_WORN_OFF), 0, "silent");
 
-    land(&mut world, 9412, CASTER);
+    land(&mut world, CASTER, CASTER, 9412);
     effects::handle_buff_expire(&mut world, CASTER, 9412);
     let pkts = drain(&mut out);
     assert_eq!(
@@ -363,45 +361,6 @@ fn buff_messages_follow_buff_info() {
     );
 }
 
-/// `BuffInfo.setInUse`: the buff an herb parks reads as removed, and when the
-/// herb ends it can be felt again.
-#[test]
-fn a_parked_buff_reads_removed_then_felt_again() {
-    use network::server_packets::sm_ids::{
-        S1_S_EFFECT_CAN_BE_FELT, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED,
-    };
-    let (mut world, _db, _l) = cc2_world();
-    world.data.skill_data.insert_for_test(pa_up(MIGHT, 1, 10.0));
-    let mut herb = pa_up(HERB, 2, 100.0);
-    herb.abnormal_instant = true;
-    world.data.skill_data.insert_for_test(herb);
-    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    land(&mut world, MIGHT, CASTER);
-    drain(&mut out);
-
-    land(&mut world, HERB, CASTER);
-    let pkts = drain(&mut out);
-    assert_eq!(
-        sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
-        1,
-        "the parked buff"
-    );
-    assert_eq!(sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT), 1, "the herb");
-
-    effects::handle_buff_expire(&mut world, CASTER, HERB);
-    let pkts = drain(&mut out);
-    assert_eq!(
-        sm_count(&pkts, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED),
-        1,
-        "the herb"
-    );
-    assert_eq!(
-        sm_count(&pkts, S1_S_EFFECT_CAN_BE_FELT),
-        1,
-        "the buff, back"
-    );
-}
-
 /// `EffectList.addActive`'s "fix for stacking trigger skills": a triggered
 /// skill already on at the same level or higher is left alone — its clock is
 /// not restarted.
@@ -413,12 +372,14 @@ fn a_triggered_buff_already_on_is_not_refreshed() {
     world.data.skill_data.insert_for_test(proc_buff);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    land(&mut world, 9413, CASTER);
-    let first = entry(&world, CASTER, 9413).expect("landed").expires_at_tick;
+    land(&mut world, CASTER, CASTER, 9413);
+    let first = buff_of(&world, CASTER, 9413)
+        .expect("landed")
+        .expires_at_tick;
     world.tick += 50;
-    land(&mut world, 9413, CASTER);
+    land(&mut world, CASTER, CASTER, 9413);
     assert_eq!(
-        entry(&world, CASTER, 9413)
+        buff_of(&world, CASTER, 9413)
             .expect("still on")
             .expires_at_tick,
         first,
@@ -436,13 +397,15 @@ fn an_aura_already_on_has_its_clock_reset() {
     world.data.skill_data.insert_for_test(aura);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    land(&mut world, 9414, CASTER);
-    let first = entry(&world, CASTER, 9414).expect("landed").expires_at_tick;
+    land(&mut world, CASTER, CASTER, 9414);
+    let first = buff_of(&world, CASTER, 9414)
+        .expect("landed")
+        .expires_at_tick;
     drain(&mut out);
     world.tick += 50;
-    land(&mut world, 9414, CASTER);
+    land(&mut world, CASTER, CASTER, 9414);
     assert_eq!(
-        entry(&world, CASTER, 9414)
+        buff_of(&world, CASTER, 9414)
             .expect("still on")
             .expires_at_tick,
         first + 50,
@@ -472,14 +435,14 @@ fn a_buff_does_not_land_on_the_dead_unless_it_stays_after_death() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     world.vitals_mut(CASTER).dead = true;
 
-    land(&mut world, MIGHT, CASTER);
-    land(&mut world, 9415, CASTER);
+    land(&mut world, CASTER, CASTER, MIGHT);
+    land(&mut world, CASTER, CASTER, 9415);
     assert!(
-        entry(&world, CASTER, MIGHT).is_none(),
+        buff_of(&world, CASTER, MIGHT).is_none(),
         "refused on the dead"
     );
     assert!(
-        entry(&world, CASTER, 9415).is_some(),
+        buff_of(&world, CASTER, 9415).is_some(),
         "stayAfterDeath lands"
     );
 }

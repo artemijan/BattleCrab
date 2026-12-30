@@ -133,8 +133,8 @@ fn q566_fairy_settlement_east() {
     assert_eq!(guild_points(&world), 20_151);
 }
 
-/// 773 counts for a mate within 1000, 774 for the killer alone; and both
-/// windows move with the kills.
+/// 773 counts for a mate within 1000 and not beyond, 774 for the killer alone;
+/// and both windows move with the kills.
 #[test]
 fn q773_and_q774_party_and_windows() {
     let (mut world, mut rx) = ti_world(90);
@@ -147,7 +147,11 @@ fn q773_and_q774_party_and_windows() {
             .get_component::<model::components::social::Quests>(&MATE);
         quests.unwrap().0[Q773].get_int("killed_19705")
     };
-    assert_eq!(mate_kills(&world), 1);
+    assert_eq!(mate_kills(&world), 1, "900 away");
+    let (x, y, z) = at(&world, PLAYER);
+    stand(&mut world, MATE, (x + 1300, y, z));
+    kill(&mut world, 22863);
+    assert_eq!(mate_kills(&world), 1, "1300 away");
     talk(&mut world, nerupa, Q774);
     event(&mut world, nerupa, Q774, "30370-04.htm");
     assert!(log(&mut world, Q774).is_empty());
@@ -156,17 +160,6 @@ fn q773_and_q774_party_and_windows() {
     assert_eq!(log(&mut world, Q774), [(77405, true, 1)]);
     let window = server_packets::opcodes::EX_QUEST_NPC_LOG_LIST;
     assert!(drain(&mut rx).iter().any(|p| is_ex(p, window)));
-}
-
-#[test]
-fn q773_mate_out_of_range() {
-    let (mut world, _rx) = ti_world(90);
-    mate_on(&mut world, Q773, 1, 1300);
-    kill(&mut world, 22863);
-    let quests = world
-        .objects
-        .get_component::<model::components::social::Quests>(&MATE);
-    assert_eq!(quests.unwrap().0[Q773].get_int("killed_19705"), 0);
 }
 
 /// 571–573: amity and level, five bosses by the player's own hand, and the
@@ -239,7 +232,8 @@ fn q571_to_q573_field_raids() {
 }
 
 /// 574 and 576: one boss for the party. 574 is a daily, offered anew on the
-/// next day's first click (F213); 576 is done once.
+/// next day's first click (F213); 576 is done once. A mate out of the party's
+/// range gets nothing from the boss.
 #[test]
 fn q574_and_q576_one_boss() {
     for (quest, boss, scroll, pay, daily) in [
@@ -260,10 +254,16 @@ fn q574_and_q576_one_boss() {
     ] {
         let (mut world, mut rx) = ti_world(93);
         let penny = npc_here(&mut world, PENNY);
+        mate_on(&mut world, quest, 1, 5000);
+        kill(&mut world, boss);
+        assert_eq!(quest_cond(&world, MATE, quest), Some(1), "{quest}: far off");
+        set_level(&mut world, PLAYER, 93);
+
         set_guild_points(&mut world, 33_000);
         talk(&mut world, penny, quest);
         event(&mut world, penny, quest, "34413-04.htm");
-        mate_on(&mut world, quest, 1, 100);
+        let (x, y, z) = at(&world, PLAYER);
+        stand(&mut world, MATE, (x + 100, y, z));
         kill(&mut world, boss);
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(2), "{quest}");
         assert_eq!(quest_cond(&world, MATE, quest), Some(2), "{quest}");
@@ -276,16 +276,6 @@ fn q574_and_q576_one_boss() {
         let offered = talk_page(&mut world, &mut rx, penny, quest).contains("34413-02.htm");
         assert_eq!(offered, daily, "{quest}");
     }
-}
-
-/// A mate out of the party's range gets nothing from the boss.
-#[test]
-fn q574_mate_out_of_range() {
-    let quest = "Q00574_SpecialMissionNornilsGarden";
-    let (mut world, _rx) = ti_world(93);
-    mate_on(&mut world, quest, 1, 5000);
-    kill(&mut world, 25901);
-    assert_eq!(quest_cond(&world, MATE, quest), Some(1));
 }
 
 /// A cocoon comes with six violent guards, and a Cocoon Destroyer once in

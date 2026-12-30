@@ -31,11 +31,8 @@ fn kill_all(world: &mut World, id: i32, npc: i32) {
     }
 }
 
-fn status(world: &World, id: i32) -> i32 {
-    world.instances.get(id).unwrap().status
-}
-
-fn got(rx: &mut Rx, pkt: &[u8]) -> bool {
+/// Whether this very packet waits on `rx`.
+fn received(rx: &mut Rx, pkt: &[u8]) -> bool {
     drain(rx).iter().any(|p| p[..] == *pkt)
 }
 
@@ -45,15 +42,12 @@ fn gludin(giver: i32) -> (World, Vec<Rx>, i32, i32) {
     let chest = alive(&world, id, 34101)[0];
     step_to(&mut world, chest);
     open_chat(&mut world, chest);
+    assert_eq!(world.instances.get(id).unwrap().npcs.len(), 1);
     // No spy but with the one asked for.
-    let rolls = [giver - 34096, 9];
-    world.forced_rolls.borrow_mut().clear();
-    let mut world = world;
-    let before = world.instances.get(id).unwrap().npcs.len();
-    assert_eq!(before, 1);
-    world.forced_rolls.borrow_mut().extend(rolls);
+    world.clear_forced_rolls();
+    world.force_rolls([giver - 34096, 9]);
     event(&mut world, chest, ASHEN, "openBox");
-    world.forced_rolls.borrow_mut().clear();
+    world.clear_forced_rolls();
     assert_eq!(status(&world, id), 1);
     assert_eq!(alive(&world, id, giver).len(), 1, "{giver}");
     (world, all, id, neti)
@@ -139,20 +133,17 @@ fn the_captives_of_gludin() {
     let mate_client = 2;
     let at = pos_of(&world, klaus).unwrap();
     stand(&mut world, MATE, at);
-    world
-        .objects
-        .add_components(&MATE, model::components::player::LastFolkNpc(klaus));
-    let bypass = |world: &mut World, npc: i32, event: &str| {
+    let mate_event = |world: &mut World, npc: i32, event: &str| {
         let text = format!("npc_{npc}_Script {ASHEN} {event}");
-        handle_request_bypass_to_server(world, mate_client, &bypass_body(&text));
+        bypass(world, mate_client, &text);
     };
-    bypass(&mut world, klaus, "exitInstance");
+    mate_event(&mut world, klaus, "exitInstance");
     arrive(&mut world);
     assert_eq!(instance_of(&world, MATE), 0);
     assert_eq!(instance_of(&world, PLAYER), id);
     let at = pos_of(&world, neti).unwrap();
     stand(&mut world, MATE, at);
-    bypass(&mut world, neti, "enterInstance");
+    mate_event(&mut world, neti, "enterInstance");
     arrive(&mut world);
     assert_eq!(instance_of(&world, MATE), id, "F249");
 }
@@ -176,79 +167,100 @@ fn the_tasks_of_gludin() {
 const FIRST_GATE: (i32, i32, i32) = (-44036, 43258, -8780);
 const SECOND_GATE: (i32, i32, i32) = (-44037, 45821, -8050);
 
+const PLAYER_AND_MATES: [i32; 7] = [
+    PLAYER,
+    MATE,
+    MATE + 1,
+    MATE + 2,
+    MATE + 3,
+    MATE + 4,
+    MATE + 5,
+];
+
 /// A teleport sets one down five above the place.
 fn height(world: &World, player: i32) -> i32 {
     pos_of(world, player).unwrap().2
 }
 
+fn clear_the_hall(world: &mut World, id: i32) {
+    for npc in [23595, 23596, 23597, 23600] {
+        assert_eq!(status(world, id), 1);
+        kill_all(world, id, npc);
+    }
+}
+
+const SOLDIERS: [i32; 4] = [23605, 23606, 23607, 23608];
+const VANGUARD: [i32; 5] = [23590, 23591, 23592, 23593, 23594];
+const PRIESTS: [i32; 5] = [23610, 23612, 23613, 23614, 23615];
+
+fn inmates(world: &World, id: i32, ids: &[i32]) -> Vec<i32> {
+    ids.iter().flat_map(|&n| alive(world, id, n)).collect()
+}
+
+/// The way from the hall to the first cell, open once everyone inside is up.
 #[test]
-fn the_command_post() {
-    let (mut world, mut all, id, devianne) = enter(103, 34089, POST);
+fn the_first_gate_of_the_command_post() {
+    let (mut world, mut all, id, _) = enter(103, 34089, POST);
     pass_with_sweeps(&mut world, 4);
     let geork = alive(&world, id, 26135)[0];
     assert!(is_invul(&world, geork) && !targetable(&world, geork));
     drain(&mut all[0]);
-    for npc in [23595, 23596, 23597, 23600] {
-        assert_eq!(status(&world, id), 1);
-        kill_all(&mut world, id, npc);
-    }
+    clear_the_hall(&mut world, id);
     // These may live.
     assert!(!alive(&world, id, 23601).is_empty());
     pass_with_sweeps(&mut world, 4);
-    assert!(got(&mut all[0], &banner(1803018, 2, 2000, true, &[])));
+    assert!(received(&mut all[0], &banner(1803018, 2, 2000, true, &[])));
     assert_eq!(status(&world, id), 2);
 
     // One has gone home; five go up, and the last one after them.
     crate::game_loop::space::instances::exit(&mut world, MATE + 5);
     arrive(&mut world);
-    let inside = [PLAYER, MATE, MATE + 1, MATE + 2, MATE + 3, MATE + 4];
-    for player in &inside[..5] {
-        stand(&mut world, *player, FIRST_GATE);
+    let first_five = [PLAYER, MATE, MATE + 1, MATE + 2, MATE + 3];
+    for player in first_five {
+        stand(&mut world, player, FIRST_GATE);
     }
     pass_with_sweeps(&mut world, 4);
     arrive(&mut world);
-    for &player in &inside[..5] {
+    for player in first_five {
         assert_eq!(height(&world, player), -8092);
     }
     assert_eq!(status(&world, id), 2, "one is below");
-    let inmates = |world: &World, ids: &[i32]| -> Vec<i32> {
-        ids.iter().flat_map(|&n| alive(world, id, n)).collect()
-    };
-    let vanguard = [23590, 23591, 23592, 23593, 23594];
-    for npc in inmates(&world, &vanguard) {
+    let vanguard = inmates(&world, id, &VANGUARD);
+    assert_eq!(vanguard.len(), 5);
+    for npc in vanguard {
         assert!(is_invul(&world, npc) && !targetable(&world, npc));
     }
-    stand(&mut world, inside[5], FIRST_GATE);
+    stand(&mut world, MATE + 4, FIRST_GATE);
     pass_with_sweeps(&mut world, 7);
     arrive(&mut world);
     assert_eq!(status(&world, id), 4, "F249");
+}
 
-    let door_open = |world: &World, door: i32| {
-        world.instances.get(id).unwrap().doors.iter().any(|oid| {
-            world
-                .objects
-                .get_component::<model::door::Door>(oid)
-                .is_some_and(|d| d.door_id == door)
-                && world
-                    .objects
-                    .get_component::<model::components::space::InstanceDoorOpen>(oid)
-                    .is_some_and(|o| o.0)
-        })
-    };
-    let soldiers = [23605, 23606, 23607, 23608];
-    let priests = [23610, 23612, 23613, 23614, 23615];
-    for (cell, ids) in [&soldiers[..], &vanguard, &soldiers, &priests]
+/// Four cells, one after another; the second one's inmates are freed.
+#[test]
+fn the_cells_of_the_command_post() {
+    let (mut world, _all, id, _) = enter(103, 34089, POST);
+    pass_with_sweeps(&mut world, 4);
+    clear_the_hall(&mut world, id);
+    pass_with_sweeps(&mut world, 4);
+    for player in PLAYER_AND_MATES {
+        stand(&mut world, player, FIRST_GATE);
+    }
+    pass_with_sweeps(&mut world, 4);
+    arrive(&mut world);
+
+    for (cell, ids) in [&SOLDIERS[..], &VANGUARD, &SOLDIERS, &PRIESTS]
         .into_iter()
         .enumerate()
     {
         let cell = cell as i32;
         assert_eq!(status(&world, id), 4 + cell, "F249");
-        assert!(door_open(&world, 18190100 + 2 * cell));
+        assert!(door_open(&world, id, 18190100 + 2 * cell));
         if cell < 3 {
-            assert!(!door_open(&world, 18190102 + 2 * cell));
+            assert!(!door_open(&world, id, 18190102 + 2 * cell));
         }
         pass_with_sweeps(&mut world, 25);
-        let out: Vec<i32> = inmates(&world, ids)
+        let out: Vec<i32> = inmates(&world, id, ids)
             .into_iter()
             .filter(|&n| targetable(&world, n))
             .collect();
@@ -268,19 +280,30 @@ fn the_command_post() {
         let at = pos_of(&world, npc).unwrap();
         assert_eq!((at.0, at.2), (x, -8097), "F249: {freed}");
     }
+}
 
-    // Who went home comes back, by way of the first gate.
+/// Both gates stay open for one who comes late; Burnstein waits for all.
+#[test]
+fn a_latecomer_joins_the_fight_with_burnstein() {
+    let (mut world, mut all, id, devianne) = enter(103, 34089, POST);
+    pass_with_sweeps(&mut world, 4);
     let late = MATE + 5;
+    crate::game_loop::space::instances::exit(&mut world, late);
+    arrive(&mut world);
+    assert_eq!(instance_of(&world, late), 0);
+    // The cells are empty.
+    world.instances.set_status(id, 8);
+
     let at = pos_of(&world, devianne).unwrap();
     stand(&mut world, late, at);
-    world
-        .objects
-        .add_components(&late, model::components::player::LastFolkNpc(devianne));
-    let text = format!("npc_{devianne}_Script {POST} enterInstance");
-    handle_request_bypass_to_server(&mut world, 7, &bypass_body(&text));
+    bypass(
+        &mut world,
+        7,
+        &format!("npc_{devianne}_Script {POST} enterInstance"),
+    );
     arrive(&mut world);
     assert_eq!(instance_of(&world, late), id);
-    for player in inside {
+    for player in PLAYER_AND_MATES.into_iter().filter(|&p| p != late) {
         stand(&mut world, player, SECOND_GATE);
     }
     pass_with_sweeps(&mut world, 4);
@@ -300,7 +323,10 @@ fn the_command_post() {
     drain(&mut all[0]);
     strike(&mut world, boss[0], 0.5);
     npc_do_die(&mut world, boss[0], PLAYER);
-    assert!(got(&mut all[0], &banner(1803021, 2, 10_000, true, &[])));
+    assert!(received(
+        &mut all[0],
+        &banner(1803021, 2, 10_000, true, &[])
+    ));
     let end = world.instances.get(id).unwrap().end_tick.unwrap();
     assert!(end - world.tick <= 5 * 600);
 }
@@ -311,10 +337,8 @@ fn the_watch_outlives_who_began_it() {
     pass_with_sweeps(&mut world, 4);
     crate::game_loop::space::instances::exit(&mut world, PLAYER);
     arrive(&mut world);
-    for npc in [23595, 23596, 23597, 23600] {
-        for oid in alive(&world, id, npc) {
-            npc_do_die(&mut world, oid, MATE);
-        }
+    for oid in inmates(&world, id, &[23595, 23596, 23597, 23600]) {
+        npc_do_die(&mut world, oid, MATE);
     }
     pass_with_sweeps(&mut world, 4);
     assert_eq!(status(&world, id), 2, "F249");

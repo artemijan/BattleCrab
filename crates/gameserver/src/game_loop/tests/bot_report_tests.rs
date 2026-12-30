@@ -93,7 +93,7 @@ fn a_disabled_button_records_nothing() {
 
 /// Every refusal of `reportBot`: its own message, no report recorded and no
 /// point spent. (The per-reporter cooldown is
-/// `round16_admin_services_tests::the_report_cooldown_names_the_minutes_left`.)
+/// `moderation_services_tests::the_report_cooldown_names_the_minutes_left`.)
 #[test]
 fn a_refused_report_names_its_reason_and_costs_nothing() {
     let cases: [(&str, fn(&mut World), i16); 9] = [
@@ -327,82 +327,30 @@ fn the_last_reset_stamp_walks_back_a_day_before_the_hour() {
 // Say2 chat filter
 // ---------------------------------------------------------------------------
 
-fn say2_body(chat_type: data::enums::ChatType, text: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(text);
-    w.write_i32(chat_type.client_id());
-    w.into_bytes()
-}
-
-/// The filter rewrites the *broadcast* line, end to end through `Say2`.
+/// The filter rewrites the *broadcast* line, end to end through `Say2`; with it
+/// off (the dist default) the line goes out untouched.
 #[test]
-fn the_say_filter_rewrites_a_broadcast_line() {
-    let (mut world, ..) = test_world();
-    world.cfg.chat_filter = ChatFilterConfig::from_parts(
-        &PropertiesParser::from_content(
-            "General.ini",
-            "UseChatFilter = True\nChatFilterChars = ^_^\n",
-        ),
-        "badword\n",
-    );
-    let mut rx = ingame_player(&mut world, 1, 6010, 0, 0, 0);
-    drain(&mut rx);
+fn the_say_filter_rewrites_a_broadcast_line_only_when_enabled() {
+    for (config, rewritten) in [
+        ("UseChatFilter = True\nChatFilterChars = ^_^\n", true),
+        ("UseChatFilter = False\n", false),
+    ] {
+        let (mut world, ..) = test_world();
+        world.cfg.chat_filter = ChatFilterConfig::from_parts(
+            &PropertiesParser::from_content("General.ini", config),
+            "badword\n",
+        );
+        let mut rx = ingame_player(&mut world, 1, 6010, 0, 0, 0);
+        drain(&mut rx);
 
-    send(
-        &mut world,
-        1,
-        cop::SAY2,
-        say2_body(data::enums::ChatType::General, "a badword here"),
-    );
+        say(&mut world, "a badword here");
 
-    let said = drain(&mut rx);
-    assert!(!said.is_empty(), "the line is still broadcast");
-    assert!(
-        said.iter().any(|p| contains_utf16le(p, "^_^")),
-        "the replacement string is what went out"
-    );
-    assert!(
-        !said.iter().any(|p| contains_utf16le(p, "badword")),
-        "the filtered word must not reach anyone"
-    );
-}
-
-/// With the filter off (the dist default) the line goes out untouched.
-#[test]
-fn the_say_filter_is_inert_when_disabled() {
-    let (mut world, ..) = test_world();
-    world.cfg.chat_filter = ChatFilterConfig::from_parts(
-        &PropertiesParser::from_content("General.ini", "UseChatFilter = False\n"),
-        "badword\n",
-    );
-    let mut rx = ingame_player(&mut world, 1, 6011, 0, 0, 0);
-    drain(&mut rx);
-
-    send(
-        &mut world,
-        1,
-        cop::SAY2,
-        say2_body(data::enums::ChatType::General, "a badword here"),
-    );
-    let said = drain(&mut rx);
-    assert!(
-        said.iter().any(|p| contains_utf16le(p, "badword")),
-        "nothing is rewritten while UseChatFilter is False"
-    );
-}
-
-/// Does this packet carry `needle` as a UTF-16LE string?
-///
-/// A byte-level subslice search rather than a decode: the packet starts with a
-/// one-byte opcode, so decoding it as `u16` pairs lands on the wrong alignment
-/// and silently finds nothing — which would make an "absence" assertion pass
-/// for the wrong reason.
-fn contains_utf16le(packet: &[u8], needle: &str) -> bool {
-    let wanted: Vec<u8> = needle
-        .encode_utf16()
-        .flat_map(|c| c.to_le_bytes())
-        .collect();
-    packet.windows(wanted.len()).any(|w| w == wanted)
+        let said = drain(&mut rx);
+        assert!(!said.is_empty(), "{config}: the line is still broadcast");
+        let heard = |needle: &str| said.iter().any(|p| contains_utf16(p, needle));
+        assert_eq!(heard("^_^"), rewritten, "{config}: the replacement");
+        assert_eq!(heard("badword"), !rewritten, "{config}: the filtered word");
+    }
 }
 
 /// `BanChatChannels` decides only what a chat-banned player is *told*: the ban
@@ -437,7 +385,7 @@ fn ban_chat_channels_gates_the_notice_not_the_block() {
         &mut world,
         1,
         cop::SAY2,
-        say2_body(data::enums::ChatType::General, "hello"),
+        say2_body("hello", data::enums::ChatType::General.client_id(), None),
     );
     assert!(
         drain(&mut bystander_rx).is_empty(),
@@ -452,7 +400,7 @@ fn ban_chat_channels_gates_the_notice_not_the_block() {
         &mut world,
         1,
         cop::SAY2,
-        say2_body(data::enums::ChatType::Shout, "hello"),
+        say2_body("hello", data::enums::ChatType::Shout.client_id(), None),
     );
     assert!(
         drain(&mut bystander_rx).is_empty(),

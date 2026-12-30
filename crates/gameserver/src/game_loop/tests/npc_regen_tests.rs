@@ -45,91 +45,41 @@ fn regen(world: &mut World, n: usize) {
     }
 }
 
-// ---------------------------------------------------------------------------
-
+/// NPC regen is the bare template value — no levelMod, no CON bonus, no
+/// standing multiplier (all of those live inside Java's isPlayer() branch) —
+/// times the configured multiplier, which is a raid boss's own.
 #[test]
-fn a_wounded_mob_heals_at_its_template_rate() {
-    let (mut world, _db, _l) = regen_world();
-    let oid = place(&mut world, MOB_ID, 500.0);
+fn a_wounded_npc_heals_at_its_template_rate() {
+    for (label, npc_id, raid_multiplier, healed_to) in [
+        ("a mob", MOB_ID, 1.0, 508.5),
+        ("a mob, raids doubled", MOB_ID, 2.0, 508.5),
+        ("a raid boss, raids doubled", RAID_ID, 2.0, 517.0),
+    ] {
+        let (mut world, _db, _l) = regen_world();
+        world.cfg.npc.raid_hp_regen_multiplier = raid_multiplier;
+        world.cfg.npc.hp_regen_multiplier = 1.0;
+        let oid = place(&mut world, npc_id, 500.0);
+        world.vitals_mut(oid).cur_mp = 100.0;
 
-    regen(&mut world, 1);
+        regen(&mut world, 1);
 
-    // NPC regen is the bare template value — no levelMod, no CON bonus, no
-    // standing multiplier (all of those live inside Java's isPlayer() branch).
-    assert_eq!(
-        hp(&world, oid),
-        508.5,
-        "one tick of the template's 8.5 hpRegen"
-    );
+        assert_eq!(hp(&world, oid), healed_to, "{label}: 8.5 hpRegen");
+        assert_eq!(mp_of(&world, oid), 102.0, "{label}: 2.0 mpRegen");
+    }
 }
 
 #[test]
-fn regen_stops_at_full_hp() {
-    let (mut world, _db, _l) = regen_world();
-    let oid = place(&mut world, MOB_ID, 995.0);
-    let max = world.vitals(oid).max_hp as f64;
-
-    regen(&mut world, 5);
-
-    assert_eq!(hp(&world, oid), max, "clamped at max, never above");
-}
-
-#[test]
-fn a_dead_mob_does_not_regenerate() {
-    let (mut world, _db, _l) = regen_world();
-    let oid = place(&mut world, MOB_ID, 0.0);
-    world.vitals_mut(oid).dead = true;
-
-    regen(&mut world, 5);
-
-    assert_eq!(hp(&world, oid), 0.0, "a corpse stays at 0");
-}
-
-#[test]
-fn mp_regenerates_too() {
-    let (mut world, _db, _l) = regen_world();
-    let oid = place(&mut world, MOB_ID, 500.0);
-    world.vitals_mut(oid).cur_mp = 100.0;
-
-    regen(&mut world, 1);
-
-    assert_eq!(
-        mp_of(&world, oid),
-        102.0,
-        "one tick of the template's 2.0 mpRegen"
-    );
-}
-
-#[test]
-fn a_raid_boss_uses_the_raid_multiplier() {
-    let (mut world, _db, _l) = regen_world();
-    world.cfg.npc.raid_hp_regen_multiplier = 2.0; // dist ships 1.0; exercise the branch
-    world.cfg.npc.hp_regen_multiplier = 1.0;
-    let oid = place(&mut world, RAID_ID, 500.0);
-
-    regen(&mut world, 1);
-
-    assert_eq!(
-        hp(&world, oid),
-        517.0,
-        "8.5 x the raid multiplier, not the ordinary one"
-    );
-}
-
-#[test]
-fn an_ordinary_mob_ignores_the_raid_multiplier() {
-    let (mut world, _db, _l) = regen_world();
-    world.cfg.npc.raid_hp_regen_multiplier = 2.0;
-    world.cfg.npc.hp_regen_multiplier = 1.0;
-    let oid = place(&mut world, MOB_ID, 500.0);
-
-    regen(&mut world, 1);
-
-    assert_eq!(
-        hp(&world, oid),
-        508.5,
-        "a Monster uses the plain multiplier"
-    );
+fn regen_stops_at_full_hp_and_never_starts_on_a_corpse() {
+    for (label, from, dead, to) in [
+        ("nearly full", 995.0, false, 1000.0),
+        ("dead", 0.0, true, 0.0),
+    ] {
+        let (mut world, _db, _l) = regen_world();
+        let oid = place(&mut world, MOB_ID, from);
+        world.vitals_mut(oid).dead = dead;
+        regen(&mut world, 5);
+        assert_eq!(hp(&world, oid), to, "{label}");
+    }
 }
 
 #[test]
@@ -150,50 +100,34 @@ fn regen_continues_during_combat() {
     assert_eq!(hp(&world, oid), 508.5, "an engaged mob still regenerates");
 }
 
+/// Nearby clients get the refreshed HP bar of a healing mob, and nothing about
+/// one at full HP/MP: every such NPC in the world would otherwise emit a
+/// StatusUpdate every 3 s, tens of thousands of packets for no visible change.
 #[test]
-fn healing_broadcasts_the_hp_bar() {
-    let (mut world, _db, _l) = regen_world();
-    let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let _oid = place(&mut world, MOB_ID, 500.0);
-    let _ = drain(&mut out);
-
-    regen(&mut world, 1);
-
-    let packets = drain(&mut out);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p.first() == Some(&server_packets::opcodes::STATUS_UPDATE)),
-        "nearby clients need the refreshed HP bar"
-    );
-}
-
-#[test]
-fn a_full_hp_mob_broadcasts_nothing() {
-    // Otherwise every full-HP NPC in the world would emit a StatusUpdate every
-    // 3 s — tens of thousands of packets for no visible change.
+fn only_a_healing_mob_broadcasts_its_hp_bar() {
     let (mut world, _db, _l) = regen_world();
     let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let oid = place(&mut world, MOB_ID, 500.0);
-    world.vitals_mut(oid).cur_hp = world.vitals(oid).max_hp as f64;
-    world.vitals_mut(oid).cur_mp = world.vitals(oid).max_mp as f64;
-    let _ = drain(&mut out);
+    drain(&mut out);
 
-    regen(&mut world, 3);
-
-    let packets = drain(&mut out);
+    regen(&mut world, 1);
     assert!(
-        !packets
-            .iter()
-            .any(|p| p.first() == Some(&server_packets::opcodes::STATUS_UPDATE)),
-        "a mob at full HP/MP must be skipped entirely"
+        has_opcode(&drain(&mut out), server_packets::opcodes::STATUS_UPDATE),
+        "wounded"
+    );
+
+    world.vitals_mut(oid).cur_hp = 1000.0;
+    regen(&mut world, 3);
+    assert!(
+        !has_opcode(&drain(&mut out), server_packets::opcodes::STATUS_UPDATE),
+        "full"
     );
 }
 
 /// `<vitals hpRegen mpRegen>`: both rates reach the template, each its own.
 #[test]
 fn a_template_reads_both_regen_rates() {
-    let data = crate::game_loop::testutils::with_datapack_file(
+    let data = with_datapack_file(
         data::npc_data::NPCS_DIR,
         r#"<list><npc id="43002" level="20" type="Monster" name="Regen">
             <stats><vitals hp="1000" hpRegen="8.5" mp="500" mpRegen="3.25" /></stats>
@@ -214,7 +148,6 @@ fn regen_buffs_move_an_npcs_rate() {
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 500.0);
     world.vitals_mut(oid).cur_mp = 100.0;
-    let effect = |stat, mode, amount| stat_modifier(stat, mode, amount);
     world.objects.add_components(
         &oid,
         data::model::components::skills::Buffs(vec![
@@ -222,9 +155,9 @@ fn regen_buffs_move_an_npcs_rate() {
                 1,
                 1,
                 vec![
-                    effect(Stat::RegenerateHpRate, StatModifierType::Per, 100.0),
-                    effect(Stat::RegenerateHpRate, StatModifierType::Diff, 1.5),
-                    effect(Stat::RegenerateMpRate, StatModifierType::Per, 100.0),
+                    stat_modifier(Stat::RegenerateHpRate, StatModifierType::Per, 100.0),
+                    stat_modifier(Stat::RegenerateHpRate, StatModifierType::Diff, 1.5),
+                    stat_modifier(Stat::RegenerateMpRate, StatModifierType::Per, 100.0),
                 ],
             ),
         ]),

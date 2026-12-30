@@ -42,12 +42,9 @@ fn attr_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn inv(world: &World) -> &Inventory {
-    world.bag(PLAYER)
-}
-
 fn attr_of(world: &World, oid: i32, el: Element) -> Option<i32> {
-    inv(world)
+    world
+        .bag(PLAYER)
         .by_object_id(oid)
         .and_then(|it| it.attributes.get(el))
 }
@@ -72,7 +69,7 @@ fn ints(values: &[i32]) -> Vec<u8> {
 
 /// Use the stone, then answer the window with `count` stones on `target`.
 fn use_stone(world: &mut World, target: i32, count: i64) {
-    items::handle_use_item(world, CID, &use_item_body(STONE_OID));
+    use_item(world, STONE_OID);
     attributes::handle_enchant_item_attribute(world, CID, &enchant_body(target, count));
 }
 
@@ -86,7 +83,7 @@ fn stones_roll_one_by_one_and_all_are_spent() {
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 5);
     drain(&mut rx);
 
-    items::handle_use_item(&mut world, CID, &use_item_body(STONE_OID));
+    use_item(&mut world, STONE_OID);
     let window = find_ex_opcode(&mut rx, opcodes::EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM)
         .expect("the stone's window opens");
     // id, count, six flags (fire first), max level, one item: the mace.
@@ -106,12 +103,12 @@ fn stones_roll_one_by_one_and_all_are_spent() {
     );
 
     // S grade weapon stone: 50 %. Success, failure, success.
-    world.forced_rolls.borrow_mut().extend([0, 99, 0]);
+    world.force_rolls([0, 99, 0]);
     attributes::handle_enchant_item_attribute(&mut world, CID, &enchant_body(MACE_OID, 3));
 
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(25));
     assert_eq!(
-        inv(&world).count_of(FIRE_STONE),
+        world.bag(PLAYER).count_of(FIRE_STONE),
         2,
         "all three stones spent"
     );
@@ -146,10 +143,10 @@ fn all_failures_report_result_two() {
     give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 1);
     drain(&mut rx);
-    world.forced_rolls.borrow_mut().push_back(99);
+    world.force_roll(99);
     use_stone(&mut world, MACE_OID, 1);
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), None);
-    assert_eq!(inv(&world).count_of(FIRE_STONE), 0);
+    assert_eq!(world.bag(PLAYER).count_of(FIRE_STONE), 0);
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::YOU_HAVE_FAILED_TO_ADD_ELEMENTAL_POWER));
     let result = out
@@ -167,18 +164,18 @@ fn a_stone_stops_at_its_cap() {
     give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 5);
     set_attr(&mut world, MACE_OID, Element::Fire, 148);
-    world.forced_rolls.borrow_mut().extend([0, 0]);
+    world.force_rolls([0, 0]);
     use_stone(&mut world, MACE_OID, 2);
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(150));
     assert_eq!(
-        inv(&world).count_of(FIRE_STONE),
+        world.bag(PLAYER).count_of(FIRE_STONE),
         4,
         "the second stone found nothing to add and was not spent"
     );
     drain(&mut rx);
 
     use_stone(&mut world, MACE_OID, 1);
-    assert_eq!(inv(&world).count_of(FIRE_STONE), 4);
+    assert_eq!(world.bag(PLAYER).count_of(FIRE_STONE), 4);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED
@@ -194,10 +191,10 @@ fn a_weapon_with_another_element_refuses_the_stone() {
     give_item(&mut world, PLAYER, STONE_OID, WATER_STONE, 1);
     set_attr(&mut world, MACE_OID, Element::Fire, 25);
     drain(&mut rx);
-    world.forced_rolls.borrow_mut().push_back(0);
+    world.force_roll(0);
     use_stone(&mut world, MACE_OID, 1);
     assert_eq!(attr_of(&world, MACE_OID, Element::Water), None);
-    assert_eq!(inv(&world).count_of(WATER_STONE), 1);
+    assert_eq!(world.bag(PLAYER).count_of(WATER_STONE), 1);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::ANOTHER_ELEMENTAL_POWER_HAS_ALREADY_BEEN_ADDED_THIS_ELEMENTAL_POWER_CANNOT_BE_ADDED
@@ -213,7 +210,7 @@ fn armor_takes_the_opposite_element() {
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 1);
     drain(&mut rx);
     // S armor stone: 60 %.
-    world.forced_rolls.borrow_mut().push_back(59);
+    world.force_roll(59);
     use_stone(&mut world, PLATE_OID, 1);
     assert_eq!(attr_of(&world, PLATE_OID, Element::Water), Some(6));
     assert_eq!(attr_of(&world, PLATE_OID, Element::Fire), None);
@@ -233,7 +230,7 @@ fn a_stone_on_the_worn_weapon_moves_the_stats() {
     );
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 1);
     drain(&mut rx);
-    world.forced_rolls.borrow_mut().push_back(0);
+    world.force_roll(0);
     use_stone(&mut world, MACE_OID, 1);
     let mods = world.comp::<StatModifiers>(PLAYER);
     assert_eq!(mods.item_elements.weapon, Some(Element::Fire));
@@ -252,7 +249,7 @@ fn cancelling_the_window_spends_nothing() {
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 1);
     drain(&mut rx);
     use_stone(&mut world, -1, 1);
-    assert_eq!(inv(&world).count_of(FIRE_STONE), 1);
+    assert_eq!(world.bag(PLAYER).count_of(FIRE_STONE), 1);
     assert!(
         !world
             .objects
@@ -270,7 +267,7 @@ fn cancelling_the_window_spends_nothing() {
 fn the_window_blocks_other_item_windows() {
     let (mut world, mut rx) = attr_world();
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 2);
-    items::handle_use_item(&mut world, CID, &use_item_body(STONE_OID));
+    use_item(&mut world, STONE_OID);
     assert!(crate::game_loop::helpers::has_item_request(&world, PLAYER));
     drain(&mut rx);
     crate::game_loop::items::enchant::open(&mut world, CID, PLAYER, STONE_OID);
@@ -288,7 +285,7 @@ fn the_window_blocks_other_item_windows() {
     const SECOND_STONE_OID: i32 = STONE_OID + 50;
     give_item(&mut world, PLAYER, SECOND_STONE_OID, WATER_STONE, 1);
     drain(&mut rx);
-    items::handle_use_item(&mut world, CID, &use_item_body(SECOND_STONE_OID));
+    use_item(&mut world, SECOND_STONE_OID);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN
@@ -320,7 +317,7 @@ fn removal_charges_and_strips_the_element() {
 
     attributes::handle_remove_item_attribute(&mut world, CID, &ints(&[MACE_OID, 0]));
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), None);
-    assert_eq!(inv(&world).adena(), 20_000);
+    assert_eq!(world.bag(PLAYER).adena(), 20_000);
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::S1_S_S2_ATTRIBUTE_HAS_BEEN_REMOVED));
     assert!(
@@ -331,7 +328,7 @@ fn removal_charges_and_strips_the_element() {
     set_attr(&mut world, MACE_OID, Element::Fire, 25);
     attributes::handle_remove_item_attribute(&mut world, CID, &ints(&[MACE_OID, 0]));
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(25));
-    assert_eq!(inv(&world).adena(), 20_000);
+    assert_eq!(world.bag(PLAYER).adena(), 20_000);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_DO_NOT_HAVE_ENOUGH_FUNDS_TO_CANCEL_THIS_ATTRIBUTE
@@ -348,7 +345,7 @@ fn the_change_crystal_moves_the_power() {
     set_attr(&mut world, MACE_OID, Element::Fire, 150);
     drain(&mut rx);
 
-    items::handle_use_item(&mut world, CID, &use_item_body(CRYSTAL_OID));
+    use_item(&mut world, CRYSTAL_OID);
     let lists: Vec<_> = drain(&mut rx)
         .into_iter()
         .filter(|p| is_ex(p, opcodes::EX_CHANGE_ATTRIBUTE_ITEM_LIST))
@@ -377,7 +374,7 @@ fn the_change_crystal_moves_the_power() {
     );
     assert_eq!(attr_of(&world, MACE_OID, Element::Water), Some(150));
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), None);
-    assert_eq!(inv(&world).count_of(CHANGE_CRYSTAL), 0);
+    assert_eq!(world.bag(PLAYER).count_of(CHANGE_CRYSTAL), 0);
     let out = drain(&mut rx);
     assert!(has_sm(
         &out,
@@ -401,19 +398,31 @@ fn the_change_validates_before_spending() {
     drain(&mut rx);
 
     attributes::handle_change_attribute_item(&mut world, CID, &ints(&[57, MACE_OID, 1]));
-    assert_eq!(inv(&world).adena(), 1_000, "adena is no change crystal");
+    assert_eq!(
+        world.bag(PLAYER).adena(),
+        1_000,
+        "adena is no change crystal"
+    );
     attributes::handle_change_attribute_item(
         &mut world,
         CID,
         &ints(&[CHANGE_CRYSTAL, MACE_OID, Element::Fire.index() as i32]),
     );
-    assert_eq!(inv(&world).count_of(CHANGE_CRYSTAL), 1, "fire to fire");
+    assert_eq!(
+        world.bag(PLAYER).count_of(CHANGE_CRYSTAL),
+        1,
+        "fire to fire"
+    );
     attributes::handle_change_attribute_item(
         &mut world,
         CID,
         &ints(&[CHANGE_CRYSTAL, MACE_OID, 9]),
     );
-    assert_eq!(inv(&world).count_of(CHANGE_CRYSTAL), 1, "no element 9");
+    assert_eq!(
+        world.bag(PLAYER).count_of(CHANGE_CRYSTAL),
+        1,
+        "no element 9"
+    );
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(150));
     let fails = drain(&mut rx)
         .into_iter()
@@ -438,7 +447,8 @@ fn admin_setlw_sets_and_clears() {
     gm(&mut world, 1, "setlw fire 150");
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(150));
     assert_eq!(
-        inv(&world)
+        world
+            .bag(PLAYER)
             .paperdoll_item(PaperdollSlot::RHand)
             .map(|i| i.object_id),
         Some(MACE_OID),
@@ -448,7 +458,8 @@ fn admin_setlw_sets_and_clears() {
 
     gm(&mut world, 1, "setlw none 0");
     assert!(
-        inv(&world)
+        world
+            .bag(PLAYER)
             .by_object_id(MACE_OID)
             .unwrap()
             .attributes
@@ -467,7 +478,8 @@ fn admin_setlw_sets_and_clears() {
 
     gm(&mut world, 1, "setlw fire 451");
     assert!(
-        inv(&world)
+        world
+            .bag(PLAYER)
             .by_object_id(MACE_OID)
             .unwrap()
             .attributes
@@ -484,7 +496,7 @@ fn attributes_survive_rows_and_moves() {
     set_attr(&mut world, PLATE_OID, Element::Water, 30);
     set_attr(&mut world, PLATE_OID, Element::Earth, 12);
 
-    let rows = inv(&world).to_rows();
+    let rows = world.bag(PLAYER).to_rows();
     let back = Inventory::from_rows(&rows);
     let plate = back.by_object_id(PLATE_OID).unwrap();
     assert_eq!(plate.attributes.get(Element::Water), Some(30));
@@ -495,7 +507,7 @@ fn attributes_survive_rows_and_moves() {
         "insertion order kept"
     );
 
-    let src = *inv(&world).by_object_id(PLATE_OID).unwrap();
+    let src = *world.bag(PLAYER).by_object_id(PLATE_OID).unwrap();
     let mut other = Inventory::new();
     other.insert_moved(&world.data.item_data, 9700, &src, 1);
     assert_eq!(

@@ -2,53 +2,42 @@
 
 use super::*;
 
-/// `//create_item 57 1000` puts 1000 adena in the GM's inventory.
+/// `//create_item 57 1000` and `//create_coin adena 100` fill the GM's bag; an
+/// unknown id answers "does not exist" and adds nothing.
 #[test]
-fn admin_create_item_adds_to_gm_inventory() {
+fn admin_create_item_and_coin_fill_the_gms_bag() {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7201, 100);
-    drain(&mut gm_rx);
 
     gm_cmd_confirmed(&mut world, "create_item 57 1000");
     assert_eq!(world.bag(7201).count_of(57), 1000, "1000 adena created");
+    gm(&mut world, 1, "create_coin adena 100");
+    assert_eq!(world.bag(7201).count_of(57), 1100, "100 more as a coin");
+
+    drain(&mut gm_rx);
+    gm_cmd_confirmed(&mut world, "create_item 99999999 5");
+    assert_eq!(
+        count_system_messages(&drain(&mut gm_rx)),
+        1,
+        "does-not-exist line"
+    );
+    assert_eq!(world.bag(7201).items().len(), 1, "only the adena");
 }
 
 /// `//delete_item <objectId> [count]` trims a stack by the item's object id,
-/// and a count of 0 destroys the whole stack (Java's `numval == 0`).
+/// and a count of 0 destroys the whole stack (Java's `numval == 0`). An object
+/// id nobody online owns is reported and changes nothing (Java's "Item doesn't
+/// have owner." / "Player is not online.").
 #[test]
-fn admin_delete_item_trims_a_stack_by_object_id() {
+fn admin_delete_item_goes_by_the_object_id() {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0200..0x4000_0300;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7211, 100);
-    drain(&mut gm_rx);
-
     gm_cmd_confirmed(&mut world, "create_item 57 1000");
-    fn inv(w: &World) -> &Inventory {
-        w.bag(7211)
-    }
     let adena_oid = item_oid(&world, 7211, 57);
-
-    // Partial: 400 off the 1000.
-    gm(&mut world, 1, &format!("delete_item {adena_oid} 400"));
-    assert_eq!(inv(&world).count_of(57), 600, "400 adena destroyed");
-
-    // Count 0 means the whole remaining stack.
-    gm(&mut world, 1, &format!("delete_item {adena_oid} 0"));
-    assert_eq!(inv(&world).count_of(57), 0, "stack destroyed outright");
-}
-
-/// `//delete_item` on an object id nobody online owns reports it and changes
-/// nothing (Java's "Item doesn't have owner." / "Player is not online.").
-#[test]
-fn admin_delete_item_rejects_unowned_object_id() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0300..0x4000_0400;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7212, 100);
-    gm_cmd_confirmed(&mut world, "create_item 57 50");
     drain(&mut gm_rx);
 
     gm(&mut world, 1, "delete_item 123456789 1");
@@ -57,7 +46,13 @@ fn admin_delete_item_rejects_unowned_object_id() {
         1,
         "one message, no destruction"
     );
-    assert_eq!(world.bag(7212).count_of(57), 50, "inventory untouched");
+    assert_eq!(world.bag(7211).count_of(57), 1000, "inventory untouched");
+
+    gm(&mut world, 1, &format!("delete_item {adena_oid} 400"));
+    assert_eq!(world.bag(7211).count_of(57), 600, "400 adena destroyed");
+
+    gm(&mut world, 1, &format!("delete_item {adena_oid} 0"));
+    assert_eq!(world.bag(7211).count_of(57), 0, "stack destroyed outright");
 }
 
 /// `//delete_quest_item <itemId> [count] [charName]`: no count clears the lot,
@@ -74,12 +69,7 @@ fn admin_delete_quest_item_by_template_id() {
     inventory::add_inventory_item(&mut world, 7214, 57, 10);
     drain(&mut gm_rx);
 
-    let held = |w: &World, oid: i32| {
-        w.objects
-            .get_component::<Inventory>(&oid)
-            .map(|i| i.count_of(57))
-            .unwrap_or(0)
-    };
+    let held = |w: &World, oid: i32| w.bag(oid).count_of(57);
     assert_eq!(held(&world, 7214), 10, "target stocked");
 
     // A count trims the target's stack.
@@ -103,22 +93,6 @@ fn admin_delete_quest_item_by_template_id() {
     gm(&mut world, 1, "delete_quest_item 2716");
     assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1, "one message");
     assert_eq!(held(&world, 7213), 8, "nothing destroyed");
-}
-
-/// `//create_item` with a bogus id answers "does not exist" and adds nothing.
-#[test]
-fn admin_create_item_rejects_unknown_id() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7204, 100);
-    drain(&mut gm_rx);
-
-    gm_cmd_confirmed(&mut world, "create_item 99999999 5");
-    assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "does-not-exist line"
-    );
 }
 
 /// `//setew <n>` sets the enchant level of the equipped weapon.
@@ -158,17 +132,4 @@ fn admin_setew_without_weapon_is_silent_and_reopens_the_menu() {
     // The test world has no html root: the page answers with its own path.
     let html = last_admin_html(&out).expect("the menu reopens");
     assert!(html.contains("data/html/admin/enchant.htm"), "{html}");
-}
-
-/// `//create_coin adena <n>` gives adena (item 57) to the GM.
-#[test]
-fn admin_create_coin_gives_adena() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0100;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8911, 100);
-    drain(&mut gm_rx);
-    gm(&mut world, 1, "create_coin adena 100");
-    let inv = world.bag(8911);
-    assert_eq!(inv.count_of(57), 100, "adena added");
 }

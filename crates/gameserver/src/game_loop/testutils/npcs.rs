@@ -350,3 +350,37 @@ pub(crate) fn spawn_line_template(
         }],
     }
 }
+
+/// The living NPCs with any of `ids`.
+pub(crate) fn living_any(world: &World, ids: &[i32]) -> Vec<i32> {
+    ids.iter().flat_map(|&id| living(world, id)).collect()
+}
+
+pub(crate) fn has_script_timer(world: &World, script: &str, event: &str, npc: i32) -> bool {
+    world.script_timers.has_on_npc(script, event, npc)
+}
+
+/// Java `Npc.getScriptValue`.
+#[track_caller]
+pub(crate) fn script_value(world: &World, npc: i32) -> i32 {
+    world.comp::<model::npc::Npc>(npc).script_value
+}
+
+/// Change the template `npc_id` in place.
+pub(crate) fn edit_npc(
+    world: &mut World,
+    npc_id: i32,
+    change: impl FnOnce(&mut data::npc_data::NpcTemplate),
+) {
+    let mut t = world.data.npc_data.get(npc_id).unwrap().clone();
+    change(&mut t);
+    world.data.npc_data.insert_for_test(t);
+}
+
+/// The test monster 40001 at `(x, y, 0)` with `hp`.
+pub(crate) fn spawn_monster(world: &mut World, oid: i32, x: i32, y: i32, hp: i32) {
+    add_test_npc(world, oid, 40001, "Monster", 5, x, y, 0);
+    let v = world.vitals_mut(oid);
+    v.max_hp = hp;
+    v.cur_hp = f64::from(hp);
+}

@@ -71,7 +71,7 @@ fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     give_ensouled_mace(&mut world);
     drain(&mut rx);
 
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
+    use_item(&mut world, MACE_OID);
     assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
     assert_eq!(option_skill(&world, TYRR_SKILL), Some(1));
     assert!(pumped(&world, MIGHT_SKILL), "Might's P. Atk. is pumped");
@@ -80,7 +80,7 @@ fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
         "never filed in the persisted book"
     );
 
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
+    use_item(&mut world, MACE_OID);
     assert_eq!(option_skill(&world, MIGHT_SKILL), None);
     assert_eq!(option_skill(&world, TYRR_SKILL), None);
     assert!(!pumped(&world, MIGHT_SKILL), "the pump buff goes with it");
@@ -96,7 +96,7 @@ fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
     give_ensouled_mace(&mut world);
     drain(&mut rx);
 
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
+    use_item(&mut world, MACE_OID);
     assert!(
         world.bag(PLAYER).paperdoll_slot_of(MACE_OID).is_some(),
         "worn all the same"
@@ -117,7 +117,7 @@ fn destroying_the_worn_weapon_clears_its_skills() {
     set_expertise(&mut world, 5);
     give_ensouled_mace(&mut world);
     drain(&mut rx);
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
+    use_item(&mut world, MACE_OID);
     assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
 
     items::destroy_item_by_object_id(&mut world, PLAYER, MACE_OID, 1);
@@ -227,14 +227,6 @@ fn extraction_body(item_oid: i32, slot_type: u8, position: u8) -> Vec<u8> {
     w.into_bytes()
 }
 
-fn give(world: &mut World, oid: i32, item_id: i32, count: i64) {
-    let World { objects, data, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .add_item(&data.item_data, oid, item_id, count);
-}
-
 fn slots(world: &World, oid: i32) -> ([i32; 2], i32) {
     world
         .objects
@@ -242,10 +234,6 @@ fn slots(world: &World, oid: i32) -> ([i32; 2], i32) {
         .and_then(|inv| inv.by_object_id(oid))
         .map(|it| (it.ensoul_options, it.ensoul_special_option))
         .unwrap()
-}
-
-fn count(world: &World, item_id: i32) -> i64 {
-    crate::game_loop::character::inventory::count_of(world, PLAYER, item_id)
 }
 
 fn ensoul_result(packets: &[Vec<u8>]) -> Option<Vec<u8>> {
@@ -261,13 +249,13 @@ fn ensoul_result(packets: &[Vec<u8>]) -> Option<Vec<u8>> {
 #[test]
 fn ensouling_fills_both_slots_and_takes_the_fees() {
     let (mut world, mut rx) = ensoul_world();
-    give(&mut world, MACE_OID, ARCANA_MACE, 1);
-    give(&mut world, STONE_OID, MIGHT_STONE, 1);
-    give(&mut world, MYSTIC_OID, TYRR_STONE, 1);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 30);
+    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
+    give_item(&mut world, PLAYER, STONE_OID, MIGHT_STONE, 1);
+    give_item(&mut world, PLAYER, MYSTIC_OID, TYRR_STONE, 1);
+    give_item(&mut world, PLAYER, GEMS_OID, S_GEMSTONE, 30);
     drain(&mut rx);
 
-    crate::game_loop::items::ensoul::handle_request_item_ensoul(
+    ensoul::handle_request_item_ensoul(
         &mut world,
         CID,
         &ensoul_body(
@@ -276,9 +264,9 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
         ),
     );
     assert_eq!(slots(&world, MACE_OID), ([MIGHT, 0], TYRR));
-    assert_eq!(count(&world, MIGHT_STONE), 0);
-    assert_eq!(count(&world, TYRR_STONE), 0);
-    assert_eq!(count(&world, S_GEMSTONE), 30 - 19 - 7);
+    assert_eq!(count_of_item(&world, PLAYER, MIGHT_STONE), 0);
+    assert_eq!(count_of_item(&world, PLAYER, TYRR_STONE), 0);
+    assert_eq!(count_of_item(&world, PLAYER, S_GEMSTONE), 30 - 19 - 7);
     let mut expect = vec![1u8, 1];
     expect.extend_from_slice(&MIGHT.to_le_bytes());
     expect.push(1);
@@ -295,24 +283,28 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
 fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     let (mut world, mut rx) = ensoul_world();
     set_expertise(&mut world, 5);
-    give(&mut world, MACE_OID, ARCANA_MACE, 1);
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
+    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
+    use_item(&mut world, MACE_OID);
     set_expertise(&mut world, 0);
-    give(&mut world, STONE_OID, MIGHT_STONE, 2);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 29);
+    give_item(&mut world, PLAYER, STONE_OID, MIGHT_STONE, 2);
+    give_item(&mut world, PLAYER, GEMS_OID, S_GEMSTONE, 29);
     drain(&mut rx);
 
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
-    crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
+    ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
     assert!(pumped(&world, MIGHT_SKILL));
-    assert_eq!(count(&world, S_GEMSTONE), 10);
+    assert_eq!(count_of_item(&world, PLAYER, S_GEMSTONE), 10);
 
     // Option 16, another option on the same stone, over the filled slot.
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, 16)]);
-    crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
+    ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert_eq!(slots(&world, MACE_OID).0, [16, 0]);
-    assert_eq!(count(&world, S_GEMSTONE), 0, "the re-ensoul fee");
+    assert_eq!(
+        count_of_item(&world, PLAYER, S_GEMSTONE),
+        0,
+        "the re-ensoul fee"
+    );
     let replacement = world.data.ensoul.option(16).unwrap();
     let (skill_id, level) = (replacement.skill_id, replacement.skill_level);
     assert_ne!(skill_id, MIGHT_SKILL);
@@ -330,14 +322,14 @@ fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
 #[test]
 fn seated_refuses_and_frozen_only_complains() {
     let (mut world, mut rx) = ensoul_world();
-    give(&mut world, MACE_OID, ARCANA_MACE, 1);
-    give(&mut world, STONE_OID, MIGHT_STONE, 1);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 19);
+    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
+    give_item(&mut world, PLAYER, STONE_OID, MIGHT_STONE, 1);
+    give_item(&mut world, PLAYER, GEMS_OID, S_GEMSTONE, 19);
     drain(&mut rx);
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
 
     world.player_mut(PLAYER).sitting = true;
-    crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
+    ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_SEATED
@@ -352,7 +344,7 @@ fn seated_refuses_and_frozen_only_complains() {
             abnormal_type: "FREEZING".into(),
             ..data::model::skill::active_buff::ActiveBuff::passive_pump(1, 1, Vec::new())
         });
-    crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
+    ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_FROZEN
@@ -365,12 +357,12 @@ fn seated_refuses_and_frozen_only_complains() {
 #[test]
 fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
     let (mut world, mut rx) = ensoul_world();
-    give(&mut world, MACE_OID, ARCANA_MACE, 1);
-    give(&mut world, STONE_OID, MIGHT_STONE, 1);
-    give(&mut world, GEMS_OID, S_GEMSTONE, 19);
+    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
+    give_item(&mut world, PLAYER, STONE_OID, MIGHT_STONE, 1);
+    give_item(&mut world, PLAYER, GEMS_OID, S_GEMSTONE, 19);
     drain(&mut rx);
 
-    crate::game_loop::items::ensoul::handle_request_item_ensoul(
+    ensoul::handle_request_item_ensoul(
         &mut world,
         CID,
         &ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT), (1, 3, 0, 0)]),
@@ -392,20 +384,16 @@ fn extraction_does_nothing_without_a_removal_fee() {
     let ensoul = &mut world.data.ensoul;
     ensoul.insert_removal_fee_for_test(CrystalType::S, Vec::new());
     ensoul.insert_removal_fee_for_test(CrystalType::R99, vec![(57, 100)]);
-    give(&mut world, MACE_OID, ARCANA_MACE, 1);
-    give(&mut world, GEMS_OID, 57, 100);
+    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
+    give_item(&mut world, PLAYER, GEMS_OID, 57, 100);
     world
         .bag_mut(PLAYER)
         .set_ensoul_options(MACE_OID, [MIGHT, 0], 0);
     drain(&mut rx);
 
-    crate::game_loop::items::ensoul::handle_request_try_ensoul_extraction(
-        &mut world,
-        CID,
-        &extraction_body(MACE_OID, 1, 1),
-    );
+    ensoul::handle_request_try_ensoul_extraction(&mut world, CID, &extraction_body(MACE_OID, 1, 1));
     assert_eq!(slots(&world, MACE_OID).0, [MIGHT, 0]);
-    assert_eq!(count(&world, 57), 100, "nothing is paid");
+    assert_eq!(count_of_item(&world, PLAYER, 57), 100, "nothing is paid");
     assert!(drain(&mut rx).is_empty());
 }
 
@@ -421,26 +409,22 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
         .ensoul
         .insert_removal_fee_for_test(CrystalType::R99, vec![(57, 100)]);
     set_expertise(&mut world, 10);
-    give(&mut world, MACE_OID, HELIOS_SHAPER, 1);
-    give(&mut world, GEMS_OID, 57, 100);
+    give_item(&mut world, PLAYER, MACE_OID, HELIOS_SHAPER, 1);
+    give_item(&mut world, PLAYER, GEMS_OID, 57, 100);
     world
         .bag_mut(PLAYER)
         .set_ensoul_options(MACE_OID, [MIGHT, FOCUS], 0);
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
+    use_item(&mut world, MACE_OID);
     let moved_skill = world.data.ensoul.option(FOCUS).unwrap().skill_id;
     assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
     assert!(option_skill(&world, moved_skill).is_some());
     drain(&mut rx);
 
-    crate::game_loop::items::ensoul::handle_request_try_ensoul_extraction(
-        &mut world,
-        CID,
-        &extraction_body(MACE_OID, 1, 1),
-    );
+    ensoul::handle_request_try_ensoul_extraction(&mut world, CID, &extraction_body(MACE_OID, 1, 1));
     assert_eq!(slots(&world, MACE_OID).0, [FOCUS, 0]);
-    assert_eq!(count(&world, 57), 0);
+    assert_eq!(count_of_item(&world, PLAYER, 57), 0);
     assert_eq!(
-        count(&world, MIGHT_STONE),
+        count_of_item(&world, PLAYER, MIGHT_STONE),
         1,
         "the lowest stone listing Might"
     );
@@ -554,69 +538,60 @@ fn product_slots(world: &World, item_id: i32) -> Option<([i32; 2], i32)> {
         .map(|it| (it.ensoul_options, it.ensoul_special_option))
 }
 
-/// The window shows the paired item's options on the row, and the product
-/// inherits them.
+/// The window shows the paired item's options on the row. What the client
+/// echoes of them decides the trade:
+/// - every option the item has must be there, and the product inherits them;
+/// - J, fixed on purpose: an extra option passes, as in Java, but buys nothing.
+///   The Helios Shaper has two regular slots, so Java files Focus on it even
+///   though the mace never had it;
+/// - an id that names no option aborts before anything else, and closes the
+///   window.
 #[test]
-fn a_maintain_enchantment_upgrade_carries_the_soul_crystals() {
+fn the_echoed_soul_crystals_decide_a_maintain_enchantment_upgrade() {
+    use data::model::components::commerce::ActiveMultisell;
     const TALLUM_DLE: i32 = 6580;
-    let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, TALLUM_DLE);
-    let list = drain(&mut rx)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST)
-        .expect("the window");
-    let mut options = vec![1u8];
-    options.extend_from_slice(&MIGHT.to_le_bytes());
-    options.push(1);
-    options.extend_from_slice(&ENSOULED_SPECIAL.to_le_bytes());
-    assert!(
-        list.windows(options.len()).any(|w| w == options.as_slice()),
-        "the row shows the mace's options"
-    );
+    let carried = Some(([MIGHT, 0], ENSOULED_SPECIAL));
+    let cases: [(&str, i32, &[i32], Option<([i32; 2], i32)>); 4] = [
+        ("the item's own", TALLUM_DLE, &[MIGHT], carried),
+        ("one missing", TALLUM_DLE, &[], None),
+        ("one too many", HELIOS_SHAPER, &[MIGHT, FOCUS], carried),
+        ("an unknown one", TALLUM_DLE, &[MIGHT, 99_999], None),
+    ];
+    let mut shown = vec![1u8];
+    shown.extend_from_slice(&MIGHT.to_le_bytes());
+    shown.push(1);
+    shown.extend_from_slice(&ENSOULED_SPECIAL.to_le_bytes());
+    for (label, product, echo, result) in cases {
+        let (mut world, mut rx) = ensoul_world();
+        open_upgrade(&mut world, &mut rx, product);
+        let list = drain(&mut rx)
+            .into_iter()
+            .find(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST)
+            .expect("the window");
+        assert!(
+            list.windows(shown.len()).any(|w| w == shown.as_slice()),
+            "{label}: the row shows the mace's options"
+        );
+        assert!(world.objects.has_component::<ActiveMultisell>(&PLAYER));
 
-    crate::game_loop::commerce::multisell::handle_multi_sell_choose(
-        &mut world,
-        CID,
-        &choose_with_options(&[MIGHT], &[ENSOULED_SPECIAL]),
-    );
-    assert_eq!(count(&world, ARCANA_MACE), 0, "the mace was traded in");
-    assert_eq!(
-        product_slots(&world, TALLUM_DLE),
-        Some(([MIGHT, 0], ENSOULED_SPECIAL))
-    );
-}
-
-/// The echo must include every option the item has; leaving one out refuses.
-#[test]
-fn an_echo_missing_an_option_is_refused() {
-    let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, 6580);
-    crate::game_loop::commerce::multisell::handle_multi_sell_choose(
-        &mut world,
-        CID,
-        &choose_with_options(&[], &[ENSOULED_SPECIAL]),
-    );
-    assert_eq!(count(&world, ARCANA_MACE), 1, "nothing traded");
-}
-
-/// J, fixed on purpose: an echo with an extra option passes, as in Java, but
-/// buys nothing. The Helios Shaper has two regular slots, so Java files Focus
-/// on it even though the mace never had it.
-#[test]
-fn an_echo_with_an_extra_option_adds_no_soul_crystal() {
-    let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, HELIOS_SHAPER);
-    crate::game_loop::commerce::multisell::handle_multi_sell_choose(
-        &mut world,
-        CID,
-        &choose_with_options(&[MIGHT, FOCUS], &[ENSOULED_SPECIAL]),
-    );
-    assert_eq!(count(&world, ARCANA_MACE), 0);
-    assert_eq!(
-        product_slots(&world, HELIOS_SHAPER),
-        Some(([MIGHT, 0], ENSOULED_SPECIAL)),
-        "the mace's own and no more"
-    );
+        crate::game_loop::commerce::multisell::handle_multi_sell_choose(
+            &mut world,
+            CID,
+            &choose_with_options(echo, &[ENSOULED_SPECIAL]),
+        );
+        assert_eq!(product_slots(&world, product), result, "{label}: product");
+        assert_eq!(
+            count_of_item(&world, PLAYER, ARCANA_MACE),
+            i64::from(result.is_none()),
+            "{label}: the mace is traded in only with the product"
+        );
+        if label == "an unknown one" {
+            assert!(
+                !world.objects.has_component::<ActiveMultisell>(&PLAYER),
+                "{label}: the window closes"
+            );
+        }
+    }
 }
 
 /// A plain window on the same list pairs no item, so nothing checks the echo:
@@ -640,7 +615,7 @@ fn a_plain_maintain_window_carries_only_the_items_own_soul_crystals() {
             CID,
             &choose_with_options(&[FOCUS], &[ENSOULED_SPECIAL]),
         );
-        assert_eq!(count(&world, ARCANA_MACE), 0, "traded in");
+        assert_eq!(count_of_item(&world, PLAYER, ARCANA_MACE), 0, "traded in");
         let own = if ensouled {
             ([MIGHT, 0], ENSOULED_SPECIAL)
         } else {
@@ -648,24 +623,6 @@ fn a_plain_maintain_window_carries_only_the_items_own_soul_crystals() {
         };
         assert_eq!(product_slots(&world, HELIOS_SHAPER), Some(own));
     }
-}
-
-/// An echoed id that names no option aborts before anything else.
-#[test]
-fn an_unknown_echoed_option_closes_the_window() {
-    let (mut world, mut rx) = ensoul_world();
-    open_upgrade(&mut world, &mut rx, 6580);
-    crate::game_loop::commerce::multisell::handle_multi_sell_choose(
-        &mut world,
-        CID,
-        &choose_with_options(&[MIGHT, 99_999], &[ENSOULED_SPECIAL]),
-    );
-    assert_eq!(count(&world, ARCANA_MACE), 1);
-    assert!(
-        !world
-            .objects
-            .has_component::<data::model::components::commerce::ActiveMultisell>(&PLAYER)
-    );
 }
 
 /// On a normal window Java's display stand-in is the first unequipped

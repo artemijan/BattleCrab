@@ -10,6 +10,7 @@ use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, SPOT, appear, give_quest, npc_here, open_chat, raid, strike,
 };
+use data::model::components::combat::CoreAiDisabled;
 use data::model::components::player::AdminFlags;
 
 const SCRIPT: &str = "Lindvior";
@@ -42,7 +43,7 @@ fn within(world: &World) -> usize {
     RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
 }
 
-fn status(world: &World) -> i32 {
+fn lindvior_status(world: &World) -> i32 {
     grand_boss::status(world, LINDVIOR).unwrap()
 }
 
@@ -50,17 +51,12 @@ fn status(world: &World) -> i32 {
 fn to_generators(world: &mut World, kato: i32) -> Vec<i32> {
     event(world, kato, "KatoSicanus", "teleport");
     appear(world);
-    assert_eq!((within(world), status(world)), (RAID.len(), 1));
+    assert_eq!((within(world), lindvior_status(world)), (RAID.len(), 1));
     assert!(living(world, GENERATOR).is_empty());
     pass(world, 4);
     let generators = living(world, GENERATOR);
     assert_eq!((generators.len(), living(world, GUARD).len()), (4, 8));
     generators
-}
-
-fn put(world: &mut World, member: i32, (x, y, z): (i32, i32, i32)) {
-    set_position(world, member, (x, y, z));
-    world.set_player_region(member, data::model::region::region_of(x, y, z));
 }
 
 fn activate(world: &mut World, generators: &[i32]) {
@@ -89,7 +85,7 @@ fn to_lindvior(world: &mut World, kato: i32) -> i32 {
     keep_safe(world, &generators);
     for (i, member) in RAID.into_iter().enumerate() {
         let at = pos_of(world, generators[i % 4]).unwrap();
-        put(world, member, (at.0 + 100, at.1 + 10 * i as i32, at.2));
+        stand(world, member, (at.0 + 100, at.1 + 10 * i as i32, at.2));
     }
     for _ in 0..200 {
         pass(world, 1);
@@ -101,7 +97,7 @@ fn to_lindvior(world: &mut World, kato: i32) -> i32 {
 }
 
 #[test]
-fn kato_lets_a_raid_in() {
+fn kato_refuses_until_the_raid_is_right() {
     let (mut world, mut rx, kato) = altar();
     let refusal = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
         drain(rx);
@@ -133,15 +129,21 @@ fn kato_lets_a_raid_in() {
         refusal(&mut world, &mut rx).contains("impossible to enter"),
         "F239: nobody else while they are at the generators"
     );
-    // The raid leaves; his brood comes on, and does not keep the place shut.
+}
+
+/// The raid leaves; his brood comes on, and does not keep the place shut.
+#[test]
+fn an_altar_left_alone_opens_again() {
+    let (mut world, _rx, kato) = altar();
+    to_generators(&mut world, kato);
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, SPOT.0, SPOT.1, SPOT.2);
     }
     appear(&mut world);
     pass(&mut world, 880);
-    assert_eq!(status(&world), 1);
+    assert_eq!(lindvior_status(&world), 1);
     pass(&mut world, 31);
-    assert_eq!(status(&world), 0, "F239");
+    assert_eq!(lindvior_status(&world), 0, "F239");
     assert!(world.lindvior.is_none());
     for npc in [GENERATOR, GUARD, 25895, 25897] {
         assert!(living(&world, npc).is_empty(), "{npc}");
@@ -172,10 +174,10 @@ fn a_generator_lost_is_the_fight_lost() {
     npc_do_die(&mut world, generators[2], 0);
     assert!(living(&world, GUARD).is_empty());
     pass(&mut world, 18);
-    assert_eq!((status(&world), within(&world)), (1, RAID.len()));
+    assert_eq!((lindvior_status(&world), within(&world)), (1, RAID.len()));
     pass(&mut world, 3);
     appear(&mut world);
-    assert_eq!((status(&world), within(&world)), (0, 0));
+    assert_eq!((lindvior_status(&world), within(&world)), (0, 0));
 }
 
 #[test]
@@ -183,12 +185,12 @@ fn lindvior_flies_lands_and_falls() {
     let (mut world, mut rx, kato) = altar();
     give_quest(&mut world, PLAYER, Q10453, "1");
     let mut dragon = to_lindvior(&mut world, kato);
-    assert_eq!(status(&world), 2);
+    assert_eq!(lindvior_status(&world), 2);
     assert!(living(&world, GENERATOR).is_empty() && living(&world, GUARD).is_empty());
     assert_eq!(living(&world, LIONEL).len(), 1);
     drain(&mut rx);
     for member in RAID {
-        put(&mut world, member, (CENTER.0 + 900, CENTER.1, CENTER.2));
+        stand(&mut world, member, (CENTER.0 + 900, CENTER.1, CENTER.2));
     }
     // Down to a quarter at one blow: every form still has its turn.
     for (form, ratio) in [(AIR, 0.79), (GROUND, 0.2), (AIR, 0.2), (LINDVIOR, 0.2)] {
@@ -202,7 +204,7 @@ fn lindvior_flies_lands_and_falls() {
     assert!((v.cur_hp / f64::from(v.max_hp) - 0.25).abs() < 0.01);
 
     npc_do_die(&mut world, dragon, PLAYER);
-    assert_eq!(status(&world), 3);
+    assert_eq!(lindvior_status(&world), 3);
     assert!(world.lindvior.is_none());
     assert_eq!(quest_cond(&world, PLAYER, Q10453), Some(2));
     pass(&mut world, 400);
@@ -213,30 +215,32 @@ fn lindvior_flies_lands_and_falls() {
     assert!(waits);
 }
 
-#[test]
-fn the_whirlwinds_come_and_go() {
-    let (mut world, _rx, kato) = altar();
-    let dragon = to_lindvior(&mut world, kato);
+/// Lindvior in the air at 79 %, and the raid well away from him.
+fn to_the_air(world: &mut World, kato: i32) -> i32 {
+    let dragon = to_lindvior(world, kato);
     for member in RAID {
-        put(&mut world, member, (CENTER.0 + 3000, CENTER.1, CENTER.2));
+        stand(world, member, (CENTER.0 + 3000, CENTER.1, CENTER.2));
     }
-    strike(&mut world, dragon, 0.79);
-    let dragon = living(&world, AIR)[0];
-    assert_eq!(living(&world, CYCLONE).len(), 5);
-    assert!(living(&world, GIANT).is_empty());
-    strike(&mut world, dragon, 0.74);
-    assert_eq!(living(&world, GIANT).len(), 1, "F239");
-    assert_eq!(living(&world, AIR), [dragon]);
+    strike(world, dragon, 0.79);
+    living(world, AIR)[0]
+}
 
-    // The small one throws whoever is near, and is spent; the rest stay.
-    let vortex = living(&world, CYCLONE)[0];
+/// The small one throws whoever is near, and is spent; the rest stay.
+#[test]
+fn a_small_whirlwind_throws_whoever_is_near() {
+    let (mut world, _rx, kato) = altar();
+    to_the_air(&mut world, kato);
+    let cyclones = living(&world, CYCLONE);
+    assert_eq!(cyclones.len(), 5);
+    assert!(living(&world, GIANT).is_empty());
+
+    let vortex = cyclones[0];
     let at = pos_of(&world, vortex).unwrap();
-    for oid in living(&world, CYCLONE) {
-        let still = data::model::components::combat::CoreAiDisabled;
-        world.objects.add_components(&oid, still);
+    for oid in cyclones {
+        world.objects.add_components(&oid, CoreAiDisabled);
         game_loop::space::position::stop_movement(&mut world, oid);
     }
-    put(&mut world, PLAYER, (at.0 + 100, at.1, at.2));
+    stand(&mut world, PLAYER, (at.0 + 100, at.1, at.2));
     handle_creature_see_sweep(&mut world);
     let near = |world: &World| {
         let (p, v) = (
@@ -255,17 +259,22 @@ fn the_whirlwinds_come_and_go() {
     assert!(!near(&world), "thrown");
     pass(&mut world, 6);
     assert!(is_dead(&world, vortex) || pos_of(&world, vortex).is_none());
+}
 
-    // The great one leaves a fifth, and never heals.
+/// The great one leaves a fifth, and never heals.
+#[test]
+fn the_giant_whirlwind_leaves_a_fifth() {
+    let (mut world, _rx, kato) = altar();
+    let dragon = to_the_air(&mut world, kato);
+    strike(&mut world, dragon, 0.74);
+    assert_eq!(living(&world, GIANT).len(), 1, "F239");
+    assert_eq!(living(&world, AIR), [dragon]);
+
     let giant = living(&world, GIANT)[0];
-    let still = data::model::components::combat::CoreAiDisabled;
-    world.objects.add_components(&giant, still);
-    let hp = |world: &mut World, member: i32, share: f64| {
+    world.objects.add_components(&giant, CoreAiDisabled);
+    for (member, share) in [(PLAYER, 1.0), (RAID[1], 0.05)] {
         let v = world.vitals_mut(member);
         v.cur_hp = f64::from(v.max_hp) * share;
-    };
-    for (member, share) in [(PLAYER, 1.0), (RAID[1], 0.05)] {
-        hp(&mut world, member, share);
         // Nothing but the giant may move their HP here.
         game_loop::helpers::update_admin_flags(&mut world, member, |f| f.invul = true);
     }
@@ -273,7 +282,7 @@ fn the_whirlwinds_come_and_go() {
     for _ in 0..11 {
         let at = pos_of(&world, giant).unwrap();
         for member in [PLAYER, RAID[1]] {
-            put(&mut world, member, at);
+            stand(&mut world, member, at);
         }
         pass(&mut world, 1);
     }

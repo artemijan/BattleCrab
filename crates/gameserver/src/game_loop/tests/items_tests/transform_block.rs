@@ -39,10 +39,10 @@ fn setup() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) {
 
 fn wear_sword(world: &mut World) {
     items::handle_use_item(world, 1, &use_item_body(SWORD_OID));
-    assert!(worn(world), "the sword went on");
+    assert!(wears_sword(world), "the sword went on");
 }
 
-fn worn(world: &World) -> bool {
+fn wears_sword(world: &World) -> bool {
     world.bag(PLAYER).paperdoll_slot_of(SWORD_OID).is_some()
 }
 
@@ -60,7 +60,7 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
     drain(&mut rx);
 
     items::handle_use_item(&mut world, 1, &use_item_body(SWORD_OID));
-    assert!(!worn(&world));
+    assert!(!wears_sword(&world));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS
@@ -129,7 +129,7 @@ fn the_unequip_gates() {
         .attack_end_tick = world.tick + 10;
     drain(&mut rx);
     items::handle_request_un_equip_item(&mut world, 1, &unequip_body());
-    assert!(worn(&world), "kept mid-swing");
+    assert!(wears_sword(&world), "kept mid-swing");
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_CHANGE_WEAPONS_DURING_AN_ATTACK
@@ -139,7 +139,7 @@ fn the_unequip_gates() {
     apply_transform(&mut world, PLAYER, FROG);
     drain(&mut rx);
     items::handle_request_un_equip_item(&mut world, 1, &unequip_body());
-    assert!(worn(&world), "blocked by the frog");
+    assert!(wears_sword(&world), "blocked by the frog");
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THAT_ITEM_CANNOT_BE_TAKEN_OFF
@@ -147,7 +147,7 @@ fn the_unequip_gates() {
 
     remove_transform(&mut world, PLAYER);
     items::handle_request_un_equip_item(&mut world, 1, &unequip_body());
-    assert!(!worn(&world));
+    assert!(!wears_sword(&world));
 }
 
 /// A force-equip weapon (combat flag, territory ward) stays on for a
@@ -162,7 +162,7 @@ fn a_force_equip_weapon_stays_on() {
     drain(&mut rx);
 
     items::handle_request_un_equip_item(&mut world, 1, &unequip_body());
-    assert!(worn(&world));
+    assert!(wears_sword(&world));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THAT_ITEM_CANNOT_BE_TAKEN_OFF

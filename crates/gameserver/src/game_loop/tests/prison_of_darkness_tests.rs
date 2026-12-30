@@ -15,7 +15,8 @@ const PARTY: [i32; 7] = [PLAYER, 7_801, 7_802, 7_803, 7_804, 7_805, 7_806];
 const ORBIS: (i32, i32, i32) = (213242, 53235, -8213);
 const LAIR: (i32, i32, i32) = (184972, 144176, -11755);
 
-fn pass(world: &mut World, seconds: u64) {
+/// Whoever a teleport left waiting appears each second, and the NPCs look round.
+fn pass_for_the_party(world: &mut World, seconds: u64) {
     for _ in 0..seconds {
         advance_world(world, 10);
         for client in 1..=7 {
@@ -51,7 +52,8 @@ fn here(world: &World, npc_id: i32) -> Vec<i32> {
         .collect()
 }
 
-fn at(world: &mut World, npc_id: i32) -> i32 {
+/// Take the player to the first living `npc_id` of the prison and open its chat.
+fn talk_to_the(world: &mut World, npc_id: i32) -> i32 {
     let npc = here(world, npc_id)[0];
     let to = pos_of(world, npc).unwrap();
     put(world, PLAYER, to);
@@ -81,7 +83,7 @@ fn party_inside() -> (World, UnboundedReceiver<bytes::Bytes>) {
         assert_eq!(instance_of(&world, member), id);
         assert_eq!(item_count(&world, member, FRAGMENT), 1);
     }
-    pass(&mut world, 1);
+    pass_for_the_party(&mut world, 1);
     (world, rx)
 }
 
@@ -96,7 +98,7 @@ fn the_garden_wants_everyones_record() {
 
     let device = here(&world, 32947)[0];
     let page = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, button: &str| {
-        at(world, 32947);
+        talk_to_the(world, 32947);
         drain(rx);
         event(world, device, SCRIPT, button);
         any_html(rx)
@@ -125,7 +127,7 @@ fn the_garden_wants_everyones_record() {
     assert!(near(&world, PLAYER, ORBIS) && near(&world, PARTY[1], ORBIS));
     assert!(!near(&world, PARTY[2], ORBIS));
     put(&mut world, PARTY[2], portal);
-    pass(&mut world, 1);
+    pass_for_the_party(&mut world, 1);
     assert!(near(&world, PARTY[2], ORBIS), "the portal sees them again");
 }
 
@@ -145,7 +147,7 @@ fn bombs_pawn_and_spezion() {
         (32953, 11, [false, false, true, false]),
     ] {
         assert_eq!(here(&world, bomb).len(), 1);
-        let npc = at(&mut world, bomb);
+        let npc = talk_to_the(&mut world, bomb);
         for _ in 0..2 {
             event(&mut world, npc, SCRIPT, "activateBomb");
         }
@@ -156,14 +158,14 @@ fn bombs_pawn_and_spezion() {
     game_loop::npc::death::npc_do_die(&mut world, pawn, PLAYER);
     assert_eq!(doors(&world), [false, false, false, true]);
 
-    let lattice = at(&mut world, 32955);
+    let lattice = talk_to_the(&mut world, 32955);
     event(&mut world, lattice, SCRIPT, "spezionTeleport");
     for member in PARTY {
         assert!(near(&world, member, LAIR));
     }
-    pass(&mut world, 1);
+    pass_for_the_party(&mut world, 1);
     drain(&mut rx);
-    let josephina = at(&mut world, 32956);
+    let josephina = talk_to_the(&mut world, 32956);
     assert!(any_html(&mut rx).contains("wake up Spezion"));
     event(&mut world, josephina, SCRIPT, "leaveInstance");
     assert_eq!(instance_of(&world, PLAYER), id, "not yet");
@@ -179,7 +181,7 @@ fn bombs_pawn_and_spezion() {
     let now = world.now_millis();
     assert!(world.instances.instance_time(PLAYER, 159, now).0.is_some());
     drain(&mut rx);
-    let josephina = at(&mut world, 32956);
+    let josephina = talk_to_the(&mut world, 32956);
     assert!(any_html(&mut rx).contains("Escape the Prison"));
     event(&mut world, josephina, SCRIPT, "leaveInstance");
     assert_eq!(instance_of(&world, PLAYER), 0);

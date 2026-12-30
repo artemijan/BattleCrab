@@ -14,48 +14,25 @@ fn one_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
+/// The menu targets a monster, not a friendly NPC; an object that is not
+/// there is answered with `ActionFailed`.
 #[test]
-fn the_target_menu_targets_an_attackable_mob() {
+fn the_target_menu_targets_only_an_attackable_npc() {
     let (mut world, mut rx) = one_player();
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 1050, 1000, -3000);
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_TARGET_ACTION_MENU,
-        &NPC_OID.to_le_bytes(),
-    );
-    assert_eq!(
-        crate::game_loop::combat::target::current(&world, PLAYER),
-        Some(NPC_OID)
-    );
-    drain(&mut rx);
-    world.tick += 10; // past the PlayerAction flood protector
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_TARGET_ACTION_MENU,
-        &12345i32.to_le_bytes(),
-    );
-    assert!(has_opcode(
-        &drain(&mut rx),
-        server_packets::opcodes::ACTION_FAIL
-    ));
-}
-
-#[test]
-fn the_target_menu_skips_a_friendly_npc() {
-    let (mut world, _rx) = one_player();
-    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 10, 1050, 1000, -3000);
-    send_ex(
-        &mut world,
-        1,
-        exop::REQUEST_TARGET_ACTION_MENU,
-        &NPC_OID.to_le_bytes(),
-    );
-    assert_eq!(
-        crate::game_loop::combat::target::current(&world, PLAYER),
-        None
-    );
+    let (friend, mob) = (NPC_OID, NPC_OID + 1);
+    add_test_npc(&mut world, friend, 30001, "Folk", 10, 1050, 1000, -3000);
+    add_test_npc(&mut world, mob, 20001, "Monster", 10, 1050, 1000, -3000);
+    let mut pick = |world: &mut World, object: i32| {
+        world.tick += 10; // past the PlayerAction flood protector
+        let body = object.to_le_bytes();
+        send_ex(world, 1, exop::REQUEST_TARGET_ACTION_MENU, &body);
+        let target = crate::game_loop::combat::target::current(world, PLAYER);
+        (target, drain(&mut rx))
+    };
+    assert_eq!(pick(&mut world, friend).0, None, "a friendly NPC");
+    assert_eq!(pick(&mut world, mob).0, Some(mob), "a monster");
+    let (_, sent) = pick(&mut world, 12_345);
+    assert!(has_opcode(&sent, server_packets::opcodes::ACTION_FAIL));
 }
 
 #[test]

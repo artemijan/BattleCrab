@@ -235,58 +235,41 @@ fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     (world, db, l)
 }
 
-/// At `rate = 100` the Bane strips every matching buff and nothing else.
+/// At `rate = 100` the Bane strips every matching buff and nothing else. At 0
+/// it strips nothing — proving the roll is actually consulted rather than the
+/// dispel being unconditional.
 #[test]
-fn certain_dispel_strips_every_matching_buff() {
-    let (mut world, _db, _l) = seed_dispel_world();
-    world.data.skill_data.insert_for_test(base_skill(
-        9420,
-        vec![SkillEffect::DispelBySlotProbability {
-            dispel: vec!["SPEED_UP".into(), "IMPROVE_SPEED_AVOID_UP".into()],
-            rate: 100,
-        }],
-    ));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+fn a_dispel_strips_the_listed_buffs_at_its_rate() {
+    for (rate, stripped) in [(100, true), (0, false)] {
+        let (mut world, _db, _l) = seed_dispel_world();
+        world.data.skill_data.insert_for_test(base_skill(
+            9420,
+            vec![SkillEffect::DispelBySlotProbability {
+                dispel: vec!["SPEED_UP".into(), "IMPROVE_SPEED_AVOID_UP".into()],
+                rate,
+            }],
+        ));
+        let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+        let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
-    for id in [9421, 9422, 9423] {
-        land_skill_on_target(&mut world, id, VICTIM);
-        assert!(has_buff(&world, VICTIM, id));
+        for id in [9421, 9422, 9423] {
+            land_skill_on_target(&mut world, id, VICTIM);
+            assert!(has_buff(&world, VICTIM, id));
+        }
+
+        land_skill_on_target(&mut world, 9420, VICTIM);
+        for id in [9421, 9422] {
+            assert_eq!(
+                has_buff(&world, VICTIM, id),
+                !stripped,
+                "matching buff {id} at rate {rate}"
+            );
+        }
+        assert!(
+            has_buff(&world, VICTIM, 9423),
+            "an unlisted abnormal type survives rate {rate}"
+        );
     }
-
-    land_skill_on_target(&mut world, 9420, VICTIM);
-    assert!(!has_buff(&world, VICTIM, 9421), "matching buff stripped");
-    assert!(
-        !has_buff(&world, VICTIM, 9422),
-        "both matching buffs stripped"
-    );
-    assert!(
-        has_buff(&world, VICTIM, 9423),
-        "an unlisted abnormal type survives"
-    );
-}
-
-/// At `rate = 0` nothing is stripped — proving the roll is actually consulted
-/// rather than the dispel being unconditional.
-#[test]
-fn zero_rate_dispel_strips_nothing() {
-    let (mut world, _db, _l) = seed_dispel_world();
-    world.data.skill_data.insert_for_test(base_skill(
-        9420,
-        vec![SkillEffect::DispelBySlotProbability {
-            dispel: vec!["SPEED_UP".into(), "IMPROVE_SPEED_AVOID_UP".into()],
-            rate: 0,
-        }],
-    ));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-
-    for id in [9421, 9422] {
-        land_skill_on_target(&mut world, id, VICTIM);
-    }
-    land_skill_on_target(&mut world, 9420, VICTIM);
-    assert!(has_buff(&world, VICTIM, 9421), "a 0% Bane strips nothing");
-    assert!(has_buff(&world, VICTIM, 9422));
 }
 
 /// Java's predicate is `!irreplaceable && Rnd.get(100) < rate && listed`: the
@@ -330,84 +313,87 @@ fn a_probability_dispel_rolls_for_unlisted_buffs_too() {
 ///
 /// Levels 1..4 of Stun Resistance (1259) grant 15/20/30/40 %, and the bonus is
 /// Java's `max(1.0 - defence, 0.05)` multiplier on the landing chance.
+///
+/// Two resistance buffs **stack additively** (Java `mergeDefenceTrait` sums),
+/// and a value of 100+ in the XML is not "100 % resist" but outright
+/// invulnerability — which is a different code path, and returns 0.
+///
+/// `removeDefenceTrait` forgets a trait only when its sum is back to exactly
+/// 0: a vulnerability (the dist's negative `DefenceTrait` values) that
+/// outlasts a resistance stays negative. The port dropped any sum at or below
+/// zero, so the vulnerability vanished with the resistance.
 #[test]
-fn stun_resistance_lowers_a_shock_debuffs_land_rate() {
+fn defence_traits_add_up_and_leave_one_by_one() {
     use crate::game_loop::skills::effects::{
         calc_general_trait_bonus, merge_defence_traits, remove_defence_traits,
     };
+    use data::model::components::stats::DefenceTraits;
     use data::model::skill::traits::TraitType;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // No buff → no resistance.
+    let chance = |world: &World, of: TraitType| {
+        calc_general_trait_bonus(world, ATTACKER_NO_TRAITS, 3001, of, false)
+    };
+    let near = |got: f64, expected: f64| (got - expected).abs() < 1e-9;
     assert_eq!(
-        calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Shock, false),
+        chance(&world, TraitType::Shock),
         1.0,
         "an unprotected target resists nothing"
     );
 
     // Stun Resistance level 3 = 30 %.
-    let traits = [(TraitType::Shock, 0.30)];
-    merge_defence_traits(&mut world, 3001, &traits);
+    let level_3 = [(TraitType::Shock, 0.30)];
+    merge_defence_traits(&mut world, 3001, &level_3);
     assert!(
-        (calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Shock, false)
-            - 0.70)
-            .abs()
-            < 1e-9,
+        near(chance(&world, TraitType::Shock), 0.70),
         "a SHOCK debuff lands at 70% of its chance"
     );
-    // …and only against that trait.
     assert_eq!(
-        calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Sleep, false),
+        chance(&world, TraitType::Sleep),
         1.0,
         "resisting stuns does nothing against sleep"
     );
-
-    // The resistance goes when the buff does.
-    remove_defence_traits(&mut world, 3001, &traits);
+    remove_defence_traits(&mut world, 3001, &level_3);
     assert_eq!(
-        calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Shock, false),
-        1.0
+        chance(&world, TraitType::Shock),
+        1.0,
+        "the resistance goes when the buff does"
     );
-}
 
-/// Two resistance buffs **stack additively** (Java `mergeDefenceTrait` sums),
-/// and a value of 100+ in the XML is not "100 % resist" but outright
-/// invulnerability — which is a different code path, and returns 0.
-#[test]
-fn defence_traits_stack_and_100_means_invulnerable() {
-    use crate::game_loop::skills::effects::{
-        calc_general_trait_bonus, merge_defence_traits, remove_defence_traits,
-    };
-    use data::model::skill::traits::TraitType;
-
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    merge_defence_traits(&mut world, 3001, &[(TraitType::Shock, 0.30)]);
-    merge_defence_traits(&mut world, 3001, &[(TraitType::Shock, 0.20)]);
+    let level_2 = [(TraitType::Shock, 0.20)];
+    merge_defence_traits(&mut world, 3001, &level_3);
+    merge_defence_traits(&mut world, 3001, &level_2);
     assert!(
-        (calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Shock, false)
-            - 0.50)
-            .abs()
-            < 1e-9,
+        near(chance(&world, TraitType::Shock), 0.50),
         "30% + 20% = 50%"
     );
-    // Removing one leaves the other.
-    remove_defence_traits(&mut world, 3001, &[(TraitType::Shock, 0.20)]);
+    remove_defence_traits(&mut world, 3001, &level_2);
     assert!(
-        (calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Shock, false)
-            - 0.70)
-            .abs()
-            < 1e-9
+        near(chance(&world, TraitType::Shock), 0.70),
+        "removing one leaves the other"
     );
 
     // Invulnerability is its own branch (`>= 1.0` → `mergeInvulnerableTrait`).
     merge_defence_traits(&mut world, 3001, &[(TraitType::Hold, 1.0)]);
     assert_eq!(
-        calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, 3001, TraitType::Hold, false),
+        chance(&world, TraitType::Hold),
         0.0,
         "invulnerable, not merely resistant"
+    );
+
+    let resistance = [(TraitType::Sleep, 0.05)];
+    merge_defence_traits(&mut world, 3001, &[(TraitType::Sleep, -0.11)]);
+    merge_defence_traits(&mut world, 3001, &resistance);
+    remove_defence_traits(&mut world, 3001, &resistance);
+    let left = world
+        .comp::<DefenceTraits>(3001)
+        .resist
+        .get(&TraitType::Sleep)
+        .copied();
+    assert!(
+        left.is_some_and(|v| near(v, -0.11)),
+        "the vulnerability outlives the resistance on top of it: {left:?}"
     );
 }
 
@@ -524,26 +510,4 @@ fn a_defence_trait_buff_installs_and_removes_its_resistance() {
         calc_general_trait_bonus(&world, ATTACKER_NO_TRAITS, CASTER, TraitType::Sleep, false),
         1.0
     );
-}
-
-/// `removeDefenceTrait` forgets a trait only when its sum is back to exactly
-/// 0: a vulnerability (the dist's negative `DefenceTrait` values) that
-/// outlasts a resistance stays negative. The port dropped any sum at or below
-/// zero, so the vulnerability vanished with the resistance.
-#[test]
-fn a_vulnerability_outlives_the_resistance_on_top_of_it() {
-    use crate::game_loop::skills::effects::{merge_defence_traits, remove_defence_traits};
-    use data::model::components::stats::DefenceTraits;
-    use model::skill::traits::TraitType;
-
-    let (mut world, _db, _l) = cast_test_world();
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-    merge_defence_traits(&mut world, VICTIM, &[(TraitType::Hold, -0.11)]);
-    merge_defence_traits(&mut world, VICTIM, &[(TraitType::Hold, 0.05)]);
-    remove_defence_traits(&mut world, VICTIM, &[(TraitType::Hold, 0.05)]);
-    let left = world
-        .objects
-        .get_component::<DefenceTraits>(&VICTIM)
-        .and_then(|dt| dt.resist.get(&TraitType::Hold).copied());
-    assert!(left.is_some_and(|v| (v + 0.11).abs() < 1e-9), "{left:?}");
 }

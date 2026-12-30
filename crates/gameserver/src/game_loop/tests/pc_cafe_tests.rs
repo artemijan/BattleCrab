@@ -203,42 +203,31 @@ fn the_exp_award_is_a_ten_thousandth_of_the_exp() {
     );
 }
 
-/// **The two modes are mutually exclusive.** `givePcCafePoint`'s very first
-/// guard is `PC_CAFE_RETAIL_LIKE`, so on this dist's configuration (retail-like
-/// on) no amount of killing earns anything.
-#[test]
-fn the_exp_award_is_dead_while_retail_like_is_on() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    enable(&mut world, true);
-
-    pc_cafe::give_point(&mut world, PLAYER, 10_000_000.0);
-    assert_eq!(points(&world), 0);
-}
-
-/// No points from a peace, PVP or siege zone, and none while jailed.
+/// No points in a peace, PVP or siege zone nor while jailed, and **none at all
+/// with `PC_CAFE_RETAIL_LIKE` on** (this dist's setting): the two modes are
+/// mutually exclusive, and that is `givePcCafePoint`'s very first guard.
 #[test]
 fn the_exp_award_is_refused_in_the_guarded_states() {
     use data::model::components::space::ZoneFlags;
     use data::zone_data::ZoneKind;
 
-    for kind in [ZoneKind::Peace, ZoneKind::Pvp, ZoneKind::Siege] {
+    for (label, retail_like, zone, jailed) in [
+        ("retail-like", true, None, false),
+        ("peace zone", false, Some(ZoneKind::Peace), false),
+        ("PVP zone", false, Some(ZoneKind::Pvp), false),
+        ("siege zone", false, Some(ZoneKind::Siege), false),
+        ("jailed", false, None, true),
+    ] {
         let (mut world, _db, _l) = cast_test_world();
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-        enable(&mut world, false);
-        if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&PLAYER) {
-            f.mask |= kind.bit();
+        enable(&mut world, retail_like);
+        if let Some(kind) = zone {
+            world.comp_mut::<ZoneFlags>(PLAYER).mask |= kind.bit();
         }
-        pc_cafe::give_point(&mut world, PLAYER, 100_000.0);
-        assert_eq!(points(&world), 0, "{kind:?} pays nothing");
+        world.player_mut(PLAYER).jailed = jailed;
+        pc_cafe::give_point(&mut world, PLAYER, 10_000_000.0);
+        assert_eq!(points(&world), 0, "{label}");
     }
-
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    enable(&mut world, false);
-    world.player_mut(PLAYER).jailed = true;
-    pc_cafe::give_point(&mut world, PLAYER, 100_000.0);
-    assert_eq!(points(&world), 0, "a jailed player earns nothing");
 }
 
 /// A kill too small to be worth a point still pays 1, `RewardLowExpKillsChance`

@@ -196,46 +196,25 @@ fn holy_weapon_colors_an_attributeless_skill() {
 /// the skill paths only.
 #[test]
 fn an_elemental_buff_reaches_plain_auto_attacks() {
-    use crate::game_loop::combat;
-
-    use data::model::stats::Stat;
-
-    const ATTACKER: i32 = 8801;
-    const TARGET: i32 = NPC_OID;
-
+    /// One swing with its rolls forced: it lands (0) and is no crit (999). A
+    /// crit in one of two samples would move the ratio by far more than the
+    /// 5% the element is worth.
     fn damage_of(elemental: bool) -> f64 {
         let (mut world, _db, _l) = combat_test_world();
-        let _rx = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
-        // The elemental term must be the only thing that moves between the two
-        // runs; the sampling below covers what this cannot pin (see the helper).
-        pin_swing_damage(&mut world, ATTACKER);
+        let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+        pin_swing_damage(&mut world, CASTER);
         if elemental {
-            set_add_modifier(&mut world, ATTACKER, Stat::FirePower, 60.0);
+            set_add_modifier(&mut world, CASTER, Stat::FirePower, 60.0);
         }
-        add_test_npc(&mut world, TARGET, 20001, "Monster", 5, 0, 0, 0);
-        {
-            let v = world.vitals_mut(TARGET);
-            v.max_hp = 1_000_000;
-            v.cur_hp = 1_000_000.0;
-        }
-        // The **smallest landed** swing over 40, which is the ordinary
-        // non-crit hit: with the spread off, every plain swing deals exactly
-        // the same amount, a crit deals strictly more, and a miss deals
-        // nothing and is skipped. Taking the first landed swing instead made
-        // this test fail about one run in fifty — a single crit slipping into
-        // one of the two samples moved the ratio by the crit multiplier, which
-        // dwarfs the 5 % the elemental term is worth.
-        let mut smallest = f64::MAX;
-        for _ in 0..40 {
-            let before = world.vitals(TARGET).cur_hp;
-            combat::do_auto_attack(&mut world, ATTACKER, TARGET);
-            advance_ticks(&mut world, 60);
-            let dealt = before - world.vitals(TARGET).cur_hp;
-            if dealt > 0.0 {
-                smallest = smallest.min(dealt);
-            }
-        }
-        if smallest == f64::MAX { 0.0 } else { smallest }
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 0, 0, 0);
+        let v = world.vitals_mut(NPC_OID);
+        v.max_hp = 1_000_000;
+        v.cur_hp = 1_000_000.0;
+        world.force_rolls([0, 999]);
+        combat::do_auto_attack(&mut world, CASTER, NPC_OID);
+        world.clear_forced_rolls();
+        advance_ticks(&mut world, 60);
+        1_000_000.0 - hp(&world, NPC_OID)
     }
 
     let plain = damage_of(false);

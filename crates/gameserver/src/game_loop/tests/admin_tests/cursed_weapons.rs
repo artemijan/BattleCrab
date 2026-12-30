@@ -2,6 +2,18 @@
 //! one, and the goto that follows it.
 
 use super::*;
+use data::CursedWeaponData;
+
+/// An admin world with `weapons` out of the world, as at boot: the runtime list
+/// is built from the config.
+fn cursed_weapon_world(weapons: CursedWeaponData) -> (World, db::CmdRx) {
+    let (mut world, _db_tx, db_rx, _link) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    world.data.cursed_weapons = weapons.into();
+    world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
+    world.id_pool = 0x3000_0000..0x3000_0100;
+    (world, db_rx)
+}
 
 /// `//cw_info` lists the cursed weapons; `//cw_add` activates one on the GM
 /// (item + karma swap + cursed-weapon flag + DB persist + world announce);
@@ -9,8 +21,7 @@ use super::*;
 #[test]
 fn admin_cursed_weapons_info_add_remove() {
     const BLADE: i32 = 48190;
-    let (mut world, _db_tx, mut db_rx, _link) = admin_world();
-    world.data.cursed_weapons = data::CursedWeaponData {
+    let (mut world, mut db_rx) = cursed_weapon_world(CursedWeaponData {
         weapons: vec![model::cursed_weapon::CursedWeapon {
             item_id: BLADE,
             skill_id: 48191,
@@ -30,12 +41,7 @@ fn admin_cursed_weapons_info_add_remove() {
             end_time: 0,
             dropped_item_oid: 0,
         }],
-    }
-    .into();
-    // As at boot: the runtime list is built from the config.
-    world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
-
-    world.id_pool = 0x3000_0000..0x3000_0100;
+    });
     let mut rx = ingame_player_access(&mut world, 1, 7001, 100);
     drain(&mut rx);
     let original_rep = -120;
@@ -43,10 +49,7 @@ fn admin_cursed_weapons_info_add_remove() {
 
     // //cw_info — the weapon is nowhere.
     gm(&mut world, 1, "cw_info");
-    let info: Vec<String> = drain(&mut rx)
-        .iter()
-        .filter_map(|p| sysmsg_text(p))
-        .collect();
+    let info = texts(&drain(&mut rx));
     assert!(
         info.iter().any(|t| t.contains("Made-up Blade (48190)")),
         "lists it by name and id"
@@ -115,10 +118,7 @@ fn admin_cursed_weapons_info_add_remove() {
 
     // //cw_info now shows the wielder.
     gm(&mut world, 1, "cw_info");
-    let info: Vec<String> = drain(&mut rx)
-        .iter()
-        .filter_map(|p| sysmsg_text(p))
-        .collect();
+    let info = texts(&drain(&mut rx));
     assert!(
         info.iter().any(|t| t.contains("Player holding: P7001")),
         "shows the holder"
@@ -155,24 +155,12 @@ fn admin_cursed_weapons_info_add_remove() {
 /// after both (J, fixed).
 #[test]
 fn cursed_weapon_panel_redraws_after_give_and_remove() {
-    const ROOT: &str = data::DIST_GAME;
-    let (mut world, _db_tx, _db_rx, _link) = admin_world();
-    world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
-    world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
-    world.id_pool = 0x3000_0000..0x3000_0100;
+    let (mut world, _db_rx) = cursed_weapon_world(CursedWeaponData::load_from(data::DIST_GAME));
     let mut rx = ingame_player_access(&mut world, 1, 7003, 100);
     drain(&mut rx);
 
     // "Give to Target" → confirm → the weapon is live on the GM.
-    gm(&mut world, 1, "cw_add 8190");
-    drain(&mut rx);
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "cw_add 8190");
     let html = last_admin_html(&drain(&mut rx)).expect("the panel is redrawn");
     assert!(html.contains("Remove"), "the live weapon offers Remove");
     let idx = world
@@ -209,14 +197,11 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
 /// returns to the cursed value after a relog".
 #[test]
 fn cursed_weapon_skill_not_persisted_after_removal() {
-    const ROOT: &str = data::DIST_GAME;
-    let (mut world, _db_tx, mut db_rx, _link) = admin_world();
-    world.data.root = ROOT.to_string();
+    let (mut world, mut db_rx) = cursed_weapon_world(CursedWeaponData::load_from(data::DIST_GAME));
     world.data.skill_data = dist::skills_owned();
-    world.data.transforms = data::TransformData::load_from(ROOT).into();
-    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
+    // The stages come from the skill table.
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
-    world.id_pool = 0x3000_0000..0x3000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 7009, 100);
     drain(&mut rx);
     drain_db(&mut db_rx);
@@ -224,14 +209,7 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
     let max_cp_before = world.comp::<PlayerVitals>(7009).max_cp;
 
     // //cw_add 8689 (+ confirm).
-    gm(&mut world, 1, "cw_add 8689");
-    drain(&mut rx);
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "cw_add 8689");
     drain(&mut rx);
 
     let book_has = |w: &World| w.comp::<SkillBook>(7009).0.contains_key(&3629);
@@ -300,11 +278,7 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
 #[test]
 fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     use model::components::space::Position;
-    const ROOT: &str = data::DIST_GAME;
-    let (mut world, ..) = admin_world();
-    world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
-    world.cursed_weapons = world.data.cursed_weapons.weapons.clone();
+    let (mut world, _db_rx) = cursed_weapon_world(CursedWeaponData::load_from(data::DIST_GAME));
     let item_id = world.cursed_weapons[0].item_id;
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 9101, 100);

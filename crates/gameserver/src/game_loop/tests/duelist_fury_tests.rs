@@ -54,12 +54,7 @@ fn two_players() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) 
     let (mut world, ..) = combat_test_world();
     let rx = ingame_caster(&mut world, 1, A, 0, 0);
     let _b = ingame_caster(&mut world, 2, B, 50, 0);
-    for oid in [A, B] {
-        let v = world.vitals_mut(oid);
-        (v.max_hp, v.cur_hp) = (5000, 4000.0);
-        let pv = world.comp_mut::<PlayerVitals>(oid);
-        pv.cur_cp = 0.0;
-    }
+    reset_pools(&mut world);
     (world, rx)
 }
 

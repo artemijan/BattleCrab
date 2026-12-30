@@ -41,11 +41,6 @@ fn distrust_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn land(world: &mut World, target: i32) {
-    let skill = skill_by_id(world, SKILL, 1).expect("registered");
-    effects::apply_skill_effects(world, CASTER, target, &skill);
-}
-
 fn forced(world: &World, oid: i32) -> Option<i32> {
     world
         .objects
@@ -56,12 +51,7 @@ fn forced(world: &World, oid: i32) -> Option<i32> {
 /// Aggro `npc` onto the caster, the way the debuff's landing would.
 fn hate_caster(world: &mut World, npc: i32) {
     world.comp_mut::<NpcAi>(npc).intention = NpcIntention::Attack;
-    world
-        .comp_mut::<AggroList>(npc)
-        .0
-        .entry(CASTER)
-        .or_default()
-        .hate = 500.0;
+    add_hate(world, npc, CASTER, 500.0, 0.0);
 }
 
 /// The distrusted mob swings at its neighbour, not at the caster it hates.
@@ -72,7 +62,7 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
     add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
     add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
 
-    land(&mut world, A);
+    land(&mut world, CASTER, A, SKILL);
     assert_eq!(
         forced(&world, A),
         Some(B),
@@ -114,7 +104,7 @@ fn chests_raids_and_far_monsters_are_never_picked() {
     add_test_npc(&mut world, B + 1, RAID, "RaidBoss", 40, 250, 0, 0);
     add_test_npc(&mut world, B + 2, MOB, "Monster", 40, 1300, 0, 0);
 
-    land(&mut world, A);
+    land(&mut world, CASTER, A, SKILL);
     assert_eq!(forced(&world, A), None);
 }
 
@@ -127,7 +117,7 @@ fn a_raid_target_is_invalid() {
     add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
     drain(&mut rx);
 
-    land(&mut world, A);
+    land(&mut world, CASTER, A, SKILL);
     assert_eq!(forced(&world, A), None);
     assert!(has_sm(
         &drain(&mut rx),
@@ -143,7 +133,7 @@ fn a_dead_forced_target_sends_the_mob_active() {
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
     add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
-    land(&mut world, A);
+    land(&mut world, CASTER, A, SKILL);
     world.vitals_mut(B).dead = true;
 
     hate_caster(&mut world, A);
@@ -159,7 +149,7 @@ fn expiry_clears_the_forced_target() {
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
     add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
-    land(&mut world, A);
+    land(&mut world, CASTER, A, SKILL);
     hate_caster(&mut world, A);
 
     handle_buff_expire(&mut world, A, SKILL);

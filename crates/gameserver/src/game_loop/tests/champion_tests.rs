@@ -55,95 +55,59 @@ fn monster(level: i32) -> data::npc_data::NpcTemplate {
 // The lottery (`Attackable.onRespawn`)
 // ---------------------------------------------------------------------------
 
-#[test]
-fn an_eligible_monster_wins_the_certain_roll() {
-    assert!(roll_champion(&test_world().0, &champion_on(), &monster(40)));
-}
-
-#[test]
-fn the_master_gate_and_the_frequency_each_stop_the_roll() {
-    let mut cfg = champion_on();
-    cfg.enable = false;
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &monster(40)),
-        "ChampionEnable = False"
-    );
-
-    let mut cfg = champion_on();
-    cfg.frequency = 0;
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &monster(40)),
-        "ChampionFrequency = 0 disables the roll even with the feature on"
-    );
-}
-
-/// Java's guard chain, one exclusion per assert. Each of these is a mob a
+/// Java's guard chain, one row per exclusion. Each excluded kind is a mob a
 /// player must be able to fight at its stated difficulty: a quest target with
 /// 10× HP would stall a quest outright, and an undying NPC cannot die at all.
-#[test]
-fn the_guard_chain_excludes_every_kind_java_excludes() {
-    let cfg = champion_on();
-
-    let mut folk = monster(40);
-    folk.type_name = "Folk".into();
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &folk),
-        "not in the Monster subtree"
-    );
-
-    let mut quest_mob = monster(40);
-    quest_mob.title = "Quest Monster".into();
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &quest_mob),
-        "isQuestMonster() — the title contains \"Quest\""
-    );
-
-    let mut undying = monster(40);
-    undying.undying = true;
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &undying),
-        "<status undying=\"true\">"
-    );
-
-    let mut raid = monster(40);
-    raid.type_name = "RaidBoss".into();
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &raid),
-        "raid bosses are never champions"
-    );
-
-    let mut grand = monster(40);
-    grand.type_name = "GrandBoss".into();
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &grand),
-        "…nor grand bosses"
-    );
-}
-
 /// The level window is inclusive on both ends, and it reads the *monster's*
 /// level, not the killer's.
 #[test]
-fn the_level_window_is_inclusive_on_both_ends() {
-    let mut cfg = champion_on();
-    cfg.min_level = 30;
-    cfg.max_level = 85;
+fn the_certain_roll_makes_a_champion_of_eligible_monsters_only() {
+    let (world, ..) = test_world();
+    let on = champion_on();
+    let off = ChampionConfig {
+        enable: false,
+        ..champion_on()
+    };
+    let never = ChampionConfig {
+        frequency: 0,
+        ..champion_on()
+    };
+    let window = ChampionConfig {
+        min_level: 30,
+        max_level: 85,
+        ..champion_on()
+    };
+    let of_type = |type_name: &str| {
+        let mut t = monster(40);
+        t.type_name = type_name.into();
+        t
+    };
+    let mut quest_mob = monster(40);
+    quest_mob.title = "Quest Monster".into();
+    let mut undying = monster(40);
+    undying.undying = true;
 
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &monster(29)),
-        "below the window"
-    );
-    assert!(
-        roll_champion(&test_world().0, &cfg, &monster(30)),
-        "min is inclusive"
-    );
-    assert!(
-        roll_champion(&test_world().0, &cfg, &monster(85)),
-        "max is inclusive"
-    );
-    assert!(
-        !roll_champion(&test_world().0, &cfg, &monster(86)),
-        "above the window"
-    );
+    for (cfg, mob, champion, why) in [
+        (&on, monster(40), true, "an eligible monster"),
+        (&off, monster(40), false, "ChampionEnable = False"),
+        (&never, monster(40), false, "ChampionFrequency = 0"),
+        (&on, of_type("Folk"), false, "not in the Monster subtree"),
+        (
+            &on,
+            quest_mob,
+            false,
+            "isQuestMonster(): \"Quest\" in the title",
+        ),
+        (&on, undying, false, "<status undying=\"true\">"),
+        (&on, of_type("RaidBoss"), false, "a raid boss"),
+        (&on, of_type("GrandBoss"), false, "a grand boss"),
+        (&window, monster(29), false, "below the window"),
+        (&window, monster(30), true, "min is inclusive"),
+        (&window, monster(85), true, "max is inclusive"),
+        (&window, monster(86), false, "above the window"),
+    ] {
+        assert_eq!(roll_champion(&world, cfg, &mob), champion, "{why}");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -246,75 +210,32 @@ fn a_stat_recompute_keeps_the_champion_multipliers() {
 // Damage
 // ---------------------------------------------------------------------------
 
-/// `Creature.reduceCurrentHp`: the hit is divided by `ChampionHp`.
+/// `Creature.reduceCurrentHp`: the hit is divided by `ChampionHp`. Java
+/// re-checks `Config.CHAMPION_ENABLE` at the consumer, it does not trust the
+/// stored flag, and `ChampionHp = 0` disables the division (its `!= 0` guard)
+/// rather than dividing by zero.
 #[test]
-fn incoming_damage_is_divided_by_champion_hp() {
-    let (mut world, ..) = cast_test_world();
-    world.cfg.champion = champion_on();
-    add_test_npc(&mut world, MOB, 90_010, "Monster", 40, 0, 0, 0);
+fn a_champions_incoming_damage_is_divided_by_champion_hp() {
+    for (enable, hp, champion, loss, why) in [
+        (true, 10, false, 50.0, "a normal mob takes the full hit"),
+        (true, 10, true, 5.0, "ChampionHp = 10"),
+        (false, 10, true, 50.0, "the flag alone must not divide"),
+        (true, 0, true, 50.0, "ChampionHp = 0: no division"),
+    ] {
+        let (mut world, ..) = cast_test_world();
+        world.cfg.champion = ChampionConfig {
+            enable,
+            hp,
+            ..champion_on()
+        };
+        add_test_npc(&mut world, MOB, 90_010, "Monster", 40, 0, 0, 0);
+        world.comp_mut::<Npc>(MOB).champion = champion;
 
-    let full = world.vitals(MOB).cur_hp;
-
-    // Plain mob first: 50 damage removes 50 HP.
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
-    let plain_after = world.vitals(MOB).cur_hp;
-    assert!(
-        (full - plain_after - 50.0).abs() < 0.001,
-        "a normal mob takes the full hit"
-    );
-
-    // Same mob, now a champion: the next 50 removes only 5.
-    world
-        .objects
-        .get_component_mut::<Npc>(&MOB)
-        .unwrap()
-        .champion = true;
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
-    let champ_after = world.vitals(MOB).cur_hp;
-    assert!(
-        (plain_after - champ_after - 5.0).abs() < 0.001,
-        "ChampionHp = 10 → 50 damage costs 5 HP (took {})",
-        plain_after - champ_after
-    );
-}
-
-/// The divisor is gated on the master flag, so flipping `ChampionEnable` off
-/// makes an already-spawned champion take full damage again — Java re-checks
-/// `Config.CHAMPION_ENABLE` at the consumer, it does not trust the stored flag.
-#[test]
-fn the_damage_divisor_respects_the_master_gate() {
-    let (mut world, ..) = cast_test_world();
-    world.cfg.champion = champion_on();
-    world.cfg.champion.enable = false;
-    add_test_npc(&mut world, MOB, 90_011, "Monster", 40, 0, 0, 0);
-    world.comp_mut::<Npc>(MOB).champion = true;
-
-    let before = world.vitals(MOB).cur_hp;
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
-    let after = world.vitals(MOB).cur_hp;
-    assert!(
-        (before - after - 50.0).abs() < 0.001,
-        "the flag alone must not divide damage"
-    );
-}
-
-/// `ChampionHp = 0` disables the division (Java's `!= 0` guard) rather than
-/// dividing by zero.
-#[test]
-fn a_zero_champion_hp_disables_the_division() {
-    let (mut world, ..) = cast_test_world();
-    world.cfg.champion = champion_on();
-    world.cfg.champion.hp = 0;
-    add_test_npc(&mut world, MOB, 90_012, "Monster", 40, 0, 0, 0);
-    world.comp_mut::<Npc>(MOB).champion = true;
-
-    let before = world.vitals(MOB).cur_hp;
-    combat::npc_receive_damage(&mut world, MOB, KILLER, 30.0, combat::DamageHit::SKILL);
-    let after = world.vitals(MOB).cur_hp;
-    assert!(
-        (before - after - 30.0).abs() < 0.001 && after.is_finite(),
-        "no division, no NaN"
-    );
+        let before = world.vitals(MOB).cur_hp;
+        combat::npc_receive_damage(&mut world, MOB, KILLER, 50.0, combat::DamageHit::SKILL);
+        let took = before - world.vitals(MOB).cur_hp;
+        assert!((took - loss).abs() < 0.001, "{why}: took {took}");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -361,7 +282,7 @@ fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
 /// the TITLE gate: with both decorations off a plain mob carries no title
 /// component at all, so every byte of difference below is the champion's own.
 #[test]
-fn npc_info_carries_the_red_team_only_with_the_aura_on() {
+fn npc_info_carries_the_champion_title_and_the_auras_red_team() {
     let (mut world, ..) = cast_test_world();
     world.cfg.champion = champion_on();
     add_test_npc(&mut world, MOB, 90_020, "Monster", 40, 0, 0, 0);
@@ -405,31 +326,14 @@ fn npc_info_carries_the_red_team_only_with_the_aura_on() {
         !contains_utf16(&plain, "Champion"),
         "a plain mob must carry no champion title"
     );
-}
 
-/// The champion arm must not *replace* the normal gate: with `ShowNpcLevel` on
-/// a champion still gets the decorated title, prefix and all.
-#[test]
-fn npc_info_title_survives_with_the_show_npc_decorations_on() {
-    let (mut world, ..) = cast_test_world();
-    world.cfg.champion = champion_on();
+    // The champion arm must not *replace* the normal gate: with `ShowNpcLevel`
+    // on, a champion still gets the decorated title, prefix and all.
     world.cfg.npc.show_npc_level = true;
-    add_test_npc(&mut world, MOB, 90_020, "Monster", 40, 0, 0, 0);
-    world.comp_mut::<Npc>(MOB).champion = true;
-
-    let v = model::npc::NpcView::of(&world.objects, MOB).expect("a live mob");
-    let t = v.npc.template(&world.data).expect("its template");
-    let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &[], None);
     assert!(
-        contains_utf16(&pkt, "Champion Lv 40"),
+        contains_utf16(&build(&world), "Champion Lv 40"),
         "the decorated branch prefixes CHAMP_TITLE onto \"Lv 40\""
     );
-}
-
-/// Needle search over the packet's little-endian UTF-16 string encoding.
-fn contains_utf16(haystack: &[u8], needle: &str) -> bool {
-    let encoded: Vec<u8> = needle.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    haystack.windows(encoded.len()).any(|w| w == encoded)
 }
 
 // ---------------------------------------------------------------------------
@@ -579,7 +483,8 @@ fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
 /// Driven end to end through a real quest (`Q00623`, which asks for one
 /// Buffalo Meat per Thermal Buffalo kill) rather than the helper in isolation,
 /// so the `self.npc` lookup that resolves the champion flag is exercised on the
-/// live kill path.
+/// live kill path. The master gate is re-read here too: a mob still flagged
+/// from before `ChampionEnable` was turned off pays the plain amount.
 #[test]
 fn a_champion_multiplies_the_quest_item_payout() {
     const BUFFALO_MEAT: i32 = 7200;
@@ -587,11 +492,13 @@ fn a_champion_multiplies_the_quest_item_payout() {
     const PLAYER: i32 = 3001;
     let quest = "Q00623_TheFinestFood";
 
-    // One kill of a plain mob, then of a champion, from identical worlds.
-    let meat_from_one_kill = |champion: bool| -> i64 {
+    let meat_from_one_kill = |enable: bool, champion: bool| -> i64 {
         let (mut world, _db, _l) = quest_test_world();
         add_quest_items(&mut world, &[(BUFFALO_MEAT, "Buffalo Meat", true)]);
-        world.cfg.champion = champion_on();
+        world.cfg.champion = ChampionConfig {
+            enable,
+            ..champion_on()
+        };
         // Pin the quest rate so the assertion reads the champion factor alone.
         world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
 
@@ -614,52 +521,18 @@ fn a_champion_multiplies_the_quest_item_payout() {
         item_count(&world, PLAYER, BUFFALO_MEAT)
     };
 
-    let plain = meat_from_one_kill(false);
-    let champ = meat_from_one_kill(true);
-    assert_eq!(plain, 1, "a plain kill pays the script's flat 1 meat");
-    assert_eq!(
-        champ, 5,
-        "a champion kill pays ChampionRewardsAmount (5.0) times as much"
-    );
-}
-
-/// The master gate is re-read at the consumer, as everywhere else: a mob still
-/// flagged from before `ChampionEnable` was turned off pays the plain amount.
-#[test]
-fn the_quest_item_multiplier_respects_the_master_gate() {
-    const BUFFALO_MEAT: i32 = 7200;
-    const THERMAL_BUFFALO: i32 = 21315;
-    const PLAYER: i32 = 3001;
-    let quest = "Q00623_TheFinestFood";
-
-    let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(&mut world, &[(BUFFALO_MEAT, "Buffalo Meat", true)]);
-    world.cfg.champion = ChampionConfig {
-        enable: false,
-        ..champion_on()
-    };
-    world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
-
-    add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world.player_mut(PLAYER).level = 71;
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {quest}"));
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script {quest} 31521-03.htm"),
-    );
-
-    let mob = NPC_OID + 1;
-    add_test_npc(&mut world, mob, THERMAL_BUFFALO, "Monster", 71, 30, 0, 0);
-    world.comp_mut::<Npc>(mob).champion = true;
-    world.force_roll(0);
-    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
-    assert_eq!(
-        item_count(&world, PLAYER, BUFFALO_MEAT),
-        1,
-        "ChampionEnable = False → no multiplier, even on a flagged mob"
-    );
+    for (enable, champion, meat, why) in [
+        (true, false, 1, "a plain kill pays the script's flat 1 meat"),
+        (
+            true,
+            true,
+            5,
+            "a champion pays ChampionRewardsAmount (5.0) times it",
+        ),
+        (false, true, 1, "ChampionEnable = False: no multiplier"),
+    ] {
+        assert_eq!(meat_from_one_kill(enable, champion), meat, "{why}");
+    }
 }
 
 // ---------------------------------------------------------------------------

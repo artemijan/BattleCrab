@@ -139,32 +139,35 @@ fn a_conveyor_route_teleports_back_to_the_spawn_point() {
     assert_eq!(visited(&mut world, 2), vec![0, 1]);
 }
 
+/// An NPC no route is meant for, and a walker spawned away from every point
+/// its targets name (`NpcRoutesHolder.getRouteName` returns "" and `onSpawn`
+/// starts nothing), stay put.
 #[test]
 fn an_npc_without_a_route_gets_no_state() {
-    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
-    add_test_npc(&mut world, WALKER, 40001, "Monster", 5, 0, 0, 0);
-    crate::game_loop::walkers::on_npc_spawn(&mut world, WALKER, 40001);
+    for (npc_id, x) in [(40001, 0), (WALKER_ID, 500)] {
+        let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
+        add_test_npc(&mut world, WALKER, npc_id, "Folk", 30, x, 0, 0);
+        crate::game_loop::walkers::on_npc_spawn(&mut world, WALKER, npc_id);
 
-    assert!(world.objects.get_component::<WalkState>(&WALKER).is_none());
+        assert!(state(&world).is_none(), "npc {npc_id} at {x}");
+    }
 }
 
+/// `cycle` (REPEAT_GO_FIRST) returns to the first node; `back`
+/// (REPEAT_GO_BACK) retraces its steps: the `-= 2` in Java's arithmetic is
+/// what produces the 1 after the 2.
 #[test]
-fn a_cycle_route_returns_to_the_first_node() {
-    // `cycle` (REPEAT_GO_FIRST): 0 → 1 → 2 → 0 → 1 …
-    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
-    place(&mut world);
+fn a_repeating_route_goes_round_or_back() {
+    for (style, nodes) in [
+        (RepeatStyle::GoFirst, [1, 2, 0, 1, 2, 0]),
+        (RepeatStyle::GoBack, [1, 2, 1, 0, 1, 2]),
+    ] {
+        let label = format!("{style:?}");
+        let (mut world, _db, _l) = walker_world(style, true);
+        place(&mut world);
 
-    assert_eq!(visited(&mut world, 5), vec![1, 2, 0, 1, 2]);
-}
-
-#[test]
-fn a_back_route_retraces_its_steps() {
-    // `back` (REPEAT_GO_BACK): 0 → 1 → 2 → 1 → 0 → 1 → 2 …
-    // The `-= 2` in Java's arithmetic is what produces the 1 after the 2.
-    let (mut world, _db, _l) = walker_world(RepeatStyle::GoBack, true);
-    place(&mut world);
-
-    assert_eq!(visited(&mut world, 6), vec![1, 2, 1, 0, 1, 2]);
+        assert_eq!(visited(&mut world, 6), nodes, "{label}");
+    }
 }
 
 #[test]
@@ -229,17 +232,6 @@ fn a_dead_walker_stops_permanently() {
 
     assert!(state(&world).is_none(), "a dead walker drops its route");
     assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
-}
-
-/// A walker spawned away from every point its targets name stays put —
-/// `NpcRoutesHolder.getRouteName` returns "" and `onSpawn` starts nothing.
-#[test]
-fn a_targeted_npc_off_its_spawn_point_gets_no_route() {
-    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
-    add_test_npc(&mut world, WALKER, WALKER_ID, "Folk", 30, 500, 0, 0);
-    crate::game_loop::walkers::on_npc_spawn(&mut world, WALKER, WALKER_ID);
-
-    assert!(state(&world).is_none());
 }
 
 /// `WalkInfo._stoppedByAttack`: a fight halts the walk, and after it the NPC

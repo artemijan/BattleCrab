@@ -172,23 +172,21 @@ mod tests {
     }
 
     #[test]
-    fn gauges_move_in_both_directions() {
+    fn gauges_move_in_both_directions_but_not_below_zero() {
         let g = gauge("test_gauge");
         g.set(10);
         assert_eq!(g.get(), 10);
-        g.set(3);
+        g.set(1);
+        assert_eq!(g.get(), 1, "set lowers it too");
+        g.incr();
+        g.incr();
         assert_eq!(g.get(), 3);
-    }
-
-    #[test]
-    fn gauge_incr_decr_track_a_running_count() {
-        let g = gauge("test_gauge_running_count");
-        g.set(0);
-        g.incr();
-        g.incr();
-        assert_eq!(g.get(), 2);
+        for left in [2, 1, 0] {
+            g.decr();
+            assert_eq!(g.get(), left);
+        }
         g.decr();
-        assert_eq!(g.get(), 1);
+        assert_eq!(g.get(), 0, "a decr below zero must not wrap to u64::MAX");
     }
 
     #[test]
@@ -219,13 +217,5 @@ mod tests {
         assert_eq!(find("test_kind_counter").kind, Kind::Counter);
         assert_eq!(find("test_kind_gauge").kind, Kind::Gauge);
         assert_eq!(find("test_kind_gauge").value, 7);
-    }
-
-    #[test]
-    fn gauge_decr_saturates_at_zero_rather_than_wrapping() {
-        let g = gauge("test_gauge_saturating");
-        g.set(0);
-        g.decr();
-        assert_eq!(g.get(), 0, "a decr below zero must not wrap to u64::MAX");
     }
 }

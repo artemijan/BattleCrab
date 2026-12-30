@@ -10,16 +10,11 @@ use data::model::npc::AggroList;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-fn heard(rx: &mut Rx, line: i32) -> usize {
+/// How many of the packets carry `line`.
+fn times_heard(rx: &mut Rx, line: i32) -> usize {
     let line = line.to_le_bytes();
     let has = |p: &&Vec<u8>| p.windows(4).any(|w| w == line);
     drain(rx).iter().filter(has).count()
-}
-
-fn hit(world: &mut World, npc: i32, times: usize) {
-    for _ in 0..times {
-        combat::npc_receive_damage(world, npc, PLAYER, 0.001, combat::DamageHit::default());
-    }
 }
 
 #[test]
@@ -40,7 +35,7 @@ fn arcan_holds_its_ceremony_every_other_half_hour() {
     drain(&mut rx);
     pass(&mut world, 20);
     assert!(cats(&world) > 5);
-    assert_eq!(heard(&mut rx, 8_888_106), 1);
+    assert_eq!(times_heard(&mut rx, 8_888_106), 1);
     pass(&mut world, 1800);
     assert_eq!(cats(&world), 0);
 }
@@ -64,7 +59,7 @@ fn castle_guards_stand_fast_and_spare_other_defenders() {
     let guard = npc_here(&mut world, 35010);
     for (side, hated) in [(2, false), (1, true)] {
         world.player_mut(PLAYER).siege_state = side;
-        hit(&mut world, guard, 1);
+        hit(&mut world, PLAYER, guard);
         let aggro = world.comp::<AggroList>(guard);
         assert_eq!(aggro.0[&PLAYER].hate > 0.0, hated);
     }

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, created, kill, kill_until, new_day, npc_here, ti_world,
+    PLAYER, created, kill, kill_rolling, kill_until, new_day, npc_here, ti_world,
 };
 
 const ADENA: i32 = 57;
@@ -121,12 +121,10 @@ fn start_escort(world: &mut World, gumiel: i32) {
 #[test]
 fn q457_gumiel_is_led_out() {
     let (mut world, mut rx) = ti_world(82);
-    for _ in 0..3000 {
-        if npc_count(&mut world, GUMIEL) > 0 {
-            break;
-        }
-        kill(&mut world, 22789);
-    }
+    // One monster in a hundred has him.
+    kill_rolling(&mut world, 22789, 1);
+    assert_eq!(npc_count(&mut world, GUMIEL), 0);
+    kill_rolling(&mut world, 22789, 0);
     assert_eq!(npc_count(&mut world, GUMIEL), 1, "F206: for a newcomer");
     let gumiel = npc_here(&mut world, GUMIEL);
     start_escort(&mut world, gumiel);

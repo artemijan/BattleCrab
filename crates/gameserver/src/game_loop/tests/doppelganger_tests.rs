@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game_loop::npc::doppelganger;
+use data::model::components::space::NpcFollow;
 use data::model::components::summons::{Doppelganger, SummonedNpcs};
 use data::model::skill::effects::SkillEffect;
 use network::server_packets::{opcodes, sm_ids};
@@ -10,6 +11,7 @@ use network::server_packets::{opcodes, sm_ids};
 pub(super) const OWNER: i32 = 3001;
 const STRANGER: i32 = 3002;
 pub(super) const MOB: i32 = NPC_OID + 50;
+const OTHER_MOB: i32 = NPC_OID + 51;
 const CLONE_ATTACK: i32 = 10532;
 const INCARNATION: i32 = 13302;
 
@@ -77,12 +79,7 @@ fn clones_look_like_the_summoner() {
         assert!(crate::game_loop::skills::abnormal::has_buff(
             &world, c, 1068
         ));
-        assert!(
-            world
-                .objects
-                .get_component::<data::model::components::space::NpcFollow>(&c)
-                .is_some_and(|f| f.target_object_id == OWNER)
-        );
+        assert_eq!(follows(&world, c), Some(OWNER));
     }
     assert_eq!(
         crate::game_loop::combat::target::attackable::is_auto_attackable(
@@ -101,9 +98,7 @@ fn clones_hit_the_target() {
     let clones = clone_attack(&mut world);
     // Keep them where they are, so reach is what is tested.
     for &c in &clones {
-        world
-            .objects
-            .remove_component::<data::model::components::space::NpcFollow>(&c);
+        world.objects.remove_component::<NpcFollow>(&c);
     }
     let hp = world.vitals(MOB).cur_hp;
     drain(&mut owner);
@@ -123,19 +118,15 @@ fn clones_hit_the_target() {
 #[test]
 fn clones_expire() {
     let (mut world, ..) = world();
-    let clones = clone_attack(&mut world);
+    let made = clone_attack(&mut world);
     advance_ticks(&mut world, 160);
-    assert!(world.objects.has_component::<Doppelganger>(&clones[0]));
+    assert!(world.objects.has_component::<Doppelganger>(&made[0]));
     advance_ticks(&mut world, 20);
-    for c in clones {
+    for c in made {
         assert!(!world.objects.has_component::<Doppelganger>(&c));
         assert!(world.objects.get_component::<Position>(&c).is_none());
     }
-    assert!(clones_of_owner_empty(&world));
-}
-
-fn clones_of_owner_empty(world: &World) -> bool {
-    clones(world).is_empty()
+    assert!(clones(&world).is_empty());
 }
 
 /// F46: they go when the summoner dies; F47: when the summoner teleports.
@@ -144,12 +135,64 @@ fn death_and_teleport_end_them() {
     let (mut world, ..) = world();
     let first = clone_attack(&mut world);
     crate::game_loop::death::player_do_die(&mut world, OWNER, MOB);
-    assert!(clones_of_owner_empty(&world));
+    assert!(clones(&world).is_empty());
     assert!(!doppelganger::is_doppelganger(&world, first[0]));
 
     crate::game_loop::death::do_revive(&mut world, OWNER);
     let second = clone_attack(&mut world);
     assert_eq!(second.len(), 3);
     crate::game_loop::death::teleport_player(&mut world, OWNER, 5000, 5000, 0);
-    assert!(clones_of_owner_empty(&world));
+    assert!(clones(&world).is_empty());
+}
+
+fn hunting(world: &World, clone: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<Doppelganger>(&clone)
+        .and_then(|d| d.hunting)
+}
+
+fn follows(world: &World, clone: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<NpcFollow>(&clone)
+        .map(|f| f.target_object_id)
+}
+
+/// `Incarnation.onOffense`: the summoner's blow on another monster sends its
+/// Incarnations there; once that one is dead they follow the summoner again.
+#[test]
+fn incarnations_take_up_the_summoners_target() {
+    let (mut world, ..) = world();
+    add_test_npc(&mut world, OTHER_MOB, 20001, "Monster", 40, 200, 0, 0);
+    let clones = clone_attack(&mut world);
+    assert_eq!(clones.len(), 3);
+    for &c in &clones {
+        assert_eq!(hunting(&world, c), None);
+    }
+
+    // On itself, nothing.
+    doppelganger::on_summoner_offense(&mut world, OWNER, OWNER);
+    assert!(clones.iter().all(|&c| hunting(&world, c).is_none()));
+
+    doppelganger::on_summoner_offense(&mut world, OWNER, OTHER_MOB);
+    for &c in &clones {
+        assert_eq!(hunting(&world, c), Some(OTHER_MOB));
+        assert_eq!(follows(&world, c), None, "no longer after the summoner");
+    }
+
+    slay(&mut world, OWNER, OTHER_MOB);
+    advance_ticks(&mut world, 10);
+    for &c in &clones {
+        assert_eq!(hunting(&world, c), None);
+        assert_eq!(follows(&world, c), Some(OWNER));
+    }
+    // The first target is still the attack task's.
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Doppelganger>(&clones[0])
+            .and_then(|d| d.target),
+        Some(MOB)
+    );
 }

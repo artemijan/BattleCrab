@@ -2,7 +2,7 @@
 //! quest to, whatever the client sends.
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
+use crate::game_loop::testutils::story::{PLAYER, complete, created, npc_here, ti_world};
 
 /// `(start NPC, quest, start button)`, each with a gate that a human at level
 /// 1 without any quest behind them fails.
@@ -35,13 +35,7 @@ fn a_start_button_checks_the_npcs_offer() {
         let npc = npc_here(&mut world, npc);
         talk(&mut world, npc, quest);
         // A quest state from an earlier look at the offer.
-        world
-            .objects
-            .get_component_mut::<model::components::social::Quests>(&PLAYER)
-            .unwrap()
-            .0
-            .entry(quest.to_string())
-            .or_default();
+        created(&mut world, quest);
         let items = world.bag(PLAYER).items().len();
         event(&mut world, npc, quest, button);
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(0), "{quest}");
@@ -60,4 +54,22 @@ fn a_start_button_starts_an_offered_quest() {
         event(&mut world, npc, quest, button);
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
     }
+}
+
+/// A master's start button for 10390 starts the letter only after
+/// 10360, the condition Java's talk gate reads and its button does not.
+#[test]
+fn kekropus_letter_start_button_needs_10360() {
+    const Q10390: &str = "Q10390_KekropusLetter";
+    const HUMAN_MAGE: i32 = 10;
+    let (mut world, _rx) = ti_world(40);
+    set_level_race_class(&mut world, PLAYER, 40, 0, HUMAN_MAGE);
+    let raymond = npc_here(&mut world, 30_289);
+    created(&mut world, Q10390);
+    event(&mut world, raymond, Q10390, "30289-04.htm");
+    assert!(!quest_started(&world, PLAYER, Q10390), "10360 not done");
+
+    complete(&mut world, "Q10360_CertificationOfFate");
+    event(&mut world, raymond, Q10390, "30289-04.htm");
+    assert_eq!(quest_cond(&world, PLAYER, Q10390), Some(1));
 }

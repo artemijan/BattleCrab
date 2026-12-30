@@ -526,3 +526,21 @@ pub(crate) fn put_in_party(world: &mut World, leader: i32, member: i32) {
     world.objects.add_components(&leader, PartyRef(party_id));
     world.objects.add_components(&member, PartyRef(party_id));
 }
+
+pub(crate) fn make_invul(world: &mut World, oid: i32) {
+    let flags = AdminFlags {
+        invul: true,
+        ..Default::default()
+    };
+    world.objects.add_components(&oid, flags);
+}
+
+/// `oid` at `cur` of `max` HP.
+pub(crate) fn set_hp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
+    let v = world.vitals_mut(oid);
+    (v.max_hp, v.cur_hp) = (max, cur);
+}
+
+pub(crate) fn set_vitality(world: &mut World, oid: i32, points: i32) {
+    world.player_mut(oid).vitality_points = points;
+}

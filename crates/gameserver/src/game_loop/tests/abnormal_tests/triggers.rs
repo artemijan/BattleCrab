@@ -16,14 +16,6 @@ fn hate_attack_scales_auto_attack_hate_only() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
 
-    let hate_of = |world: &World| {
-        world
-            .objects
-            .get_component::<AggroList>(&NPC_OID)
-            .and_then(|a| a.0.get(&CASTER).map(|i| i.hate))
-            .unwrap_or(0.0)
-    };
-
     // Unbuffed auto-attack: the plain `damage·100 / (level + 7)`.
     combat::npc_receive_damage(
         &mut world,
@@ -34,17 +26,11 @@ fn hate_attack_scales_auto_attack_hate_only() {
     );
     // Less `onActionAttacked`'s first-contact 1, which the second blow
     // does not bring.
-    let first = hate_of(&world);
+    let first = hate_on(&world, NPC_OID, CASTER);
     let plain = first - 1.0;
     assert!(plain > 0.0, "baseline hate: {plain}");
 
-    let mut mods = world
-        .objects
-        .get_component::<model::components::stats::StatModifiers>(&CASTER)
-        .cloned()
-        .expect("modifiers");
-    mods.mul.insert(Stat::HateAttack, 3.0);
-    world.objects.add_components(&CASTER, mods);
+    set_mul_modifier(&mut world, CASTER, Stat::HateAttack, 3.0);
 
     // Same damage, now tripled…
     combat::npc_receive_damage(
@@ -54,61 +40,51 @@ fn hate_attack_scales_auto_attack_hate_only() {
         10.0,
         combat::DamageHit::default(),
     );
-    let after_auto = hate_of(&world) - first;
+    let after_auto = hate_on(&world, NPC_OID, CASTER) - first;
     assert!(
         (after_auto - plain * 3.0).abs() < 1e-6,
         "an auto-attack's hate is tripled ({plain} → {after_auto})"
     );
 
     // …but a *skill*'s hate is untouched, which is Java's `skill == null` gate.
-    let before = hate_of(&world);
+    let before = hate_on(&world, NPC_OID, CASTER);
     combat::npc_receive_damage(&mut world, NPC_OID, CASTER, 10.0, combat::DamageHit::SKILL);
-    let after_skill = hate_of(&world) - before;
+    let after_skill = hate_on(&world, NPC_OID, CASTER) - before;
     assert!(
         (after_skill - plain).abs() < 1e-6,
         "skill damage generates unmultiplied hate ({plain} vs {after_skill})"
     );
 }
 
-/// G34 S4 sub-slice 4 — `SkillEvasion` (Ultimate Evasion 111, Evasion 446).
+/// `SkillEvasion` (Ultimate Evasion 111, Evasion 446).
 ///
 /// Java keeps this in a **per-`magicType` map**, not a `Stat`: both learnable
 /// sources are bucket 0 (physical skills), so the buff must dodge those and
-/// leave magic alone. A single global dodge stat would pass any test that only
-/// ever fires one kind of skill.
+/// leave magic alone. Each bucket is a `LinkedList`, read by its **last**
+/// amount (`peekLast`) rather than a sum, and `onExit` removes the expiring
+/// effect's own amount. The port summed the bucket and removed the level-1
+/// amount whatever level had landed, so Ultimate Evasion level 2 (40) left a
+/// permanent 15 % dodge behind it.
 #[test]
-fn skill_evasion_dodges_only_its_own_magic_type() {
+fn skill_evasion_dodges_its_own_magic_type_by_the_last_source() {
     let (mut world, _db, _l) = cc2_world();
-    world.data.skill_data.insert_for_test(cc_skill(
-        9341,
-        SkillEffect::SkillEvasion {
+    // Ultimate Evasion and Evasion sit in different abnormal slots, so both
+    // stay up. The second always dodges: the roll is not the variable.
+    for (id, level, amount, abnormal) in [
+        (9344, 1, 25.0, "AVOID_UP_SPECIAL"),
+        (9344, 2, 40.0, "AVOID_UP_SPECIAL"),
+        (9341, 1, 100.0, "AVOID_SKILL"),
+    ] {
+        let evasion = SkillEffect::SkillEvasion {
             magic_type: 0,
-            amount: 100.0, // always dodge, so the roll is not the variable
-        },
-        "EVASION",
-    ));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-
-    land(&mut world, 9341, NPC_OID);
-    let evasion = |world: &World, bucket: i32| {
-        world
-            .objects
-            .get_component::<model::components::stats::StatModifiers>(&NPC_OID)
-            .and_then(|m| m.skill_evasion.get(&bucket)?.last().copied())
-            .unwrap_or(0.0)
-    };
-    assert_eq!(evasion(&world, 0), 100.0, "the physical-skill bucket");
-    assert_eq!(
-        evasion(&world, 1),
-        0.0,
-        "…and nothing in the magic bucket — Java keys the map by magicType"
-    );
-
-    // The merge is only half of it — the *roll* has to consume the map, or the
-    // buff is a number nobody reads. A physical-skill nuke (magicType 0) at
-    // 100 % dodge must land no damage at all.
-    let mut nuke = cc_skill(
+            amount,
+        };
+        world.data.skill_data.insert_for_test(Skill {
+            level,
+            ..cc_skill(id, evasion, abnormal)
+        });
+    }
+    let mut strike = cc_skill(
         9343,
         SkillEffect::PhysicalDamage {
             power: 500.0,
@@ -124,83 +100,43 @@ fn skill_evasion_dodges_only_its_own_magic_type() {
         },
         "NONE",
     );
-    nuke.magic_type = 0; // the bucket the buff covers
-    world.data.skill_data.insert_for_test(nuke);
-    let hp_before = hp_of(&world, NPC_OID);
-    land(&mut world, 9343, NPC_OID);
-    assert_eq!(
-        hp_of(&world, NPC_OID),
-        hp_before,
-        "a 100 % dodge takes no damage — the map has to reach the roll"
-    );
-
-    // `onExit` unmerges: a per-bucket map has no `Stat` recompute to fall back
-    // on, so without it Ultimate Evasion's dodge would be permanent.
-    effects::handle_buff_expire(&mut world, NPC_OID, 9341);
-    assert_eq!(
-        evasion(&world, 0),
-        0.0,
-        "the dodge goes with the buff, or it never goes at all"
-    );
-}
-
-/// Parity round 11: Java keeps each `magicType` bucket as a `LinkedList`, reads
-/// the **last** amount added (`peekLast`) rather than a sum, and `onExit`
-/// removes the expiring effect's own amount. The port summed the bucket and
-/// removed the level-1 amount whatever level had landed, so Ultimate Evasion
-/// level 2 (40) left a permanent 15 % dodge behind it.
-#[test]
-fn skill_evasion_reads_the_last_source_and_unmerges_its_own_level() {
-    let (mut world, _db, _l) = cc2_world();
-    // Ultimate Evasion and Evasion sit in different abnormal slots, so both
-    // stay up.
-    let evasion_skill = |id: i32, level: i32, amount: f64, abnormal: &str| Skill {
-        level,
-        ..cc_skill(
-            id,
-            SkillEffect::SkillEvasion {
-                magic_type: 0,
-                amount,
-            },
-            abnormal,
-        )
-    };
-    world
-        .data
-        .skill_data
-        .insert_for_test(evasion_skill(9344, 1, 25.0, "AVOID_UP_SPECIAL"));
-    world
-        .data
-        .skill_data
-        .insert_for_test(evasion_skill(9344, 2, 40.0, "AVOID_UP_SPECIAL"));
-    world
-        .data
-        .skill_data
-        .insert_for_test(evasion_skill(9345, 1, 90.0, "AVOID_SKILL"));
+    strike.magic_type = 0; // the bucket the buffs cover
+    world.data.skill_data.insert_for_test(strike);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    // The physical-skill bucket and the magic one.
     let evasion = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::stats::StatModifiers>(&NPC_OID)
-            .and_then(|m| m.skill_evasion.get(&0)?.last().copied())
-            .unwrap_or(0.0)
+        let mods = world.comp::<model::components::stats::StatModifiers>(NPC_OID);
+        [0, 1].map(|bucket| {
+            let sources = mods.skill_evasion.get(&bucket);
+            sources.and_then(|s| s.last().copied()).unwrap_or(0.0)
+        })
     };
 
     let level2 = skill_by_id(&world, 9344, 2).expect("level 2");
     effects::apply_skill_effects(&mut world, CASTER, NPC_OID, &level2);
-    assert_eq!(evasion(&world), 40.0, "the level that landed");
-    land(&mut world, 9345, NPC_OID);
-    assert_eq!(evasion(&world), 90.0, "the last source, not 130");
+    assert_eq!(evasion(&world), [40.0, 0.0], "the level that landed");
+    land(&mut world, CASTER, NPC_OID, 9341);
+    assert_eq!(evasion(&world), [100.0, 0.0], "the last source, not 140");
 
-    effects::handle_buff_expire(&mut world, NPC_OID, 9345);
-    assert_eq!(evasion(&world), 40.0, "back to the one still up");
+    // The merge is only half of it — the *roll* has to consume the map, or the
+    // buff is a number nobody reads.
+    let hp_before = hp(&world, NPC_OID);
+    land(&mut world, CASTER, NPC_OID, 9343);
+    assert_eq!(hp(&world, NPC_OID), hp_before, "a 100 % dodge");
+
+    // `onExit` unmerges: a per-bucket map has no `Stat` recompute to fall back
+    // on, so without it the dodge would be permanent.
+    effects::handle_buff_expire(&mut world, NPC_OID, 9341);
+    assert_eq!(evasion(&world), [40.0, 0.0], "back to the one still up");
     effects::handle_buff_expire(&mut world, NPC_OID, 9344);
     assert_eq!(
         evasion(&world),
-        0.0,
+        [0.0, 0.0],
         "the level-2 amount leaves, not the level-1 one"
     );
+    land(&mut world, CASTER, NPC_OID, 9343);
+    assert!(hp(&world, NPC_OID) < hp_before, "and nothing dodges now");
 }
 
 /// `SkillTurning` — Spell Turning (1412). The name suggests a reflect; the
@@ -223,7 +159,7 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
 
     // A self-cast is a no-op even at 100 % — Java returns before the break.
     use_magic(&mut world, CID, CASTER, 91, false, false);
-    land(&mut world, 9342, CASTER);
+    land(&mut world, CASTER, CASTER, 9342);
     assert!(
         world.objects.has_component::<Casting>(&CASTER),
         "the caster's own cast goes on"
@@ -238,7 +174,7 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
     for oid in [raid, mob] {
         crate::game_loop::npc::cast::start_cast(&mut world, oid, oid, &spell);
         assert!(world.objects.has_component::<Casting>(&oid));
-        land(&mut world, 9342, oid);
+        land(&mut world, CASTER, oid, 9342);
     }
     assert!(
         world.objects.has_component::<Casting>(&raid),
@@ -249,26 +185,12 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
         "an ordinary monster is not"
     );
 
-    // Against another caster it breaks the cast.
-    world.objects.add_components(
-        &victim,
-        Casting(model::CastState {
-            skill_id: 1177,
-            skill_level: 1,
-            skill_sub_level: 0,
-            target_object_id: CASTER,
-            seq: 1,
-            // `canAbortCast()` — only an unlaunched cast can be broken.
-            launched: false,
-            cancel_ms: 0,
-            cool_ms: 0,
-            trigger_item_object_id: 0,
-            item_potion: false,
-            targets: None,
-            shift: false,
-        }),
-    );
-    land(&mut world, 9342, victim);
+    // Against another caster it breaks the cast. `canAbortCast()`: only one
+    // that has not launched yet can be broken.
+    world
+        .objects
+        .add_components(&victim, Casting(cast_of(1177, CASTER)));
+    land(&mut world, CASTER, victim, 9342);
     assert!(
         !world.objects.has_component::<Casting>(&victim),
         "the victim's cast is broken"
@@ -290,11 +212,7 @@ fn counter_physical_skill_answers_melee_skills_only() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
 
     // 100 % counter on the mob, and enough P.Atk for the counter to bite.
-    let mut mods = world
-        .objects
-        .get_component::<model::components::stats::StatModifiers>(&NPC_OID)
-        .cloned()
-        .unwrap_or_default();
+    let mut mods = model::components::stats::StatModifiers::default();
     mods.add.insert(Stat::VengeanceSkillPhysicalDamage, 100.0);
     world.objects.add_components(&NPC_OID, mods);
     if let Some(cs) = world.objects.get_component_mut::<CombatStats>(&NPC_OID) {
@@ -394,18 +312,11 @@ fn fatal_counter_scales_with_the_archers_missing_hp() {
     ));
 
     let damage_at = |world: &mut World, hp_fraction: f64| -> f64 {
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&CASTER) {
-            v.max_hp = 1000;
-            v.cur_hp = 1000.0 * hp_fraction;
-        }
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&NPC_OID) {
-            v.max_hp = 1_000_000;
-            v.cur_hp = 1_000_000.0;
-            v.dead = false;
-        }
+        set_hp_pool(world, CASTER, 1000.0 * hp_fraction, 1000);
+        set_hp_pool(world, NPC_OID, 1_000_000.0, 1_000_000);
         world.clear_forced_rolls();
         world.force_rolls([50; 12]);
-        land(world, 9413, NPC_OID);
+        land(world, CASTER, NPC_OID, 9413);
         1_000_000.0 - hp_of(world, NPC_OID)
     };
 
@@ -475,7 +386,7 @@ fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
     assert!(!has(&world, attacker), "no Mirage buff up, no counter-cast");
 
     // Now put it up. A *monster* hitting us must still not set it off.
-    land(&mut world, 9415, CASTER);
+    land(&mut world, CASTER, CASTER, 9415);
     combat::apply_attack_damage(&mut world, NPC_OID, CASTER, 50.0, false, false, None, 0);
     assert!(
         !has(&world, NPC_OID),
@@ -506,7 +417,7 @@ fn dance_of_shadows_cancels_itself_on_a_listed_magic_type() {
     let mut carrier = cc_skill(9417, magic_type_trigger(9418, TargetType::MyParty), "NONE");
     carrier.target_type = TargetType::Self_;
     world.data.skill_data.insert_for_test(carrier);
-    land(&mut world, 9417, CASTER);
+    land(&mut world, CASTER, CASTER, 9417);
 
     let has = |world: &World| has_buff(world, CASTER, 9418);
 
@@ -562,28 +473,8 @@ fn magic_type_world(
     }
     let mut carrier = cc_skill(9417, effect, "NONE");
     carrier.operate_type = model::skill::target::OperateType::Passive;
-    world.data.skill_data.insert_for_test(carrier);
-    world
-        .comp_mut::<model::components::skills::SkillBook>(CASTER)
-        .0
-        .insert(9417, 1);
+    learn_skill(&mut world, CASTER, &carrier);
     (world, db, l)
-}
-
-fn expiry_of(world: &World, oid: i32, skill_id: i32) -> Option<u64> {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
-        .map(|x| x.expires_at_tick)
-}
-
-fn level_of(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
-        .map(|x| x.skill_level)
 }
 
 /// `replace` (the default) takes the target's copy off before re-casting, so
@@ -591,13 +482,14 @@ fn level_of(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
 /// abnormal stacking decides, and it keeps the higher level.
 #[test]
 fn magic_type_replace_restarts_the_buff() {
+    let expiry = |world: &World| buff_of(world, CASTER, 9418).map(|b| b.expires_at_tick);
     let (mut world, _db, _l) = magic_type_world(magic_type_trigger(9418, TargetType::Self_));
     effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
-    let first = expiry_of(&world, CASTER, 9418).expect("first fire lands");
+    let first = expiry(&world).expect("first fire lands");
     world.tick += 50;
     effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
     assert_eq!(
-        expiry_of(&world, CASTER, 9418),
+        expiry(&world),
         Some(first + 50),
         "replace restarts the timer"
     );
@@ -614,10 +506,10 @@ fn magic_type_replace_restarts_the_buff() {
         });
         let higher = world.data.skill_data.get(9418, 2).unwrap().clone();
         crate::game_loop::skills::cast::trigger_cast(&mut world, CASTER, CASTER, higher);
-        assert_eq!(level_of(&world, CASTER, 9418), Some(2));
+        assert_eq!(effects::maybe_buff_level(&world, CASTER, 9418), Some(2));
         effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
         assert_eq!(
-            level_of(&world, CASTER, 9418),
+            effects::maybe_buff_level(&world, CASTER, 9418),
             Some(kept),
             "replace={replace}"
         );
@@ -639,9 +531,7 @@ fn magic_type_scale_to_steps_up_to_the_cap() {
     let mut seen = Vec::new();
     for _ in 0..4 {
         effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 0));
-        seen.push(crate::game_loop::skills::effects::maybe_buff_level(
-            &world, CASTER, 9418,
-        ));
+        seen.push(effects::maybe_buff_level(&world, CASTER, 9418));
     }
     assert_eq!(seen, vec![Some(1), Some(2), Some(3), Some(3)]);
 }
@@ -718,7 +608,10 @@ fn call_skill_scale_to_steps_the_targets_copy_up() {
 
     for expect in [1, 2, 3, 3] {
         effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-        assert_eq!(level_of(&world, victim, 9418), Some(expect));
+        assert_eq!(
+            effects::maybe_buff_level(&world, victim, 9418),
+            Some(expect)
+        );
     }
 }
 
@@ -731,14 +624,18 @@ fn call_skill_level_zero_uses_the_effectors_learned_level() {
     let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
 
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    assert_eq!(level_of(&world, victim, 9418), None, "not learned: nothing");
+    assert_eq!(
+        effects::maybe_buff_level(&world, victim, 9418),
+        None,
+        "not learned: nothing"
+    );
 
     world
         .comp_mut::<model::components::skills::SkillBook>(CASTER)
         .0
         .insert(9418, 2);
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    assert_eq!(level_of(&world, victim, 9418), Some(2));
+    assert_eq!(effects::maybe_buff_level(&world, victim, 9418), Some(2));
 }
 
 /// A called skill with a `hitTime` is refused while it is on reuse, before
@@ -756,7 +653,7 @@ fn a_delayed_call_skill_is_refused_while_disabled() {
 
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
     advance_ticks(&mut world, data::model::ticks::ms_to_ticks(500));
-    assert_eq!(level_of(&world, victim, 9418), None);
+    assert_eq!(effects::maybe_buff_level(&world, victim, 9418), None);
 }
 
 /// `CallLearnedSkill` fires the effector's own known level of the skill,
@@ -774,7 +671,11 @@ fn call_learned_skill_fires_the_effectors_known_level() {
 
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
     apply_due_tasks(&mut world);
-    assert_eq!(level_of(&world, victim, 9418), None, "not learned: nothing");
+    assert_eq!(
+        effects::maybe_buff_level(&world, victim, 9418),
+        None,
+        "not learned: nothing"
+    );
 
     world
         .comp_mut::<model::components::skills::SkillBook>(CASTER)
@@ -785,7 +686,7 @@ fn call_learned_skill_fires_the_effectors_known_level() {
         world.tick += 1;
         apply_due_tasks(&mut world);
     }
-    assert_eq!(level_of(&world, victim, 9418), Some(3));
+    assert_eq!(effects::maybe_buff_level(&world, victim, 9418), Some(3));
 }
 
 // ---------------------------------------------------------------------------
@@ -830,21 +731,9 @@ fn by_skill_fires_on_its_cast_skill_only() {
 /// not on a swing or another skill.
 #[test]
 fn by_skill_damage_fires_on_its_attack_skill_only() {
-    let trigger = model::skill::effects::DamageTrigger {
-        min_attacker_level: 1,
-        max_attacker_level: i32::MAX,
-        min_damage: 1,
-        chance: 100,
-        skill_id: 9418,
-        skill_level: 1,
-        target_type: TargetType::Self_,
-        attacker_type: model::skill::effects::AttackerType::Creature,
-        skill_level_scale_to: 0,
-        trigger_skills: Vec::new(),
-    };
     let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillBySkillDamage {
         attack_skill_id: 555,
-        trigger,
+        trigger: damage_trigger(9418),
     });
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
     let hit = |skill_id| combat::DamageHit {
@@ -935,9 +824,13 @@ fn by_avoid_scales_the_held_level() {
     });
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
     effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
-    assert_eq!(level_of(&world, CASTER, 9418), Some(1));
+    assert_eq!(effects::maybe_buff_level(&world, CASTER, 9418), Some(1));
     effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
-    assert_eq!(level_of(&world, CASTER, 9418), Some(2));
+    assert_eq!(effects::maybe_buff_level(&world, CASTER, 9418), Some(2));
     effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
-    assert_eq!(level_of(&world, CASTER, 9418), Some(2), "capped");
+    assert_eq!(
+        effects::maybe_buff_level(&world, CASTER, 9418),
+        Some(2),
+        "capped"
+    );
 }

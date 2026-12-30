@@ -1,6 +1,5 @@
-//! Skill enchanting slice 2 (PLAN_G19_SKILL_ENCHANT.md): the
-//! `RequestExEnchantSkill` transaction — success, the NORMAL/BLESSED failure
-//! split, the step validation, the payment (every listed item at every step,
+//! Skill enchanting: the `RequestExEnchantSkill` transaction — success, the
+//! NORMAL/BLESSED failure split, the step validation, the payment (every listed item at every step,
 //! SP checked before anything is taken), the window refresh after an attempt, the
 //! carried cooldown, and the enchanted variant reaching both the cast pipeline
 //! and the load path.
@@ -75,25 +74,22 @@ fn install_enchant_data(world: &mut World) {
 
 /// An awakened caster who knows the skill, with SP and reagents.
 fn enchanter(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    enchanter_of(world, "SIXTH_CLASS_GROUP")
+}
+
+/// The same caster, whose class is in the category `class_group` alone.
+fn enchanter_of(world: &mut World, class_group: &str) -> UnboundedReceiver<bytes::Bytes> {
     let out = ingame_caster(world, CID, CASTER, 0, 0);
     install_enchant_data(world);
-    // The gate reads `SIXTH_CLASS_GROUP` off CategoryData; the fixture
-    // player's class id must be a member.
     let class_id = world.player(CASTER).class_id;
     world
         .data
         .categories
-        .insert_for_test("SIXTH_CLASS_GROUP", &[class_id]);
+        .insert_for_test(class_group, &[class_id]);
     world.comp_mut::<SkillBook>(CASTER).0.insert(SKILL, 40);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
-        p.sp = 100_000;
-    }
-    {
-        let World { objects, data, .. } = world;
-        let inv = objects.get_component_mut::<Inventory>(&CASTER).unwrap();
-        inv.add_item(&data.item_data, 990_101, CODEX, 10);
-        inv.add_item(&data.item_data, 990_102, ADENA, 100_000);
-    }
+    world.player_mut(CASTER).sp = 100_000;
+    give_item(world, CASTER, 990_101, CODEX, 10);
+    give_item(world, CASTER, 990_102, ADENA, 100_000);
     out
 }
 
@@ -111,14 +107,6 @@ fn sub_of(world: &World, oid: i32, skill: i32) -> i32 {
         .objects
         .get_component::<SkillEnchants>(&oid)
         .and_then(|e| e.0.get(&skill).copied())
-        .unwrap_or(0)
-}
-
-fn count_of(world: &World, oid: i32, item: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map(|i| i.count_of(item))
         .unwrap_or(0)
 }
 
@@ -144,7 +132,7 @@ fn a_successful_enchant_applies_and_casts_stronger() {
         v.cur_hp = 100_000.0;
     }
     let sp_before = world.player(CASTER).sp;
-    let adena_before = count_of(&world, CASTER, ADENA);
+    let adena_before = count_of_item(&world, CASTER, ADENA);
 
     // Baseline damage at +0 (pinned RNG tape, same as the attribute tests).
     let hp0 = world.vitals(mob).cur_hp;
@@ -157,12 +145,12 @@ fn a_successful_enchant_applies_and_casts_stronger() {
     enchant(&mut world, 0, 1001, 0); // NORMAL, roll 0 ≤ 90 → success
     assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "+1 landed");
     assert_eq!(
-        count_of(&world, CASTER, CODEX),
+        count_of_item(&world, CASTER, CODEX),
         9,
         "one codex consumed on the +1 step"
     );
     assert_eq!(
-        count_of(&world, CASTER, ADENA),
+        count_of_item(&world, CASTER, ADENA),
         adena_before - 500,
         "the adena holder too"
     );
@@ -189,19 +177,19 @@ fn every_step_takes_the_codex_and_the_adena() {
     let (mut world, _db, _l) = cast_test_world();
     let mut out = enchanter(&mut world);
     enchant(&mut world, 0, 1001, 0);
-    assert_eq!(count_of(&world, CASTER, CODEX), 9);
-    let adena_after_first = count_of(&world, CASTER, ADENA);
+    assert_eq!(count_of_item(&world, CASTER, CODEX), 9);
+    let adena_after_first = count_of_item(&world, CASTER, ADENA);
     drain(&mut out);
 
     enchant(&mut world, 0, 1002, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 1002);
     assert_eq!(
-        count_of(&world, CASTER, CODEX),
+        count_of_item(&world, CASTER, CODEX),
         8,
         "the +2 step takes a codex too"
     );
     assert_eq!(
-        count_of(&world, CASTER, ADENA),
+        count_of_item(&world, CASTER, ADENA),
         adena_after_first - 500,
         "and the row's adena, nothing more"
     );
@@ -224,18 +212,18 @@ fn a_missing_item_refuses_a_later_step() {
     let mut out = enchanter(&mut world);
     enchant(&mut world, 0, 1001, 0);
     // Spend the rest of the codices.
-    let left = count_of(&world, CASTER, CODEX);
+    let left = count_of_item(&world, CASTER, CODEX);
     assert!(crate::game_loop::character::inventory::take_items(
         &mut world, CID, CASTER, CODEX, left
     ));
-    let adena_before = count_of(&world, CASTER, ADENA);
+    let adena_before = count_of_item(&world, CASTER, ADENA);
     let sp_before = world.player(CASTER).sp;
     drain(&mut out);
 
     enchant(&mut world, 0, 1002, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "still +1");
     assert_eq!(
-        count_of(&world, CASTER, ADENA),
+        count_of_item(&world, CASTER, ADENA),
         adena_before,
         "no adena taken"
     );
@@ -405,21 +393,27 @@ fn failure_modes_normal_resets_blessed_keeps() {
     );
 }
 
-/// Step validation: an enchanted skill only advances by exactly one.
+/// Step validation, before any payment: an enchanted skill advances by exactly
+/// one, an unenchanted one only goes to the first step of a route, and a route
+/// change needs a route (Java skips the step check at +0).
 #[test]
-fn skipping_steps_is_refused() {
+fn only_the_next_step_of_a_route_is_accepted() {
+    const NORMAL: i32 = 0;
+    const CHANGE: i32 = 3;
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);
-    enchant(&mut world, 0, 1001, 0);
-    let codex_before = count_of(&world, CASTER, CODEX);
-
-    enchant(&mut world, 0, 1004, 0); // +1 → +4: refused before any payment
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "still +1");
-    assert_eq!(
-        count_of(&world, CASTER, CODEX),
-        codex_before,
-        "nothing was charged"
-    );
+    // The type, the asked step, and the step and codices after it.
+    for (label, ty, target, step, codices) in [
+        ("+0 to +3", NORMAL, 1003, 0, 10),
+        ("a change at +0", CHANGE, 1001, 0, 10),
+        ("+0 to +1", NORMAL, 1001, 1001, 9),
+        ("+1 to +4", NORMAL, 1004, 1001, 9),
+    ] {
+        enchant(&mut world, ty, target, 0);
+        assert_eq!(sub_of(&world, CASTER, SKILL), step, "{label}: the step");
+        let left = count_of_item(&world, CASTER, CODEX);
+        assert_eq!(left, codices, "{label}: the codices left");
+    }
 }
 
 /// SP is checked before the reagents are taken (Java takes them first and
@@ -428,32 +422,24 @@ fn skipping_steps_is_refused() {
 fn sp_is_checked_before_the_items_are_taken() {
     let (mut world, _db, _l) = cast_test_world();
     let mut out = enchanter(&mut world);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
-        p.sp = 10; // below the 1000 cost
-    }
+    world.player_mut(CASTER).sp = 10; // below the 1000 cost
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "no enchant");
     assert!(has_sm(
         &drain(&mut out),
         server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_ENCHANT_THAT_SKILL
     ));
-    assert_eq!(count_of(&world, CASTER, CODEX), 10, "the codex is kept");
-    assert_eq!(count_of(&world, CASTER, ADENA), 100_000, "the fee is kept");
+    assert_eq!(
+        count_of_item(&world, CASTER, CODEX),
+        10,
+        "the codex is kept"
+    );
+    assert_eq!(
+        count_of_item(&world, CASTER, ADENA),
+        100_000,
+        "the fee is kept"
+    );
     assert_eq!(world.player(CASTER).sp, 10, "SP untouched");
-}
-
-/// An unenchanted skill only goes to the first step of a route, and a route
-/// change needs a route (Java skips the step check at +0).
-#[test]
-fn an_unenchanted_skill_starts_at_the_first_step() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = enchanter(&mut world);
-    enchant(&mut world, 0, 1003, 0); // +0 → +3
-    enchant(&mut world, 3, 1001, 0); // CHANGE on +0
-    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "still +0");
-    assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing was charged");
-    enchant(&mut world, 0, 1001, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
 }
 
 /// The roll succeeds below the listed chance: a roll equal to it fails
@@ -519,26 +505,10 @@ fn a_failed_route_change_drops_to_the_fail_step() {
 #[test]
 fn the_class_gate_refuses_lower_classes() {
     let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    install_enchant_data(&mut world);
-    let class_id = world.player(CASTER).class_id;
-    world
-        .data
-        .categories
-        .insert_for_test("FOURTH_CLASS_GROUP", &[class_id]);
-    world.comp_mut::<SkillBook>(CASTER).0.insert(SKILL, 40);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&CASTER) {
-        p.sp = 100_000;
-    }
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&CASTER).unwrap();
-        inv.add_item(&data.item_data, 990_101, CODEX, 10);
-        inv.add_item(&data.item_data, 990_102, ADENA, 100_000);
-    }
+    let _out = enchanter_of(&mut world, "FOURTH_CLASS_GROUP");
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 0);
-    assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing consumed");
+    assert_eq!(count_of_item(&world, CASTER, CODEX), 10, "nothing consumed");
 }
 
 /// The load path: `character_skills` rows with a sub-level rebuild both the
@@ -586,7 +556,7 @@ fn enchant_refused_while_busy() {
     world.player_mut(CASTER).selling_buffs = true;
     enchant(&mut world, 0, 1001, 0); // the roll would succeed if it got that far
     assert_eq!(sub_of(&world, CASTER, SKILL), 0, "sell-buff store refusal");
-    assert_eq!(count_of(&world, CASTER, CODEX), 10, "nothing consumed");
+    assert_eq!(count_of_item(&world, CASTER, CODEX), 10, "nothing consumed");
 
     {
         let p = world.player_mut(CASTER);

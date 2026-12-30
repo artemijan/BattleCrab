@@ -85,8 +85,6 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
 
 #[test]
 fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
-    use data::model::clan::Clan;
-
     let (mut world, _tx, mut db_rx, _lrx) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -97,42 +95,7 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
 
     // A level-1 clan: 3001 leader, 3002 plain member (no privileges).
     let clan_id = 0x7000_0001;
-    world.clans.insert(
-        clan_id,
-        Clan {
-            id: clan_id,
-            name: "WhClan".into(),
-            leader_id: 3001,
-            level: 1,
-            reputation_score: 0,
-            castle_id: 0,
-            members: vec![clan_member_p(3001), clan_member_p(3002)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
-        },
-    );
-    for oid in [3001, 3002] {
-        world.player_mut(oid).clan_id = clan_id;
-    }
-    world.player_mut(3001).clan_privs = model::clan::ALL_CLAN_PRIVILEGES;
-    world.player_mut(3002).clan_privs = 0;
+    install_clan(&mut world, clan_id, &[3001, 3002]);
 
     // Leader deposits 500 adena into the shared clan warehouse, paying the
     // 30-adena fee from the rest.
@@ -164,10 +127,15 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     warehouse::open_clan(&mut world, 2, 3002, true);
     let denied = drain(&mut member_rx);
     assert!(
-        !denied
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::WAREHOUSE_WITHDRAW_LIST),
+        !has_opcode(&denied, server_packets::opcodes::WAREHOUSE_WITHDRAW_LIST),
         "member without CL_VIEW_WAREHOUSE is denied"
+    );
+    assert!(
+        has_sm(
+            &denied,
+            server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE
+        ),
+        "and told so"
     );
 
     // The leader withdraws 200 back — the shared container drops to 300.

@@ -36,11 +36,6 @@ pub(crate) fn install_fence_region(world: &mut World) {
         .set_region(20, 18, geo::synthetic_region(geo::fence_column));
 }
 
-fn xy(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.position(oid);
-    (p.x, p.y)
-}
-
 fn opcode_index(pkts: &[Vec<u8>], opcode: u8) -> Option<usize> {
     pkts.iter().position(|p| p[0] == opcode)
 }
@@ -59,11 +54,11 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, true));
     assert!(world.objects.has_component::<Casting>(&3001));
-    assert_eq!(xy(&world, 3001), (0, 0), "nothing moves before the launch");
+    assert_eq!(pos(&world, 3001), (0, 0), "nothing moves before the launch");
 
     world.tick += 100;
     apply_due_tasks(&mut world);
-    assert_eq!(xy(&world, 3001), (300, 0));
+    assert_eq!(pos(&world, 3001), (300, 0));
     assert!(
         world.player(3001).blink_active,
         "the next ValidatePosition must not snap the caster back"
@@ -111,7 +106,7 @@ fn rush_stops_at_the_last_walkable_point() {
     world.tick += 100;
     apply_due_tasks(&mut world);
 
-    let (x, y) = xy(&world, 3001);
+    let (x, y) = pos(&world, 3001);
     assert!(
         x > 8 && x < 160,
         "moved toward the target but stayed west of the fence column, got x = {x}"
@@ -141,7 +136,7 @@ fn target_rush_is_refused_where_it_cannot_charge() {
         server_packets::opcodes::ACTION_FAIL
     );
     assert!(!world.objects.has_component::<Casting>(&3001));
-    assert_eq!(xy(&world, 3001), (8, 8));
+    assert_eq!(pos(&world, 3001), (8, 8));
 }
 
 /// `checkUseConditions`: `skill.isFlyType() && caster.isMovementDisabled()` —
@@ -180,52 +175,38 @@ fn rooted_caster_cannot_rush() {
     );
 }
 
-/// A self-targeted rush (`creature == target`) goes `castRange` straight
-/// ahead along the caster's heading.
-#[test]
-fn self_targeted_rush_dashes_cast_range_ahead() {
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 100, 50);
-    let mut dash = rush(TargetType::Self_);
-    dash.cast_range = 200;
-    dash.effect_point = 0;
-    dash.effects = Vec::new();
-    learn_skill(&mut world, 3001, &dash);
-    world.position_mut(3001).heading = 0; // due east
-    drain(&mut a_rx);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, false));
-    world.tick += 100;
-    apply_due_tasks(&mut world);
-    assert_eq!(xy(&world, 3001), (300, 50));
-}
-
-/// `DA3`: `castRange` straight back along the caster's own heading, sent as
+/// A self-targeted rush (`creature == target`) goes `castRange` straight ahead
+/// along the caster's heading; `DA3` goes the same way back, sent as
 /// `FlyType.WARP_BACK` rather than a charge.
 #[test]
-fn back_step_warps_cast_range_behind_the_caster() {
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 100, 50);
-    let mut step = rush(TargetType::Self_);
-    step.fly = Some(SkillFly::Back);
-    step.cast_range = 200;
-    step.effect_point = 0;
-    step.effects = Vec::new();
-    learn_skill(&mut world, 3001, &step);
-    world.position_mut(3001).heading = 0; // facing due east, so "back" is west
-    drain(&mut a_rx);
+fn a_self_targeted_rush_goes_cast_range_along_the_heading() {
+    for (fly, x, fly_type) in [
+        (SkillFly::ToTarget, 300, FlyType::Charge),
+        (SkillFly::Back, -100, FlyType::WarpBack),
+    ] {
+        let (mut world, ..) = cast_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 100, 50);
+        let mut dash = rush(TargetType::Self_);
+        dash.fly = Some(fly);
+        dash.cast_range = 200;
+        dash.effect_point = 0;
+        dash.effects = Vec::new();
+        learn_skill(&mut world, 3001, &dash);
+        world.position_mut(3001).heading = 0; // due east
+        drain(&mut a_rx);
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, false));
-    world.tick += 100;
-    apply_due_tasks(&mut world);
-    assert_eq!(xy(&world, 3001), (-100, 50));
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, false));
+        world.tick += 100;
+        apply_due_tasks(&mut world);
+        assert_eq!(pos(&world, 3001), (x, 50), "{fly_type:?}");
 
-    let pkts = drain(&mut a_rx);
-    let fly = opcode_index(&pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap();
-    assert_eq!(
-        i32::from_le_bytes(pkts[fly][29..33].try_into().unwrap()),
-        data::enums::FlyType::WarpBack as i32
-    );
+        let pkts = drain(&mut a_rx);
+        let fly = opcode_index(&pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap();
+        assert_eq!(
+            i32::from_le_bytes(pkts[fly][29..33].try_into().unwrap()),
+            fly_type as i32
+        );
+    }
 }
 
 /// `DA4`/`DA5`: beside the target, the two collision radii off its centre —
@@ -258,7 +239,7 @@ fn sidesteps_land_on_the_targets_flanks() {
         world.tick += 100;
         apply_due_tasks(&mut world);
 
-        assert_eq!(xy(&world, 3001), (300, sign * 21), "{fly:?}");
+        assert_eq!(pos(&world, 3001), (300, sign * 21), "{fly:?}");
     }
 }
 
@@ -311,40 +292,53 @@ fn knock_down(id: i32, abnormal_type: &str) -> Skill {
 }
 
 /// The instant push throws the victim `distance` directly away from the
-/// effector and confirms the landing with a `ValidateLocation`.
+/// effector and confirms the landing with a `ValidateLocation`. Salvation's
+/// `FlyToLocation` ends with the fly speed, delay and animation speed; a
+/// `KnockBack` sends its own.
 #[test]
 fn knock_back_pushes_the_victim_away_from_the_effector() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     drain(&mut b_rx);
+    let mut push = shove(50);
+    if let SkillEffect::KnockBack { timing, .. } = &mut push.effects[0] {
+        *timing = data::model::skill::effects::FlyTiming {
+            speed: 400,
+            delay: 100,
+            animation_speed: 50,
+        };
+    }
 
-    apply_skill_effects(&mut world, 3001, 3002, &shove(50));
-    assert_eq!(xy(&world, 3002), (150, 0));
+    apply_skill_effects(&mut world, 3001, 3002, &push);
+    assert_eq!(pos(&world, 3002), (150, 0));
 
     let pkts = drain(&mut b_rx);
-    let fly = opcode_index(&pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap();
-    assert_eq!(
-        i32::from_le_bytes(pkts[fly][29..33].try_into().unwrap()),
-        FlyType::PushHorizontal as i32
-    );
+    let at = opcode_index(&pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap();
+    let fly = &pkts[at];
+    let int = |at: usize| i32::from_le_bytes(fly[at..at + 4].try_into().unwrap());
+    assert_eq!(int(29), FlyType::PushHorizontal as i32);
+    assert_eq!((int(33), int(37), int(41)), (400, 100, 50));
+    assert_eq!(fly.len(), 45);
     let validate = opcode_index(&pkts, server_packets::opcodes::VALIDATE_LOCATION).unwrap();
-    assert!(fly < validate);
+    assert!(at < validate);
 }
 
-/// `effected.isNpc() && !effected.isAttackable()` — a town NPC stays put,
-/// while a monster beside it is thrown.
+/// `effected.isNpc() && !effected.isAttackable()`: a town NPC is neither
+/// pushed nor pulled, while a monster beside it is.
 #[test]
-fn knock_back_does_not_move_town_npcs() {
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 1, 30001, "Merchant", 5, 0, 100, 0);
+fn a_town_npc_is_neither_pushed_nor_pulled() {
+    for (label, skill, from, to) in [("push", shove(50), 100, 150), ("pull", pull(), 300, 0)] {
+        let (mut world, ..) = cast_test_world();
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, from, 0, 0);
+        add_test_npc(&mut world, NPC_OID + 1, 30001, "Merchant", 5, 0, from, 0);
 
-    apply_skill_effects(&mut world, 3001, NPC_OID, &shove(50));
-    apply_skill_effects(&mut world, 3001, NPC_OID + 1, &shove(50));
-    assert_eq!(xy(&world, NPC_OID), (150, 0));
-    assert_eq!(xy(&world, NPC_OID + 1), (0, 100));
+        apply_skill_effects(&mut world, 3001, NPC_OID, &skill);
+        apply_skill_effects(&mut world, 3001, NPC_OID + 1, &skill);
+        assert_eq!(pos(&world, NPC_OID), (to, 0), "{label}: the monster");
+        assert_eq!(pos(&world, NPC_OID + 1), (0, from), "{label}: the merchant");
+    }
 }
 
 /// The knock-down form moves the victim when its debuff lands, holds them in
@@ -367,7 +361,7 @@ fn knock_down_floors_the_victim_once() {
 
     apply_skill_effects(&mut world, 3001, 3002, &knock_down(99_011, "KNOCKDOWN"));
     assert!(has_buff(&world, 3002, 99_011));
-    assert_eq!(xy(&world, 3002), (150, 0));
+    assert_eq!(pos(&world, 3002), (150, 0));
     assert!(crate::game_loop::skills::abnormal::is_blocked_from_actions(
         &world, 3002
     ));
@@ -380,7 +374,7 @@ fn knock_down_floors_the_victim_once() {
     apply_skill_effects(&mut world, 3001, 3002, &knock_down(99_012, "KNOCKDOWN2"));
     assert!(has_buff(&world, 3002, 99_012));
     assert_eq!(
-        xy(&world, 3002),
+        pos(&world, 3002),
         (150, 0),
         "already down, so not thrown again"
     );
@@ -410,7 +404,7 @@ fn blink_warps_along_its_angle_from_the_heading() {
         world.position_mut(3001).heading = 0;
 
         apply_skill_effects(&mut world, 3001, 3001, &blink_skill(angle));
-        assert_eq!(xy(&world, 3001), (x, 0), "angle {angle}");
+        assert_eq!(pos(&world, 3001), (x, 0), "angle {angle}");
     }
 }
 
@@ -433,31 +427,7 @@ fn blink_is_refused_under_an_escape_block() {
     ));
 
     apply_skill_effects(&mut world, 3001, 3001, &blink_skill(180));
-    assert_eq!(xy(&world, 3001), (0, 0));
-}
-
-/// Salvation's `FlyToLocation` ends with the fly speed, delay and animation
-/// speed; a `KnockBack` sends its own.
-#[test]
-fn knock_back_sends_its_fly_timing() {
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    drain(&mut b_rx);
-    let mut push = shove(50);
-    if let SkillEffect::KnockBack { timing, .. } = &mut push.effects[0] {
-        *timing = data::model::skill::effects::FlyTiming {
-            speed: 400,
-            delay: 100,
-            animation_speed: 50,
-        };
-    }
-    apply_skill_effects(&mut world, 3001, 3002, &push);
-    let pkts = drain(&mut b_rx);
-    let fly = &pkts[opcode_index(&pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap()];
-    let int = |at: usize| i32::from_le_bytes(fly[at..at + 4].try_into().unwrap());
-    assert_eq!(fly.len(), 45);
-    assert_eq!((int(33), int(37), int(41)), (400, 100, 50));
+    assert_eq!(pos(&world, 3001), (0, 0));
 }
 
 /// An instant push holds its victim for `max(300, delay + animationSpeed +
@@ -468,13 +438,13 @@ fn a_second_push_waits_for_the_first_to_unlock() {
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     apply_skill_effects(&mut world, 3001, 3002, &shove(50));
-    assert_eq!(xy(&world, 3002), (150, 0));
+    assert_eq!(pos(&world, 3002), (150, 0));
     world.tick += 2;
     apply_skill_effects(&mut world, 3001, 3002, &shove(50));
-    assert_eq!(xy(&world, 3002), (150, 0), "still held");
+    assert_eq!(pos(&world, 3002), (150, 0), "still held");
     world.tick += 1;
     apply_skill_effects(&mut world, 3001, 3002, &shove(50));
-    assert_eq!(xy(&world, 3002), (200, 0));
+    assert_eq!(pos(&world, 3002), (200, 0));
 }
 
 /// An invulnerable creature is not thrown.
@@ -483,21 +453,15 @@ fn knock_back_spares_the_invulnerable() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    world
-        .objects
-        .get_component_mut::<data::model::components::player::AdminFlags>(&3002)
-        .map(|f| f.invul = true)
-        .unwrap_or_else(|| {
-            world.objects.add_components(
-                &3002,
-                data::model::components::player::AdminFlags {
-                    invul: true,
-                    ..Default::default()
-                },
-            )
-        });
+    world.objects.add_components(
+        &3002,
+        AdminFlags {
+            invul: true,
+            ..Default::default()
+        },
+    );
     apply_skill_effects(&mut world, 3001, 3002, &shove(50));
-    assert_eq!(xy(&world, 3002), (100, 0));
+    assert_eq!(pos(&world, 3002), (100, 0));
 }
 
 /// An instant pull, `magicLevel 10` like [`shove`].
@@ -531,7 +495,7 @@ fn pull_back_drags_the_victim_to_the_effector() {
     drain(&mut b_rx);
 
     apply_skill_effects(&mut world, 3001, 3002, &pull());
-    assert_eq!(xy(&world, 3002), (0, 0));
+    assert_eq!(pos(&world, 3002), (0, 0));
     let z = |w: &World, oid| w.position(oid).z;
     assert_eq!(z(&world, 3002), z(&world, 3001) + 20);
 
@@ -545,18 +509,4 @@ fn pull_back_drags_the_victim_to_the_effector() {
     assert!(opcode_index(&b_pkts, server_packets::opcodes::VALIDATE_LOCATION).is_none());
     let a_pkts = drain(&mut a_rx);
     assert!(opcode_index(&a_pkts, server_packets::opcodes::VALIDATE_LOCATION).is_some());
-}
-
-/// Like `KnockBack`, a town NPC is never pulled.
-#[test]
-fn pull_back_does_not_move_town_npcs() {
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 1, 30001, "Merchant", 5, 0, 300, 0);
-
-    apply_skill_effects(&mut world, 3001, NPC_OID, &pull());
-    apply_skill_effects(&mut world, 3001, NPC_OID + 1, &pull());
-    assert_eq!(xy(&world, NPC_OID), (0, 0));
-    assert_eq!(xy(&world, NPC_OID + 1), (0, 300));
 }

@@ -4,9 +4,7 @@
 use super::*;
 
 use crate::game_loop::stats::weight;
-use data::model::components::skills::Buffs;
 use data::model::components::stats::BaseStats;
-use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 4400;
 const CID: u32 = 1;
@@ -33,11 +31,7 @@ fn weight_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 }
 
 fn carry(world: &mut World, count: i64) {
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .add_item(&data.item_data, 7_400_001, BRICK, count);
+    give_item(world, PLAYER, 7_400_001, BRICK, count);
 }
 
 // ---------------------------------------------------------------------------
@@ -45,48 +39,34 @@ fn carry(world: &mut World, count: i64) {
 // ---------------------------------------------------------------------------
 
 /// Java's exact bands, including the boundaries — the interesting part, since
-/// each rung is `<` not `<=`.
-#[test]
-fn the_penalty_ladder_matches_javas_bands() {
-    let max = 1000;
-    for (load, expected) in [
-        (0, 0),
-        (499, 0),
-        (500, 1),
-        (665, 1),
-        (666, 2),
-        (799, 2),
-        (800, 3),
-        (999, 3),
-        (1000, 4),
-        (5000, 4),
-    ] {
-        assert_eq!(
-            weight::penalty_level(load, max, false),
-            expected,
-            "{load}/1000 permille"
-        );
-    }
-}
-
-/// `//diet` collapses the whole ladder to 0 — the GM immunity that had no
-/// reader in this port until the weight calc existed.
-#[test]
-fn diet_mode_suppresses_every_band() {
-    for load in [500, 800, 1000, 100_000] {
-        assert_eq!(
-            weight::penalty_level(load, 1000, true),
-            0,
-            "diet mode is immune at {load}"
-        );
-    }
-}
-
-/// A zero limit yields no penalty rather than dividing by zero (Java's
+/// each rung is `<` not `<=`. `//diet` collapses the whole ladder to 0, and a
+/// zero limit yields no penalty rather than dividing by zero (Java's
 /// `if (maxLoad > 0)` guard).
 #[test]
-fn a_zero_limit_is_not_a_division_by_zero() {
-    assert_eq!(weight::penalty_level(10_000, 0, false), 0);
+fn the_penalty_ladder_matches_javas_bands() {
+    for (load, limit, diet, expected) in [
+        (0, 1000, false, 0),
+        (499, 1000, false, 0),
+        (500, 1000, false, 1),
+        (665, 1000, false, 1),
+        (666, 1000, false, 2),
+        (799, 1000, false, 2),
+        (800, 1000, false, 3),
+        (999, 1000, false, 3),
+        (1000, 1000, false, 4),
+        (5000, 1000, false, 4),
+        (500, 1000, true, 0),
+        (800, 1000, true, 0),
+        (1000, 1000, true, 0),
+        (100_000, 1000, true, 0),
+        (10_000, 0, false, 0),
+    ] {
+        assert_eq!(
+            weight::penalty_level(load, limit, diet),
+            expected,
+            "{load}/{limit}, diet {diet}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -119,65 +99,46 @@ fn the_limit_scales_with_con_and_the_config_multiplier() {
 
 /// Loading a character up applies skill 4270 at the matching level, and
 /// unloading removes it. The passive is what carries the speed malus, so this
-/// is the observable half of the feature.
+/// is the observable half of the feature. Stepping between bands must not stack
+/// both levels' maluses: the apply path removes before it re-adds.
 #[test]
-fn crossing_a_band_applies_and_removes_the_4270_passive() {
+fn crossing_a_band_replaces_the_4270_passive_and_unloading_removes_it() {
     let (mut world, _db, _l) = weight_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let max = weight::max_load(&world, PLAYER);
     assert!(max > 0);
 
-    let has_4270 = |w: &World| {
-        w.objects.get_component::<Buffs>(&PLAYER).and_then(|b| {
-            b.0.iter()
-                .find(|a| a.skill_id == 4270)
-                .map(|a| a.skill_level)
-        })
+    // The level of every 4270 entry held.
+    let levels = |w: &World| -> Vec<i32> {
+        w.comp::<Buffs>(PLAYER)
+            .0
+            .iter()
+            .filter(|a| a.skill_id == 4270)
+            .map(|a| a.skill_level)
+            .collect()
     };
 
     weight::refresh_weight_penalty(&mut world, PLAYER);
-    assert_eq!(has_4270(&world), None, "an empty bag carries no penalty");
+    assert!(levels(&world).is_empty(), "an empty bag carries no penalty");
 
     // Just over half the limit → band 1.
     carry(&mut world, (max as i64 / 1000 / 2) + 1);
     weight::refresh_weight_penalty(&mut world, PLAYER);
-    assert_eq!(has_4270(&world), Some(1), "past 50% → penalty level 1");
+    assert_eq!(levels(&world), [1], "past 50% → penalty level 1");
 
     // Past the limit entirely → band 4, and overloaded.
     carry(&mut world, max as i64 / 1000);
     weight::refresh_weight_penalty(&mut world, PLAYER);
-    assert_eq!(has_4270(&world), Some(4), "past 100% → penalty level 4");
+    assert_eq!(levels(&world), [4], "past 100% → penalty level 4");
     assert!(weight::is_overloaded(&world, PLAYER), "and overloaded");
 
     // Drop it all: the passive goes away rather than lingering at level 4.
     world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
+        .bag_mut(PLAYER)
         .remove_by_object_id(7_400_001, i64::MAX);
     weight::refresh_weight_penalty(&mut world, PLAYER);
-    assert_eq!(has_4270(&world), None, "unloading clears the penalty");
+    assert!(levels(&world).is_empty(), "unloading clears the penalty");
     assert!(!weight::is_overloaded(&world, PLAYER));
-}
-
-/// Stepping between bands must not stack both levels' maluses — the reason the
-/// apply path removes before it re-adds.
-#[test]
-fn stepping_between_bands_replaces_rather_than_stacks() {
-    let (mut world, _db, _l) = weight_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let max = weight::max_load(&world, PLAYER);
-
-    carry(&mut world, (max as i64 / 1000 / 2) + 1);
-    weight::refresh_weight_penalty(&mut world, PLAYER);
-    carry(&mut world, max as i64 / 1000);
-    weight::refresh_weight_penalty(&mut world, PLAYER);
-
-    let count = world
-        .objects
-        .get_component::<Buffs>(&PLAYER)
-        .map_or(0, |b| b.0.iter().filter(|a| a.skill_id == 4270).count());
-    assert_eq!(count, 1, "exactly one 4270 entry, not one per band crossed");
 }
 
 /// A dieting GM is never overloaded, however much they carry.
@@ -234,11 +195,7 @@ fn the_inventory_slot_gate_is_about_slots_not_weight() {
         t.item_id = id;
         t.name = format!("Trinket {i}");
         world.data.item_data.insert_for_test(t);
-        let World { data, objects, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&PLAYER)
-            .unwrap()
-            .add_item(&data.item_data, 7_500_000 + i, id, 1);
+        give_item(&mut world, PLAYER, 7_500_000 + i, id, 1);
     }
     assert!(
         !weight::is_inventory_under_80(&world, PLAYER),

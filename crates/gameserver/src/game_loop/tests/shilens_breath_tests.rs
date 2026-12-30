@@ -28,11 +28,7 @@ fn world_with_victim() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn sms(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i16> {
-    drain(rx)
-        .iter()
-        .filter(|p| p.first() == Some(&0x62))
-        .map(|p| sm_id(p))
-        .collect()
+    ids_after_opcode(&drain(rx), server_packets::opcodes::SYSTEM_MESSAGE)
 }
 
 /// A death to a monster rolls `DeathPenaltyChance`; on a hit the breath lands
@@ -55,44 +51,54 @@ fn a_death_to_a_monster_brings_shilens_breath() {
     assert_eq!(shilens_breath::level(&world, VICTIM), 5, "capped at 5");
 }
 
-/// With the chance at 0 only an `isDeathPenalty` killer afflicts.
+/// Whom a death afflicts: with `DeathPenaltyChance` at 0 only an
+/// `isDeathPenalty` killer does, a player only a victim with negative
+/// reputation, and Eva's Breath (`PROTECT_DEATH_PENALTY`, 14577) spares its
+/// bearer the roll.
 #[test]
-fn an_is_death_penalty_npc_always_afflicts() {
-    let (mut world, _rx) = world_with_victim();
-    world.cfg.character.death_penalty_chance = 0;
-    add_test_npc(&mut world, MOB, 20001, "Monster", 1, 50, 0, 0);
-    shilens_breath::on_death(&mut world, VICTIM, MOB);
-    assert_eq!(shilens_breath::level(&world, VICTIM), 0);
+fn who_is_afflicted_by_a_death() {
+    const KILLER: i32 = 3002;
+    const EVAS_BREATH: i32 = 14577;
+    // (what, killer, chance, isDeathPenalty, buff, reputation, level after)
+    for (what, killer, chance, death_penalty, buff, reputation, want) in [
+        ("a monster at 0 %", MOB, 0, false, None, 0, 0),
+        ("an isDeathPenalty one at 0 %", MOB, 0, true, None, 0, 1),
+        ("a monster at 100 %", MOB, 100, false, None, 0, 1),
+        (
+            "under Eva's Breath",
+            MOB,
+            100,
+            false,
+            Some(EVAS_BREATH),
+            0,
+            0,
+        ),
+        ("a player", KILLER, 100, false, None, 0, 0),
+        (
+            "a player, bad reputation",
+            KILLER,
+            100,
+            false,
+            None,
+            -100,
+            1,
+        ),
+    ] {
+        let (mut world, _rx) = world_with_victim();
+        world.cfg.character.death_penalty_chance = chance;
+        add_test_npc(&mut world, MOB, 20001, "Monster", 1, 50, 0, 0);
+        let mut template = world.data.npc_data.get(20001).unwrap().clone();
+        template.death_penalty = death_penalty;
+        world.data.npc_data.insert_for_test(template);
+        let _k = ingame_caster(&mut world, 2, KILLER, 50, 0);
+        if let Some(buff) = buff {
+            land_skill_on_target(&mut world, buff, VICTIM);
+        }
+        world.player_mut(VICTIM).reputation = reputation;
 
-    let mut boss = world.data.npc_data.get(20001).unwrap().clone();
-    boss.death_penalty = true;
-    world.data.npc_data.insert_for_test(boss);
-    shilens_breath::on_death(&mut world, VICTIM, MOB);
-    assert_eq!(shilens_breath::level(&world, VICTIM), 1);
-}
-
-/// Eva's Breath (`PROTECT_DEATH_PENALTY`) spares its bearer the roll.
-#[test]
-fn evas_breath_protects() {
-    let (mut world, _rx) = world_with_victim();
-    world.cfg.character.death_penalty_chance = 100;
-    add_test_npc(&mut world, MOB, 20001, "Monster", 1, 50, 0, 0);
-    land_skill_on_target(&mut world, 14577, VICTIM);
-    shilens_breath::on_death(&mut world, VICTIM, MOB);
-    assert_eq!(shilens_breath::level(&world, VICTIM), 0);
-}
-
-/// A player killer afflicts only a victim with negative reputation.
-#[test]
-fn a_player_killer_afflicts_only_the_negative_reputation() {
-    let (mut world, _rx) = world_with_victim();
-    world.cfg.character.death_penalty_chance = 100;
-    let _k = ingame_caster(&mut world, 2, 3002, 50, 0);
-    shilens_breath::on_death(&mut world, VICTIM, 3002);
-    assert_eq!(shilens_breath::level(&world, VICTIM), 0);
-    world.player_mut(VICTIM).reputation = -100;
-    shilens_breath::on_death(&mut world, VICTIM, 3002);
-    assert_eq!(shilens_breath::level(&world, VICTIM), 1);
+        shilens_breath::on_death(&mut world, VICTIM, killer);
+        assert_eq!(shilens_breath::level(&world, VICTIM), want, "{what}");
+    }
 }
 
 /// F38: Scroll: Recovery lowers the breath a level, and from level 1 purifies
@@ -140,18 +146,14 @@ fn divinity_forces_the_hp_cp_heal_crit() {
 /// Mark Retriever hits only a target that loses the named mark to it.
 #[test]
 fn mark_retriever_strips_the_mark_and_hits() {
-    use data::model::components::stats::Vitals;
     let (mut world, mut rx) = world_with_victim();
     add_test_npc(&mut world, MOB, 20001, "Monster", 80, 50, 0, 0);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&MOB) {
-        v.cur_hp = 1_000_000.0;
-    }
-    let hp = |world: &World| world.vitals(MOB).cur_hp;
+    world.vitals_mut(MOB).cur_hp = 1_000_000.0;
     let retriever = dist::skills().get(11271, 1).unwrap().clone();
     drain(&mut rx);
-    let before = hp(&world);
+    let before = hp(&world, MOB);
     effects::apply_skill_effects(&mut world, VICTIM, MOB, &retriever);
-    assert_eq!(hp(&world), before, "no mark, no damage");
+    assert_eq!(hp(&world, MOB), before, "no mark, no damage");
 
     let mark = model::skill::Skill {
         id: 9971,
@@ -172,7 +174,7 @@ fn mark_retriever_strips_the_mark_and_hits() {
         !crate::game_loop::skills::abnormal::has_buff(&world, MOB, 9971),
         "stripped"
     );
-    assert!(hp(&world) < before, "and hit");
+    assert!(hp(&world, MOB) < before, "and hit");
 }
 
 /// PA Points: the amount is credited, clamped, and announced in full.

@@ -3,7 +3,6 @@
 use super::*;
 use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::game_loop::space::position::set_position;
 
 use crate::game_loop::npc::bosses::baium::{ARCHANGEL, BAIUM};
 
@@ -43,8 +42,21 @@ fn baium_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn has_debuff(world: &World, oid: i32) -> bool {
-    has_buff(world, oid, ANTI_STRIDER)
+/// `BAIUM_LOC`, where the statue and the boss stand.
+const STONE_SPOT: (i32, i32, i32) = (116_033, 17_447, 10_107);
+
+fn place_baium(world: &mut World, (x, y, z): (i32, i32, i32)) {
+    add_test_npc(world, BAIUM_OID, BAIUM, "GrandBoss", 75, x, y, z);
+}
+
+fn baium_status(world: &World) -> i32 {
+    world.grand_bosses.get(&BAIUM).unwrap().status
+}
+
+fn give_mp(world: &mut World, oid: i32) {
+    let v = world.vitals_mut(oid);
+    v.max_mp = 10_000;
+    v.cur_mp = 10_000.0;
 }
 
 /// Baium brings out five archangels. They are **not** in a minion table, so
@@ -56,64 +68,27 @@ fn baium_spawns_five_archangels() {
     assert_eq!(npc_count(&mut world, ARCHANGEL), 5);
 }
 
-/// A strider-mounted attacker is hindered.
+/// The debuff is aimed at strider riders, not at everyone, and is cast
+/// **once**, not on every swing — Java guards on `!isAffectedBySkill(4258)`.
 #[test]
-fn a_strider_rider_is_hindered() {
-    let (mut world, _db, _l) = baium_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
-    {
-        let v = world.vitals_mut(BAIUM_OID);
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-    }
-    world.player_mut(PLAYER).mount_type = MOUNT_STRIDER;
-
-    crate::game_loop::npc::bosses::combat::anti_strider(&mut world, BAIUM_OID, PLAYER);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
-    assert!(has_debuff(&world, PLAYER), "the rider was hindered");
-}
-
-/// An unmounted attacker is left alone — the debuff is aimed at striders
-/// specifically, not at everyone.
-#[test]
-fn an_unmounted_attacker_is_not_hindered() {
-    let (mut world, _db, _l) = baium_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
-
-    crate::game_loop::npc::bosses::combat::anti_strider(&mut world, BAIUM_OID, PLAYER);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
-    assert!(!has_debuff(&world, PLAYER), "on foot, no debuff");
-}
-
-/// The debuff is cast **once**, not on every swing — Java guards on
-/// `!isAffectedBySkill(4258)`.
-#[test]
-fn the_strider_debuff_is_not_recast_while_it_holds() {
+fn only_a_strider_rider_is_hindered_and_only_once() {
     let (mut world, _db, _l) = baium_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
-    {
-        let v = world.vitals_mut(BAIUM_OID);
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-    }
-    world.player_mut(PLAYER).mount_type = MOUNT_STRIDER;
+    place_baium(&mut world, (20, 0, 0));
+    give_mp(&mut world, BAIUM_OID);
 
-    crate::game_loop::npc::bosses::combat::anti_strider(&mut world, BAIUM_OID, PLAYER);
-    for _ in 0..60 {
-        advance_ticks(&mut world, 1);
-    }
-    assert!(has_debuff(&world, PLAYER));
-    while rx.try_recv().is_ok() {}
+    anti_strider(&mut world, BAIUM_OID, PLAYER);
+    advance_ticks(&mut world, 60);
+    assert!(!has_buff(&world, PLAYER, ANTI_STRIDER), "on foot");
+
+    world.player_mut(PLAYER).mount_type = MOUNT_STRIDER;
+    anti_strider(&mut world, BAIUM_OID, PLAYER);
+    advance_ticks(&mut world, 60);
+    assert!(has_buff(&world, PLAYER, ANTI_STRIDER), "mounted");
+    drain(&mut rx);
 
     // A second hit while it still holds must start no new cast.
-    crate::game_loop::npc::bosses::combat::anti_strider(&mut world, BAIUM_OID, PLAYER);
+    anti_strider(&mut world, BAIUM_OID, PLAYER);
     let casts = drain_count(&mut rx, 0x48); // MagicSkillUse
     assert_eq!(casts, 0, "already hindered, nothing recast");
 }
@@ -150,7 +125,7 @@ fn wound_baium_to(world: &mut World, fraction: f64) {
 #[test]
 fn melee_threat_dwarfs_caster_threat_at_full_health() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
+    place_baium(&mut world, (20, 0, 0));
     let melee = PLAYER;
     let caster = PLAYER + 1;
     // No jitter, so the ladder alone decides.
@@ -177,7 +152,7 @@ fn melee_threat_dwarfs_caster_threat_at_full_health() {
 fn caster_threat_climbs_as_baium_weakens() {
     let weighted_at = |fraction: f64| {
         let (mut world, _db, _l) = baium_world();
-        add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
+        place_baium(&mut world, (20, 0, 0));
         wound_baium_to(&mut world, fraction);
         world.force_roll(0);
         boss_threat::on_boss_damage(&mut world, BAIUM_OID, PLAYER, 300, false);
@@ -208,7 +183,7 @@ fn caster_threat_climbs_as_baium_weakens() {
 #[test]
 fn a_fourth_attacker_displaces_the_weakest() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
+    place_baium(&mut world, (20, 0, 0));
     for (oid, dmg) in [(101, 500), (102, 100), (103, 400)] {
         world.force_roll(0);
         boss_threat::refresh_threat(&mut world, BAIUM_OID, oid, dmg, dmg);
@@ -237,7 +212,7 @@ fn a_fourth_attacker_displaces_the_weakest() {
 #[test]
 fn an_existing_entry_is_not_ratcheted_by_small_hits() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
+    place_baium(&mut world, (20, 0, 0));
     world.force_roll(0);
     boss_threat::refresh_threat(&mut world, BAIUM_OID, PLAYER, 10_000, 10_000);
     let after_big = threat(&world, BAIUM_OID)[0].1;
@@ -274,7 +249,7 @@ fn seed_threat(world: &mut World, oid: i32, value: i32) {
 #[test]
 fn baium_targets_the_highest_threat() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+    place_baium(&mut world, (0, 0, 0));
     seed_threat(&mut world, 201, 100);
     seed_threat(&mut world, 202, 9_000);
     seed_threat(&mut world, 203, 500);
@@ -291,7 +266,7 @@ fn baium_targets_the_highest_threat() {
 #[test]
 fn the_top_threat_is_knocked_down_so_others_get_a_turn() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+    place_baium(&mut world, (0, 0, 0));
     seed_threat(&mut world, 201, 9_000);
     seed_threat(&mut world, 202, 4_000);
 
@@ -312,7 +287,7 @@ fn the_top_threat_is_knocked_down_so_others_get_a_turn() {
 #[test]
 fn dead_and_distant_attackers_are_pruned() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+    place_baium(&mut world, (0, 0, 0));
     seed_threat(&mut world, 201, 9_000);
     seed_threat(&mut world, 202, 4_000);
     world.vitals_mut(201).dead = true;
@@ -338,7 +313,7 @@ fn dead_and_distant_attackers_are_pruned() {
 fn the_skill_pool_widens_as_baium_weakens() {
     let option_at = |fraction: f64, misses: usize| {
         let (mut world, _db, _l) = baium_world();
-        add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+        place_baium(&mut world, (0, 0, 0));
         seed_threat(&mut world, 201, 9_000);
         wound_baium_to(&mut world, fraction);
         world.force_roll(99); // skip the decay
@@ -370,7 +345,7 @@ fn the_skill_pool_widens_as_baium_weakens() {
 #[test]
 fn all_rolls_missing_falls_back_to_the_basic_attack() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+    place_baium(&mut world, (0, 0, 0));
     seed_threat(&mut world, 201, 9_000);
 
     world.force_roll(99); // no decay
@@ -379,14 +354,13 @@ fn all_rolls_missing_falls_back_to_the_basic_attack() {
     }
     let (_, skill) = baium::manage_skills(&mut world, BAIUM_OID).unwrap();
     assert_eq!(skill, BAIUM_ATTACK);
-    let _ = (EARTH_QUAKE,);
 }
 
 /// An empty table means nothing to act on.
 #[test]
 fn an_empty_threat_table_yields_no_action() {
     let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
+    place_baium(&mut world, (0, 0, 0));
     assert!(baium::manage_skills(&mut world, BAIUM_OID).is_none());
 }
 
@@ -401,22 +375,14 @@ fn an_empty_threat_table_yields_no_action() {
 fn a_hit_makes_baium_cast() {
     let (mut world, _db, _l) = baium_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 20, 0);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
-    {
-        let v = world.vitals_mut(BAIUM_OID);
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-    }
+    place_baium(&mut world, (0, 0, 0));
+    give_mp(&mut world, BAIUM_OID);
     // BAIUM_ATTACK, the fallback every band ends on.
-    world.data.skill_data.insert_for_test(Skill {
-        id: 4127,
-        level: 1,
-        ..Default::default()
-    });
+    stub_skill(&mut world, 4127, 1);
     // In combat: the hit's own `addDamageHate` and stance already ran.
     add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
     crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BAIUM_OID);
-    while rx.try_recv().is_ok() {}
+    drain(&mut rx);
 
     // Jitter 0, no decay, then every ladder roll missing -> the basic attack.
     world.force_roll(0);
@@ -430,21 +396,27 @@ fn a_hit_makes_baium_cast() {
     assert_eq!(casts, 1, "the damage hook chose a skill and cast it");
 }
 
-/// Baium gone without a kill (no DEAD record), his archangels leave with him.
+/// Baium dead by a kill: Java's `onKill` cancels `SELECT_TARGET`, so the
+/// archangels stay (until `CLEAR_ZONE` empties the lair) and their beat stops.
+/// Gone without a kill (no DEAD record), he takes them with him.
 #[test]
-fn archangels_despawn_when_baium_dies() {
-    let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
-    world.vitals_mut(BAIUM_OID).dead = true;
-    add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
-    assert_eq!(npc_count(&mut world, ARCHANGEL), 1);
+fn the_archangels_outlast_a_killed_baium_only() {
+    for (label, killed, left) in [("killed", true, 1), ("gone", false, 0)] {
+        let (mut world, _db, _l) = baium_world();
+        if killed {
+            insert_baium(&mut world, 3); // DEAD
+        }
+        place_baium(&mut world, (0, 0, 0));
+        mark_dead(&mut world, BAIUM_OID);
+        add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
+        assert_eq!(npc_count(&mut world, ARCHANGEL), 1);
+        let before = world.scheduler.len();
 
-    baium::handle_select_target(&mut world);
-    assert_eq!(
-        npc_count(&mut world, ARCHANGEL),
-        0,
-        "the archangels left with Baium"
-    );
+        baium::handle_select_target(&mut world);
+
+        assert_eq!(npc_count(&mut world, ARCHANGEL), left, "{label}");
+        assert_eq!(world.scheduler.len(), before, "{label}: the beat stopped");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -470,38 +442,21 @@ fn insert_baium(world: &mut World, status: i32) {
 
 /// **At rest Baium is a stone statue, not the boss.** ALIVE spawns 29025, and no
 /// live Baium (29020) — the old code spawned a fully-aggressive boss at boot.
+/// WAITING (the server died during the entry window) folds down to ALIVE and
+/// comes back as the statue too.
 #[test]
-fn baium_rests_as_a_stone_when_alive() {
-    let (mut world, _db, _l) = baium_world();
-    insert_baium(&mut world, 0); // ALIVE
-    let b = world.grand_bosses.get(&BAIUM).unwrap().clone();
+fn at_rest_or_waiting_baium_is_a_stone() {
+    for status in [0, 1] {
+        let (mut world, _db, _l) = baium_world();
+        insert_baium(&mut world, status);
+        let b = world.grand_bosses.get(&BAIUM).unwrap().clone();
 
-    baium::spawn_from_record(&mut world, &b);
+        baium::spawn_from_record(&mut world, &b);
 
-    assert_eq!(
-        npc_count(&mut world, BAIUM_STONE),
-        1,
-        "the statue is placed"
-    );
-    assert_eq!(npc_count(&mut world, BAIUM), 0, "the live boss is not");
-}
-
-/// WAITING (server died during the entry window) folds down to ALIVE and still
-/// comes back as the statue.
-#[test]
-fn waiting_folds_to_a_stone() {
-    let (mut world, _db, _l) = baium_world();
-    insert_baium(&mut world, 1); // WAITING
-    let b = world.grand_bosses.get(&BAIUM).unwrap().clone();
-
-    baium::spawn_from_record(&mut world, &b);
-
-    assert_eq!(npc_count(&mut world, BAIUM_STONE), 1);
-    assert_eq!(
-        world.grand_bosses.get(&BAIUM).unwrap().status,
-        0,
-        "WAITING was folded to ALIVE"
-    );
+        assert_eq!(npc_count(&mut world, BAIUM_STONE), 1, "status {status}");
+        assert_eq!(npc_count(&mut world, BAIUM), 0, "status {status}: no boss");
+        assert_eq!(baium_status(&world), 0, "status {status}: ALIVE now");
+    }
 }
 
 /// **Waking the stone raises Baium.** The status flips ALIVE→IN_FIGHT (locking
@@ -526,11 +481,7 @@ fn waking_the_stone_raises_baium() {
     let raised = baium::wake_up(&mut world, 700, PLAYER);
 
     assert!(raised.is_some(), "the wake took");
-    assert_eq!(
-        world.grand_bosses.get(&BAIUM).unwrap().status,
-        2,
-        "IN_FIGHT — entry is now locked"
-    );
+    assert_eq!(baium_status(&world), 2, "IN_FIGHT — entry is now locked");
     assert_eq!(npc_count(&mut world, BAIUM_STONE), 0, "the statue is gone");
     assert_eq!(npc_count(&mut world, BAIUM), 1, "the boss is up");
     assert!(world.scheduler.len() > before, "the cinematic is armed");
@@ -557,16 +508,7 @@ fn the_final_beat_spawns_archangels_and_engages() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2); // IN_FIGHT
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
+    place_baium(&mut world, STONE_SPOT);
     world
         .objects
         .add_components(&BAIUM_OID, model::components::combat::Immobilized);
@@ -584,7 +526,7 @@ fn the_final_beat_spawns_archangels_and_engages() {
             .has_component::<model::components::combat::Immobilized>(&BAIUM_OID),
         "Baium is free to move — his AI is back"
     );
-    let hate = hate_of(&world, BAIUM_OID, PLAYER);
+    let hate = hate_on(&world, BAIUM_OID, PLAYER);
     assert!(hate > 0.0, "Baium engaged the waker");
 }
 
@@ -622,17 +564,8 @@ fn in_fight_status_recovers_the_live_boss() {
 fn an_archangel_ignores_a_player_on_the_floor_below_the_zone() {
     let (mut world, _db, _l) = baium_world();
     // `baium_no_restart` (70051), simplified to a cuboid over the lobby.
-    insert_zone(&mut world);
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
+    insert_lair_zone(&mut world);
+    place_baium(&mut world, STONE_SPOT);
     // The reported spot on 13F, right under archangel post 4.
     let _below = ingame_player(&mut world, 1, 500, 114_804, 16_197, 9_208);
     add_test_npc(
@@ -640,7 +573,7 @@ fn an_archangel_ignores_a_player_on_the_floor_below_the_zone() {
     );
 
     baium::handle_select_target(&mut world);
-    let hate_below = hate_of(&world, 601, 500);
+    let hate_below = hate_on(&world, 601, 500);
     assert_eq!(
         hate_below, 0.0,
         "a player below the boss zone must not be engaged through the floor"
@@ -649,7 +582,7 @@ fn an_archangel_ignores_a_player_on_the_floor_below_the_zone() {
     // Control: a player actually inside the lobby zone is engaged.
     let _inside = ingame_player(&mut world, 2, 501, 114_900, 16_240, 10_100);
     baium::handle_select_target(&mut world);
-    let hate_inside = hate_of(&world, 601, 501);
+    let hate_inside = hate_on(&world, 601, 501);
     assert!(hate_inside > 0.0, "the in-zone player is still engaged");
 }
 
@@ -660,40 +593,22 @@ fn an_archangel_ignores_a_player_on_the_floor_below_the_zone() {
 #[test]
 fn an_archangel_abandons_a_target_that_left_the_zone() {
     let (mut world, _db, _l) = baium_world();
-    insert_zone(&mut world);
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
+    // The entry itself, which `hate_on` would read as 0 either way.
+    let hates = |world: &World| world.comp::<AggroList>(601).0.contains_key(&500);
+    insert_lair_zone(&mut world);
+    place_baium(&mut world, STONE_SPOT);
     let _rx = ingame_player(&mut world, 1, 500, 114_900, 16_240, 10_100);
     add_test_npc(
         &mut world, 601, ARCHANGEL, "Monster", 75, 114_880, 16_236, 10_136,
     );
     baium::handle_select_target(&mut world);
-    assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&601)
-            .and_then(|a| a.0.get(&500))
-            .is_some(),
-        "engaged while inside"
-    );
+    assert!(hates(&world), "engaged while inside");
 
     // The player jumps down to 13F.
     set_position(&mut world, 500, (114_804, 16_197, 9_208));
     baium::handle_select_target(&mut world);
     assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&601)
-            .and_then(|a| a.0.get(&500))
-            .is_none(),
+        !hates(&world),
         "the departed player's hate entry is dropped"
     );
 }
@@ -704,42 +619,21 @@ fn an_archangel_abandons_a_target_that_left_the_zone() {
 
 use crate::game_loop::npc::bosses::baium::{EntryOutcome, TELE_CUBE};
 
-/// A fabric-bearer is admitted while Baium sleeps.
-#[test]
-fn the_vortex_admits_a_fabric_bearer() {
-    let (mut world, _db, _l) = baium_world();
-    insert_baium(&mut world, 0); // ALIVE
-    assert_eq!(baium::entry_outcome(&world, true), EntryOutcome::Admitted);
-}
-
-/// No fabric, no crossing — the vortex is inert.
-#[test]
-fn the_vortex_is_inert_without_a_fabric() {
-    let (mut world, _db, _l) = baium_world();
-    insert_baium(&mut world, 0); // ALIVE
-    assert_eq!(baium::entry_outcome(&world, false), EntryOutcome::NoFabric);
-}
-
 /// **The fight's state is read before the fabric.** A player without a fabric
 /// still sees "it's busy" mid-fight and "it's over" once Baium is dead — Java's
 /// order, which a reordering would silently lose (they'd get NoFabric instead).
 #[test]
-fn state_is_reported_before_the_fabric_check() {
+fn the_vortex_reads_the_fight_before_the_fabric() {
     let (mut world, _db, _l) = baium_world();
-
-    insert_baium(&mut world, 2); // IN_FIGHT
-    assert_eq!(
-        baium::entry_outcome(&world, false),
-        EntryOutcome::InFight,
-        "busy beats no-fabric"
-    );
-
-    world.grand_bosses.get_mut(&BAIUM).unwrap().status = 3; // DEAD
-    assert_eq!(
-        baium::entry_outcome(&world, false),
-        EntryOutcome::Dead,
-        "over beats no-fabric"
-    );
+    for (label, status, fabric, expected) in [
+        ("asleep, a fabric", 0, true, EntryOutcome::Admitted),
+        ("asleep, no fabric", 0, false, EntryOutcome::NoFabric),
+        ("in the fight, no fabric", 2, false, EntryOutcome::InFight),
+        ("dead, no fabric", 3, false, EntryOutcome::Dead),
+    ] {
+        insert_baium(&mut world, status);
+        assert_eq!(baium::entry_outcome(&world, fabric), expected, "{label}");
+    }
 }
 
 /// The cube scatters people to one of three surface points, jittered — never
@@ -762,7 +656,7 @@ fn the_exit_scatters_to_a_surface_point() {
 // ---------------------------------------------------------------------------
 
 use crate::game_loop::npc::bosses::boss_threat;
-use crate::game_loop::npc::bosses::combat::BossCombat;
+use crate::game_loop::npc::bosses::combat::{BossCombat, anti_strider};
 
 /// **Thirty minutes with nobody landing a hit resets the fight:** the zone is
 /// emptied, the sleeping stone goes back and Baium reverts to ALIVE (Java's
@@ -786,11 +680,7 @@ fn a_thirty_minute_idle_reverts_baium_to_stone() {
     world.force_rolls([0, 0, 0]); // the first exit, no jitter
     baium::handle_check_attack(&mut world, BAIUM_OID);
 
-    assert_eq!(
-        world.grand_bosses.get(&BAIUM).unwrap().status,
-        0,
-        "reverted to ALIVE"
-    );
+    assert_eq!(baium_status(&world), 0, "reverted to ALIVE");
     assert_eq!(npc_count(&mut world, BAIUM_STONE), 1, "the statue is back");
     assert_eq!(npc_count(&mut world, BAIUM), 0, "the live boss was cleared");
     assert_eq!(pos(&world, PLAYER), (108_784, 16_000), "sent out");
@@ -802,16 +692,7 @@ fn a_thirty_minute_idle_reverts_baium_to_stone() {
 fn a_recently_hit_baium_keeps_fighting() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2); // IN_FIGHT
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
+    place_baium(&mut world, STONE_SPOT);
     world.tick = 10_000;
     world.objects.add_components(
         &BAIUM_OID,
@@ -824,11 +705,7 @@ fn a_recently_hit_baium_keeps_fighting() {
 
     baium::handle_check_attack(&mut world, BAIUM_OID);
 
-    assert_eq!(
-        world.grand_bosses.get(&BAIUM).unwrap().status,
-        2,
-        "still IN_FIGHT"
-    );
+    assert_eq!(baium_status(&world), 2, "still IN_FIGHT");
     assert_eq!(npc_count(&mut world, BAIUM), 1, "still up");
     assert!(world.scheduler.len() > before, "the beat re-armed");
 }
@@ -839,28 +716,11 @@ fn a_recently_hit_baium_keeps_fighting() {
 #[test]
 fn a_wounded_idle_baium_heals_itself() {
     let (mut world, _db, _l) = baium_world();
-    world.data.skill_data.insert_for_test(Skill {
-        id: 4135,
-        level: 1,
-        ..Default::default()
-    });
+    stub_skill(&mut world, 4135, 1);
     insert_baium(&mut world, 2); // IN_FIGHT
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
-    {
-        let v = world.vitals_mut(BAIUM_OID);
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-        v.cur_hp = v.max_hp as f64 * 0.5; // wounded, below 75%
-    }
+    place_baium(&mut world, STONE_SPOT);
+    give_mp(&mut world, BAIUM_OID);
+    wound_baium_to(&mut world, 0.5); // below 75%
     world.tick = 5_000;
     world.objects.add_components(
         &BAIUM_OID,
@@ -877,7 +737,7 @@ fn a_wounded_idle_baium_heals_itself() {
         "Baium began healing himself"
     );
     assert_eq!(
-        world.grand_bosses.get(&BAIUM).unwrap().status,
+        baium_status(&world),
         2,
         "the heal window does not reset the fight"
     );
@@ -904,19 +764,13 @@ fn the_lair_is_emptied_after_the_kill() {
     baium::clear_zone(&mut world);
 
     assert_eq!(npc_count(&mut world, TELE_CUBE), 0, "the cube despawned");
-    let p = world.position(PLAYER);
-    assert_eq!((p.x, p.y), (108_784, 16_000), "the straggler was sent out");
+    assert_eq!(
+        pos(&world, PLAYER),
+        (108_784, 16_000),
+        "the straggler was sent out"
+    );
 }
-fn hate_of(world: &World, of: i32, to: i32) -> f64 {
-    world
-        .objects
-        .get_component::<AggroList>(&of)
-        .and_then(|a| a.0.get(&to))
-        .map(|h| h.hate)
-        .unwrap_or(0.0)
-}
-
-fn insert_zone(world: &mut World) {
+fn insert_lair_zone(world: &mut World) {
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 70051,
         name: "baium_no_restart".into(),
@@ -944,20 +798,11 @@ fn baium_names_his_waker_when_he_strikes() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2);
     let mut rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
+    place_baium(&mut world, STONE_SPOT);
     world
         .objects
         .add_components(&BAIUM_OID, BaiumWaker { player_oid: PLAYER });
-    while rx.try_recv().is_ok() {}
+    drain(&mut rx);
 
     // Step 4 is PLAYER_KILL.
     baium::handle_cinematic_step(&mut world, 4);
@@ -979,7 +824,7 @@ fn baium_names_his_waker_when_he_strikes() {
 fn a_skill_hit_on_baium_is_not_weighted_as_melee() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2);
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 20, 0, 0);
+    place_baium(&mut world, (20, 0, 0));
     // Healthy, so the hit stays in the top band of the ladder.
     {
         let v = world.vitals_mut(BAIUM_OID);
@@ -1032,11 +877,7 @@ fn the_cube_exit_bypass_reaches_the_script() {
         .objects
         .add_components(&PLAYER, LastFolkNpc(NPC_OID + 120));
     bypass(&mut world, 1, "Script Baium EXIT");
-    let pos = world
-        .objects
-        .get_component::<Position>(&PLAYER)
-        .copied()
-        .unwrap();
+    let pos = *world.position(PLAYER);
     assert!(pos.z < 5_000, "sent down to the surface: {pos:?}");
 }
 
@@ -1050,25 +891,9 @@ use data::model::components::combat::CoreAiDisabled;
 
 /// Baium on his spot inside the (simplified) lair zone, with the zone loaded.
 fn lair_baium(world: &mut World) {
-    insert_zone(world);
+    insert_lair_zone(world);
     insert_baium(world, 2); // IN_FIGHT
-    add_test_npc(
-        world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
-}
-
-fn casting(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Casting>(&oid)
-        .map(|c| c.0.skill_id)
+    place_baium(world, STONE_SPOT);
 }
 
 /// `onCreatureSee`: a player Baium sees in the lair takes a slot before any
@@ -1132,18 +957,9 @@ fn baium_seats_no_one_outside_the_lair_and_no_npc() {
 #[test]
 fn after_a_spell_baium_chooses_again_and_is_put_back() {
     let (mut world, _db, _l) = baium_world();
-    insert_zone(&mut world);
+    insert_lair_zone(&mut world);
     insert_baium(&mut world, 2);
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        112_000,
-        17_447,
-        10_107,
-    );
+    place_baium(&mut world, (112_000, 17_447, 10_107));
 
     crate::game_loop::quests::notify_spell_finished(&mut world, BAIUM_OID, BAIUM, 4127, 0);
 
@@ -1173,32 +989,24 @@ fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
     let (mut world, _db, _l) = baium_world();
     lair_baium(&mut world);
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    {
-        let v = world.vitals_mut(BAIUM_OID);
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-    }
-    world.data.skill_data.insert_for_test(Skill {
-        id: 4127,
-        level: 1,
-        ..Default::default()
-    });
+    give_mp(&mut world, BAIUM_OID);
+    stub_skill(&mut world, 4127, 1);
     world.force_roll(0);
     boss_threat::refresh_threat(&mut world, BAIUM_OID, PLAYER, 9_000, 9_000);
 
     baium::manage_and_cast(&mut world, BAIUM_OID);
-    assert_eq!(casting(&world, BAIUM_OID), None, "out of combat");
+    assert_eq!(casting_skill(&world, BAIUM_OID), None, "out of combat");
 
     add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
     crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BAIUM_OID);
     world.objects.add_components(&BAIUM_OID, CoreAiDisabled);
     baium::manage_and_cast(&mut world, BAIUM_OID);
-    assert_eq!(casting(&world, BAIUM_OID), None, "AI off");
+    assert_eq!(casting_skill(&world, BAIUM_OID), None, "AI off");
 
     world.objects.remove_component::<CoreAiDisabled>(&BAIUM_OID);
     world.force_rolls([99, 99, 99]);
     baium::manage_and_cast(&mut world, BAIUM_OID);
-    assert_eq!(casting(&world, BAIUM_OID), Some(4127));
+    assert_eq!(casting_skill(&world, BAIUM_OID), Some(4127));
 }
 
 fn archangel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
@@ -1207,17 +1015,9 @@ fn archangel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     add_test_npc(
         &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
     );
-    {
-        let v = world.vitals_mut(601);
-        v.max_mp = 10_000;
-        v.cur_mp = 10_000.0;
-    }
+    give_mp(&mut world, 601);
     for id in [4132, 4133] {
-        world.data.skill_data.insert_for_test(Skill {
-            id,
-            level: 1,
-            ..Default::default()
-        });
+        stub_skill(&mut world, id, 1);
     }
     world.objects.add_components(
         &BAIUM_OID,
@@ -1241,7 +1041,7 @@ fn a_struck_archangel_spears_back() {
     world.force_rolls([9, 99]); // spear yes, heal no
     crate::game_loop::quests::notify_attack(&mut world, PLAYER, 601, ARCHANGEL, None, false, 10.0);
 
-    assert_eq!(casting(&world, 601), Some(4132));
+    assert_eq!(casting_skill(&world, 601), Some(4132));
     assert_eq!(
         world.comp::<BossCombat>(BAIUM_OID).last_attack_tick,
         5_000,
@@ -1258,7 +1058,7 @@ fn a_hurt_archangel_heals_itself() {
 
     world.force_rolls([99, 0]);
     baium::on_archangel_attacked(&mut world, 601, PLAYER);
-    assert_eq!(casting(&world, 601), None, "healthy: no heal");
+    assert_eq!(casting_skill(&world, 601), None, "healthy: no heal");
 
     {
         let v = world.vitals_mut(601);
@@ -1266,7 +1066,7 @@ fn a_hurt_archangel_heals_itself() {
     }
     world.force_rolls([99, 4]);
     baium::on_archangel_attacked(&mut world, 601, PLAYER);
-    assert_eq!(casting(&world, 601), Some(4133));
+    assert_eq!(casting_skill(&world, 601), Some(4133));
 }
 
 /// `PLAYER_PORT`: a waker who wandered beyond 16000 is not fetched — a living
@@ -1286,10 +1086,12 @@ fn a_strayed_waker_is_replaced_by_a_player_in_the_lair() {
     // Step 3 is PLAYER_PORT.
     baium::handle_cinematic_step(&mut world, 3);
 
-    let p = *world.position(other);
-    assert_eq!((p.x, p.y), (115_910, 17_337), "the stand-in was fetched");
-    let p = *world.position(PLAYER);
-    assert_eq!((p.x, p.y), (0, 0), "the strayed waker was not");
+    assert_eq!(
+        pos(&world, other),
+        (115_910, 17_337),
+        "the stand-in was fetched"
+    );
+    assert_eq!(pos(&world, PLAYER), (0, 0), "the strayed waker was not");
     assert_eq!(
         world
             .objects
@@ -1307,11 +1109,7 @@ fn a_strayed_waker_is_not_struck() {
     const GIFT: i32 = 4136;
     for (spot, struck) in [((116_000, 17_400, 10_107), true), ((0, 0, 0), false)] {
         let (mut world, _db, _l) = baium_world();
-        world.data.skill_data.insert_for_test(Skill {
-            id: GIFT,
-            level: 1,
-            ..Default::default()
-        });
+        stub_skill(&mut world, GIFT, 1);
         lair_baium(&mut world);
         let mut rx = ingame_player(&mut world, 1, PLAYER, spot.0, spot.1, spot.2);
         let mut rx2 = ingame_player(&mut world, 2, PLAYER + 1, 115_900, 17_400, 10_107);
@@ -1323,7 +1121,7 @@ fn a_strayed_waker_is_not_struck() {
 
         baium::handle_cinematic_step(&mut world, 4);
 
-        assert_eq!(casting(&world, BAIUM_OID), struck.then_some(GIFT));
+        assert_eq!(casting_skill(&world, BAIUM_OID), struck.then_some(GIFT));
         // "$s1! How dare you wake me! Now you shall die!"
         assert_eq!(says(&drain(&mut rx2), 22_937), struck, "heard in the lair");
         assert_eq!(says(&drain(&mut rx), 22_937), struck, "by the waker");
@@ -1359,28 +1157,11 @@ fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
     assert_eq!(npc_count(&mut world, ARCHANGEL), 5);
     assert!(!world.objects.has_component::<CoreAiDisabled>(&BAIUM_OID));
     assert_eq!(
-        hate_of(&world, BAIUM_OID, PLAYER),
+        hate_on(&world, BAIUM_OID, PLAYER),
         0.0,
         "not the dead waker"
     );
-    assert!(hate_of(&world, BAIUM_OID, other) > 0.0, "the living player");
-}
-
-/// Java's `onKill` cancels `SELECT_TARGET`: after the kill the archangels stay
-/// (until `CLEAR_ZONE` empties the lair) and their beat stops.
-#[test]
-fn archangels_stay_after_the_kill_until_the_lair_is_cleared() {
-    let (mut world, _db, _l) = baium_world();
-    insert_baium(&mut world, 3); // DEAD
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
-    world.vitals_mut(BAIUM_OID).dead = true;
-    add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
-    let before = world.scheduler.len();
-
-    baium::handle_select_target(&mut world);
-
-    assert_eq!(npc_count(&mut world, ARCHANGEL), 1, "still there");
-    assert_eq!(world.scheduler.len(), before, "the beat stopped");
+    assert!(hate_on(&world, BAIUM_OID, other) > 0.0, "the living player");
 }
 
 /// `SELECT_TARGET`: switching to a new player wipes the archangel's old hate
@@ -1401,12 +1182,12 @@ fn an_archangel_switching_targets_forgets_the_old_one() {
     baium::handle_select_target(&mut world);
 
     assert_eq!(
-        hate_of(&world, 601, gone),
+        hate_on(&world, 601, gone),
         0.0,
         "the departed one is forgotten"
     );
     assert!(
-        hate_of(&world, 601, near) > 0.0,
+        hate_on(&world, 601, near) > 0.0,
         "the one in the lair is engaged"
     );
 }

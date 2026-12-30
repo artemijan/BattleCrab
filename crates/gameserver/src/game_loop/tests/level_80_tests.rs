@@ -3,24 +3,9 @@
 //! 451, 455, 492, 645, 902).
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, kill, kill_until, new_day, npc_here, ti_world};
-use data::model::components::social::Quests;
-
-const MATE: i32 = 7402;
-
-/// A party mate holding `quest` at `cond`, standing `offset` from the player.
-fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
-    let p = world.position(PLAYER);
-    let (x, y, z) = (p.x + offset, p.y, p.z);
-    let _rx = ingame_player(world, 2, MATE, x, y, z);
-    set_level(world, MATE, 80);
-    let mut quests = Quests::default();
-    let qs = quests.0.entry(quest.to_string()).or_default();
-    qs.state = model::quest::state::STARTED;
-    qs.vars.insert("cond".into(), cond.to_string());
-    world.objects.add_components(&MATE, quests);
-    put_in_party(world, PLAYER, MATE);
-}
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, kill, kill_until, mate_on, new_day, npc_here, ti_world,
+};
 
 const Q10501: &str = "Q10501_ZakenEmbroideredSoulCloak";
 const Q10503: &str = "Q10503_FrintezzaEmbroideredSoulCloak";

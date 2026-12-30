@@ -8,85 +8,36 @@ use super::*;
 use data::model::Player;
 use network::server_packets::sm_ids;
 
-/// The ids of every `SystemMessage` in a drained batch, in order.
-fn sm_ids_of(out: &[Vec<u8>]) -> Vec<i16> {
-    out.iter().filter_map(|p| sysmsg_id(p)).collect()
-}
-
 /// `SkillList` — Java writes 0x5F.
 const SKILL_LIST_OPCODE: u8 = 0x5F;
 
-/// **`RequestMagicSkillList` (0x38) resends the skill list.**
+/// **`RequestMagicSkillList` (0x38) resends the skill list, the player's own
+/// only.** That is the entire reason the packet carries an object id it could
+/// have derived from the connection: the check stops a hand-built packet
+/// reading another character's book.
 #[test]
-fn the_skill_list_can_be_re_requested() {
-    let (mut world, _db, _l) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
-    let mut body = vec![cop::REQUEST_MAGIC_SKILL_LIST];
-    body.extend_from_slice(&3001i32.to_le_bytes());
-    on_packet(&mut world, 1, body);
-
-    assert!(
-        has_opcode(&drain(&mut rx), SKILL_LIST_OPCODE),
-        "the client gets its skill list back"
-    );
-}
-
-/// **A skill-list request naming someone else is refused.**
-///
-/// This is the entire reason the packet carries an object id it could have
-/// derived from the connection, and the check is what stops a hand-built
-/// packet reading another character's book.
-#[test]
-fn a_skill_list_request_for_another_player_is_refused() {
+fn the_skill_list_can_be_re_requested_for_oneself_only() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _other = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut rx);
 
-    let mut body = vec![cop::REQUEST_MAGIC_SKILL_LIST];
-    body.extend_from_slice(&3002i32.to_le_bytes());
-    on_packet(&mut world, 1, body);
-
-    assert!(
-        !has_opcode(&drain(&mut rx), SKILL_LIST_OPCODE),
-        "no list is sent for a mismatched object id"
-    );
+    for (whose, answered) in [(3001, true), (3002, false)] {
+        let mut body = vec![cop::REQUEST_MAGIC_SKILL_LIST];
+        body.extend_from_slice(&i32::to_le_bytes(whose));
+        on_packet(&mut world, 1, body);
+        let sent = has_opcode(&drain(&mut rx), SKILL_LIST_OPCODE);
+        assert_eq!(sent, answered, "{whose}");
+    }
 }
 
 pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
-    world.clans.insert(
-        clan_id,
-        Clan {
-            id: clan_id,
-            name: "Testers".into(),
-            leader_id: members[0],
-            level: 0,
-            reputation_score: 0,
-            castle_id: 0,
-            members: members.iter().map(|&o| clan_member_p(o)).collect(),
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
-        },
-    );
+    let clan = Clan {
+        level: 0,
+        members: members.iter().map(|&o| clan_member_p(o)).collect(),
+        ..test_clan(clan_id, members[0])
+    };
+    world.clans.insert(clan_id, clan);
     for &oid in members {
         if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
             p.clan_id = clan_id;
@@ -94,45 +45,31 @@ pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
     }
 }
 
-/// **`RequestPledgeMemberList` (0x4D) resends the roster.**
+/// **`RequestPledgeMemberList` (0x4D) resends the roster; a clanless player is
+/// answered with nothing at all.** Java's `if (clan != null)` has no else
+/// branch: no empty-roster packet and no error.
 #[test]
 fn the_clan_roster_can_be_re_requested() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    with_clan(&mut world, 5000, &[3001, 3002]);
     drain(&mut rx);
 
     on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_MEMBER_LIST]);
+    assert!(
+        drain(&mut rx).is_empty(),
+        "no roster, and no complaint either"
+    );
 
+    with_clan(&mut world, 5000, &[3001, 3002]);
+    drain(&mut rx);
+    on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_MEMBER_LIST]);
     assert!(
         has_opcode(
             &drain(&mut rx),
             server_packets::opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL
         ),
         "the roster goes back out"
-    );
-}
-
-/// **A clanless player is answered with nothing at all** — Java's
-/// `if (clan != null)` has no else branch, so there is no empty-roster packet
-/// and no error.
-///
-/// Unlike the rest of this file this one is *not* falsifiable by disabling the
-/// handler: with the arm gone nothing is sent either, which is what it
-/// asserts. It guards against the opposite regression — someone deciding a
-/// clanless roster should be an empty list rather than silence.
-#[test]
-fn a_clanless_roster_request_sends_nothing() {
-    let (mut world, _db, _l) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
-    on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_MEMBER_LIST]);
-
-    assert!(
-        drain(&mut rx).is_empty(),
-        "no roster, and no complaint either"
     );
 }
 
@@ -192,30 +129,35 @@ fn gmlist_shows_hidden_gms_to_a_gm() {
     );
 }
 
-/// **`FinishRotating` (0x5C) commits the new heading server-side.**
-///
-/// This is the half that matters: without it a keyboard turn is a client-side
-/// animation the server never learns about, and the next `ValidatePosition`
-/// snaps the character back to the heading it had before.
+/// **`StartRotating` (0x5B) is broadcast but changes no state; `FinishRotating`
+/// (0x5C) commits the new heading.** Without the commit a keyboard turn is a
+/// client-side animation the server never learns about, and the next
+/// `ValidatePosition` snaps the character back to its old heading.
 #[test]
-fn a_keyboard_turn_commits_the_heading_and_is_broadcast() {
+fn a_keyboard_turn_commits_the_heading_at_its_finish() {
     let (mut world, _db, _l) = quest_test_world();
     let mut turner_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     // A second player standing in range is who the rotation is *for*.
     let mut watcher_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let before = world.position(3001).heading;
     drain(&mut watcher_rx);
-    drain(&mut turner_rx);
+    let turn = |world: &mut World, opcode: u8, last: i32| {
+        let mut body = vec![opcode];
+        body.extend_from_slice(&32_000i32.to_le_bytes());
+        body.extend_from_slice(&last.to_le_bytes());
+        on_packet(world, 1, body);
+    };
 
-    let mut body = vec![cop::FINISH_ROTATING];
-    body.extend_from_slice(&32_000i32.to_le_bytes());
-    body.extend_from_slice(&0i32.to_le_bytes());
-    on_packet(&mut world, 1, body);
-
-    assert_eq!(
-        world.position(3001).heading,
-        32_000,
-        "the heading is now the server's too"
+    turn(&mut world, cop::START_ROTATING, 1);
+    assert_eq!(world.position(3001).heading, before, "not until the finish");
+    assert!(
+        has_opcode(&drain(&mut watcher_rx), 0x7A),
+        "but onlookers see the spin start (StartRotation)"
     );
+
+    drain(&mut turner_rx);
+    turn(&mut world, cop::FINISH_ROTATING, 0);
+    assert_eq!(world.position(3001).heading, 32_000, "the server's too");
     assert!(
         has_opcode(&drain(&mut watcher_rx), 0x61),
         "onlookers are told the turn settled (StopRotation)"
@@ -223,33 +165,6 @@ fn a_keyboard_turn_commits_the_heading_and_is_broadcast() {
     assert!(
         has_opcode(&drain(&mut turner_rx), 0x61),
         "and so is the turner: `Player.broadcastPacket` includes self"
-    );
-}
-
-/// **`StartRotating` (0x5B) is broadcast but changes no state.** Java sends
-/// the opening half to onlookers and the turner and leaves the heading alone
-/// until `FinishRotating` — mid-turn the server has no committed answer.
-#[test]
-fn the_opening_half_of_a_turn_moves_no_heading() {
-    let (mut world, _db, _l) = quest_test_world();
-    let _turner = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut watcher_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    let before = world.position(3001).heading;
-    drain(&mut watcher_rx);
-
-    let mut body = vec![cop::START_ROTATING];
-    body.extend_from_slice(&32_000i32.to_le_bytes());
-    body.extend_from_slice(&1i32.to_le_bytes());
-    on_packet(&mut world, 1, body);
-
-    assert_eq!(
-        world.position(3001).heading,
-        before,
-        "still un-turned until the finish arrives"
-    );
-    assert!(
-        has_opcode(&drain(&mut watcher_rx), 0x7A),
-        "but onlookers see the spin start (StartRotation)"
     );
 }
 
@@ -340,66 +255,52 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
+/// `RequestPreviewItem` for lines of `preview_world`'s list.
+fn preview_packet(items: &[i32]) -> Vec<u8> {
+    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
+    // An unknown, the list id and the count.
+    for n in [0, 3, items.len() as i32].iter().chain(items) {
+        body.extend_from_slice(&n.to_le_bytes());
+    }
+    body
+}
+
 /// The equipable line `preview_world` adds.
 const PREVIEW_CHEST: i32 = 7_770_001;
 
-/// UTF-16LE + NUL terminator, the wire form `read_string` expects.
-fn utf16(s: &str) -> Vec<u8> {
-    let mut out: Vec<u8> = s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
-    out.extend_from_slice(&[0, 0]);
-    out
-}
-
-/// **A noble titles themselves with no clan involved.** The self-branch runs
-/// before every clan test, which is what makes nobless a personal cosmetic.
+/// **A noble titles themselves with no clan involved**: the self-branch runs
+/// before every clan test. A commoner falls through to the clan branch and is
+/// refused for want of the privilege.
 #[test]
-fn a_noble_can_title_themselves() {
-    let (mut world, _db, _l) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    {
-        let p = world.player_mut(3001);
-        p.is_noble = true;
-        p.clan_id = 0; // no clan at all
+fn only_a_noble_can_title_themselves() {
+    for noble in [true, false] {
+        let (mut world, _db, _l) = quest_test_world();
+        let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+        world.player_mut(3001).is_noble = noble;
+        assert_eq!(world.player(3001).clan_id, 0, "no clan at all");
+        let name = world.player(3001).name.clone();
+        drain(&mut rx);
+
+        let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
+        body.extend_from_slice(&name_body(&name));
+        body.extend_from_slice(&name_body("Wanderer"));
+        on_packet(&mut world, 1, body);
+
+        let (title, message) = if noble {
+            ("Wanderer", sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED)
+        } else {
+            ("", sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT)
+        };
+        assert_eq!(world.player(3001).title, title, "noble: {noble}");
+        let out = drain(&mut rx);
+        assert!(sm_ids_of(&out).contains(&message), "noble: {noble}");
+        if noble {
+            assert!(
+                has_opcode(&out, server_packets::opcodes::NICK_NAME_CHANGED),
+                "and onlookers get NicknameChanged"
+            );
+        }
     }
-    let name = world.player(3001).name.clone();
-    drain(&mut rx);
-
-    let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&utf16(&name));
-    body.extend_from_slice(&utf16("Wanderer"));
-    on_packet(&mut world, 1, body);
-
-    assert_eq!(world.player(3001).title, "Wanderer");
-    let out = drain(&mut rx);
-    assert!(
-        sm_ids_of(&out).contains(&sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED),
-        "the wearer is told"
-    );
-    assert!(
-        has_opcode(&out, server_packets::opcodes::NICK_NAME_CHANGED),
-        "and onlookers get NicknameChanged"
-    );
-}
-
-/// **A non-noble titling themselves falls through to the clan branch** and is
-/// refused for want of the privilege — the self-shortcut is nobless-only.
-#[test]
-fn a_commoner_cannot_title_themselves() {
-    let (mut world, _db, _l) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let name = world.player(3001).name.clone();
-    drain(&mut rx);
-
-    let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&utf16(&name));
-    body.extend_from_slice(&utf16("Wanderer"));
-    on_packet(&mut world, 1, body);
-
-    assert_eq!(world.player(3001).title, "", "no title granted");
-    assert!(
-        sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT),
-        "refused on the privilege, not the nobless"
-    );
 }
 
 /// **A clan leader below level 3 cannot grant titles**, even holding the
@@ -414,8 +315,8 @@ fn granting_a_title_needs_clan_level_three() {
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&utf16("P3002"));
-    body.extend_from_slice(&utf16("Recruit"));
+    body.extend_from_slice(&name_body("P3002"));
+    body.extend_from_slice(&name_body("Recruit"));
     on_packet(&mut world, 1, body);
 
     assert_eq!(world.player(3002).title, "", "no title at clan level 0");
@@ -428,8 +329,8 @@ fn granting_a_title_needs_clan_level_three() {
     // Raise the clan to 3 and the same grant lands — on the *member*.
     world.clans.get_mut(&5000).unwrap().level = 3;
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&utf16("P3002"));
-    body.extend_from_slice(&utf16("Recruit"));
+    body.extend_from_slice(&name_body("P3002"));
+    body.extend_from_slice(&name_body("Recruit"));
     on_packet(&mut world, 1, body);
     assert_eq!(world.player(3002).title, "Recruit");
 }
@@ -446,8 +347,8 @@ fn a_title_target_must_be_a_clan_member() {
     drain(&mut rx);
 
     let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&utf16("P3002"));
-    body.extend_from_slice(&utf16("Outsider"));
+    body.extend_from_slice(&name_body("P3002"));
+    body.extend_from_slice(&name_body("Outsider"));
     on_packet(&mut world, 1, body);
 
     assert_eq!(world.player(3002).title, "");
@@ -463,7 +364,7 @@ fn a_link_html_serves_the_named_page() {
 
     offer_html_action(&world, 1, "link villagemaster/30031.htm");
     let mut body = vec![cop::REQUEST_LINK_HTML];
-    body.extend_from_slice(&utf16("villagemaster/30031.htm"));
+    body.extend_from_slice(&name_body("villagemaster/30031.htm"));
     on_packet(&mut world, 1, body);
 
     assert!(
@@ -491,7 +392,7 @@ fn a_link_html_path_cannot_escape_the_html_root() {
     ] {
         offer_html_action(&world, 1, &format!("link {link}"));
         let mut body = vec![cop::REQUEST_LINK_HTML];
-        body.extend_from_slice(&utf16(link));
+        body.extend_from_slice(&name_body(link));
         on_packet(&mut world, 1, body);
         assert_eq!(
             has_opcode(&drain(&mut rx), server_packets::opcodes::NPC_HTML_MESSAGE),
@@ -512,12 +413,7 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
 
     // Both products on the fixture list: the chest piece, and 1061, an etc
     // item with no paperdoll slot at all.
-    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
-    body.extend_from_slice(&0i32.to_le_bytes()); // unknown
-    body.extend_from_slice(&3i32.to_le_bytes()); // list id
-    body.extend_from_slice(&2i32.to_le_bytes()); // count
-    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
-    body.extend_from_slice(&1061i32.to_le_bytes());
+    let body = preview_packet(&[PREVIEW_CHEST, 1061]);
     on_packet(&mut world, 1, body);
 
     assert!(
@@ -545,12 +441,7 @@ fn two_items_for_one_slot_are_refused() {
     let (mut world, mut rx) = preview_world();
     let before = adena_of(&world, 3001);
 
-    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
-    body.extend_from_slice(&0i32.to_le_bytes());
-    body.extend_from_slice(&3i32.to_le_bytes());
-    body.extend_from_slice(&2i32.to_le_bytes());
-    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
-    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes()); // the same slot twice
+    let body = preview_packet(&[PREVIEW_CHEST, PREVIEW_CHEST]);
     on_packet(&mut world, 1, body);
 
     let out = drain(&mut rx);
@@ -571,11 +462,7 @@ fn two_items_for_one_slot_are_refused() {
 #[test]
 fn a_try_on_pays_through_reduce_adena() {
     let (mut world, mut rx) = preview_world();
-    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
-    body.extend_from_slice(&0i32.to_le_bytes());
-    body.extend_from_slice(&3i32.to_le_bytes());
-    body.extend_from_slice(&1i32.to_le_bytes());
-    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
+    let body = preview_packet(&[PREVIEW_CHEST]);
     on_packet(&mut world, 1, body.clone());
     let out = drain(&mut rx);
     assert!(sm_ids_of(&out).contains(&sm_ids::S1_ADENA_DISAPPEARED));
@@ -610,11 +497,7 @@ fn a_gm_try_on_needs_a_merchant_targeted() {
     assert!(crate::game_loop::helpers::is_gm(&world, 3001));
     crate::game_loop::combat::target::set_ref(&mut world, 3001, None);
     let before = adena_of(&world, 3001);
-    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
-    body.extend_from_slice(&0i32.to_le_bytes());
-    body.extend_from_slice(&3i32.to_le_bytes());
-    body.extend_from_slice(&1i32.to_le_bytes());
-    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
+    let body = preview_packet(&[PREVIEW_CHEST]);
     on_packet(&mut world, 1, body);
     assert!(!has_opcode(
         &drain(&mut rx),
@@ -628,11 +511,7 @@ fn a_gm_try_on_needs_a_merchant_targeted() {
 #[test]
 fn the_try_on_wears_off_after_the_delay() {
     let (mut world, mut rx) = preview_world();
-    let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
-    body.extend_from_slice(&0i32.to_le_bytes());
-    body.extend_from_slice(&3i32.to_le_bytes());
-    body.extend_from_slice(&1i32.to_le_bytes());
-    body.extend_from_slice(&PREVIEW_CHEST.to_le_bytes());
+    let body = preview_packet(&[PREVIEW_CHEST]);
     on_packet(&mut world, 1, body);
     drain(&mut rx);
 
@@ -664,7 +543,7 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
 
     let pane = |world: &mut World, cmd: i32, name: &str| {
         let mut body = vec![cop::REQUEST_GM_COMMAND];
-        body.extend_from_slice(&utf16(name));
+        body.extend_from_slice(&name_body(name));
         body.extend_from_slice(&cmd.to_le_bytes());
         on_packet(world, 1, body);
     };

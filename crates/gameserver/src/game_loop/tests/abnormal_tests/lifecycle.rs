@@ -5,19 +5,19 @@ use super::*;
 
 /// `<nextAction>ATTACK`, `SkillCaster.finishSkill`'s "attack target after skill
 /// use" block: a finished cast leaves the caster attacking its target. Without
-/// it every offensive skill ends the fight.
+/// it every offensive skill ends the fight. A cast with shift held does not:
+/// the ATTACK arm asks `!_shiftPressed`.
 #[test]
-fn finishing_a_next_action_cast_starts_the_attack_intent() {
+fn a_next_action_attack_cast_starts_the_attack_unless_shift_is_held() {
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 20, 60, 0, 0);
-
     let mut strike = cc_skill(9450, SkillEffect::Root, "ROOT");
     strike.next_action = model::skill::NextAction::Attack;
-    world.data.skill_data.insert_for_test(strike.clone());
+    world.data.skill_data.insert_for_test(strike);
 
-    let intent_target = |world: &World| {
+    let attacks = |world: &World| {
         world
             .objects
             .get_component::<Intent>(&CASTER)
@@ -26,37 +26,11 @@ fn finishing_a_next_action_cast_starts_the_attack_intent() {
                 _ => None,
             })
     };
-    assert_eq!(intent_target(&world), None, "not attacking to begin with");
-
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, 0, false);
-
-    assert_eq!(
-        intent_target(&world),
-        Some(mob),
-        "the cast leaves the caster swinging at its target"
-    );
-}
-
-/// `SkillCaster._shiftPressed`: a skill cast with shift held does not leave
-/// the caster swinging — `finishSkill`'s ATTACK arm asks `!_shiftPressed`.
-#[test]
-fn a_shift_cast_next_action_attack_does_not_start_the_attack() {
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 20, 60, 0, 0);
-
-    let mut strike = cc_skill(9450, SkillEffect::Root, "ROOT");
-    strike.next_action = model::skill::NextAction::Attack;
-    world.data.skill_data.insert_for_test(strike);
-
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, 0, true);
-
-    let attacking = world
-        .objects
-        .get_component::<Intent>(&CASTER)
-        .is_some_and(|i| matches!(i.0, model::PlayerIntent::Attack { .. }));
-    assert!(!attacking, "a shift-cast leaves no attack intent");
+    assert_eq!(attacks(&world), None, "not attacking to begin with");
+    for (shift, target) in [(true, None), (false, Some(mob))] {
+        resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, 0, shift);
+        assert_eq!(attacks(&world), target, "shift held: {shift}");
+    }
 }
 
 /// `NextActionType.CAST`: the same skill goes out again on the same target
@@ -71,11 +45,7 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
 
     let mut spike = cc_skill(9451, SkillEffect::Root, "ROOT");
     spike.next_action = model::skill::NextAction::Cast;
-    world.data.skill_data.insert_for_test(spike);
-    world
-        .comp_mut::<data::model::components::skills::SkillBook>(CASTER)
-        .0
-        .insert(9451, 1);
+    learn_skill(&mut world, CASTER, &spike);
     let casting = |world: &World| {
         world
             .objects
@@ -228,8 +198,7 @@ fn an_end_effect_is_read_at_the_level_that_was_cast() {
 #[test]
 fn a_parked_damage_over_time_does_not_tick() {
     let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let _rx = caster_and_victim(&mut world);
     let poison = cc_skill(
         9453,
         SkillEffect::DamOverTime {
@@ -240,7 +209,7 @@ fn a_parked_damage_over_time_does_not_tick() {
         "POISON",
     );
     world.data.skill_data.insert_for_test(poison);
-    land(&mut world, 9453, VICTIM);
+    land(&mut world, CASTER, VICTIM, 9453);
     assert!(has_buff(&world, VICTIM, 9453));
     let set_in_use = |world: &mut World, in_use: bool| {
         world

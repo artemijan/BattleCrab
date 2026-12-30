@@ -4,7 +4,9 @@
 //! 485, 621, 763).
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
+use crate::game_loop::testutils::story::{
+    PLAYER, kill, kill_until, letter, npc_here, stand_at, ti_world,
+};
 
 const Q10414: &str = "Q10414_KekropusLetterWithCourage";
 const Q10415: &str = "Q10415_KekropusLetterWithWisdom";
@@ -174,12 +176,8 @@ fn q485_hot_spring_water() {
     let walderal = npc_here(&mut world, 30844);
     talk(&mut world, adventurer, Q485);
     event(&mut world, adventurer, Q485, "32327-04.htm");
-    for _ in 0..1000 {
-        if quest_cond(&world, PLAYER, Q485) == Some(2) {
-            break;
-        }
-        kill(&mut world, 21314);
-    }
+    assert_eq!(quest_cond(&world, PLAYER, Q485), Some(1));
+    kill_until(&mut world, Q485, 21314, 1);
     assert_eq!(quest_cond(&world, PLAYER, Q485), Some(2));
     assert_eq!(item_count(&world, PLAYER, 19497), 40);
     talk(&mut world, walderal, Q485);

@@ -21,66 +21,27 @@ fn register_pet_armor(world: &mut World) {
         .insert_stats_for_test(WOLF_ARMOR, vec![(Stat::PhysicalDefence, 31.0)]);
 }
 
-fn give_pet_armor(world: &mut World) -> i32 {
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .add_item(&data.item_data, 7_600_001, WOLF_ARMOR, 1)
-}
-
 /// A pet's armour goes on its **own** paperdoll, and its defence counts.
+/// Clicking a worn item takes it off again (Java `useEquippableItem`
+/// toggles), and the defence goes with it.
 #[test]
-fn a_pet_can_wear_armour_and_gains_its_defence() {
+fn a_pet_puts_armour_on_and_off_with_its_defence() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register_pet_armor(&mut world);
     let pet_oid = summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
+    let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
+    let naked = pcs(&world, pet_oid).p_def;
 
-    let before = world.comp::<CombatStats>(pet_oid).p_def;
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
+    assert!(pet_wears(&world, armor), "the armour is worn");
+    let worn = pcs(&world, pet_oid).p_def;
+    assert!(worn > naked, "and its defence counts ({naked} → {worn})");
 
-    assert!(
-        world
-            .comp::<PetInventory>(OWNER)
-            .0
-            .paperdoll_slot_of(armor)
-            .is_some(),
-        "the armour is worn"
-    );
-    let after = world.comp::<CombatStats>(pet_oid).p_def;
-    assert!(
-        after > before,
-        "and its defence counts ({before} → {after})"
-    );
-}
-
-/// Clicking a worn item takes it off again (Java `useEquippableItem` toggles),
-/// and the defence goes with it.
-#[test]
-fn clicking_worn_pet_armour_takes_it_off() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_pet_armor(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
-
-    let naked = world.comp::<CombatStats>(pet_oid).p_def;
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
-    crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
-
-    assert!(
-        world
-            .comp::<PetInventory>(OWNER)
-            .0
-            .paperdoll_slot_of(armor)
-            .is_none(),
-        "taken off"
-    );
+    assert!(!pet_wears(&world, armor), "taken off");
     assert_eq!(
-        world.comp::<CombatStats>(pet_oid).p_def,
+        pcs(&world, pet_oid).p_def,
         naked,
         "and the defence went with it"
     );
@@ -96,7 +57,7 @@ fn pet_equipment_round_trips_through_its_own_location() {
     register_pet_armor(&mut world);
     register_food(&mut world, 100);
     let pet_oid = summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
+    let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
     put_food_in_pet(&mut world, 3);
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
 
@@ -137,9 +98,7 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
 
     // Adena on the floor, well out of reach.
     let item = spawn_ground_item(&mut world, 57, 100, 0, 600, 0, 0, 0, DropSource::Npc);
@@ -202,11 +161,9 @@ fn a_starving_pet_will_not_fetch() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
     // `isUncontrollable()` — the hunger gauge at zero.
-    world.objects.get_component_mut::<PetOf>(&pet).unwrap().fed = 0;
+    world.comp_mut::<PetOf>(pet).fed = 0;
     let item = spawn_ground_item(&mut world, 57, 100, 0, 10, 0, 0, 0, DropSource::Npc);
     drain(&mut rx);
 
@@ -265,57 +222,51 @@ fn pet_wears(world: &World, item_object_id: i32) -> bool {
         .is_some()
 }
 
-/// `ConditionCategoryType` reads `Creature.getId()`, which for a summon is its
-/// **npc** id — not the owner's class id. That is the whole mechanism behind
-/// `categoryType="STRIDER"` on a saddle: the wearer is the pet.
+/// What `RequestPetUseItem.useItem` puts on a pet. `for_npc` is Java's
+/// **first** gate (508 items declare it); an equippable item with **no**
+/// conditions is refused too, as pet gear is defined by being gated (else the
+/// pet window would wear a player's helmet). `ConditionCategoryType` reads
+/// `Creature.getId()`, for a summon its **npc** id, not the owner's class: the
+/// mechanism behind `categoryType="STRIDER"` on a saddle. A refused summon
+/// gets its own line, not the block's message.
 #[test]
-fn pet_gear_is_gated_on_the_pets_own_species() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_gated_pet_armor(&mut world, "STRIDER_GROUP");
-    let pet_oid = summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
-    drain(&mut rx);
+fn pet_gear_must_be_for_npc_gated_and_of_the_pets_species() {
+    let cases: [(&str, bool, bool, &[i32], bool); 4] = [
+        ("no <cond>", false, true, &[WOLF_NPC], false),
+        ("not for_npc", true, false, &[WOLF_NPC], false),
+        ("the wrong species", true, true, &[], false),
+        ("the right species", true, true, &[WOLF_NPC], true),
+    ];
+    for (case, gated, for_npc, striders, worn) in cases {
+        let (mut world, _db, _l) = servitor_world();
+        let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+        if gated {
+            register_gated_pet_armor(&mut world, "STRIDER_GROUP");
+        } else {
+            register_pet_armor(&mut world);
+        }
+        let mut t = world.data.item_data.get(WOLF_ARMOR).unwrap().clone();
+        t.for_npc = for_npc;
+        world.data.item_data.insert_for_test(t);
+        world
+            .data
+            .categories
+            .insert_for_test("STRIDER_GROUP", striders);
+        summoned_pet(&mut world);
+        let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
+        drain(&mut rx);
 
-    // The Wolf is not a strider.
-    pet_use_item(&mut world, armor);
-    assert!(!pet_wears(&world, armor), "wrong species, refused");
-    assert!(
-        has_system_message(
-            &drain(&mut rx),
-            network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
-        ),
-        "a summon gets its own line, not the block's message"
-    );
-
-    // Put the Wolf's npc id in the group and the same saddle goes on.
-    world
-        .data
-        .categories
-        .insert_for_test("STRIDER_GROUP", &[WOLF_NPC]);
-    pet_use_item(&mut world, armor);
-    assert!(pet_wears(&world, armor));
-    let _ = pet_oid;
-}
-
-/// `RequestPetUseItem.useItem` refuses an equippable item that carries **no**
-/// conditions at all: pet gear is defined by being gated. Without this leg the
-/// pet window would happily wear a player's helmet.
-#[test]
-fn an_ungated_equippable_item_is_not_pet_gear() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_pet_armor(&mut world); // no `<cond>` on this one
-    summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
-    drain(&mut rx);
-
-    pet_use_item(&mut world, armor);
-    assert!(!pet_wears(&world, armor));
-    assert!(has_system_message(
-        &drain(&mut rx),
-        network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
-    ));
+        pet_use_item(&mut world, armor);
+        assert_eq!(pet_wears(&world, armor), worn, "{case}");
+        assert_eq!(
+            has_system_message(
+                &drain(&mut rx),
+                server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
+            ),
+            !worn,
+            "{case}"
+        );
+    }
 }
 
 /// `PetInventory.restore`'s "check for equipped items from other pets": the
@@ -331,7 +282,7 @@ fn a_summoned_pet_sheds_gear_that_belonged_to_another_species() {
         .categories
         .insert_for_test("STRIDER_GROUP", &[WOLF_NPC]);
     let pet_oid = summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
+    let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
     assert!(pet_wears(&world, armor), "worn while the species matched");
 
@@ -351,36 +302,6 @@ fn a_summoned_pet_sheds_gear_that_belonged_to_another_species() {
     );
 }
 
-/// `for_npc` is Java's **first** gate on the pet window — 508 items declare it,
-/// and anything else is refused before the conditions are even looked at.
-#[test]
-fn only_a_for_npc_item_reaches_the_pet_at_all() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_gated_pet_armor(&mut world, "STRIDER_GROUP");
-    world
-        .data
-        .categories
-        .insert_for_test("STRIDER_GROUP", &[WOLF_NPC]);
-    // …but the item is not declared as pet gear.
-    let mut t = world.data.item_data.get(WOLF_ARMOR).unwrap().clone();
-    t.for_npc = false;
-    world.data.item_data.insert_for_test(t);
-    summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
-    drain(&mut rx);
-
-    pet_use_item(&mut world, armor);
-    assert!(
-        !pet_wears(&world, armor),
-        "the species matches, but the item is not for an npc"
-    );
-    assert!(has_system_message(
-        &drain(&mut rx),
-        network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
-    ));
-}
-
 /// `RequestPetUseItem.useItem`: `YOUR_PET_PUT_ON_S1` / `YOUR_PET_TOOK_OFF_S1`.
 #[test]
 fn equipping_through_the_pet_window_says_so() {
@@ -392,7 +313,7 @@ fn equipping_through_the_pet_window_says_so() {
         .categories
         .insert_for_test("WOLF_GROUP", &[WOLF_NPC]);
     let _pet = summoned_pet(&mut world);
-    let armor = give_pet_armor(&mut world);
+    let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
     drain(&mut rx);
 
     pet_use_item(&mut world, armor);
@@ -439,9 +360,7 @@ fn pet_lifts(world: &mut World, pet: i32, item_id: i32, count: i64, enchant: i32
 fn a_pet_pickup_names_what_it_lifted() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
     use server_packets::{SmParam, sm_ids, system_message_with};
 
     drain(&mut rx);
@@ -488,9 +407,7 @@ fn a_pet_pickup_in_a_sharing_party_is_distributed() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let mate = OWNER + 5;
     let _rx2 = ingame_caster(&mut world, CID + 5, mate, 20, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
     make_party(&mut world, &[OWNER, mate], LootRule::Random);
 
     // An even pile: `distributeAdena` rolls only for a remainder.
@@ -511,9 +428,7 @@ fn a_pet_pickup_in_a_sharing_party_is_distributed() {
 fn a_pet_does_not_lift_a_cursed_weapon() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
     world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = crate::game_loop::items::cursed_weapon::from_config(&world.data);
     let zariche = world.cursed_weapons[0].item_id;
@@ -532,5 +447,70 @@ fn a_pet_does_not_lift_a_cursed_weapon() {
             server_packets::sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
             &[server_packets::SmParam::ItemName(zariche)]
         ))
+    );
+}
+
+/// `calcWeaponBaseValue`'s pet branch: the weapon's P./M.Atk, P.Atk speed,
+/// critical rate, range and random damage add to the pet's bases. Mithril
+/// Canine carries no `mAtkSpd`, and the port adds nothing for it (J, fixed:
+/// Java adds the base again).
+#[test]
+fn a_pet_weapon_adds_to_the_pet_bases() {
+    const PET_FANG: i32 = 3903;
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut t = data::item_data::template::ItemTemplate::default();
+    t.item_id = PET_FANG;
+    t.name = "Mithril Canine".into();
+    t.kind = data::item_data::kinds::ItemKind::Weapon;
+    t.body_part = data::item_data::SLOT_R_HAND;
+    t.for_npc = true;
+    world.data.item_data.insert_for_test(t);
+    world.data.item_data.set_item_stats_for_test(
+        PET_FANG,
+        data::item_data::template::ItemStats {
+            bonuses: vec![
+                (Stat::PhysicalAttack, 16.0),
+                (Stat::MagicalAttack, 14.0),
+                (Stat::CriticalRate, 8.0),
+                (Stat::PhysicalAttackSpeed, 277.0),
+            ],
+            atk_range: Some(40),
+            random_damage: Some(10),
+            ..Default::default()
+        },
+    );
+    let pet = summoned_pet(&mut world);
+    let fang = give_pet_item(&mut world, 7_600_101, PET_FANG, 1);
+    let before = pcs(&world, pet);
+
+    crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet, fang);
+
+    let after = pcs(&world, pet);
+    assert_eq!(
+        crate::game_loop::combat::attack::active_weapon_id(&world, pet),
+        PET_FANG
+    );
+    // The bases go through the finalizers: `(level + 89) / 100` is 0.9 at
+    // level 1, M.Atk takes its 2.2072nd power, and the critical rate is ×10.
+    let near = |got: f64, want: f64| (got - want).abs() < 1e-6;
+    assert!(
+        near(after.p_atk - before.p_atk, 16.0 * 0.9),
+        "P.Atk base + 16"
+    );
+    assert!(
+        near(after.m_atk - before.m_atk, 14.0 * 0.9f64.powf(2.2072)),
+        "M.Atk base + 14"
+    );
+    assert_eq!(after.p_atk_spd, before.p_atk_spd + 277);
+    assert!(
+        near(after.crit_hit - before.crit_hit, 80.0),
+        "critical rate base + 8"
+    );
+    assert_eq!(after.atk_range, before.atk_range + 40);
+    assert_eq!(after.random_dmg, before.random_dmg + 10);
+    assert_eq!(
+        after.m_atk_spd, before.m_atk_spd,
+        "no mAtkSpd, nothing added"
     );
 }

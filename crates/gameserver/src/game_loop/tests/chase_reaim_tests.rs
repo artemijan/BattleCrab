@@ -19,39 +19,11 @@
 //! Test-world geometry as in `chase_parity_tests`: melee reach 39, slack band
 //! (39, 139]. The grid is `world.tick % 5 == 0`.
 
-use super::chase_parity_tests::swung;
+use super::chase_parity_tests::{attack_gremlin_on_tick, swung};
 use super::*;
 use data::model::components::space::{Following, Movement};
 
 const PLAYER_OID: i32 = 3001;
-
-fn spawn_gremlin(world: &mut World, npc_oid: i32, x: i32) {
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-}
-
-/// The player at the origin attacks a gremlin at `x`, the click landing on
-/// `click_tick`.
-fn attack_gremlin_at(
-    x: i32,
-    npc_oid: i32,
-    click_tick: u64,
-) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER_OID, 0, 0);
-    spawn_gremlin(&mut world, npc_oid, x);
-    world.tick = click_tick;
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-    (world, rx)
-}
 
 /// `MoveToPawn` packets the player broadcast for itself.
 fn player_move_to_pawns(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
@@ -85,7 +57,7 @@ fn re_aim_ticks(
 /// legs longer than 3 s.
 #[test]
 fn a_chase_re_aims_once_a_second() {
-    let (mut world, mut rx) = attack_gremlin_at(2000, NPC_OID + 41, 0);
+    let (mut world, mut rx, _npc_oid) = attack_gremlin_on_tick(2000, 0);
     assert_eq!(player_move_to_pawns(&mut rx), 1, "the click paths at once");
     assert_eq!(
         re_aim_ticks(&mut world, &mut rx, 40),
@@ -106,7 +78,7 @@ fn a_chase_re_aims_once_a_second() {
 /// 15 for a click on tick 3, not 13) and the cadence is 1 s from there.
 #[test]
 fn an_off_grid_click_re_aims_on_the_task_grid() {
-    let (mut world, mut rx) = attack_gremlin_at(2000, NPC_OID + 42, 3);
+    let (mut world, mut rx, _npc_oid) = attack_gremlin_on_tick(2000, 3);
     assert_eq!(player_move_to_pawns(&mut rx), 1, "the click paths at once");
     assert_eq!(re_aim_ticks(&mut world, &mut rx, 36), vec![15, 25, 35]);
 }
@@ -115,8 +87,7 @@ fn an_off_grid_click_re_aims_on_the_task_grid() {
 /// ends near its new position.
 #[test]
 fn a_re_aim_walks_toward_the_live_position() {
-    let npc_oid = NPC_OID + 43;
-    let (mut world, mut rx) = attack_gremlin_at(2000, npc_oid, 0);
+    let (mut world, mut rx, npc_oid) = attack_gremlin_on_tick(2000, 0);
     drain(&mut rx);
     advance_world(&mut world, 5);
     world.position_mut(npc_oid).y = 600;
@@ -135,7 +106,7 @@ fn a_re_aim_walks_toward_the_live_position() {
 /// re-issues it at its next grid point.
 #[test]
 fn an_ended_walk_waits_for_the_next_follow_task_run() {
-    let (mut world, mut rx) = attack_gremlin_at(1000, NPC_OID + 44, 0);
+    let (mut world, mut rx, _npc_oid) = attack_gremlin_on_tick(1000, 0);
     advance_world(&mut world, 7);
     drain(&mut rx);
     crate::game_loop::space::position::stop_movement(&mut world, PLAYER_OID);
@@ -182,8 +153,7 @@ fn an_ended_walk_waits_for_the_next_follow_task_run() {
 /// engages on that same think, on or off the grid.
 #[test]
 fn an_ended_walk_inside_the_slack_engages_off_the_grid() {
-    let npc_oid = NPC_OID + 45;
-    let (mut world, mut rx) = attack_gremlin_at(100, npc_oid, 0);
+    let (mut world, mut rx, npc_oid) = attack_gremlin_on_tick(100, 0);
     advance_world(&mut world, 2);
     assert!(!world.tick.is_multiple_of(5));
     drain(&mut rx);

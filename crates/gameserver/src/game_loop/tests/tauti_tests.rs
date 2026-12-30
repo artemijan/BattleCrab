@@ -20,12 +20,9 @@ const Q10381: &str = "Q10381_ToTheSeedOfHellfire";
 const Q10382: &str = "Q10382_DayOfLiberation";
 const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
-fn cond(world: &World, quest: &str) -> Option<i32> {
-    quest_cond(world, PLAYER, quest)
-}
 
 /// A mark from everyone, and the level of the temple in question.
-fn enter(
+fn enter_temple(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     sizrak: i32,
@@ -180,7 +177,7 @@ fn q10381_to_the_seed_of_hellfire() {
     event(&mut world, keucereus, Q10381, "32548-03.html");
     assert!(any_html(&mut rx).contains("Hurry to him"));
     event(&mut world, sizrak, Q10381, "33669-03.html");
-    assert_eq!(cond(&world, Q10381), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10381), Some(1));
     talk(&mut world, kbaldir, Q10381);
     drain(&mut rx);
     event(&mut world, kbaldir, Q10381, "32733-02.html");
@@ -207,7 +204,7 @@ fn q10383_fergasons_offer() {
     talk(&mut world, sizrak, Q10383);
     event(&mut world, sizrak, Q10383, "sofa_sizraku_q10383_03.html");
     event(&mut world, aku, Q10383, "sofa_aku_q10383_03.html");
-    assert_eq!(cond(&world, Q10383), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10383), Some(1));
     event(
         &mut world,
         fergason,
@@ -223,7 +220,7 @@ fn q10383_fergasons_offer() {
         Q10383,
         "maestro_ferguson_q10383_04.html",
     );
-    assert_eq!(cond(&world, Q10383), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10383), Some(3));
     event(&mut world, aku, Q10383, "sofa_aku_q10383_03.html");
     assert!(quest_completed(&world, PLAYER, Q10383));
     assert_eq!(item_count(&world, PLAYER, 34958), 0);
@@ -236,10 +233,10 @@ fn the_common_temple_and_q10382() {
     talk(&mut world, sizrak, Q10382);
     event(&mut world, sizrak, Q10382, "sofa_sizraku_q10382_03.html");
     event(&mut world, sizrak, Q10382, "sofa_sizraku_q10382_10.html");
-    assert_eq!(cond(&world, Q10382), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10382), Some(1));
     give_quest(&mut world, RAID[13], Q10382, "1");
 
-    enter(
+    enter_temple(
         &mut world,
         &mut rx,
         sizrak,
@@ -255,7 +252,7 @@ fn the_common_temple_and_q10382() {
     }
     let tauti = storm(&mut world, &mut rx, id, [29233, 29236]);
     npc_do_die(&mut world, tauti, PLAYER);
-    assert_eq!(cond(&world, Q10382), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10382), Some(2));
     assert_eq!(quest_cond(&world, RAID[13], Q10382), Some(2), "F226");
     let now = world.now_millis();
     assert!(world.instances.instance_time(PLAYER, 218, now).0.is_some());
@@ -287,12 +284,12 @@ fn the_extreme_temple_and_q10384() {
         Q10384,
         "maestro_ferguson_q10384_11.html",
     );
-    assert_eq!(cond(&world, Q10384), Some(1));
+    assert_eq!(quest_cond(&world, PLAYER, Q10384), Some(1));
     event(&mut world, aku, Q10384, "sofa_aku_q10384_02.html");
-    assert_eq!(cond(&world, Q10384), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, Q10384), Some(2));
     give_quest(&mut world, RAID[8], Q10384, "2");
 
-    enter(
+    enter_temple(
         &mut world,
         &mut rx,
         sizrak,
@@ -310,7 +307,7 @@ fn the_extreme_temple_and_q10384() {
     game_loop::space::instances::exit(&mut world, PLAYER);
     game_loop::death::handle_appearing(&mut world, 1);
     event(&mut world, aku, Q10384, "sofa_aku_q10384_02.html");
-    assert_eq!(cond(&world, Q10384), Some(3));
+    assert_eq!(quest_cond(&world, PLAYER, Q10384), Some(3));
     let fergason = npc_here(&mut world, FERGASON);
     event(
         &mut world,

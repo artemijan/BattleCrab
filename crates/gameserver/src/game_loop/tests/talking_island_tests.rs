@@ -3,7 +3,6 @@
 //! templates and htmls.
 
 use super::*;
-use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{PLAYER, SPOT, complete, kill, npc_here, ti_world};
 use data::model::components::space::InMovie;
 
@@ -176,12 +175,7 @@ fn q10542_museum_run() {
     assert_eq!(book_desk.len(), 1, "one desk holds the book");
     let toyron = npcs(&world, TOYRON)[0];
 
-    let stand_by = |world: &mut World, npc: i32| {
-        let p = *world.position(npc);
-        let me = world.position_mut(PLAYER);
-        (me.x, me.y, me.z) = (p.x + 30, p.y, p.z);
-    };
-    stand_by(&mut world, toyron);
+    stand_by(&mut world, PLAYER, toyron);
     talk(&mut world, toyron, Q10542);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(3));
     drain(&mut rx);
@@ -193,15 +187,12 @@ fn q10542_museum_run() {
 
     // A desk without the book, then the right one.
     let wrong = *desks.iter().find(|d| **d != book_desk[0]).unwrap();
-    stand_by(&mut world, wrong);
-    world
-        .objects
-        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(wrong));
-    quests::notify_first_talk(&mut world, 1, PLAYER, wrong, DESK);
+    stand_by(&mut world, PLAYER, wrong);
+    first_talk(&mut world, PLAYER, wrong);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(3));
-    stand_by(&mut world, book_desk[0]);
+    stand_by(&mut world, PLAYER, book_desk[0]);
     drain(&mut rx);
-    quests::notify_first_talk(&mut world, 1, PLAYER, book_desk[0], DESK);
+    first_talk(&mut world, PLAYER, book_desk[0]);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(4));
     // Round 6: Java's "Watch out!" banner carries the effect flag.
     let banner =
@@ -244,7 +235,7 @@ fn q10542_museum_run() {
 
     // "Speak with Toyron in order to return to Shannon": his
     // `museum_teleport` closes the instance and puts the player outside.
-    stand_by(&mut world, toyron);
+    stand_by(&mut world, PLAYER, toyron);
     event(&mut world, toyron, "Toyron", "museum_teleport");
     let (x, y, z) = SPOT;
     game_loop::death::teleport_player(&mut world, PLAYER, x, y, z);
@@ -345,11 +336,7 @@ fn pantheon_points_at_the_tutorial_and_spams() {
         pass(&mut world, 11);
         assert!(says(&drain(&mut rx), DESTINY), "every ten seconds");
     }
-    world.objects.add_components(
-        &PLAYER,
-        data::model::components::player::LastFolkNpc(pantheon),
-    );
-    quests::notify_first_talk(&mut world, 1, PLAYER, pantheon, PANTHEON);
+    first_talk(&mut world, PLAYER, pantheon);
     let out = drain(&mut rx);
     assert!(
         out.iter().any(|p| decode_npc_html(p).is_some()),
@@ -367,7 +354,7 @@ fn pantheon_points_at_the_tutorial_and_spams() {
     event(&mut world, pantheon, Q10320, "32972-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10320), Some(1));
     drain(&mut rx);
-    quests::notify_first_talk(&mut world, 1, PLAYER, pantheon, PANTHEON);
+    first_talk(&mut world, PLAYER, pantheon);
     let out = drain(&mut rx);
     assert!(
         out.iter().any(|p| decode_npc_html(p).is_some()),
@@ -463,9 +450,13 @@ fn q10362_ten_of_each() {
 }
 
 /// 10363 to 10366: the drops (topped up to the limit, where the next kill
-/// moves the quest), then the kill count.
+/// moves the quest), then the kill count. Round 5: 10364 and 10365 move on
+/// from their drops through cond 0, as Java's `setCond(0)` does, so the quest
+/// log's step flags are Java's: 10364 shows step 2 as skipped (steps 1 and 3
+/// done), 10365 steps 1 and 2.
 #[test]
 fn q10363_to_q10366_through_the_ruins() {
+    const FLAGS: &str = "__compltdStateFlags";
     let (mut world, _rx) = ti_world(17);
     complete(&mut world, Q10362);
     let nagel = npc_here(&mut world, NAGEL);
@@ -491,6 +482,10 @@ fn q10363_to_q10366_through_the_ruins() {
     give_item(&mut world, PLAYER, 990_002, 17578, 5);
     kill(&mut world, 22994);
     assert_eq!(quest_cond(&world, PLAYER, Q10364), Some(3));
+    assert_eq!(
+        quest_var_int(&world, PLAYER, Q10364, FLAGS),
+        0x8000_0005u32 as i32
+    );
     event(&mut world, dep, Q10364, "33453-04.html");
     assert!(quest_completed(&world, PLAYER, Q10364));
     assert_eq!(item_count(&world, PLAYER, 37), 1, "Leather Shoes");
@@ -501,6 +496,10 @@ fn q10363_to_q10366_through_the_ruins() {
     give_item(&mut world, PLAYER, 990_003, 47607, 20);
     kill(&mut world, 22993);
     assert_eq!(quest_cond(&world, PLAYER, Q10365), Some(2));
+    assert_eq!(
+        quest_var_int(&world, PLAYER, Q10365, FLAGS),
+        0x8000_0003u32 as i32
+    );
     event(&mut world, sebion, Q10365, "32978-02.html");
     assert!(quest_completed(&world, PLAYER, Q10365));
 
@@ -515,43 +514,6 @@ fn q10363_to_q10366_through_the_ruins() {
     assert_eq!(quest_cond(&world, PLAYER, Q10366), Some(2), "forty husks");
     event(&mut world, sebion, Q10366, "32978-06.html");
     assert!(quest_completed(&world, PLAYER, Q10366));
-}
-
-/// Round 5: 10364 and 10365 move on from their drops through cond 0, as
-/// Java's `setCond(0)` does, so the quest log's step flags are Java's: 10364
-/// shows step 2 as skipped (steps 1 and 3 done), 10365 steps 1 and 2.
-#[test]
-fn q10364_and_q10365_drops_move_the_cond_through_zero() {
-    const FLAGS: &str = "__compltdStateFlags";
-    let (mut world, _rx) = ti_world(17);
-    complete(&mut world, Q10363);
-    let celin = npc_here(&mut world, CELIN);
-    let walter = npc_here(&mut world, WALTER);
-    let dep = npc_here(&mut world, DEP);
-
-    talk(&mut world, celin, Q10364);
-    event(&mut world, celin, Q10364, "33451-03.html");
-    event(&mut world, walter, Q10364, "33452-04.html");
-    give_item(&mut world, PLAYER, 990_004, 17578, 5);
-    kill(&mut world, 22994);
-    assert_eq!(quest_cond(&world, PLAYER, Q10364), Some(3));
-    assert_eq!(
-        quest_var_int(&world, PLAYER, Q10364, FLAGS),
-        0x8000_0005u32 as i32
-    );
-    event(&mut world, dep, Q10364, "33453-04.html");
-    assert!(quest_completed(&world, PLAYER, Q10364));
-
-    set_level(&mut world, PLAYER, 17);
-    talk(&mut world, dep, Q10365);
-    event(&mut world, dep, Q10365, "33453-04.htm");
-    give_item(&mut world, PLAYER, 990_005, 47607, 20);
-    kill(&mut world, 22993);
-    assert_eq!(quest_cond(&world, PLAYER, Q10365), Some(2));
-    assert_eq!(
-        quest_var_int(&world, PLAYER, Q10365, FLAGS),
-        0x8000_0003u32 as i32
-    );
 }
 
 /// The devices teleport; the observatory's movie plays once.

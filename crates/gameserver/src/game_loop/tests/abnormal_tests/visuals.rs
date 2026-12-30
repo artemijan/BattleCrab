@@ -26,23 +26,22 @@ fn visual_effects_fold_over_buffs_and_clear() {
     for sk in [stun_vis, poison_a, poison_b] {
         world.data.skill_data.insert_for_test(sk);
     }
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let _rx = caster_and_victim(&mut world);
 
     assert!(
         visual_effects(&world, VICTIM).is_empty(),
         "nothing showing to begin with"
     );
 
-    land(&mut world, 9320, VICTIM);
+    land(&mut world, CASTER, VICTIM, 9320);
     assert_eq!(
         visual_effects(&world, VICTIM),
         vec![7],
         "the stun swirl shows"
     );
 
-    land(&mut world, 9321, VICTIM);
-    land(&mut world, 9322, VICTIM);
+    land(&mut world, CASTER, VICTIM, 9321);
+    land(&mut world, CASTER, VICTIM, 9322);
     let vis = visual_effects(&world, VICTIM);
     assert!(
         vis.contains(&7) && vis.contains(&2),
@@ -77,8 +76,7 @@ fn char_info_carries_the_visual_list() {
     );
     stun_vis.abnormal_visuals = vec![7];
     world.data.skill_data.insert_for_test(stun_vis);
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let _rx = caster_and_victim(&mut world);
 
     let visuals_of = |world: &World| {
         let v = model::PlayerView::of(&world.objects, VICTIM).expect("view");
@@ -96,7 +94,7 @@ fn char_info_carries_the_visual_list() {
     let tail = &before[before.len() - 7..];
     assert_eq!(tail[..4], 0i32.to_le_bytes(), "nothing showing yet");
 
-    land(&mut world, 9323, VICTIM);
+    land(&mut world, CASTER, VICTIM, 9323);
     let after = visuals_of(&world);
     assert_eq!(after.len(), before.len() + 2, "longer by one id");
     let tail = &after[after.len() - 9..];
@@ -110,8 +108,7 @@ fn char_info_carries_the_visual_list() {
 #[test]
 fn buffs_without_a_visual_send_no_visual_packet() {
     let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let (_out, mut vout) = caster_and_victim(&mut world);
     drain(&mut vout);
 
     // 1068 is the Might-like stat buff from `cast_test_world` — no visual.
@@ -119,17 +116,11 @@ fn buffs_without_a_visual_send_no_visual_packet() {
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &buff);
 
     let pkts = drain(&mut vout);
-    let ave_pkts = pkts
-        .iter()
-        .filter(|p| {
-            is_ex(
-                p,
-                server_packets::opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT,
-            )
-        })
-        .count();
-    assert_eq!(
-        ave_pkts, 0,
+    assert!(
+        !got(
+            &pkts,
+            server_packets::opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT
+        ),
         "a visual-less buff pushes no ExUserInfoAbnormalVisualEffect"
     );
 }
@@ -167,7 +158,7 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
         s.abnormal_visuals = vec![1]; // AbnormalVisualEffect.DOT_BLEEDING-ish id
         s
     });
-    land(&mut world, 9330, NPC_OID);
+    land(&mut world, CASTER, NPC_OID, 9330);
     assert_eq!(
         abnormal::visual_effects(&world, NPC_OID),
         vec![1],
@@ -270,10 +261,6 @@ fn npc_info_carries_the_team_and_display_effect() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `<removedOnDamage>` — sleep is one-hit crowd control
-// ---------------------------------------------------------------------------
-
 /// `BuffInfo.isDisplayedForEffected()` — the one rule `isSelfContinuous()`
 /// exists to feed.
 ///
@@ -296,16 +283,11 @@ fn a_self_continuous_skills_debuff_shows_no_icon_to_its_victim() {
         s.self_effects = self_effects;
         world.data.skill_data.insert_for_test(s);
     }
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let _rx = caster_and_victim(&mut world);
 
     let mut displayed = |skill: i32, on: i32| {
-        land(&mut world, skill, on);
-        world
-            .objects
-            .get_component::<Buffs>(&on)
-            .and_then(|b| b.0.iter().find(|b| b.skill_id == skill))
-            .map(|b| b.displayed)
+        land(&mut world, CASTER, on, skill);
+        buff_of(&world, on, skill).map(|b| b.displayed)
     };
     assert_eq!(
         displayed(BOTH_HALVES, VICTIM),
@@ -373,10 +355,6 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `BreakStun` — a hit can shake a stun off (`Formulas.calcStunBreak`)
-// ---------------------------------------------------------------------------
-
 /// `Creature.broadcastModifiedStats`' NPC branch: a debuff that moves a mob's
 /// speed sends every viewer a fresh `NpcInfo`, or the slowed mob rubber-bands
 /// until it respawns.
@@ -396,7 +374,7 @@ fn a_slowed_mob_is_shown_again() {
         "SPEED_DOWN",
     ));
     drain(&mut rx);
-    land(&mut world, 9331, NPC_OID);
+    land(&mut world, CASTER, NPC_OID, 9331);
     assert!(
         drain(&mut rx)
             .iter()

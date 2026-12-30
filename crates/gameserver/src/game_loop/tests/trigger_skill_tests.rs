@@ -87,16 +87,12 @@ fn dealt(trigger: DamageTrigger, is_critical: bool) -> SkillEffect {
     }
 }
 
-fn know(world: &mut World, oid: i32) {
-    world.comp_mut::<SkillBook>(oid).0.insert(CARRIER, 1);
-}
-
 fn triggered(world: &World, oid: i32) -> bool {
     has_buff(world, oid, TRIGGERED)
 }
 
 /// Land one normal hit of `damage`, critical or not.
-fn hit(world: &mut World, damage: i32, crit: bool) {
+fn swing(world: &mut World, damage: i32, crit: bool) {
     combat::handle_attack_hit(world, PLAYER, MOB_OID, damage, false, crit, 0);
 }
 
@@ -104,36 +100,34 @@ fn hit(world: &mut World, damage: i32, crit: bool) {
 // Firing
 // ---------------------------------------------------------------------------
 
-/// The baseline: a carrier with a 100% non-crit trigger fires on an ordinary
-/// hit, and the triggered skill's buff really lands.
+/// The gates of a 100 % non-crit trigger, against the hit that passes them all:
+/// - no carrier skill, no trigger: it comes from the attacker's skill book, not
+///   from the attack itself;
+/// - `damage < minDamage` bails, so the floor itself qualifies;
+/// - `attacker == target` bails: nobody triggers off hitting themselves.
 #[test]
-fn a_qualifying_hit_fires_the_trigger() {
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(&mut world, a_trigger(100, false));
-    know(&mut world, PLAYER);
-
-    assert!(!triggered(&world, PLAYER), "nothing up before the hit");
-    hit(&mut world, 50, false);
-    assert!(
-        triggered(&world, PLAYER),
-        "the trigger fired and its buff landed"
-    );
-}
-
-/// Without the carrier skill nothing fires — proving the trigger comes from the
-/// attacker's skill book and not from the attack itself.
-#[test]
-fn an_attacker_without_the_carrier_triggers_nothing() {
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(&mut world, a_trigger(100, false));
-    // deliberately not `know(...)`
-
-    hit(&mut world, 50, false);
-    assert!(!triggered(&world, PLAYER), "no carrier, no trigger");
+fn a_hit_fires_the_trigger_unless_a_gate_stops_it() {
+    for (label, carrier, min_damage, damage, target, fires) in [
+        ("a plain hit", true, 0, 50, MOB_OID, true),
+        ("no carrier", false, 0, 50, MOB_OID, false),
+        ("99 of minDamage 100", true, 100, 99, MOB_OID, false),
+        ("100 of minDamage 100", true, 100, 100, MOB_OID, true),
+        ("a self-hit", true, 0, 50, PLAYER, false),
+    ] {
+        let (mut world, _db, _l) = armed(dealt(
+            DamageTrigger {
+                min_damage,
+                ..damage_trigger(TRIGGERED)
+            },
+            false,
+        ));
+        if !carrier {
+            world.comp_mut::<SkillBook>(PLAYER).0.remove(&CARRIER);
+        }
+        assert!(!triggered(&world, PLAYER), "{label}: nothing up before");
+        combat::handle_attack_hit(&mut world, PLAYER, target, damage, false, false, 0);
+        assert_eq!(triggered(&world, PLAYER), fires, "{label}");
+    }
 }
 
 /// **`isCritical` is an equality test, not a minimum.** An `isCritical=false`
@@ -142,61 +136,16 @@ fn an_attacker_without_the_carrier_triggers_nothing() {
 /// halve or double it.
 #[test]
 fn is_critical_matches_the_hit_exactly() {
-    // isCritical=false: fires on a normal hit, not on a crit.
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(&mut world, a_trigger(100, false));
-    know(&mut world, PLAYER);
-    hit(&mut world, 50, true);
-    assert!(
-        !triggered(&world, PLAYER),
-        "a non-crit trigger must not fire on a crit"
-    );
-    hit(&mut world, 50, false);
-    assert!(triggered(&world, PLAYER), "but does on a normal hit");
-
-    // isCritical=true: the mirror image.
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(&mut world, a_trigger(100, true));
-    know(&mut world, PLAYER);
-    hit(&mut world, 50, false);
-    assert!(
-        !triggered(&world, PLAYER),
-        "a crit trigger must not fire on a normal hit"
-    );
-    hit(&mut world, 50, true);
-    assert!(triggered(&world, PLAYER), "but does on a crit");
-}
-
-/// `damage < minDamage` bails — a hit that scratches for less than the floor
-/// never triggers.
-#[test]
-fn a_hit_below_min_damage_does_not_fire() {
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(
-        &mut world,
-        dealt(
-            DamageTrigger {
-                min_damage: 100,
-                ..damage_trigger(TRIGGERED)
-            },
-            false,
-        ),
-    );
-    know(&mut world, PLAYER);
-
-    hit(&mut world, 99, false);
-    assert!(!triggered(&world, PLAYER), "99 < minDamage 100");
-    hit(&mut world, 100, false);
-    assert!(
-        triggered(&world, PLAYER),
-        "100 meets it (the check is `<`, so the floor itself qualifies)"
-    );
+    for is_critical in [false, true] {
+        let (mut world, _db, _l) = armed(a_trigger(100, is_critical));
+        swing(&mut world, 50, !is_critical);
+        assert!(
+            !triggered(&world, PLAYER),
+            "isCritical={is_critical} must not fire on the other kind of hit"
+        );
+        swing(&mut world, 50, is_critical);
+        assert!(triggered(&world, PLAYER), "but does on its own");
+    }
 }
 
 /// `chance == 0` is Java's explicit early bail, distinct from "rolled and
@@ -204,21 +153,17 @@ fn a_hit_below_min_damage_does_not_fire() {
 /// does for a chance of 1.
 #[test]
 fn a_zero_chance_trigger_never_fires() {
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(&mut world, a_trigger(0, false));
-    know(&mut world, PLAYER);
+    let (mut world, _db, _l) = armed(a_trigger(0, false));
 
     // 1-damage hits: the dummy has 100 HP, and a corpse fires nothing.
     world.force_rolls([0; 16]);
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "chance 0 never fires");
 
     install(&mut world, a_trigger(1, false));
     world.clear_forced_rolls();
     world.force_rolls([0; 16]);
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(
         triggered(&world, PLAYER),
         "the same roll wins a chance of 1"
@@ -230,11 +175,7 @@ fn a_zero_chance_trigger_never_fires() {
 /// 60 s run out on time, and the next hit after that fires it again.
 #[test]
 fn an_already_active_trigger_is_not_recast() {
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
-    install(&mut world, a_trigger(100, false));
-    know(&mut world, PLAYER);
+    let (mut world, _db, _l) = armed(a_trigger(100, false));
     let expiry = |world: &World| {
         world
             .objects
@@ -243,36 +184,24 @@ fn an_already_active_trigger_is_not_recast() {
             .map(|e| e.expires_at_tick)
     };
 
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     let first = expiry(&world);
     assert_eq!(first, Some(world.tick + 600), "the buff landed for 60 s");
     // 1-damage hits keep the 100 HP dummy alive for all of them.
     for _ in 0..5 {
         advance_ticks(&mut world, 20);
-        hit(&mut world, 1, false);
+        swing(&mut world, 1, false);
     }
     assert_eq!(expiry(&world), first, "the hits did not renew it");
 
     advance_ticks(&mut world, 500);
     assert_eq!(expiry(&world), None, "it ran out on time");
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert_eq!(
         expiry(&world),
         Some(world.tick + 600),
         "once it is gone, a hit fires it again"
     );
-}
-
-/// A creature never triggers off hitting itself (`attacker == target` bails).
-#[test]
-fn a_self_hit_never_triggers() {
-    let (mut world, _db, _l) = trigger_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    install(&mut world, a_trigger(100, false));
-    know(&mut world, PLAYER);
-
-    combat::handle_attack_hit(&mut world, PLAYER, PLAYER, 50, false, false, 0);
-    assert!(!triggered(&world, PLAYER), "self-hits are excluded");
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +238,7 @@ fn armed(effect: SkillEffect) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkC
     let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
     install(&mut world, effect);
-    know(&mut world, PLAYER);
+    world.comp_mut::<SkillBook>(PLAYER).0.insert(CARRIER, 1);
     (world, db, l)
 }
 
@@ -340,7 +269,7 @@ fn allow_flags_split_swings_from_skill_hits() {
         allow_weapons: 0,
     };
     let (mut world, _db, _l) = armed(skill_only);
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "skill-only: a swing is ignored");
     land_hit(&mut world, combat::DamageHit::SKILL);
     assert!(triggered(&world, PLAYER), "skill-only: a skill hit fires");
@@ -392,7 +321,7 @@ fn attacker_level_and_type_gate_the_attacker() {
         },
         false,
     ));
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "below minAttackerLevel");
 
     let (mut world, _db, _l) = armed(dealt(
@@ -402,7 +331,7 @@ fn attacker_level_and_type_gate_the_attacker() {
         },
         false,
     ));
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "a player is no Attackable");
 
     let (mut world, _db, _l) = armed(dealt(
@@ -412,7 +341,7 @@ fn attacker_level_and_type_gate_the_attacker() {
         },
         false,
     ));
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(triggered(&world, PLAYER), "but is a Playable");
 }
 
@@ -427,7 +356,7 @@ fn target_type_target_lands_on_the_creature_hit() {
         },
         false,
     ));
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(has_buff(&world, MOB_OID, TRIGGERED), "on the mob");
     assert!(!triggered(&world, PLAYER), "not on the attacker");
 }
@@ -440,7 +369,7 @@ fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
     pump(&mut world, TRIGGERED, 1, |s| s.reuse_delay = 10_000);
 
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(triggered(&world, PLAYER), "first fire lands");
     let has_timestamp = world
         .objects
@@ -451,11 +380,11 @@ fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     crate::game_loop::skills::effects::expire_buffs_where(&mut world, PLAYER, |_, b| {
         b.skill_id == TRIGGERED
     });
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "still disabled");
 
     world.tick += data::model::ticks::ms_to_ticks(10_000) + 1;
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(triggered(&world, PLAYER), "fires again once the lock lifts");
 }
 
@@ -473,12 +402,12 @@ fn trigger_skills_climb_a_ladder() {
     ));
     pump(&mut world, RUNG2, 1, |_| {});
 
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(triggered(&world, PLAYER), "first rung");
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "first rung removed…");
     assert!(has_buff(&world, PLAYER, RUNG2), "…for the second");
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(has_buff(&world, PLAYER, RUNG2), "the top rung stays");
     assert!(
         !triggered(&world, PLAYER),
@@ -504,7 +433,7 @@ fn skill_level_scale_to_steps_up_to_the_cap() {
     };
     let mut seen = Vec::new();
     for _ in 0..4 {
-        hit(&mut world, 1, false);
+        swing(&mut world, 1, false);
         seen.push(level(&world));
     }
     assert_eq!(seen, vec![Some(1), Some(2), Some(3), Some(3)]);
@@ -521,7 +450,7 @@ fn a_passive_carrier_off_its_conditions_does_not_fire() {
     }];
     world.data.skill_data.insert_for_test(carrier);
 
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "no dagger, no listener");
 }
 
@@ -570,7 +499,7 @@ fn an_hp_blocked_mob_still_hears_the_hit() {
         .push(shield);
     let hp_before = nvit(&world, MOB_OID).cur_hp;
 
-    hit(&mut world, 1, false);
+    swing(&mut world, 1, false);
     assert_eq!(nvit(&world, MOB_OID).cur_hp, hp_before, "no HP taken");
     assert!(triggered(&world, PLAYER), "the damage event still fired");
     let hate = world

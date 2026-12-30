@@ -113,47 +113,38 @@ mod tests {
     }
 
     #[test]
-    fn password_change_invalidates_the_session() {
+    fn a_cookie_that_does_not_hold_is_refused() {
         let raw = value_of(&issue(&key(), "alice", HASH, 7, true));
-        // Same cookie, account now has a different hash.
-        assert!(authenticate(&key(), &raw, "SomeOtherHashValue=").is_none());
-    }
-
-    #[test]
-    fn expired_cookie_is_rejected() {
-        let raw = value_of(&issue(&key(), "alice", HASH, -1, true));
-        assert!(authenticate(&key(), &raw, HASH).is_none());
-    }
-
-    #[test]
-    fn tampered_login_is_rejected() {
-        let raw = value_of(&issue(&key(), "alice", HASH, 7, true));
+        let expired = value_of(&issue(&key(), "alice", HASH, -1, true));
         let forged = raw.replacen("alice", "admin", 1);
-        assert!(authenticate(&key(), &forged, HASH).is_none());
-    }
-
-    #[test]
-    fn garbage_is_rejected_without_panicking() {
-        for raw in ["", "|", "a|b", "a|b|c", "a|notanumber|c"] {
-            assert!(authenticate(&key(), raw, HASH).is_none());
+        for (why, cookie, hash) in [
+            (
+                "the password changed since",
+                raw.as_str(),
+                "SomeOtherHashValue=",
+            ),
+            ("expired", expired.as_str(), HASH),
+            ("another login", forged.as_str(), HASH),
+            ("garbage", "", HASH),
+            ("garbage", "|", HASH),
+            ("garbage", "a|b", HASH),
+            ("garbage", "a|b|c", HASH),
+            ("garbage", "a|notanumber|c", HASH),
+        ] {
+            assert_eq!(authenticate(&key(), cookie, hash), None, "{why}: {cookie}");
         }
     }
 
     #[test]
-    fn extract_finds_our_cookie_among_others() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            COOKIE,
-            "theme=dark; bc_session=abc; other=1".parse().unwrap(),
-        );
-        assert_eq!(extract(&headers).as_deref(), Some("abc"));
-    }
-
-    #[test]
-    fn extract_returns_none_when_absent() {
-        let mut headers = HeaderMap::new();
-        headers.insert(COOKIE, "theme=dark".parse().unwrap());
-        assert!(extract(&headers).is_none());
+    fn extract_finds_only_our_cookie() {
+        for (header, ours) in [
+            ("theme=dark; bc_session=abc; other=1", Some("abc")),
+            ("theme=dark", None),
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert(COOKIE, header.parse().unwrap());
+            assert_eq!(extract(&headers).as_deref(), ours, "{header}");
+        }
     }
 
     #[test]

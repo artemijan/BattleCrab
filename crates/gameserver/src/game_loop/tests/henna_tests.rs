@@ -2,7 +2,7 @@ use super::*;
 
 use crate::game_loop::character::henna;
 use data::henna_data::Henna;
-use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
+use data::item_data::kinds::ItemKind;
 use data::item_data::template::ItemTemplate;
 use data::model::components::skills::HennaSlots;
 use data::model::components::stats::BaseStats;
@@ -12,62 +12,9 @@ const DYE_ID: i32 = 1;
 
 fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
     ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::Other,
-        item_id,
         name: name.into(),
-        kind: ItemKind::Etc,
-        body_part: 0,
-        weight: 0,
         is_stackable: true,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::None,
-        crystal_type: CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
+        ..gear(item_id, ItemKind::Etc, 0)
     }
 }
 
@@ -129,9 +76,10 @@ fn con_of(world: &World, oid: i32) -> i32 {
 }
 
 /// Drawing a dye folds its stat bonus into the base stats, consumes the dyes +
-/// fee, fills a slot, and pushes UserInfo + HennaInfo.
+/// fee, fills a slot, and pushes UserInfo + HennaInfo. Removing it reverts the
+/// stats, charges the cancel fee, and refunds the cancel count of dyes.
 #[test]
-fn equip_henna_changes_stats_and_consumes() {
+fn a_drawn_dye_changes_the_stats_until_it_is_removed() {
     let (mut world, ..) = cast_test_world();
     install(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -167,6 +115,19 @@ fn equip_henna_changes_stats_and_consumes() {
         has_sm(&out, server_packets::sm_ids::S2_S1_S_DISAPPEARED),
         "the three dyes are reported gone"
     );
+
+    henna::handle_remove(&mut world, 1, DYE_ID);
+
+    assert_eq!(str_of(&world, 3001), str0, "STR reverted");
+    assert_eq!(con_of(&world, 3001), con0, "CON reverted");
+    assert_eq!(world.comp::<HennaSlots>(3001).0[0], None, "slot cleared");
+    let inv = world.bag(3001);
+    assert_eq!(inv.count_of(DYE_ITEM), 3, "cancel count (1) refunded");
+    assert_eq!(inv.adena(), 3500, "cancel fee (500) charged");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THE_SYMBOL_HAS_BEEN_DELETED
+    ));
 }
 
 /// An awakened class sits four deep in the class tree: three slots, and a
@@ -222,52 +183,12 @@ fn an_unknown_dye_fails_the_info_requests() {
     assert!(drain(&mut rx).is_empty());
 }
 
-/// Removing a dye reverts the stats, charges the cancel fee, and refunds the
-/// cancel count of dyes.
-#[test]
-fn remove_henna_reverts_and_refunds() {
-    let (mut world, ..) = cast_test_world();
-    install(&mut world);
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    set_class(&mut world, 3001, WARRIOR);
-    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
-    give_item(&mut world, 3001, 9002, 57, 5000);
-    let (str0, con0) = (str_of(&world, 3001), con_of(&world, 3001));
-    henna::handle_equip(&mut world, 1, DYE_ID);
-    drain(&mut rx);
-
-    henna::handle_remove(&mut world, 1, DYE_ID);
-
-    assert_eq!(str_of(&world, 3001), str0, "STR reverted");
-    assert_eq!(con_of(&world, 3001), con0, "CON reverted");
-    assert_eq!(world.comp::<HennaSlots>(3001).0[0], None, "slot cleared");
-    let inv = world.bag(3001);
-    // Left after equip: 2 dyes; remove refunds cancel_count (1) → 3.
-    assert_eq!(inv.count_of(DYE_ITEM), 3, "cancel count refunded");
-    // After equip: 4000 adena; remove charges cancel_fee 500 → 3500.
-    assert_eq!(inv.adena(), 3500, "cancel fee charged");
-    let out = drain(&mut rx);
-    assert!(has_sm(
-        &out,
-        server_packets::sm_ids::THE_SYMBOL_HAS_BEEN_DELETED
-    ));
-}
-
 /// A base-class character (no henna slots) is refused with NO_SLOT.
 #[test]
 fn base_class_has_no_henna_slots() {
     let (mut world, ..) = cast_test_world();
     // Class 0 has no parent: class level 0, no slots.
-    world.id_pool = 0x4000_0000..0x4000_0100;
-    world.data.hennas.insert_for_test(test_dye());
-    world
-        .data
-        .item_data
-        .insert_for_test(etc_template(DYE_ITEM, "Dye"));
-    world
-        .data
-        .item_data
-        .insert_for_test(etc_template(57, "Adena"));
+    install(&mut world);
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
     give_item(&mut world, 3001, 9002, 57, 5000);

@@ -1,7 +1,7 @@
 //! The seasonal events (R21): the `LongTimeEvent` frame and the scripts.
 
 use super::*;
-use crate::game_loop::character::inventory::{add_inventory_item, count_of, take_items};
+use crate::game_loop::character::inventory::{add_inventory_item, count_of};
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::quests::process_script_event;
 use data::model::components::player::LastFolkNpc;
@@ -9,9 +9,12 @@ use network::server_packets::{opcodes, sm_ids};
 
 pub(super) const ME: i32 = 8421;
 const DAY: i64 = 86_400_000;
+const HOUR: i64 = 3_600_000;
+/// Noon of 24 December 2026, UTC.
+const NOON: i64 = 20_811 * DAY + 12 * HOUR;
 const ADENA: i32 = 57;
 
-pub(super) fn setup() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
+fn setup() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     setup_at(83_400, 148_600, -3400)
 }
 
@@ -62,7 +65,7 @@ pub(super) fn begin(world: &mut World, script: &'static str) -> usize {
 }
 
 /// An NPC beside the player, who last spoke to it.
-pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
+fn beside(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = game_loop::space::position::pos_of(world, ME).unwrap();
     let oid = game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 40, y, z, 0).unwrap();
     world.objects.add_components(&ME, LastFolkNpc(oid));
@@ -70,7 +73,7 @@ pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
 }
 
 /// The page a button opens, or nothing.
-pub(super) fn press(
+fn press(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     script: &str,
@@ -79,25 +82,11 @@ pub(super) fn press(
     drain(rx);
     process_script_event(world, 1, ME, script, button);
     let out = drain(rx);
-    let html = out
-        .iter()
-        .find(|p| p[0] == opcodes::NPC_HTML_MESSAGE)
-        .map_or(String::new(), |p| utf16(&p[5..]));
-    (html, out)
+    let html = out.iter().find_map(|p| decode_npc_html(p));
+    (html.unwrap_or_default(), out)
 }
 
-fn utf16(bytes: &[u8]) -> String {
-    let units: Vec<u16> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&c| u16::from_le_bytes(c))
-        .take_while(|&c| c != 0)
-        .collect();
-    String::from_utf16_lossy(&units)
-}
-
-pub(super) fn give(world: &mut World, item: i32, count: i64) {
+fn give(world: &mut World, item: i32, count: i64) {
     add_inventory_item(world, ME, item, count).unwrap();
 }
 
@@ -194,6 +183,57 @@ fn an_event_that_is_not_on_answers_no_press() {
     assert_eq!(scrolls(&world), 1);
 }
 
+/// Java answers only the pages of its `case "….htm"` list; Halloween has no
+/// `onEvent` at all.
+#[test]
+fn a_page_off_the_scripts_list_answers_nothing() {
+    let (mut world, _db, mut rx) = setup();
+    for (event, npc, page, opens) in [
+        ("RedLibra", 34211, "34211-2.htm", true),
+        // The agathion page is not on the list.
+        ("BirthOfDraco", 33687, "33687-02.htm", false),
+        ("Halloween", 13135, "13135-01.htm", false),
+        // A script that echoes its event still does.
+        ("GiftOfVitality", 4306, "4306-02.htm", true),
+    ] {
+        begin(&mut world, event);
+        beside(&mut world, npc);
+        let (html, _) = press(&mut world, &mut rx, event, page);
+        assert_eq!(!html.is_empty(), opens, "{event}: {html}");
+    }
+}
+
+/// `doEventDrop(lastAttacker, this)`: the event's item goes to the killing
+/// blow, the monster's own drops to the top damage dealer.
+#[test]
+fn the_event_drop_goes_to_the_killing_blow() {
+    const OTHER: i32 = 8422;
+    const EVENT_ITEM: i32 = 34863;
+    let (mut world, _db, _rx) = setup();
+    world.forced_now_millis = Some(NOON);
+    let xml = format!(
+        r#"<event name="Test" active="{}-{}">
+        <droplist><add item="{EVENT_ITEM}" min="2" max="2" chance="100%" /></droplist></event>"#,
+        date(NOON, -1),
+        date(NOON, 5),
+    );
+    let ev = lte::parse_config("BirthOfDraco", &xml, NOON, &|_| true, &|_| true);
+    lte::init_one(&mut world, ev, NOON);
+    world.cfg.character.auto_loot = true;
+    let (x, y, z) = at(&world, ME);
+    let _other_rx = ingame_player(&mut world, 2, OTHER, x + 20, y, z);
+    let level = world.data.npc_data.get(20_001).unwrap().level;
+    for oid in [ME, OTHER] {
+        set_level(&mut world, oid, level);
+    }
+    let wolf = beside(&mut world, 20_001);
+    let whole = hp(&world, wolf);
+    combat::npc_receive_damage(&mut world, wolf, ME, whole - 1.0, Default::default());
+    combat::npc_receive_damage(&mut world, wolf, OTHER, 5.0, Default::default());
+    assert_eq!(count_of(&world, OTHER, EVENT_ITEM), 2, "the killer's");
+    assert_eq!(count_of(&world, ME, EVENT_ITEM), 0);
+}
+
 /// The whole drop path: a monster dies and the event's item is looted.
 #[test]
 fn a_monster_of_an_event_drops_its_item() {
@@ -212,20 +252,32 @@ fn a_monster_of_an_event_drops_its_item() {
     }
 }
 
+/// `getRandom(100) > 50` loses: a roll of 50 wins, 51 only costs the stake.
 #[test]
 fn the_heavy_medal_game_climbs_and_ends_at_the_wolf() {
     const MEDAL: i32 = 6393;
+    const BADGES: [i32; 4] = [6399, 6400, 6401, 6402];
     let (mut world, _db, mut rx) = setup();
     begin(&mut world, "HeavyMedal");
     beside(&mut world, 31229);
-    give(&mut world, MEDAL, 75);
-    for badge in 6399..=6402 {
-        world.force_roll(0);
+    give(&mut world, MEDAL, 80);
+    // The roll, the medals left, and the badge held after it: each takes the
+    // place of the last.
+    for (roll, medals, badge) in [
+        (51, 75, None),
+        (50, 70, Some(6399)),
+        (0, 60, Some(6400)),
+        (0, 40, Some(6401)),
+        (0, 0, Some(6402)),
+    ] {
+        world.force_roll(roll);
         press(&mut world, &mut rx, "HeavyMedal", "heads");
-        assert_eq!(count_of(&world, ME, badge), 1);
+        assert_eq!(count_of(&world, ME, MEDAL), medals, "{badge:?} on {roll}");
+        for id in BADGES {
+            let held = i64::from(badge == Some(id));
+            assert_eq!(count_of(&world, ME, id), held, "{id} on {roll}");
+        }
     }
-    assert_eq!(count_of(&world, ME, 6401), 0, "each takes the last");
-    assert_eq!(count_of(&world, ME, MEDAL), 0);
     // F262: the next one threw.
     for button in ["game", "tails", "talk"] {
         let (html, _) = press(&mut world, &mut rx, "HeavyMedal", button);
@@ -233,28 +285,47 @@ fn the_heavy_medal_game_climbs_and_ends_at_the_wolf() {
     }
 }
 
+/// Freya's potion, for one Adena, waits twenty hours on the game's clock.
 #[test]
-fn what_is_daily_has_to_wait() {
+fn freyas_potion_costs_an_adena_and_waits_twenty_hours() {
+    const POTION: i32 = 15440;
     let (mut world, _db, mut rx) = setup();
     begin(&mut world, "FreyaCelebration");
     beside(&mut world, 13296);
     give(&mut world, ADENA, 1);
-    press(&mut world, &mut rx, "FreyaCelebration", "give_potion");
-    assert_eq!(count_of(&world, ME, 15440), 1, "one Adena is enough");
-    let (_, out) = press(&mut world, &mut rx, "FreyaCelebration", "give_potion");
-    assert!(has_sm(&out, sm_ids::YOU_NEED_S2_S1_S));
-    give(&mut world, ADENA, 1);
-    let (_, out) = press(&mut world, &mut rx, "FreyaCelebration", "give_potion");
-    assert!(has_sm(
-        &out,
-        sm_ids::S1_WILL_BE_AVAILABLE_FOR_RE_USE_AFTER_S2_HR_S3_MIN
-    ));
-    assert_eq!(count_of(&world, ME, 15440), 1);
+    // When, the Adena given first, the refusal, and the potions had by then.
+    let wait = sm_ids::S1_WILL_BE_AVAILABLE_FOR_RE_USE_AFTER_S2_HR_S3_MIN;
+    for (case, now, adena, refusal, potions) in [
+        ("the first", NOON, 0, None, 1),
+        ("no Adena", NOON, 0, Some(sm_ids::YOU_NEED_S2_S1_S), 1),
+        ("at once", NOON, 1, Some(wait), 1),
+        (
+            "a minute early",
+            NOON + 20 * HOUR - 60_000,
+            0,
+            Some(wait),
+            1,
+        ),
+        ("twenty hours on", NOON + 20 * HOUR + 1, 0, None, 2),
+    ] {
+        world.forced_now_millis = Some(now);
+        if adena > 0 {
+            give(&mut world, ADENA, adena);
+        }
+        let (_, out) = press(&mut world, &mut rx, "FreyaCelebration", "give_potion");
+        for sm in [wait, sm_ids::YOU_NEED_S2_S1_S] {
+            assert_eq!(has_sm(&out, sm), refusal == Some(sm), "{case}: line {sm}");
+        }
+        assert_eq!(count_of(&world, ME, POTION), potions, "{case}");
+    }
+}
 
-    // Master Yogi's 24, at his price and once in six hours.
+/// Master Yogi's 24, at his price and once in six hours.
+#[test]
+fn master_yogis_scrolls_come_once_in_six_hours() {
+    let (mut world, _db, mut rx) = setup();
     begin(&mut world, "MasterOfEnchanting");
     beside(&mut world, 32599);
-    take_items(&mut world, 1, ME, ADENA, 1);
     give(&mut world, ADENA, 10_000_000);
     press(&mut world, &mut rx, "MasterOfEnchanting", "buy_scroll_24");
     let (_, out) = press(&mut world, &mut rx, "MasterOfEnchanting", "buy_scroll_24");
@@ -343,6 +414,9 @@ fn alegria_comes_for_the_hat() {
     call(&mut world);
     let alegria = world.npcs_with_id(32600).to_vec();
     assert_eq!(alegria.len(), 1);
+    // `addSpawn(…, isSummonSpawn = true)`: she appears as one summoned.
+    let npc = world.comp::<model::npc::Npc>(alegria[0]);
+    assert!(npc.show_summon_animation);
     world.objects.add_components(&ME, LastFolkNpc(alegria[0]));
     let (html, _) = press(&mut world, &mut rx, "CharacterBirthday", "change");
     assert!(html.contains("Explorer Hat"), "{html}");
@@ -354,17 +428,7 @@ fn alegria_comes_for_the_hat() {
     for _ in 0..4 {
         call(&mut world);
     }
-    let here = world
-        .npcs_with_id(32600)
-        .iter()
-        .filter(|&oid| {
-            !world
-                .objects
-                .get_component::<Vitals>(oid)
-                .is_none_or(|v| v.dead)
-        })
-        .count();
-    assert_eq!(here, 3);
+    assert_eq!(living(&world, 32600).len(), 3);
 }
 
 /// Four wins over the turkey, and Santa visits the fighter.

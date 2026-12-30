@@ -9,7 +9,6 @@
 use super::*;
 
 use crate::game_loop::social::mentoring;
-use data::model::components::skills::{Buffs, SkillBook};
 use data::model::mail::MailType;
 use network::client_packets::ex_opcodes as exop;
 use network::server_packets::{opcodes, sm_ids};
@@ -29,12 +28,6 @@ struct Fixture {
     mentee_rx: UnboundedReceiver<bytes::Bytes>,
 }
 
-fn set_class_and_level(world: &mut World, oid: i32, class_id: i32, level: i32) {
-    let p = world.player_mut(oid);
-    p.class_id = class_id;
-    p.level = level;
-}
-
 fn fixture() -> Fixture {
     let (mut world, _db_tx, db_rx, _link_rx) = test_world();
     world.data.skill_data = data::dist::skills_owned();
@@ -42,8 +35,8 @@ fn fixture() -> Fixture {
     world.id_pool = 0x4400_0000..0x4400_0100;
     let mentor_rx = ingame_player(&mut world, MENTOR_CID, MENTOR, 0, 0, 0);
     let mentee_rx = ingame_player(&mut world, MENTEE_CID, MENTEE, 100, 0, 0);
-    set_class_and_level(&mut world, MENTOR, AWAKENED_CLASS, 90);
-    set_class_and_level(&mut world, MENTEE, 0, 20);
+    set_level_class(&mut world, MENTOR, 90, AWAKENED_CLASS);
+    set_level_class(&mut world, MENTEE, 20, 0);
     // `CharInfoTable`: the cancel looks the other side up by name.
     for oid in [MENTOR, MENTEE] {
         world.char_ids_by_name.insert(format!("p{oid}"), oid);
@@ -90,20 +83,6 @@ fn bond(f: &mut Fixture) {
     drain_db(&mut f.db_rx);
 }
 
-fn knows(world: &World, oid: i32, skill: i32) -> bool {
-    world
-        .objects
-        .get_component::<SkillBook>(&oid)
-        .is_some_and(|b| b.0.contains_key(&skill))
-}
-
-fn has_buff(world: &World, oid: i32, skill: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill))
-}
-
 fn mails_to(world: &World, oid: i32) -> Vec<&data::model::mail::Message> {
     world
         .mail
@@ -119,15 +98,6 @@ fn mail_item(world: &World, message_id: i32) -> Option<(i32, i64)> {
         .attachments
         .get(&message_id)
         .and_then(|inv| inv.items().first().map(|it| (it.item_id, it.count)))
-}
-
-/// The `S1` text of a system message carrying one string parameter.
-fn sm_text(pkt: &[u8]) -> String {
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    let _id = r.read_i16();
-    let _count = r.read_u8();
-    let _kind = r.read_u8();
-    r.read_string().unwrap_or_default()
 }
 
 fn find_sm(out: &[Vec<u8>], id: i16) -> Option<&Vec<u8>> {
@@ -192,12 +162,14 @@ fn an_accepted_offer_makes_the_bond_with_its_skills_buffs_and_mail() {
     let mentor_out = drain(&mut f.mentor_rx);
     let mentee_out = drain(&mut f.mentee_rx);
     assert_eq!(
-        sm_text(find_sm(&mentor_out, sm_ids::FROM_NOW_ON_S1_WILL_BE_YOUR_MENTEE).unwrap()),
-        "P8202"
+        sysmsg_text(find_sm(&mentor_out, sm_ids::FROM_NOW_ON_S1_WILL_BE_YOUR_MENTEE).unwrap())
+            .as_deref(),
+        Some("P8202")
     );
     assert_eq!(
-        sm_text(find_sm(&mentee_out, sm_ids::FROM_NOW_ON_S1_WILL_BE_YOUR_MENTOR).unwrap()),
-        "P8201"
+        sysmsg_text(find_sm(&mentee_out, sm_ids::FROM_NOW_ON_S1_WILL_BE_YOUR_MENTOR).unwrap())
+            .as_deref(),
+        Some("P8201")
     );
     assert_eq!(
         last_mentor_list(&mentor_out),
@@ -209,12 +181,12 @@ fn an_accepted_offer_makes_the_bond_with_its_skills_buffs_and_mail() {
     );
 
     for s in [9376, 9377, 9378] {
-        assert!(knows(&f.world, MENTOR, s), "mentor skill {s}");
+        assert!(knows(&f.world, s, MENTOR), "mentor skill {s}");
     }
-    assert!(knows(&f.world, MENTEE, 9379));
-    assert!(has_buff(&f.world, MENTOR, 9256));
+    assert!(knows(&f.world, 9379, MENTEE));
+    assert!(affected(&f.world, MENTOR, 9256));
     for s in [9233, 9227, 9228, 9230, 9231, 17082, 17083, 17084] {
-        assert!(has_buff(&f.world, MENTEE, s), "mentee buff {s}");
+        assert!(affected(&f.world, MENTEE, s), "mentee buff {s}");
     }
     let mails = mails_to(&f.world, MENTEE);
     assert_eq!(mails.len(), 1);
@@ -237,13 +209,15 @@ fn a_declined_offer_tells_both_sides() {
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     let mentee_out = drain(&mut f.mentee_rx);
     assert_eq!(
-        sm_text(find_sm(&mentee_out, sm_ids::YOU_HAVE_DECLINED_S1_S_MENTORING_OFFER).unwrap()),
-        "P8201"
+        sysmsg_text(find_sm(&mentee_out, sm_ids::YOU_HAVE_DECLINED_S1_S_MENTORING_OFFER).unwrap())
+            .as_deref(),
+        Some("P8201")
     );
     let mentor_out = drain(&mut f.mentor_rx);
     assert_eq!(
-        sm_text(find_sm(&mentor_out, sm_ids::S1_HAS_DECLINED_BECOMING_YOUR_MENTEE).unwrap()),
-        "P8202"
+        sysmsg_text(find_sm(&mentor_out, sm_ids::S1_HAS_DECLINED_BECOMING_YOUR_MENTEE).unwrap())
+            .as_deref(),
+        Some("P8202")
     );
 }
 
@@ -251,13 +225,13 @@ fn a_declined_offer_tells_both_sides() {
 fn the_offer_is_refused_in_javas_order() {
     let mut f = fixture();
     // Not awakened.
-    set_class_and_level(&mut f.world, MENTOR, 0, 90);
+    set_level_class(&mut f.world, MENTOR, 90, 0);
     offer(&mut f, "P8202");
     assert!(has_sm(
         &drain(&mut f.mentor_rx),
         sm_ids::YOU_MUST_AWAKEN_IN_ORDER_TO_BECOME_A_MENTOR
     ));
-    set_class_and_level(&mut f.world, MENTOR, AWAKENED_CLASS, 90);
+    set_level_class(&mut f.world, MENTOR, 90, AWAKENED_CLASS);
 
     // Oneself.
     offer(&mut f, "P8201");
@@ -267,13 +241,13 @@ fn the_offer_is_refused_in_javas_order() {
     ));
 
     // Too high.
-    set_class_and_level(&mut f.world, MENTEE, 0, 86);
+    set_level_class(&mut f.world, MENTEE, 86, 0);
     offer(&mut f, "P8202");
     assert!(has_sm(
         &drain(&mut f.mentor_rx),
         sm_ids::S1_IS_ABOVE_LEVEL_85_AND_CANNOT_BECOME_A_MENTEE
     ));
-    set_class_and_level(&mut f.world, MENTEE, 0, 20);
+    set_level_class(&mut f.world, MENTEE, 20, 0);
 
     // Three mentees already.
     for m in [9001, 9002, 9003] {
@@ -335,7 +309,7 @@ fn a_mentee_level_mails_the_mentor_coins_once() {
     f.world.data.mentor_coins =
         data::mentor_coins::MentorCoins([(10, 7), (12, 3)].into_iter().collect()).into();
     bond(&mut f);
-    set_class_and_level(&mut f.world, MENTEE, 0, 9);
+    set_level_class(&mut f.world, MENTEE, 9, 0);
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 9, 10);
     let mails = mails_to(&f.world, MENTOR);
     assert_eq!(mails.len(), 1);
@@ -344,7 +318,7 @@ fn a_mentee_level_mails_the_mentor_coins_once() {
     assert_eq!(mail_item(&f.world, mails[0].id), Some((33804, 7)));
 
     // Down and back up: the level was already paid.
-    set_class_and_level(&mut f.world, MENTEE, 0, 9);
+    set_level_class(&mut f.world, MENTEE, 9, 0);
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 9, 10);
     assert_eq!(mails_to(&f.world, MENTOR).len(), 1);
     // A level not in the table pays nothing.
@@ -365,7 +339,7 @@ fn a_mentee_level_mails_the_mentor_coins_once() {
 fn passing_level_85_graduates_the_mentee() {
     let mut f = fixture();
     bond(&mut f);
-    set_class_and_level(&mut f.world, MENTEE, 0, 85);
+    set_level_class(&mut f.world, MENTEE, 85, 0);
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 85, 86);
 
     assert!(!f.world.mentoring.is_mentee(MENTEE));
@@ -376,9 +350,9 @@ fn passing_level_85_graduates_the_mentee() {
             char_id: MENTEE
         }
     )));
-    assert!(!knows(&f.world, MENTEE, 9379));
-    assert!(!has_buff(&f.world, MENTEE, 9233));
-    assert!(!has_buff(&f.world, MENTOR, 9256), "no mentee left online");
+    assert!(!knows(&f.world, 9379, MENTEE));
+    assert!(!affected(&f.world, MENTEE, 9233));
+    assert!(!affected(&f.world, MENTOR, 9256), "no mentee left online");
     let penalty: i64 =
         crate::game_loop::helpers::player_var(&f.world, MENTOR, "Mentor-Penalty-8201")
             .unwrap()
@@ -390,14 +364,14 @@ fn passing_level_85_graduates_the_mentee() {
     let mentee_out = drain(&mut f.mentee_rx);
     // F104: the mentor's name.
     assert_eq!(
-        sm_text(
+        sysmsg_text(
             find_sm(
                 &mentee_out,
                 sm_ids::YOUR_MENTOR_MENTEE_RELATIONSHIP_WITH_YOUR_MENTOR_S1_HAS_ENDED_AS_YOU_ARE_AN_AWAKENED_CHARACTER_OF_LV_85_OR_ABOVE_YOU_CAN_NO_LONGER_BE_PAIRED_WITH_A_MENTOR
             )
             .unwrap()
-        ),
-        "P8201"
+        ).as_deref(),
+        Some("P8201")
     );
     assert_eq!(last_mentor_list(&mentee_out), Some((0, vec![])));
     let mentor_out = drain(&mut f.mentor_rx);
@@ -417,7 +391,7 @@ fn passing_level_85_graduates_the_mentee() {
 fn awakening_graduates_the_mentee() {
     let mut f = fixture();
     bond(&mut f);
-    set_class_and_level(&mut f.world, MENTEE, AWAKENED_CLASS, 85);
+    set_level_class(&mut f.world, MENTEE, 85, AWAKENED_CLASS);
     mentoring::on_profession_change(&mut f.world, MENTEE);
     assert!(!f.world.mentoring.is_mentee(MENTEE));
 }
@@ -435,11 +409,11 @@ fn a_mentee_who_cancels_ends_the_bond_and_takes_the_mentor_skills() {
     assert!(!f.world.mentoring.is_mentor(MENTOR));
     // F103: the last mentee gone, the mentor's skills go too.
     for s in [9376, 9377, 9378] {
-        assert!(!knows(&f.world, MENTOR, s));
+        assert!(!knows(&f.world, s, MENTOR));
     }
-    assert!(!knows(&f.world, MENTEE, 9379));
-    assert!(!has_buff(&f.world, MENTEE, 9227));
-    assert!(!has_buff(&f.world, MENTOR, 9256));
+    assert!(!knows(&f.world, 9379, MENTEE));
+    assert!(!affected(&f.world, MENTEE, 9227));
+    assert!(!affected(&f.world, MENTOR, 9256));
     // Two days.
     let penalty: i64 =
         crate::game_loop::helpers::player_var(&f.world, MENTOR, "Mentor-Penalty-8201")
@@ -450,14 +424,14 @@ fn a_mentee_who_cancels_ends_the_bond_and_takes_the_mentor_skills() {
     // F106: the mentor hears the mentee's name.
     let mentor_out = drain(&mut f.mentor_rx);
     assert_eq!(
-        sm_text(
+        sysmsg_text(
             find_sm(
                 &mentor_out,
                 sm_ids::THE_MENTORING_RELATIONSHIP_WITH_S1_HAS_BEEN_CANCELED_THE_MENTOR_CANNOT_OBTAIN_ANOTHER_MENTEE_FOR_TWO_DAYS
             )
             .unwrap()
-        ),
-        "P8202"
+        ).as_deref(),
+        Some("P8202")
     );
 }
 
@@ -492,7 +466,7 @@ fn a_mentor_who_cancels_messages_with_the_mentee_name() {
         &name_and_int(1, "P8202"),
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
-    assert!(!knows(&f.world, MENTOR, 9376));
+    assert!(!knows(&f.world, 9376, MENTOR));
     let mentee_out = drain(&mut f.mentee_rx);
     assert_eq!(last_mentor_list(&mentee_out), Some((0, vec![])));
     let mentor_out = drain(&mut f.mentor_rx);
@@ -524,12 +498,12 @@ fn the_mentor_logging_out_takes_the_guidance_after_five_minutes() {
         last_mentor_list(&mentee_out),
         Some((2, vec![(MENTOR, 90, 1)]))
     );
-    assert!(has_buff(&f.world, MENTEE, 9233), "kept for five minutes");
+    assert!(affected(&f.world, MENTEE, 9233), "kept for five minutes");
 
     let seq = *f.world.mentoring.removal_timers.get(&MENTOR).unwrap();
     mentoring::handle_remove_buffs(&mut f.world, MENTOR, seq);
-    assert!(!has_buff(&f.world, MENTEE, 9233));
-    assert!(has_buff(&f.world, MENTEE, 9227), "the songs stay");
+    assert!(!affected(&f.world, MENTEE, 9233));
+    assert!(affected(&f.world, MENTEE, 9227), "the songs stay");
     assert_eq!(
         last_mentor_list(&drain(&mut f.mentee_rx)),
         Some((2, vec![(MENTOR, 90, 0)]))
@@ -543,14 +517,14 @@ fn the_mentor_back_in_time_cancels_the_timer() {
     store_and_remove_player(&mut f.world, MENTOR);
     let seq = *f.world.mentoring.removal_timers.get(&MENTOR).unwrap();
     let mut rx = ingame_player(&mut f.world, MENTOR_CID, MENTOR, 0, 0, 0);
-    set_class_and_level(&mut f.world, MENTOR, AWAKENED_CLASS, 90);
+    set_level_class(&mut f.world, MENTOR, 90, AWAKENED_CLASS);
     mentoring::on_enter_world(&mut f.world, MENTOR);
     assert!(f.world.mentoring.removal_timers.is_empty());
     mentoring::handle_remove_buffs(&mut f.world, MENTOR, seq);
-    assert!(has_buff(&f.world, MENTEE, 9233));
+    assert!(affected(&f.world, MENTEE, 9233));
     // Login gives the skills and, with a mentee online, the mentor's buff.
-    assert!(knows(&f.world, MENTOR, 9376));
-    assert!(has_buff(&f.world, MENTOR, 9256));
+    assert!(knows(&f.world, 9376, MENTOR));
+    assert!(affected(&f.world, MENTOR, 9256));
     assert!(has_sm(
         &drain(&mut f.mentee_rx),
         sm_ids::YOUR_MENTOR_S1_HAS_CONNECTED
@@ -568,15 +542,15 @@ fn a_mentee_logging_in_with_the_mentor_online_gets_buffs_and_skill() {
     store_and_remove_player(&mut f.world, MENTEE);
     let mentor_out = drain(&mut f.mentor_rx);
     assert!(has_sm(&mentor_out, sm_ids::YOUR_MENTEE_S1_HAS_DISCONNECTED));
-    assert!(!has_buff(&f.world, MENTOR, 9256), "the only mentee left");
+    assert!(!affected(&f.world, MENTOR, 9256), "the only mentee left");
 
     let _rx = ingame_player(&mut f.world, MENTEE_CID, MENTEE, 100, 0, 0);
-    set_class_and_level(&mut f.world, MENTEE, 0, 20);
+    set_level_class(&mut f.world, MENTEE, 20, 0);
     mentoring::on_enter_world(&mut f.world, MENTEE);
-    assert!(knows(&f.world, MENTEE, 9379));
-    assert!(has_buff(&f.world, MENTEE, 9233));
-    assert!(has_buff(&f.world, MENTEE, 17084));
-    assert!(has_buff(&f.world, MENTOR, 9256));
+    assert!(knows(&f.world, 9379, MENTEE));
+    assert!(affected(&f.world, MENTEE, 9233));
+    assert!(affected(&f.world, MENTEE, 17084));
+    assert!(affected(&f.world, MENTOR, 9256));
     assert!(has_sm(
         &drain(&mut f.mentor_rx),
         sm_ids::YOUR_MENTEE_S1_HAS_CONNECTED
@@ -602,7 +576,7 @@ fn an_awakened_player_with_no_mentee_lists_as_a_mentor() {
 fn the_waiting_list_holds_free_unawakened_players_in_range() {
     let mut f = fixture();
     let _rx = ingame_player(&mut f.world, OTHER_CID, OTHER, 200, 0, 0);
-    set_class_and_level(&mut f.world, OTHER, 0, 50);
+    set_level_class(&mut f.world, OTHER, 50, 0);
     let mut body = PacketWriter::new();
     body.write_i32(1);
     body.write_i32(10);
@@ -739,7 +713,7 @@ fn the_mentor_guide_trades_a_certificate_for_diplomas() {
         );
         add_test_npc(&mut world, GUIDE, 33587, "Folk", 5, 20, 0, 0);
         let mut rx = ingame_player(&mut world, MENTOR_CID, MENTOR, 0, 0, 0);
-        set_class_and_level(&mut world, MENTOR, class_id, level);
+        set_level_class(&mut world, MENTOR, level, class_id);
         if certificates > 0 {
             inventory::add_inventory_item(&mut world, MENTOR, CERTIFICATE, certificates);
         }

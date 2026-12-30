@@ -113,8 +113,9 @@ fn hook_world(
     (world, rx, log)
 }
 
-fn event(world: &mut World, name: &str) {
-    bypass(world, 1, &format!("npc_{NPC}_Script HookTest {name}"));
+/// `name` pressed on [`Recorder`]'s NPC.
+fn press(world: &mut World, name: &str) {
+    event(world, NPC, "HookTest", name);
 }
 
 fn take(log: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
@@ -126,9 +127,9 @@ fn take(log: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
 #[test]
 fn a_one_shot_timer_fires_once_and_a_same_key_add_replaces_it() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
-    event(&mut world, "once");
+    press(&mut world, "once");
     advance_ticks(&mut world, 3);
-    event(&mut world, "once");
+    press(&mut world, "once");
     advance_ticks(&mut world, 4);
     assert!(take(&log).is_empty(), "the first holder was replaced");
     advance_ticks(&mut world, 1);
@@ -144,10 +145,10 @@ fn a_one_shot_timer_fires_once_and_a_same_key_add_replaces_it() {
 #[test]
 fn a_repeating_timer_fires_at_its_period_until_cancelled() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
-    event(&mut world, "repeat");
+    press(&mut world, "repeat");
     advance_ticks(&mut world, 9);
     assert_eq!(take(&log).len(), 3, "at 300, 600 and 900 ms");
-    event(&mut world, "stop");
+    press(&mut world, "stop");
     advance_ticks(&mut world, 10);
     assert!(take(&log).is_empty());
 }
@@ -157,7 +158,7 @@ fn a_repeating_timer_fires_at_its_period_until_cancelled() {
 #[test]
 fn an_npc_despawn_stops_its_timers_but_keeps_the_holder() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
-    event(&mut world, "repeat");
+    press(&mut world, "repeat");
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, NPC);
     advance_ticks(&mut world, 10);
     assert!(take(&log).is_empty());
@@ -228,7 +229,7 @@ fn an_exp_gain_across_levels_reports_the_level_change() {
 fn a_script_plays_a_movie_and_sets_a_display_effect() {
     let (mut world, mut rx, _log) = hook_world(0, 0, 0);
     drain(&mut rx);
-    event(&mut world, "movie");
+    press(&mut world, "movie");
     assert_eq!(
         world
             .objects
@@ -237,7 +238,7 @@ fn a_script_plays_a_movie_and_sets_a_display_effect() {
         Some((43, false)),
         "SC_TALKING_ISLAND_BOSS_OPENING"
     );
-    event(&mut world, "glow");
+    press(&mut world, "glow");
     assert_eq!(
         world
             .objects

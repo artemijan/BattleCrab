@@ -50,6 +50,7 @@ fn confuse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
+/// Sets only the hate; [`add_hate`] replaces the damage of the row too.
 pub(crate) fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
     world
         .comp_mut::<AggroList>(npc)
@@ -88,51 +89,116 @@ fn cast(
 // The chance gate
 // ---------------------------------------------------------------------------
 
-/// `magicLevel + chance - targetLevel`, compared unclamped against a d100 —
-/// so a high-level target can push the threshold to zero or below and the
-/// effect simply never lands.
+/// `(magicLevel + chance - targetLevel - abnormalResist) * attribute * trait`,
+/// compared unclamped against a d100, so a high-level target can push the
+/// threshold to zero or below and the effect simply never lands. The attribute
+/// and trait bonuses used to be a hard-wired 1.0, and Confuse and Randomize
+/// Hate used to ignore `getAbnormalResist`.
 #[test]
-fn calc_probability_is_magic_level_plus_chance_minus_target_level() {
-    // 40 + 80 - 20 = 100 → every roll 0..99 lands.
-    assert!(formulas::magic::calc_probability(
-        40, 80, 20, 0.0, 1.0, 1.0, 99
-    ));
-    // 40 + 80 - 120 = 0 → nothing lands, not even roll 0.
-    assert!(!formulas::magic::calc_probability(
-        40, 80, 120, 0.0, 1.0, 1.0, 0
-    ));
-    // Boundary: threshold 50, roll 49 lands and 50 does not (strict `<`).
-    assert!(formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.0, 1.0, 49
-    ));
-    assert!(!formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.0, 1.0, 50
-    ));
-}
-
-/// The attribute and trait bonuses scale that threshold. They used to be 1.0
-/// for everyone this port modelled — that stopped being true once the attribute
-/// and trait tables landed, so they are real inputs now.
-#[test]
-fn calc_probability_scales_by_the_attribute_and_trait_bonuses() {
-    // Threshold 50. A 1.25 attribute bonus lifts it to 62.5, so roll 62 lands…
-    assert!(formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.25, 1.0, 62
-    ));
-    assert!(!formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.25, 1.0, 63
-    ));
-    // …and a 0.5 trait resistance halves it to 25.
-    assert!(formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.0, 0.5, 24
-    ));
-    assert!(!formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.0, 0.5, 25
-    ));
-    // They compose, and an invulnerable trait (0) means nothing ever lands.
-    assert!(!formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.25, 0.0, 0
-    ));
+fn calc_probability_reads_levels_resistance_attribute_and_trait() {
+    for (levels, resist, attribute, trait_mod, roll, lands, why) in [
+        (
+            (40, 80, 20),
+            0.0,
+            1.0,
+            1.0,
+            99,
+            true,
+            "threshold 100: every roll",
+        ),
+        (
+            (40, 80, 120),
+            0.0,
+            1.0,
+            1.0,
+            0,
+            false,
+            "threshold 0: not even roll 0",
+        ),
+        (
+            (30, 40, 20),
+            0.0,
+            1.0,
+            1.0,
+            49,
+            true,
+            "threshold 50, strict `<`",
+        ),
+        (
+            (30, 40, 20),
+            0.0,
+            1.0,
+            1.0,
+            50,
+            false,
+            "threshold 50, strict `<`",
+        ),
+        (
+            (30, 40, 20),
+            0.0,
+            1.25,
+            1.0,
+            62,
+            true,
+            "attribute 1.25: 62.5",
+        ),
+        (
+            (30, 40, 20),
+            0.0,
+            1.25,
+            1.0,
+            63,
+            false,
+            "attribute 1.25: 62.5",
+        ),
+        ((30, 40, 20), 0.0, 1.0, 0.5, 24, true, "trait 0.5: 25"),
+        ((30, 40, 20), 0.0, 1.0, 0.5, 25, false, "trait 0.5: 25"),
+        (
+            (30, 40, 20),
+            0.0,
+            1.25,
+            0.0,
+            0,
+            false,
+            "an invulnerable trait",
+        ),
+        ((30, 40, 20), 20.0, 1.0, 1.0, 29, true, "resistance 20: 30"),
+        ((30, 40, 20), 20.0, 1.0, 1.0, 30, false, "resistance 20: 30"),
+        // (50 - 20) * 2, not 50 * 2 - 20: it is inside the parenthesis.
+        (
+            (30, 40, 20),
+            20.0,
+            2.0,
+            1.0,
+            59,
+            true,
+            "resistance, then attribute",
+        ),
+        (
+            (30, 40, 20),
+            20.0,
+            2.0,
+            1.0,
+            60,
+            false,
+            "resistance, then attribute",
+        ),
+    ] {
+        let (magic_level, chance, target_level) = levels;
+        assert_eq!(
+            formulas::magic::calc_probability(
+                magic_level,
+                chance,
+                target_level,
+                resist,
+                attribute,
+                trait_mod,
+                roll,
+            ),
+            lands,
+            "{why}: roll {roll}"
+        );
+    }
 }
 
 /// The gate is real end to end: an out-of-reach target is never confused.
@@ -161,14 +227,15 @@ fn a_far_higher_level_target_is_never_confused() {
 // Confuse
 // ---------------------------------------------------------------------------
 
-/// The victim turns on a bystander instead of whoever it was fighting.
+/// The victim turns on a bystander instead of whoever it was fighting, and the
+/// original hate stays: Java only adds a new target, unlike `RandomizeHate`
+/// which moves it. Worth pinning because the two look interchangeable.
 ///
 /// The candidate list is `[CASTER, BYSTANDER_OID]` sorted by object id (NPC
 /// ids start far above player ids), so forcing the index roll to 1 picks the
-/// bystander deterministically — otherwise the pick is a coin flip and the
-/// assertion below would be flaky.
+/// bystander deterministically.
 #[test]
-fn a_confused_mob_turns_on_a_bystander() {
+fn a_confused_mob_turns_on_a_bystander_and_keeps_its_old_hate() {
     let (mut world, _db, _l) = confuse_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, VICTIM_OID, MOB_ID, "Monster", 5, 100, 0, 0);
@@ -197,44 +264,14 @@ fn a_confused_mob_turns_on_a_bystander() {
         on_bystander > on_caster,
         "the bystander is now the most hated ({on_bystander} vs {on_caster})"
     );
+    assert!(
+        on_caster >= 500.0,
+        "Confuse never erases existing hate, got {on_caster}"
+    );
     assert_eq!(
         world.comp::<NpcAi>(VICTIM_OID).intention,
         NpcIntention::Attack,
         "and the mob is woken into an attack"
-    );
-}
-
-/// `Confuse` does **not** clear the original hate — Java only adds a new
-/// target, unlike `RandomizeHate` which moves it. Worth pinning because the two
-/// effects look interchangeable at a glance.
-#[test]
-fn confuse_adds_a_target_without_erasing_the_old_hate() {
-    let (mut world, _db, _l) = confuse_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, VICTIM_OID, MOB_ID, "Monster", 5, 100, 0, 0);
-    add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
-    set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
-
-    cast(
-        &mut world,
-        9802,
-        vec![SkillEffect::Confuse { chance: 100 }],
-        80,
-        VICTIM_OID,
-    );
-
-    // Which of the two visible creatures the roll picks is not fixed, so the
-    // invariant asserted here is the one that holds either way: `Confuse` only
-    // ever *adds* a target, so the caster's entry survives at its original
-    // value or higher. (`RandomizeHate`, below, is the one that removes it.)
-    assert!(
-        hate_on(&world, VICTIM_OID, CASTER) >= 500.0,
-        "Confuse never erases existing hate, got {}",
-        hate_on(&world, VICTIM_OID, CASTER)
-    );
-    assert!(
-        world.comp::<AggroList>(VICTIM_OID).0.contains_key(&CASTER),
-        "and the caster stays on the aggro list"
     );
 }
 
@@ -403,40 +440,4 @@ fn randomize_hate_ignores_a_non_attackable_target() {
     );
     assert_eq!(hate_on(&world, VICTIM_OID, CASTER), 500.0);
     assert_eq!(hate_on(&world, VICTIM_OID, BYSTANDER_OID), 0.0);
-}
-
-/// **`calcProbability` subtracts the target's abnormal resistance** —
-/// `getAbnormalResist(skill.getBasicProperty(), target)`, inside the
-/// parenthesis and ahead of both multipliers. The same stat the debuff
-/// land-rate already honoured; Confuse and Randomize Hate had been ignoring it.
-#[test]
-fn abnormal_resistance_lowers_the_confuse_chance() {
-    use data::model::formulas;
-
-    // magicLevel 30 + chance 40 − targetLevel 20 = 50, so a roll of 49 lands
-    // and 50 does not.
-    assert!(formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.0, 1.0, 49
-    ));
-    assert!(!formulas::magic::calc_probability(
-        30, 40, 20, 0.0, 1.0, 1.0, 50
-    ));
-
-    // 20 points of abnormal resistance take the threshold to 30.
-    assert!(formulas::magic::calc_probability(
-        30, 40, 20, 20.0, 1.0, 1.0, 29
-    ));
-    assert!(
-        !formulas::magic::calc_probability(30, 40, 20, 20.0, 1.0, 1.0, 30),
-        "the resistance is subtracted before the multipliers, not after"
-    );
-
-    // …and it is inside the parenthesis: with an attribute bonus of 2 the
-    // resisted threshold is (50 − 20)·2 = 60, not 50·2 − 20 = 80.
-    assert!(formulas::magic::calc_probability(
-        30, 40, 20, 20.0, 2.0, 1.0, 59
-    ));
-    assert!(!formulas::magic::calc_probability(
-        30, 40, 20, 20.0, 2.0, 1.0, 60
-    ));
 }

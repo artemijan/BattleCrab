@@ -183,25 +183,20 @@ mod tests {
     }
 
     #[test]
-    fn a_successful_answer_passes() {
+    fn only_a_successful_answer_passes_whichever_side_erred() {
         assert!(evaluate(resp(true, &[])).is_ok());
-    }
-
-    #[test]
-    fn a_rejected_token_fails_regardless_of_which_side_erred() {
-        assert!(matches!(
-            evaluate(resp(false, &["invalid-input-response"])),
-            Err(CaptchaError::Rejected)
-        ));
-        assert!(matches!(
-            evaluate(resp(false, &["invalid-input-secret"])),
-            Err(CaptchaError::Rejected)
-        ));
         // No codes at all still fails: success:false is the verdict.
-        assert!(matches!(
-            evaluate(resp(false, &[])),
-            Err(CaptchaError::Rejected)
-        ));
+        for codes in [
+            &["invalid-input-response"][..],
+            &["invalid-input-secret"],
+            &[],
+        ] {
+            let result = evaluate(resp(false, codes));
+            assert!(
+                matches!(result, Err(CaptchaError::Rejected)),
+                "{codes:?}: {result:?}"
+            );
+        }
     }
 
     #[test]
@@ -219,13 +214,10 @@ mod tests {
         let parsed: SiteverifyResponse = serde_json::from_str(json).unwrap();
         assert!(!parsed.success);
         assert_eq!(parsed.error_codes, vec!["timeout-or-duplicate"]);
-    }
 
-    #[test]
-    fn error_codes_may_be_absent() {
         let parsed: SiteverifyResponse = serde_json::from_str(r#"{"success": true}"#).unwrap();
         assert!(parsed.success);
-        assert!(parsed.error_codes.is_empty());
+        assert!(parsed.error_codes.is_empty(), "the codes may be absent");
     }
 
     #[tokio::test]

@@ -3,11 +3,7 @@
 
 use super::*;
 
-use data::model::components::combat::Casting;
-use data::model::npc::NpcIntention;
-use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
-use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::npc_data::{AiType, MinionHolder};
 
 const PLAYER: i32 = 2001;
@@ -24,14 +20,8 @@ const STRANGER: i32 = NPC_OID + 2;
 
 fn support_skill(id: i32, effects: Vec<SkillEffect>, continuous: bool) -> Skill {
     Skill {
-        without_action: false,
-        trait_type: model::skill::traits::TraitType::None,
-        item_consume_id: 0,
-        item_consume_count: 0,
         id,
-        level: 1,
         name: format!("Support {id}"),
-        operate_type: OperateType::Active,
         is_continuous: continuous,
         target_type: TargetType::Target,
         magic_type: 1,
@@ -41,37 +31,9 @@ fn support_skill(id: i32, effects: Vec<SkillEffect>, continuous: bool) -> Skill 
         effect_point: 100,
         cast_range: 600,
         effect_range: 900,
-        hit_time: 0,
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 0,
-        reuse_delay_group: -1,
-        mp_consume: 0,
-        mp_initial_consume: 0,
-        hp_consume: 0,
         abnormal_time: if continuous { 100 } else { 0 },
         abnormal_level: 1,
-        abnormal_type: if continuous {
-            "MIGHT".into()
-        } else {
-            "NONE".into()
-        },
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
-        over_hit: false,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        can_be_dispelled: true,
-        is_debuff: false,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
+        abnormal_type: if continuous { "MIGHT" } else { "NONE" }.into(),
         effects,
         ..Default::default()
     }
@@ -163,129 +125,88 @@ fn cast_target(world: &World) -> Option<i32> {
 
 // ---------------------------------------------------------------------------
 
+/// Whom a hurt pack's healer heals: whoever of its faction within Java's 2000
+/// reconsider range is worst off, itself included. Its own faction only: Java's
+/// candidate set is *every* visible creature, and its auto-attackable filter
+/// sits inside the `isContinuous()` branch, so as written a mob would heal the
+/// player fighting it. Here that player is the worst off in every row.
 #[test]
-fn a_healer_heals_its_wounded_faction_mate_not_itself() {
-    // The whole point of the slice: before this, heal always resolved to self.
-    let (mut world, _db, _l) = support_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scene(&mut world, Some(ALLY_ID), ALLY, 200);
-    wound(&mut world, ALLY, 50.0); // 5 % — heal chance 142 %, certain
-
-    assert!(
-        crate::game_loop::npc::cast::try_cast(&mut world, HEALER, PLAYER),
-        "a cast starts"
-    );
-
-    assert_eq!(
-        cast_target(&world),
-        Some(ALLY),
-        "the wounded ally is the target"
-    );
-}
-
-#[test]
-fn a_healer_picks_the_worst_off_of_several_allies() {
-    let (mut world, _db, _l) = support_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scene(&mut world, Some(ALLY_ID), ALLY, 200);
-    add_test_npc(&mut world, STRANGER, ALLY_ID, "Monster", 20, 250, 0, 0);
-    wound(&mut world, ALLY, 400.0); // 40 %
-    wound(&mut world, STRANGER, 60.0); // 6 % — worse
-
-    assert!(crate::game_loop::npc::cast::try_cast(
-        &mut world, HEALER, PLAYER
-    ));
-
-    assert_eq!(
-        cast_target(&world),
-        Some(STRANGER),
-        "heal goes to the lowest HP percentage"
-    );
-}
-
-#[test]
-fn a_healer_still_heals_itself_when_it_is_the_worst_off() {
-    let (mut world, _db, _l) = support_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scene(&mut world, Some(ALLY_ID), ALLY, 200);
-    wound(&mut world, ALLY, 900.0); // 90 %
-    wound(&mut world, HEALER, 40.0); // 4 %
-
-    assert!(crate::game_loop::npc::cast::try_cast(
-        &mut world, HEALER, PLAYER
-    ));
-
-    assert_eq!(
-        cast_target(&world),
-        Some(HEALER),
-        "Java adds self to the candidate list"
-    );
-}
-
-#[test]
-fn a_different_faction_is_not_healed() {
-    let (mut world, _db, _l) = support_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scene(&mut world, Some(STRANGER_ID), ALLY, 200);
-    wound(&mut world, ALLY, 50.0); // badly hurt, but LIZARDMAN
-    wound(&mut world, HEALER, 500.0); // 50 %
-
-    assert!(crate::game_loop::npc::cast::try_cast(
-        &mut world, HEALER, PLAYER
-    ));
-
-    assert_eq!(
-        cast_target(&world),
-        Some(HEALER),
-        "an ORC healer ignores a wounded LIZARDMAN"
-    );
-}
-
-#[test]
-fn a_wounded_player_is_never_healed() {
-    // Java's candidate set is *every* visible creature, and its
-    // auto-attackable filter sits inside the isContinuous() branch — a heal
-    // isn't continuous, so as written a mob would heal the player fighting it.
-    // The port scopes good-skill targets to the caster's faction instead.
-    let (mut world, _db, _l) = support_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scene(&mut world, None, ALLY, 0);
-    wound(&mut world, HEALER, 500.0);
-    {
-        let v = world.vitals_mut(PLAYER);
-        v.cur_hp = 1.0; // far worse off than the healer
+fn a_healer_heals_the_worst_off_of_its_faction() {
+    /// A clan member of the healer's, or a LIZARDMAN.
+    struct Mate {
+        npc_id: i32,
+        x: i32,
+        hp: f64,
     }
+    let mate = |npc_id, x, hp| Mate { npc_id, x, hp };
+    const ORC: &[&str] = &["ORC"];
+    const NO_CLAN: &[&str] = &[];
+    // Out of 1000 HP: at 5 % the heal chance is 142 %, certain.
+    for (what, clans, healer_hp, mates, want) in [
+        (
+            "a wounded ally, not itself",
+            ORC,
+            1000.0,
+            vec![mate(ALLY_ID, 200, 50.0)],
+            ALLY,
+        ),
+        (
+            "the lowest HP percentage of several",
+            ORC,
+            1000.0,
+            vec![mate(ALLY_ID, 200, 400.0), mate(ALLY_ID, 250, 60.0)],
+            STRANGER,
+        ),
+        (
+            "itself when it is worst off",
+            ORC,
+            40.0,
+            vec![mate(ALLY_ID, 200, 900.0)],
+            HEALER,
+        ),
+        (
+            "no other faction",
+            ORC,
+            500.0,
+            vec![mate(STRANGER_ID, 200, 50.0)],
+            HEALER,
+        ),
+        ("never the player", ORC, 500.0, vec![], HEALER),
+        (
+            "no one out of range",
+            ORC,
+            500.0,
+            vec![mate(ALLY_ID, 5000, 50.0)],
+            HEALER,
+        ),
+        // Most mobs declare no faction at all.
+        (
+            "a clanless one only itself",
+            NO_CLAN,
+            500.0,
+            vec![mate(ALLY_ID, 200, 50.0)],
+            HEALER,
+        ),
+    ] {
+        let (mut world, _db, _l) = support_world();
+        let mut healer = world.data.npc_data.get(HEALER_ID).unwrap().clone();
+        healer.clans = clans.iter().map(|s| s.to_string()).collect();
+        world.data.npc_data.insert_for_test(healer);
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        scene(&mut world, None, ALLY, 0);
+        wound(&mut world, HEALER, healer_hp);
+        for (oid, m) in [ALLY, STRANGER].into_iter().zip(mates) {
+            add_test_npc(&mut world, oid, m.npc_id, "Monster", 20, m.x, 0, 0);
+            wound(&mut world, oid, m.hp);
+        }
+        world.vitals_mut(PLAYER).cur_hp = 1.0;
 
-    assert!(crate::game_loop::npc::cast::try_cast(
-        &mut world, HEALER, PLAYER
-    ));
-
-    assert_eq!(
-        cast_target(&world),
-        Some(HEALER),
-        "the mob must never heal the player attacking it"
-    );
-}
-
-#[test]
-fn an_ally_out_of_range_is_not_considered() {
-    let (mut world, _db, _l) = support_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    // 2000 is Java's reconsider range for a non-cast-range lookup; put the
-    // ally well beyond it.
-    scene(&mut world, Some(ALLY_ID), ALLY, 5000);
-    wound(&mut world, ALLY, 50.0);
-    wound(&mut world, HEALER, 500.0);
-
-    assert!(crate::game_loop::npc::cast::try_cast(
-        &mut world, HEALER, PLAYER
-    ));
-
-    assert_eq!(
-        cast_target(&world),
-        Some(HEALER),
-        "a distant ally is out of the reconsider range"
-    );
+        assert!(
+            crate::game_loop::npc::cast::try_cast(&mut world, HEALER, PLAYER),
+            "{what}: a cast starts"
+        );
+        assert_eq!(cast_target(&world), Some(want), "{what}");
+    }
 }
 
 #[test]
@@ -337,25 +258,4 @@ fn a_buff_goes_to_a_faction_mate_that_lacks_it() {
         Some(ALLY),
         "the buff goes to the mate who lacks it"
     );
-}
-
-#[test]
-fn a_clanless_mob_only_ever_targets_itself() {
-    // Most mobs declare no faction at all; they must keep the old behaviour.
-    let (mut world, _db, _l) = support_world();
-    {
-        let mut t = world.data.npc_data.get(HEALER_ID).unwrap().clone();
-        t.clans.clear();
-        world.data.npc_data.insert_for_test(t);
-    }
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scene(&mut world, Some(ALLY_ID), ALLY, 200);
-    wound(&mut world, ALLY, 50.0);
-    wound(&mut world, HEALER, 500.0);
-
-    assert!(crate::game_loop::npc::cast::try_cast(
-        &mut world, HEALER, PLAYER
-    ));
-
-    assert_eq!(cast_target(&world), Some(HEALER), "no faction → self only");
 }

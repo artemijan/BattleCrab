@@ -3,7 +3,6 @@
 //! Salvation's Java.
 
 use super::*;
-use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::fences::Fence;
 use crate::game_loop::space::shuttles;
 use data::DIST_GAME;
@@ -44,24 +43,21 @@ fn fixture() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rider, lift)
 }
 
+/// The player at a spot, with everything there shown to them.
 fn place(world: &mut World, oid: i32, to: (i32, i32, i32)) {
     crate::game_loop::space::position::set_position(world, oid, to);
     crate::game_loop::space::visibility::update_region(world, oid);
 }
 
-fn ex(op: u16, ints: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::EX_PACKET);
-    w.write_i16(op as i16);
-    for &v in ints {
-        w.write_i32(v);
-    }
-    w.into_bytes()
+/// An ex packet whose body is ints.
+fn send_ints(world: &mut World, client: u32, op: u16, ints: &[i32]) {
+    let body: Vec<u8> = ints.iter().flat_map(|v| v.to_le_bytes()).collect();
+    send_ex(world, client, op, &body);
 }
 
 fn get_on(world: &mut World, client: u32) {
-    let body = ex(exop::REQUEST_SHUTTLE_GET_ON, &[0, -50, 10, 0]);
-    on_packet(world, client, body);
+    let ints = [0, -50, 10, 0];
+    send_ints(world, client, exop::REQUEST_SHUTTLE_GET_ON, &ints);
 }
 
 fn aboard(world: &World, oid: i32) -> bool {
@@ -70,7 +66,7 @@ fn aboard(world: &World, oid: i32) -> bool {
 
 fn ex_packets(out: &[Vec<u8>], op: i16) -> Vec<Vec<i32>> {
     out.iter()
-        .filter(|p| p[0] == 0xFE && p[1..3] == op.to_le_bytes())
+        .filter(|p| is_ex(p, op))
         .map(|p| {
             p[3..]
                 .as_chunks::<4>()
@@ -82,7 +78,7 @@ fn ex_packets(out: &[Vec<u8>], op: i16) -> Vec<Vec<i32>> {
         .collect()
 }
 
-fn door_open(world: &World, id: i32) -> bool {
+fn world_door_open(world: &World, id: i32) -> bool {
     let oid = crate::game_loop::npc::doors::find_shared_door(world, id).unwrap();
     crate::game_loop::npc::doors::door_open_state(world, oid, id)
 }
@@ -101,9 +97,14 @@ fn run_until(world: &mut World, what: &str, done: impl Fn(&World) -> bool) {
 fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
     let (mut world, mut rx, lift) = fixture();
     assert_eq!(world.shuttles.len(), 3, "Magmeld's two and Cruma's");
-    run_until(&mut world, "the first door", |w| !door_open(w, DEPTHS_DOOR));
+    run_until(&mut world, "the first door", |w| {
+        !world_door_open(w, DEPTHS_DOOR)
+    });
     advance_ticks(&mut world, 15);
-    assert!(door_open(&world, ENTRANCE_DOOR), "the entrance is open");
+    assert!(
+        world_door_open(&world, ENTRANCE_DOOR),
+        "the entrance is open"
+    );
     let seen = drain(&mut rx);
     let infos = ex_packets(&seen, INFO);
     let info = infos
@@ -126,7 +127,7 @@ fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
     run_until(&mut world, "the start", |w| {
         at(w, lift).2 < CRUMA.2 && at(w, lift).2 > CRUMA_DEPTHS
     });
-    assert!(!door_open(&world, ENTRANCE_DOOR) && !door_open(&world, DEPTHS_DOOR));
+    assert!(!world_door_open(&world, ENTRANCE_DOOR) && !world_door_open(&world, DEPTHS_DOOR));
     assert_eq!(at(&world, RIDER), at(&world, lift), "on the way together");
     let seen = drain(&mut rx);
     assert_eq!(
@@ -134,15 +135,19 @@ fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
         [vec![lift, 350, 4000, CRUMA.0, CRUMA.1, CRUMA_DEPTHS]]
     );
 
-    run_until(&mut world, "the depths", |w| door_open(w, DEPTHS_DOOR));
+    run_until(&mut world, "the depths", |w| {
+        world_door_open(w, DEPTHS_DOOR)
+    });
     assert_eq!(at(&world, RIDER), (CRUMA.0, CRUMA.1, CRUMA_DEPTHS));
     let out = [0, 17727, 114500, -11660];
-    on_packet(&mut world, 1, ex(exop::REQUEST_SHUTTLE_GET_OFF, &out));
+    send_ints(&mut world, 1, exop::REQUEST_SHUTTLE_GET_OFF, &out);
     assert!(!aboard(&world, RIDER));
     assert_eq!(at(&world, RIDER), (17727, 114500, -11660));
     assert_eq!(ex_packets(&drain(&mut rx), GET_OFF).len(), 1);
 
-    run_until(&mut world, "the way back", |w| door_open(w, ENTRANCE_DOOR));
+    run_until(&mut world, "the way back", |w| {
+        world_door_open(w, ENTRANCE_DOOR)
+    });
     assert_eq!(at(&world, lift), CRUMA);
     assert_eq!(at(&world, RIDER).2, -11660, "they stayed below");
 }
@@ -153,7 +158,7 @@ fn nobody_steps_off_a_lift_in_aden() {
     let (mut world, _rx, _) = fixture();
     get_on(&mut world, 1);
     let aden = [0, 147450, 26741, -2204];
-    on_packet(&mut world, 1, ex(exop::REQUEST_SHUTTLE_GET_OFF, &aden));
+    send_ints(&mut world, 1, exop::REQUEST_SHUTTLE_GET_OFF, &aden);
     assert!(aboard(&world, RIDER));
     assert_eq!(at(&world, RIDER), CRUMA);
 }
@@ -192,7 +197,6 @@ fn a_lift_on_its_way_is_seen_moving() {
     let mut watcher = ingame_caster(&mut world, 2, WATCHER, 0, 0);
     drain(&mut watcher);
     place(&mut world, WATCHER, CRUMA);
-    crate::game_loop::space::visibility::update_region(&mut world, WATCHER);
     let seen = drain(&mut watcher);
     assert_eq!(ex_packets(&seen, INFO).len(), 1);
     assert_eq!(ex_packets(&seen, MOVE).len(), 1);
@@ -202,29 +206,16 @@ fn a_lift_on_its_way_is_seen_moving() {
 
 const FENCE_INFO: i16 = 0x03;
 
-fn gm_says(world: &mut World, command: &str) {
-    let body = [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body(command)].concat();
-    on_packet(world, 1, body);
-}
-
-fn html(out: &[Vec<u8>]) -> String {
-    out.iter()
-        .rfind(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .and_then(|p| commons::network::PacketReader::new(&p[5..]).read_string())
-        .unwrap_or_default()
-}
-
 #[test]
 fn a_gms_fence_shows_bars_the_way_and_goes() {
     let (mut world, ..) = admin_world();
     world.data.root = DIST_GAME.to_string();
-    let mut gm = ingame_player_access(&mut world, 1, RIDER, 100);
+    let mut gm_rx = ingame_player_access(&mut world, 1, RIDER, 100);
     place(&mut world, RIDER, (1000, 1000, 0));
-    crate::game_loop::space::visibility::update_region(&mut world, RIDER);
-    drain(&mut gm);
+    drain(&mut gm_rx);
 
-    gm_says(&mut world, "addfence 100 200 3");
-    let shown = ex_packets(&drain(&mut gm), FENCE_INFO);
+    gm(&mut world, 1, "addfence 100 200 3");
+    let shown = ex_packets(&drain(&mut gm_rx), FENCE_INFO);
     assert_eq!(shown.len(), 3, "three on top of each other");
     assert_eq!(&shown[0][1..], &[2, 1000, 1000, 0, 100, 200]);
     let fence = world.fences[0];
@@ -232,30 +223,28 @@ fn a_gms_fence_shows_bars_the_way_and_goes() {
     assert!(barred(&world));
     assert!(!world.geo.can_see_target(1000, 1000, 0, 1000, 1300, 0));
 
-    gm_says(&mut world, &format!("setfencestate {fence} 1"));
+    gm(&mut world, 1, &format!("setfencestate {fence} 1"));
     assert!(!barred(&world), "open");
-    gm_says(&mut world, &format!("setfencestate {fence} 9"));
+    gm(&mut world, 1, &format!("setfencestate {fence} 9"));
     let state = |w: &World| w.comp::<Fence>(fence).state;
     assert_eq!(state(&world), FenceState::Opened, "no such state");
-    gm_says(&mut world, &format!("setfencestate {fence} 3"));
+    gm(&mut world, 1, &format!("setfencestate {fence} 3"));
     assert!(barred(&world), "unseen, but there");
 
     // F267: all three are forgotten on leaving, and shown again on return.
-    drain(&mut gm);
+    drain(&mut gm_rx);
     let deleted = |out: &[Vec<u8>]| {
         out.iter()
             .filter(|p| p[0] == server_packets::opcodes::DELETE_OBJECT)
             .count()
     };
     place(&mut world, RIDER, (90_000, 1000, 0));
-    crate::game_loop::space::visibility::update_region(&mut world, RIDER);
-    assert_eq!(deleted(&drain(&mut gm)), 3);
+    assert_eq!(deleted(&drain(&mut gm_rx)), 3);
     place(&mut world, RIDER, (1000, 1000, 0));
-    crate::game_loop::space::visibility::update_region(&mut world, RIDER);
-    assert_eq!(ex_packets(&drain(&mut gm), FENCE_INFO).len(), 3);
+    assert_eq!(ex_packets(&drain(&mut gm_rx), FENCE_INFO).len(), 3);
 
-    gm_says(&mut world, &format!("removefence {fence}"));
-    assert_eq!(deleted(&drain(&mut gm)), 3);
+    gm(&mut world, 1, &format!("removefence {fence}"));
+    assert_eq!(deleted(&drain(&mut gm_rx)), 3);
     assert!(!barred(&world) && world.fences.is_empty());
 }
 
@@ -266,18 +255,18 @@ fn the_fence_list_reaches_its_last_page() {
     world.data.root = DIST_GAME.to_string();
     world.data.fences = data::fence_data::FenceData::load_from(DIST_GAME).into();
     crate::game_loop::space::fences::spawn_all(&mut world);
-    let mut gm = ingame_player_access(&mut world, 1, RIDER, 100);
+    let mut gm_rx = ingame_player_access(&mut world, 1, RIDER, 100);
     for _ in 0..10 {
-        gm_says(&mut world, "addfence 10 10 1");
+        gm(&mut world, 1, "addfence 10 10 1");
     }
-    drain(&mut gm);
-    gm_says(&mut world, "listfence");
-    let first = html(&drain(&mut gm));
+    drain(&mut gm_rx);
+    gm(&mut world, 1, "listfence");
+    let first = served_html(&mut gm_rx).unwrap();
     assert!(first.contains("demo["), "{first}");
     assert!(first.contains("admin_listfence 1"), "{first}");
     assert_eq!(first.matches("admin_gofence").count(), 10);
-    gm_says(&mut world, "listfence 1");
-    let second = html(&drain(&mut gm));
+    gm(&mut world, 1, "listfence 1");
+    let second = served_html(&mut gm_rx).unwrap();
     assert_eq!(second.matches("admin_gofence").count(), 1);
 }
 

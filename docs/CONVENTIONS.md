@@ -199,8 +199,25 @@ process each.
 - **Check that the test catches the bug:** undo the fix and see it fail.
 - **No flaky tests.** Fix the cause instead of running it again. Test worlds use
   a fixed random seed.
-- Look for an existing helper before writing one. `cargo dupes` does not check
-  test code.
+- **Test logic, not the datapack.** `dist/game` is configuration: changing a
+  value there must not break a test. Make up the skill, item or NPC the rule
+  needs. A script that needs its real world may use the shipped spawns.
+- **One rule, one test.** Cases of a rule are rows of a table, each with a label
+  that the assert prints.
+- **Use the shared helpers** in `game_loop/testutils/`; `cargo dupes` does not
+  check test code. A test file sees them through `use super::*`, and may not
+  have a helper of its own with the same name (`test_helpers.rs` checks that).
+
+  | Module | What it holds |
+  |---|---|
+  | `access` | `world.player(id)`, `vitals`, `position`, `bag`, `comp::<T>`, and `_mut` |
+  | `world`, `datapack` | Worlds to test in; a throwaway datapack |
+  | `bases` | The plainest value of a big struct: `..test_grand_boss(ID)` |
+  | `players`, `npcs`, `clans` | Getting them in, and what is true of them |
+  | `skills`, `carried` | Made-up skills and items; learning, landing, giving |
+  | `packets`, `sent` | What a client sends (`send`, `gm`, `bypass`) and was sent |
+  | `time` | `advance_ticks`, `advance_world`, `advance_moving`: they differ |
+  | `quests`, `story` | Quest state; one player at one spot (import by name) |
 - A request that gets no reply is often the flood protector: look at
   `flood::action_for_opcode` first.
 - Parsed game data is cached in `target/dist-snapshots/`. It refreshes itself

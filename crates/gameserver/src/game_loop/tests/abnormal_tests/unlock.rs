@@ -35,7 +35,7 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
     drain(&mut out);
     world.clear_forced_rolls();
     world.force_rolls([0; 4]);
-    land(&mut world, 9403, plain_oid);
+    land(&mut world, CASTER, plain_oid, 9403);
     let pkts = drain(&mut out);
     assert!(
         has_system_message(&pkts, server_packets::sm_ids::THIS_DOOR_CANNOT_BE_UNLOCKED),
@@ -46,7 +46,7 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
     // A `BY_SKILL` door with a failing roll: the softer message, still shut.
     world.clear_forced_rolls();
     world.force_rolls([50; 4]);
-    land(&mut world, 9403, pickable);
+    land(&mut world, CASTER, pickable, 9403);
     let pkts = drain(&mut out);
     assert!(
         has_system_message(
@@ -60,7 +60,7 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
     // Same door, a roll under the chance: it opens.
     world.clear_forced_rolls();
     world.force_rolls([10; 4]);
-    land(&mut world, 9403, pickable);
+    land(&mut world, CASTER, pickable, 9403);
     assert!(world.geo.doors.is_open(9901), "a passing roll opens it");
 }
 
@@ -93,7 +93,7 @@ fn unlocking_a_chest_depends_on_the_level_band() {
     let chest_level = effects::creature_level_for_test(&world, in_band);
     // Five levels below the chest: inside the 6-level band, so it opens.
     set_level(&mut world, CASTER, chest_level - 5);
-    land(&mut world, 9404, in_band);
+    land(&mut world, CASTER, in_band, 9404);
     assert!(
         world
             .objects
@@ -107,7 +107,7 @@ fn unlocking_a_chest_depends_on_the_level_band() {
 
     // Twenty levels below: outside the band, so it refuses and aggroes.
     set_level(&mut world, CASTER, chest_level - 20);
-    land(&mut world, 9404, out_of_band);
+    land(&mut world, CASTER, out_of_band, 9404);
     assert!(
         world
             .objects
@@ -198,7 +198,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
         .unwrap_or(0);
     let chest_level = effects::creature_level_for_test(&world, chest);
     set_level(&mut world, CASTER, chest_level);
-    land(&mut world, 9405, chest);
+    land(&mut world, CASTER, chest, 9405);
     assert!(
         crate::game_loop::death::chest_drop_template_for_test(&world, chest, &template).is_none(),
         "an unlocked chest always rolls its own list"

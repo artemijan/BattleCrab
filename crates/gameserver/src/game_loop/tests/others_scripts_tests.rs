@@ -15,114 +15,51 @@ const DIST: &str = data::DIST_GAME;
 /// i.e. openable *only* from him.
 const BLACKSMITH_LIST: i32 = 31126001;
 
-/// `bypass -h npc_<oid>_multisell 31126001` on the Blacksmith of Mammon opens
-/// the window: the list is npc-restricted, so this only works because the
-/// bypass passes the NPC through to `separateAndSend`.
+/// The list is npc-restricted: `bypass -h npc_<oid>_multisell 31126001` opens
+/// it on the Blacksmith of Mammon, as the bypass passes the NPC through to
+/// `separateAndSend`; the wrong NPC is refused (Java's
+/// `!isNpcAllowed(npc.getId())`), and so is the npc-less community-board
+/// path.
 #[test]
-fn multisell_bypass_opens_an_npc_restricted_list() {
-    let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        BLACKSMITH_OF_MAMMON,
-        "Merchant",
-        70,
-        100,
-        0,
-        0,
-    );
-    let mut rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
-    drain(&mut rx);
+fn an_npc_restricted_list_opens_only_from_its_npc() {
+    for (npc, opens) in [
+        (Some(BLACKSMITH_OF_MAMMON), true),
+        (Some(MERCHANT_OF_MAMMON), false),
+        (None, false),
+    ] {
+        let (mut world, ..) = test_world();
+        load_real_multisell_data(&mut world, DIST);
+        let mut rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
+        drain(&mut rx);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}"),
-    );
+        if let Some(npc_id) = npc {
+            add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 70, 100, 0, 0);
+            let command = format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}");
+            bypass(&mut world, 1, &command);
+        } else {
+            crate::game_loop::commerce::multisell::separate_and_send(
+                &mut world,
+                1,
+                8801,
+                None,
+                BLACKSMITH_LIST,
+                false,
+            );
+        }
 
-    let pkts = drain(&mut rx);
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST),
-        "the MultiSellList window is sent"
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<ActiveMultisell>(&8801)
-            .map(|a| a.list_id),
-        Some(BLACKSMITH_LIST),
-        "the open list is recorded for the follow-up MultiSellChoose"
-    );
-}
-
-/// The same list from the npc-less community-board path stays closed — the
-/// `<npcs>` allow-list is what the bypass has to satisfy, so this is the case
-/// that fails if the npc is dropped on the way in.
-#[test]
-fn npc_restricted_list_is_refused_without_an_npc() {
-    let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
-    let mut rx = ingame_player(&mut world, 1, 8802, 0, 0, 0);
-    drain(&mut rx);
-
-    crate::game_loop::commerce::multisell::separate_and_send(
-        &mut world,
-        1,
-        8802,
-        None,
-        BLACKSMITH_LIST,
-        false,
-    );
-
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST),
-        "an npc-only list opens for nobody without an npc"
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<ActiveMultisell>(&8802)
-            .is_none(),
-        "and nothing is recorded as open"
-    );
-}
-
-/// A list opened from the *wrong* NPC is refused as well (Java's
-/// `!isNpcAllowed(npc.getId())`).
-#[test]
-fn multisell_bypass_refuses_a_foreign_npc() {
-    let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
-    // The Merchant of Mammon is not on 31126001's allow-list.
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        MERCHANT_OF_MAMMON,
-        "Merchant",
-        70,
-        100,
-        0,
-        0,
-    );
-    let mut rx = ingame_player(&mut world, 1, 8803, 60, 0, 0);
-    drain(&mut rx);
-
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}"),
-    );
-
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST),
-        "the Blacksmith's list does not open from the Merchant"
-    );
+        assert_eq!(
+            has_opcode(&drain(&mut rx), server_packets::opcodes::MULTI_SELL_LIST),
+            opens,
+            "{npc:?}: the MultiSellList window"
+        );
+        // Recorded for the follow-up `MultiSellChoose`.
+        let open = world.objects.get_component::<ActiveMultisell>(&8801);
+        assert_eq!(
+            open.map(|a| a.list_id),
+            opens.then_some(BLACKSMITH_LIST),
+            "{npc:?}: the list recorded as open"
+        );
+    }
 }
 
 fn register_mammon_templates(world: &mut World) {
@@ -258,7 +195,7 @@ fn the_mammons_pages_open() {
     bypass(&mut world, 1, "Script Mammons 31126-01.html");
     assert_eq!(served_html(&mut rx), Some(page("31126-01.html")));
 
-    bypass(&mut world, 1, "Script Mammons 31113.html");
+    bypass(&mut world, 1, "Script Mammons 33511.html");
     assert_eq!(served_html(&mut rx), None, "not one of the event's pages");
 }
 
@@ -295,15 +232,11 @@ fn castle_world(
     (world, db, l)
 }
 
-/// The lord of the castle: clan 77 owns Gludio and `player` leads it.
-fn make_castle_lord(world: &mut World, player: i32) {
-    let mut clan = test_clan(77, player);
-    clan.castle_id = GLUDIO;
-    world.clans.insert(77, clan);
-    let p = world.player_mut(player);
-    p.clan_id = 77;
-    p.clan_leader = true; // Java `isClanLeader()` = clan.leaderId == objectId
-    p.clan_privs = 0; // the leader holds every privilege regardless
+/// The lord of the castle: player 100, whose clan owns Gludio. `own_castle`
+/// leaves the player's own `isClanLeader()` as it is.
+fn make_castle_lord(world: &mut World) {
+    own_castle(world, GLUDIO);
+    world.player_mut(100).clan_leader = true;
 }
 
 /// Click an NPC (Java's target-then-interact pair) and return the html it sent.
@@ -325,7 +258,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     let mut rx = ingame_player(
         &mut world,
         1,
-        8810,
+        100,
         BLACKSMITH_POS.0 + 40,
         BLACKSMITH_POS.1,
         BLACKSMITH_POS.2,
@@ -340,7 +273,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
     );
 
     // The castle's lord gets the console.
-    make_castle_lord(&mut world, 8810);
+    make_castle_lord(&mut world);
     let html = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
         html.contains("Script CastleBlacksmith"),
@@ -373,7 +306,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
     let mut rx = ingame_player(
         &mut world,
         1,
-        8811,
+        100,
         DOORMAN_POS.0 + 40,
         DOORMAN_POS.1,
         DOORMAN_POS.2,
@@ -381,80 +314,67 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
     drain(&mut rx);
 
     // Not the owner: the gates stay shut.
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"),
-    );
+    event(&mut world, NPC_OID, "CastleDoorManager", "manageDoors 1");
     assert!(!world.geo.doors.is_open(door1), "a stranger opens nothing");
 
     // The owning clan opens both gates.
-    make_castle_lord(&mut world, 8811);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"),
-    );
+    make_castle_lord(&mut world);
+    event(&mut world, NPC_OID, "CastleDoorManager", "manageDoors 1");
     assert!(world.geo.doors.is_open(door1), "gate 1 opened");
     assert!(world.geo.doors.is_open(door2), "gate 2 opened");
 
     // Closing works the same way.
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 0"),
-    );
+    event(&mut world, NPC_OID, "CastleDoorManager", "manageDoors 0");
     assert!(!world.geo.doors.is_open(door1), "gate 1 closed");
 
     // With the siege running the console refuses instead of toggling.
     world.sieges.get_mut(&GLUDIO).unwrap().in_progress = true;
     drain(&mut rx);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleDoorManager manageDoors 1"),
-    );
+    event(&mut world, NPC_OID, "CastleDoorManager", "manageDoors 1");
     assert!(
         !world.geo.doors.is_open(door1),
         "the gates are frozen during a siege"
     );
 }
 
-/// The doorman's first-talk page needs `CS_OPEN_DOOR`, which the leader holds
-/// implicitly but a plain member must be granted.
+/// The leader holds every privilege implicitly, but a plain member of the
+/// owning clan must be granted the one each console needs.
 #[test]
-fn doorman_first_talk_needs_the_open_door_privilege() {
-    let (mut world, _db, _l) = castle_world(GLUDIO_DOORMAN_OUTER, DOORMAN_POS);
-    let mut rx = ingame_player(
-        &mut world,
-        1,
-        8812,
-        DOORMAN_POS.0 + 40,
-        DOORMAN_POS.1,
-        DOORMAN_POS.2,
-    );
-    drain(&mut rx);
-    // A member of the owning clan (not its leader) with no privileges.
-    let mut clan = test_clan(78, 9999);
-    clan.castle_id = GLUDIO;
-    world.clans.insert(78, clan);
-    {
+fn a_member_needs_the_privilege_for_a_castle_console() {
+    for (npc_id, at, privilege, button) in [
+        (
+            GLUDIO_DOORMAN_OUTER,
+            DOORMAN_POS,
+            CS_OPEN_DOOR,
+            "manageDoors",
+        ),
+        (
+            GLUDIO_MERC_MANAGER,
+            BLACKSMITH_POS,
+            CS_MERCENARIES,
+            "Script CastleMercenaryManager",
+        ),
+    ] {
+        let (mut world, _db, _l) = castle_world(npc_id, at);
+        let mut rx = ingame_player(&mut world, 1, 8812, at.0 + 40, at.1, at.2);
+        drain(&mut rx);
+        let mut clan = test_clan(78, 9999);
+        clan.castle_id = GLUDIO;
+        world.clans.insert(78, clan);
         let p = world.player_mut(8812);
         p.clan_id = 78;
-        p.clan_privs = 0;
-    }
-    let refused = talk_to_npc(&mut world, 1, &mut rx);
-    assert!(
-        !refused.contains("manageDoors"),
-        "no gate controls without CS_OPEN_DOOR: {refused}"
-    );
 
-    world.player_mut(8812).clan_privs = CS_OPEN_DOOR;
-    let allowed = talk_to_npc(&mut world, 1, &mut rx);
-    assert!(
-        allowed.contains("manageDoors"),
-        "the privilege opens the console: {allowed}"
-    );
+        for (privileges, offered) in [(0, false), (privilege, true)] {
+            world.player_mut(8812).clan_privs = privileges;
+            let html = talk_to_npc(&mut world, 1, &mut rx);
+            assert!(!html.is_empty(), "npc {npc_id}: a page either way");
+            assert_eq!(
+                html.contains(button),
+                offered,
+                "npc {npc_id}, privileges {privileges}: {html}"
+            );
+        }
+    }
 }
 
 /// The mercenary manager's limit page names the castle through the client
@@ -465,19 +385,15 @@ fn mercenary_manager_limit_page_names_the_castle() {
     let mut rx = ingame_player(
         &mut world,
         1,
-        8813,
+        100,
         BLACKSMITH_POS.0 + 40,
         BLACKSMITH_POS.1,
         BLACKSMITH_POS.2,
     );
-    make_castle_lord(&mut world, 8813);
+    make_castle_lord(&mut world);
     drain(&mut rx);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleMercenaryManager limit"),
-    );
+    event(&mut world, NPC_OID, "CastleMercenaryManager", "limit");
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -487,42 +403,6 @@ fn mercenary_manager_limit_page_names_the_castle() {
         "Gludio's feud name (1001000 + 1): {html}"
     );
     assert!(!html.contains("%feud_name%"), "no leftover placeholder");
-}
-
-/// A plain member without `CS_MERCENARIES` is refused the console.
-#[test]
-fn mercenary_manager_needs_its_privilege() {
-    let (mut world, _db, _l) = castle_world(GLUDIO_MERC_MANAGER, BLACKSMITH_POS);
-    let mut rx = ingame_player(
-        &mut world,
-        1,
-        8814,
-        BLACKSMITH_POS.0 + 40,
-        BLACKSMITH_POS.1,
-        BLACKSMITH_POS.2,
-    );
-    let mut clan = test_clan(79, 9999);
-    clan.castle_id = GLUDIO;
-    world.clans.insert(79, clan);
-    {
-        let p = world.player_mut(8814);
-        p.clan_id = 79;
-        p.clan_privs = 0;
-    }
-    drain(&mut rx);
-
-    let refused = talk_to_npc(&mut world, 1, &mut rx);
-    assert!(
-        !refused.contains("Script CastleMercenaryManager"),
-        "no console without CS_MERCENARIES: {refused}"
-    );
-
-    world.player_mut(8814).clan_privs = CS_MERCENARIES;
-    let allowed = talk_to_npc(&mut world, 1, &mut rx);
-    assert!(
-        allowed.contains("Script CastleMercenaryManager"),
-        "the privilege opens the console: {allowed}"
-    );
 }
 
 /// The warehouse keeper hands the castle's lord the Blood Alliances the clan
@@ -535,51 +415,31 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
     let mut rx = ingame_player(
         &mut world,
         1,
-        8815,
+        100,
         BLACKSMITH_POS.0 + 40,
         BLACKSMITH_POS.1,
         BLACKSMITH_POS.2,
     );
-    make_castle_lord(&mut world, 8815);
-    world.clans.get_mut(&77).unwrap().blood_alliance_count = 2;
+    make_castle_lord(&mut world);
+    world.clans.get_mut(&500).unwrap().blood_alliance_count = 2;
     drain(&mut rx);
     drain_db(&mut db);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleWarehouse Receive"),
-    );
+    event(&mut world, NPC_OID, "CastleWarehouse", "Receive");
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8815)
-            .map(|i| i.count_of(BLOOD_ALLIANCE))
-            .unwrap_or(0),
+        inv_count(&world, BLOOD_ALLIANCE),
         2,
         "both Blood Alliances handed over"
     );
     assert_eq!(
-        world.clans.get(&77).unwrap().blood_alliance_count,
+        world.clans.get(&500).unwrap().blood_alliance_count,
         0,
         "the clan's counter is spent"
     );
 
     // A second claim finds nothing left.
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script CastleWarehouse Receive"),
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8815)
-            .map(|i| i.count_of(BLOOD_ALLIANCE))
-            .unwrap_or(0),
-        2,
-        "no second payout"
-    );
+    event(&mut world, NPC_OID, "CastleWarehouse", "Receive");
+    assert_eq!(inv_count(&world, BLOOD_ALLIANCE), 2, "no second payout");
 }
 
 /// `MASS_TELEPORT`: everyone standing in the owner-restart territory is pulled
@@ -628,12 +488,12 @@ fn castle_teleporter_serves_defenders_during_a_siege() {
     let mut rx = ingame_player(
         &mut world,
         1,
-        8818,
+        100,
         BLACKSMITH_POS.0 + 40,
         BLACKSMITH_POS.1,
         BLACKSMITH_POS.2,
     );
-    make_castle_lord(&mut world, 8818);
+    make_castle_lord(&mut world);
     drain(&mut rx);
 
     // Peacetime: the owner still gets the refusal page (no siege state).
@@ -647,11 +507,11 @@ fn castle_teleporter_serves_defenders_during_a_siege() {
     {
         let siege = world.sieges.get_mut(&GLUDIO).unwrap();
         siege.in_progress = true;
-        siege.add_clan(77, SiegeClanType::Owner);
+        siege.add_clan(500, SiegeClanType::Owner);
     }
     // `getSiegeState()` is the player's own flag, stamped on the clan's
     // members when the siege starts (`updatePlayerSiegeStateFlags`).
-    world.player_mut(8818).siege_state = 2;
+    world.player_mut(100).siege_state = 2;
     let at_war = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
         at_war.contains("teleportMe"),
@@ -666,67 +526,32 @@ fn castle_teleporter_serves_defenders_during_a_siege() {
 use crate::game_loop::quests;
 
 /// An Ol Mahum Transcender sheds into its next stage on the chance roll, and
-/// the new form is already hating whoever was hitting the old one.
+/// the new form is already hating whoever was hitting the old one. A failed
+/// roll changes nothing — the morph is a chance, not a threshold.
 #[test]
-fn a_wounded_mob_polymorphs_into_its_next_form() {
+fn a_wounded_mob_may_polymorph_into_its_next_form() {
     const TRANSCENDER_1: i32 = 21261;
     const TRANSCENDER_2: i32 = 21262;
-    let (mut world, _db, _l) = combat_test_world();
-    {
+    // A 20% chance: a roll of 20 misses. The bark group rolls next.
+    for (rolls, morphs) in [(vec![19, 0], true), (vec![20], false)] {
+        let (mut world, _db, _l) = combat_test_world();
         register_npc_kind(&mut world, TRANSCENDER_2, "Monster");
+        add_test_npc(&mut world, NPC_OID, TRANSCENDER_1, "Monster", 40, 100, 0, 0);
+        let _rx = ingame_player(&mut world, 1, 8830, 60, 0, 0);
+
+        world.force_rolls(rolls);
+        quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false, 1.0);
+
+        let stand = [TRANSCENDER_1, TRANSCENDER_2].map(|id| npc_count(&mut world, id));
+        assert_eq!(stand, if morphs { [0, 1] } else { [1, 0] });
+        if morphs {
+            let new = npcs_of(&mut world, TRANSCENDER_2)[0];
+            assert!(
+                world.comp::<AggroList>(new).0.contains_key(&8830),
+                "the new form is set on the attacker"
+            );
+        }
     }
-    add_test_npc(&mut world, NPC_OID, TRANSCENDER_1, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 8830, 60, 0, 0);
-
-    // 20% chance → a roll of 0 fires it; the bark group rolls next.
-    world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8830, NPC_OID, TRANSCENDER_1, None, false, 1.0);
-
-    assert_eq!(
-        npc_count(&mut world, TRANSCENDER_1),
-        0,
-        "the wounded form is gone"
-    );
-    assert_eq!(
-        npc_count(&mut world, TRANSCENDER_2),
-        1,
-        "the next stage took its place"
-    );
-    // The newcomer inherited the fight.
-    let mut hating = false;
-    let mut new_oid = 0;
-    world
-        .objects
-        .for_each_mut::<(&model::npc::Npc, &Position)>(|(npc, _)| {
-            if npc.npc_id == TRANSCENDER_2 {
-                new_oid = npc.object_id;
-            }
-        });
-    if let Some(aggro) = world.objects.get_component::<AggroList>(&new_oid) {
-        hating = aggro.0.iter().any(|(oid, _)| *oid == 8830);
-    }
-    assert!(hating, "the new form is set on the attacker");
-}
-
-/// The same swing with a failed chance roll changes nothing — the morph is a
-/// chance, not a threshold.
-#[test]
-fn a_failed_chance_roll_leaves_the_mob_alone() {
-    const TRANSCENDER_1: i32 = 21261;
-    let (mut world, _db, _l) = combat_test_world();
-    add_test_npc(&mut world, NPC_OID, TRANSCENDER_1, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 8831, 60, 0, 0);
-
-    // chance is 20 — a roll of 20 misses.
-    world.force_roll(20);
-    quests::notify_attack(&mut world, 8831, NPC_OID, TRANSCENDER_1, None, false, 1.0);
-
-    assert_eq!(
-        npc_count(&mut world, TRANSCENDER_1),
-        1,
-        "the mob is still itself"
-    );
-    assert_eq!(npc_count(&mut world, 21262), 0, "nothing was spawned");
 }
 
 /// The Timak leader calls in one private per successful roll, and stops at
@@ -809,41 +634,21 @@ fn an_elpy_flees_from_its_attacker() {
 /// since Java registers **both** scripts on the same kill and this port now
 /// does too. Beyond 1500 units neither reacts.
 #[test]
-fn a_felled_fairy_tree_releases_its_guardians() {
-    const FAIRY_TREE: i32 = 27185;
+fn a_fairy_tree_felled_close_up_releases_its_guardians() {
     const SOUL_GUARDIAN: i32 = 27189;
-    let (mut world, _db, _l) = combat_test_world();
-    {
+    for (tree, killer_x, guardians) in [(27185, 100, 40), (27186, 100, 40), (27186, 2000, 0)] {
+        let (mut world, _db, _l) = combat_test_world();
         register_npc_kind(&mut world, SOUL_GUARDIAN, "Monster");
+        add_test_npc(&mut world, NPC_OID, tree, "Monster", 40, 0, 0, 0);
+        let _rx = ingame_player(&mut world, 1, 8835, killer_x, 0, 0);
+
+        quests::notify_kill(&mut world, 8835, NPC_OID, tree, false);
+        assert_eq!(
+            npc_count(&mut world, SOUL_GUARDIAN),
+            guardians,
+            "tree {tree}, felled from {killer_x}"
+        );
     }
-    add_test_npc(&mut world, NPC_OID, FAIRY_TREE, "Monster", 40, 0, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 8835, 100, 0, 0);
-
-    quests::notify_kill(&mut world, 8835, NPC_OID, FAIRY_TREE, false);
-    assert_eq!(
-        npc_count(&mut world, SOUL_GUARDIAN),
-        40,
-        "20 guardians from this script + quest 421's own 20"
-    );
-}
-
-#[test]
-fn a_fairy_tree_felled_from_afar_stays_quiet() {
-    const FAIRY_TREE: i32 = 27186;
-    const SOUL_GUARDIAN: i32 = 27189;
-    let (mut world, _db, _l) = combat_test_world();
-    {
-        register_npc_kind(&mut world, SOUL_GUARDIAN, "Monster");
-    }
-    add_test_npc(&mut world, NPC_OID, FAIRY_TREE, "Monster", 40, 0, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 8836, 2000, 0, 0);
-
-    quests::notify_kill(&mut world, 8836, NPC_OID, FAIRY_TREE, false);
-    assert_eq!(
-        npc_count(&mut world, SOUL_GUARDIAN),
-        0,
-        "out of range (>1500), no revenge"
-    );
 }
 
 /// A fairy tree is rooted where it stands (Java `setImmobilized(true)` +
@@ -852,9 +657,7 @@ fn a_fairy_tree_felled_from_afar_stays_quiet() {
 fn a_fairy_tree_is_immobile() {
     const FAIRY_TREE: i32 = 27187;
     let (mut world, _db, _l) = combat_test_world();
-    {
-        register_npc_kind(&mut world, FAIRY_TREE, "Monster");
-    }
+    register_npc_kind(&mut world, FAIRY_TREE, "Monster");
     let oid =
         game_loop::npc::spawn::spawn_npc_at(&mut world, FAIRY_TREE, 0, 0, 0, 0).expect("spawned");
     assert!(
@@ -921,10 +724,6 @@ use crate::game_loop::npc::spawn_scripts;
 const IN_GAME_NIGHT: i64 = 0;
 const IN_GAME_DAY: i64 = 360 * 10_000;
 
-fn register_monster(world: &mut World, npc_id: i32) {
-    register_npc_kind(world, npc_id, "Monster");
-}
-
 /// The phase swap: exactly one half stands at a time, and a transition
 /// replaces it rather than stacking.
 #[test]
@@ -932,8 +731,8 @@ fn only_the_in_phase_half_of_a_day_night_template_stands() {
     const DAY_MOB: i32 = 24052;
     const NIGHT_MOB: i32 = 24055;
     let (mut world, _db, _l) = combat_test_world();
-    register_monster(&mut world, DAY_MOB);
-    register_monster(&mut world, NIGHT_MOB);
+    register_npc_kind(&mut world, DAY_MOB, "Monster");
+    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
     world
         .data
         .spawn_data
@@ -970,8 +769,8 @@ fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
     ] {
         let (mut world, _db, _l) = combat_test_world();
         world.forced_now_millis = Some(now);
-        register_monster(&mut world, DAY_MOB);
-        register_monster(&mut world, NIGHT_MOB);
+        register_npc_kind(&mut world, DAY_MOB, "Monster");
+        register_npc_kind(&mut world, NIGHT_MOB, "Monster");
         let mut template = day_night_test_template(DAY_MOB, NIGHT_MOB);
         for g in &mut template.groups {
             g.spawn_by_default = true;
@@ -1002,8 +801,8 @@ fn a_phase_change_shows_the_new_half_to_players_already_there() {
     const DAY_MOB: i32 = 24052;
     const NIGHT_MOB: i32 = 24055;
     let (mut world, _db, _l) = combat_test_world();
-    register_monster(&mut world, DAY_MOB);
-    register_monster(&mut world, NIGHT_MOB);
+    register_npc_kind(&mut world, DAY_MOB, "Monster");
+    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
     world
         .data
         .spawn_data
@@ -1033,8 +832,8 @@ fn the_boot_pass_skips_groups_a_script_owns() {
     const DAY_MOB: i32 = 24052;
     const NIGHT_MOB: i32 = 24055;
     let (mut world, _db, _l) = combat_test_world();
-    register_monster(&mut world, DAY_MOB);
-    register_monster(&mut world, NIGHT_MOB);
+    register_npc_kind(&mut world, DAY_MOB, "Monster");
+    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
     world
         .data
         .spawn_data
@@ -1056,8 +855,8 @@ fn an_out_of_phase_respawn_is_refused() {
     for (now, back) in [(IN_GAME_DAY, [1, 0]), (IN_GAME_NIGHT, [0, 1])] {
         let (mut world, _db, _l) = combat_test_world();
         world.forced_now_millis = Some(now);
-        register_monster(&mut world, DAY_MOB);
-        register_monster(&mut world, NIGHT_MOB);
+        register_npc_kind(&mut world, DAY_MOB, "Monster");
+        register_npc_kind(&mut world, NIGHT_MOB, "Monster");
         world.data.spawn_data.spawns = vec![day_night_test_template(DAY_MOB, NIGHT_MOB)];
 
         // Both halves' respawns come due: group 0 is the day's, 1 the night's.
@@ -1112,29 +911,6 @@ fn no_random_activity_pins_its_npcs_down() {
 
 const ADENA: i32 = 57;
 
-fn adena_of(world: &mut World, player: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .map(|i| i.count_of(ADENA))
-        .unwrap_or(0)
-}
-
-fn give_adena(world: &mut World, player: i32, count: i64) {
-    world.data.item_data = dist::items_owned();
-    give_test_item(world, player, ADENA, count);
-}
-
-fn give_test_item(world: &mut World, player: i32, item_id: i32, count: i64) {
-    let obj = world.next_npc_object_id;
-    world.next_npc_object_id += 1;
-    let World { objects, data, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&player)
-        .unwrap()
-        .add_item(&data.item_data, obj, item_id, count);
-}
-
 /// The arena attendant charges for the recovery up front and casts it two
 /// seconds later; a broke customer gets the refusal and keeps their adena.
 #[test]
@@ -1146,76 +922,47 @@ fn arena_manager_charges_for_cp_recovery() {
     drain(&mut rx);
 
     // Broke: nothing is taken.
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script ArenaManager CPrecovery"),
-    );
-    assert_eq!(adena_of(&mut world, 8850), 0, "nothing to take");
+    event(&mut world, NPC_OID, "ArenaManager", "CPrecovery");
+    assert_eq!(adena_of(&world, 8850), 0, "nothing to take");
 
-    give_adena(&mut world, 8850, 5_000);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script ArenaManager CPrecovery"),
-    );
+    world.data.item_data = dist::items_owned();
+    give_item(&mut world, 8850, 990_001, ADENA, 5_000);
+    event(&mut world, NPC_OID, "ArenaManager", "CPrecovery");
     assert_eq!(
-        adena_of(&mut world, 8850),
+        adena_of(&world, 8850),
         4_000,
         "1000 adena for the CP recovery"
     );
 }
 
-/// The buff package costs 2000 adena and casts all six arena buffs.
+/// The buff package costs 2000 adena. Round 9: it is six trigger casts, so
+/// every buff lands; a cast with hit time each would leave only the last
+/// (Berserker Spirit) on.
 #[test]
 fn arena_manager_sells_the_buff_package() {
-    const ARENA_MANAGER: i32 = 31225;
-    let (mut world, _db, _l) = quest_test_world();
-    world.data.skill_data = dist::skills_owned();
-    add_test_npc(&mut world, NPC_OID, ARENA_MANAGER, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 8851, 60, 0, 0);
-    give_adena(&mut world, 8851, 5_000);
-    drain(&mut rx);
+    const PLAYER: i32 = 8851;
+    for manager in [31225, 31226] {
+        let (mut world, _db, _l) = quest_test_world();
+        world.data.skill_data = dist::skills_owned();
+        world.data.item_data = dist::items_owned();
+        add_test_npc(&mut world, NPC_OID, manager, "Folk", 70, 100, 0, 0);
+        let mut rx = ingame_player(&mut world, 1, PLAYER, 60, 0, 0);
+        give_item(&mut world, PLAYER, 990_001, ADENA, 5_000);
+        drain(&mut rx);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script ArenaManager Buff"),
-    );
-    assert_eq!(
-        adena_of(&mut world, 8851),
-        3_000,
-        "2000 adena for the package"
-    );
-    let casts = drain(&mut rx)
-        .iter()
-        .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
-        .count();
-    assert!(casts >= 6, "all six buffs are cast, saw {casts}");
-}
-
-/// Round 9: the package is six trigger casts, so every buff lands; a cast
-/// with hit time each would leave only the last (Berserker Spirit) on.
-#[test]
-fn arena_manager_buff_package_lands_all_six() {
-    const ARENA_MANAGER: i32 = 31226;
-    let (mut world, _db, _l) = quest_test_world();
-    world.data.skill_data = dist::skills_owned();
-    add_test_npc(&mut world, NPC_OID, ARENA_MANAGER, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 8852, 60, 0, 0);
-    give_adena(&mut world, 8852, 5_000);
-    drain(&mut rx);
-
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script ArenaManager Buff"),
-    );
-    for skill in [6805, 6806, 6807, 6808, 6804, 6812] {
-        assert!(
-            crate::game_loop::skills::abnormal::has_buff(&world, 8852, skill),
-            "arena buff {skill} is on"
-        );
+        event(&mut world, NPC_OID, "ArenaManager", "Buff");
+        assert_eq!(adena_of(&world, PLAYER), 3_000, "the package's price");
+        let casts = drain(&mut rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+            .count();
+        assert!(casts >= 6, "all six buffs are cast, saw {casts}");
+        for skill in [6805, 6806, 6807, 6808, 6804, 6812] {
+            assert!(
+                crate::game_loop::skills::abnormal::has_buff(&world, PLAYER, skill),
+                "manager {manager}: arena buff {skill} is on"
+            );
+        }
     }
 }
 
@@ -1286,23 +1033,12 @@ fn village_guards_stroll_around_their_post() {
 use crate::game_loop::commerce::multisell::handle_multi_sell_choose;
 use data::model::inventory::Inventory;
 
-/// `MultiSellChoose` body, with the enchant level the client echoes back for an
-/// item-paired row.
-fn choose_body(list_id: i32, entry_id: i32, amount: i64, enchant: i16) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(list_id);
-    w.write_i32(entry_id);
-    w.write_i64(amount);
-    w.write_i16(enchant);
-    w.write_i32(0); // augment 1
-    w.write_i32(0); // augment 2
-    w.write_i16(-2); // no attack attribute: `AttributeType.NONE`
-    for _ in 0..7 {
-        w.write_i16(0);
-    }
-    w.write_u8(0); // no soul crystal options
-    w.write_u8(0);
-    w.into_bytes()
+/// [`multisell_choose_body`] with the enchant level the client echoes back for
+/// an item-paired row.
+fn choose_enchanted_body(list_id: i32, entry_id: i32, amount: i64, enchant: i16) -> Vec<u8> {
+    let mut body = multisell_choose_body(list_id, entry_id, amount);
+    body[16..18].copy_from_slice(&enchant.to_le_bytes());
+    body
 }
 
 fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::PreparedRow> {
@@ -1426,7 +1162,7 @@ fn the_exchange_consumes_the_paired_instance() {
     handle_multi_sell_choose(
         &mut world,
         1,
-        &choose_body(EXCHANGE_LIST, plain_row as i32 + 1, 1, 0),
+        &choose_enchanted_body(EXCHANGE_LIST, plain_row as i32 + 1, 1, 0),
     );
 
     let inv = world.bag(8801);
@@ -1468,7 +1204,7 @@ fn a_mismatched_echo_is_refused() {
         handle_multi_sell_choose(
             &mut world,
             1,
-            &choose_body(EXCHANGE_LIST, 1, amount, enchant),
+            &choose_enchanted_body(EXCHANGE_LIST, 1, amount, enchant),
         );
 
         let inv = world.bag(8801);
@@ -1532,7 +1268,11 @@ fn maintain_enchantment_carries_the_enchant_over() {
         .position(|r| r.item_object_id == oid)
         .expect("the held weapon has a row");
 
-    handle_multi_sell_choose(&mut world, 1, &choose_body(1005, row as i32 + 1, 1, 7));
+    handle_multi_sell_choose(
+        &mut world,
+        1,
+        &choose_enchanted_body(1005, row as i32 + 1, 1, 7),
+    );
 
     let inv = world.bag(8802);
     let produced = inv

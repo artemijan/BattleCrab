@@ -6,7 +6,7 @@ use crate::game_loop::skills::skill_by_id;
 use data::model::components::combat::Overhit;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
-use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::skill::target::TargetType;
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
@@ -18,48 +18,15 @@ const WEAK_OVERHIT_SKILL: i32 = 8302;
 
 fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
     Skill {
-        without_action: false,
-        trait_type: model::skill::traits::TraitType::None,
-        item_consume_id: 0,
-        item_consume_count: 0,
         id,
-        level: 1,
         name: format!("Nuke {id}"),
-        operate_type: OperateType::Active,
-        is_continuous: false,
         target_type: TargetType::Enemy,
         magic_type: 1,
         magic_level: 40,
         effect_point: -100,
         cast_range: 900,
         effect_range: 1000,
-        hit_time: 0,
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 0,
-        reuse_delay_group: -1,
-        mp_consume: 0,
-        mp_initial_consume: 0,
-        hp_consume: 0,
-        abnormal_time: 0,
-        abnormal_level: 0,
-        abnormal_type: "NONE".into(),
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
         over_hit,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        can_be_dispelled: true,
-        is_debuff: false,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
         effects: vec![SkillEffect::MagicalDamage {
             power,
             debuff_modifier: 1.0,

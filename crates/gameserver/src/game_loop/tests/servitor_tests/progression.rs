@@ -4,44 +4,42 @@
 use super::*;
 
 /// `lifeTime <= 0` is Java's "no expiry" case (`Integer.MAX_VALUE`, commented
-/// "Classic hack. Resummon upon entering game."), and a positive one is stored
-/// as an absolute deadline.
+/// "Classic hack. Resummon upon entering game."): the upkeep tick never reaps
+/// such a servitor. A positive one is stored as an absolute deadline, and the
+/// tick ends the servitor once it has run out.
 #[test]
-fn life_time_zero_means_no_expiry() {
+fn a_servitor_passes_away_when_its_lifetime_expires() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
 
     let forever = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     assert_eq!(world.comp::<ServitorOf>(forever).expires_at_tick, u64::MAX);
+    world.tick += 10_000_000;
+    handle_life_tick(&mut world, forever);
+    assert_eq!(
+        first_servitor(&world, OWNER),
+        Some(forever),
+        "no deadline, no expiry"
+    );
 
     let timed = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let link = world.comp::<ServitorOf>(timed);
+    let link = *world.comp::<ServitorOf>(timed);
     assert_eq!(
         link.expires_at_tick,
         world.tick + 12_000,
         "1200 s at 10 ticks/s"
     );
     assert_eq!(link.life_time_secs, 1200);
-}
 
-/// The upkeep tick ends a servitor whose lifetime has run out.
-#[test]
-fn a_servitor_passes_away_when_its_lifetime_expires() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 60, 0, 0).unwrap();
-
-    // Just before the deadline it survives.
-    world.tick = world.comp::<ServitorOf>(oid).expires_at_tick - 1;
-    handle_life_tick(&mut world, oid);
+    world.tick = link.expires_at_tick - 1;
+    handle_life_tick(&mut world, timed);
     assert_eq!(
         first_servitor(&world, OWNER),
-        Some(oid),
+        Some(timed),
         "still here a tick early"
     );
-
     world.tick += 1;
-    handle_life_tick(&mut world, oid);
+    handle_life_tick(&mut world, timed);
     assert_eq!(
         first_servitor(&world, OWNER),
         None,
@@ -49,62 +47,33 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
     );
 }
 
-/// Java's "avoiding pet delevels due to exp per level values changed": a stored
-/// exp below what the pet's level now costs is raised to that level's floor,
-/// rather than the pet silently dropping a level when the curve is retuned.
-#[test]
-fn restored_exp_is_floored_at_the_level_cost() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    add_wolf_level_2(&mut world);
-    // Level 2 now costs 5000 exp; this row predates that and holds only 100.
-    put_saved(&mut world, saved_row(collar, 2, 100, 90, 42.0));
-    park_collar(&mut world, collar);
-
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    let pet = *world.comp::<PetOf>(pet_oid);
-    assert_eq!(pet.level, 2, "the pet keeps its level");
-    assert_eq!(pet.exp, 5_000, "exp is raised to the level's floor instead");
-}
-
-/// The pet's cut comes **out of** the owner's award, not on top of it.
+/// The pet's cut comes **out of** the owner's award, not on top of it: the
+/// owner keeps `get_exp_type` percent. With no pet, or out of range, the owner
+/// keeps the lot. `PlayerStat.addExpAndSp`: a dead pet in range earns nothing,
+/// but the owner's award is still cut.
 #[test]
 fn a_nearby_pet_takes_its_cut_from_the_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    summoned_pet(&mut world);
+    let split = |world: &World| split_exp_with_pet(world, OWNER, 1000.0, 100.0);
+    assert_eq!(split(&world), (1.0, 0.0, 0.0), "no pet");
 
-    let (owner_ratio, pet_exp, pet_sp) = split_exp_with_pet(&world, OWNER, 1000.0, 100.0);
+    let pet_oid = summoned_pet(&mut world);
+    let (owner_ratio, pet_exp, pet_sp) = split(&world);
     assert_eq!(owner_ratio, 0.73, "the owner keeps get_exp_type percent");
     assert!(
         (pet_exp - 270.0).abs() < 0.001,
         "the pet takes the remaining 27% ({pet_exp})"
     );
     assert!((pet_sp - 27.0).abs() < 0.001);
-}
 
-/// Out of range, the pet earns nothing and the owner keeps the lot.
-#[test]
-fn a_distant_pet_earns_nothing() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
+    world.vitals_mut(pet_oid).dead = true;
+    assert_eq!(split(&world), (0.73, 0.0, 0.0), "a dead pet");
+
+    world.vitals_mut(pet_oid).dead = false;
     world.position_mut(pet_oid).x += 10_000;
-
-    let (owner_ratio, pet_exp, _) = split_exp_with_pet(&world, OWNER, 1000.0, 100.0);
-    assert_eq!(owner_ratio, 1.0, "the owner keeps everything");
-    assert_eq!(pet_exp, 0.0);
-}
-
-/// With no pet at all the owner's award is untouched — the guard that keeps
-/// this change invisible to every player without one.
-#[test]
-fn no_pet_means_no_split() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let (owner_ratio, pet_exp, pet_sp) = split_exp_with_pet(&world, OWNER, 1000.0, 100.0);
-    assert_eq!((owner_ratio, pet_exp, pet_sp), (1.0, 0.0, 0.0));
+    let (owner_ratio, pet_exp, _) = split(&world);
+    assert_eq!((owner_ratio, pet_exp), (1.0, 0.0), "out of range");
 }
 
 /// **A starving pet earns nothing** — Java's `isUncontrollable()` guard in
@@ -125,19 +94,51 @@ fn a_starving_pet_earns_no_exp() {
     );
 }
 
-/// Crossing the level threshold levels the pet, and the food capacity moves
-/// with it.
+/// Crossing the level threshold levels the pet: its food capacity and combat
+/// stats grow with it, `PlayableStat.addLevel` refills HP and MP, and
+/// `getControlItem().setEnchantLevel(getLevel())` stamps the level onto the
+/// collar, which is how a collar advertises its pet without being summoned.
 #[test]
-fn a_pet_levels_when_it_earns_enough() {
+fn a_pet_that_levels_grows_stronger_and_is_refilled() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
+    let collar = world.comp::<PetOf>(pet_oid).collar_object_id;
     assert_eq!(world.comp::<PetOf>(pet_oid).level, 1);
+    let before = pcs(&world, pet_oid);
+    let hp_before = world.vitals(pet_oid).max_hp;
+    {
+        let v = world.vitals_mut(pet_oid);
+        v.cur_hp = v.max_hp as f64 / 2.0;
+        v.cur_mp = 1.0;
+    }
 
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
+
     let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!(pet.level, 2, "crossed the 5000-exp threshold");
     assert_eq!(pet.max_fed, 300, "food capacity follows the level");
+    let after = pcs(&world, pet_oid);
+    for (stat, was, is) in [
+        ("p.atk", before.p_atk, after.p_atk),
+        ("m.atk", before.m_atk, after.m_atk),
+        ("p.def", before.p_def, after.p_def),
+    ] {
+        assert!(is > was, "{stat} grew ({was} → {is})");
+    }
+    let v = world.vitals(pet_oid);
+    assert!(
+        v.max_hp > hp_before,
+        "max HP grew ({hp_before} → {})",
+        v.max_hp
+    );
+    assert_eq!(v.cur_hp, v.max_hp as f64, "full HP at the new level");
+    assert_eq!(v.cur_mp, v.max_mp as f64, "and full MP");
+    assert_eq!(
+        enchant_level(&world, OWNER, collar),
+        Some(2),
+        "the collar reads +2 once the pet hits level 2"
+    );
 }
 
 /// `Pet.spawnPet` and `PlayerStat.addLevel`: a `sync_level` species is
@@ -205,23 +206,6 @@ fn a_species_without_the_max_pet_level_row_earns_nothing() {
     assert_eq!((pet.level, pet.exp), (1, 0));
 }
 
-/// Java `getControlItem().setEnchantLevel(getLevel())` — the collar's enchant
-/// level *is* the pet's level, which is how a collar advertises its pet
-/// without being summoned.
-#[test]
-fn levelling_stamps_the_pets_level_onto_its_collar() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    wolf_with_exp_curve(&mut world);
-    park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).unwrap();
-
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    let enchant = enchant_level(&world, OWNER, collar).unwrap();
-    assert_eq!(enchant, 2, "the collar reads +2 once the pet hits level 2");
-}
-
 /// End-to-end through the real reward path: the helper being right is not
 /// enough if `add_exp_and_sp` never calls it. A pet out of range and a pet
 /// beside its owner must produce *different* owner awards from the same kill.
@@ -270,64 +254,6 @@ fn a_pets_stats_come_from_the_pet_table_not_the_npc_template() {
     assert_eq!(max_hp, 100, "the pet row's HP, not the template's 300");
 }
 
-/// The point of the whole slice: levelling has to make the pet *stronger*.
-/// Before this, the level number moved and every combat stat stayed put.
-#[test]
-fn levelling_makes_the_pet_stronger() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-
-    let before = pcs(&world, pet_oid);
-    let hp_before = world.vitals(pet_oid).max_hp;
-
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    assert_eq!(world.comp::<PetOf>(pet_oid).level, 2, "it levelled");
-
-    let after = pcs(&world, pet_oid);
-    let hp_after = world.vitals(pet_oid).max_hp;
-    assert!(
-        after.p_atk > before.p_atk,
-        "p.atk grew ({} → {})",
-        before.p_atk,
-        after.p_atk
-    );
-    assert!(
-        after.m_atk > before.m_atk,
-        "m.atk grew ({} → {})",
-        before.m_atk,
-        after.m_atk
-    );
-    assert!(
-        after.p_def > before.p_def,
-        "p.def grew ({} → {})",
-        before.p_def,
-        after.p_def
-    );
-    assert!(
-        hp_after > hp_before,
-        "max HP grew ({hp_before} → {hp_after})"
-    );
-}
-
-/// `PlayableStat.addLevel`: a level gained refills HP and MP.
-#[test]
-fn levelling_refills_hp_and_mp() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    {
-        let v = world.vitals_mut(pet_oid);
-        v.cur_hp = v.max_hp as f64 / 2.0;
-        v.cur_mp = 1.0;
-    }
-
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    let v = world.vitals(pet_oid);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "full HP at the new level");
-    assert_eq!(v.cur_mp, v.max_mp as f64, "and full MP");
-}
-
 /// `Pet.addExpAndSp` passes the exp on alone — a pet never gains SP — and the
 /// gain is announced as a long (`YOUR_PET_GAINED_S1_XP`, `addLong`).
 #[test]
@@ -350,20 +276,6 @@ fn a_pet_gains_exp_but_never_sp() {
     );
 }
 
-/// `PlayerStat.addExpAndSp`: a dead pet in range earns nothing, but the
-/// owner's award is still cut to `get_exp_type` percent.
-#[test]
-fn a_dead_pet_still_costs_its_owner_the_share() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    world.vitals_mut(pet_oid).dead = true;
-
-    let (owner_ratio, pet_exp, pet_sp) = split_exp_with_pet(&world, OWNER, 1000.0, 100.0);
-    assert_eq!(owner_ratio, 0.73);
-    assert_eq!((pet_exp, pet_sp), (0.0, 0.0));
-}
-
 /// A row missing a stat falls back to the NPC template rather than zeroing it.
 /// Without this a single datapack gap gives the pet 0 max HP — which is how
 /// this guard was found, when the shared fixture (no `org_hp`) produced a pet
@@ -373,9 +285,7 @@ fn a_missing_stat_row_falls_back_to_the_npc_template() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     // `give_collar`'s fixture carries no combat stats at all.
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    let pet_oid = plain_wolf(&mut world);
 
     let max_hp = world.vitals(pet_oid).max_hp;
     assert_eq!(max_hp, 300, "the NPC template's HP");
@@ -408,37 +318,6 @@ fn a_duel_death_costs_the_pet_no_experience() {
     );
 }
 
-/// Resurrection hands back a share of what death took, and consumes the
-/// record so a second revive restores nothing.
-#[test]
-fn resurrection_restores_a_share_of_the_lost_experience() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    let before_death = pet_exp(&world, pet_oid);
-
-    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    let after_death = pet_exp(&world, pet_oid);
-    let lost = before_death - after_death;
-    assert!(lost > 0);
-
-    pet_restore_exp(&mut world, pet_oid, 100.0);
-    assert_eq!(
-        pet_exp(&world, pet_oid),
-        before_death,
-        "a full-power revive restores all of it"
-    );
-
-    // The record is spent.
-    pet_restore_exp(&mut world, pet_oid, 100.0);
-    assert_eq!(
-        pet_exp(&world, pet_oid),
-        before_death,
-        "a second revive restores nothing more"
-    );
-}
-
 /// Accepting revives the pet and restores its lost experience.
 #[test]
 fn accepting_revives_the_pet_and_restores_its_exp() {
@@ -451,9 +330,7 @@ fn accepting_revives_the_pet_and_restores_its_exp() {
     let after_death = world.comp::<PetOf>(pet_oid).exp;
     assert!(after_death < before_death, "the penalty applied");
 
-    let reviver = OWNER + 5;
-    let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
-    crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
+    offer_pet_revival(&mut world, pet_oid);
     assert!(crate::game_loop::death::handle_revive_answer(
         &mut world, OWNER, true
     ));
@@ -604,9 +481,7 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
         );
         world.data.pet_data.insert_for_test(t);
     }
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
     // Far below the Great Wolf's 1,000,000 for level 55, but above level 10's.
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 4_000);
 
@@ -651,50 +526,15 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     // Right level, wrong button: `evolve 3` is the Baby Buffalo line. The
     // buffalo has to *exist* in pet data, or the refusal would come from the
     // missing lookup rather than from the species check.
-    world
-        .data
-        .pet_data
-        .insert_for_test(data::pet_data::PetTemplate {
-            npc_id: 12780,
-            item_id: 6648,
-            food: vec![2515],
-            hungry_limit: 55,
-            load: 54_510,
-            levels: [(
-                55,
-                data::pet_data::PetLevel {
-                    max_meal: 300,
-                    exp: 1_000_000,
-                    ..Default::default()
-                },
-            )]
-            .into_iter()
-            .collect(),
-            sync_level: false,
-            skills: Vec::new(),
-        });
-    world
-        .data
-        .pet_data
-        .insert_for_test(data::pet_data::PetTemplate {
-            npc_id: 16034,
-            item_id: 10311,
-            food: vec![2515],
-            hungry_limit: 55,
-            load: 54_510,
-            levels: [(
-                55,
-                data::pet_data::PetLevel {
-                    max_meal: 300,
-                    exp: 1_000_000,
-                    ..Default::default()
-                },
-            )]
-            .into_iter()
-            .collect(),
-            sync_level: false,
-            skills: Vec::new(),
-        });
+    for (npc_id, collar) in [(12780, 6648), (16034, 10311)] {
+        let level_55 = data::pet_data::PetLevel {
+            max_meal: 300,
+            exp: 1_000_000,
+            ..Default::default()
+        };
+        let t = pet_template(npc_id, collar, [(55, level_55)]);
+        world.data.pet_data.insert_for_test(t);
+    }
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 1_150_000);
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 3");
     assert_eq!(held(&world), 0, "a wolf is not a buffalo");

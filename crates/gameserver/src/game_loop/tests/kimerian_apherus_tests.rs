@@ -4,7 +4,9 @@
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;
-use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, open_chat, ti_world};
+use crate::game_loop::testutils::story::{
+    PLAYER, complete, inner, kill, npc_here, open_chat, ti_world,
+};
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InstanceSpawn;
 
@@ -18,32 +20,8 @@ const KEY: i32 = 17373;
 const DOOR: i32 = 26210041;
 const ZONE: i32 = 60060;
 
-fn pass(world: &mut World, seconds: u64) {
-    for _ in 0..seconds {
-        advance_world(world, 10);
-        quests::dispatch::handle_creature_see_sweep(world);
-    }
-}
-
-fn here(world: &World, npc_id: i32) -> Vec<i32> {
-    let id = instance_of(world, PLAYER);
-    let Some(instance) = world.instances.get(id) else {
-        return Vec::new();
-    };
-    let mut found: Vec<i32> = instance
-        .npcs
-        .iter()
-        .copied()
-        .filter(|&o| {
-            game_loop::npc::npc_id_of(world, o) == Some(npc_id)
-                && !game_loop::helpers::is_dead(world, o)
-        })
-        .collect();
-    found.sort();
-    found
-}
-
-fn stand_at(world: &mut World, npc: i32) {
+/// Teleported there and arrived, so the instance and its zones notice.
+fn teleport_onto(world: &mut World, npc: i32) {
     let p = *world.position(npc);
     game_loop::combat::death::teleport_player(world, PLAYER, p.x, p.y, p.z);
     game_loop::death::handle_appearing(world, 1);
@@ -101,7 +79,7 @@ fn kimerian_the_way_in() {
         }
     }
     assert!(placed > 50, "{placed}");
-    assert_eq!(here(&world, GHOST).len(), 4, "the escort");
+    assert_eq!(inner(&world, GHOST).len(), 4, "the escort");
 }
 
 /// Glimmer once, the flute's four fairies once, and the images on the way.
@@ -109,8 +87,8 @@ fn kimerian_the_way_in() {
 fn kimerian_help_and_traps() {
     let (mut world, mut rx) = ti_world(92);
     enter(&mut world);
-    let noeti = here(&world, 33098)[0];
-    stand_at(&mut world, noeti);
+    let noeti = inner(&world, 33098)[0];
+    teleport_onto(&mut world, noeti);
     for _ in 0..2 {
         open_chat(&mut world, noeti);
         assert_eq!(item_count(&world, PLAYER, 17374), 10);
@@ -119,15 +97,15 @@ fn kimerian_help_and_traps() {
     event(&mut world, noeti, SCRIPT, "giveFlute");
     assert!(any_html(&mut rx).contains("don't think you have"));
     give_item(&mut world, PLAYER, 990_030, 17378, 2);
-    let rebels = here(&world, 32913).len();
+    let rebels = inner(&world, 32913).len();
     for _ in 0..2 {
         event(&mut world, noeti, SCRIPT, "giveFlute");
     }
-    assert_eq!(here(&world, 32913).len(), rebels + 4);
+    assert_eq!(inner(&world, 32913).len(), rebels + 4);
     assert_eq!(item_count(&world, PLAYER, 17378), 1);
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
 
-    let watchers = here(&world, 33137);
+    let watchers = inner(&world, 33137);
     let param = |world: &World, npc: i32, name: &str| {
         let line = world.comp::<InstanceSpawn>(npc);
         world.data.instance_templates.get(161).unwrap().groups[line.group_idx].npcs[line.npc_idx]
@@ -139,22 +117,22 @@ fn kimerian_help_and_traps() {
         .iter()
         .find(|&&w| param(&world, w, "trap").as_deref() == Some("2"))
         .unwrap();
-    let third = here(&world, 33396)[0];
+    let third = inner(&world, 33396)[0];
     for (spot, witches, rogues) in [(trap, 2, 1), (third, 1, 1)] {
-        let before = (here(&world, 25740).len(), here(&world, 25736).len());
-        let ghosts = here(&world, GHOST).len();
-        stand_at(&mut world, spot);
-        pass(&mut world, 1);
-        assert_eq!(here(&world, GHOST).len(), ghosts + 1, "the image");
+        let before = (inner(&world, 25740).len(), inner(&world, 25736).len());
+        let ghosts = inner(&world, GHOST).len();
+        teleport_onto(&mut world, spot);
+        pass_with_sweeps(&mut world, 1);
+        assert_eq!(inner(&world, GHOST).len(), ghosts + 1, "the image");
         assert_eq!(
-            (here(&world, 25740).len(), here(&world, 25736).len()),
+            (inner(&world, 25740).len(), inner(&world, 25736).len()),
             (before.0 + witches, before.1 + rogues)
         );
-        pass(&mut world, 8);
-        assert_eq!(here(&world, GHOST).len(), ghosts, "gone");
+        pass_with_sweeps(&mut world, 8);
+        assert_eq!(inner(&world, GHOST).len(), ghosts, "gone");
     }
     // The helpers came along.
-    let rebel = here(&world, 32913)[0];
+    let rebel = inner(&world, 32913)[0];
     assert!(crate::game_loop::space::distance::within_2d(
         &world, PLAYER, rebel, 1100.0
     ));
@@ -167,14 +145,14 @@ fn kimerian_illusion_and_flight() {
     for by_kills in [true, false] {
         let (mut world, mut rx) = ti_world(92);
         enter(&mut world);
-        let kimerian = here(&world, KIMERIAN)[0];
-        let escort = here(&world, GHOST);
+        let kimerian = inner(&world, KIMERIAN)[0];
+        let escort = inner(&world, GHOST);
         let vitals = world.vitals_mut(kimerian);
         vitals.cur_hp = f64::from(vitals.max_hp) * 0.4;
         for _ in 0..2 {
             quests::notify_attack(&mut world, PLAYER, kimerian, KIMERIAN, None, false, 1.0);
         }
-        let ghosts: Vec<i32> = here(&world, GHOST)
+        let ghosts: Vec<i32> = inner(&world, GHOST)
             .into_iter()
             .filter(|g| !escort.contains(g))
             .collect();
@@ -200,11 +178,11 @@ fn kimerian_illusion_and_flight() {
         slay(&mut world, PLAYER, kimerian);
         assert_eq!(quest_cond(&world, PLAYER, Q10306), Some(2));
         advance_world(&mut world, 45);
-        assert_eq!(here(&world, 25747).len(), 1);
+        assert_eq!(inner(&world, 25747).len(), 1);
         advance_world(&mut world, 30);
-        assert!(here(&world, 25747).is_empty());
-        let noeti = here(&world, 33131)[0];
-        stand_at(&mut world, noeti);
+        assert!(inner(&world, 25747).is_empty());
+        let noeti = inner(&world, 33131)[0];
+        teleport_onto(&mut world, noeti);
         drain(&mut rx);
         open_chat(&mut world, noeti);
         assert!(any_html(&mut rx).contains("bypass -h Script KimerianCommon zdrhamCus"));
@@ -224,7 +202,7 @@ fn apherus_lookout_packages() {
         .collect();
     assert_eq!(packages.len(), 3);
     for (package, roll, keys) in [(packages[0], 7, 0), (packages[1], 6, 1)] {
-        stand_at(&mut world, package);
+        teleport_onto(&mut world, package);
         open_chat(&mut world, package);
         world.force_rolls([roll]);
         event(&mut world, package, "ApherusLookout", "open_bag");
@@ -273,7 +251,7 @@ fn apherus_prison() {
         "to town"
     );
 
-    stand_at(&mut world, gate);
+    teleport_onto(&mut world, gate);
     world.force_rolls([61]);
     open_chat(&mut world, gate);
     world.clear_forced_rolls();

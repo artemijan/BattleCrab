@@ -14,7 +14,6 @@ use super::*;
 /// in `handle_skill_finish`) and forces the land roll to fail.
 #[test]
 fn resisted_debuff_still_aggros_monster() {
-    use model::components::skills::SkillBook;
     use model::npc::{AggroList, NpcAi, NpcIntention};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -22,16 +21,11 @@ fn resisted_debuff_still_aggros_monster() {
     let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
 
     // Teach the caster Decrease Speed (1160) so the network cast path accepts it.
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&3001)
-        .unwrap()
-        .0
-        .insert(1160, 1);
+    world.comp_mut::<SkillBook>(3001).0.insert(1160, 1);
 
     // Target the mob, then cast the debuff, forcing the resist (crit roll 0,
-    // land roll 90 ≥ the 90 rate → resisted, as in `single_target_debuff_
-    // resisted_leaves_target_and_reports`).
+    // land roll 90 ≥ the 90 rate → resisted, as in
+    // `a_single_target_debuff_lands_or_is_resisted_and_reports_it`).
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
     world.force_rolls([0, 90]);
@@ -157,59 +151,45 @@ mod hate_effects {
 
     /// **An aggro-shedding skill must not wake the mob it just calmed.** Java
     /// gates `callSkill`'s `EVT_ATTACKED` notify on
-    /// `!skill.hasEffectType(HATE)`; the port used to skip the gate (the note
-    /// claimed no HATE effect was modelled, which stopped being true when
-    /// `DeleteHate`/`DeleteHateOfMe` landed). The result was Bluff and Forget
-    /// re-aggroing the mob on the same cast that made it forget you.
+    /// `!skill.hasEffectType(HATE)`; the port used to skip the gate, and Bluff
+    /// and Forget re-aggroed the mob on the same cast that made it forget you.
+    /// An ordinary debuff *does* wake it.
     ///
-    /// The hate *addition* is not gated — Bluff really does carry
+    /// The hate *addition* is not gated: Bluff really does carry
     /// `effectPoint -1`, so 1 hate is still added. Only the wake is skipped.
     #[test]
-    fn a_hate_shedding_skill_does_not_wake_the_mob() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    fn a_bad_skill_wakes_the_mob_unless_it_sheds_hate() {
+        for (name, effect, sheds_hate, hate) in [
+            (
+                "Bluff",
+                SkillEffect::DeleteHateOfMe { chance: 0 },
+                true,
+                1.0,
+            ),
+            // `EVT_ATTACKED` adds 1 of its own.
+            ("Plain Debuff", SkillEffect::Root, false, 2.0),
+        ] {
+            let (mut world, _db_rx, _link_rx) = combat_test_world();
+            let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+            let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+            let mut skill = hate_skill(&world, 9600, name, effect);
+            skill.effect_point = -1;
+            assert!(skill.is_bad(), "{name} reaches the gate");
+            assert_eq!(skill.has_hate_effect(), sheds_hate, "{name}");
 
-        // An idle mob, and a Bluff-shaped skill: DeleteHateOfMe + effectPoint -1.
-        let mut bluff = hate_skill(
-            &world,
-            9600,
-            "Bluff",
-            SkillEffect::DeleteHateOfMe { chance: 0 },
-        );
-        bluff.effect_point = -1;
-        assert!(bluff.has_hate_effect());
-        assert!(bluff.is_bad(), "still a bad skill, so it reaches the gate");
+            apply_bad_skill_aggro_for_test(&mut world, 3001, npc_oid, &skill);
 
-        apply_bad_skill_aggro_for_test(&mut world, 3001, npc_oid, &bluff);
-
-        let ai = world.comp::<NpcAi>(npc_oid);
-        assert_ne!(
-            ai.intention,
-            NpcIntention::Attack,
-            "the mob was not woken by the skill that calmed it"
-        );
-        // The -effectPoint hate still landed.
-        assert_eq!(
-            world.comp::<AggroList>(npc_oid).0[&3001].hate,
-            1.0,
-            "only the AI wake is suppressed, not the hate"
-        );
-    }
-
-    /// The control: the very same call with an ordinary debuff *does* wake it.
-    #[test]
-    fn an_ordinary_bad_skill_still_wakes_the_mob() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-
-        let mut plain = hate_skill(&world, 9601, "Plain Debuff", SkillEffect::Root);
-        plain.effect_point = -1;
-        assert!(!plain.has_hate_effect());
-
-        apply_bad_skill_aggro_for_test(&mut world, 3001, npc_oid, &plain);
-        assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Attack,);
+            assert_eq!(
+                world.comp::<NpcAi>(npc_oid).intention == NpcIntention::Attack,
+                !sheds_hate,
+                "{name}: the mob is woken"
+            );
+            assert_eq!(
+                world.comp::<AggroList>(npc_oid).0[&3001].hate,
+                hate,
+                "{name}: only the AI wake is suppressed, not the hate"
+            );
+        }
     }
 
     /// `DeleteTopAgro` (Mischief 10526): only the most-hated entry drops, to
@@ -294,10 +274,8 @@ mod hate_effects {
     /// Serenade (1273), Trick (11), Bluff (358) and Forget (1156).
     #[test]
     fn a_hate_wipe_is_gated_on_the_level_difference_not_a_flat_roll() {
-        use data::model::npc::Npc;
-
         let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
         let skill = {
             let mut s = hate_skill(
@@ -328,9 +306,7 @@ mod hate_effects {
 
         let wiped_at_level = |world: &mut World, oid_offset: i32, npc_id: i32| -> bool {
             let npc_oid = NPC_OID + 30 + oid_offset;
-            let (npc, extra) = Npc::for_test(npc_oid, npc_id, 0, 0, 0, 1_000_000, 30);
-            world.npc_regions.insert(extra.1.0, npc_oid);
-            world.objects.spawn(npc_oid, (npc, extra));
+            add_test_npc(world, npc_oid, npc_id, "Monster", 5, 0, 0, 0);
             add_hate(world, npc_oid, 3001, 50.0, 50.0);
             // The effect's own roll (a hate effect rolls no magic crit).
             world.clear_forced_rolls();
@@ -358,7 +334,6 @@ mod hate_effects {
             !wiped_at_level(&mut world, 1, 40002),
             "far above it the same roll fails — a flat roll could not tell them apart"
         );
-        let _ = &mut a_rx;
     }
 
     /// `DeleteHateOfMe` (Bluff 358/Forget 1156/Trick 11): chance-rolled,

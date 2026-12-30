@@ -23,11 +23,6 @@ fn world_with_servitor_at(x: i32) -> World {
     world
 }
 
-fn at(world: &World) -> (i32, i32) {
-    let p = crate::game_loop::space::position::maybe_position(world, PLAYER).unwrap();
-    (p.x, p.y)
-}
-
 fn cast_return(world: &mut World) {
     let skill = Skill {
         id: 9823,
@@ -42,29 +37,25 @@ fn cast_return(world: &mut World) {
 }
 
 /// The servitor faces heading 0, so "behind" it is 25 units back along x.
+/// `distance` 700: one unit inside it dashes; at 700 (`>=`), or with no
+/// servitor, nothing moves.
 #[test]
-fn return_lands_behind_the_servitor() {
-    let mut world = world_with_servitor_at(500);
-    cast_return(&mut world);
-    assert_eq!(at(&world), (475, 0));
-}
-
-/// `distance` 700: one unit inside it dashes; at 700 (`>=`) nothing moves.
-#[test]
-fn return_refuses_a_servitor_out_of_range() {
-    let mut world = world_with_servitor_at(699);
-    cast_return(&mut world);
-    assert_eq!(at(&world), (674, 0));
-
-    let mut world = world_with_servitor_at(700);
-    cast_return(&mut world);
-    assert_eq!(at(&world), (0, 0));
-}
-
-#[test]
-fn return_without_a_servitor_does_nothing() {
-    let mut world = world_with_servitor_at(500);
-    world.objects.remove_component::<SummonRef>(&PLAYER);
-    cast_return(&mut world);
-    assert_eq!(at(&world), (0, 0));
+fn return_lands_behind_a_servitor_in_range() {
+    for (servitor_x, has_servitor, lands) in [
+        (500, true, 475),
+        (699, true, 674),
+        (700, true, 0),
+        (500, false, 0),
+    ] {
+        let mut world = world_with_servitor_at(servitor_x);
+        if !has_servitor {
+            world.objects.remove_component::<SummonRef>(&PLAYER);
+        }
+        cast_return(&mut world);
+        assert_eq!(
+            pos(&world, PLAYER),
+            (lands, 0),
+            "servitor at {servitor_x}: {has_servitor}"
+        );
+    }
 }

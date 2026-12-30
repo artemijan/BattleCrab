@@ -4,7 +4,9 @@
 //! (10398, 10399, 10708; 10780, 10781).
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, stand_at, ti_world};
+use crate::game_loop::testutils::story::{
+    PLAYER, complete, kill, kill_until, letter, npc_here, stand_at, ti_world,
+};
 
 const Q745: &str = "Q00745_TheOutlawsAreIncoming";
 const Q10397: &str = "Q10397_KekropusLetterASuspiciousBadge";
@@ -26,10 +28,6 @@ const ANDY: i32 = 33845;
 const BACON: i32 = 33846;
 const HOLINT: i32 = 30191;
 const BARRIER_ENFORCER: i32 = 33960;
-
-fn npcs_of(world: &World, id: i32) -> usize {
-    world.npcs_by_id.get(&id).map_or(0, Vec::len)
-}
 
 /// 745 needs a subclass; Kelios's button works only at the first step
 /// (F177); Mouen pays for 20 + 50 + 80 drops.
@@ -90,17 +88,16 @@ fn q10707_flames_of_sorrow() {
     event(&mut world, leo, Q10707, "33863-03.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10707), Some(1));
     event(&mut world, leo, Q10707, "spawnMonster");
-    assert_eq!(npcs_of(&world, LEO), 1, "F178: Leo stays");
-    assert_eq!(npcs_of(&world, VENGEFUL_SPIRIT), 0);
+    assert_eq!(npc_count(&mut world, LEO), 1, "F178: Leo stays");
+    assert_eq!(npc_count(&mut world, VENGEFUL_SPIRIT), 0);
     let fire = npc_here(&mut world, WARNING_FIRE);
     event(&mut world, fire, Q10707, "spawnMonster");
-    assert_eq!(npcs_of(&world, VENGEFUL_SPIRIT), 1, "the spirit comes");
-    for _ in 0..200 {
-        if quest_cond(&world, PLAYER, Q10707) == Some(2) {
-            break;
-        }
-        kill(&mut world, VENGEFUL_SPIRIT);
-    }
+    assert_eq!(
+        npc_count(&mut world, VENGEFUL_SPIRIT),
+        1,
+        "the spirit comes"
+    );
+    kill_until(&mut world, Q10707, VENGEFUL_SPIRIT, 1);
     assert_eq!(item_count(&world, PLAYER, 39508), 5);
     event(&mut world, leo, Q10707, "33863-06.html");
     assert!(quest_completed(&world, PLAYER, Q10707));
@@ -114,12 +111,7 @@ fn q10397_to_q10708_the_giants_alphabet() {
     drain(&mut rx);
     crate::game_loop::quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10397);
     assert_eq!(quest_cond(&world, PLAYER, Q10397), Some(1));
-    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
-        &mut world,
-        1,
-        "Q10397_teleport",
-        true,
-    );
+    letter(&mut world, 10397);
     assert_eq!(quest_cond(&world, PLAYER, Q10397), Some(2));
     let mouen = npc_here(&mut world, MOUEN);
     stand_at(&mut world, mouen);
@@ -144,12 +136,8 @@ fn q10397_to_q10708_the_giants_alphabet() {
     );
     talk(&mut world, andy, Q10398);
     event(&mut world, andy, Q10398, "33845-03.html");
-    for _ in 0..500 {
-        if quest_cond(&world, PLAYER, Q10398) == Some(2) {
-            break;
-        }
-        kill(&mut world, 23305);
-    }
+    assert_eq!(quest_cond(&world, PLAYER, Q10398), Some(1));
+    kill_until(&mut world, Q10398, 23305, 1);
     assert_eq!(quest_cond(&world, PLAYER, Q10398), Some(2));
     event(&mut world, bacon, Q10398, "33846-03.html");
     assert!(quest_completed(&world, PLAYER, Q10398));
@@ -177,8 +165,8 @@ fn q10397_to_q10708_the_giants_alphabet() {
     let enforcer = npc_here(&mut world, BARRIER_ENFORCER);
     event(&mut world, enforcer, Q10708, "activateKey");
     assert_eq!(quest_cond(&world, PLAYER, Q10708), Some(2));
-    assert_eq!(npcs_of(&world, 27519), 3, "three Laikels");
-    assert_eq!(npcs_of(&world, 27523), 2, "two Sealbreakers");
+    assert_eq!(npc_count(&mut world, 27519), 3, "three Laikels");
+    assert_eq!(npc_count(&mut world, 27523), 2, "two Sealbreakers");
     event(&mut world, bacon, Q10708, "33846-06.html");
     assert!(quest_completed(&world, PLAYER, Q10708));
 }
@@ -192,12 +180,7 @@ fn q10779_to_q10781_the_ertheia_barrier() {
     drain(&mut rx);
     crate::game_loop::quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10779);
     assert_eq!(quest_cond(&world, PLAYER, Q10779), Some(1));
-    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
-        &mut world,
-        1,
-        "Q10779_teleport",
-        true,
-    );
+    letter(&mut world, 10779);
     assert_eq!(quest_cond(&world, PLAYER, Q10779), Some(2));
     let holint = npc_here(&mut world, HOLINT);
     stand_at(&mut world, holint);

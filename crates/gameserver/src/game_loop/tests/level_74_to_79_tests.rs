@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, kill, kill_until, letter, npc_here, stand_at, ti_world,
+    PLAYER, kill, kill_until, letter, new_day, npc_here, stand_at, ti_world,
 };
 
 const Q13: &str = "Q00013_ParcelDelivery";
@@ -85,7 +85,7 @@ fn q10273_and_q10274_lekons_lessons() {
     assert_eq!(item_count(&world, PLAYER, 13553), 1, "the falcon's reward");
     event(&mut world, lekon, Q10273, "32557-10.html");
     assert_eq!(
-        world.comp::<model::components::social::Quests>(PLAYER).0[Q10273].get_int("transform"),
+        quest_var_int(&world, PLAYER, Q10273, "transform"),
         0,
         "F197: no form after the quest"
     );
@@ -137,13 +137,10 @@ fn adventurer_daily(quest: &str, payer: i32, monster: i32, (item, needed): (i32,
     assert_eq!(item_count(&world, PLAYER, item), 0);
 }
 
+/// 488 and 489: the adventurer sends them out, the other NPC pays.
 #[test]
-fn q488_wonders_of_caring() {
+fn the_adventurers_dailies() {
     adventurer_daily(Q488, 32880, 20965, (19500, 50));
-}
-
-#[test]
-fn q489_in_this_quiet_place() {
     adventurer_daily(Q489, 31280, 21646, (19501, 77));
 }
 
@@ -240,8 +237,7 @@ fn q553_counts_a_won_olympiad_match() {
         world.olympiad.matches[0].state > MatchState::GameStopped,
         "match resolved"
     );
-    let streak =
-        world.comp::<model::components::social::Quests>(PLAYER).0[Q553].get_int("undefeatable");
+    let streak = quest_var_int(&world, PLAYER, Q553, "undefeatable");
     assert_eq!(streak, 1);
 }
 
@@ -592,17 +588,6 @@ const Q61: &str = "Q00061_LawEnforcement";
 const Q764: &str = "Q00764_WeakeningTheVarkaSilenosForces";
 const Q765: &str = "Q00765_WeakeningTheKetraOrcForces";
 const Q901: &str = "Q00901_HowLavasaurusesAreMade";
-
-/// The day is over: the daily may be taken again.
-fn new_day(world: &mut World, quest: &str) {
-    world
-        .comp_mut::<model::components::social::Quests>(PLAYER)
-        .0
-        .get_mut(quest)
-        .unwrap()
-        .vars
-        .insert(data::model::quest::RESTART_VAR.into(), "0".into());
-}
 
 /// 61: Liane, Pantheon's museum, Kekropus, then Eindburgh makes the
 /// Inspector a Judicator. F201: not while another class is active.

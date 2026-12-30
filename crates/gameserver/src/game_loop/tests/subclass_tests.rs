@@ -30,158 +30,96 @@ fn p(world: &World) -> &Player {
 
 #[test]
 fn adding_a_subclass_takes_the_first_slot_at_the_base_level() {
-    let (mut world, _db, _l) = sub_world();
+    let (mut world, mut db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let start = world.cfg.character.base_subclass_level;
+    drain_db(&mut db);
 
     let index = add_subclass(&mut world, PLAYER, 3).expect("added");
 
     assert_eq!(index, 1, "slots are dense, starting at 1");
     let sub = p(&world).subclasses[0];
     assert_eq!(sub.class_id, 3);
-    assert_eq!(
-        sub.level, world.cfg.character.base_subclass_level,
-        "a subclass starts at 40"
-    );
+    assert_eq!(sub.level, start, "a subclass starts at 40");
     assert_eq!(p(&world).class_index, 0, "adding does not switch to it");
-}
-
-#[test]
-fn the_base_class_cannot_be_taken_as_a_subclass() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let base = p(&world).base_class_id;
-
-    assert_eq!(
-        add_subclass(&mut world, PLAYER, base),
-        Err(AddError::AlreadyHave)
+    assert!(
+        drain_db(&mut db).iter().any(|c| matches!(
+            c,
+            db::DbCommand::StoreSubClass { class_id: 3, class_index: 1, level, .. }
+                if *level == start
+        )),
+        "the new slot must reach the DB"
     );
 }
 
 #[test]
-fn the_same_subclass_cannot_be_taken_twice() {
+fn what_cannot_be_taken_as_a_subclass() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-
-    assert_eq!(
-        add_subclass(&mut world, PLAYER, 3),
-        Err(AddError::AlreadyHave)
-    );
-}
-
-#[test]
-fn slots_are_capped_by_max_subclass() {
-    let (mut world, _db, _l) = sub_world();
     world.cfg.character.max_subclass = 2;
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-    add_subclass(&mut world, PLAYER, 4).unwrap();
+    let base = p(&world).base_class_id;
+    let add = |world: &mut World, class, index| add_subclass_at(world, PLAYER, class, index, false);
 
+    let already = Err(AddError::AlreadyHave);
+    assert_eq!(add(&mut world, base, 1), already, "the base class");
+    let unknown = Err(AddError::UnknownClass);
+    assert_eq!(add(&mut world, 9999, 1), unknown);
+    let full = Err(AddError::SlotsFull);
+    assert_eq!(add(&mut world, 3, 0), full, "index 0 is the base's");
+
+    add(&mut world, 3, 2).unwrap();
+    assert_eq!(add(&mut world, 3, 1), already, "a class twice");
+    assert_eq!(add(&mut world, 4, 2), full, "a taken index");
+
+    // `MaxSubclass` slots, and no more by either way.
+    assert_eq!(add_subclass(&mut world, PLAYER, 4), Ok(1));
+    assert_eq!(add(&mut world, 5, 3), full);
     assert_eq!(
         add_subclass(&mut world, PLAYER, 5),
         Err(AddError::SlotsFull)
     );
 }
 
+/// Every class keeps its own level: base, to a subclass, on to another and all
+/// the way back.
 #[test]
-fn an_unknown_class_is_refused() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    assert_eq!(
-        add_subclass(&mut world, PLAYER, 9999),
-        Err(AddError::UnknownClass)
-    );
-}
-
-#[test]
-fn switching_to_a_subclass_swaps_class_and_level() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-
-    assert!(set_active_class(&mut world, PLAYER, 1));
-
-    assert_eq!(p(&world).class_index, 1);
-    assert_eq!(p(&world).class_id, 3, "now playing the subclass");
-    assert_eq!(p(&world).level, world.cfg.character.base_subclass_level);
-}
-
-#[test]
-fn switching_back_restores_the_base_class_progress() {
-    // The point of banking: the base class's level must survive a round trip
-    // through a level-40 subclass.
+fn a_switch_swaps_class_and_level_and_banks_the_old_ones() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let base_class = p(&world).base_class_id;
+    let start = world.cfg.character.base_subclass_level;
     // Put the base class on a distinctive level.
     crate::game_loop::death::set_level(&mut world, PLAYER, 7);
     let base_level = p(&world).level;
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-
-    set_active_class(&mut world, PLAYER, 1);
-    assert_eq!(p(&world).level, world.cfg.character.base_subclass_level);
-    set_active_class(&mut world, PLAYER, 0);
-
-    assert_eq!(p(&world).class_index, 0);
-    assert_eq!(p(&world).class_id, base_class);
-    assert_eq!(p(&world).level, base_level, "the base level came back");
-}
-
-#[test]
-fn subclass_progress_is_banked_across_a_switch() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    assert_ne!(base_level, start);
     add_subclass(&mut world, PLAYER, 3).unwrap();
     add_subclass(&mut world, PLAYER, 4).unwrap();
-    set_active_class(&mut world, PLAYER, 1);
-    // Level the subclass up while it is active.
+    let playing = |world: &World| {
+        let p = p(world);
+        (p.class_index, p.class_id, p.level)
+    };
+
+    assert!(set_active_class(&mut world, PLAYER, 1));
+    assert_eq!(playing(&world), (1, 3, start), "onto the subclass");
+
+    // Level it up while it is active.
     crate::game_loop::death::set_level(&mut world, PLAYER, 45);
-
-    set_active_class(&mut world, PLAYER, 2); // away
-    set_active_class(&mut world, PLAYER, 1); // and back
-
-    assert_eq!(p(&world).level, 45, "slot 1 kept its own level");
+    set_active_class(&mut world, PLAYER, 2);
+    assert_eq!(playing(&world), (2, 4, start), "onto the second");
+    set_active_class(&mut world, PLAYER, 1);
+    assert_eq!(playing(&world), (1, 3, 45), "slot 1 kept its own level");
+    set_active_class(&mut world, PLAYER, 0);
+    assert_eq!(playing(&world), (0, base_class, base_level), "back");
 }
 
 #[test]
-fn switching_to_a_slot_that_does_not_exist_fails() {
+fn a_switch_to_no_slot_or_to_the_active_one_is_refused() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    assert!(!set_active_class(&mut world, PLAYER, 3), "no such slot");
-    assert_eq!(
-        p(&world).class_index,
-        0,
-        "and the active class is untouched"
-    );
-}
-
-#[test]
-fn switching_to_the_already_active_class_is_a_no_op() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    assert!(!set_active_class(&mut world, PLAYER, 0));
-}
-
-#[test]
-fn adding_a_subclass_is_persisted() {
-    let (mut world, mut db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let _ = drain_db(&mut db);
-
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-
-    let cmds = drain_db(&mut db);
-    assert!(
-        cmds.iter().any(|c| matches!(
-            c,
-            db::DbCommand::StoreSubClass { class_id: 3, class_index: 1, level, .. }
-                if *level == world.cfg.character.base_subclass_level
-        )),
-        "the new slot must reach the DB"
-    );
+    for index in [3, 0] {
+        assert!(!set_active_class(&mut world, PLAYER, index), "to {index}");
+        assert_eq!(p(&world).class_index, 0, "the active class is untouched");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -195,73 +133,58 @@ fn learn_by_hand(world: &mut World, skill_id: i32) {
     world.comp_mut::<SkillBook>(PLAYER).0.insert(skill_id, 3);
 }
 
+/// Before per-index books, a switch re-derived only the auto-granted tree, so
+/// anything learned by hand vanished.
 #[test]
-fn a_hand_learned_skill_survives_a_switch_away_and_back() {
-    // The gap this slice closes: before per-index books, a switch re-derived
-    // only the auto-granted tree, so anything learned by hand vanished.
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-    learn_by_hand(&mut world, 7777);
-
-    set_active_class(&mut world, PLAYER, 1);
-    assert!(
-        !knows(&world, 7777, PLAYER),
-        "the subclass has its own, empty book"
-    );
-    set_active_class(&mut world, PLAYER, 0);
-
-    assert!(
-        knows(&world, 7777, PLAYER),
-        "the base class got its hand-learned skill back"
-    );
-}
-
-#[test]
-fn each_slot_keeps_its_own_skills() {
+fn each_slot_keeps_its_own_hand_learned_skills() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass(&mut world, PLAYER, 3).unwrap();
     add_subclass(&mut world, PLAYER, 4).unwrap();
+    const LEARNED: [i32; 3] = [7777, 8001, 8002];
+    for slot in [0, 1, 2] {
+        set_active_class(&mut world, PLAYER, slot);
+        learn_by_hand(&mut world, LEARNED[slot as usize]);
+    }
 
-    set_active_class(&mut world, PLAYER, 1);
-    learn_by_hand(&mut world, 8001);
-    set_active_class(&mut world, PLAYER, 2);
-    learn_by_hand(&mut world, 8002);
-
-    assert!(knows(&world, 8002, PLAYER), "slot 2's own skill");
-    assert!(!knows(&world, 8001, PLAYER), "and not slot 1's");
-
-    set_active_class(&mut world, PLAYER, 1);
-    assert!(knows(&world, 8001, PLAYER));
-    assert!(!knows(&world, 8002, PLAYER));
+    for slot in [1, 0, 2] {
+        set_active_class(&mut world, PLAYER, slot);
+        for (owner, skill) in LEARNED.into_iter().enumerate() {
+            assert_eq!(
+                knows(&world, skill, PLAYER),
+                owner == slot as usize,
+                "slot {owner}'s skill while on slot {slot}"
+            );
+        }
+    }
 }
 
+/// `//setskill`'s grant is never stored, so a class switch drops it: the
+/// outgoing book is put back and the session entry forgotten.
 #[test]
-fn the_save_carries_every_slots_book() {
-    let (mut world, mut db, _l) = sub_world();
+fn a_class_switch_drops_the_setskill_grants() {
+    use data::model::components::skills::AdminSessionSkills;
+    let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass(&mut world, PLAYER, 3).unwrap();
-    set_active_class(&mut world, PLAYER, 1);
-    learn_by_hand(&mut world, 8001);
-    let _ = drain_db(&mut db);
+    // As `//setskill 7777 2` and `//setskill 7778 5` over a known level 1.
+    let book = &mut world.comp_mut::<SkillBook>(PLAYER).0;
+    book.insert(7777, 2);
+    book.insert(7778, 5);
+    let mut session = AdminSessionSkills::default();
+    session.0.insert(7777, (2, None));
+    session.0.insert(7778, (5, Some(1)));
+    world.objects.add_components(&PLAYER, session);
 
-    save_all_players(&mut world);
-
-    let cmds = drain_db(&mut db);
-    let save = cmds.iter().find_map(|c| match c {
-        db::DbCommand::StorePlayer { save } => Some(save),
-        _ => None,
-    });
-    let save = save.expect("a save went out");
-    assert_eq!(save.class_index, 1, "the active index is recorded");
-    assert!(
-        save.skills.iter().any(|(id, _, _)| *id == 8001),
-        "the active book carries the new skill"
-    );
-    assert!(
-        save.skills_by_index.contains_key(&0),
-        "and the base slot's book is banked alongside"
+    assert!(set_active_class(&mut world, PLAYER, 1));
+    assert!(!world.objects.has_component::<AdminSessionSkills>(&PLAYER));
+    set_active_class(&mut world, PLAYER, 0);
+    let book = &world.comp::<SkillBook>(PLAYER).0;
+    assert_eq!(book.get(&7777), None, "a skill the GM added is gone");
+    assert_eq!(
+        book.get(&7778),
+        Some(&1),
+        "a raised one is back to its level"
     );
 }
 
@@ -323,78 +246,42 @@ fn shortcut_ids(world: &World) -> Vec<i32> {
         .unwrap_or_default()
 }
 
+/// Java clears `_henna` and calls `restoreHenna()` inside `setActiveClass`:
+/// dyes belong to the class you painted them on. The shortcut bar and the
+/// vitality pool are each slot's own too.
 #[test]
-fn hennas_are_per_subclass() {
-    // Java clears `_henna` and calls `restoreHenna()` inside setActiveClass —
-    // dyes belong to the class you painted them on.
+fn each_slot_keeps_its_own_dyes_shortcuts_and_vitality() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass(&mut world, PLAYER, 3).unwrap();
+    let state = |world: &World| {
+        (
+            henna(world, 0),
+            shortcut_ids(world),
+            p(world).vitality_points,
+        )
+    };
     set_henna(&mut world, 0, 111);
-
-    set_active_class(&mut world, PLAYER, 1);
-    assert_eq!(
-        henna(&world, 0),
-        None,
-        "the subclass starts with bare slots"
-    );
-    set_active_class(&mut world, PLAYER, 0);
-
-    assert_eq!(
-        henna(&world, 0),
-        Some(111),
-        "the base class's dye came back"
-    );
-}
-
-#[test]
-fn shortcuts_are_per_subclass() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
     add_shortcut(&mut world, 1, 1001);
+    world.player_mut(PLAYER).vitality_points = 1000;
+    let base = state(&world);
+    assert_eq!((base.0, base.2), (Some(111), 1000));
+    assert!(base.1.contains(&1001));
 
     set_active_class(&mut world, PLAYER, 1);
-    assert!(
-        !shortcut_ids(&world).contains(&1001),
-        "the subclass has its own bar"
-    );
+    let (dye, bar, vitality) = state(&world);
+    assert_eq!(dye, None, "the subclass starts with bare slots");
+    assert!(!bar.contains(&1001), "it has its own bar");
+    assert_eq!(vitality, data::model::MAX_VITALITY_POINTS, "a full pool");
+    set_henna(&mut world, 0, 222);
     add_shortcut(&mut world, 1, 2002);
+    world.player_mut(PLAYER).vitality_points = 5;
+    let sub = state(&world);
+
     set_active_class(&mut world, PLAYER, 0);
-
-    let ids = shortcut_ids(&world);
-    assert!(ids.contains(&1001), "the base bar came back");
-    assert!(!ids.contains(&2002), "and did not inherit the subclass's");
-}
-
-#[test]
-fn the_save_carries_hennas_and_shortcuts_for_every_slot() {
-    let (mut world, mut db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-    set_henna(&mut world, 0, 111);
-    add_shortcut(&mut world, 1, 1001);
+    assert_eq!(state(&world), base, "the base class's came back");
     set_active_class(&mut world, PLAYER, 1);
-    let _ = drain_db(&mut db);
-
-    save_all_players(&mut world);
-
-    let cmds = drain_db(&mut db);
-    let save = cmds
-        .iter()
-        .find_map(|c| match c {
-            db::DbCommand::StorePlayer { save } => Some(save),
-            _ => None,
-        })
-        .expect("a save went out");
-    assert!(
-        save.hennas_by_index.contains_key(&0),
-        "the base slot's dyes are banked"
-    );
-    assert!(
-        save.shortcuts_by_index.contains_key(&0),
-        "and its shortcut bar"
-    );
+    assert_eq!(state(&world), sub, "and the subclass's");
 }
 
 // ---------------------------------------------------------------------------
@@ -417,11 +304,11 @@ fn a_class_change_on_the_base_slot_moves_the_base_class() {
     );
 }
 
+/// `//setclass` set `base_class_id` unconditionally, so advancing while on a
+/// subclass rewrote the character's base class. Java updates only that slot,
+/// which keeps its new class across a switch.
 #[test]
 fn a_class_change_on_a_subclass_leaves_the_base_class_alone() {
-    // The bug this slice fixes: `//setclass` set base_class_id
-    // unconditionally, so advancing while on a subclass rewrote the
-    // character's base class. Java updates only that slot.
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let base = p(&world).base_class_id;
@@ -429,36 +316,18 @@ fn a_class_change_on_a_subclass_leaves_the_base_class_alone() {
     set_active_class(&mut world, PLAYER, 1);
 
     assert!(set_class_id(&mut world, PLAYER, 5));
-
     assert_eq!(p(&world).class_id, 5, "the active class advanced");
     assert_eq!(
         p(&world).base_class_id,
         base,
         "the BASE class must not move"
     );
-    assert_eq!(
-        p(&world)
-            .subclasses
-            .iter()
-            .find(|s| s.class_index == 1)
-            .unwrap()
-            .class_id,
-        5,
-        "the slot itself records the new class"
-    );
-}
-
-#[test]
-fn the_subclass_slots_new_class_survives_a_switch_away_and_back() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-    set_active_class(&mut world, PLAYER, 1);
-    set_class_id(&mut world, PLAYER, 5);
+    let slot = p(&world).subclasses.iter().find(|s| s.class_index == 1);
+    assert_eq!(slot.unwrap().class_id, 5, "the slot records the new class");
 
     set_active_class(&mut world, PLAYER, 0);
+    assert_eq!(p(&world).class_id, base);
     set_active_class(&mut world, PLAYER, 1);
-
     assert_eq!(p(&world).class_id, 5, "the advanced slot kept its class");
 }
 
@@ -494,6 +363,15 @@ fn a_class_change_broadcasts_the_visual_effect() {
 // ---------------------------------------------------------------------------
 // Skill cooldowns across a class switch (slice 7).
 
+fn arm_long_reuse(world: &mut World, skill_id: i32) {
+    let reuse = model::SkillReuse {
+        skill_level: 1,
+        until_tick: world.tick + 100_000,
+        total_ms: 600_000,
+    };
+    arm_reuse(world, PLAYER, skill_id, reuse);
+}
+
 #[test]
 fn a_class_switch_clears_skill_cooldowns() {
     // Java `setActiveClass` calls `resetTimeStamps()`. Without it a player
@@ -501,17 +379,7 @@ fn a_class_switch_clears_skill_cooldowns() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass(&mut world, PLAYER, 3).unwrap();
-    let until_tick = world.tick + 100_000;
-    arm_reuse(
-        &mut world,
-        PLAYER,
-        1234,
-        model::SkillReuse {
-            skill_level: 1,
-            until_tick,
-            total_ms: 600_000,
-        },
-    );
+    arm_long_reuse(&mut world, 1234);
 
     set_active_class(&mut world, PLAYER, 1);
 
@@ -519,42 +387,6 @@ fn a_class_switch_clears_skill_cooldowns() {
         world.comp::<Reuses>(PLAYER).0.is_empty(),
         "cooldowns are wiped on a class switch, not carried or banked"
     );
-}
-
-#[test]
-fn cooldowns_are_saved_under_the_active_class_index() {
-    let (mut world, mut db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-    set_active_class(&mut world, PLAYER, 1);
-    let until_tick = world.tick + 100_000;
-    arm_reuse(
-        &mut world,
-        PLAYER,
-        1234,
-        model::SkillReuse {
-            skill_level: 1,
-            until_tick,
-            total_ms: 600_000,
-        },
-    );
-    let _ = drain_db(&mut db);
-
-    save_all_players(&mut world);
-
-    let cmds = drain_db(&mut db);
-    let save = cmds
-        .iter()
-        .find_map(|c| match c {
-            db::DbCommand::StorePlayer { save } => Some(save),
-            _ => None,
-        })
-        .expect("a save went out");
-    assert_eq!(
-        save.class_index, 1,
-        "the reuse rows go under the active slot, not index 0"
-    );
-    assert!(!save.skill_reuses.is_empty(), "and the cooldown is in them");
 }
 
 /// `ExSubjobInfo` carries the character's class list: the **base class first**,
@@ -738,66 +570,53 @@ fn an_unlearned_class_change_skill_can_be_cast() {
 
 use crate::game_loop::character::subclass::{add_subclass_at, modify_subclass};
 
-fn take_save(world: &mut World, db: &mut db::CmdRx) -> db::PlayerSaveData {
-    let _ = drain_db(db);
-    save_all_players(world);
-    drain_db(db)
-        .into_iter()
-        .find_map(|c| match c {
-            db::DbCommand::StorePlayer { save } => Some(*save),
-            _ => None,
-        })
-        .expect("a save went out")
-}
-
 /// Java `storeCharBase` writes the base class's level and exp
 /// (`getBaseLevel`/`getBaseExp`) and `storeCharSub` the active slot's. The
 /// port wrote the subclass's progress into the `characters` row and the slot
-/// only on a switch.
+/// only on a switch. The save has the active slot's book and reuses under its
+/// own index, and the base slot's banked book, dyes and shortcuts beside it.
 #[test]
-fn a_save_on_a_subclass_keeps_the_base_row_and_writes_the_slot() {
+fn a_save_on_a_subclass_carries_every_slot() {
     let (mut world, mut db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    learn_by_hand(&mut world, 7777);
+    set_henna(&mut world, 0, 111);
+    add_shortcut(&mut world, 1, 1001);
     let (base_level, base_exp) = (p(&world).level, p(&world).exp);
     add_subclass(&mut world, PLAYER, 3).unwrap();
     set_active_class(&mut world, PLAYER, 1);
-    {
-        let pl = world.player_mut(PLAYER);
-        pl.level = 52;
-        pl.exp = 123_456_789;
-        pl.vitality_points = 777;
-    }
+    learn_by_hand(&mut world, 8001);
+    arm_long_reuse(&mut world, 1234);
+    let pl = world.player_mut(PLAYER);
+    pl.level = 52;
+    pl.exp = 123_456_789;
+    pl.vitality_points = 777;
+    drain_db(&mut db);
 
-    let save = take_save(&mut world, &mut db);
-    assert_eq!(
-        save.base.level, base_level,
-        "the base row keeps the base level"
-    );
+    save_all_players(&mut world);
+    let save = expect_store_player(&mut db);
+
+    assert_eq!(save.base.level, base_level, "the base row's own level");
     assert_eq!(save.base.exp, base_exp);
     let slot = save.subclasses.iter().find(|s| s.class_index == 1).unwrap();
     assert_eq!(
         (slot.level, slot.exp, slot.vitality_points),
         (52, 123_456_789, 777)
     );
-}
 
-#[test]
-fn each_slot_keeps_its_own_vitality() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.player_mut(PLAYER).vitality_points = 1000;
-    add_subclass(&mut world, PLAYER, 3).unwrap();
-    set_active_class(&mut world, PLAYER, 1);
-    assert_eq!(
-        p(&world).vitality_points,
-        data::model::MAX_VITALITY_POINTS,
-        "a new subclass starts with a full pool"
-    );
-    world.player_mut(PLAYER).vitality_points = 5;
-    set_active_class(&mut world, PLAYER, 0);
-    assert_eq!(p(&world).vitality_points, 1000);
-    set_active_class(&mut world, PLAYER, 1);
-    assert_eq!(p(&world).vitality_points, 5);
+    // The active slot's: index 1, not 0.
+    assert_eq!(save.class_index, 1);
+    assert!(save.skills.contains(&(8001, 3, 0)), "its book");
+    assert!(!save.skills.iter().any(|s| s.0 == 7777));
+    let reuses: Vec<i32> = save.skill_reuses.iter().map(|r| r.reuse_key).collect();
+    assert_eq!(reuses, [1234], "its cooldown");
+
+    // The base slot's, banked.
+    assert!(save.skills_by_index[&0].contains(&(7777, 3, 0)));
+    let dyes: Vec<i32> = save.hennas_by_index[&0].iter().map(|h| h.1).collect();
+    assert_eq!(dyes, [111]);
+    let bar = &save.shortcuts_by_index[&0];
+    assert!(bar.iter().any(|s| (s.slot, s.id) == (1, 1001)));
 }
 
 /// `addSubClass(…, true)`: the dual class starts at `BaseDualclassLevel` and
@@ -824,21 +643,6 @@ fn a_dual_class_starts_at_the_dual_level_and_reports_as_dual() {
         info[3 + 1 + 4 + 4 + 4 + 13 + 12],
         1,
         "SubclassType.DUALCLASS"
-    );
-}
-
-#[test]
-fn add_subclass_at_refuses_index_zero_and_a_taken_index() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    assert_eq!(
-        add_subclass_at(&mut world, PLAYER, 3, 0, false),
-        Err(AddError::SlotsFull)
-    );
-    add_subclass_at(&mut world, PLAYER, 3, 2, false).unwrap();
-    assert_eq!(
-        add_subclass_at(&mut world, PLAYER, 4, 2, false),
-        Err(AddError::SlotsFull)
     );
 }
 

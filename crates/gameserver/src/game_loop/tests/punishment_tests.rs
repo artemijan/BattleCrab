@@ -6,7 +6,9 @@ use super::*;
 
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::scheduler::ScheduledTask;
-use data::model::punishment as punishment_models;
+use data::model::punishment::{
+    self as punishment_models, PunishmentAffect as Affect, PunishmentType,
+};
 use data::spawn_data::{Territory, ZoneForm};
 use data::zone_data::{Zone, ZoneKind};
 use db::DbCommand;
@@ -25,7 +27,7 @@ fn assert_near_jail(world: &World, oid: i32) {
 
 /// The release lands the same way (`TeleportTask(player, JAIL_OUT_LOC)`).
 fn assert_near(world: &World, oid: i32, (cx, cy): (i32, i32)) {
-    let (x, y) = pos_xy(world, oid);
+    let (x, y) = pos(world, oid);
     let offset = world.cfg.character.teleport_offset();
     assert!(
         (x - cx).abs() <= offset && (y - cy).abs() <= offset,
@@ -37,9 +39,10 @@ fn assert_near(world: &World, oid: i32, (cx, cy): (i32, i32)) {
 /// `JailHandler` teleports two seconds after the jail or the release.
 const JAIL_TELEPORT_TICKS: u64 = 2 * crate::game_loop::time::TICKS_PER_SECOND;
 
-/// Register a jail zone around the jail-in point so `in_jail_zone` is meaningful
-/// (the test `GameData` ships no zones).
+/// A jail zone around the jail-in point (the test `GameData` ships no zones).
+/// Not `insert_zone`: that one ends at z -1000, and the prison lies at -2984.
 fn add_jail_zone(world: &mut World) {
+    let (x, y) = JAIL_IN;
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_jail".into(),
@@ -48,10 +51,10 @@ fn add_jail_zone(world: &mut World) {
             ZoneKind::Jail,
             Territory {
                 form: ZoneForm::Cuboid {
-                    x1: JAIL_IN.0 - 2000,
-                    x2: JAIL_IN.0 + 2000,
-                    y1: JAIL_IN.1 - 2000,
-                    y2: JAIL_IN.1 + 2000,
+                    x1: x - 2000,
+                    x2: x + 2000,
+                    y1: y - 2000,
+                    y2: y + 2000,
                 },
                 min_z: -4000,
                 max_z: 0,
@@ -60,37 +63,36 @@ fn add_jail_zone(world: &mut World) {
     });
 }
 
-fn pos_xy(world: &World, oid: i32) -> (i32, i32) {
-    let p = world.position(oid);
-    (p.x, p.y)
-}
-
 fn store_punishment_cmds(cmds: &[DbCommand]) -> usize {
     cmds.iter()
         .filter(|c| matches!(c, DbCommand::StorePunishment { .. }))
         .count()
 }
 
+/// The character's jail is on the list.
+fn is_jailed_on_record(world: &World) -> bool {
+    world
+        .punishments
+        .has_punishment("3001", Affect::Character, PunishmentType::Jail)
+}
+
+/// Jailed, jailed again, released, released again: the flag at once, the ports
+/// two seconds later, the row written once and expired on the release.
 #[test]
-fn jail_teleports_marks_and_persists() {
+fn a_jailing_from_the_sentence_to_the_release() {
     let (mut world, _tx, mut db_rx, _link) = test_world();
     let _rx = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
+    let jail =
+        |world: &mut World| punishment::jail_character(world, 3001, 0, "r".into(), "gm".into());
 
-    let applied = punishment::jail_character(&mut world, 3001, 0, "r".into(), "gm".into());
-    assert!(applied);
-
-    // Flag set at once; teleported into the prison two seconds later.
+    assert!(jail(&mut world));
     assert!(world.player(3001).jailed);
-    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
+    assert_eq!(pos(&world, 3001), (50_000, 50_000), "not ported yet");
+    // Java's "already affected" guard.
+    assert!(!jail(&mut world), "a second time");
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near_jail(&world, 3001);
-
-    // Registered and persisted.
-    assert!(world.punishments.has_punishment(
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Jail
-    ));
+    assert!(is_jailed_on_record(&world));
     let cmds = drain_db(&mut db_rx);
     assert_eq!(store_punishment_cmds(&cmds), 1, "one StorePunishment sent");
     assert!(cmds.iter().any(|c| matches!(
@@ -98,55 +100,22 @@ fn jail_teleports_marks_and_persists() {
         DbCommand::StorePunishment { key, affect, ptype, .. }
             if key == "3001" && affect == "CHARACTER" && ptype == "JAIL"
     )));
-}
-
-#[test]
-fn jailing_an_already_jailed_player_is_rejected() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
-
-    assert!(punishment::jail_character(
-        &mut world,
-        3001,
-        0,
-        "r".into(),
-        "gm".into()
-    ));
-    // Second jail on the same character → Java's "already affected" guard.
-    assert!(!punishment::jail_character(
-        &mut world,
-        3001,
-        0,
-        "r".into(),
-        "gm".into()
-    ));
-}
-
-#[test]
-fn unjail_releases_teleports_out_and_deletes() {
-    let (mut world, _tx, mut db_rx, _link) = test_world();
-    let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
-    punishment::jail_character(&mut world, 3001, 0, "r".into(), "gm".into());
-    drain_db(&mut db_rx);
 
     assert!(punishment::unjail_character(&mut world, 3001));
     assert!(!world.player(3001).jailed);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near(&world, 3001, JAIL_OUT);
-    assert!(!world.punishments.has_punishment(
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Jail
-    ));
-    let cmds = drain_db(&mut db_rx);
+    assert!(!is_jailed_on_record(&world));
     assert!(
-        cmds.iter()
+        drain_db(&mut db_rx)
+            .iter()
             .any(|c| matches!(c, DbCommand::ExpirePunishment { .. })),
         "ExpirePunishment sent on release"
     );
-
-    // Releasing a non-jailed player is a no-op false.
-    assert!(!punishment::unjail_character(&mut world, 3001));
+    assert!(
+        !punishment::unjail_character(&mut world, 3001),
+        "not jailed"
+    );
 }
 
 #[test]
@@ -164,11 +133,7 @@ fn a_timed_jail_expires_and_releases_the_player() {
 
     assert!(!world.player(3001).jailed);
     assert_near(&world, 3001, JAIL_OUT);
-    assert!(!world.punishments.has_punishment(
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Jail
-    ));
+    assert!(!is_jailed_on_record(&world));
     assert!(
         drain_db(&mut db_rx)
             .iter()
@@ -192,7 +157,7 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
 
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
-    assert_eq!(pos_xy(&world, 3001), inside);
+    assert_eq!(pos(&world, 3001), inside);
     assert!(texts(&drain(&mut out)).is_empty());
 
     {
@@ -203,7 +168,7 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
     assert_eq!(texts(&drain(&mut out)).len(), 1, "told at once");
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS - 1);
-    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000), "not before 2 s");
+    assert_eq!(pos(&world, 3001), (50_000, 50_000), "not before 2 s");
     advance_ticks(&mut world, 1);
     assert_near_jail(&world, 3001);
 }
@@ -218,7 +183,7 @@ fn keep_in_ignores_a_free_player() {
     drain(&mut out);
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
-    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
+    assert_eq!(pos(&world, 3001), (50_000, 50_000));
     assert!(texts(&drain(&mut out)).is_empty());
 }
 
@@ -229,8 +194,8 @@ fn boot_load_registers_and_re_arms_a_timed_jail() {
     let task = punishment_models::Punishment {
         id: 7,
         key: "3001".into(),
-        affect: punishment_models::PunishmentAffect::Character,
-        ptype: punishment_models::PunishmentType::Jail,
+        affect: Affect::Character,
+        ptype: PunishmentType::Jail,
         expiration: now + 60_000,
         reason: "r".into(),
         punished_by: "gm".into(),
@@ -238,11 +203,7 @@ fn boot_load_registers_and_re_arms_a_timed_jail() {
     punishment::on_loaded(&mut world, 8, vec![task]);
 
     // Registered, allocator seeded, and an expiry timer queued.
-    assert!(world.punishments.has_punishment(
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Jail
-    ));
+    assert!(is_jailed_on_record(&world));
     assert_eq!(world.punishments.next_id, 8);
     assert!(
         world
@@ -265,8 +226,8 @@ fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
         vec![punishment_models::Punishment {
             id: 1,
             key: "3001".into(),
-            affect: punishment_models::PunishmentAffect::Character,
-            ptype: punishment_models::PunishmentType::Jail,
+            affect: Affect::Character,
+            ptype: PunishmentType::Jail,
             expiration: now + 3_600_000,
             reason: "r".into(),
             punished_by: "gm".into(),
@@ -283,12 +244,7 @@ fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
 // --- Slice 2: ban / chat-ban / party-ban -----------------------------------
 use data::model::components::social::PendingRequest;
 
-fn ban(
-    world: &mut World,
-    key: &str,
-    affect: punishment_models::PunishmentAffect,
-    ptype: punishment_models::PunishmentType,
-) -> bool {
+fn ban(world: &mut World, key: &str, affect: Affect, ptype: PunishmentType) -> bool {
     punishment::start_punishment(
         world,
         key.to_string(),
@@ -306,32 +262,32 @@ fn start_punishment_guards_duplicates_and_stop_lifts() {
     assert!(ban(
         &mut world,
         "acc1",
-        punishment_models::PunishmentAffect::Account,
-        punishment_models::PunishmentType::Ban
+        Affect::Account,
+        PunishmentType::Ban
     ));
     // Same (key, affect, type) again → Java's "already affected" guard.
     assert!(!ban(
         &mut world,
         "acc1",
-        punishment_models::PunishmentAffect::Account,
-        punishment_models::PunishmentType::Ban
+        Affect::Account,
+        PunishmentType::Ban
     ));
-    assert!(world.punishments.has_punishment(
-        "acc1",
-        punishment_models::PunishmentAffect::Account,
-        punishment_models::PunishmentType::Ban
-    ));
+    assert!(
+        world
+            .punishments
+            .has_punishment("acc1", Affect::Account, PunishmentType::Ban)
+    );
     assert!(punishment::stop_punishment(
         &mut world,
         "acc1",
-        punishment_models::PunishmentAffect::Account,
-        punishment_models::PunishmentType::Ban
+        Affect::Account,
+        PunishmentType::Ban
     ));
-    assert!(!world.punishments.has_punishment(
-        "acc1",
-        punishment_models::PunishmentAffect::Account,
-        punishment_models::PunishmentType::Ban
-    ));
+    assert!(
+        !world
+            .punishments
+            .has_punishment("acc1", Affect::Account, PunishmentType::Ban)
+    );
 }
 
 #[test]
@@ -339,12 +295,7 @@ fn ban_disconnects_the_online_player_and_flags_them() {
     let (mut world, _tx, _rx, _link) = test_world();
     let _out = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
-    ban(
-        &mut world,
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Ban,
-    );
+    ban(&mut world, "3001", Affect::Character, PunishmentType::Ban);
 
     // Java `BanHandler.onStart` → Disconnection: session dropped + player despawned.
     assert!(world.clients.get(&1).is_none(), "session dropped");
@@ -370,12 +321,7 @@ fn character_select_refuses_a_banned_character() {
     );
     while out_rx.try_recv().is_ok() {}
 
-    ban(
-        &mut world,
-        "5001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Ban,
-    );
+    ban(&mut world, "5001", Affect::Character, PunishmentType::Ban);
 
     select_unchanged(&mut world, 1, 0);
 
@@ -399,8 +345,8 @@ fn chat_ban_blocks_chat_but_a_dot_command_slips_through() {
     ban(
         &mut world,
         "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::ChatBan,
+        Affect::Character,
+        PunishmentType::ChatBan,
     );
     assert!(punishment::is_chat_banned(&world, 3001));
     drain(&mut a_rx);
@@ -421,8 +367,8 @@ fn chat_ban_blocks_chat_but_a_dot_command_slips_through() {
     assert!(punishment::stop_punishment(
         &mut world,
         "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::ChatBan
+        Affect::Character,
+        PunishmentType::ChatBan
     ));
     assert!(!punishment::is_chat_banned(&world, 3001));
     drain(&mut a_rx);
@@ -439,8 +385,8 @@ fn party_ban_blocks_a_banned_requestor_and_a_banned_target() {
     ban(
         &mut world,
         "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::PartyBan,
+        Affect::Character,
+        PunishmentType::PartyBan,
     );
     assert!(punishment::is_party_banned(&world, 3001));
 
@@ -460,8 +406,8 @@ fn party_ban_blocks_a_banned_requestor_and_a_banned_target() {
     ban(
         &mut world,
         "3002",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::PartyBan,
+        Affect::Character,
+        PunishmentType::PartyBan,
     );
     let mut w = PacketWriter::new();
     w.write_string("P3002");
@@ -524,11 +470,7 @@ fn illegal_action_jail_books_a_timed_jail_punishment() {
     // `JailZone.onEnter`'s teleport runs 2 s after the jail is applied.
     advance_ticks(&mut world, 20);
     assert_near_jail(&world, 3001);
-    assert!(world.punishments.has_punishment(
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Jail
-    ));
+    assert!(is_jailed_on_record(&world));
 }
 
 #[test]
@@ -565,11 +507,11 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
     ));
 
     advance_ticks(&mut world, 51);
-    assert!(world.punishments.has_punishment(
-        "3001",
-        punishment_models::PunishmentAffect::Character,
-        punishment_models::PunishmentType::Ban
-    ));
+    assert!(
+        world
+            .punishments
+            .has_punishment("3001", Affect::Character, PunishmentType::Ban)
+    );
     assert!(!world.clients.contains_key(&1), "kicked with the ban");
 }
 

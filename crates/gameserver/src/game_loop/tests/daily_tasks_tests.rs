@@ -9,80 +9,38 @@ use crate::game_loop::upkeep::daily_tasks;
 use data::model::{MAX_VITALITY_POINTS, Player};
 use db::DbCommand;
 
-fn set_vitality(world: &mut World, oid: i32, points: i32) {
-    world.player_mut(oid).vitality_points = points;
-}
-
+/// The daily refill adds a quarter of the pool, up to the maximum, the weekly
+/// one fills it; both queue the offline rows' UPDATE. With vitality off neither
+/// happens.
 #[test]
-fn daily_refill_adds_a_quarter_and_updates_offline_rows() {
+fn the_vitality_refill_tops_up_online_pools_and_offline_rows() {
     let (mut world, _tx, mut db_rx, _link) = test_world();
-    world.cfg.character.enable_vitality = true;
     let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_vitality(&mut world, 3001, 50_000);
-    drain_db(&mut db_rx);
+    const MAX: i32 = MAX_VITALITY_POINTS;
+    for (enabled, weekly, start, end, why) in [
+        (true, false, 50_000, 50_000 + MAX / 4, "daily: a quarter"),
+        (true, false, MAX - 1000, MAX, "daily: capped"),
+        (true, true, 1_000, MAX, "weekly: full"),
+        (false, false, 10_000, 10_000, "vitality off"),
+    ] {
+        world.cfg.character.enable_vitality = enabled;
+        set_vitality(&mut world, 3001, start);
+        drain_db(&mut db_rx);
 
-    vitality::reset_vitality(&mut world, false);
+        vitality::reset_vitality(&mut world, weekly);
 
-    assert_eq!(
-        vitality_of(&world, 3001),
-        50_000 + MAX_VITALITY_POINTS / 4,
-        "online pool gains MAX/4"
-    );
-    assert!(
-        drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, DbCommand::ResetVitality { weekly: false })),
-        "offline daily reset queued"
-    );
-}
-
-#[test]
-fn daily_refill_clamps_at_the_maximum() {
-    let (mut world, ..) = test_world();
-    world.cfg.character.enable_vitality = true;
-    let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_vitality(&mut world, 3001, MAX_VITALITY_POINTS - 1000);
-
-    vitality::reset_vitality(&mut world, false);
-    assert_eq!(vitality_of(&world, 3001), MAX_VITALITY_POINTS, "capped");
-}
-
-#[test]
-fn weekly_refill_sets_the_pool_to_full() {
-    let (mut world, _tx, mut db_rx, _link) = test_world();
-    world.cfg.character.enable_vitality = true;
-    let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_vitality(&mut world, 3001, 1_000);
-    drain_db(&mut db_rx);
-
-    vitality::reset_vitality(&mut world, true);
-
-    assert_eq!(
-        vitality_of(&world, 3001),
-        MAX_VITALITY_POINTS,
-        "full refill"
-    );
-    assert!(
-        drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, DbCommand::ResetVitality { weekly: true }))
-    );
-}
-
-#[test]
-fn a_disabled_vitality_system_does_not_refill() {
-    let (mut world, _tx, mut db_rx, _link) = test_world();
-    world.cfg.character.enable_vitality = false;
-    let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_vitality(&mut world, 3001, 10_000);
-    drain_db(&mut db_rx);
-
-    vitality::reset_vitality(&mut world, false);
-    assert_eq!(vitality_of(&world, 3001), 10_000, "unchanged");
-    assert!(
-        drain_db(&mut db_rx).is_empty(),
-        "no DB reset when vitality is off"
-    );
+        assert_eq!(vitality_of(&world, 3001), end, "{why}");
+        let cmds = drain_db(&mut db_rx);
+        if enabled {
+            assert!(
+                cmds.iter()
+                    .any(|c| matches!(c, DbCommand::ResetVitality { weekly: w } if *w == weekly)),
+                "{why}: the offline reset is queued"
+            );
+        } else {
+            assert!(cmds.is_empty(), "{why}: no DB reset");
+        }
+    }
 }
 
 #[test]
@@ -172,32 +130,9 @@ fn pending_transfer_clan(world: &mut World, leader: i32, nominee: i32) -> i32 {
     world.clans.insert(
         clan_id,
         Clan {
-            id: clan_id,
-            name: "Pending".into(),
-            leader_id: leader,
-            level: 5,
-            reputation_score: 0,
-            castle_id: 0,
             members: vec![clan_member_p(leader), clan_member_p(nominee)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
             new_leader_id: nominee,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(clan_id, leader)
         },
     );
     for oid in [leader, nominee] {

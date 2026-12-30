@@ -9,65 +9,28 @@ use crate::game_loop::helpers::stat_mul;
 use data::model::components::stats::PlayerVitals;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
-use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::skill::target::{OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
 
 fn periodic_skill(id: i32, effects: Vec<SkillEffect>, toggle: bool) -> Skill {
+    let (operate_type, target_type) = if toggle {
+        (OperateType::Toggle, TargetType::None_)
+    } else {
+        (OperateType::Active, TargetType::Self_)
+    };
     Skill {
-        without_action: false,
-        trait_type: model::skill::traits::TraitType::None,
-        item_consume_id: 0,
-        item_consume_count: 0,
         id,
-        level: 1,
         name: format!("P{id}"),
-        operate_type: if toggle {
-            OperateType::Toggle
-        } else {
-            OperateType::Active
-        },
-        is_continuous: false,
-        target_type: if toggle {
-            TargetType::None_
-        } else {
-            TargetType::Self_
-        },
+        operate_type,
+        target_type,
         magic_type: 1,
-        magic_level: 0,
-        effect_point: 0,
-        cast_range: 0,
-        effect_range: 0,
-        hit_time: 0,
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 0,
-        reuse_delay_group: -1,
-        mp_consume: 0,
-        mp_initial_consume: 0,
-        hp_consume: 0,
         // Long enough that natural expiry never races the tick assertions.
         abnormal_time: 600,
         abnormal_level: 1,
         abnormal_type: format!("PERIODIC{id}"),
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
-        over_hit: false,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        can_be_dispelled: true,
-        is_debuff: false,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
         effects,
         ..Default::default()
     }
@@ -352,64 +315,25 @@ fn wound(world: &mut World, oid: i32) {
     v.cur_hp = 10.0;
 }
 
-/// `Relax.onStart` seats its caster: Java calls `sitDown(false)`.
+/// `Relax.onStart` seats its caster (Java calls `sitDown(false)`), and while
+/// seated it drains MP each tick: the upkeep that pays for the HP regen.
 #[test]
-fn relax_seats_its_caster() {
+fn relax_seats_its_caster_and_drains_mp() {
     let (mut world, _db, _l) = relax_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     wound(&mut world, CASTER);
     assert!(!sit_stand::is_sitting(&world, CASTER));
 
     land_skill_on_target(&mut world, RELAX, CASTER);
+    assert!(sit_stand::is_sitting(&world, CASTER), "seated");
 
-    assert!(
-        sit_stand::is_sitting(&world, CASTER),
-        "casting Relax sits the player down"
-    );
-}
-
-/// While seated it drains MP each tick — the upkeep that pays for the HP regen.
-#[test]
-fn relax_drains_mp_while_seated() {
-    let (mut world, _db, _l) = relax_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    wound(&mut world, CASTER);
-
-    land_skill_on_target(&mut world, RELAX, CASTER);
     let before = mp_of(&world, CASTER);
     advance_ticks(&mut world, ONE_TICK);
-
-    assert!(
-        mp_of(&world, CASTER) < before,
-        "MP upkeep is paid: {before} -> {}",
-        mp_of(&world, CASTER)
-    );
+    let after = mp_of(&world, CASTER);
+    assert!(after < before, "MP upkeep is paid: {before} -> {after}");
     assert!(
         has_buff(&world, CASTER, RELAX),
         "and the toggle is still on"
-    );
-}
-
-/// Standing up ends it — Java `stopEffects(EffectFlag.RELAXING)` on `standUp`.
-///
-/// The tick's own "not sitting" gate would also catch this eventually, so the
-/// assertion is deliberately made **before** any tick could fire: the point is
-/// that standing stops the upkeep at once rather than up to an interval later.
-#[test]
-fn standing_up_ends_relax_immediately() {
-    let (mut world, _db, _l) = relax_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    wound(&mut world, CASTER);
-    land_skill_on_target(&mut world, RELAX, CASTER);
-    assert!(has_buff(&world, CASTER, RELAX));
-
-    // Sitting down takes its 2.5 s; no standing up before that.
-    sit_stand::handle_sit_down_finish(&mut world, CASTER);
-    sit_stand::stand_up(&mut world, CASTER);
-
-    assert!(
-        !has_buff(&world, CASTER, RELAX),
-        "standing up ends the toggle without waiting for a tick"
     );
 }
 
@@ -523,23 +447,24 @@ fn chameleon_rest_keeps_running_at_full_hp_where_relax_would_stop() {
     );
 }
 
-/// Standing up ends it, the same `EffectFlag.RELAXING` cancellation Relax gets
-/// — and it must not wait for the next tick to notice.
+/// Standing up ends both: Java `stopEffects(EffectFlag.RELAXING)` on `standUp`.
+///
+/// The tick's own "not sitting" gate would also catch this eventually, so the
+/// assertion is deliberately made **before** any tick could fire: standing
+/// stops the upkeep at once rather than up to an interval later.
 #[test]
-fn standing_up_ends_chameleon_rest_immediately() {
-    let (mut world, _db, _l) = chameleon_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    land_skill_on_target(&mut world, CHAMELEON, CASTER);
-    assert!(has_buff(&world, CASTER, CHAMELEON));
+fn standing_up_ends_relax_and_chameleon_rest_immediately() {
+    for ((mut world, _db, _l), skill) in [(relax_world(), RELAX), (chameleon_world(), CHAMELEON)] {
+        let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+        wound(&mut world, CASTER);
+        land_skill_on_target(&mut world, skill, CASTER);
+        assert!(has_buff(&world, CASTER, skill), "{skill}");
 
-    // Sitting down takes its 2.5 s; no standing up before that.
-    sit_stand::handle_sit_down_finish(&mut world, CASTER);
-    sit_stand::stand_up(&mut world, CASTER);
-
-    assert!(
-        !has_buff(&world, CASTER, CHAMELEON),
-        "standing up ends the toggle without waiting for a tick"
-    );
+        // Sitting down takes its 2.5 s; no standing up before that.
+        sit_stand::handle_sit_down_finish(&mut world, CASTER);
+        sit_stand::stand_up(&mut world, CASTER);
+        assert!(!has_buff(&world, CASTER, skill), "{skill} without a tick");
+    }
 }
 
 /// **`ManaHealOverTime`** (Force Meditation 441, Invocation 1430, Soul Harmony

@@ -49,27 +49,23 @@ fn q10571_strategic_reconciliation() {
 #[test]
 fn ruine_teleports() {
     let (mut world, mut rx) = ti_world(94);
-    let at = |world: &World| {
-        let p = world.position(PLAYER);
-        (p.x, p.y)
-    };
     let ruine = npc_here(&mut world, RUINE);
     drain(&mut rx);
     open_chat(&mut world, ruine);
     assert!(any_html(&mut rx).contains("crack_teleport"));
-    let stood = at(&world);
+    let stood = pos(&world, PLAYER);
     event(&mut world, ruine, "Ruine", "crack_teleport");
     assert!(any_html(&mut rx).contains("level is too low"));
     set_level(&mut world, PLAYER, 99);
     event(&mut world, ruine, "Ruine", "rift_teleport");
-    assert_eq!(at(&world), stood);
+    assert_eq!(pos(&world, PLAYER), stood);
     event(&mut world, ruine, "Ruine", "crack_teleport");
-    assert_eq!(at(&world), (-119304, -182456));
+    assert_eq!(pos(&world, PLAYER), (-119304, -182456));
     set_level(&mut world, PLAYER, 100);
     let ruine =
         game_loop::npc::spawn::spawn_npc_at(&mut world, RUINE, -119304, -182456, -6752, 0).unwrap();
     event(&mut world, ruine, "Ruine", "rift_teleport");
-    assert_eq!(at(&world), (140629, 79672));
+    assert_eq!(pos(&world, PLAYER), (140629, 79672));
 }
 
 /// Sizrak, Fergason, Aku, 200 kills (the plain Kundas too, F225), Fergason.

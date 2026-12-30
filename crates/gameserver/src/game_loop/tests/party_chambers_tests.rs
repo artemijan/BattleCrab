@@ -3,19 +3,20 @@
 
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::death::npc_do_die;
+use crate::game_loop::quests::dispatch::notify_attack;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, strike, ti_world};
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
+use network::server_packets::sm_ids;
 
 const MATE: i32 = 7_902;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
 /// Two of `level` whom nothing can hurt, one party, the first its leader.
-pub(super) fn pair(level: i32) -> (World, Rx, Rx) {
+fn pair(level: i32) -> (World, Rx, Rx) {
     let (mut world, rx) = ti_world(level);
     world.cfg.general.instance_finish_time_min = 5;
     let mate = ingame_player(&mut world, 2, MATE, SPOT.0, SPOT.1, SPOT.2);
@@ -40,21 +41,13 @@ fn arrive(world: &mut World) -> i32 {
 
 fn step_to(world: &mut World, player: i32, npc: i32) {
     let at = pos_of(world, npc).unwrap();
-    set_position(world, player, at);
-    world.set_player_region(player, data::model::region::region_of(at.0, at.1, at.2));
-}
-
-fn value(world: &World, npc: i32) -> i32 {
-    world
-        .objects
-        .get_component::<model::npc::Npc>(&npc)
-        .map_or(0, |n| n.script_value)
+    stand(world, player, at);
 }
 
 fn kill_all(world: &mut World, id: i32, ids: &[i32]) {
     for &npc_id in ids {
         for npc in alive(world, id, npc_id) {
-            npc_do_die(world, npc, PLAYER);
+            slay(world, PLAYER, npc);
         }
     }
 }
@@ -123,6 +116,28 @@ fn the_nightmare_kamaloka() {
     }
     event(&mut world, kurtiz, SCRIPT, "enterInstance");
     assert_eq!(arrive(&mut world), 0);
+}
+
+/// Nightmare Kamaloka: a member still locked out is named to the others
+/// (`broadcastToPartyMembers(member, …)`), not to himself.
+#[test]
+fn nightmare_kamaloka_names_the_locked_member_to_the_others() {
+    let (mut world, mut rx, mut mate_rx) = pair(99);
+    let kurtiz = npc_here(&mut world, 30870);
+    let until = world.now_millis() + 3_600_000;
+    world.instances.set_reenter_penalty(MATE, 258, until);
+    drain(&mut rx);
+    drain(&mut mate_rx);
+    event(&mut world, kurtiz, "NightmareKamaloka", "enterInstance");
+    assert_eq!(instance_of(&world, PLAYER), 0);
+    assert!(has_system_message(
+        &drain(&mut rx),
+        sm_ids::C1_MAY_NOT_RE_ENTER_YET
+    ));
+    assert!(!has_system_message(
+        &drain(&mut mate_rx),
+        sm_ids::C1_MAY_NOT_RE_ENTER_YET
+    ));
 }
 
 /// The chambers: guardian, template, script, Aenkinel, chest, managers.
@@ -229,7 +244,7 @@ fn every_chamber_of_delusion_answers_its_buttons() {
 
         // Aenkinel's chests, four however often he dies.
         let dead = alive(&world, id, aenkinel)[0];
-        npc_do_die(&mut world, dead, PLAYER);
+        slay(&mut world, PLAYER, dead);
         assert_eq!(alive(&world, id, chest).len(), 4, "{script}");
 
         // The way out is the leader's.
@@ -260,7 +275,7 @@ fn a_small_chamber_by_the_clock() {
     // Aenkinel dead, out in a minute; and he comes back.
     let boss = alive(&world, id, 25690)[0];
     let before = room(&world, id);
-    npc_do_die(&mut world, boss, PLAYER);
+    slay(&mut world, PLAYER, boss);
     pass(&mut world, 50);
     arrive(&mut world);
     assert_eq!(room(&world, id), before);
@@ -269,7 +284,7 @@ fn a_small_chamber_by_the_clock() {
     assert_ne!(room(&world, id), before);
     pass(&mut world, 10);
     let boss = alive(&world, id, 25690)[0];
-    npc_do_die(&mut world, boss, PLAYER);
+    slay(&mut world, PLAYER, boss);
     assert_eq!(alive(&world, id, 18838).len(), 4, "F247: not eight");
 
     // Out of the party, out of the chamber, both.
@@ -297,52 +312,54 @@ fn a_big_chamber_ends_with_aenkinel() {
     assert!(minutes >= 49, "{minutes}");
     assert!(left(&world) >= 18, "twenty more");
     let boss = alive(&world, id, 25695)[0];
-    npc_do_die(&mut world, boss, PLAYER);
+    slay(&mut world, PLAYER, boss);
     assert!(left(&world) <= 5);
     assert_eq!(alive(&world, id, 18823).len(), 4);
     let now = world.now_millis();
     assert!(instances::instance_time(&mut world, MATE, 132).is_some_and(|t| t > now));
 }
 
+/// One blow under a tenth of a chest's HP settles all four: a roll under 25 of
+/// a hundred drops the gems, any other blows them up. They all go with it.
 #[test]
 fn the_chests_of_delusion() {
-    let (mut lucky, mut blown) = (false, false);
-    for seed in 0..60 {
+    const CHEST: i32 = 18838;
+    // The gems have their own chances: the lucky one gets every roll.
+    for (rolls, gems) in [
+        (vec![0; 40], vec![4042, 4043, 4044, 9628]),
+        (vec![25], vec![]),
+    ] {
         let (mut world, _rx, _mate) = pair(85);
-        // A test world starts from one fixed seed: give each run its own.
-        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(seed);
         let guardian = npc_here(&mut world, 32658);
         talk(&mut world, guardian, "ChamberOfDelusionEast");
         let id = arrive(&mut world);
         let boss = alive(&world, id, 25690)[0];
-        npc_do_die(&mut world, boss, PLAYER);
-        let chests = alive(&world, id, 18838);
+        slay(&mut world, PLAYER, boss);
+        let chests = alive(&world, id, CHEST);
         step_to(&mut world, PLAYER, chests[0]);
         strike(&mut world, chests[0], 0.5);
-        assert_eq!(value(&world, chests[0]), 0);
-        strike(&mut world, chests[0], 0.05);
-        assert!(chests.iter().all(|&c| value(&world, c) == 1));
+        assert_eq!(script_value(&world, chests[0]), 0);
+        let v = world.vitals_mut(chests[0]);
+        v.cur_hp = f64::from(v.max_hp) * 0.05;
+        world.force_rolls(rolls);
+        notify_attack(&mut world, PLAYER, chests[0], CHEST, None, false, 1.0);
+        world.clear_forced_rolls();
+        assert!(chests.iter().all(|&c| script_value(&world, c) == 1));
         let mut loot = Vec::new();
         world.objects.for_each_mut::<&GroundItem>(|g| {
             if [4042, 4043, 4044, 9628].contains(&g.item_id) {
                 loot.push(g.item_id);
             }
         });
+        loot.sort_unstable();
+        loot.dedup();
+        assert_eq!(loot, gems);
         pass(&mut world, 12);
         assert!(
             chests.iter().all(|&c| is_dead(&world, c)),
             "F247: the one that was struck as well"
         );
-        if loot.is_empty() {
-            blown = true;
-        } else {
-            lucky = true;
-        }
-        if lucky && blown {
-            return;
-        }
     }
-    panic!("lucky {lucky}, blown {blown}");
 }
 
 const SUBORDINATES: [i32; 3] = [22272, 22273, 22274];
@@ -393,12 +410,18 @@ fn the_dark_cloud_mansion() {
         let stones = alive(&world, id, 32324);
         assert_eq!(stones.len(), 6);
         if turn == 2 {
-            let wrong = *stones.iter().find(|&&s| value(&world, s) == 4).unwrap();
+            let wrong = *stones
+                .iter()
+                .find(|&&s| script_value(&world, s) == 4)
+                .unwrap();
             step_to(&mut world, PLAYER, wrong);
             open_chat(&mut world, wrong);
             assert_eq!(golems(&world).iter().sum::<usize>(), 1);
         }
-        let right = *stones.iter().find(|&&s| value(&world, s) == turn).unwrap();
+        let right = *stones
+            .iter()
+            .find(|&&s| script_value(&world, s) == turn)
+            .unwrap();
         step_to(&mut world, PLAYER, right);
         open_chat(&mut world, right);
     }
@@ -446,7 +469,7 @@ fn the_dark_cloud_mansion() {
         let real: Vec<i32> = all
             .iter()
             .copied()
-            .filter(|&s| value(&world, s) == 1)
+            .filter(|&s| script_value(&world, s) == 1)
             .collect();
         assert_eq!(real.len(), 3);
         step_to(&mut world, PLAYER, real[0]);
@@ -456,16 +479,20 @@ fn the_dark_cloud_mansion() {
         assert_eq!(samples(&world, id).len(), 6);
         let fake = all
             .iter()
-            .find(|&&s| value(&world, s) == 0 && !real.contains(&s));
+            .find(|&&s| !real.contains(&s) && script_value(&world, s) == 0);
         let fake = *fake.unwrap();
         strike(&mut world, fake, 0.9);
         strike(&mut world, real[1], 0.9);
-        assert_eq!(value(&world, real[1]), 1, "no more until the next seven");
+        assert_eq!(
+            script_value(&world, real[1]),
+            1,
+            "no more until the next seven"
+        );
         pass(&mut world, 5);
     }
     let real: Vec<i32> = samples(&world, id)
         .into_iter()
-        .filter(|&s| value(&world, s) == 1)
+        .filter(|&s| script_value(&world, s) == 1)
         .collect();
     for sample in real {
         strike(&mut world, sample, 0.9);

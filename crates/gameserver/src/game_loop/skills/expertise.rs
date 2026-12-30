@@ -281,30 +281,21 @@ mod tests {
     const D: i32 = 1;
     const C: i32 = 2;
     const B: i32 = 3;
+    const S: i32 = 5;
 
     #[test]
-    fn no_penalty_when_gear_is_at_or_below_expertise() {
-        // Expertise C (2); wearing a C weapon + D armor — nothing over-grade.
-        assert_eq!(compute_penalties(C, [(false, C), (true, D)]), (0, 0));
-    }
-
-    #[test]
-    fn the_weapon_penalty_is_grades_over_expertise() {
-        // Expertise D (1); a B weapon (3) is 2 grades over.
-        assert_eq!(compute_penalties(D, [(false, B)]), (2, 0));
-    }
-
-    #[test]
-    fn the_armor_penalty_counts_over_grade_pieces() {
-        // Two over-grade armor pieces over a D character → 2, however far over.
-        assert_eq!(compute_penalties(D, [(true, C), (true, B)]), (0, 2));
-        assert_eq!(compute_penalties(D, [(true, 5)]), (0, 1));
-    }
-
-    #[test]
-    fn penalty_clamps_to_four() {
-        // No expertise (0) wearing an S-grade weapon (5) → clamps at 4.
-        assert_eq!(compute_penalties(0, [(false, 5)]), (4, 0));
-        assert_eq!(compute_penalties(0, [(true, 1); 6]), (0, 4));
+    fn penalties_count_only_what_is_over_the_expertise() {
+        let weapon = |grade| (false, grade);
+        let armor = |grade| (true, grade);
+        for (label, expertise, equipped, penalties) in [
+            ("nothing over grade", C, vec![weapon(C), armor(D)], (0, 0)),
+            ("a weapon: by how many grades", D, vec![weapon(B)], (2, 0)),
+            ("armor: by the piece", D, vec![armor(C), armor(B)], (0, 2)),
+            ("armor: however far over", D, vec![armor(S)], (0, 1)),
+            ("a weapon stops at 4", 0, vec![weapon(S)], (4, 0)),
+            ("armor stops at 4", 0, vec![armor(D); 6], (0, 4)),
+        ] {
+            assert_eq!(compute_penalties(expertise, equipped), penalties, "{label}");
+        }
     }
 }

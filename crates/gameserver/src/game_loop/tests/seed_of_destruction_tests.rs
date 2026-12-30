@@ -24,14 +24,6 @@ const Q779: &str = "Q00779_UtilizeTheDarknessSeedOfDestruction";
 const CHARM: i32 = 38575;
 const TOTEM: i32 = 38579;
 
-fn living(world: &World, npc: i32) -> Vec<i32> {
-    let all = world.npcs_with_id(npc);
-    all.iter()
-        .copied()
-        .filter(|&o| !is_dead(world, o))
-        .collect()
-}
-
 /// The channel is in the fortress.
 fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
@@ -44,10 +36,6 @@ fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         assert_eq!(instance_of(&world, member), id);
     }
     (world, rx, id)
-}
-
-fn status(world: &World, id: i32) -> i32 {
-    world.instances.get(id).unwrap().status
 }
 
 fn must_kill(world: &World, id: i32) -> Vec<i32> {
@@ -64,7 +52,7 @@ fn must_kill(world: &World, id: i32) -> Vec<i32> {
         .collect()
 }
 
-fn slay(world: &mut World, npcs: &[i32]) {
+fn slay_all(world: &mut World, npcs: &[i32]) {
     for &npc in npcs {
         npc_do_die(world, npc, PLAYER);
     }
@@ -83,26 +71,19 @@ fn door(world: &World, id: i32, door_id: i32) -> i32 {
         .unwrap()
 }
 
-fn open(world: &World, id: i32, door_id: i32) -> bool {
-    let door = door(world, id, door_id);
-    world
-        .comp::<model::components::space::InstanceDoorOpen>(door)
-        .0
-}
-
 /// The throne room's door is open and Tiat is yet to come.
 fn at_the_throne() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, id) = inside();
     for _ in 0..2 {
         let garrison = must_kill(&world, id);
-        slay(&mut world, &garrison);
+        slay_all(&mut world, &garrison);
     }
     for npc in [OBELISK, 18777, 18778] {
         if npc == OBELISK {
             world.instances.get_mut(id).unwrap().status = 4;
         }
         let devices = living(&world, npc);
-        slay(&mut world, &devices);
+        slay_all(&mut world, &devices);
     }
     assert_eq!(status(&world, id), 7);
     (world, rx, id)
@@ -136,40 +117,40 @@ fn called(world: &World, flag: i32) -> usize {
 fn the_fortress_falls_room_by_room() {
     let (mut world, _rx, id) = inside();
     assert_eq!(status(&world, id), 1);
-    assert!(!open(&world, id, 12240001) && living(&world, OBELISK).is_empty());
+    assert!(!door_open(&world, id, 12240001) && living(&world, OBELISK).is_empty());
     // All but one will not do.
     let garrison = must_kill(&world, id);
     assert!(garrison.len() > 1);
     assert_eq!(garrison.len(), called(&world, 0), "all of them stand");
-    slay(&mut world, &garrison[1..]);
+    slay_all(&mut world, &garrison[1..]);
     assert_eq!(status(&world, id), 1);
-    slay(&mut world, &garrison[..1]);
+    slay_all(&mut world, &garrison[..1]);
     assert_eq!(status(&world, id), 2);
-    assert!(open(&world, id, 12240001) && !open(&world, id, 12240003));
+    assert!(door_open(&world, id, 12240001) && !door_open(&world, id, 12240003));
     let square = must_kill(&world, id);
     assert_eq!(square.len(), called(&world, 1));
-    slay(&mut world, &square);
+    slay_all(&mut world, &square);
     assert_eq!(status(&world, id), 3);
 
     let obelisk = living(&world, OBELISK)[0];
     strike(&mut world, obelisk, 0.9);
     assert_eq!(status(&world, id), 4);
-    slay(&mut world, &[obelisk]);
+    slay_all(&mut world, &[obelisk]);
     assert_eq!(status(&world, id), 5);
-    assert!(open(&world, id, 12240003) && !open(&world, id, 12240027));
+    assert!(door_open(&world, id, 12240003) && !door_open(&world, id, 12240027));
     let devices = living(&world, 18777);
     assert!(devices.len() > 1);
     assert_eq!(devices.len(), called(&world, 4));
-    slay(&mut world, &devices[1..]);
+    slay_all(&mut world, &devices[1..]);
     assert_eq!(status(&world, id), 5);
-    slay(&mut world, &devices[..1]);
+    slay_all(&mut world, &devices[..1]);
     assert_eq!(status(&world, id), 6);
-    assert!(open(&world, id, 12240027) && !open(&world, id, 12240031));
+    assert!(door_open(&world, id, 12240027) && !door_open(&world, id, 12240031));
     let devices = living(&world, 18778);
     assert_eq!(devices.len(), called(&world, 5));
-    slay(&mut world, &devices);
+    slay_all(&mut world, &devices);
     assert_eq!(status(&world, id), 7);
-    assert!(open(&world, id, 12240031) && living(&world, TIAT).is_empty());
+    assert!(door_open(&world, id, 12240031) && living(&world, TIAT).is_empty());
 }
 
 #[test]
@@ -183,7 +164,7 @@ fn tiat_dies_and_the_seed_counts_it() {
     assert_eq!(status(&world, id), 8);
     let guards = living(&world, GUARD);
     assert_eq!(guards.len(), 5);
-    slay(&mut world, &guards[..1]);
+    slay_all(&mut world, &guards[..1]);
     assert_eq!(living(&world, GUARD).len(), 5, "another at once");
 
     let now = world.now_millis();
@@ -204,20 +185,12 @@ fn tiat_dies_and_the_seed_counts_it() {
     }
     npc_do_die(&mut world, tiat, PLAYER);
     for member in RAID {
-        assert_eq!(quest_cond(&world, member, Q777), 2, "{member}");
+        assert_eq!(quest_cond(&world, member, Q777), Some(2), "{member}");
     }
     assert_eq!(global_vars::get_i64(&world, "SoDTiatKilled", 0), 1);
     assert!(living(&world, GUARD).is_empty());
     pass(&mut world, 301);
     assert!(world.instances.get(id).is_none());
-}
-
-fn quest_cond(world: &World, player: i32, quest: &str) -> i32 {
-    world
-        .objects
-        .get_component::<model::components::social::Quests>(&player)
-        .and_then(|q| q.0.get(quest))
-        .map_or(0, |q| q.cond())
 }
 
 #[test]
@@ -229,7 +202,7 @@ fn a_destroyed_device_sends_no_one() {
     pass(&mut world, 10);
     assert_eq!(sent(&world), 4);
     let devices = living(&world, 18696);
-    slay(&mut world, &devices[1..]);
+    slay_all(&mut world, &devices[1..]);
     pass(&mut world, 10);
     assert_eq!(sent(&world), 5);
 }
@@ -246,7 +219,7 @@ fn the_fortress_door_is_broken_down() {
     game_loop::siege::damage_door(&mut world, gate, 10);
     pass(&mut world, 11);
     assert_eq!(living(&world, 18696).len(), 2);
-    assert!(!open(&world, id, FORTRESS_DOOR));
+    assert!(!door_open(&world, id, FORTRESS_DOOR));
     // In here the way is shut, and then it is not; the world's own door is
     // left alone.
     let (south, north) = ((-251_436, 214_200, -12_080), (-251_436, 214_600, -12_080));
@@ -263,7 +236,7 @@ fn the_fortress_door_is_broken_down() {
     assert!(!shut(&world, 0), "it stands open in the world");
     assert!(shut(&world, id));
     game_loop::siege::damage_door(&mut world, gate, i32::MAX);
-    assert!(open(&world, id, FORTRESS_DOOR));
+    assert!(door_open(&world, id, FORTRESS_DOOR));
     // `Door.isAutoAttackable` answers a script-attackable door at once, broken
     // or not; the attack and skill paths test its death themselves (round 51).
     assert!(game_loop::siege::attackable_door(&world, PLAYER, gate));
@@ -287,7 +260,7 @@ fn traps_call_the_garrison_on_players_alone() {
     assert!(trap::is_trap(&world, first));
     assert_eq!(count(&world), before);
     game_loop::combat::death::teleport_player(&mut world, PLAYER, x + 100, y, z);
-    appear_one(&mut world);
+    appear(&mut world);
     pass(&mut world, 3);
     assert_eq!(count(&world), [before[0] + 2, before[1] + 2]);
     assert_eq!(instance_of(&world, living(&world, 22541)[before[0]]), id);
@@ -315,27 +288,23 @@ fn the_tenth_tiat_opens_the_seed_for_half_a_day() {
 
     let allenos = npc_here(&mut world, ALLENOS);
     talk(&mut world, allenos, "Stage1");
-    appear_one(&mut world);
+    appear(&mut world);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -245_800);
     pass(&mut world, 2);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -245_800);
 
     // Twelve hours: the doors shut and whoever is left is put out.
     energy_seeds::set_sod_state(&mut world, 1);
-    appear_one(&mut world);
+    appear(&mut world);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -248_717);
     assert_eq!(destruction(&world), 0);
     assert_eq!(world.energy_seeds.len(), annihilation);
     // And no one comes in by another way.
     game_loop::combat::death::teleport_player(&mut world, PLAYER, -245_800, 220_488, -12_112);
-    appear_one(&mut world);
+    appear(&mut world);
     pass(&mut world, 2);
-    appear_one(&mut world);
+    appear(&mut world);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -248_717);
-}
-
-fn appear_one(world: &mut World) {
-    game_loop::combat::death::handle_appearing(world, 1);
 }
 
 #[test]
@@ -386,19 +355,19 @@ fn allenos_pays_for_tiat_and_for_her_garrison() {
     let allenos = npc_here(&mut world, ALLENOS);
     event(&mut world, allenos, Q777, "32526-03.htm");
     event(&mut world, allenos, Q779, "32526-03.htm");
-    assert_eq!(quest_cond(&world, PLAYER, Q777), 0);
-    assert_eq!(quest_cond(&world, PLAYER, Q779), 0);
+    assert_eq!(quest_cond(&world, PLAYER, Q777).unwrap_or(0), 0);
+    assert_eq!(quest_cond(&world, PLAYER, Q779).unwrap_or(0), 0);
     set_level(&mut world, PLAYER, 95);
     for quest in [Q777, Q779] {
         talk(&mut world, allenos, quest);
         event(&mut world, allenos, quest, "32526-03.htm");
-        assert_eq!(quest_cond(&world, PLAYER, quest), 1);
+        assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
         // Not yet.
         event(&mut world, allenos, quest, "32526-06.html");
-        assert_eq!(quest_cond(&world, PLAYER, quest), 1);
+        assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
     }
     crate::game_loop::testutils::story::kill(&mut world, TIAT);
-    assert_eq!(quest_cond(&world, PLAYER, Q777), 2);
+    assert_eq!(quest_cond(&world, PLAYER, Q777), Some(2));
     event(&mut world, allenos, Q777, "32526-06.html");
     assert_eq!(item_count(&world, PLAYER, CHARM), 100);
     for n in 1..=55 {
@@ -407,7 +376,10 @@ fn allenos_pays_for_tiat_and_for_her_garrison() {
         game_loop::quests::dispatch::notify_kill(&mut world, PLAYER, mob, 22536, false);
         world.clear_forced_rolls();
         assert_eq!(item_count(&world, PLAYER, TOTEM), n);
-        assert_eq!(quest_cond(&world, PLAYER, Q779), if n < 50 { 1 } else { 2 });
+        assert_eq!(
+            quest_cond(&world, PLAYER, Q779),
+            Some(if n < 50 { 1 } else { 2 })
+        );
     }
     event(&mut world, allenos, Q779, "32526-06.html");
     assert_eq!(item_count(&world, PLAYER, CHARM), 111);

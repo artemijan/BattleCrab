@@ -96,44 +96,65 @@ fn board_offline_when_disabled_sends_system_message() {
     );
 }
 
+/// `_bbsheal` fills the player's HP, MP and CP and, as Java does, the pet's
+/// bars alongside, for the price. One adena short it heals and takes nothing.
 #[test]
-fn heal_action_restores_hp_mp_cp() {
-    let (mut world, ..) = test_world();
+fn the_heal_is_paid_for_and_covers_the_pet() {
+    use data::model::components::stats::PlayerVitals;
+    use data::model::components::summons::SummonRef;
+    const ME: i32 = 7003;
+    const PET: i32 = 7100;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
     enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7003, 0, 0, 0);
+    world.cfg.community_board.heal_price = 1000;
+    let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
+    inventory::add_inventory_item(&mut world, ME, ADENA_ID, 999);
+    add_test_npc(&mut world, PET, 12077, "Pet", 20, 0, 0, 0);
+    world.objects.add_components(
+        &ME,
+        SummonRef {
+            servitors: Vec::new(),
+            pet: Some(PET),
+        },
+    );
+    let wound = |world: &mut World| {
+        for oid in [ME, PET] {
+            let v = world.vitals_mut(oid);
+            (v.max_hp, v.cur_hp) = (1000, 1.0);
+            (v.max_mp, v.cur_mp) = (500, 1.0);
+        }
+        let cp = world.comp_mut::<PlayerVitals>(ME);
+        (cp.max_cp, cp.cur_cp) = (300, 1.0);
+    };
+    // HP and MP of both, and the player's CP.
+    let bars = |world: &World| {
+        let [me, pet] = [ME, PET].map(|oid| {
+            let v = world.vitals(oid);
+            (v.cur_hp, v.cur_mp)
+        });
+        (me, pet, pcp(world, ME).cur_cp)
+    };
 
-    // Wound the player.
-    {
-        let v = world.vitals_mut(7003);
-        v.cur_hp = 1.0;
-        v.cur_mp = 1.0;
-    }
+    wound(&mut world);
     drain(&mut rx);
-
     handle_parse_command(&mut world, 1, "_bbsheal;");
-    let v = pvit(&world, 7003);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "HP restored to max");
-    assert_eq!(v.cur_mp, v.max_mp as f64, "MP restored to max");
-}
-
-#[test]
-fn heal_blocked_without_currency() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    world.cfg.community_board.heal_price = 1000; // charge adena the player lacks
-    let mut rx = ingame_player(&mut world, 1, 7006, 0, 0, 0);
-    {
-        let v = world.vitals_mut(7006);
-        v.cur_hp = 1.0;
-    }
-    drain(&mut rx);
-
-    handle_parse_command(&mut world, 1, "_bbsheal;");
+    assert_eq!(texts(&drain(&mut rx)), ["Not enough currency!"]);
     assert_eq!(
-        pvit(&world, 7006).cur_hp,
-        1.0,
+        bars(&world),
+        ((1.0, 1.0), (1.0, 1.0), 1.0),
         "no heal when the player can't pay"
     );
+    assert_eq!(item_count(&world, ME, ADENA_ID), 999);
+
+    inventory::add_inventory_item(&mut world, ME, ADENA_ID, 1);
+    wound(&mut world);
+    handle_parse_command(&mut world, 1, "_bbsheal;");
+    assert_eq!(
+        bars(&world),
+        ((1000.0, 500.0), (1000.0, 500.0), 300.0),
+        "everything restored to max"
+    );
+    assert_eq!(item_count(&world, ME, ADENA_ID), 0, "the price is taken");
 }
 
 #[test]
@@ -352,11 +373,14 @@ fn homepage_link_serves_homepage() {
     );
 }
 
+/// The favorites from an empty list to a deleted one: what is added is the
+/// page the player last opened, and both changes are written through.
 #[test]
-fn getfav_on_empty_renders_the_list_page() {
-    let (mut world, ..) = test_world();
+fn a_favorite_is_added_from_home_and_deleted() {
+    const ME: i32 = 7202;
+    let (mut world, _tx, mut db_rx, _l) = test_world();
     enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7201, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsgetfav");
@@ -366,30 +390,31 @@ fn getfav_on_empty_renders_the_list_page() {
         !html.contains("%fav_list%"),
         "the (empty) list placeholder was substituted"
     );
-}
 
-#[test]
-fn add_favorite_from_home_persists_and_renders() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7202, 0, 0, 0);
+    // No `_bbshome` first → nothing queued, nothing added (Java logs & returns).
+    handle_parse_command(&mut world, 1, "bbs_add_fav");
+    assert!(
+        world.bbs_favorites.get(&ME).is_none_or(|f| f.is_empty()),
+        "no favorite added"
+    );
+
     // Opening the board home queues the "Home" bypass (Java `addBypass`).
     handle_parse_command(&mut world, 1, "_bbshome");
     drain(&mut rx);
-    let _ = drain_db(&mut db_rx);
+    drain_db(&mut db_rx);
 
     // The client toolbar's "add to favorites" button.
     handle_parse_command(&mut world, 1, "bbs_add_fav");
 
-    let favs = world.bbs_favorites.get(&7202).expect("favorite registered");
+    let favs = world.bbs_favorites.get(&ME).expect("favorite registered");
     assert_eq!(favs.len(), 1);
     assert_eq!(favs[0].title, "Home", "favorite bookmarks the board home");
     assert_eq!(favs[0].bypass, "_bbshome");
-    let cmds = drain_db(&mut db_rx);
+    let added = favs[0].fav_id;
     assert!(
-        cmds.iter().any(|c| matches!(
+        drain_db(&mut db_rx).iter().any(|c| matches!(
             c,
-            db::DbCommand::StoreFavorite { player_id, title, .. } if *player_id == 7202 && title == "Home"
+            db::DbCommand::StoreFavorite { player_id: ME, title, .. } if title == "Home"
         )),
         "the favorite is written through to bbs_favorites"
     );
@@ -400,45 +425,48 @@ fn add_favorite_from_home_persists_and_renders() {
         html.contains("_bbsdelfav_"),
         "the delete button carries the fav id"
     );
-}
 
-#[test]
-fn add_favorite_without_queued_bypass_is_noop() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7203, 0, 0, 0);
-    drain(&mut rx);
-
-    // No `_bbshome` first → nothing queued, nothing added (Java logs & returns).
-    handle_parse_command(&mut world, 1, "bbs_add_fav");
+    handle_parse_command(&mut world, 1, &format!("_bbsdelfav_{added}"));
     assert!(
-        world.bbs_favorites.get(&7203).is_none_or(|f| f.is_empty()),
-        "no favorite added"
-    );
-}
-
-#[test]
-fn delete_favorite_removes_and_writes_through() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7204, 0, 0, 0);
-    handle_parse_command(&mut world, 1, "_bbshome");
-    handle_parse_command(&mut world, 1, "bbs_add_fav");
-    let fav_id = world.bbs_favorites.get(&7204).unwrap()[0].fav_id;
-    let _ = drain_db(&mut db_rx);
-    drain(&mut rx);
-
-    handle_parse_command(&mut world, 1, &format!("_bbsdelfav_{fav_id}"));
-    assert!(
-        world.bbs_favorites.get(&7204).unwrap().is_empty(),
+        world.bbs_favorites.get(&ME).unwrap().is_empty(),
         "favorite removed"
     );
-    let cmds = drain_db(&mut db_rx);
     assert!(
-        cmds.iter()
-            .any(|c| matches!(c, db::DbCommand::DeleteFavorite { player_id, fav_id: id } if *player_id == 7204 && *id == fav_id)),
+        drain_db(&mut db_rx).iter().any(|c| matches!(
+            c,
+            db::DbCommand::DeleteFavorite { player_id: ME, fav_id } if *fav_id == added
+        )),
         "the delete is written through"
     );
+}
+
+/// **The toolbar's mail and friends tabs reach the board** (Java's
+/// `isCommunityBoardCommand` is a prefix test over every board's commands,
+/// not just `_bbs*`), and each remembers its own title for `bbs_add_fav`.
+#[test]
+fn the_mail_and_friends_tabs_reach_the_board() {
+    let (mut world, ..) = test_world();
+    world.data.root = data::DIST_GAME.to_string();
+    world.cfg.community_board.enabled = true;
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+
+    for (command, title) in [
+        ("_maillist", "Mail Command"),
+        ("_friendlist", "Friends List"),
+        ("_friendblocklist", "Ignore list"),
+    ] {
+        bypass(&mut world, 1, command);
+        assert_eq!(
+            drain_count(&mut rx, server_packets::opcodes::SHOW_BOARD),
+            3,
+            "{command} serves a page"
+        );
+        assert_eq!(
+            world.cb_last_bypass.get(&3001),
+            Some(&(title.to_string(), command.to_string()))
+        );
+    }
 }
 
 // --- Merchant (multisell) ---------------------------------------------------
@@ -838,124 +866,47 @@ fn npc_trace_without_a_spawn_messages_the_player() {
     );
 }
 
-/// Java's `_bbsheal` tops up the owner's pet and servitors alongside the
-/// player. The leg was deferred while summons didn't exist; it is live now.
-#[test]
-fn heal_action_also_restores_the_pet() {
-    use data::model::components::summons::SummonRef;
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let _rx = ingame_player(&mut world, 1, 7003, 0, 0, 0);
-    add_test_npc(&mut world, 7100, 12077, "Pet", 20, 0, 0, 0);
-    world.objects.add_components(
-        &7003,
-        SummonRef {
-            servitors: Vec::new(),
-            pet: Some(7100),
-        },
-    );
-    // Wound both.
-    for oid in [7003, 7100] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = 1.0;
-        v.cur_mp = 1.0;
-    }
-
-    handle_parse_command(&mut world, 1, "_bbsheal;");
-
-    let pet = world.vitals(7100);
-    assert_eq!(
-        pet.cur_hp, pet.max_hp as f64,
-        "the pet's HP is restored too"
-    );
-    assert_eq!(pet.cur_mp, pet.max_mp as f64, "and its MP");
-}
-
 // ---------------------------------------------------------------------------
 // `HomeBoard.COMBAT_CHECK`
 // ---------------------------------------------------------------------------
 
-/// The gate is per-clause, so each one is worth its own assertion: an earlier
-/// version of this port only checked casting / pvp-flag / dead, which let a
-/// player heal for free mid-duel and mid-siege.
+/// `HomeBoard.COMBAT_CHECK`, each clause on its own: a player who heals for
+/// free in the middle of a duel or a siege is what a missing one costs. The
+/// states around them block nothing: `isInsideZone(SIEGE)` is a flag
+/// `SiegeZone.onEnter` sets only while the siege runs, so castle ground with no
+/// siege on is free, and `CommunityCombatDisabled = False` lifts the whole
+/// predicate.
 #[test]
-fn the_combat_check_refuses_a_custom_action_in_a_duel() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7101, 0, 0, 0);
-    {
-        let v = world.vitals_mut(7101);
-        v.cur_hp = 1.0;
-    }
-    drain(&mut rx);
-
-    // Sanity: without the duel the heal lands, so the assertion below is about
-    // the duel and not about a fixture that never heals.
-    handle_parse_command(&mut world, 1, "_bbsheal;");
-    assert_eq!(
-        pvit(&world, 7101).cur_hp,
-        pvit(&world, 7101).max_hp as f64,
-        "baseline: the heal works when not busy"
-    );
-
-    world.vitals_mut(7101).cur_hp = 1.0;
-    // `isInDuel()` is `DuelRef` presence — the same component the duel start
-    // path attaches.
-    world
-        .objects
-        .add_components(&7101, model::components::social::DuelRef(1));
-
-    handle_parse_command(&mut world, 1, "_bbsheal;");
-    assert_eq!(
-        pvit(&world, 7101).cur_hp,
-        1.0,
-        "a duelling player cannot heal from the board"
-    );
-}
-
-/// `isInsideZone(SIEGE)` is a flag `SiegeZone.onEnter` sets only while the
-/// siege runs: standing on castle ground with no siege on blocks nothing.
-#[test]
-fn castle_ground_without_a_siege_does_not_block_the_board() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7103, 0, 0, 0);
-    {
-        let v = world.vitals_mut(7103);
-        v.cur_hp = 1.0;
-    }
-    world
-        .comp_mut::<model::components::space::ZoneFlags>(7103)
-        .mask |= data::zone_data::ZoneKind::Siege.bit();
-    drain(&mut rx);
-
-    handle_parse_command(&mut world, 1, "_bbsheal;");
-    // The fixture's bare player has no max HP to speak of, so the heal shows
-    // as HP *set to max*, not as HP gained.
-    assert_eq!(
-        pvit(&world, 7103).cur_hp,
-        pvit(&world, 7103).max_hp as f64,
-        "the heal went through on quiet castle ground"
-    );
-    assert_ne!(pvit(&world, 7103).cur_hp, 1.0);
-}
-
-/// The other clauses of `HomeBoard.COMBAT_CHECK`, each on its own.
-#[test]
-fn every_busy_state_refuses_a_custom_action() {
+fn only_a_busy_player_is_refused_a_custom_action() {
     use data::model::components::combat::{AttackState, PvpState};
+    use data::model::components::social::DuelRef;
     use data::model::components::space::ZoneFlags;
     use data::model::skill::effect_flag;
     use data::zone_data::ZoneKind;
 
     const ME: i32 = 7108;
     const REFUSED: &str = "You can't use the Community Board right now.";
-    let states: [(&str, fn(&mut World)); 10] = [
-        ("nothing", |_| {}),
-        ("casting", |w| {
+    // The state, whether it refuses the heal, how to get into it.
+    let states: [(&str, bool, fn(&mut World)); 14] = [
+        ("nothing", false, |_| {}),
+        ("quiet castle ground", false, |w| {
+            w.comp_mut::<ZoneFlags>(ME).mask |= ZoneKind::Siege.bit();
+        }),
+        ("a duel with the check off", false, |w| {
+            w.cfg.community_board.combat_disabled = false;
+            w.objects.add_components(&ME, DuelRef(1));
+        }),
+        // `isInDuel()` is `DuelRef` presence — the same component the duel
+        // start path attaches.
+        ("a duel", true, |w| {
+            w.objects.add_components(&ME, DuelRef(1));
+        }),
+        // `isInStoreMode()` — Salvation added it to the predicate.
+        ("store mode", true, |w| w.player_mut(ME).store_type = 1),
+        ("casting", true, |w| {
             w.objects.add_components(&ME, Casting(cast_of(1068, ME)));
         }),
-        ("pvp flag", |w| {
+        ("pvp flag", true, |w| {
             let expires_tick = w.tick + 100;
             w.objects.add_components(
                 &ME,
@@ -965,44 +916,47 @@ fn every_busy_state_refuses_a_custom_action() {
                 },
             );
         }),
-        ("dead", |w| mark_dead(w, ME)),
-        ("playing dead", |w| {
+        ("dead", true, |w| mark_dead(w, ME)),
+        ("playing dead", true, |w| {
             give_flag_buff(w, ME, 60, effect_flag::FAKE_DEATH);
         }),
-        ("attack stance", |w| {
+        ("attack stance", true, |w| {
             let until = w.tick + 100;
             w.comp_mut::<AttackState>(ME).stance_until_tick = until;
         }),
-        ("olympiad", |w| {
+        ("olympiad", true, |w| {
             w.olympiad.in_mode.insert(ME);
         }),
-        ("running siege", |w| {
+        ("running siege", true, |w| {
             insert_siege_zone(w, 1, -100, 100, -100, 100);
             let mut siege = siege_with_attacker(1);
             siege.in_progress = true;
             w.sieges.insert(1, siege);
         }),
-        ("pvp zone", |w| {
+        ("pvp zone", true, |w| {
             w.comp_mut::<ZoneFlags>(ME).mask |= ZoneKind::Pvp.bit();
         }),
-        ("event", |w| {
+        ("event", true, |w| {
             w.player_mut(ME).on_event = true;
         }),
     ];
-    for (state, enter) in states {
+    for (state, refused, enter) in states {
         let (mut world, ..) = test_world();
         enable_board(&mut world);
         let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
+        let v = world.vitals_mut(ME);
+        (v.max_hp, v.cur_hp) = (1000, 1.0);
         enter(&mut world);
         drain(&mut rx);
+        let before = pvit(&world, ME).cur_hp;
 
         handle_parse_command(&mut world, 1, "_bbsheal;");
-        let answer = if state == "nothing" {
-            "You used heal!"
-        } else {
-            REFUSED
-        };
+        let answer = if refused { REFUSED } else { "You used heal!" };
         assert_eq!(texts(&drain(&mut rx)), [answer], "{state}");
+        let v = pvit(&world, ME);
+        let expected = if refused { before } else { f64::from(v.max_hp) };
+        assert_eq!(v.cur_hp, expected, "{state}");
+        assert!(refused || v.cur_hp > before, "{state}");
     }
 }
 
@@ -1104,45 +1058,6 @@ fn board_sell_opens_both_tabs_of_buylist_423() {
     assert_eq!(sell.read_i32(), Some(1), "then the sell tab");
     assert_eq!(sell.read_i32(), Some(1), "one item carried");
     assert_eq!(sell.read_i16(), Some(1), "and it can be sold");
-}
-
-/// `isInStoreMode()` — Salvation added it to the predicate.
-#[test]
-fn the_combat_check_refuses_a_custom_action_in_store_mode() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7105, 0, 0, 0);
-    world.vitals_mut(7105).cur_hp = 1.0;
-    world.player_mut(7105).store_type = 1;
-    drain(&mut rx);
-
-    handle_parse_command(&mut world, 1, "_bbsheal;");
-    assert_eq!(
-        pvit(&world, 7105).cur_hp,
-        1.0,
-        "no board actions in store mode"
-    );
-}
-
-/// `CommunityCombatDisabled = False` lifts the whole predicate.
-#[test]
-fn the_combat_check_is_gated_by_its_key() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    world.cfg.community_board.combat_disabled = false;
-    let mut rx = ingame_player(&mut world, 1, 7106, 0, 0, 0);
-    world.vitals_mut(7106).cur_hp = 1.0;
-    world
-        .objects
-        .add_components(&7106, model::components::social::DuelRef(1));
-    drain(&mut rx);
-
-    handle_parse_command(&mut world, 1, "_bbsheal;");
-    assert_eq!(
-        pvit(&world, 7106).cur_hp,
-        pvit(&world, 7106).max_hp as f64,
-        "with the check off, a duelling player can heal"
-    );
 }
 
 /// `CommunityBoardPeaceOnly` (False on this dist): when on, the board is
@@ -1300,36 +1215,6 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     ));
 }
 
-fn cb_test_clan(id: i32, name: &str, leader: i32, level: i32, castle_id: i32) -> Clan {
-    Clan {
-        id,
-        name: name.into(),
-        leader_id: leader,
-        level,
-        reputation_score: 0,
-        castle_id,
-        members: vec![clan_member_p(leader)],
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
-    }
-}
 fn filter_show_board_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     filter_show_board_html_from_bytes(drain(rx))
 }
@@ -1352,8 +1237,12 @@ fn clan_board_world() -> (
     enable_board(&mut world);
     let mut leader = ingame_player(&mut world, 1, 7001, 0, 0, 0);
     let mut member = ingame_player(&mut world, 2, 7002, 0, 0, 0);
-    let mut clan = cb_test_clan(900, "Vanguard", 7001, 2, 0);
-    clan.members.push(clan_member_p(7002));
+    let clan = Clan {
+        name: "Vanguard".into(),
+        level: 2,
+        members: vec![clan_member_p(7001), clan_member_p(7002)],
+        ..test_clan(900, 7001)
+    };
     world.clans.insert(900, clan);
     for oid in [7001, 7002] {
         world.player_mut(oid).clan_id = 900;
@@ -1458,9 +1347,14 @@ fn region_board_renders_the_castles() {
     world.castles[2].side = model::castle::CastleSide::Dark;
     world.cfg.feature.castle_buy_tax_dark = 23;
     world.cfg.feature.castle_buy_tax_neutral = 7;
-    world
-        .clans
-        .insert(901, cb_test_clan(901, "Wardens", 7002, 1, 3));
+    let clan = Clan {
+        name: "Wardens".into(),
+        level: 1,
+        castle_id: 3,
+        members: vec![clan_member_p(7002)],
+        ..test_clan(901, 7002)
+    };
+    world.clans.insert(901, clan);
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsloc");

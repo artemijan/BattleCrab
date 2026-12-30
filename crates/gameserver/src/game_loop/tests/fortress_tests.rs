@@ -131,7 +131,8 @@ fn take_the_barracks(world: &mut World) {
     }
 }
 
-fn stand(world: &mut World, oid: i32, at: (i32, i32, i32)) {
+/// Put `oid` at `at` and in its zones; the visibility region stays the old one.
+fn stand_in_zone(world: &mut World, oid: i32, at: (i32, i32, i32)) {
     let p = world.position_mut(oid);
     (p.x, p.y, p.z) = at;
     zones::revalidate_zone(world, oid, true);
@@ -364,11 +365,11 @@ fn the_flag_on_the_pole_takes_the_fortress() {
     ));
 
     // The owner's leader is no attacker.
-    stand(&mut s.world, OWNER, (flag.x, flag.y, flag.z));
+    stand_in_zone(&mut s.world, OWNER, (flag.x, flag.y, flag.z));
     ground_items::pickup_ground_item(&mut s.world, 2, OWNER, flag.ground_oid);
     assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, 0);
 
-    stand(&mut s.world, LEADER, (flag.x, flag.y, flag.z));
+    stand_in_zone(&mut s.world, LEADER, (flag.x, flag.y, flag.z));
     ground_items::pickup_ground_item(&mut s.world, 1, LEADER, flag.ground_oid);
     assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, LEADER);
     let worn = |world: &World| {
@@ -390,7 +391,7 @@ fn the_flag_on_the_pole_takes_the_fortress() {
         crate::game_loop::skills::conditions::check_cast(world, LEADER, &skill, target)
     };
     assert!(allowed(&s.world, pole).is_err(), "too far");
-    stand(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
+    stand_in_zone(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
     assert_eq!(
         refusal_sms(&allowed(&s.world, LEADER)),
         [sm_ids::INVALID_TARGET]
@@ -443,11 +444,11 @@ fn a_fallen_carrier_gives_the_flag_back() {
     take_the_barracks(&mut s.world);
     for leave in [true, false] {
         let flag = s.world.forts[&SHANTY].flags[0];
-        stand(&mut s.world, LEADER, (flag.x, flag.y, flag.z));
+        stand_in_zone(&mut s.world, LEADER, (flag.x, flag.y, flag.z));
         ground_items::pickup_ground_item(&mut s.world, 1, LEADER, flag.ground_oid);
         assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, LEADER);
         if leave {
-            stand(&mut s.world, LEADER, FAR_AWAY);
+            stand_in_zone(&mut s.world, LEADER, FAR_AWAY);
         } else {
             crate::game_loop::death::player_do_die(&mut s.world, LEADER, OWNER);
         }
@@ -691,7 +692,7 @@ fn the_map_shows_the_owner_and_the_barracks() {
 fn a_flagpole_can_be_selected() {
     let mut s = scene();
     let pole = fort::flagpole(&s.world, SHANTY).unwrap();
-    stand(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
+    stand_in_zone(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
     handle_action(&mut s.world, 1, &action_body(pole, 0));
     let selected = s.world.comp::<TargetRef>(LEADER);
     assert_eq!(selected.0, Some(pole));
@@ -738,7 +739,7 @@ fn a_town_map_from_afar_is_walked_to_and_read() {
         });
     let oid = maps[0];
     let at = pos_of(&s.world, oid).unwrap();
-    stand(&mut s.world, LEADER, (at.0 + 600, at.1, at.2));
+    stand_in_zone(&mut s.world, LEADER, (at.0 + 600, at.1, at.2));
     crate::game_loop::space::visibility::update_region(&mut s.world, LEADER);
     let opened = |out: &[Vec<u8>]| {
         out.iter()
@@ -766,7 +767,7 @@ fn the_fortress_owners_are_not_flagged_when_the_battle_ends() {
     let mut s = scene();
     own(&mut s.world, OWNERS);
     attack(&mut s.world);
-    stand(&mut s.world, OWNER, POLE);
+    stand_in_zone(&mut s.world, OWNER, POLE);
     assert!(
         crate::game_loop::combat::pvp::active_siege_residence(&s.world, OWNER) == Some(SHANTY),
         "the owner stands on the battlefield"

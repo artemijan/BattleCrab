@@ -59,17 +59,16 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
         .expect("spawned")
 }
 
-pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+/// The player steps up to `npc` and presses the button.
+pub(super) fn event_beside(world: &mut World, npc: i32, script: &str, button: &str) {
     stand_by(world, PLAYER, npc);
-    world
-        .objects
-        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
-    bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
+    event(world, npc, script, button);
 }
 
-fn talk(world: &mut World, npc: i32) {
+/// The player steps up to `npc` and asks about Q10338.
+fn talk_beside(world: &mut World, npc: i32) {
     stand_by(world, PLAYER, npc);
-    bypass(world, 1, &format!("npc_{npc}_Script {Q10338}"));
+    talk(world, npc, Q10338);
 }
 
 fn page(file: &str, npc: i32) -> String {
@@ -108,15 +107,15 @@ pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
 pub(super) fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
     let cellphine = spawn(&mut world, CELLPHINE);
-    talk(&mut world, cellphine);
-    event(&mut world, cellphine, Q10338, "33477-03.html");
+    talk_beside(&mut world, cellphine);
+    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), Some(1));
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10338, "STARTED_CLASS"),
         DUELIST
     );
     let hadel = spawn(&mut world, HADEL);
-    event(&mut world, hadel, Q10338, "33344-05.html");
+    event_beside(&mut world, hadel, Q10338, "33344-05.html");
     assert_eq!(cond(&world), Some(2));
     (world, rx)
 }
@@ -124,7 +123,7 @@ pub(super) fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// Hadel's `enter_instance`: the player is in a fresh Harnak world.
 pub(super) fn enter_harnak(world: &mut World) -> i32 {
     let hadel = spawn(world, HADEL);
-    event(world, hadel, HARNAK, "enter_instance");
+    event_beside(world, hadel, HARNAK, "enter_instance");
     let id = world
         .instances
         .allowed_instance_of(PLAYER)
@@ -152,15 +151,15 @@ fn cellphine_gates_on_race_level_and_class() {
     let cellphine = spawn(&mut world, CELLPHINE);
     set_level_race_class(&mut world, PLAYER, 85, ERTHEIA, 182);
     drain(&mut rx);
-    talk(&mut world, cellphine);
+    talk_beside(&mut world, cellphine);
     assert_eq!(any_html(&mut rx), page("33477-08.html", cellphine));
 
     set_level_race_class(&mut world, PLAYER, 84, HUMAN, DUELIST);
-    talk(&mut world, cellphine);
+    talk_beside(&mut world, cellphine);
     assert_eq!(any_html(&mut rx), page("33477-07.html", cellphine));
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
-    talk(&mut world, cellphine);
+    talk_beside(&mut world, cellphine);
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         page("33477-01.htm", cellphine)
@@ -181,9 +180,9 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, JUDICATOR);
     drain(&mut rx);
-    talk(&mut world, cellphine);
+    talk_beside(&mut world, cellphine);
     assert_eq!(served_any_html(&mut rx), None, "a Judicator: no page");
-    event(&mut world, cellphine, Q10338, "33477-03.html");
+    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), None);
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
@@ -200,9 +199,9 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
             dual,
         }];
         drain(&mut rx);
-        talk(&mut world, cellphine);
+        talk_beside(&mut world, cellphine);
         assert_eq!(served_any_html(&mut rx), None, "dual {dual}: no page");
-        event(&mut world, cellphine, Q10338, "33477-03.html");
+        event_beside(&mut world, cellphine, Q10338, "33477-03.html");
         assert_eq!(cond(&world), None, "dual {dual}");
     }
     let p = world.player_mut(PLAYER);
@@ -211,14 +210,14 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, GLADIATOR);
     drain(&mut rx);
-    talk(&mut world, cellphine);
+    talk_beside(&mut world, cellphine);
     assert_eq!(any_html(&mut rx), page("33477-07.html", cellphine));
-    event(&mut world, cellphine, Q10338, "33477-03.html");
+    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), None);
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
-    talk(&mut world, cellphine);
-    event(&mut world, cellphine, Q10338, "33477-03.html");
+    talk_beside(&mut world, cellphine);
+    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), Some(1));
 }
 
@@ -266,7 +265,7 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     advance_ticks(&mut world, 251);
     let hermuncus = alive(&world, id, HERMUNCUS)[0];
 
-    event(&mut world, hermuncus, Q10338, "33340-02.html");
+    event_beside(&mut world, hermuncus, Q10338, "33340-02.html");
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
     assert_eq!(item_count(&world, PLAYER, STEEL_DOOR_GUILD_COIN), 400);
     assert!(!quest_started(&world, PLAYER, Q10338));
@@ -329,20 +328,20 @@ fn the_masters_answer_by_scroll_and_category() {
     let tyrr = spawn(&mut world, TYRR_MASTER);
     let sigel = spawn(&mut world, SIGEL_MASTER);
     drain(&mut rx);
-    event(&mut world, tyrr, MASTER, "awakening");
+    event_beside(&mut world, tyrr, MASTER, "awakening");
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         master_page("33398-no.htm", tyrr)
     );
 
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
-    event(&mut world, sigel, MASTER, "awakening");
+    event_beside(&mut world, sigel, MASTER, "awakening");
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         master_page("33397-no_class.htm", sigel)
     );
 
-    event(&mut world, tyrr, MASTER, "awakening");
+    event_beside(&mut world, tyrr, MASTER, "awakening");
     let dialog = find_ex_opcode(
         &mut rx,
         server_packets::opcodes::EX_CHANGE_TO_AWAKENED_CLASS,
@@ -449,12 +448,12 @@ fn an_earth_lord_awakens_as_feoh() {
     let iss = spawn(&mut world, 33402);
     let feoh = spawn(&mut world, 33401);
     drain(&mut rx);
-    event(&mut world, iss, MASTER, "awakening");
+    event_beside(&mut world, iss, MASTER, "awakening");
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         master_page("33402-no_class.htm", iss)
     );
-    event(&mut world, feoh, MASTER, "awakening");
+    event_beside(&mut world, feoh, MASTER, "awakening");
     assert!(
         find_ex_opcode(
             &mut rx,
@@ -480,7 +479,7 @@ fn a_retired_support_does_not_awaken() {
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
     let iss = spawn(&mut world, 33402);
     drain(&mut rx);
-    event(&mut world, iss, MASTER, "awakening");
+    event_beside(&mut world, iss, MASTER, "awakening");
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         master_page("retired_class.htm", iss)
@@ -500,15 +499,15 @@ fn closed_awakening_leaves_a_fourth_class_as_it_is() {
     // The quest first: a held scroll would refuse it as well.
     let cellphine = spawn(&mut world, CELLPHINE);
     drain(&mut rx);
-    talk(&mut world, cellphine);
+    talk_beside(&mut world, cellphine);
     assert_eq!(any_html(&mut rx), page("33477-closed.html", cellphine));
-    event(&mut world, cellphine, Q10338, "33477-03.html");
+    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
     assert!(!quest_started(&world, PLAYER, Q10338));
 
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
     let tyrr = spawn(&mut world, TYRR_MASTER);
     drain(&mut rx);
-    event(&mut world, tyrr, MASTER, "awakening");
+    event_beside(&mut world, tyrr, MASTER, "awakening");
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         master_page("awakening_closed.htm", tyrr)

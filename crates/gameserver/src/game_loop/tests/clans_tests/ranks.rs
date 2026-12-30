@@ -1,67 +1,56 @@
 //! Rank and standing: the pledge class table, the clan level ladder, rank
-//! privileges and power grades, the advent aura and the profession-change
-//! gate.
+//! privileges and power grades, the clan's own rank and reputation, the advent
+//! aura and the profession-change gate.
 
 use super::*;
 
-/// The pure `calculatePledgeClass` table for a main-clan member (`Clan::
-/// pledge_class_of`): a clan below level 4 takes Java's `default` arm, 1 for
-/// everyone; the leader outranks the members from level 4 up.
+/// The `calculatePledgeClass` table (`Clan::pledge_class_of`): a clan below
+/// level 4 takes Java's `default` arm, 1 for everyone; the leader outranks the
+/// members from level 4 up; levels 12-15 share level 11's row.
 #[test]
 fn pledge_class_table_matches_calculate_pledge_class() {
-    use data::model::clan::Clan;
-    let mut clan = Clan {
-        id: 1,
-        name: "Probe".into(),
-        leader_id: 10,
-        level: 0,
-        reputation_score: 0,
-        castle_id: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
-    };
-    // (leader, member) expected pledge class per clan level.
-    for (level, leader, member) in [
-        (0, 1, 1),
-        (3, 1, 1),
-        (4, 3, 0),
-        (5, 4, 2),
-        (6, 5, 3),
-        (7, 7, 4),
-        (8, 8, 5),
-        (9, 9, 6),
-        (10, 10, 7),
-        (11, 11, 8),
+    use model::clan::{SUBUNIT_KNIGHT1, SUBUNIT_KNIGHT2, SubPledge};
+    const LEADER: i32 = 10;
+    const MEMBER: i32 = 20;
+    const KNIGHT: i32 = 30;
+    const CAPTAIN: i32 = 40;
+    let mut clan = test_clan(1, LEADER);
+    clan.members = [LEADER, MEMBER, KNIGHT, CAPTAIN]
+        .map(clan_member_p)
+        .to_vec();
+    clan.members[2].pledge_type = SUBUNIT_KNIGHT1;
+    clan.sub_pledges.insert(
+        SUBUNIT_KNIGHT2,
+        SubPledge {
+            id: SUBUNIT_KNIGHT2,
+            name: "K".into(),
+            leader_id: CAPTAIN,
+        },
+    );
+    for (levels, leader, member) in [
+        (0..=3, 1, 1),
+        (4..=4, 3, 0),
+        (5..=5, 4, 2),
+        (6..=6, 5, 3),
+        (7..=7, 7, 4),
+        (8..=8, 8, 5),
+        (9..=9, 9, 6),
+        (10..=10, 10, 7),
+        (11..=15, 11, 8),
     ] {
-        clan.level = level;
-        assert_eq!(
-            clan.pledge_class_of(10),
-            leader,
-            "leader at clan level {level}"
-        );
-        assert_eq!(
-            clan.pledge_class_of(20),
-            member,
-            "member at clan level {level}"
-        );
+        for level in levels {
+            clan.level = level;
+            assert_eq!(clan.pledge_class_of(LEADER), leader, "leader at {level}");
+            assert_eq!(clan.pledge_class_of(MEMBER), member, "member at {level}");
+        }
+    }
+    // Level 6 has no knights: a knight keeps 0, a captain reads as a member.
+    for (levels, knight, captain) in [(6..=6, 0, 3), (12..=15, 6, 9)] {
+        for level in levels {
+            clan.level = level;
+            assert_eq!(clan.pledge_class_of(KNIGHT), knight, "knight at {level}");
+            assert_eq!(clan.pledge_class_of(CAPTAIN), captain, "captain at {level}");
+        }
     }
 }
 
@@ -105,8 +94,6 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
 /// member logging in with the leader offline gets nothing.
 #[test]
 fn clan_advent_aura_tracks_leader_online_state() {
-    use data::model::clan::Clan;
-
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     // The real 19009 lives in the dist skills the synthetic test data doesn't
     // load — register a stand-in so the login/logout path has one to apply.
@@ -123,32 +110,9 @@ fn clan_advent_aura_tracks_leader_online_state() {
     world.clans.insert(
         clan_id,
         Clan {
-            id: clan_id,
-            name: "AdventClan".into(),
-            leader_id: 3001,
             level: 1,
-            reputation_score: 0,
-            castle_id: 0,
             members: vec![clan_member_p(3001), clan_member_p(3002)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(clan_id, 3001)
         },
     );
     for oid in [3001, 3002] {
@@ -197,8 +161,6 @@ fn clan_advent_aura_tracks_leader_online_state() {
 /// `isClanLeader() || clan.getLeader().isOnline()`.
 #[test]
 fn the_profession_change_listener_honours_javas_leader_gate() {
-    use data::model::clan::Clan;
-
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     world
         .data
@@ -212,32 +174,9 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     world.clans.insert(
         clan_id,
         Clan {
-            id: clan_id,
-            name: "ProfClan".into(),
-            leader_id: 3001,
             level: 1,
-            reputation_score: 0,
-            castle_id: 0,
             members: vec![clan_member_p(3001), clan_member_p(3002)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(clan_id, 3001)
         },
     );
     for oid in [3001, 3002] {
@@ -297,17 +236,15 @@ fn clan_level_up_ladder() {
 
     // Non-leader.
     bypass(&mut world, 2);
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
+    ));
 
     // Pending dissolution.
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = i64::MAX;
     bypass(&mut world, 1);
-    assert!(ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-        &server_packets::sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED
-    ));
+    assert!(has_sm(&drain(&mut a_rx), server_packets::sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED));
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = 0;
 
     // One point short.
@@ -315,9 +252,7 @@ fn clan_level_up_ladder() {
     bypass(&mut world, 1);
     assert_eq!(world.clans[&5000].level, 0);
     assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
-        )
+        has_sm(&drain(&mut a_rx), server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET)
     );
 
     // 0 → 1.
@@ -346,10 +281,10 @@ fn clan_level_up_ladder() {
             .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
         "level-up FX"
     );
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN
+    ));
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(
         c,
@@ -406,9 +341,7 @@ fn ex_pledge_level_up_packet() {
     );
     assert_eq!(world.clans[&5000].level, 15);
     assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET
-        )
+        has_sm(&drain(&mut a_rx), server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET)
     );
 }
 
@@ -443,6 +376,19 @@ fn rank_privs_edit_and_refresh() {
         drain(&mut b_rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::MANAGE_PLEDGE_POWER)
+    );
+
+    // Only the nine ranks are stored; Java grew a tenth from any number the
+    // client sent.
+    drain(&mut a_rx);
+    clans::handle_request_pledge_power(&mut world, 1, &pledge_power_body(12, 2, Some(0xFF)));
+    assert!(world.clans[&5000].rank_privs.is_empty(), "no rank 12");
+    assert!(
+        has_opcode(
+            &drain(&mut a_rx),
+            server_packets::opcodes::MANAGE_PLEDGE_POWER
+        ),
+        "still answered"
     );
 
     // The leader stores rank 5 → the online grade-5 member gets the mask.
@@ -518,7 +464,14 @@ fn member_power_grade_and_info_panes() {
     );
     assert_eq!(world.clans[&5000].member(3001).unwrap().power_grade, 1);
 
-    // The leader re-ranks the member to grade 4.
+    // The leader re-ranks the member to grade 4, whose privileges apply now
+    // (Java left the old mask until a relog).
+    world
+        .clans
+        .get_mut(&5000)
+        .unwrap()
+        .rank_privs
+        .insert(4, 0x0A);
     drain(&mut a_rx);
     drain(&mut b_rx);
     clans::handle_request_pledge_set_member_power_grade(
@@ -527,12 +480,12 @@ fn member_power_grade_and_info_panes() {
         &member_grade_body("P3002", 4),
     );
     assert_eq!(world.clans[&5000].member(3002).unwrap().power_grade, 4);
-    assert_eq!(world.player(3002).power_grade, 4);
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::CLAN_MEMBER_C1_S_PRIVILEGE_LEVEL_HAS_BEEN_CHANGED_TO_S2
-        )
-    );
+    let p = world.player(3002);
+    assert_eq!((p.power_grade, p.clan_privs), (4, 0x0A));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::CLAN_MEMBER_C1_S_PRIVILEGE_LEVEL_HAS_BEEN_CHANGED_TO_S2
+    ));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateCharPowerGrade {
@@ -542,12 +495,6 @@ fn member_power_grade_and_info_panes() {
     )));
 
     // The info panes reflect the new grade.
-    world
-        .clans
-        .get_mut(&5000)
-        .unwrap()
-        .rank_privs
-        .insert(4, 0x0A);
     clans::handle_request_pledge_member_power_info(&world, 1, &member_query_body("P3002"));
     let pkts = drain(&mut a_rx);
     let power = pkts
@@ -654,4 +601,91 @@ fn an_officer_re_ranks_only_within_their_own_standing() {
     for grade in [0, 10, -1] {
         assert_eq!(set(&mut world, 1, 3003, grade), 6, "no rank {grade}");
     }
+}
+
+/// `ClanTable.getClanRank`: 0 below level 3, else 1 + the clans above (a
+/// higher level, or the same level with at least as much reputation). The
+/// pledge windows write it after the fort id.
+#[test]
+fn the_clan_windows_carry_the_clan_rank() {
+    let (mut world, _db, _l) = quest_test_world();
+    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3003]);
+    install_clan(&mut world, 5002, &[3005]);
+    install_clan(&mut world, 5003, &[3007]);
+    for (cid, level, rep) in [
+        (5000, 5, 100),
+        (5001, 5, 300),
+        (5002, 6, 0),
+        (5003, 2, 9999),
+    ] {
+        let c = world.clans.get_mut(&cid).unwrap();
+        c.level = level;
+        c.reputation_score = rep;
+    }
+    assert_eq!(clans::clan_rank(&world, 5002), 1, "the highest level");
+    assert_eq!(clans::clan_rank(&world, 5001), 2);
+    assert_eq!(
+        clans::clan_rank(&world, 5000),
+        3,
+        "same level, less reputation"
+    );
+    assert_eq!(clans::clan_rank(&world, 5003), 0, "below level 3");
+
+    // The windows read the cache `updateClanRanks` fills (round 23).
+    clans::update_clan_ranks(&mut world);
+    let pkt = server_packets::pledge_show_info_update(
+        world.server_id(),
+        &world.clans[&5000],
+        clans::pledge_standing(&world, 5000),
+    );
+    // opcode, clan id, server id, crest, level, castle, 0, hideout, fort, rank
+    let mut r = commons::network::PacketReader::new(&pkt[1..]);
+    for _ in 0..8 {
+        r.read_i32().unwrap();
+    }
+    assert_eq!(r.read_i32().unwrap(), 3, "PledgeShowInfoUpdate rank");
+}
+
+/// `Clan.setReputationScore`: crossing below 0 tells the members their clan
+/// skills are de-activated, climbing back to 0 or more that they are active
+/// again; a move that stays on one side says nothing.
+#[test]
+fn the_reputation_zero_crossing_is_announced() {
+    let (mut world, _db, _l) = quest_test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    world.clans.get_mut(&5000).unwrap().reputation_score = 100;
+    drain(&mut rx);
+
+    clans::add_clan_reputation(&mut world, 5000, -200);
+    assert!(has_sm(&drain(&mut rx), server_packets::sm_ids::SINCE_THE_CLAN_REPUTATION_HAS_DROPPED_BELOW_0_YOUR_CLAN_SKILL_S_WILL_BE_DE_ACTIVATED));
+
+    clans::add_clan_reputation(&mut world, 5000, -50);
+    assert!(
+        !has_sm(&drain(&mut rx), server_packets::sm_ids::SINCE_THE_CLAN_REPUTATION_HAS_DROPPED_BELOW_0_YOUR_CLAN_SKILL_S_WILL_BE_DE_ACTIVATED),
+        "already below 0"
+    );
+
+    clans::add_clan_reputation(&mut world, 5000, 150);
+    assert!(has_sm(&drain(&mut rx), server_packets::sm_ids::CLAN_SKILLS_WILL_NOW_BE_ACTIVATED_SINCE_THE_CLAN_REPUTATION_IS_1_OR_HIGHER));
+    assert_eq!(world.clans[&5000].reputation_score, 0);
+}
+
+/// The tail of `calculatePledgeClass` (and `Player.restore` for the
+/// clanless): a noble holds at least 5, a hero at least 8.
+#[test]
+fn nobles_and_heroes_keep_their_pledge_class_floor() {
+    let (mut world, _db, _l) = quest_test_world();
+    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3002]);
+    world.clans.get_mut(&5000).unwrap().level = 2;
+    world.player_mut(3002).is_noble = true;
+    assert_eq!(clans::pledge_class_in(&world, 5000, 3001), 1);
+    assert_eq!(clans::pledge_class_in(&world, 5000, 3002), 5, "noble");
+    world.player_mut(3002).is_hero = true;
+    assert_eq!(clans::pledge_class_in(&world, 5000, 3002), 8, "hero");
+    assert_eq!(clans::pledge_class_in(&world, 0, 3002), 8, "clanless hero");
 }

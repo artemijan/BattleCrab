@@ -3,69 +3,83 @@
 
 use super::*;
 
-/// **`//list_spawns` / `goSpawn` has to find territory spawns** (GitHub #3).
-/// Java lists `SpawnTable.getSpawns(npcId)` — the live spawn objects — while
-/// this walked the *loaded definitions* and kept only those with a fixed
-/// `<npc>` location. Most of this dist spawns inside `<territory>` polygons,
-/// where the definition carries no point, so the answer was always "No current
-/// spawns found".
+/// `//list_spawns` lists the live spawns of an NPC named by its id, by its
+/// name (`NpcData.getTemplateByName`, GitHub #4) or by the GM's target. None
+/// of these has a fixed spawn line, as a territory spawn has none (GitHub #3).
+/// The target stands in when the menu's quick box is empty and its `$qbox`
+/// reaches the handler as no argument at all.
 #[test]
-fn list_spawns_finds_a_territory_spawned_npc() {
+fn list_spawns_takes_an_id_a_name_or_the_target() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7205, 100);
-    drain(&mut gm_rx);
+    let mut template = data::npc_data::default_template(90401);
+    template.type_name = "Monster".into();
+    template.name = "Rotting Tree".into();
+    world.data.npc_data.insert_for_test(template);
 
-    // A live NPC with no fixed spawn definition behind it — exactly the shape a
-    // territory spawn produces.
-    let npc_oid = NPC_OID + 61;
-    let npc_id = 90301;
-    add_test_npc(
-        &mut world, npc_oid, npc_id, "Monster", 1, 12_345, 23_456, 780,
-    );
+    for (i, (label, command, npc_id, target, at)) in [
+        (
+            "id",
+            "list_spawns 90301",
+            90301,
+            false,
+            (12_345, 23_456, 780),
+        ),
+        (
+            "name",
+            "list_spawns Rotting Tree",
+            90401,
+            false,
+            (31_337, 42_042, 100),
+        ),
+        ("target", "list_spawns", 90303, true, (150, 160, 0)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let npc_oid = NPC_OID + 61 + i as i32;
+        add_test_npc(&mut world, npc_oid, npc_id, "Monster", 1, at.0, at.1, at.2);
+        if target {
+            set_target(&mut world, 1, 7205, Some(npc_oid));
+        }
+        drain(&mut gm_rx);
 
-    gm(&mut world, 1, &format!("list_spawns {npc_id}"));
+        gm(&mut world, 1, command);
 
-    let lines = drain(&mut gm_rx);
-    let texts: Vec<String> = lines
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
-    assert!(
-        texts.iter().all(|t| !t.contains("No current spawns found")),
-        "the territory spawn is found, not reported missing: {texts:?}"
-    );
-    assert!(
-        texts.iter().any(|t| t.contains("12345")),
-        "and its location is listed: {texts:?}"
-    );
+        let lines = texts(&drain(&mut gm_rx));
+        assert_eq!(lines.len(), 1, "{label}: {lines:?}");
+        assert!(
+            lines[0].ends_with(&format!(": {} {} {}", at.0, at.1, at.2)),
+            "{label}: {lines:?}"
+        );
+    }
 }
 
-/// `goSpawn` is `//list_spawns <id> 1` — the teleport form. It has to land the
-/// GM on the spawn it just listed.
+/// `goSpawn` is `//list_spawns <id> 1`: it lands the GM on the spawn. On an
+/// empty quick box the index arrives as the only token; it is still an index,
+/// not an npc id (no template is numbered 1), so the npc is the target.
 #[test]
-fn gospawn_teleports_to_the_listed_spawn() {
-    let (mut world, ..) = admin_world();
-    // Java's `teleToLocation(loc, true)` scatters; switched off to read the
-    // exact point.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7206, 100);
-    drain(&mut gm_rx);
+fn gospawn_teleports_to_the_spawn_of_the_id_or_the_target() {
+    for (command, target, at) in [
+        ("list_spawns 90302 1", false, (54_321, 65_432)),
+        ("list_spawns 1", true, (250, 260)),
+    ] {
+        let (mut world, ..) = admin_world();
+        // Java's `teleToLocation(loc, true)` scatters; switched off to read
+        // the exact point.
+        world.cfg.character.offset_on_teleport_enabled = false;
+        world.cfg.character.max_offset_on_teleport = 0;
+        let _gm_rx = ingame_player_access(&mut world, 1, 7206, 100);
+        let npc_oid = NPC_OID + 62;
+        add_test_npc(&mut world, npc_oid, 90302, "Monster", 1, at.0, at.1, 0);
+        if target {
+            set_target(&mut world, 1, 7206, Some(npc_oid));
+        }
 
-    let npc_oid = NPC_OID + 62;
-    let npc_id = 90302;
-    add_test_npc(
-        &mut world, npc_oid, npc_id, "Monster", 1, 54_321, 65_432, 900,
-    );
+        gm(&mut world, 1, command);
 
-    gm(&mut world, 1, &format!("list_spawns {npc_id} 1"));
-
-    let pos = *world.position(7206);
-    assert_eq!(
-        (pos.x, pos.y),
-        (54_321, 65_432),
-        "goSpawn put the GM on the spawn"
-    );
+        assert_eq!(pos(&world, 7206), at, "{command}");
+    }
 }
 
 /// **`//spawnnight` / `//spawnday`** (GitHub #1) — the two buttons
@@ -106,124 +120,71 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7203, 100);
     drain(&mut gm_rx);
 
-    let gm_pos = *world.position(7203);
+    let (x, y, z) = at(&world, 7203);
     let npc_id = 90201;
     register_npc_kind(&mut world, npc_id, "Monster");
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(data::spawn_data::SpawnTemplate {
-            file: "test/respawnall.xml".to_string(),
-            name: Some("test-respawnall".to_string()),
-            ai: None,
-            parameters: Default::default(),
-            territories: Vec::new(),
-            banned_territories: Vec::new(),
-            groups: vec![data::spawn_data::SpawnGroup {
-                name: None,
-                spawn_by_default: true,
-                territories: Vec::new(),
-                banned_territories: Vec::new(),
-                npcs: vec![data::spawn_data::NpcSpawnDef {
-                    npc_id,
-                    count: 1,
-                    loc: Some(data::spawn_data::FixedLoc {
-                        x: gm_pos.x,
-                        y: gm_pos.y,
-                        z: gm_pos.z,
-                        heading: 0,
-                    }),
-                    respawn_secs: 60,
-                    respawn_random_secs: 0,
-                    chase_range: 0,
-                    db_save: false,
-                    locations: Vec::new(),
-                    minions: Vec::new(),
-                    parameters: Default::default(),
-                }],
-            }],
-        });
+    let mut line = spawn_line(npc_id);
+    line.loc = Some(data::spawn_data::FixedLoc {
+        x,
+        y,
+        z,
+        heading: 0,
+    });
+    world.data.spawn_data.spawns.push(spawn_line_template(line));
 
-    gm(&mut world, 1, "respawnall");
-    // `respawnall` is `confirmDlg="true"` — answer "yes".
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "respawnall");
 
-    let npc_infos = drain(&mut gm_rx)
-        .iter()
-        .filter(|p| p[0] == server_packets::opcodes::NPC_INFO)
-        .count();
     assert!(
-        npc_infos >= 1,
+        has_opcode(&drain(&mut gm_rx), server_packets::opcodes::NPC_INFO),
         "the respawned NPC announced itself to the GM standing on top of it"
     );
 }
 
-/// `//delete` despawns the targeted NPC and broadcasts DeleteObject.
+/// `//delete` despawns the targeted NPC and broadcasts DeleteObject; without
+/// an NPC selected it is "Incorrect target.".
 #[test]
-fn admin_delete_despawns_targeted_npc() {
+fn admin_delete_takes_the_targeted_npc_only() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
+    let npc_oid = NPC_OID + 1;
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 1, 1, 2, 3);
     drain(&mut gm_rx);
 
-    let npc_oid = game_loop::npc::FIRST_NPC_OBJECT_ID + 1;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 1, 2, 3, 100, 50);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
+    gm(&mut world, 1, "delete");
+    assert_eq!(texts(&drain(&mut gm_rx)), ["Incorrect target."]);
+    assert!(world.objects.has_component::<model::npc::Npc>(&npc_oid));
+
     world
         .objects
         .add_components(&7601, TargetRef(Some(npc_oid)));
-
     gm(&mut world, 1, "delete");
     assert!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&npc_oid)
-            .is_none(),
+        !world.objects.has_component::<model::npc::Npc>(&npc_oid),
         "npc despawned by //delete"
     );
     assert!(
-        drain(&mut gm_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT),
+        has_opcode(&drain(&mut gm_rx), server_packets::opcodes::DELETE_OBJECT),
         "GM got DeleteObject"
     );
 }
 
-/// `//delete` with a non-NPC target (or none) warns and deletes nothing.
-#[test]
-fn admin_delete_without_npc_target_warns() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7603, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "delete");
-    assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "select-an-npc line"
-    );
-}
-
 /// `//spawn` with an unknown NPC id is refused: Java's null template lands in
-/// the command's catch, which re-opens `spawns.htm` without a line.
+/// the command's catch, which re-opens `spawns.htm` without a line. Without
+/// arguments, and no NPC targeted for the quick box, it answers the same (it
+/// used to index `args[0]` and kill the game thread).
 #[test]
-fn admin_spawn_rejects_unknown_npc() {
+fn admin_spawn_without_a_known_npc_opens_the_menu() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7602, 100);
-    drain(&mut gm_rx);
-
     let next = world.next_npc_object_id;
-    gm(&mut world, 1, "spawn 99999");
-    let pkts = drain(&mut gm_rx);
-    assert_eq!(count_system_messages(&pkts), 0, "no line");
-    assert!(has_admin_html(&pkts), "the spawn menu");
-    assert_eq!(world.next_npc_object_id, next, "nothing spawned");
+    for command in ["spawn 99999", "spawn"] {
+        drain(&mut gm_rx);
+        gm(&mut world, 1, command);
+        let pkts = drain(&mut gm_rx);
+        assert_eq!(count_system_messages(&pkts), 0, "{command}: no line");
+        assert!(has_admin_html(&pkts), "{command}: the spawn menu");
+        assert_eq!(world.next_npc_object_id, next, "{command}: none spawned");
+    }
 }
 
 /// `//spawn <npcId>` creates the NPC at the GM's location and shows it to them.
@@ -243,9 +204,7 @@ fn admin_spawn_creates_npc_at_gm() {
     let pos = world.position(npc_oid);
     assert_eq!((pos.x, pos.y, pos.z), (100, 200, 300), "spawned at the GM");
     assert!(
-        drain(&mut gm_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_INFO),
+        has_opcode(&drain(&mut gm_rx), server_packets::opcodes::NPC_INFO),
         "GM was shown the NPC"
     );
 }
@@ -268,41 +227,14 @@ fn admin_spawnat_creates_npc_at_coords() {
     );
 }
 
-/// `//spawn` with no arguments must not panic (it used to index `args[0]` on an
-/// empty token list, killing the game thread) — with no NPC targeted for the
-/// quick box it answers with the spawns menu, as an unknown id does.
-#[test]
-fn admin_spawn_without_args_does_not_panic() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "spawn");
-    let pkts = drain(&mut gm_rx);
-    assert!(
-        has_admin_html(&pkts),
-        "the spawn menu, and the server lives"
-    );
-}
-
 // --- `//scan` (AdminScan) ---------------------------------------------------
 
-/// Spawn a scan-target NPC with a real name at an offset from the GM.
-fn scan_world() -> (
-    World,
-    db::CmdTx,
-    db::CmdRx,
-    UnboundedReceiver<LoginLinkCommand>,
-) {
-    let (mut world, a, b, c) = admin_world();
+/// A GM and the datapack's pages, `scan.htm` among them.
+fn scan_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    (world, a, b, c)
-}
-
-fn scan_html(pkts: &[Vec<u8>]) -> String {
-    pkts.iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("scan html")
+    let gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
+    (world, gm_rx)
 }
 
 /// `//scan`'s range is a 3D sphere (Java `getVisibleObjectsInRange` measures
@@ -312,14 +244,19 @@ fn scan_html(pkts: &[Vec<u8>]) -> String {
 /// dumped every stacked floor into one client-crashing html.
 #[test]
 fn scan_range_is_a_3d_sphere() {
-    let (mut world, ..) = scan_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    scan_npc(&mut world, NPC_OID, 5001, 300, 0, 0); // 3D 300: in
-    scan_npc(&mut world, NPC_OID + 1, 5001, 200, 0, 2000); // 3D ~2010: out
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx) = scan_world();
+    let mut scan = |world: &mut World| {
+        drain(&mut gm_rx);
+        gm(world, 1, "scan");
+        served_html(&mut gm_rx).expect("scan html")
+    };
+    scan_npc(&mut world, NPC_OID, 5001, 3000, 0, 0);
+    scan_npc(&mut world, NPC_OID + 1, 5001, 200, 0, 2000); // 3D ~2010
+    let html = scan(&mut world);
+    assert_eq!(html.matches("admin_move_to").count(), 0, "{html}");
 
-    gm(&mut world, 1, "scan");
-    let html = scan_html(&drain(&mut gm_rx));
+    scan_npc(&mut world, NPC_OID + 2, 5001, 300, 0, 0);
+    let html = scan(&mut world);
     assert_eq!(
         html.matches("admin_move_to").count(),
         1,
@@ -327,23 +264,9 @@ fn scan_range_is_a_3d_sphere() {
     );
     assert!(html.contains("Scan Target"), "{html}");
     assert!(
-        html.contains(&format!("objectId={NPC_OID}")),
+        html.contains(&format!("objectId={}", NPC_OID + 2)),
         "delete link carries the object id: {html}"
     );
-}
-
-/// With nothing in range the list is empty — no rows at all (what the Java
-/// version shows on the ToI 13F stairs).
-#[test]
-fn scan_with_nothing_in_range_is_empty() {
-    let (mut world, ..) = scan_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    scan_npc(&mut world, NPC_OID, 5001, 3000, 0, 0); // beyond default 1000
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "scan");
-    let html = scan_html(&drain(&mut gm_rx));
-    assert_eq!(html.matches("admin_move_to").count(), 0, "{html}");
 }
 
 /// The list pages at 15 rows (Java `PageBuilder`): 20 NPCs in range render 15
@@ -351,15 +274,14 @@ fn scan_with_nothing_in_range_is_empty() {
 /// (with the radius) is what keeps the dialog under the client's html limit.
 #[test]
 fn scan_paginates_at_fifteen_rows() {
-    let (mut world, ..) = scan_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
+    let (mut world, mut gm_rx) = scan_world();
     for i in 0..20 {
         scan_npc(&mut world, NPC_OID + i, 5001, 100 + i, 0, 0);
     }
     drain(&mut gm_rx);
 
     gm(&mut world, 1, "scan");
-    let html = scan_html(&drain(&mut gm_rx));
+    let html = served_html(&mut gm_rx).expect("scan html");
     assert_eq!(html.matches("admin_move_to").count(), 15, "{html}");
     assert!(html.contains("Page: 1/"), "pager rendered: {html}");
     assert!(
@@ -368,7 +290,7 @@ fn scan_paginates_at_fifteen_rows() {
     );
 
     gm(&mut world, 1, "scan page=1");
-    let html = scan_html(&drain(&mut gm_rx));
+    let html = served_html(&mut gm_rx).expect("scan html");
     assert_eq!(
         html.matches("admin_move_to").count(),
         5,
@@ -380,7 +302,6 @@ fn scan_paginates_at_fifteen_rows() {
 /// targets; the aggro scan must skip them, with no raid exemption).
 #[test]
 fn npc_aggro_ignores_hidden_gm() {
-    use model::components::player::AdminFlags;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7131, 100);
     drain(&mut gm_rx);
@@ -389,12 +310,10 @@ fn npc_aggro_ignores_hidden_gm() {
         ai::notices_target(&world, NPC_OID, 7131),
         "a visible player is noticed"
     );
-    let mut flags = world
-        .objects
-        .get_component::<AdminFlags>(&7131)
-        .copied()
-        .unwrap_or_default();
-    flags.hidden = true;
+    let flags = AdminFlags {
+        hidden: true,
+        ..Default::default()
+    };
     world.objects.add_components(&7131, flags);
     assert!(
         !ai::notices_target(&world, NPC_OID, 7131),
@@ -411,38 +330,22 @@ fn unspawnall_and_respawnall() {
     // One NPC from a spawn line, one a GM placed.
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 100, 0, 0);
     register_npc_kind(&mut world, 20002, "Monster");
-    let mut line = crate::game_loop::testutils::spawn_line(20002);
+    let mut line = spawn_line(20002);
     line.loc = Some(data::spawn_data::FixedLoc {
         x: 200,
         y: 0,
         z: 0,
         heading: 0,
     });
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(crate::game_loop::testutils::spawn_line_template(line));
+    world.data.spawn_data.spawns.push(spawn_line_template(line));
     game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
 
     // Both commands are `confirmDlg="true"` — each is answered "yes".
-    gm(&mut world, 1, "unspawnall");
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "unspawnall");
     assert_eq!(npc_count(&mut world, 20001), 0, "all NPCs despawned");
     assert_eq!(npc_count(&mut world, 20002), 0, "all NPCs despawned");
 
-    gm(&mut world, 1, "respawnall");
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "respawnall");
     assert_eq!(npc_count(&mut world, 20002), 1, "the spawn line is back");
     assert_eq!(npc_count(&mut world, 20001), 0, "the GM's own is not");
 }
@@ -493,11 +396,7 @@ fn show_quests_lists_the_target_npcs_scripts() {
 
     gm(&mut world, 1, "show_quests 30001");
 
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("npc-quests.htm served");
+    let html = served_html(&mut gm_rx).expect("npc-quests.htm served");
     assert!(
         html.contains("TestNpcQuest") && html.contains("admin_quest_info TestNpcQuest"),
         "the NPC's script is listed and links into //quest_info, got: {html}"
@@ -553,104 +452,6 @@ fn admin_instance_spawns_lists_the_instances_npcs() {
     drain(&mut rx);
     gm(&mut world, 1, "instance_spawns 999");
     assert!(last_admin_html(&drain(&mut rx)).is_none());
-}
-
-/// **`//list_spawns` takes a name as well as an id** (GitHub #4). Java
-/// concatenates the middle words of the command and, when they aren't a
-/// number, resolves them through `NpcData.getTemplateByName` — so typing a
-/// name into the menu's box is meant to work. It answered with the usage line
-/// instead.
-#[test]
-fn list_spawns_accepts_an_npc_name() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
-    drain(&mut gm_rx);
-
-    let npc_oid = NPC_OID + 71;
-    let npc_id = 90401;
-    let mut template = data::npc_data::default_template(npc_id);
-    template.type_name = "Monster".into();
-    template.name = "Rotting Tree".into();
-    world.data.npc_data.insert_for_test(template);
-    add_test_npc(
-        &mut world, npc_oid, npc_id, "Monster", 1, 31_337, 42_042, 100,
-    );
-
-    gm(&mut world, 1, "list_spawns Rotting Tree");
-
-    let texts: Vec<String> = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
-    assert!(
-        texts.iter().all(|t| !t.contains("Command format")),
-        "the name resolved rather than falling back to usage: {texts:?}"
-    );
-    assert!(
-        texts.iter().any(|t| t.contains("31337")),
-        "and the spawn is listed: {texts:?}"
-    );
-}
-
-/// **The quick box falls back to the target.** The main menu pastes `$qbox`
-/// into the bypass, so "ListSpwn" with an empty box reaches the handler with no
-/// argument at all — Java's usage line. With an NPC selected the GM means
-/// *that* NPC, so it stands in for the missing token.
-#[test]
-fn list_spawns_with_an_empty_quick_box_uses_the_target() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7207, 100);
-    drain(&mut gm_rx);
-
-    let npc_oid = NPC_OID + 63;
-    let npc_id = 90303;
-    add_test_npc(&mut world, npc_oid, npc_id, "Monster", 1, 150, 160, 0);
-    set_target(&mut world, 1, 7207, Some(npc_oid));
-    assert_eq!(current(&world, 7207), Some(npc_oid), "target selected");
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "list_spawns");
-
-    let lines = drain(&mut gm_rx);
-    let texts: Vec<String> = lines
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
-    assert!(
-        texts.iter().any(|t| t.contains("150 160 0")),
-        "the targeted NPC's spawn is listed: {texts:?}"
-    );
-    assert!(
-        texts.iter().all(|t| !t.contains("Command format")),
-        "and no usage line: {texts:?}"
-    );
-}
-
-/// `goSpawn` on an empty quick box is `//list_spawns  1` — the tele index
-/// arrives as the *only* token. It is still an index, not an npc id (no
-/// template is numbered 1), so the npc comes from the target.
-#[test]
-fn gospawn_with_an_empty_quick_box_uses_the_target() {
-    let (mut world, ..) = admin_world();
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7208, 100);
-    drain(&mut gm_rx);
-
-    let npc_oid = NPC_OID + 64;
-    let npc_id = 90304;
-    add_test_npc(&mut world, npc_oid, npc_id, "Monster", 1, 250, 260, 0);
-    set_target(&mut world, 1, 7208, Some(npc_oid));
-    assert_eq!(current(&world, 7208), Some(npc_oid), "target selected");
-
-    gm(&mut world, 1, "list_spawns 1");
-
-    let pos = *world.position(7208);
-    assert_eq!(
-        (pos.x, pos.y),
-        (250, 260),
-        "goSpawn on an empty box went to the target's spawn"
-    );
 }
 
 /// The same fallback on the "Spawn" button: an empty quick box with a mob

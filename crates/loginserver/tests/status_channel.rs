@@ -45,42 +45,26 @@ async fn read_channel(ctx: Arc<LoginContext>) -> serde_json::Value {
     serde_json::from_slice(&buf).expect("one line of JSON")
 }
 
-/// **A registered-but-unlinked game server reports `up: false`.**
+/// **A registered-but-unlinked game server reports `up: false`.** The row
+/// exists, but no process holds the link; `characters.online` would still be set
+/// from before a crash.
 ///
-/// This is the case the old database-derived status could not see: the row
-/// exists (the server is configured and has registered before), but no process
-/// is holding the link. `characters.online` would still be set from before the
-/// crash; the link is what tells the truth.
+/// The field names are a contract with `dashboard_api`'s parser, which defaults
+/// a missing field, so a rename would show "offline" and fail nowhere: the
+/// whole answer is compared.
 #[tokio::test]
 async fn a_registered_game_server_with_no_link_is_down() {
-    let body = read_channel(ctx_with_no_game_server().await).await;
-
-    // Reaching the channel at all proves the login server is up — that is why
-    // the field is constant rather than computed.
-    assert_eq!(body["login"], "up");
-
-    let servers = body["servers"].as_array().expect("servers array");
-    assert_eq!(servers.len(), 1, "the registered server is still listed");
-    assert_eq!(servers[0]["id"], 1);
-    assert_eq!(servers[0]["name"], "Bartz");
+    let mut body = read_channel(ctx_with_no_game_server().await).await;
+    let max_players = body["servers"][0]["maxPlayers"].take();
+    assert!(max_players.is_i64(), "maxPlayers: {max_players}");
     assert_eq!(
-        servers[0]["up"], false,
-        "registered is not running — no live link"
+        body,
+        serde_json::json!({
+            // Constant: an answer at all proves the login server is up.
+            "login": "up",
+            "servers": [
+                { "id": 1, "name": "Bartz", "up": false, "players": 0, "maxPlayers": null },
+            ],
+        })
     );
-    assert_eq!(servers[0]["players"], 0);
-}
-
-/// The field names are a contract with `dashboard_api`'s parser, which defaults
-/// every missing field rather than erroring — so a rename there degrades
-/// silently to "offline" instead of failing loudly. Pin the names here.
-#[tokio::test]
-async fn the_snapshot_uses_the_field_names_the_dashboard_reads() {
-    let body = read_channel(ctx_with_no_game_server().await).await;
-    let server = &body["servers"][0];
-    for field in ["id", "name", "up", "players", "maxPlayers"] {
-        assert!(
-            server.get(field).is_some(),
-            "snapshot must carry `{field}` — dashboard_api reads it by name"
-        );
-    }
 }

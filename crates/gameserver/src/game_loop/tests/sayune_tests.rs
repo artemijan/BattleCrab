@@ -55,18 +55,6 @@ fn walk_to(world: &mut World, xyz: (i32, i32, i32)) {
     crate::game_loop::space::zones::revalidate_zone(world, PLAYER, true);
 }
 
-fn pos(world: &World) -> (i32, i32, i32) {
-    let p = world.position(PLAYER);
-    (p.x, p.y, p.z)
-}
-
-fn ex_body(opcode: u16, body: &[u8]) -> Vec<u8> {
-    let mut v = vec![0xD0];
-    v.extend_from_slice(&opcode.to_le_bytes());
-    v.extend_from_slice(body);
-    v
-}
-
 fn press_jump(world: &mut World) {
     sayune::handle_request_fly_move_start(world, CID);
 }
@@ -123,11 +111,11 @@ fn a_straight_path_hops_point_by_point_and_closes() {
         &[(path[0].id, path[0].x, path[0].y, path[0].z)],
     );
     assert!(drain(&mut rx).contains(&first));
-    assert_eq!(pos(&world), path[0].xyz());
+    assert_eq!(at(&world, PLAYER), path[0].xyz());
 
     for entry in &path[1..] {
         fly(&mut world, entry.id);
-        assert_eq!(pos(&world), entry.xyz());
+        assert_eq!(at(&world, PLAYER), entry.xyz());
     }
     assert!(world.objects.has_component::<SayuneRequest>(&PLAYER));
     fly(&mut world, 0);
@@ -152,17 +140,17 @@ fn a_junction_offers_its_choices_and_follows_the_pick() {
     let offer = server_packets::ex_fly_move(PLAYER, server_packets::SAYUNE_START_LOC, 14, &choices);
     assert!(drain(&mut rx).contains(&offer));
     assert_eq!(
-        pos(&world),
+        at(&world, PLAYER),
         start.inner[0].xyz(),
         "Java lands on the first choice"
     );
 
     let arms = start.inner[2].clone();
     fly(&mut world, arms.id);
-    assert_eq!(pos(&world), arms.xyz());
+    assert_eq!(at(&world, PLAYER), arms.xyz());
     for entry in &arms.inner {
         fly(&mut world, entry.id);
-        assert_eq!(pos(&world), entry.xyz());
+        assert_eq!(at(&world, PLAYER), entry.xyz());
     }
     fly(&mut world, 0);
     assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
@@ -207,14 +195,15 @@ fn the_sayune_client_packets_are_dispatched() {
     drain(&mut rx);
     let path = world.data.sayune.map(12).unwrap().inner.clone();
 
-    on_packet(&mut world, CID, ex_body(exop::REQUEST_FLY_MOVE_START, &[]));
-    assert_eq!(pos(&world), path[0].xyz());
-    on_packet(
+    send_ex(&mut world, CID, exop::REQUEST_FLY_MOVE_START, &[]);
+    assert_eq!(at(&world, PLAYER), path[0].xyz());
+    send_ex(
         &mut world,
         CID,
-        ex_body(exop::REQUEST_FLY_MOVE, &path[1].id.to_le_bytes()),
+        exop::REQUEST_FLY_MOVE,
+        &path[1].id.to_le_bytes(),
     );
-    assert_eq!(pos(&world), path[1].xyz());
+    assert_eq!(at(&world, PLAYER), path[1].xyz());
 }
 
 /// `checkUseConditions`: no skill inside a Sayune zone.

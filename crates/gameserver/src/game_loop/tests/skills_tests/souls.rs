@@ -43,12 +43,16 @@ fn last_etc_souls(packets: &[Vec<u8>]) -> Option<u8> {
 
 /// Soul Mastery (467) level 1: `maxSouls` 5, `expNeeded` 73. An exp gain of
 /// at least 73 absorbs one soul (SM 2162, `EtcStatusUpdate` carrying it); a
-/// smaller one does nothing; at the cap SM 2186 and no gain.
+/// smaller one does nothing; at the cap SM 2186 and no gain. Without the
+/// passive nothing is absorbed: the listener only exists while it does.
 #[test]
 fn soul_mastery_absorbs_a_soul_from_a_big_enough_exp_gain() {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     let mut rx = ingame_player_access(&mut world, 1, 5601, 0);
+    death::add_exp_and_sp(&mut world, 5601, 1000.0, 0.0, false);
+    assert_eq!(souls(&world, 5601), 0, "no Soul Mastery, no souls");
+
     learn(&mut world, 5601, &[(467, 1)]);
     assert_eq!(
         effects::souls::max_souls(&world, 5601),
@@ -76,17 +80,6 @@ fn soul_mastery_absorbs_a_soul_from_a_big_enough_exp_gain() {
         &drain(&mut rx),
         server_packets::sm_ids::SOUL_CANNOT_BE_ABSORBED_ANYMORE
     ));
-}
-
-/// Without Soul Mastery nothing is absorbed: the listener only exists while
-/// the passive does.
-#[test]
-fn no_soul_mastery_no_souls() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-    let _rx = ingame_player_access(&mut world, 1, 5602, 0);
-    death::add_exp_and_sp(&mut world, 5602, 10_000.0, 0.0, false);
-    assert_eq!(souls(&world, 5602), 0);
 }
 
 /// Life to Soul (502): `OpSoulMax` gates it on room below `MAX_SOULS`, and its
@@ -229,14 +222,10 @@ fn soul_blow_is_boosted_by_the_souls_left_after_the_spend() {
         set_souls(&mut world, 5609, start_souls);
         fill_vitals(&mut world, 5609);
         let npc_oid = NPC_OID + 4;
-        let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 20, 0, 0, 100_000, 30);
-        world.npc_regions.insert(extra.1.0, npc_oid);
-        world.objects.spawn(npc_oid, (npc, extra));
-        let cs = data::model::npc_stats::npc_combat_stats(
-            world.data.npc_data.get(20001).unwrap(),
-            &world.data.stat_bonus,
-        );
-        world.objects.add_components(&npc_oid, cs);
+        add_test_npc(&mut world, npc_oid, 20001, "Monster", 5, 20, 0, 0);
+        let v = world.vitals_mut(npc_oid);
+        v.max_hp = 100_000;
+        v.cur_hp = 100_000.0;
         let before = pvit(&world, npc_oid).cur_hp;
         // Every roll pinned to 0 (the blow lands, lowest random multiplier),
         // so both worlds draw the same outcomes whatever consumes them.

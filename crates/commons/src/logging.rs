@@ -528,17 +528,18 @@ mod tests {
     }
 
     /// `Retention = 0` means "keep everything" to the appender, so it has to
-    /// survive the parse rather than being clamped to a 1-file window.
+    /// survive the parse rather than being clamped to a 1-file window; a
+    /// negative value must not wrap around.
     #[test]
-    fn zero_retention_is_preserved() {
-        assert_eq!(LoggingConfig::from_content("Retention = 0\n").retention, 0);
-    }
-
-    #[test]
-    fn negative_values_do_not_wrap_around() {
-        let config = LoggingConfig::from_content("Retention = -5\nBufferedLines = -1\n");
-        assert_eq!(config.retention, 0);
-        assert_eq!(config.buffered_lines, 1);
+    fn zero_and_negative_values_are_read_as_the_least() {
+        for (ini, retention, buffered) in [
+            ("Retention = 0\nBufferedLines = 1\n", 0, 1),
+            ("Retention = -5\nBufferedLines = -1\n", 0, 1),
+        ] {
+            let config = LoggingConfig::from_content(ini);
+            assert_eq!(config.retention, retention, "{ini}");
+            assert_eq!(config.buffered_lines, buffered, "{ini}");
+        }
     }
 
     #[test]

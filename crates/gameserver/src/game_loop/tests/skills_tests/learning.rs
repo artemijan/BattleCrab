@@ -69,104 +69,28 @@ fn register_delevel_passives(data: &mut GameData) {
     }
 }
 
-/// The skills the auto-learn fixtures' trees name: `getAvailableSkills` drops
-/// a tree level above the skill's highest loaded one.
-fn register_tree_skills(data: &mut GameData) {
-    for (id, level) in [(1000, 1), (91, 1), (91, 2)] {
-        data.skill_data.insert_for_test(Skill {
-            id,
-            level,
-            ..Default::default()
-        });
-    }
+/// A world of `data`, with the ends of its channels.
+fn world_of(data: GameData) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
+    (new_world(link_tx, 7, 3, 0, data, db_tx), db_rx, link_rx)
 }
 
-/// `AutoLearnSkills`: `rewardSkills` must grant every reachable class skill,
-/// not just autoGet ones — and only autoGet ones when the flag is off.
-#[test]
-fn auto_learn_grants_all_reachable_class_skills() {
-    use data::skill_tree::SkillLearn;
-
-    let mk_data = || {
-        let mut data = GameData::for_test();
-        data.player_templates =
-            data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
-        // Class 0: a level-1 autoGet skill + a non-autoGet class skill (id 91,
-        // levels 1@getLevel5 and 2@getLevel10).
-        data.skill_trees.insert_for_test(
-            0,
-            SkillLearn {
-                auto_get: true,
-                ..skill_learn(1000, 1, "Auto", 1, 0)
-            },
-        );
-        data.skill_trees
-            .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
-        data.skill_trees
-            .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
-        register_tree_skills(&mut data);
-        data
-    };
-
-    let spawn_level_5 = |world: &mut World| {
-        let mut chr = dummy_char(2001, "Al");
-        chr.level = 5;
-        let bundle = Player::from_char(&world.data, &chr);
-        let (link_out, _r) = tokio::sync::mpsc::unbounded_channel();
-        let s = get_test_session(1, link_out, bundle);
-        let (_session, bundle) = s.into_ingame();
-        crate::game_loop::client::lobby::enter_world::spawn_into(bundle, world);
-    };
-
-    // Flag ON: the class skill (id 91 @ level 1, the max reachable at char
-    // level 5) is auto-learned alongside the autoGet skill.
-    {
-        let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
-        let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
-        world.cfg.character.auto_learn_skills = true;
-        spawn_level_5(&mut world);
-        death::reward_skills(&mut world, 2001);
-        let book = &world.comp::<SkillBook>(2001).0;
-        assert_eq!(book.get(&1000), Some(&1), "autoGet skill granted");
-        assert_eq!(
-            book.get(&91),
-            Some(&1),
-            "class skill auto-learned at level 5"
-        );
-    }
-
-    // Flag OFF: only the autoGet skill; the class skill stays unlearned.
-    {
-        let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
-        let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
-        assert!(!world.cfg.character.auto_learn_skills, "default is off");
-        spawn_level_5(&mut world);
-        death::reward_skills(&mut world, 2001);
-        let book = &world.comp::<SkillBook>(2001).0;
-        assert_eq!(book.get(&1000), Some(&1), "autoGet skill granted");
-        assert_eq!(
-            book.get(&91),
-            None,
-            "class skill NOT auto-learned when flag is off"
-        );
-    }
-}
-
-/// `giveAvailableSkills`' `skillCounter` counts the skills not known before:
-/// an upgrade alone brings no `ShortCutInit` and no "learned N new skills"
-/// line.
-#[test]
-fn auto_learn_notice_counts_new_skills_only() {
-    use data::skill_tree::SkillLearn;
-
+/// The human fighter template and nothing else.
+fn fighter_data() -> GameData {
     let mut data = GameData::for_test();
     data.player_templates =
         data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+    data
+}
+
+/// Class 0's tree: an autoGet skill at level 1 (1000), and a class skill to
+/// pay for (91), level 1 at 5 and level 2 at 10.
+fn auto_learn_data() -> GameData {
+    let mut data = fighter_data();
     data.skill_trees.insert_for_test(
         0,
-        SkillLearn {
+        data::skill_tree::SkillLearn {
             auto_get: true,
             ..skill_learn(1000, 1, "Auto", 1, 0)
         },
@@ -175,33 +99,59 @@ fn auto_learn_notice_counts_new_skills_only() {
         .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
     data.skill_trees
         .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
-    register_tree_skills(&mut data);
-    let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
-    world.cfg.character.auto_learn_skills = true;
+    // `getAvailableSkills` drops a tree level above the skill's highest loaded
+    // one.
+    for (id, level) in [(1000, 1), (91, 1), (91, 2)] {
+        data.skill_data.insert_for_test(Skill {
+            id,
+            level,
+            ..Default::default()
+        });
+    }
+    data
+}
+
+/// `AutoLearnSkills`: `rewardSkills` must grant every reachable class skill,
+/// not just autoGet ones, and only autoGet ones when the flag is off.
+///
+/// `giveAvailableSkills`' `skillCounter` counts the skills not known before:
+/// an upgrade alone brings no `ShortCutInit` and no "learned N new skills"
+/// line.
+#[test]
+fn auto_learn_grants_the_reachable_skills_and_announces_the_new_ones() {
+    let (mut world, _db, _link) = world_of(auto_learn_data());
     let mut chr = dummy_char(2001, "Al");
     chr.level = 5;
     let bundle = Player::from_char(&world.data, &chr);
     let mut rx = ingame_bundle(&mut world, 1, vec![], bundle);
-    drain(&mut rx);
+    // The levels of the autoGet and the class skill, and whether new skills
+    // were announced.
+    let mut reward = |world: &mut World| {
+        drain(&mut rx);
+        death::reward_skills(world, 2001);
+        let book = &world.comp::<SkillBook>(2001).0;
+        (
+            [1000, 91].map(|id| book.get(&id).copied()),
+            has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
+        )
+    };
 
-    death::reward_skills(&mut world, 2001);
-    assert!(
-        has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
-        "two new skills are announced"
+    assert!(!world.cfg.character.auto_learn_skills, "default is off");
+    let (known, _) = reward(&mut world);
+    assert_eq!(known, [Some(1), None], "flag off: only the autoGet skill");
+
+    world.cfg.character.auto_learn_skills = true;
+    assert_eq!(
+        reward(&mut world),
+        ([Some(1), Some(1)], true),
+        "flag on: the class skill at the level reachable at 5, announced"
     );
 
     world.player_mut(2001).level = 10;
-    death::reward_skills(&mut world, 2001);
     assert_eq!(
-        world.comp::<SkillBook>(2001).0.get(&91),
-        Some(&2),
-        "the upgrade is granted"
-    );
-    assert!(
-        !has_sm(&drain(&mut rx), server_packets::sm_ids::S1_2),
-        "an upgrade is not a new skill"
+        reward(&mut world),
+        ([Some(1), Some(2)], false),
+        "the upgrade is granted, but is not a new skill"
     );
 }
 
@@ -210,27 +160,8 @@ fn auto_learn_notice_counts_new_skills_only() {
 /// that adds a skill announces it.
 #[test]
 fn login_notice_counts_new_skills_only() {
-    use data::skill_tree::SkillLearn;
-
     let enter = |known: Vec<(i32, i32, i32)>| {
-        let mut data = GameData::for_test();
-        data.player_templates =
-            data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
-        data.skill_trees.insert_for_test(
-            0,
-            SkillLearn {
-                auto_get: true,
-                ..skill_learn(1000, 1, "Auto", 1, 0)
-            },
-        );
-        data.skill_trees
-            .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
-        data.skill_trees
-            .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
-        register_tree_skills(&mut data);
-        let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
-        let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
+        let (mut world, _db, _link) = world_of(auto_learn_data());
         world.cfg.character.auto_learn_skills = true;
         let mut chr = dummy_char(2001, "Al");
         chr.level = 10;
@@ -312,9 +243,7 @@ fn learning_keeps_the_shortcut_enchant() {
 #[test]
 fn delevel_downgrades_then_removes_skills() {
     let mk_data = || {
-        let mut data = GameData::for_test();
-        data.player_templates =
-            data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+        let mut data = fighter_data();
         register_delevel_passives(&mut data);
         // Skill 92: a single level @ getLevel 7 — the 9-level grace keeps it
         // at any character level.
@@ -327,19 +256,14 @@ fn delevel_downgrades_then_removes_skills() {
     // (a delevel already applied to the model) and run the check. Returns the
     // skill's level and the P. Atk the passives add.
     let run = |decrease_flag: bool, new_level: i32, skill_id: i32| -> (Option<i32>, f64) {
-        let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
-        let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
+        let (mut world, _db, _link) = world_of(mk_data());
         world.cfg.character.decrease_skill_level = decrease_flag;
 
         let mut chr = dummy_char(2001, "Al");
         chr.level = 40;
         chr.skills = vec![(91, 2, 0), (92, 1, 0)];
         let bundle = Player::from_char(&world.data, &chr);
-        let (link_out, _r) = tokio::sync::mpsc::unbounded_channel();
-        let s = get_test_session(1, link_out, bundle);
-        let (_session, bundle) = s.into_ingame();
-        crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut world);
+        let _rx = ingame_bundle(&mut world, 1, vec![], bundle);
         let p_atk = |w: &World| crate::game_loop::helpers::stat_add(w, 2001, Stat::PhysicalAttack);
         assert_eq!(p_atk(&world), 25.0, "level 2 is folded in at first");
 
@@ -429,7 +353,6 @@ fn skill_acquire_gates_send_system_messages() {
 #[test]
 fn skill_acquire_requires_and_consumes_the_book() {
     use data::skill_tree::SkillLearn;
-    use model::inventory::Inventory;
 
     const BOOK: i32 = 8618; // Ancient Book: Divine Inspiration (Modern Language)
 
@@ -469,11 +392,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
     );
 
     // With the book: learned, book destroyed, `S1_DISAPPEARED` (count 1), SP paid.
-    let World { objects, data, .. } = &mut world;
-    objects
-        .get_component_mut::<Inventory>(&3001)
-        .unwrap()
-        .add_item(&data.item_data, 9100, BOOK, 1);
+    give_item(&mut world, 3001, 9100, BOOK, 1);
     handle_request_acquire_skill(
         &mut world,
         1,

@@ -5,7 +5,7 @@
 use super::*;
 use data::enums::AdminTeleportType;
 
-fn gm(world: &mut World, client_id: u32, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
+fn gm_in_game(world: &mut World, client_id: u32, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
     let mut rx = ingame_player_access(world, client_id, oid, 100);
     drain(&mut rx);
     rx
@@ -32,11 +32,11 @@ fn primitives(pkts: &[Vec<u8>]) -> Vec<(String, i32)> {
 #[test]
 fn goto_takes_an_area_then_a_player() {
     let (mut world, ..) = admin_world();
-    let mut rx = gm(&mut world, 1, 9601);
+    let mut rx = gm_in_game(&mut world, 1, 9601);
     let _other = ingame_player_access(&mut world, 2, 9602, 0);
     set_position(&mut world, 9602, (1000, 2000, -300));
 
-    on_packet(&mut world, 1, build_admin("goto Giran"));
+    gm(&mut world, 1, "goto Giran");
     let pos = *world.position(9601);
     assert_eq!(
         (pos.x, pos.y),
@@ -45,12 +45,12 @@ fn goto_takes_an_area_then_a_player() {
     );
     assert!(texts(&drain(&mut rx)).contains(&"You have been teleported.".to_string()));
 
-    on_packet(&mut world, 1, build_admin("goto P9602"));
+    gm(&mut world, 1, "goto P9602");
     let pos = *world.position(9601);
     assert_eq!((pos.x, pos.y), (1000, 2000), "then an online player");
 
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin("goto"));
+    gm(&mut world, 1, "goto");
     assert_eq!(
         texts(&drain(&mut rx)),
         vec!["Usage: //goto <area name, player name, npc name or npc id>".to_string()],
@@ -96,9 +96,9 @@ fn commands_pages_five_rights_in_file_order_from_the_first() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     world.data.admin = seven_commands().into();
-    let mut rx = gm(&mut world, 1, 9603);
+    let mut rx = gm_in_game(&mut world, 1, 9603);
 
-    on_packet(&mut world, 1, build_admin("commands"));
+    gm(&mut world, 1, "commands");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
     assert_eq!(
         listed_commands(&html),
@@ -108,11 +108,11 @@ fn commands_pages_five_rights_in_file_order_from_the_first() {
     assert!(html.contains("About zeta."), "with its description");
     assert!(html.contains("admin_commands page=1"), "a pager");
 
-    on_packet(&mut world, 1, build_admin("commands page=1"));
+    gm(&mut world, 1, "commands page=1");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
     assert_eq!(listed_commands(&html), ["help", "beta"]);
 
-    on_packet(&mut world, 1, build_admin("commands page=9"));
+    gm(&mut world, 1, "commands page=9");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
     assert_eq!(
         listed_commands(&html),
@@ -120,7 +120,7 @@ fn commands_pages_five_rights_in_file_order_from_the_first() {
         "past the end is the last page"
     );
 
-    on_packet(&mut world, 1, build_admin("help"));
+    gm(&mut world, 1, "help");
     assert!(last_admin_html(&drain(&mut rx)).is_some());
 }
 
@@ -129,17 +129,17 @@ fn commands_pages_five_rights_in_file_order_from_the_first() {
 #[test]
 fn cam_needs_a_creature_target_and_swaps_range_into_duration() {
     let (mut world, ..) = admin_world();
-    let mut rx = gm(&mut world, 1, 9604);
+    let mut rx = gm_in_game(&mut world, 1, 9604);
     let _other = ingame_player_access(&mut world, 2, 9605, 0);
 
-    on_packet(&mut world, 1, build_admin("cam 1 2 3 4 5 6 7 8 9 10"));
+    gm(&mut world, 1, "cam 1 2 3 4 5 6 7 8 9 10");
     assert!(has_system_message(
         &drain(&mut rx),
         server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND
     ));
 
     crate::game_loop::combat::target::set_ref(&mut world, 9604, Some(9605));
-    on_packet(&mut world, 1, build_admin("cam 1 2 3 4 5 6 7 8 9 10"));
+    gm(&mut world, 1, "cam 1 2 3 4 5 6 7 8 9 10");
     let pkts = drain(&mut rx);
     let cam = pkts.iter().find(|p| p[0] == 0xD6).expect("SpecialCamera");
     let ints: Vec<i32> = cam[1..]
@@ -154,23 +154,23 @@ fn cam_needs_a_creature_target_and_swaps_range_into_duration() {
         "duration slot carries the range"
     );
 
-    on_packet(&mut world, 1, build_admin("cam 1 2 3"));
+    gm(&mut world, 1, "cam 1 2 3");
     assert!(texts(&drain(&mut rx))[0].starts_with("Usage: //cam "));
 }
 
 #[test]
 fn region_draws_the_surrounding_boxes_and_clear_erases() {
     let (mut world, ..) = admin_world();
-    let mut rx = gm(&mut world, 1, 9606);
+    let mut rx = gm_in_game(&mut world, 1, 9606);
     set_position(&mut world, 9606, (1000, 1000, 100));
 
-    on_packet(&mut world, 1, build_admin("region"));
+    gm(&mut world, 1, "region");
     assert_eq!(
         primitives(&drain(&mut rx)),
         vec![("DebugRegion".to_string(), 27 * 12)],
         "27 neighbouring regions, 12 edges each"
     );
-    on_packet(&mut world, 1, build_admin("regions_clear"));
+    gm(&mut world, 1, "regions_clear");
     assert_eq!(
         primitives(&drain(&mut rx)),
         vec![("DebugRegion".to_string(), 1)]
@@ -183,8 +183,8 @@ fn event_menu_lists_start_and_stop_per_event() {
     use crate::game_loop::events::EVENT_NAMES;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    let mut rx = gm(&mut world, 1, 9607);
-    on_packet(&mut world, 1, build_admin("event_menu"));
+    let mut rx = gm_in_game(&mut world, 1, 9607);
+    gm(&mut world, 1, "event_menu");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
     assert!(!EVENT_NAMES.is_empty());
     for button in ["admin_event_start_menu", "admin_event_stop_menu"] {
@@ -200,40 +200,40 @@ fn event_menu_lists_start_and_stop_per_event() {
 #[test]
 fn olympiad_points_commands_edit_the_targeted_noble() {
     let (mut world, ..) = admin_world();
-    let mut rx = gm(&mut world, 1, 9608);
+    let mut rx = gm_in_game(&mut world, 1, 9608);
     let _other = ingame_player_access(&mut world, 2, 9609, 0);
     crate::game_loop::combat::target::set_ref(&mut world, 9608, Some(9609));
     let points = |w: &World| w.olympiad.nobles.get(&9609).map(|n| n.points);
 
-    on_packet(&mut world, 1, build_admin("setolypoints 40"));
+    gm(&mut world, 1, "setolypoints 40");
     assert_eq!(
         texts(&drain(&mut rx)),
         vec!["This player is not noblesse!".to_string()]
     );
 
     world.player_mut(9609).is_noble = true;
-    on_packet(&mut world, 1, build_admin("removeolypoints 5"));
+    gm(&mut world, 1, "removeolypoints 5");
     assert_eq!(
         texts(&drain(&mut rx)),
         vec!["This player hasn't played on Olympiad yet!".to_string()]
     );
-    on_packet(&mut world, 1, build_admin("setolypoints 40"));
+    gm(&mut world, 1, "setolypoints 40");
     assert_eq!(points(&world), Some(40));
-    on_packet(&mut world, 1, build_admin("addolypoints 15"));
+    gm(&mut world, 1, "addolypoints 15");
     assert_eq!(points(&world), Some(55));
-    on_packet(&mut world, 1, build_admin("removeolypoints 100"));
+    gm(&mut world, 1, "removeolypoints 100");
     assert_eq!(points(&world), Some(0), "floored at 0");
-    on_packet(&mut world, 1, build_admin("setolypoints 1001"));
+    gm(&mut world, 1, "setolypoints 1001");
     assert_eq!(points(&world), Some(0), "refused above 1000");
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin("setolypoints"));
+    gm(&mut world, 1, "setolypoints");
     assert_eq!(
         texts(&drain(&mut rx)),
         vec!["Syntax: //setolypoints <points>".to_string()],
         "F163: no number is the syntax line"
     );
 
-    on_packet(&mut world, 1, build_admin("olympiad_game P9609"));
+    gm(&mut world, 1, "olympiad_game P9609");
     assert!(
         texts(&drain(&mut rx))[0].ends_with("has not 3rd class."),
         "both fighters need a third class"
@@ -246,9 +246,9 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
     let root = std::env::temp_dir().join(format!("zone_build_{}", std::process::id()));
     std::fs::create_dir_all(root.join("data/zones")).unwrap();
     world.data.root = format!("{}/", root.display());
-    let mut rx = gm(&mut world, 1, 9610);
+    let mut rx = gm_in_game(&mut world, 1, 9610);
 
-    on_packet(&mut world, 1, build_admin("zone_build_toggle"));
+    gm(&mut world, 1, "zone_build_toggle");
     let mode = |w: &World| w.player(9610).tele_mode;
     assert_eq!(mode(&world), AdminTeleportType::ZonePoint);
     drain(&mut rx);
@@ -284,22 +284,15 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
     );
 
     // F162: dropping to ten points erases the second packet.
-    on_packet(&mut world, 1, build_admin("zone_build_delete 3"));
-    on_packet(&mut world, 1, build_admin("zone_build_delete 3"));
+    gm(&mut world, 1, "zone_build_delete 3");
+    gm(&mut world, 1, "zone_build_delete 3");
     let names: Vec<String> = primitives(&drain(&mut rx))
         .into_iter()
         .map(|p| p.0)
         .collect();
     assert!(names.contains(&"ZoneBuilder2".to_string()));
 
-    on_packet(&mut world, 1, build_admin("zone_build_save"));
-    drain(&mut rx);
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "zone_build_save");
     let said = texts(&drain(&mut rx));
     let saved = said
         .iter()
@@ -322,7 +315,7 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
 #[test]
 fn fight_calculator_fights_two_templates_without_spawning_them() {
     let (mut world, ..) = admin_world();
-    let mut rx = gm(&mut world, 1, 9611);
+    let mut rx = gm_in_game(&mut world, 1, 9611);
     for (id, name) in [(48101, "Left"), (48102, "Right")] {
         let mut t = data::npc_data::default_template(id);
         t.type_name = "Monster".into();
@@ -332,11 +325,11 @@ fn fight_calculator_fights_two_templates_without_spawning_them() {
     }
     let first = world.next_npc_object_id;
 
-    on_packet(&mut world, 1, build_admin("fight_calculator lvl1 20"));
+    gm(&mut world, 1, "fight_calculator lvl1 20");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
     assert!(html.contains("mid1 48101") && html.contains(">Right</a>"));
 
-    on_packet(&mut world, 1, build_admin("fcs 48101 48102"));
+    gm(&mut world, 1, "fcs 48101 48102");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
     assert!(html.contains("<td width=70>Left</td><td width=70>Right</td>"));
     assert!(

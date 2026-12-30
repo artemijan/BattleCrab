@@ -11,7 +11,6 @@ use data::model::components::space::Movement;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
-use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
 const CASTER: i32 = 3001;
 const VICTIM: i32 = 3002;
@@ -23,49 +22,15 @@ const VICTIM_CID: u32 = 2;
 /// `BlockControl` (and sometimes `Lethal`).
 fn fear_skill(id: i32) -> Skill {
     Skill {
-        without_action: false,
-        trait_type: model::skill::traits::TraitType::None,
-        item_consume_id: 0,
-        item_consume_count: 0,
         id,
-        level: 1,
         name: format!("Fear{id}"),
-        operate_type: OperateType::Active,
-        is_continuous: false,
         target_type: TargetType::Enemy,
         magic_type: 1,
-        magic_level: 0,
-        effect_point: 0,
-        cast_range: 0,
-        effect_range: 0,
-        hit_time: 0,
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 0,
-        reuse_delay_group: -1,
-        mp_consume: 0,
-        mp_initial_consume: 0,
-        hp_consume: 0,
         // Long enough that natural expiry never races the tick assertions.
         abnormal_time: 600,
         abnormal_level: 1,
         abnormal_type: format!("FEAR{id}"),
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
-        over_hit: false,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        can_be_dispelled: true,
         is_debuff: true,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
         effects: vec![SkillEffect::Fear { ticks: 5 }],
         ..Default::default()
     }
@@ -182,51 +147,46 @@ fn fear_stops_pushing_once_the_buff_is_gone() {
     assert_eq!(pos(&world, VICTIM), settled, "no buff, no more shoves");
 }
 
-/// `Fear.onStart` runs only for a fear that landed: a resisted one moves
-/// nobody. (The first shove used to fire from the instant pass, ahead of the
-/// land roll, so a resisted fear still threw its victim.)
+/// `Fear.onStart` runs only for a fear that landed. (The first shove used to
+/// fire from the instant pass, ahead of the land roll, so a resisted fear still
+/// threw its victim.) One out-stacked by a stronger buff of the same abnormal
+/// type is refused (`EffectList.addActive`), and starts nothing either.
 #[test]
-fn a_resisted_fear_moves_nobody() {
+fn a_fear_that_does_not_land_moves_nobody() {
+    use crate::game_loop::skills::abnormal::has_buff;
     let (mut world, _db, _l) = cast_test_world();
-    let mut skill = fear_skill(9608);
-    skill.activate_rate = 0;
-    world.data.skill_data.insert_for_test(skill.clone());
+    let resisted = Skill {
+        activate_rate: 0,
+        ..fear_skill(9608)
+    };
+    let strong = Skill {
+        abnormal_type: "FEAR_STACK".into(),
+        abnormal_level: 2,
+        effects: vec![SkillEffect::BlockControl],
+        ..fear_skill(9609)
+    };
+    let weak = Skill {
+        abnormal_type: "FEAR_STACK".into(),
+        ..fear_skill(9610)
+    };
+    for skill in [&resisted, &strong, &weak] {
+        world.data.skill_data.insert_for_test(skill.clone());
+    }
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
 
     // A 99 fails any land rate the bounds allow.
     world.force_rolls([99; 8]);
-    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
-    assert!(
-        !crate::game_loop::skills::abnormal::has_buff(&world, VICTIM, 9608),
-        "the fear was resisted"
-    );
+    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &resisted);
+    world.clear_forced_rolls();
+    assert!(!has_buff(&world, VICTIM, 9608), "the fear was resisted");
     assert!(dest(&world, VICTIM).is_none(), "so nobody is shoved");
-}
-
-/// A fear out-stacked by a stronger one of the same abnormal type is refused
-/// (`EffectList.addActive`), and a refused buff starts nothing.
-#[test]
-fn an_out_stacked_fear_moves_nobody() {
-    let (mut world, _db, _l) = cast_test_world();
-    let mut strong = fear_skill(9609);
-    strong.abnormal_type = "FEAR_STACK".into();
-    strong.abnormal_level = 2;
-    strong.effects = vec![SkillEffect::BlockControl];
-    let mut weak = fear_skill(9610);
-    weak.abnormal_type = "FEAR_STACK".into();
-    world.data.skill_data.insert_for_test(strong.clone());
-    world.data.skill_data.insert_for_test(weak.clone());
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
 
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &strong);
-    assert!(crate::game_loop::skills::abnormal::has_buff(
-        &world, VICTIM, 9609
-    ));
+    assert!(has_buff(&world, VICTIM, 9609));
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &weak);
     assert!(
-        !crate::game_loop::skills::abnormal::has_buff(&world, VICTIM, 9610),
+        !has_buff(&world, VICTIM, 9610),
         "the weaker fear is refused"
     );
     assert!(dest(&world, VICTIM).is_none(), "and shoves nobody");
@@ -236,85 +196,50 @@ fn an_out_stacked_fear_moves_nobody() {
 // canStart
 // ---------------------------------------------------------------------------
 
-/// `Fear.canStart` bails on `effected.isRaid()` — a raid boss is never feared,
-/// the same immunity `Mute` has. Without it a single fear would walk a boss out
-/// of its own lair.
+/// `Fear.canStart`: a raid boss is never feared, the same immunity `Mute` has
+/// (a single fear would walk it out of its lair). Of the NPCs only an
+/// `Attackable` or a summon is, and of those neither a castle's stationed
+/// defenders nor a siege weapon, which are `Attackable`s too.
 #[test]
-fn fear_never_moves_a_raid_boss() {
+fn fear_moves_only_the_npcs_that_can_be_feared() {
+    const SIEGE_WEAPON: Option<i32> = Some(data::enums::Race::SiegeWeapon as i32);
     let (mut world, _db, _l) = cast_test_world();
     world.data.skill_data.insert_for_test(fear_skill(9603));
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 90001, "RaidBoss", 40, 100, 0, 0);
 
-    land_skill_on_target(&mut world, 9603, NPC_OID);
-    assert!(dest(&world, NPC_OID).is_none(), "a raid boss does not flee");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&NPC_OID)
-            .map(|ai| ai.intention),
-        Some(NpcIntention::Active),
-        "and its AI is untouched"
-    );
-}
-
-/// The siege-defence exemption: `Defender`/`FortCommander`/`SiegeFlag` are all
-/// `Attackable`, so without Java's explicit carve-out a fear would scatter a
-/// castle's stationed defenders off the wall.
-#[test]
-fn fear_never_moves_siege_defenders() {
-    let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9604));
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    for (i, type_name) in ["Defender", "FortCommander", "SiegeFlag"]
-        .iter()
-        .enumerate()
+    for (i, (type_name, race, servitor, runs)) in [
+        ("Monster", None, false, true),
+        ("Servitor", None, true, true),
+        ("RaidBoss", None, false, false),
+        ("Defender", None, false, false),
+        ("FortCommander", None, false, false),
+        ("SiegeFlag", None, false, false),
+        ("Monster", SIEGE_WEAPON, false, false),
+        ("Merchant", None, false, false),
+    ]
+    .into_iter()
+    .enumerate()
     {
-        let oid = NPC_OID + i as i32;
-        add_test_npc(&mut world, oid, 90010 + i as i32, type_name, 40, 100, 0, 0);
-        land_skill_on_target(&mut world, 9604, oid);
-        assert!(dest(&world, oid).is_none(), "{type_name} holds its post");
-    }
-}
-
-/// `getRace() != Race.SIEGE_WEAPON`: a siege golem is an `Attackable` too, and
-/// is not to be pushed around. The same monster without the race runs.
-#[test]
-fn fear_never_moves_a_siege_weapon() {
-    let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9611));
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    for (oid, npc_id, race) in [
-        (NPC_OID, 90015, Some(data::enums::Race::SiegeWeapon as i32)),
-        (NPC_OID + 1, 90016, None),
-    ] {
+        let (oid, npc_id) = (NPC_OID + i as i32, 90_010 + i as i32);
         let mut t = data::npc_data::default_template(npc_id);
-        t.type_name = "Monster".into();
+        t.type_name = type_name.into();
         t.race = race;
         world.data.npc_data.insert_for_test(t);
-        add_test_npc(&mut world, oid, npc_id, "Monster", 40, 100, 0, 0);
-        land_skill_on_target(&mut world, 9611, oid);
-        assert_eq!(dest(&world, oid).is_none(), race.is_some(), "race {race:?}");
+        add_test_npc(&mut world, oid, npc_id, type_name, 40, 100, 0, 0);
+        if servitor {
+            world.set_summon_owner(oid, servitor_of(CASTER));
+        }
+        land_skill_on_target(&mut world, 9603, oid);
+        let who = format!("{type_name}, race {race:?}, servitor {servitor}");
+        assert_eq!(dest(&world, oid).is_some(), runs, "{who}");
+        if !runs {
+            assert_eq!(
+                intention(&world, oid),
+                NpcIntention::Active,
+                "{who}: its AI is untouched"
+            );
+        }
     }
-}
-
-/// A plain non-`Attackable` NPC (a merchant) is outside Java's
-/// `isPlayer() || isSummon() || isAttackable()` set, so it is not fearable
-/// either — the effect simply never starts.
-#[test]
-fn fear_does_not_move_a_non_attackable_npc() {
-    let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9605));
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 90020, "Merchant", 40, 100, 0, 0);
-
-    land_skill_on_target(&mut world, 9605, NPC_OID);
-    assert!(
-        dest(&world, NPC_OID).is_none(),
-        "a merchant is not fearable"
-    );
 }
 
 // ---------------------------------------------------------------------------

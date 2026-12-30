@@ -128,32 +128,8 @@ const OTHER_HALL: i32 = 22;
 
 pub(super) fn mk_clan(id: i32, level: i32) -> Clan {
     Clan {
-        id,
-        name: format!("Clan{id}"),
-        leader_id: id * 10,
         level,
-        reputation_score: 0,
-        castle_id: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
+        ..test_clan(id, id * 10)
     }
 }
 
@@ -182,11 +158,11 @@ fn clan_adena(world: &World, clan_id: i32) -> i64 {
     world.clans[&clan_id].warehouse.0.count_of(ADENA_ID)
 }
 
-/// A qualified clan places the opening bid; the adena leaves its warehouse.
+/// A clan of level 4, the least that may bid, places the opening bid; the adena leaves its warehouse.
 #[test]
 fn a_clan_places_the_first_bid() {
     let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
+    world.clans.insert(10, mk_clan(10, 4));
     fund_clan(&mut world, 10, 200_000_000);
 
     assert_eq!(
@@ -197,17 +173,26 @@ fn a_clan_places_the_first_bid() {
     assert_eq!(clan_adena(&world, 10), 100_000_000, "the bid was escrowed");
 }
 
-/// **Outbidding refunds the previous highest bidder.** Only the current top
-/// bid's adena is ever held.
+/// **Outbidding refunds the previous highest bidder**, and its leader is told
+/// the new highest bid. Only the current top bid's adena is ever held.
 #[test]
-fn outbidding_refunds_the_previous_highest() {
+fn outbidding_refunds_and_tells_the_previous_highest() {
+    use network::server_packets::sm_ids;
     let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
+    world.clans.insert(
+        10,
+        Clan {
+            leader_id: AUCTION_PLAYER,
+            ..mk_clan(10, 5)
+        },
+    );
     world.clans.insert(20, mk_clan(20, 5));
+    let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
     fund_clan(&mut world, 10, 200_000_000);
     fund_clan(&mut world, 20, 400_000_000);
-
     place_bid(&mut world, ONYX, 10, 100_000_000, 0);
+    drain(&mut rx);
+
     assert_eq!(
         place_bid(&mut world, ONYX, 20, 120_000_000, 1),
         BidOutcome::Accepted
@@ -224,89 +209,103 @@ fn outbidding_refunds_the_previous_highest() {
         280_000_000,
         "clan 20's bid is escrowed"
     );
-}
-
-/// A bid at or below the current highest is refused.
-#[test]
-fn a_bid_not_above_the_highest_is_refused() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    world.clans.insert(20, mk_clan(20, 5));
-    fund_clan(&mut world, 10, 200_000_000);
-    fund_clan(&mut world, 20, 200_000_000);
-    place_bid(&mut world, ONYX, 10, 120_000_000, 0);
-
-    assert_eq!(
-        place_bid(&mut world, ONYX, 20, 100_000_000, 1),
-        BidOutcome::BidTooLow
-    );
-    assert_eq!(
-        clan_adena(&world, 20),
-        200_000_000,
-        "no adena taken on a refusal"
+    assert!(
+        has_sm(
+            &drain(&mut rx),
+            sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA
+        ),
+        "the previous highest bidder's leader hears of it"
     );
 }
 
-/// The opening bid must meet the hall's minimum.
+/// Every refusal of a bid leaves the auction and the clan's adena alone.
 #[test]
-fn the_first_bid_must_meet_the_minimum() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 200_000_000);
+fn a_refused_bid_changes_nothing() {
+    const RICH: i64 = 1_000_000_000;
+    const BID: i64 = 100_000_000;
+    type Before = fn(&mut World);
+    fn nothing(_: &mut World) {}
+    let cases: [(&str, i32, i64, Before, i64, BidOutcome); 6] = [
+        (
+            "below the highest bid",
+            5,
+            RICH,
+            |w| {
+                w.clans.insert(20, mk_clan(20, 5));
+                fund_clan(w, 20, RICH);
+                assert_eq!(
+                    place_bid(w, ONYX, 20, BID + 20_000_000, 0),
+                    BidOutcome::Accepted
+                );
+            },
+            BID,
+            BidOutcome::BidTooLow,
+        ),
+        (
+            "an opening bid below the hall's minimum",
+            5,
+            RICH,
+            nothing,
+            4_000_000,
+            BidOutcome::BidTooLow,
+        ),
+        (
+            "more than the clan warehouse holds",
+            5,
+            3_000_000,
+            nothing,
+            BID,
+            BidOutcome::NotEnoughAdena,
+        ),
+        (
+            "a clan with a live bid on another hall",
+            5,
+            RICH,
+            |w| {
+                assert_eq!(place_bid(w, OTHER_HALL, 10, BID, 0), BidOutcome::Accepted);
+            },
+            BID,
+            BidOutcome::BiddingElsewhere,
+        ),
+        (
+            "a clan that owns a hall",
+            5,
+            RICH,
+            |w| w.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 10,
+            BID,
+            BidOutcome::AlreadyOwnsHall,
+        ),
+        (
+            "clan level 3: Java wants 4, not 2",
+            3,
+            RICH,
+            nothing,
+            BID,
+            BidOutcome::ClanTooLow,
+        ),
+    ];
+    for (label, level, adena, before, bid, expected) in cases {
+        let mut world = auction_world();
+        world.clans.insert(10, mk_clan(10, level));
+        fund_clan(&mut world, 10, adena);
+        before(&mut world);
+        let held = clan_adena(&world, 10);
+        let top = highest_bidder(&world, ONYX);
 
-    assert_eq!(
-        place_bid(&mut world, ONYX, 10, 4_000_000, 0),
-        BidOutcome::BidTooLow
-    );
+        assert_eq!(place_bid(&mut world, ONYX, 10, bid, 1), expected, "{label}");
+        assert_eq!(clan_adena(&world, 10), held, "{label}: adena taken");
+        assert_eq!(highest_bidder(&world, ONYX), top, "{label}: bid recorded");
+    }
 }
 
-/// Not enough adena in the clan warehouse → refused, nothing taken.
+/// **Finalize awards the hall to the highest bidder**, clears the bids and
+/// starts the lease clock: the first rent is due in a week and its check is
+/// armed.
 #[test]
-fn not_enough_adena_is_refused() {
+fn finalize_awards_to_the_highest_and_starts_the_lease() {
+    use crate::game_loop::scheduler::ScheduledTask;
     let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 3_000_000);
-
-    assert_eq!(
-        place_bid(&mut world, ONYX, 10, 100_000_000, 0),
-        BidOutcome::NotEnoughAdena
-    );
-    assert!(highest_bidder(&world, ONYX).is_none());
-    assert_eq!(clan_adena(&world, 10), 3_000_000, "untouched");
-}
-
-/// A clan can't have live bids on two different halls.
-#[test]
-fn a_clan_cannot_bid_on_two_halls() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 1_000_000_000);
-    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
-
-    assert_eq!(
-        place_bid(&mut world, OTHER_HALL, 10, 100_000_000, 1),
-        BidOutcome::BiddingElsewhere
-    );
-}
-
-/// A clan that already owns a hall can't bid on another.
-#[test]
-fn a_hall_owner_cannot_bid() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 1_000_000_000);
-    world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 10;
-
-    assert_eq!(
-        place_bid(&mut world, ONYX, 10, 100_000_000, 0),
-        BidOutcome::AlreadyOwnsHall
-    );
-}
-
-/// **Finalize awards the hall to the highest bidder** and clears the bids.
-#[test]
-fn finalize_awards_to_the_highest() {
-    let mut world = auction_world();
+    world.forced_now_millis = Some(MONDAY_0830);
     world.clans.insert(10, mk_clan(10, 5));
     world.clans.insert(20, mk_clan(20, 5));
     fund_clan(&mut world, 10, 200_000_000);
@@ -316,10 +315,19 @@ fn finalize_awards_to_the_highest() {
 
     finalize_auction(&mut world, ONYX);
 
-    assert_eq!(world.clan_halls[&ONYX].owner_id, 20, "clan 20 won the hall");
+    let hall = &world.clan_halls[&ONYX];
+    assert_eq!(hall.owner_id, 20, "clan 20 won the hall");
+    assert_eq!(hall.paid_until, MONDAY_0830 + 7 * DAY_MS, "rent in a week");
     assert!(
         !world.clan_hall_bids.contains_key(&ONYX),
         "the bids are cleared"
+    );
+    assert!(
+        world
+            .scheduler
+            .pending_tasks_for_test()
+            .contains(&ScheduledTask::ClanHallLeaseCheck { hall_id: ONYX }),
+        "the lease check is armed"
     );
 }
 
@@ -481,131 +489,97 @@ fn own_hall(world: &mut World, hall_id: i32, clan_id: i32, paid_until: i64) {
     h.paid_until = paid_until;
 }
 
-/// **Winning a hall starts the lease clock** — the first rent is due in a week
-/// and the payment check is armed.
+/// **The weekly rent.** A clan that can pay is charged one lease and its clock
+/// moves a week; one that cannot is reminded daily and keeps the hall; more
+/// than a week overdue the hall goes back to the free pool. The clan is told
+/// both times, as Java broadcasts to its online members, the eviction *before*
+/// the hall is taken: without that a hall disappeared with no explanation.
 #[test]
-fn winning_a_hall_starts_the_lease_clock() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 200_000_000);
-    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
-    let before = world.scheduler.len();
-    let now = commons::util::now_millis();
-
-    finalize_auction(&mut world, ONYX);
-
-    let hall = &world.clan_halls[&ONYX];
-    assert_eq!(hall.owner_id, 10, "clan 10 owns it");
-    assert!(hall.paid_until >= now + 6 * DAY_MS, "rent due in ~a week");
-    assert!(world.scheduler.len() > before, "the lease check is armed");
-}
-
-/// A solvent owner pays the weekly rent and keeps the hall; the clock advances.
-#[test]
-fn a_paying_owner_keeps_the_hall() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 80_000_000);
-    let now = commons::util::now_millis();
-    own_hall(&mut world, ONYX, 10, now); // rent due now
-
-    crate::game_loop::clans::hall_auction::handle_lease_check(&mut world, ONYX);
-
-    assert_eq!(world.clan_halls[&ONYX].owner_id, 10, "still owned");
-    assert_eq!(
-        clan_adena(&world, 10),
-        80_000_000 - 40_000_000,
-        "one lease (40M) was charged"
-    );
-    assert!(
-        world.clan_halls[&ONYX].paid_until >= now + 6 * DAY_MS,
-        "the clock advanced a week"
-    );
-}
-
-/// A delinquent owner who is only a little overdue gets a reminder (a retry),
-/// not eviction.
-#[test]
-fn a_delinquent_owner_gets_a_retry() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5)); // no adena funded
-    let now = commons::util::now_millis();
-    own_hall(&mut world, ONYX, 10, now - 2 * DAY_MS); // 2 days overdue
-    let before = world.scheduler.len();
-
-    crate::game_loop::clans::hall_auction::handle_lease_check(&mut world, ONYX);
-
-    assert_eq!(
-        world.clan_halls[&ONYX].owner_id, 10,
-        "still owned — just a retry"
-    );
-    assert!(world.scheduler.len() > before, "a retry check was armed");
-}
-
-/// **An owner more than a week overdue loses the hall** — it returns to the free
-/// pool.
-#[test]
-fn a_week_overdue_owner_is_evicted() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5)); // can't pay
-    let now = commons::util::now_millis();
-    own_hall(&mut world, ONYX, 10, now - 10 * DAY_MS); // 10 days overdue
-
-    crate::game_loop::clans::hall_auction::handle_lease_check(&mut world, ONYX);
-
-    assert_eq!(world.clan_halls[&ONYX].owner_id, 0, "the hall was revoked");
-    assert_eq!(
-        world.clan_halls[&ONYX].paid_until, 0,
-        "the lease clock cleared"
-    );
-}
-
-/// **The clan is told, both times.** Java broadcasts to the owning clan's
-/// online members — a daily reminder carrying the outstanding lease, and the
-/// eviction notice *before* the hall is taken. Without them a clan hall simply
-/// disappeared with no explanation.
-#[test]
-fn the_owning_clan_hears_about_the_overdue_lease() {
+fn the_lease_check_charges_reminds_or_evicts() {
+    use crate::game_loop::scheduler::ScheduledTask;
     use network::server_packets::sm_ids;
+    const REMINDER: i16 = sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW;
+    const EVICTED: i16 = sm_ids::THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE_THEREFORE_THE_CLAN_HALL_OWNERSHIP_HAS_BEEN_REVOKED;
+    const NOW: i64 = MONDAY_0830;
+    const TICKS_A_DAY: u64 = 864_000;
+    struct Case {
+        label: &'static str,
+        adena: i64,
+        due: i64,
+        // After the check:
+        owner: i32,
+        adena_left: i64,
+        paid_until: i64,
+        next_check_days: Option<u64>,
+        told: Option<i16>,
+    }
+    let cases = [
+        Case {
+            label: "due now, and the clan can pay",
+            adena: 80_000_000,
+            due: NOW,
+            owner: 10,
+            adena_left: 40_000_000,
+            paid_until: NOW + 7 * DAY_MS,
+            next_check_days: Some(7),
+            told: None,
+        },
+        Case {
+            label: "two days overdue",
+            adena: 1_000,
+            due: NOW - 2 * DAY_MS,
+            owner: 10,
+            adena_left: 1_000,
+            paid_until: NOW - 2 * DAY_MS,
+            next_check_days: Some(1),
+            told: Some(REMINDER),
+        },
+        Case {
+            label: "ten days overdue",
+            adena: 1_000,
+            due: NOW - 10 * DAY_MS,
+            owner: 0,
+            adena_left: 1_000,
+            paid_until: 0,
+            next_check_days: None,
+            told: Some(EVICTED),
+        },
+    ];
+    for case in cases {
+        let label = case.label;
+        let mut world = auction_world();
+        world.forced_now_millis = Some(NOW);
+        let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
+        world.player_mut(AUCTION_PLAYER).clan_id = 10;
+        let mut clan = mk_clan(10, 5);
+        clan.members.push(clan_member_p(AUCTION_PLAYER));
+        world.clans.insert(10, clan);
+        fund_clan(&mut world, 10, case.adena);
+        own_hall(&mut world, ONYX, 10, case.due);
+        drain(&mut rx);
 
-    // Overdue but inside the week: the reminder.
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.player_mut(3001).clan_id = 10;
-    world.clans.get_mut(&10).unwrap().members.push(member(3001));
-    let now = commons::util::now_millis();
-    own_hall(&mut world, ONYX, 10, now - 2 * DAY_MS);
-    drain(&mut rx);
-    crate::game_loop::clans::hall_auction::handle_lease_check(&mut world, ONYX);
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW),
-        "the clan is reminded while it still has time"
-    );
+        ha::handle_lease_check(&mut world, ONYX);
 
-    // Past the week: the eviction notice, sent before ownership is cleared.
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.player_mut(3001).clan_id = 10;
-    world.clans.get_mut(&10).unwrap().members.push(member(3001));
-    own_hall(&mut world, ONYX, 10, now - 10 * DAY_MS);
-    drain(&mut rx);
-    crate::game_loop::clans::hall_auction::handle_lease_check(&mut world, ONYX);
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE_THEREFORE_THE_CLAN_HALL_OWNERSHIP_HAS_BEEN_REVOKED),
-        "and told why the hall is gone"
-    );
-    assert_eq!(world.clan_halls[&ONYX].owner_id, 0);
-}
-
-/// A roster entry for the broadcast tests.
-fn member(char_id: i32) -> model::clan::ClanMember {
-    model::clan::ClanMember {
-        level: 20,
-        ..clan_member_p(char_id)
+        let hall = &world.clan_halls[&ONYX];
+        assert_eq!(hall.owner_id, case.owner, "{label}: owner");
+        assert_eq!(hall.paid_until, case.paid_until, "{label}: lease clock");
+        assert_eq!(clan_adena(&world, 10), case.adena_left, "{label}: adena");
+        let checks: Vec<u64> = world
+            .scheduler
+            .pending_for_test()
+            .into_iter()
+            .filter(|(_, task)| *task == ScheduledTask::ClanHallLeaseCheck { hall_id: ONYX })
+            .map(|(at, _)| (at - world.tick) / TICKS_A_DAY)
+            .collect();
+        assert_eq!(checks, Vec::from_iter(case.next_check_days), "{label}");
+        let sent = drain(&mut rx);
+        for message in [REMINDER, EVICTED] {
+            assert_eq!(
+                has_sm(&sent, message),
+                case.told == Some(message),
+                "{label}: message {message}"
+            );
+        }
     }
 }
 
@@ -662,7 +636,6 @@ fn opening_a_halls_doors_toggles_them() {
 use crate::game_loop::clans::hall_function::{
     FunctionOutcome, buy_function, function_level, handle_function_expiry, remove_function,
 };
-use data::model::inventory::Inventory;
 use data::residence_function_data::ResidenceFunctionData;
 
 const HP_REGEN: i32 = 1; // ResidenceFunctions.xml function id
@@ -674,20 +647,6 @@ fn function_world() -> (World, db::CmdRx) {
     world.clan_halls = load_clan_halls(DIST);
     world.data.residence_functions = ResidenceFunctionData::load_from(DIST).into();
     (world, db)
-}
-
-fn fund_inventory(world: &mut World, oid: i32, adena: i64) {
-    let item_oid = world.alloc_object_id().unwrap();
-    let catalog = &world.data.item_data;
-    world
-        .objects
-        .get_component_mut::<Inventory>(&oid)
-        .unwrap()
-        .add_item(catalog, item_oid, ADENA_ID, adena);
-}
-
-fn inv_adena(world: &World, oid: i32) -> i64 {
-    world.bag(oid).count_of(ADENA_ID)
 }
 
 /// The catalogue keeps each function's levels with their own price, rental time
@@ -735,7 +694,7 @@ fn buying_a_function_charges_and_activates() {
     let (mut world, _db) = function_world();
     let tpl = *world.data.residence_functions.level(HP_REGEN, 1).unwrap();
     let _rx = ingame_player(&mut world, 9, FUNC_PLAYER, 0, 0, 0);
-    fund_inventory(&mut world, FUNC_PLAYER, tpl.cost_count + 6_000);
+    inventory::add_inventory_item(&mut world, FUNC_PLAYER, ADENA_ID, tpl.cost_count + 6_000);
     let now = commons::util::now_millis();
 
     let outcome = buy_function(&mut world, ONYX, FUNC_PLAYER, HP_REGEN, 1, now);
@@ -751,7 +710,7 @@ fn buying_a_function_charges_and_activates() {
         now + tpl.duration_ms,
         "for one rental period"
     );
-    assert_eq!(inv_adena(&world, FUNC_PLAYER), 6_000, "price charged");
+    assert_eq!(adena_of(&world, FUNC_PLAYER), 6_000, "price charged");
     assert!(
         world
             .scheduler
@@ -769,7 +728,7 @@ fn buying_a_function_charges_and_activates() {
 fn buying_without_the_price_is_refused() {
     let (mut world, _db) = function_world();
     let _rx = ingame_player(&mut world, 9, FUNC_PLAYER, 0, 0, 0);
-    fund_inventory(&mut world, FUNC_PLAYER, 100);
+    inventory::add_inventory_item(&mut world, FUNC_PLAYER, ADENA_ID, 100);
     let now = commons::util::now_millis();
 
     assert_eq!(
@@ -777,7 +736,7 @@ fn buying_without_the_price_is_refused() {
         FunctionOutcome::NotEnough
     );
     assert_eq!(function_level(&world, ONYX, HP_REGEN), 0, "not activated");
-    assert_eq!(inv_adena(&world, FUNC_PLAYER), 100, "untouched");
+    assert_eq!(adena_of(&world, FUNC_PLAYER), 100, "untouched");
 }
 
 /// **An expired function renews from the clan warehouse — or is dropped if the
@@ -916,53 +875,33 @@ fn regen_world_with_hall(owner_clan: i32) -> World {
     world
 }
 
-/// A bought function's `value` is what the benefit reads.
+/// **A bought regen function boosts a member standing in their own hall**, by
+/// its value as a percent (F18), and nobody else. A function not bought boosts
+/// nothing.
 #[test]
-fn an_active_functions_value_is_reported() {
+fn a_halls_regen_function_boosts_only_its_own_members() {
     let mut world = regen_world_with_hall(100);
     let now = commons::util::now_millis();
     set_function(&mut world, 23, HP_REGEN, 1, now + 1_000_000);
-
     assert_eq!(active_function_value(&world, 23, "HP_REGEN"), Some(200.0));
     assert_eq!(
         active_function_value(&world, 23, "MP_REGEN"),
         None,
         "not bought"
     );
-}
 
-/// **A member standing in their own hall gets the HP/MP regen boost.**
-#[test]
-fn a_member_in_their_own_hall_is_boosted() {
-    let mut world = regen_world_with_hall(100);
-    let now = commons::util::now_millis();
-    set_function(&mut world, 23, HP_REGEN, 1, now + 1_000_000); // value 200 (%)
-    let inside = (-14943, 125584, -3000);
-    let member = 8500;
-    let _r = ingame_player(&mut world, 13, member, inside.0, inside.1, inside.2);
-    world.player_mut(member).clan_id = 100;
-
-    let (hp, mp) = clan_hall_regen_mult(&world, member);
-    assert!((hp - 2.0).abs() < 1e-9, "HP boosted by value / 100 (F18)");
-    assert_eq!(mp, 1.0, "no MP function → no MP boost");
-}
-
-/// A non-member (or a member in someone else's hall) gets no boost.
-#[test]
-fn an_outsider_in_the_hall_is_not_boosted() {
-    let mut world = regen_world_with_hall(100);
-    let now = commons::util::now_millis();
-    set_function(&mut world, 23, HP_REGEN, 1, now + 1_000_000);
-    let inside = (-14943, 125584, -3000);
-    let outsider = 8501;
-    let _r = ingame_player(&mut world, 14, outsider, inside.0, inside.1, inside.2);
-    world.player_mut(outsider).clan_id = 999; // not the owner
-
-    assert_eq!(
-        clan_hall_regen_mult(&world, outsider),
-        (1.0, 1.0),
-        "not your hall — no boost"
-    );
+    let (x, y, z) = (-14943, 125584, -3000);
+    for (client, player, clan, expected) in
+        [(13, 8500, 100, (2.0, 1.0)), (14, 8501, 999, (1.0, 1.0))]
+    {
+        let _rx = ingame_player(&mut world, client, player, x, y, z);
+        world.player_mut(player).clan_id = clan;
+        assert_eq!(
+            clan_hall_regen_mult(&world, player),
+            expected,
+            "(HP, MP) of a member of clan {clan} in clan 100's hall"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1063,10 +1002,6 @@ fn buff_world(
     (world, db, l, npc, player)
 }
 
-fn player_has_buff(world: &World, player: i32, skill_id: i32) -> bool {
-    has_buff(world, player, skill_id)
-}
-
 /// **A hall buff is cast and paid for from the manager's MP.** It is a real
 /// `doCast`, so it lands once the cast time has run.
 #[test]
@@ -1079,10 +1014,7 @@ fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
     );
     let hit_time = world.data.skill_data.get(4342, 2).unwrap().hit_time;
     advance_ticks(&mut world, data::model::ticks::ms_to_ticks(hit_time) + 10);
-    assert!(
-        player_has_buff(&world, player, 4342),
-        "the player got the buff"
-    );
+    assert!(has_buff(&world, player, 4342), "the player got the buff");
     assert_eq!(
         world.vitals(npc).cur_mp,
         200.0,
@@ -1090,51 +1022,41 @@ fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
     );
 }
 
-/// **A buff the manager can't afford is refused, and casts nothing.**
+/// **A hall buff is refused** when it is not in `ALLOWED_BUFFS` (a real skill
+/// outside the list, or a malformed token), when the manager lacks the MP, and
+/// while its reuse runs (Java `npc.isSkillDisabled`).
 #[test]
-fn a_hall_buff_needs_the_managers_mp() {
-    let (mut world, _db, _l, npc, player) = buff_world(50.0); // < 100 cost
+fn a_hall_buff_is_refused() {
+    let (mut world, _db, _l, npc, player) = buff_world(1000.0);
 
+    // 1068 (Might) is a real buff but not on the clan-hall list.
+    for token in ["1068_1", "not-a-skill"] {
+        assert_eq!(
+            cast_hall_buff(&mut world, npc, player, token),
+            BuffCastOutcome::NotAllowed,
+            "{token}"
+        );
+    }
+    assert!(!has_buff(&world, player, 1068));
+
+    world.vitals_mut(npc).cur_mp = 50.0; // < 100 cost
     assert_eq!(
         cast_hall_buff(&mut world, npc, player, "4342_2"),
         BuffCastOutcome::NotEnoughMp
     );
-    assert!(!player_has_buff(&world, player, 4342), "no buff applied");
+    assert!(!has_buff(&world, player, 4342), "no buff applied");
     assert_eq!(world.vitals(npc).cur_mp, 50.0, "no MP spent on a refusal");
-}
 
-/// **The reuse timer blocks a second cast** (Java `npc.isSkillDisabled`).
-#[test]
-fn a_hall_buff_respects_the_reuse_timer() {
-    let (mut world, _db, _l, npc, player) = buff_world(1000.0);
-
+    // Cast, and at once again: the 5 s reuse is still running.
+    world.vitals_mut(npc).cur_mp = 1000.0;
     assert_eq!(
         cast_hall_buff(&mut world, npc, player, "4342_2"),
         BuffCastOutcome::Cast
     );
-    // Immediately again — the 5s reuse is still running.
     assert_eq!(
         cast_hall_buff(&mut world, npc, player, "4342_2"),
         BuffCastOutcome::OnReuse
     );
-}
-
-/// **Only skills in `ALLOWED_BUFFS` can be cast** — a real skill outside the
-/// list, and a malformed token, are both ignored.
-#[test]
-fn only_listed_buffs_are_castable() {
-    let (mut world, _db, _l, npc, player) = buff_world(1000.0);
-
-    // 1068 (Might) is a real buff but not in the clan-hall ALLOWED_BUFFS list.
-    assert_eq!(
-        cast_hall_buff(&mut world, npc, player, "1068_1"),
-        BuffCastOutcome::NotAllowed
-    );
-    assert_eq!(
-        cast_hall_buff(&mut world, npc, player, "not-a-skill"),
-        BuffCastOutcome::NotAllowed
-    );
-    assert!(!player_has_buff(&world, player, 1068));
 }
 
 // ---------------------------------------------------------------------------
@@ -1223,34 +1145,21 @@ fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, 
 }
 
 /// **Respawning at the hall restores lost exp** via the EXP_RESTORE function
-/// (level 1 = 35%), and lands the player at the hall's owner-restart point.
+/// (level 1 = 35%); without it the exp stays lost. Either way the player lands
+/// at the hall's owner-restart point.
 #[test]
 fn respawning_at_the_hall_restores_exp() {
     let restart = load_clan_halls(DIST)[&ONYX].owner_restart;
-    let (exp, lost, pos) = respawn_at_hall(1, 1000, 400);
-    assert_eq!(exp, 1140, "35% of the 400 lost exp restored");
-    assert_eq!(lost, 0, "the restore is consumed");
-    // x/y land exactly; z snaps to ground geometry.
-    assert_eq!(
-        (pos.0, pos.1),
-        (restart.0, restart.1),
-        "respawned at the hall"
-    );
-}
-
-/// **Without the EXP_RESTORE function, no exp is restored** — the player still
-/// respawns at the hall, but keeps their post-death exp.
-#[test]
-fn a_hall_without_the_function_restores_nothing() {
-    let restart = load_clan_halls(DIST)[&ONYX].owner_restart;
-    let (exp, lost, pos) = respawn_at_hall(0, 1000, 400);
-    assert_eq!(exp, 1000, "no exp restored");
-    assert_eq!(lost, 400, "the lost-exp record is untouched");
-    assert_eq!(
-        (pos.0, pos.1),
-        (restart.0, restart.1),
-        "still respawns at the hall"
-    );
+    for (level, expected) in [(1, (1140, 0)), (0, (1000, 400))] {
+        let (exp, lost, pos) = respawn_at_hall(level, 1000, 400);
+        assert_eq!((exp, lost), expected, "function level {level}");
+        // x/y land exactly; z snaps to ground geometry.
+        assert_eq!(
+            (pos.0, pos.1),
+            (restart.0, restart.1),
+            "at the hall, function level {level}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1379,7 +1288,7 @@ fn manager_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Byt
     let (mut world, db) = function_world();
     world.data.root = DIST.to_string();
     let mut clan = mk_clan(MGR_CLAN, 5);
-    clan.members.push(member(MGR_PLAYER));
+    clan.members.push(clan_member_p(MGR_PLAYER));
     world.clans.insert(MGR_CLAN, clan);
     let rx = ingame_player(&mut world, 1, MGR_PLAYER, 120, 100, 0);
     world.player_mut(MGR_PLAYER).clan_id = MGR_CLAN;
@@ -1488,7 +1397,7 @@ fn the_main_menu_buttons_open_their_pages() {
 fn a_function_is_bought_and_removed_through_the_dialog() {
     use network::server_packets::sm_ids;
     let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
-    fund_inventory(&mut world, MGR_PLAYER, 20_000);
+    inventory::add_inventory_item(&mut world, MGR_PLAYER, ADENA_ID, 20_000);
     drain(&mut rx);
 
     event(
@@ -1512,7 +1421,7 @@ fn a_function_is_bought_and_removed_through_the_dialog() {
     );
     let out = drain(&mut rx);
     assert_eq!(function_level(&world, ONYX, HP_REGEN), 1, "bought");
-    assert_eq!(inv_adena(&world, MGR_PLAYER), 6_000, "price charged");
+    assert_eq!(adena_of(&world, MGR_PLAYER), 6_000, "price charged");
     assert!(
         has_opcode(&out, 0x21), // InventoryUpdate
         "the inventory window is updated"
@@ -1641,12 +1550,12 @@ fn a_poor_buyer_of_an_active_level_is_told_about_the_adena() {
         buy_function(&mut world, ONYX, FUNC_PLAYER, HP_REGEN, 1, now),
         FunctionOutcome::NotEnough
     );
-    fund_inventory(&mut world, FUNC_PLAYER, 20_000);
+    inventory::add_inventory_item(&mut world, FUNC_PLAYER, ADENA_ID, 20_000);
     assert_eq!(
         buy_function(&mut world, ONYX, FUNC_PLAYER, HP_REGEN, 1, now),
         FunctionOutcome::AlreadyActive
     );
-    assert_eq!(inv_adena(&world, FUNC_PLAYER), 20_000, "nothing charged");
+    assert_eq!(adena_of(&world, FUNC_PLAYER), 20_000, "nothing charged");
 }
 
 /// **The Melody and Harmony buffs are on the allowed list** — a listed id gets
@@ -1787,54 +1696,6 @@ fn ask_auctioneer(world: &mut World, event: &str) -> Option<String> {
     let mut ctx =
         crate::game_loop::quests::QuestCtx::outside_event(world, 1, AUCTION_PLAYER, script.clone());
     script.on_event(&mut ctx, event)
-}
-
-/// The system-message ids waiting on `rx`, in order.
-fn auction_sms(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i16> {
-    ids_after_opcode(&drain(rx), server_packets::opcodes::SYSTEM_MESSAGE)
-}
-
-/// **Clan level 4, not 2** (Java `clan.getLevel() < 4`).
-#[test]
-fn bidding_needs_a_level_four_clan() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 3));
-    world.clans.insert(20, mk_clan(20, 4));
-    fund_clan(&mut world, 10, 200_000_000);
-    fund_clan(&mut world, 20, 200_000_000);
-
-    assert_eq!(
-        place_bid(&mut world, ONYX, 10, 100_000_000, 0),
-        BidOutcome::ClanTooLow
-    );
-    assert_eq!(
-        place_bid(&mut world, ONYX, 20, 100_000_000, 0),
-        BidOutcome::Accepted
-    );
-}
-
-/// **The outbid clan's leader is told** the new highest bid, and refunded.
-#[test]
-fn the_outbid_leader_is_told_the_new_highest_bid() {
-    use network::server_packets::sm_ids;
-    let mut world = auction_world();
-    let mut first = mk_clan(10, 5);
-    first.leader_id = AUCTION_PLAYER;
-    world.clans.insert(10, first);
-    world.clans.insert(20, mk_clan(20, 5));
-    let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
-    fund_clan(&mut world, 10, 200_000_000);
-    fund_clan(&mut world, 20, 400_000_000);
-    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
-    drain(&mut rx);
-
-    place_bid(&mut world, ONYX, 20, 120_000_000, 1);
-
-    assert!(
-        auction_sms(&mut rx).contains(&sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA),
-        "the previous highest bidder's leader hears of it"
-    );
-    assert_eq!(clan_adena(&world, 10), 200_000_000, "and has its bid back");
 }
 
 /// **The auctions close Wednesday 11:00 and start Wednesday 19:00**, counted
@@ -1978,13 +1839,13 @@ fn a_member_logging_in_is_reminded_of_overdue_rent() {
     own_hall(&mut world, ONYX, 10, MONDAY_0830 - DAY_MS / 2);
     ha::send_overdue_reminder(&world, 10, AUCTION_PLAYER);
     assert!(
-        !auction_sms(&mut rx).contains(&REMINDER),
+        !has_sm(&drain(&mut rx), REMINDER),
         "half a day late is not yet a failed day"
     );
 
     own_hall(&mut world, ONYX, 10, MONDAY_0830 - 2 * DAY_MS);
     ha::send_overdue_reminder(&world, 10, AUCTION_PLAYER);
-    assert!(auction_sms(&mut rx).contains(&REMINDER));
+    assert!(has_sm(&drain(&mut rx), REMINDER));
 }
 
 /// **Only the leader of a level-4 clan cancels the clan's bid**, and the
@@ -2000,9 +1861,7 @@ fn only_the_leader_cancels_the_clans_bid() {
 
     // A plain member: refused, the bid stands.
     assert!(ask_auctioneer(&mut world, "cancel").is_none());
-    assert!(auction_sms(&mut rx).contains(
-        &sm_ids::YOU_CAN_PARTICIPATE_IN_THE_CLAN_HALL_AUCTION_IF_YOUR_CLAN_LEVEL_IS_4_OR_ABOVE_AND_YOU_ARE_THE_CLAN_LEADER_OR_HAVE_THE_AUCTION_RIGHT
-    ));
+    assert!(has_sm(&drain(&mut rx), sm_ids::YOU_CAN_PARTICIPATE_IN_THE_CLAN_HALL_AUCTION_IF_YOUR_CLAN_LEVEL_IS_4_OR_ABOVE_AND_YOU_ARE_THE_CLAN_LEADER_OR_HAVE_THE_AUCTION_RIGHT));
     assert!(world.clan_hall_bids[&ONYX].contains_key(&10));
 
     // The leader of a level-3 clan: refused as well.
@@ -2014,14 +1873,15 @@ fn only_the_leader_cancels_the_clans_bid() {
     // The leader of a level-5 clan: cancelled, told so, no window.
     join_clan_10(&mut world, 5, true);
     assert!(ask_auctioneer(&mut world, "cancel").is_none());
-    assert!(auction_sms(&mut rx).contains(&sm_ids::YOU_HAVE_CANCELED_YOUR_BID));
+    assert!(has_sm(&drain(&mut rx), sm_ids::YOU_HAVE_CANCELED_YOUR_BID));
     assert!(!world.clan_hall_bids[&ONYX].contains_key(&10));
 
     // Nothing left to cancel.
     assert!(ask_auctioneer(&mut world, "cancelBid").is_none());
-    assert!(
-        auction_sms(&mut rx).contains(&sm_ids::THERE_ARE_NO_OFFERINGS_I_OWN_OR_I_MADE_A_BID_FOR)
-    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THERE_ARE_NO_OFFERINGS_I_OWN_OR_I_MADE_A_BID_FOR
+    ));
 }
 
 /// **A bid is answered with Java's system messages**, in its order of checks:
@@ -2035,10 +1895,10 @@ fn a_bid_is_answered_with_system_messages() {
     drain(&mut rx);
 
     assert!(ask_auctioneer(&mut world, "bid id=27").is_none());
-    assert!(
-        auction_sms(&mut rx)
-            .contains(&sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_PARTICIPATE_IN_AN_AUCTION)
-    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_PARTICIPATE_IN_AN_AUCTION
+    ));
 
     join_clan_10(&mut world, 5, true);
     fund_clan(&mut world, 10, 200_000_000);
@@ -2048,7 +1908,7 @@ fn a_bid_is_answered_with_system_messages() {
 
     // Too low: "registered" first, then the refusal; no window.
     assert!(ask_auctioneer(&mut world, "bid id=27 bid=' 5 '").is_none());
-    let ids = auction_sms(&mut rx);
+    let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);
     let at = |id: i16| ids.iter().position(|x| *x == id);
     let registered = at(sm_ids::YOU_HAVE_REGISTERED_FOR_A_CLAN_HALL_AUCTION);
     let too_low =
@@ -2058,13 +1918,19 @@ fn a_bid_is_answered_with_system_messages() {
 
     // Accepted.
     assert!(ask_auctioneer(&mut world, "bid id=27 bid=' 100000000 '").is_none());
-    assert!(auction_sms(&mut rx).contains(&sm_ids::YOUR_BID_HAS_BEEN_SUCCESSFULLY_PLACED));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOUR_BID_HAS_BEEN_SUCCESSFULLY_PLACED
+    ));
     assert_eq!(highest_bidder(&world, ONYX), Some((10, 100_000_000)));
 
     // A clan that owns a hall is refused before the form.
     world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 10;
     assert!(ask_auctioneer(&mut world, "bid id=27").is_none());
-    assert!(auction_sms(&mut rx).contains(&sm_ids::YOU_ALREADY_HAVE_A_CLAN_HALL_SO_YOU_CANNOT_BID));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_ALREADY_HAVE_A_CLAN_HALL_SO_YOU_CANNOT_BID
+    ));
 }
 
 /// **"My Auction", "Bid Again" and the map show Java's pages**, with the end

@@ -33,7 +33,7 @@ fn potion(world: &mut World, handler: ItemHandler, tradable: bool) {
     });
 }
 
-/// A pet out of its collar with `count` potions in its bag.
+/// A pet out of its collar with three potions in its bag.
 fn pet_with_potions(
     world: &mut World,
     handler: ItemHandler,
@@ -58,6 +58,11 @@ fn potions_left(world: &World) -> i64 {
     world.comp::<PetInventory>(OWNER).0.count_of(PET_POTION)
 }
 
+/// `RequestPetUseItem` for the potions.
+fn drink(world: &mut World) {
+    crate::game_loop::servitor::handle_pet_use_item(world, CID, &POTION_OID.to_le_bytes());
+}
+
 /// The pet drinks: the owner is told, one potion is spent, and the item's
 /// reuse lands on the pet.
 #[test]
@@ -66,57 +71,49 @@ fn a_pet_drinks_a_potion() {
     let (pet_oid, mut rx) = pet_with_potions(&mut world, ItemHandler::ItemSkills, true);
     drain(&mut rx);
 
-    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &POTION_OID.to_le_bytes());
+    drink(&mut world);
     assert_eq!(potions_left(&world), 2);
     assert!(has_sm(&drain(&mut rx), sm_ids::YOUR_PET_USES_S1));
     assert!(crate::game_loop::items::item_reuse::remaining_ms(&world, pet_oid, POTION_OID) > 0);
 }
 
-/// "Pets can use items only when they are tradable."
+/// A refused potion stays in the pet's bag, and the owner is told why.
 #[test]
-fn a_pet_cannot_use_an_untradable_item() {
-    let (mut world, _db, _l) = servitor_world();
-    let (_pet, mut rx) = pet_with_potions(&mut world, ItemHandler::ItemSkills, false);
-    drain(&mut rx);
+fn a_pet_cannot_use_a_refused_item() {
+    let cannot_carry = sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM;
+    let rows = [
+        // "Pets can use items only when they are tradable."
+        (
+            "untradable",
+            ItemHandler::ItemSkills,
+            false,
+            false,
+            cannot_carry,
+        ),
+        // `Elixir` refuses any user but a player.
+        ("an elixir", ItemHandler::Elixir, true, false, cannot_carry),
+        // `ItemSkills` asks the owner's Olympiad state, since a pet's
+        // `asPlayer()` is its owner.
+        (
+            "the owner's Olympiad match",
+            ItemHandler::ItemSkills,
+            true,
+            true,
+            sm_ids::YOU_CANNOT_USE_THAT_ITEM_IN_A_OLYMPIAD_MATCH,
+        ),
+    ];
+    for (label, handler, tradable, in_match, told) in rows {
+        let (mut world, _db, _l) = servitor_world();
+        let (_pet, mut rx) = pet_with_potions(&mut world, handler, tradable);
+        if in_match {
+            start_olympiad_match(&mut world, OWNER, 9999);
+        }
+        drain(&mut rx);
 
-    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &POTION_OID.to_le_bytes());
-    assert_eq!(potions_left(&world), 3);
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM
-    ));
-}
-
-/// `Elixir` refuses any user but a player.
-#[test]
-fn a_pet_cannot_use_an_elixir() {
-    let (mut world, _db, _l) = servitor_world();
-    let (_pet, mut rx) = pet_with_potions(&mut world, ItemHandler::Elixir, true);
-    drain(&mut rx);
-
-    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &POTION_OID.to_le_bytes());
-    assert_eq!(potions_left(&world), 3);
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM
-    ));
-}
-
-/// `ItemSkills` asks the owner's Olympiad state, since a pet's `asPlayer()`
-/// is its owner.
-#[test]
-fn a_pet_cannot_use_item_skills_in_its_owner_s_olympiad_match() {
-    let (mut world, _db, _l) = servitor_world();
-    let (_pet, mut rx) = pet_with_potions(&mut world, ItemHandler::ItemSkills, true);
-    start_olympiad_match(&mut world, OWNER, 9999);
-    drain(&mut rx);
-
-    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &POTION_OID.to_le_bytes());
-    assert_eq!(potions_left(&world), 3);
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOU_CANNOT_USE_THAT_ITEM_IN_A_OLYMPIAD_MATCH
-    ));
+        drink(&mut world);
+        assert_eq!(potions_left(&world), 3, "{label}");
+        assert!(has_sm(&drain(&mut rx), told), "{label}: told");
+    }
 }
 
 /// `Pet.refreshOverloaded`: the pet's own bag runs the player's band table,

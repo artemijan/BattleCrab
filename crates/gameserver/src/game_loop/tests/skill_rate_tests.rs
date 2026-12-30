@@ -47,6 +47,14 @@ fn rate_skill(id: i32, effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
+fn mp_cost(magic_type: i32, amount: f64) -> SkillEffect {
+    SkillEffect::MagicMpCost { magic_type, amount }
+}
+
+fn reuse_rate(magic_type: i32, amount: f64) -> SkillEffect {
+    SkillEffect::Reuse { magic_type, amount }
+}
+
 /// The cooldown actually armed for `skill` on `oid`, in ms. `None` when the
 /// reuse map holds no entry — which is itself an outcome here, since Java's
 /// `> 10` gate drops a short enough cooldown rather than registering it.
@@ -59,137 +67,48 @@ fn armed_reuse_ms(world: &World, oid: i32, skill: &Skill) -> Option<i32> {
         .map(|x| x.total_ms)
 }
 
-// ---------------------------------------------------------------------------
-// The rate tables
-// ---------------------------------------------------------------------------
-
-/// `mergeMpConsumeTypeValue(magicType, amount/100 + 1, mul)`: −30 % becomes a
-/// ×0.70 factor on **that bucket only**, and `getMpConsume` truncates.
+/// `mergeMpConsumeTypeValue(magicType, amount/100 + 1, mul)`: every buff is a
+/// factor on **its own bucket only**, two of them compound (0.81, not 0.80),
+/// and the `div` on exit undoes one in any order. A −100 factor is 0, which no
+/// division undoes: the bucket is reset (the port divided by 0, and every
+/// skill of that `magicType` was free from then on).
 #[test]
-fn an_mp_cost_buff_discounts_only_its_own_magic_type() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+fn mp_cost_buffs_multiply_their_bucket_and_come_off_in_any_order() {
+    // The base cost, the buffs' amounts, the cost under all of them and under
+    // all but the first.
+    for (label, cost, amounts, under_all, without_first) in [
+        ("a discount", 100, vec![-30.0], 70, 100),
+        ("two overlapping", 1000, vec![-10.0, -10.0], 810, 900),
+        ("a free cast", 100, vec![-100.0], 0, 100),
+        ("a positive amount is a penalty", 50, vec![200.0], 150, 50),
+    ] {
+        let (mut world, _db, _l) = cast_test_world();
+        let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+        let magic = cost_skill(9500, 1, cost, 0);
+        let physical = cost_skill(9501, 0, cost, 0);
+        let mp = |world: &World, skill| mp_consume_for(world, CASTER, skill);
+        assert_eq!(mp(&world, &magic), cost, "{label}: unbuffed");
 
-    let magic = cost_skill(9500, 1, 100, 0);
-    let physical = cost_skill(9501, 0, 100, 0);
-    assert_eq!(mp_consume_for(&world, CASTER, &magic), 100, "unbuffed");
+        let buffs: Vec<Skill> = (9510..)
+            .zip(amounts)
+            .map(|(id, amount)| rate_skill(id, vec![mp_cost(1, amount)]))
+            .collect();
+        for buff in &buffs {
+            merge_skill_rates(&mut world, CASTER, buff);
+        }
+        assert_eq!(mp(&world, &magic), under_all, "{label}: under all");
+        assert_eq!(mp(&world, &physical), cost, "{label}: the other bucket");
 
-    // Arcane Wisdom's shape: −30 on magicType 1.
-    let buff = rate_skill(
-        9510,
-        vec![SkillEffect::MagicMpCost {
-            magic_type: 1,
-            amount: -30.0,
-        }],
-    );
-    merge_skill_rates(&mut world, CASTER, &buff);
-    assert_eq!(
-        mp_consume_for(&world, CASTER, &magic),
-        70,
-        "a magic skill costs 30 % less"
-    );
-    assert_eq!(
-        mp_consume_for(&world, CASTER, &physical),
-        100,
-        "a physical skill is in a different bucket entirely"
-    );
-
-    remove_skill_rates(&mut world, CASTER, &buff);
-    assert_eq!(mp_consume_for(&world, CASTER, &magic), 100, "gone with it");
-    assert!(
-        world
-            .objects
-            .get_component::<SkillRateStats>(&CASTER)
-            .is_some_and(|rs| rs.mp_consume.is_empty()),
-        "back to the identity, so the entry is dropped rather than left at 0.9999"
-    );
+        remove_skill_rates(&mut world, CASTER, &buffs[0]);
+        assert_eq!(mp(&world, &magic), without_first, "{label}: one gone");
+        for buff in &buffs[1..] {
+            remove_skill_rates(&mut world, CASTER, buff);
+        }
+        // Dropped, rather than left at 0.9999.
+        let rates = world.comp::<SkillRateStats>(CASTER);
+        assert!(rates.mp_consume.is_empty(), "{label}: no entry left");
+    }
 }
-
-/// Java merges with `mul`, so two −10 % songs are **0.81, not 0.80** — and the
-/// `div` on exit is the exact inverse, so unmerging the *first* one out of
-/// order still lands on the second's 0.90.
-#[test]
-fn overlapping_rate_buffs_compound_and_unmerge_out_of_order() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let victim = cost_skill(9500, 1, 1000, 0);
-
-    let a = rate_skill(
-        9511,
-        vec![SkillEffect::MagicMpCost {
-            magic_type: 1,
-            amount: -10.0,
-        }],
-    );
-    let b = rate_skill(
-        9512,
-        vec![SkillEffect::MagicMpCost {
-            magic_type: 1,
-            amount: -10.0,
-        }],
-    );
-    merge_skill_rates(&mut world, CASTER, &a);
-    merge_skill_rates(&mut world, CASTER, &b);
-    assert_eq!(
-        mp_consume_for(&world, CASTER, &victim),
-        810,
-        "0.9 x 0.9 = 0.81, not an additive 0.80"
-    );
-
-    remove_skill_rates(&mut world, CASTER, &a);
-    assert_eq!(mp_consume_for(&world, CASTER, &victim), 900);
-}
-
-/// Parity round 11: a −100 rate (Maximum Ability 5547, Red Talisman - Maximum
-/// Clarity 3282) merges a factor of 0. Java's `onExit` resets the bucket to 1;
-/// the port divided by 0, left NaN behind, and every skill of that
-/// `magicType` cost 0 MP from then on.
-#[test]
-fn a_free_cast_buff_restores_the_cost_when_it_ends() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let victim = cost_skill(9500, 1, 100, 0);
-    let free = rate_skill(
-        9513,
-        vec![SkillEffect::MagicMpCost {
-            magic_type: 1,
-            amount: -100.0,
-        }],
-    );
-    merge_skill_rates(&mut world, CASTER, &free);
-    assert_eq!(mp_consume_for(&world, CASTER, &victim), 0, "free while up");
-    remove_skill_rates(&mut world, CASTER, &free);
-    assert_eq!(
-        mp_consume_for(&world, CASTER, &victim),
-        100,
-        "full price once it ends"
-    );
-}
-
-/// A positive amount is a **penalty**: Magical Backfire (1396) is `+200`, i.e.
-/// ×3 MP cost, and Seal of Suspension (1248) trebles cooldowns the same way.
-#[test]
-fn a_positive_amount_is_a_penalty() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    let backfire = rate_skill(
-        9513,
-        vec![SkillEffect::MagicMpCost {
-            magic_type: 1,
-            amount: 200.0,
-        }],
-    );
-    merge_skill_rates(&mut world, CASTER, &backfire);
-    assert_eq!(
-        mp_consume_for(&world, CASTER, &cost_skill(9500, 1, 50, 0)),
-        150
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Reuse
-// ---------------------------------------------------------------------------
 
 /// `getReuseTime` scales the delay the same way — but returns **before** the
 /// multiply for a static-reuse or static (`isMagic == 2`) skill, which is what
@@ -207,19 +126,7 @@ fn a_reuse_buff_shortens_cooldowns_except_the_static_ones() {
     // Quick Recovery 3's shape: −20 on magicType 0 — plus the same on bucket 2,
     // so the static skill below is refused by the *bypass* and not merely by
     // having no rate in its bucket.
-    let buff = rate_skill(
-        9514,
-        vec![
-            SkillEffect::Reuse {
-                magic_type: 0,
-                amount: -20.0,
-            },
-            SkillEffect::Reuse {
-                magic_type: 2,
-                amount: -20.0,
-            },
-        ],
-    );
+    let buff = rate_skill(9514, vec![reuse_rate(0, -20.0), reuse_rate(2, -20.0)]);
     merge_skill_rates(&mut world, CASTER, &buff);
 
     assert_eq!(reuse_time_for(&world, CASTER, &physical), 8_000);
@@ -244,26 +151,14 @@ fn the_armed_cooldown_is_the_scaled_one() {
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let skill = cost_skill(9505, 0, 0, 4_000);
 
-    let buff = rate_skill(
-        9515,
-        vec![SkillEffect::Reuse {
-            magic_type: 0,
-            amount: -75.0,
-        }],
-    );
+    let buff = rate_skill(9515, vec![reuse_rate(0, -75.0)]);
     merge_skill_rates(&mut world, CASTER, &buff);
     set_skill_reuse(&mut world, CASTER, &skill);
     let armed = armed_reuse_ms(&world, CASTER, &skill).expect("a cooldown was armed");
     assert_eq!(armed, 1_000, "4 s x 0.25");
 
     // Super Haste's -99 on a 1 s skill lands under the 10 ms floor.
-    let super_haste = rate_skill(
-        9516,
-        vec![SkillEffect::Reuse {
-            magic_type: 0,
-            amount: -99.0,
-        }],
-    );
+    let super_haste = rate_skill(9516, vec![reuse_rate(0, -99.0)]);
     remove_skill_rates(&mut world, CASTER, &buff);
     merge_skill_rates(&mut world, CASTER, &super_haste);
     let short = cost_skill(9506, 0, 0, 1_000);
@@ -274,10 +169,6 @@ fn the_armed_cooldown_is_the_scaled_one() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Buff lifecycle
-// ---------------------------------------------------------------------------
-
 /// The rates ride the *buff*, not the cast: landing the buff merges them and
 /// its expiry unmerges them, like `DefenceTrait`. Both carriers are icon-only
 /// otherwise, so this also proves they still survive the empty-effects guard.
@@ -287,19 +178,7 @@ fn the_rates_arrive_and_leave_with_the_buff() {
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let victim = cost_skill(9500, 1, 200, 6_000);
 
-    let mut song = rate_skill(
-        9517,
-        vec![
-            SkillEffect::MagicMpCost {
-                magic_type: 1,
-                amount: -50.0,
-            },
-            SkillEffect::Reuse {
-                magic_type: 1,
-                amount: -50.0,
-            },
-        ],
-    );
+    let mut song = rate_skill(9517, vec![mp_cost(1, -50.0), reuse_rate(1, -50.0)]);
     song.name = "Test Song".into();
     world.data.skill_data.insert_for_test(song.clone());
 
@@ -315,10 +194,6 @@ fn the_rates_arrive_and_leave_with_the_buff() {
     assert_eq!(mp_consume_for(&world, CASTER, &victim), 200);
     assert_eq!(reuse_time_for(&world, CASTER, &victim), 6_000);
 }
-
-// ---------------------------------------------------------------------------
-// End to end through the cast pipeline
-// ---------------------------------------------------------------------------
 
 /// **The gate: a real cast spends the discounted MP and arms the shortened
 /// cooldown.** Both accessors are exercised above in isolation; this is the
@@ -340,19 +215,7 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     let mp_before = world.vitals(CASTER).cur_mp;
 
     // Arcane Wisdom's −30 % on magic, plus a −50 % reuse on the same bucket.
-    let song = rate_skill(
-        9521,
-        vec![
-            SkillEffect::MagicMpCost {
-                magic_type: 1,
-                amount: -30.0,
-            },
-            SkillEffect::Reuse {
-                magic_type: 1,
-                amount: -50.0,
-            },
-        ],
-    );
+    let song = rate_skill(9521, vec![mp_cost(1, -30.0), reuse_rate(1, -50.0)]);
     merge_skill_rates(&mut world, CASTER, &song);
     drain(&mut out);
 
@@ -406,13 +269,7 @@ fn the_discount_makes_an_unaffordable_skill_castable() {
         "refused: 60 MP is more than the caster has"
     );
 
-    let song = rate_skill(
-        9523,
-        vec![SkillEffect::MagicMpCost {
-            magic_type: 1,
-            amount: -50.0,
-        }],
-    );
+    let song = rate_skill(9523, vec![mp_cost(1, -50.0)]);
     merge_skill_rates(&mut world, CASTER, &song);
     use_magic(&mut world, CID, CASTER, 9522, true, false);
     assert!(

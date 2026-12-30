@@ -3,82 +3,40 @@
 
 use super::*;
 
-/// A single-target debuff (Decrease Speed 1160) that passes its landing roll
-/// slows the mob server-side (base 120 × 0.80 = 96) and shows the caster the
-/// computed landing chance. Against the level-5 test mob the rate constrains to
-/// the 90 cap; the forced roll (0) is below it, so the debuff lands. The first
-/// forced value feeds the unconditional magic-crit roll, the second the land roll.
+/// A single-target debuff (Decrease Speed 1160) rolls once to land. Against the
+/// level-5 test mob the rate constrains to the 90 cap: a roll of 0 is below it,
+/// so the mob is slowed (base 120 × 0.80 = 96); a roll of 90 is not, so its
+/// speed stays. The caster hears which it was, in this server's own messages
+/// 9001 (landed) and 9000 (resisted), which carry the target, the skill and the
+/// chance as typed parameters.
 #[test]
-fn single_target_debuff_lands_and_reports_chance() {
+fn a_single_target_debuff_lands_or_is_resisted_and_reports_it() {
     use model::components::stats::Speeds;
+    let landed = S1_LANDED_ON_C2_CHANCE_WAS_S3::ID as i16;
+    let resisted = C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16;
 
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+    for (roll, run_speed, said) in [(0, 96.0, landed), (90, 120.0, resisted)] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+        let skill = skill_by_id(&world, 1160, 1).expect("Decrease Speed");
+        assert!(skill.is_bad() && skill.affect_scope == AffectScope::Single);
 
-    let skill = world
-        .data
-        .skill_data
-        .get(1160, 1)
-        .expect("Decrease Speed")
-        .clone();
-    assert!(skill.is_bad() && skill.affect_scope == AffectScope::Single);
-    world.force_rolls([0]); // land roll (0 < 90 → lands); a debuff rolls no magic crit
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+        world.force_rolls([roll]); // a debuff rolls no magic crit
+        effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
-    // Debuff applied to the mob: run speed recomputed to base 120 × 0.80 = 96.
-    let speed = world.comp::<Speeds>(npc_oid).run_spd;
-    assert!(
-        (speed - 96.0).abs() < 1e-6,
-        "run speed debuffed to 96, got {speed}"
-    );
-
-    // The caster sees the landed-outcome line (single-target only). It is now
-    // this server's own message 9001, so the assertion is on which message was
-    // sent rather than on a sentence we formatted.
-    let msgs = drain(&mut a_rx);
-    assert!(
-        msgs.iter()
-            .any(|p| sysmsg_id(p) == Some(S1_LANDED_ON_C2_CHANCE_WAS_S3::ID as i16)),
-        "caster received the debuff-landed message",
-    );
-}
-
-/// The same cast that fails its landing roll leaves the mob unslowed and sends
-/// the caster the "<target> has resisted <skill>: X%" line. The land roll is
-/// forced to 90, which is not below the 90 rate, so it resists.
-#[test]
-fn single_target_debuff_resisted_leaves_target_and_reports() {
-    use model::components::stats::Speeds;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-
-    let skill = world
-        .data
-        .skill_data
-        .get(1160, 1)
-        .expect("Decrease Speed")
-        .clone();
-    world.force_rolls([90]); // land roll (90 >= 90 → resisted); a debuff rolls no magic crit
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-
-    // No debuff: run speed stays at the mob's base 120.
-    let speed = world.comp::<Speeds>(npc_oid).run_spd;
-    assert!(
-        (speed - 120.0).abs() < 1e-6,
-        "run speed unchanged on resist, got {speed}"
-    );
-
-    let msgs = drain(&mut a_rx);
-    // The resisted-outcome line carries the target, skill and computed chance
-    // as typed parameters (message 9000).
-    assert!(
-        msgs.iter()
-            .any(|p| sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16)),
-        "caster received the debuff-resisted message",
-    );
+        let speed = world.comp::<Speeds>(npc_oid).run_spd;
+        assert!(
+            (speed - run_speed).abs() < 1e-6,
+            "roll {roll}: run speed {speed}, expected {run_speed}"
+        );
+        let outcome: Vec<i16> = drain(&mut a_rx)
+            .iter()
+            .filter_map(|p| sysmsg_id(p))
+            .filter(|id| [landed, resisted].contains(id))
+            .collect();
+        assert_eq!(outcome, [said], "roll {roll}: what the caster is told");
+    }
 }
 
 /// **The debuff's `<trait>` meets the target's `DefenceTrait`.** The dist's
@@ -155,64 +113,31 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
         }];
         s
     };
-    let hp = |w: &World, oid: i32| w.vitals(oid).cur_hp;
-    // `Npc::for_test` seeds a 1 000 000 HP pool, but the damage path's stat
-    // recalculation clamps it to template 40001's real 100 — which alone would
-    // read as 999 900 "damage". Start at that real max so the before/after
-    // difference is the burst and nothing else.
-    let normalise = |w: &mut World, oid: i32| {
-        w.vitals_mut(oid).cur_hp = 100.0;
-    };
-    // The crit roll reads the *caster's* `m_crit_hit`; the fixture player has
-    // none, so nothing would ever crit.
-    let make_critter = |w: &mut World| {
-        w.comp_mut::<CombatStats>(3001).m_crit_hit = 200.0;
-    };
 
-    // --- resisted: crit rolled, land roll lost ---
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-    let skill = dot_skill(&world);
-    make_critter(&mut world);
-    normalise(&mut world, npc_oid);
-    let before = hp(&world, npc_oid);
-    world.force_rolls([90]); // 90 >= the 90 rate -> resisted; no crit is rolled
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(
-        hp(&world, npc_oid),
-        before,
-        "a resisted DoT deals no burst, even on a magic crit"
-    );
+    let cases: [(&str, &[i32], f64); 3] = [
+        // 90 >= the 90 rate -> resisted, and no crit is rolled.
+        ("resisted", &[90], 0.0),
+        // 0 < 90 -> lands, then `onStart`'s own crit roll: power 5 x 10.
+        ("landed, crit", &[0, 0], 50.0),
+        ("landed, no crit", &[0, 999], 0.0),
+    ];
+    for (label, rolls, burst) in cases {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
+        let skill = dot_skill(&world);
+        // The crit roll reads the *caster's* `m_crit_hit`; the fixture player
+        // has none, so nothing would ever crit.
+        world.comp_mut::<CombatStats>(3001).m_crit_hit = 200.0;
+        // `Npc::for_test` seeds a 1 000 000 HP pool, but the damage path's stat
+        // recalculation clamps it to template 40001's real 100, which alone
+        // would read as 999 900 "damage". Start at that real max.
+        world.vitals_mut(npc_oid).cur_hp = 100.0;
 
-    // --- landed: the same crit now bursts for power * 10 ---
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-    let skill = dot_skill(&world);
-    make_critter(&mut world);
-    normalise(&mut world, npc_oid);
-    let before = hp(&world, npc_oid);
-    // 0 < 90 -> lands, then `onStart`'s own crit roll.
-    world.force_rolls([0, 0]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(
-        before - hp(&world, npc_oid),
-        50.0,
-        "power 5 x 10 on the magic crit"
-    );
-
-    // --- landed, but `onStart`'s own roll misses: no burst ---
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-    let skill = dot_skill(&world);
-    make_critter(&mut world);
-    normalise(&mut world, npc_oid);
-    let before = hp(&world, npc_oid);
-    world.force_rolls([0, 999]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(hp(&world, npc_oid), before, "the burst rolls its own crit");
+        world.force_rolls(rolls.iter().copied());
+        effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
+        assert_eq!(100.0 - world.vitals(npc_oid).cur_hp, burst, "{label}");
+    }
 }
 
 /// `AttackTrait.onStart` / `onExit`: a buff that carries nothing else still
@@ -331,126 +256,86 @@ fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
     );
 }
 
-/// **A trait resistance makes you harder to execute.** Java's `Lethal` scales
-/// both kill chances by `calcAttributeBonus * calcGeneralTraitBonus(…, false)`;
-/// the port applied only the attribute half, with a comment saying the trait
-/// half "stays unported with the trait system". The trait system landed, and
-/// nothing existed to make that claim fail.
+/// What stops a `Lethal`, against a control that lands. Each row is the full
+/// chance, the skill's trait, a change to the scene that also picks the target,
+/// the full-lethal roll, and whether the target is left at 1 HP.
+///
+/// - **A trait resistance makes you harder to execute.** Java scales both kill
+///   chances by `calcAttributeBonus * calcGeneralTraitBonus(…, false)`; the port
+///   applied only the attribute half.
+/// - `Rnd.get(100) < _fullLethal * chanceMultiplier` compares against the
+///   unrounded `double`: a 5.5 % strike lands on a roll of 5. The port cast the
+///   chance to `int` first, so 5 lost.
+/// - `effected.isMonster() || effected.isSummon()`: a lethal that lands on any
+///   other NPC leaves its HP alone. The port cut every NPC's.
+/// - `effector.isPlayer() && !getAccessLevel().canGiveDamage()` refuses the
+///   whole effect: a GM tier with `giveDamage="false"` cannot execute either.
 #[test]
-fn a_trait_resistance_lowers_the_lethal_chance() {
+fn a_lethal_strike_answers_to_its_gates() {
     use model::skill::effects::SkillEffect;
     use model::skill::traits::TraitType;
-
-    let lethal = |resist: bool| {
+    type Scene = fn(&mut World, i32) -> i32;
+    let monster: Scene = |_, mob| mob;
+    let resistant: Scene = |w, mob| {
+        effects::merge_defence_traits(w, mob, &[(TraitType::Shock, 0.5)]);
+        mob
+    };
+    let guard: Scene = |w, _| {
+        let guard = NPC_OID + 15;
+        add_test_npc(w, guard, 40070, "Guard", 5, 40, 0, 0);
+        guard
+    };
+    let harmless_gm: Scene = |w, mob| {
+        w.data
+            .admin
+            .insert_level_for_test(data::admin_data::AccessLevel {
+                level: 80,
+                is_gm: true,
+                give_damage: false,
+                ..Default::default()
+            });
+        w.player_mut(3001).access_level = 80;
+        mob
+    };
+    let cases = [
+        ("control", 100.0, TraitType::Shock, monster, 60, true),
+        // 60 is over the halved 50.
+        ("resistant", 100.0, TraitType::Shock, resistant, 60, false),
+        ("5 of 5.5 %", 5.5, TraitType::None, monster, 5, true),
+        ("a guard", 100.0, TraitType::None, guard, 0, false),
+        (
+            "no giveDamage",
+            100.0,
+            TraitType::None,
+            harmless_gm,
+            0,
+            false,
+        ),
+    ];
+    for (label, full_lethal, trait_type, scene, roll, lands) in cases {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-        let max = world.vitals(npc_oid).max_hp as f64;
-        world.vitals_mut(npc_oid).cur_hp = max;
+        let mob = spawn_debuff_target(&mut world, &mut a_rx);
+        let target = scene(&mut world, mob);
+        let v = world.vitals_mut(target);
+        v.cur_hp = f64::from(v.max_hp);
+        let full = v.cur_hp;
 
-        let mut skill = world.data.skill_data.get(1160, 1).expect("fixture").clone();
-        skill.id = 9900;
+        let mut skill = skill_by_id(&world, 1160, 1).expect("fixture");
+        skill.id = 9902;
         skill.magic_type = 0;
         skill.activate_rate = -1;
         skill.magic_level = 80; // well above the mob, so the level gate passes
-        skill.trait_type = TraitType::Shock;
+        skill.trait_type = trait_type;
         skill.effects = vec![SkillEffect::Lethal {
-            full_lethal: 100.0,
+            full_lethal,
             half_lethal: 0.0,
         }];
-        if resist {
-            effects::merge_defence_traits(&mut world, npc_oid, &[(TraitType::Shock, 0.5)]);
-        }
         // The instant-kill-resist roll (resist 0, so it never evades), then
-        // the full-lethal roll: 60 is under the unresisted 100 but over the
-        // halved 50. A skill with no damage effect rolls no magic crit.
-        world.force_rolls([0, 60]);
-        effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-        world.vitals(npc_oid).cur_hp
-    };
-
-    assert_eq!(lethal(false), 1.0, "unresisted, the lethal lands");
-    assert!(
-        lethal(true) > 1.0,
-        "a 50% SHOCK resistance halves the kill chance and the same roll misses"
-    );
-}
-
-/// A no-trait `Lethal` riding the 1160 fixture, well above the mob's level.
-fn lethal_skill(world: &World, full_lethal: f64) -> model::skill::Skill {
-    use model::skill::effects::SkillEffect;
-    let mut skill = world.data.skill_data.get(1160, 1).expect("fixture").clone();
-    skill.id = 9902;
-    skill.magic_type = 0;
-    skill.activate_rate = -1;
-    skill.magic_level = 80;
-    skill.trait_type = model::skill::traits::TraitType::None;
-    skill.effects = vec![SkillEffect::Lethal {
-        full_lethal,
-        half_lethal: 0.0,
-    }];
-    skill
-}
-
-/// Fill `oid`'s HP bar and return its size.
-fn fill_hp(world: &mut World, oid: i32) -> f64 {
-    let v = world.vitals_mut(oid);
-    v.cur_hp = f64::from(v.max_hp);
-    v.cur_hp
-}
-
-/// `Rnd.get(100) < _fullLethal * chanceMultiplier` compares against the
-/// unrounded `double`: a 5.5 % strike lands on a roll of 5. The port cast the
-/// chance to `int` first, so 5 lost.
-#[test]
-fn a_fractional_lethal_chance_keeps_its_fraction() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-    fill_hp(&mut world, npc_oid);
-    let skill = lethal_skill(&world, 5.5);
-    // Magic-crit throwaway, the instant-kill-resist roll (resist 0), then the
-    // full-lethal roll.
-    world.force_rolls([0, 5]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(world.vitals(npc_oid).cur_hp, 1.0);
-}
-
-/// `effected.isMonster() || effected.isSummon()`: a lethal that lands on any
-/// other NPC — a guard here — leaves its HP alone. The port cut every NPC's.
-#[test]
-fn a_lethal_leaves_a_non_monster_npcs_hp_alone() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let guard = NPC_OID + 15;
-    add_test_npc(&mut world, guard, 40070, "Guard", 5, 40, 0, 0);
-    let full = fill_hp(&mut world, guard);
-    let skill = lethal_skill(&world, 100.0);
-    world.force_rolls([0, 0]);
-    effects::apply_skill_effects(&mut world, 3001, guard, &skill);
-    assert_eq!(world.vitals(guard).cur_hp, full);
-}
-
-/// `effector.isPlayer() && !getAccessLevel().canGiveDamage()` refuses the
-/// whole effect: a GM tier with `giveDamage="false"` cannot execute either.
-#[test]
-fn a_caster_without_give_damage_cannot_lethal() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-    world
-        .data
-        .admin
-        .insert_level_for_test(data::admin_data::AccessLevel {
-            level: 80,
-            is_gm: true,
-            give_damage: false,
-            ..Default::default()
-        });
-    world.player_mut(3001).access_level = 80;
-    let full = fill_hp(&mut world, npc_oid);
-    let skill = lethal_skill(&world, 100.0);
-    world.force_rolls([0, 0]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    assert_eq!(world.vitals(npc_oid).cur_hp, full);
+        // the full-lethal one. A skill with no damage effect rolls no crit.
+        world.force_rolls([0, roll]);
+        effects::apply_skill_effects(&mut world, 3001, target, &skill);
+        let left = world.vitals(target).cur_hp;
+        assert_eq!(left, if lands { 1.0 } else { full }, "{label}");
+    }
 }

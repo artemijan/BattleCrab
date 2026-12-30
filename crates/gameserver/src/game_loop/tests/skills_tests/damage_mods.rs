@@ -26,12 +26,16 @@ fn world_with_target() -> World {
 /// The HP `effect` takes off the target, cast as a copy of `base_id` carrying
 /// only that effect, with the roll queue pinned so two casts differ only in
 /// what the test changed.
-fn hit(world: &mut World, base_id: i32, effect: SkillEffect, tweak: impl Fn(&mut Skill)) -> f64 {
+fn damage_of(
+    world: &mut World,
+    base_id: i32,
+    effect: SkillEffect,
+    tweak: impl Fn(&mut Skill),
+) -> f64 {
     let npc = npc_oid();
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&npc) {
-        v.max_hp = 1_000_000;
-        v.cur_hp = 1_000_000.0;
-    }
+    let v = world.vitals_mut(npc);
+    v.max_hp = 1_000_000;
+    v.cur_hp = 1_000_000.0;
     let mut skill = skill_by_id(world, base_id, 1).expect("skill");
     skill.effects = vec![effect];
     tweak(&mut skill);
@@ -78,11 +82,11 @@ fn physical_damage_abnormal_modifier_needs_the_listed_abnormal() {
     let mut world = world_with_target();
     let effect = physical(&["PD_DOWN"], 2.0, 1.0, Vec::new(), 1.0);
 
-    let plain = hit(&mut world, POWER_STRIKE, effect.clone(), |_| {});
+    let plain = damage_of(&mut world, POWER_STRIKE, effect.clone(), |_| {});
     give_buff(&mut world, 9601, "ATTACK_TIME_UP");
-    let other = hit(&mut world, POWER_STRIKE, effect.clone(), |_| {});
+    let other = damage_of(&mut world, POWER_STRIKE, effect.clone(), |_| {});
     give_buff(&mut world, 9601, "PD_DOWN");
-    let listed = hit(&mut world, POWER_STRIKE, effect, |_| {});
+    let listed = damage_of(&mut world, POWER_STRIKE, effect, |_| {});
 
     assert!(plain > 1.0, "the skill deals damage: {plain}");
     assert_eq!(other, plain, "an unlisted abnormal changes nothing");
@@ -104,19 +108,19 @@ fn physical_damage_race_modifier_needs_a_listed_race() {
         data::enums::Race::Human
     };
 
-    let plain = hit(
+    let plain = damage_of(
         &mut world,
         POWER_STRIKE,
         physical(&[], 1.0, 1.0, Vec::new(), 3.0),
         |_| {},
     );
-    let unlisted = hit(
+    let unlisted = damage_of(
         &mut world,
         POWER_STRIKE,
         physical(&[], 1.0, 1.0, vec![other_race], 3.0),
         |_| {},
     );
-    let listed = hit(
+    let listed = damage_of(
         &mut world,
         POWER_STRIKE,
         physical(&[], 1.0, 1.0, vec![race], 3.0),
@@ -148,11 +152,11 @@ fn magical_damage_debuff_modifier_needs_a_debuff() {
         races: Vec::new(),
         race_modifier: 1.0,
     };
-    let plain = hit(&mut world, WIND_STRIKE, effect.clone(), |_| {});
+    let plain = damage_of(&mut world, WIND_STRIKE, effect.clone(), |_| {});
     give_buff(&mut world, 9603, "NONE");
-    let buffed = hit(&mut world, WIND_STRIKE, effect.clone(), |_| {});
+    let buffed = damage_of(&mut world, WIND_STRIKE, effect.clone(), |_| {});
     give_buff(&mut world, 9602, "NONE");
-    let debuffed = hit(&mut world, WIND_STRIKE, effect, |_| {});
+    let debuffed = damage_of(&mut world, WIND_STRIKE, effect, |_| {});
 
     assert!(plain > 1.0, "the nuke deals damage: {plain}");
     assert_eq!(buffed, plain, "a buff is not a debuff");
@@ -180,9 +184,9 @@ fn physical_soul_damage_spends_charges_as_souls() {
     let souls_3 = |s: &mut Skill| s.soul_max_consume_count = 3;
 
     set_charges(&mut world, 0);
-    let none = hit(&mut world, POWER_STRIKE, effect.clone(), souls_3);
+    let none = damage_of(&mut world, POWER_STRIKE, effect.clone(), souls_3);
     set_charges(&mut world, 5);
-    let three = hit(&mut world, POWER_STRIKE, effect, souls_3);
+    let three = damage_of(&mut world, POWER_STRIKE, effect, souls_3);
 
     assert!(none > 1.0, "no souls still hits: {none}");
     assert_eq!(charges(&world), 2, "5 - min(3, 5)");
@@ -201,45 +205,42 @@ fn magical_soul_damage_scales_matk_by_the_souls() {
     let souls_3 = |s: &mut Skill| s.soul_max_consume_count = 3;
 
     set_charges(&mut world, 0);
-    let none = hit(&mut world, WIND_STRIKE, effect.clone(), souls_3);
+    let none = damage_of(&mut world, WIND_STRIKE, effect.clone(), souls_3);
     set_charges(&mut world, 4);
-    let three = hit(&mut world, WIND_STRIKE, effect, souls_3);
+    let three = damage_of(&mut world, WIND_STRIKE, effect, souls_3);
 
     assert_eq!(charges(&world), 1, "4 - min(3, 4)");
     let want = none * (1.0f64 + 3.0 * 0.022).sqrt();
     assert!((three - want).abs() < 1.0, "{none} → {three}, want {want}");
 }
 
-/// `PhysicalDamage` treats a trait-invulnerable target's `generalTraitMod`
-/// of 0 as 1; `PhysicalSoulDamage` multiplies it raw, so it deals nothing.
+/// `PhysicalDamage` and `PhysicalDamageWeaponBonus` treat a trait-invulnerable
+/// target's `generalTraitMod` of 0 as 1; `PhysicalSoulDamage` multiplies it
+/// raw, so it deals nothing.
 #[test]
-fn the_soul_handler_multiplies_a_raw_general_trait() {
+fn only_the_soul_handler_multiplies_a_raw_general_trait() {
     use data::model::skill::traits::TraitType;
     let mut world = world_with_target();
     let mut traits = model::components::stats::DefenceTraits::default();
     traits.invulnerable.insert(TraitType::Shock);
     world.objects.add_components(&npc_oid(), traits);
-    let shock = |s: &mut Skill| s.trait_type = TraitType::Shock;
+    let mut shock = |effect| {
+        damage_of(&mut world, POWER_STRIKE, effect, |s| {
+            s.trait_type = TraitType::Shock
+        })
+    };
 
-    let guarded = hit(
-        &mut world,
-        POWER_STRIKE,
-        physical(&[], 1.0, 1.0, Vec::new(), 1.0),
-        shock,
-    );
-    let raw = hit(
-        &mut world,
-        POWER_STRIKE,
-        SkillEffect::PhysicalSoulDamage {
-            power: 300.0,
-            critical_chance: 0.0,
-            ignore_shield_defence: true,
-        },
-        shock,
-    );
+    let plain = shock(physical(&[], 1.0, 1.0, Vec::new(), 1.0));
+    let weapon = shock(weapon_bonus(Vec::new()));
+    let soul = shock(SkillEffect::PhysicalSoulDamage {
+        power: 300.0,
+        critical_chance: 0.0,
+        ignore_shield_defence: true,
+    });
 
-    assert!(guarded > 1.0, "the guarded handler still hits: {guarded}");
-    assert_eq!(raw, 0.0, "the raw one is zeroed");
+    assert!(plain > 1.0, "PhysicalDamage still hits: {plain}");
+    assert!(weapon > 1.0, "so does the weapon bonus one: {weapon}");
+    assert_eq!(soul, 0.0, "the raw one is zeroed");
 }
 
 /// The soul handlers are player-only: an NPC caster lands nothing.
@@ -286,20 +287,20 @@ fn the_weapon_bonus_follows_the_attack_type() {
         crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER),
         None
     );
-    let plain = hit(
+    let plain = damage_of(
         &mut world,
         POWER_STRIKE,
         physical(&[], 1.0, 1.0, Vec::new(), 1.0),
         |_| {},
     );
-    let none = hit(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |_| {});
-    let fist = hit(
+    let none = damage_of(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |_| {});
+    let fist = damage_of(
         &mut world,
         POWER_STRIKE,
         weapon_bonus(vec![(WeaponType::Fist, 2.0)]),
         |_| {},
     );
-    let sword = hit(
+    let sword = damage_of(
         &mut world,
         POWER_STRIKE,
         weapon_bonus(vec![(WeaponType::Sword, 2.0)]),
@@ -329,14 +330,14 @@ fn the_weapon_bonus_follows_the_attack_type() {
         crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER),
         Some(WeaponType::Sword)
     );
-    let armed = hit(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |_| {});
-    let bow_only = hit(
+    let armed = damage_of(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |_| {});
+    let bow_only = damage_of(
         &mut world,
         POWER_STRIKE,
         weapon_bonus(vec![(WeaponType::Bow, 3.0)]),
         |_| {},
     );
-    let matching = hit(
+    let matching = damage_of(
         &mut world,
         POWER_STRIKE,
         weapon_bonus(vec![(WeaponType::Bow, 3.0), (WeaponType::Sword, 1.5)]),
@@ -348,19 +349,4 @@ fn the_weapon_bonus_follows_the_attack_type() {
         (matching - armed * 1.5).abs() < 1.0,
         "the sword's own bonus: {armed} → {matching}"
     );
-}
-
-/// Like `PhysicalDamage`, it treats a trait-invulnerable target's
-/// `generalTraitMod` of 0 as 1.
-#[test]
-fn the_weapon_bonus_handler_guards_the_general_trait() {
-    use data::model::skill::traits::TraitType;
-    let mut world = world_with_target();
-    let mut traits = model::components::stats::DefenceTraits::default();
-    traits.invulnerable.insert(TraitType::Shock);
-    world.objects.add_components(&npc_oid(), traits);
-    let dealt = hit(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |s| {
-        s.trait_type = TraitType::Shock;
-    });
-    assert!(dealt > 1.0, "{dealt}");
 }

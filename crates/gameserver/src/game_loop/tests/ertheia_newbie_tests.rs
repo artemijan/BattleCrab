@@ -2,8 +2,9 @@
 //! Grounds (251, 252), on the real templates and htmls.
 
 use super::*;
+use crate::game_loop::testutils::story::{self, beside, complete};
 
-pub(super) const PLAYER: i32 = 7501;
+pub(super) const PLAYER: i32 = story::PLAYER;
 const SPOT: (i32, i32, i32) = (-80000, 249000, -3300);
 pub(super) const ERTHEIA: i32 = 6;
 pub(super) const ERTHEIA_FIGHTER: i32 = 182;
@@ -59,41 +60,10 @@ pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
-pub(super) fn complete(world: &mut World, quest: &str) {
-    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-    qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
-}
-
-fn quest_started(world: &World, quest: &str) -> bool {
-    world
-        .objects
-        .get_component::<model::components::social::Quests>(&PLAYER)
-        .and_then(|q| q.0.get(quest))
-        .is_some_and(|q| q.is_started())
-}
-
 /// Next to `npc`, by a real teleport (the region cell follows).
-fn stand_by(world: &mut World, npc: i32) {
+fn teleport_by(world: &mut World, npc: i32) {
     let p = *world.position(npc);
     crate::game_loop::death::teleport_player(world, PLAYER, p.x + 30, p.y, p.z);
-}
-
-fn instance_npcs(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
-    world
-        .instances
-        .get(id)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .filter(|&o| {
-            game_loop::npc::npc_id_of(world, o) == Some(npc_id)
-                && world
-                    .objects
-                    .get_component::<Vitals>(&o)
-                    .is_some_and(|v| !v.dead)
-        })
-        .collect()
 }
 
 /// Navari to Gereth, Gereth's recommendation (once — F85) through Dia to
@@ -101,10 +71,10 @@ fn instance_npcs(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
 #[test]
 fn q10732_and_q10733_lead_a_wizard_to_ayanthe() {
     let (mut world, mut rx) = ertheia_world(1, ERTHEIA_WIZARD);
-    let navari = npc_here(&mut world, NAVARI);
-    let gereth = npc_here(&mut world, GERETH);
-    let dia = npc_here(&mut world, DIA);
-    let ayanthe = npc_here(&mut world, AYANTHE);
+    let navari = beside(&mut world, NAVARI);
+    let gereth = beside(&mut world, GERETH);
+    let dia = beside(&mut world, DIA);
+    let ayanthe = beside(&mut world, AYANTHE);
 
     talk(&mut world, navari, Q10732);
     assert!(any_html(&mut rx).contains("33931-02.htm"));
@@ -139,7 +109,7 @@ fn q10732_and_q10733_lead_a_wizard_to_ayanthe() {
     // Another race: the quest is not offered.
     let (mut world, _rx) = ertheia_world(1, ERTHEIA_WIZARD);
     set_level_race(&mut world, PLAYER, 1, 0);
-    let navari = npc_here(&mut world, NAVARI);
+    let navari = beside(&mut world, NAVARI);
     talk(&mut world, navari, Q10732);
     event(&mut world, navari, Q10732, "33931-03.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10732), None);
@@ -151,12 +121,15 @@ fn q10732_and_q10733_lead_a_wizard_to_ayanthe() {
 #[test]
 fn q10734_fighter_beats_two_dummies() {
     let (mut world, _rx) = ertheia_world(2, ERTHEIA_FIGHTER);
-    let katalin = npc_here(&mut world, KATALIN);
-    let guide = npc_here(&mut world, GUIDE);
+    let katalin = beside(&mut world, KATALIN);
+    let guide = beside(&mut world, GUIDE);
 
     talk(&mut world, katalin, Q10734);
     event(&mut world, katalin, Q10734, "33943-03.htm");
-    assert!(!quest_started(&world, Q10734), "F82: Q10733 not done");
+    assert!(
+        !quest_started(&world, PLAYER, Q10734),
+        "F82: Q10733 not done"
+    );
 
     complete(&mut world, Q10733);
     talk(&mut world, katalin, Q10734);
@@ -171,8 +144,7 @@ fn q10734_fighter_beats_two_dummies() {
         "F83: not at cond 1"
     );
 
-    let dummy = npc_here(&mut world, DUMMY);
-    game_loop::npc::death::npc_do_die(&mut world, dummy, PLAYER);
+    kill_beside(&mut world, DUMMY);
     assert_eq!(
         quest_cond(&world, PLAYER, Q10734),
         Some(3),
@@ -191,8 +163,7 @@ fn q10734_fighter_beats_two_dummies() {
     assert!(buffs.contains(&15649), "the warrior's harmony: {buffs:?}");
     assert!(!buffs.contains(&15650));
 
-    let dummy = npc_here(&mut world, DUMMY);
-    game_loop::npc::death::npc_do_die(&mut world, dummy, PLAYER);
+    kill_beside(&mut world, DUMMY);
     assert_eq!(quest_cond(&world, PLAYER, Q10734), Some(8));
     talk(&mut world, katalin, Q10734);
     assert!(quest_completed(&world, PLAYER, Q10734));
@@ -205,7 +176,7 @@ fn q10734_fighter_beats_two_dummies() {
 fn q10735_runs_the_faeron_training_grounds() {
     let (mut world, mut rx) = ertheia_world(5, ERTHEIA_WIZARD);
     complete(&mut world, Q10734);
-    let ayanthe = npc_here(&mut world, AYANTHE);
+    let ayanthe = beside(&mut world, AYANTHE);
     talk(&mut world, ayanthe, Q10735);
     assert!(any_html(&mut rx).contains("33942-02.htm"));
     event(&mut world, ayanthe, Q10735, "33942-02.htm");
@@ -217,21 +188,18 @@ fn q10735_runs_the_faeron_training_grounds() {
             .instances
             .allowed_instance_of(PLAYER)
             .expect("entered");
-        let teacher = instance_npcs(world, id, AYANTHE_2)[0];
-        stand_by(world, teacher);
+        let teacher = alive(world, id, AYANTHE_2)[0];
+        teleport_by(world, teacher);
         (id, teacher)
     };
     let (id, teacher) = enter(&mut world);
-    assert!(
-        instance_npcs(&world, id, FLOATO).is_empty(),
-        "not before the talk"
-    );
+    assert!(alive(&world, id, FLOATO).is_empty(), "not before the talk");
     talk(&mut world, teacher, "FaeronTrainingGrounds1");
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(2));
-    let floatos = instance_npcs(&world, id, FLOATO);
+    let floatos = alive(&world, id, FLOATO);
     assert_eq!(floatos.len(), 2);
     for f in floatos {
-        game_loop::npc::death::npc_do_die(&mut world, f, PLAYER);
+        slay(&mut world, PLAYER, f);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(3));
     assert_eq!(quest_var_int(&world, PLAYER, Q10735, "memoStateEx0"), 0);
@@ -241,7 +209,7 @@ fn q10735_runs_the_faeron_training_grounds() {
     talk(&mut world, teacher, "FaeronTrainingGrounds1");
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(4));
     assert_eq!(item_count(&world, PLAYER, SPIRITSHOTS), 150, "shots once");
-    assert_eq!(instance_npcs(&world, id, FLOATO2).len(), 2);
+    assert_eq!(alive(&world, id, FLOATO2).len(), 2);
 
     // Leave mid-stage; the new instance has no Floatos until the talk.
     event(
@@ -255,14 +223,14 @@ fn q10735_runs_the_faeron_training_grounds() {
     let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (ayanthe_pos.x + 30, ayanthe_pos.y, ayanthe_pos.z);
     let (id, teacher) = enter(&mut world);
-    assert!(instance_npcs(&world, id, FLOATO2).is_empty());
+    assert!(alive(&world, id, FLOATO2).is_empty());
     talk(&mut world, teacher, "FaeronTrainingGrounds1");
-    let floatos = instance_npcs(&world, id, FLOATO2);
+    let floatos = alive(&world, id, FLOATO2);
     assert_eq!(floatos.len(), 2, "F84: the stage's pair is back");
     talk(&mut world, teacher, "FaeronTrainingGrounds1");
-    assert_eq!(instance_npcs(&world, id, FLOATO2).len(), 2, "not twice");
+    assert_eq!(alive(&world, id, FLOATO2).len(), 2, "not twice");
     for f in floatos {
-        game_loop::npc::death::npc_do_die(&mut world, f, PLAYER);
+        slay(&mut world, PLAYER, f);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(5));
 
@@ -273,8 +241,8 @@ fn q10735_runs_the_faeron_training_grounds() {
         "33944-07.html",
     );
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(6));
-    for r in instance_npcs(&world, id, RATEL) {
-        game_loop::npc::death::npc_do_die(&mut world, r, PLAYER);
+    for r in alive(&world, id, RATEL) {
+        slay(&mut world, PLAYER, r);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(7));
 
@@ -286,16 +254,16 @@ fn q10735_runs_the_faeron_training_grounds() {
         "FaeronTrainingGrounds1",
         "exit_instance",
     );
-    stand_by(&mut world, ayanthe);
+    teleport_by(&mut world, ayanthe);
     talk(&mut world, ayanthe, Q10735);
     assert!(quest_completed(&world, PLAYER, Q10735));
     assert_eq!(item_count(&world, PLAYER, SPIRITSHOTS), 650);
 
     // Q10736 is the fighter's; a wizard is not offered it.
-    let katalin = npc_here(&mut world, KATALIN);
+    let katalin = beside(&mut world, KATALIN);
     talk(&mut world, katalin, Q10736);
     event(&mut world, katalin, Q10736, "33943-02.htm");
-    assert!(!quest_started(&world, Q10736));
+    assert!(!quest_started(&world, PLAYER, Q10736));
     let _ = SOULSHOTS;
 }
 
@@ -305,9 +273,9 @@ fn q10735_runs_the_faeron_training_grounds() {
 fn q10737_to_q10739_equip_a_fighter() {
     let (mut world, _rx) = ertheia_world(6, ERTHEIA_FIGHTER);
     complete(&mut world, Q10736);
-    let katalin = npc_here(&mut world, KATALIN);
-    let grakon = npc_here(&mut world, GRAKON);
-    let evna = npc_here(&mut world, EVNA);
+    let katalin = beside(&mut world, KATALIN);
+    let grakon = beside(&mut world, GRAKON);
+    let evna = beside(&mut world, EVNA);
 
     talk(&mut world, katalin, Q10737);
     event(&mut world, katalin, Q10737, "33943-03.htm");
@@ -331,7 +299,7 @@ fn q10737_to_q10739_equip_a_fighter() {
     event(&mut world, evna, Q10739, "33935-03.htm");
     event(&mut world, evna, Q10739, "33935-03.htm");
     assert_eq!(item_count(&world, PLAYER, WEAPON_BOX), 1, "F85: one box");
-    let pelu = npc_here(&mut world, PELU);
+    let pelu = beside(&mut world, PELU);
     event(&mut world, pelu, Q10739, "33936-02.html");
     assert_eq!(
         quest_cond(&world, PLAYER, Q10739),
@@ -343,12 +311,12 @@ fn q10737_to_q10739_equip_a_fighter() {
         (PELU, "33936-02.html", 3),
         (CERI, "33937-02.html", 4),
     ] {
-        let n = npc_here(&mut world, npc);
+        let n = beside(&mut world, npc);
         event(&mut world, n, Q10739, ev);
         assert_eq!(quest_cond(&world, PLAYER, Q10739), Some(cond));
     }
     assert_eq!(item_count(&world, PLAYER, ACCESSORY_BOX), 1);
-    let sivanthe = npc_here(&mut world, SIVANTHE);
+    let sivanthe = beside(&mut world, SIVANTHE);
     talk(&mut world, sivanthe, Q10739);
     assert!(quest_completed(&world, PLAYER, Q10739));
     assert_eq!(item_count(&world, PLAYER, EARRING), 2);
@@ -377,22 +345,10 @@ const KEEN_HONEYBEE: i32 = 23460;
 const KEEN_GROWLER: i32 = 23461;
 const KARLA: i32 = 33933;
 
-/// Every live NPC with `npc_id` in the overworld.
-fn npcs_of(world: &mut World, npc_id: i32) -> Vec<i32> {
-    let mut out = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&model::npc::Npc, &Vitals)>(|(n, v)| {
-            if n.npc_id == npc_id && !v.dead {
-                out.push(n.object_id);
-            }
-        });
-    out
-}
-
-fn kill(world: &mut World, npc_id: i32) {
-    let mob = npc_here(world, npc_id);
-    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
+/// Kills a new `npc_id` next to wherever the player stands.
+pub(super) fn kill_beside(world: &mut World, npc_id: i32) {
+    let mob = beside(world, npc_id);
+    slay(world, PLAYER, mob);
 }
 
 /// Sivanthe's relics, the tower lighting up for 3 s (its emitter on and
@@ -400,12 +356,12 @@ fn kill(world: &mut World, npc_id: i32) {
 #[test]
 fn q10740_lights_the_remembrance_tower() {
     let (mut world, mut rx) = ertheia_world(8, ERTHEIA_FIGHTER);
-    let sivanthe = npc_here(&mut world, SIVANTHE);
-    let tower = npc_here(&mut world, 33989);
+    let sivanthe = beside(&mut world, SIVANTHE);
+    let tower = beside(&mut world, 33989);
     talk(&mut world, sivanthe, Q10740);
     event(&mut world, sivanthe, Q10740, "33951-03.htm");
     for _ in 0..20 {
-        kill(&mut world, 23449);
+        kill_beside(&mut world, 23449);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10740), Some(2));
     drain(&mut rx);
@@ -433,21 +389,21 @@ fn q10740_lights_the_remembrance_tower() {
 #[test]
 fn q10741_fills_ten_honey_jars() {
     let (mut world, _rx) = ertheia_world(10, ERTHEIA_FIGHTER);
-    let sivanthe = npc_here(&mut world, SIVANTHE);
+    let sivanthe = beside(&mut world, SIVANTHE);
     talk(&mut world, sivanthe, Q10741);
     event(&mut world, sivanthe, Q10741, "33951-03.htm");
     event(&mut world, sivanthe, Q10741, "33951-03.htm");
     assert_eq!(item_count(&world, PLAYER, 39527), 10, "F85: ten jars once");
     for _ in 0..12 {
-        kill(&mut world, 23452);
+        kill_beside(&mut world, 23452);
     }
     assert_eq!(item_count(&world, PLAYER, 39528), 10, "one honey a jar");
     assert_eq!(quest_cond(&world, PLAYER, Q10741), Some(1));
     for _ in 0..10 {
-        kill(&mut world, KIKU);
+        kill_beside(&mut world, KIKU);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10741), Some(2));
-    let leira = npc_here(&mut world, LEIRA);
+    let leira = beside(&mut world, LEIRA);
     event(&mut world, leira, Q10741, "33952-02.html");
     assert!(quest_completed(&world, PLAYER, Q10741));
 }
@@ -458,12 +414,12 @@ fn q10741_fills_ten_honey_jars() {
 #[test]
 fn q10742_brings_ricky_home() {
     let (mut world, mut rx) = ertheia_world(11, ERTHEIA_FIGHTER);
-    let leira = npc_here(&mut world, LEIRA);
+    let leira = beside(&mut world, LEIRA);
     talk(&mut world, leira, Q10742);
     event(&mut world, leira, Q10742, "33952-03.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10742), Some(1));
     event(&mut world, leira, Q10742, "33952-03.htm");
-    let walkers = npcs_of(&mut world, RICKY);
+    let walkers = living(&world, RICKY);
     assert_eq!(walkers.len(), 1, "F89: one Ricky");
     assert!(
         world
@@ -473,10 +429,7 @@ fn q10742_brings_ricky_home() {
     );
     crate::game_loop::quests::dispatch::notify_route_finished(&mut world, walkers[0], RICKY);
     advance_world(&mut world, 15);
-    assert!(
-        npcs_of(&mut world, RICKY).is_empty(),
-        "gone at the route's end"
-    );
+    assert!(living(&world, RICKY).is_empty(), "gone at the route's end");
 
     // The three caves, from their spawn lines.
     let mut caves = Vec::new();
@@ -519,22 +472,22 @@ fn q10742_brings_ricky_home() {
         .find(|&&c| cave_id(&mut world, c) != cave)
         .unwrap();
 
-    stand_by(&mut world, wrong);
+    teleport_by(&mut world, wrong);
     drain(&mut rx);
     event(&mut world, wrong, Q10742, "spawn_ricky");
     assert!(any_html(&mut rx).contains("No Ricky"), "the wrong cave");
-    assert_eq!(npcs_of(&mut world, KIKU).len(), 1, "a Kiku comes out");
-    assert!(npcs_of(&mut world, RICKY).is_empty());
+    assert_eq!(living(&world, KIKU).len(), 1, "a Kiku comes out");
+    assert!(living(&world, RICKY).is_empty());
 
-    stand_by(&mut world, right);
+    teleport_by(&mut world, right);
     event(&mut world, right, Q10742, "spawn_ricky");
-    let ricky = npcs_of(&mut world, RICKY);
+    let ricky = living(&world, RICKY);
     assert_eq!(ricky.len(), 1, "Ricky comes out");
     event(&mut world, right, Q10742, "spawn_ricky");
-    assert_eq!(npcs_of(&mut world, RICKY).len(), 1, "only one follows");
+    assert_eq!(living(&world, RICKY).len(), 1, "only one follows");
 
     // Back at Leira's, with Ricky beside.
-    stand_by(&mut world, leira);
+    teleport_by(&mut world, leira);
     let me = *world.position(PLAYER);
     // As if Ricky had walked along: drop the leg in flight, then place him.
     world
@@ -548,7 +501,7 @@ fn q10742_brings_ricky_home() {
         "Ricky found Leira"
     );
     advance_world(&mut world, 15);
-    assert!(npcs_of(&mut world, RICKY).is_empty(), "and goes home");
+    assert!(living(&world, RICKY).is_empty(), "and goes home");
     talk(&mut world, leira, Q10742);
     assert!(quest_completed(&world, PLAYER, Q10742));
 }
@@ -558,17 +511,17 @@ fn q10742_brings_ricky_home() {
 #[test]
 fn q10743_evolves_every_third_growler() {
     let (mut world, _rx) = ertheia_world(13, ERTHEIA_FIGHTER);
-    let leira = npc_here(&mut world, LEIRA);
+    let leira = beside(&mut world, LEIRA);
     talk(&mut world, leira, Q10743);
     event(&mut world, leira, Q10743, "33952-03.htm");
-    kill(&mut world, 23455);
-    kill(&mut world, 23455);
-    assert!(npcs_of(&mut world, 23456).is_empty());
-    kill(&mut world, 23486);
-    assert_eq!(npcs_of(&mut world, 23456).len(), 1, "the third evolves");
+    kill_beside(&mut world, 23455);
+    kill_beside(&mut world, 23455);
+    assert!(living(&world, 23456).is_empty());
+    kill_beside(&mut world, 23486);
+    assert_eq!(living(&world, 23456).len(), 1, "the third evolves");
     assert_eq!(quest_var_int(&world, PLAYER, Q10743, "KillCount"), 3);
     for _ in 0..10 {
-        kill(&mut world, 23456);
+        kill_beside(&mut world, 23456);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10743), Some(2));
 }
@@ -580,7 +533,7 @@ fn q10743_evolves_every_third_growler() {
 fn q10745_runs_the_karaphon_habitat() {
     let (mut world, mut rx) = ertheia_world(17, ERTHEIA_WIZARD);
     world.cfg.character.maximum_player_level = 111;
-    let dolkin = npc_here(&mut world, DOLKIN);
+    let dolkin = beside(&mut world, DOLKIN);
     event(&mut world, dolkin, "KaraphonHabitat", "enter_instance");
     assert!(
         world.instances.allowed_instance_of(PLAYER).is_none(),
@@ -598,8 +551,8 @@ fn q10745_runs_the_karaphon_habitat() {
     drain(&mut rx);
     let before = world.now_millis();
     for mob in [KEEN_HONEYBEE, KEEN_GROWLER, KARAPHON] {
-        let oid = instance_npcs(&world, id, mob)[0];
-        game_loop::npc::death::npc_do_die(&mut world, oid, PLAYER);
+        let oid = alive(&world, id, mob)[0];
+        slay(&mut world, PLAYER, oid);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(2));
     assert_eq!(item_count(&world, PLAYER, 39533), 1);
@@ -614,7 +567,7 @@ fn q10745_runs_the_karaphon_habitat() {
     );
 
     advance_world(&mut world, 60);
-    assert_eq!(instance_npcs(&world, id, DOLKIN_INSTANCE).len(), 1);
+    assert_eq!(alive(&world, id, DOLKIN_INSTANCE).len(), 1);
     let extra = game_loop::space::instances::spawn_npc(
         &mut world,
         id,
@@ -625,19 +578,19 @@ fn q10745_runs_the_karaphon_habitat() {
         0,
     )
     .unwrap();
-    game_loop::npc::death::npc_do_die(&mut world, extra, PLAYER);
+    slay(&mut world, PLAYER, extra);
     advance_world(&mut world, 60);
     assert_eq!(
-        instance_npcs(&world, id, DOLKIN_INSTANCE).len(),
+        alive(&world, id, DOLKIN_INSTANCE).len(),
         1,
         "F88: one Dolkin"
     );
 
-    let double = instance_npcs(&world, id, DOLKIN_INSTANCE)[0];
-    stand_by(&mut world, double);
+    let double = alive(&world, id, DOLKIN_INSTANCE)[0];
+    teleport_by(&mut world, double);
     event(&mut world, double, "KaraphonHabitat", "exit_instance");
     advance_world(&mut world, 10);
-    stand_by(&mut world, dolkin);
+    teleport_by(&mut world, dolkin);
 
     // Back at cond 1 (by hand), the penalty still bars the way.
     {
@@ -662,14 +615,14 @@ fn q10745_runs_the_karaphon_habitat() {
     event(&mut world, dolkin, Q10745, "33954-05.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(3));
     assert_eq!(item_count(&world, PLAYER, 39534), 1);
-    kill(&mut world, KARAPHON);
+    kill_beside(&mut world, KARAPHON);
     assert_eq!(
         quest_cond(&world, PLAYER, Q10745),
         Some(3),
         "F87: not back to 2"
     );
     assert_eq!(item_count(&world, PLAYER, 39533), 0);
-    let karla = npc_here(&mut world, KARLA);
+    let karla = beside(&mut world, KARLA);
     event(&mut world, karla, Q10745, "33933-02.html");
     assert!(quest_completed(&world, PLAYER, Q10745));
     assert_eq!(item_count(&world, PLAYER, 40263), 1, "the mage's box");
@@ -749,16 +702,16 @@ fn reenter_times_follow_the_template() {
 #[test]
 fn q10746_sends_the_player_to_gludin() {
     let (mut world, _rx) = ertheia_world(19, ERTHEIA_FIGHTER);
-    let karla = npc_here(&mut world, KARLA);
+    let karla = beside(&mut world, KARLA);
     talk(&mut world, karla, Q10746);
     event(&mut world, karla, Q10746, "33933-02.htm");
-    let astiel = npc_here(&mut world, 33948);
+    let astiel = beside(&mut world, 33948);
     talk(&mut world, astiel, Q10746);
     assert_eq!(quest_cond(&world, PLAYER, Q10746), Some(2));
     event(&mut world, astiel, Q10746, "33948-03.html");
     let p = *world.position(PLAYER);
     assert_eq!((p.x, p.y), (-80684, 149770), "Gludin");
-    let levian = npc_here(&mut world, 30037);
+    let levian = beside(&mut world, 30037);
     talk(&mut world, levian, Q10746);
     assert!(quest_completed(&world, PLAYER, Q10746));
     assert_eq!(item_count(&world, PLAYER, 46849), 1);

@@ -23,15 +23,8 @@ fn chant_of_gate_recalls_the_party_but_not_someone_in_combat() {
     // One member is in combat — `isInCombat()` is the attack stance.
     combat::refresh_attack_stance(&mut world, fighting);
 
-    land(&mut world, 9421, CASTER);
+    land(&mut world, CASTER, CASTER, 9421);
 
-    let pos = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<Position>(&oid)
-            .map(|p| (p.x, p.y))
-            .unwrap()
-    };
     // `teleToLocation(effector, true)`: scattered within the teleport offset.
     let (x, y) = pos(&world, willing);
     let offset = world.cfg.character.teleport_offset();
@@ -71,7 +64,7 @@ fn a_scroll_of_escape_moves_the_caster() {
         "NONE",
     ));
 
-    land(&mut world, 9440, CASTER);
+    land(&mut world, CASTER, CASTER, 9440);
 
     let pos = pos_of(&world, CASTER).unwrap();
     assert_eq!(

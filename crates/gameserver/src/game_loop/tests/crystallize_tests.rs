@@ -65,7 +65,7 @@ fn a_weapon(world: &World) -> i32 {
 }
 
 #[test]
-fn the_estimate_opens_and_lists_the_rewards() {
+fn the_estimate_lists_the_rewards_and_cancel_closes_it() {
     let (mut world, mut rx) = crystal_world();
     set_skill(&mut world, 4);
     let weapon = a_weapon(&world);
@@ -81,15 +81,7 @@ fn the_estimate_opens_and_lists_the_rewards() {
     assert_eq!(i32::from_le_bytes(pkt[3..7].try_into().unwrap()), 5);
     assert_eq!(i32::from_le_bytes(pkt[7..11].try_into().unwrap()), 1461);
     assert!(world.objects.has_component::<InCrystallize>(&PLAYER));
-}
 
-#[test]
-fn cancel_closes_the_estimate() {
-    let (mut world, _rx) = crystal_world();
-    set_skill(&mut world, 4);
-    let weapon = a_weapon(&world);
-    let oid = give(&mut world, weapon);
-    estimate(&mut world, oid);
     send_ex(&mut world, 1, exop::REQUEST_CRYSTALLIZE_ITEM_CANCEL, &[]);
     assert!(!world.objects.has_component::<InCrystallize>(&PLAYER));
     crystallize(&mut world, oid);

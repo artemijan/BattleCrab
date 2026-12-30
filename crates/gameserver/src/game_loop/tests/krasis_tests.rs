@@ -3,7 +3,7 @@
 //! of their NPCs spawn in Salvation; the tests place them.
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
+use crate::game_loop::testutils::story::{PLAYER, kill, new_day, npc_here, ti_world};
 
 const Q10353: &str = "Q10353_CertificationOfValue";
 const Q482: &str = "Q00482_RecertificationOfValue";
@@ -14,14 +14,6 @@ const RIEYI_DAILY: i32 = 33406;
 const KYUORI: i32 = 33358;
 const ENDE: i32 = 33357;
 const TOKEN: i32 = 17624;
-
-/// Pretends the daily reset has passed.
-fn reset_daily(world: &mut World, quest: &str) {
-    let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
-    let qs = quests.0.get_mut(quest).unwrap();
-    qs.vars
-        .insert(model::quest::RESTART_VAR.to_string(), "1".to_string());
-}
 
 /// F181: Kyuori pays only at the last step and takes the go-ahead only at
 /// the first; then 482 twice, a day apart (F180).
@@ -72,7 +64,7 @@ fn certification_and_recertification() {
         talk(&mut world, daily, Q482);
         assert_eq!(quest_cond(&world, PLAYER, Q482), Some(0), "done for today");
         assert!(quest_completed(&world, PLAYER, Q482));
-        reset_daily(&mut world, Q482);
+        new_day(&mut world, Q482);
         set_level(&mut world, PLAYER, 48);
     }
 }

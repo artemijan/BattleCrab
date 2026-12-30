@@ -4,12 +4,12 @@ use super::*;
 
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::bosses::frintezza;
+use crate::game_loop::npc::npc_id_of;
 use data::door_data::{DoorOpenMethod, DoorTemplate};
 use data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
 use data::model::components::commerce::GroundItem;
 use data::model::components::space::InstanceDoorOpen;
 use data::model::door::Door;
-use data::model::npc::AggroList;
 
 const HALL_ALARM: i32 = 18328;
 const TRASH: i32 = 18329;
@@ -46,52 +46,39 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             continue;
         }
         world.data.door_data.insert_for_test(DoorTemplate {
-            id,
-            name: "frintezza_door".into(),
             node_x: [-87000; 4],
             node_y: [-141000; 4],
             node_z: -9168,
-            height: 150,
-            collision_radius: 20,
-            check_collision: true,
             x: -87000,
             y: -141000,
             z: -9168,
-            hp_max: 100,
-            p_def: 0,
-            m_def: 0,
-            targetable: false,
-            show_hp: false,
-            open_by_default: false,
-            open_method: DoorOpenMethod::None,
             open_time: 0,
             close_time: -1,
-            random_time: 0,
-            is_wall: false,
+            ..test_door(id, DoorOpenMethod::None)
         });
     }
-    let room = |name: &str| SpawnGroup {
+    let mob = |npc_id: i32, x: i32, y: i32| TemplateSpawn {
+        npc_id,
+        x,
+        y,
+        z: -9168,
+        heading: 0,
+        count: 1,
+        respawn_secs: 0,
+        respawn_random_secs: 0,
+        in_territory: false,
+        parameters: Default::default(),
+        minions: Vec::new(),
+        spawn_animation: false,
+    };
+    let group = |name: &str, spawn_by_default: bool, npcs: Vec<TemplateSpawn>| SpawnGroup {
         name: name.to_string(),
-        spawn_by_default: false,
+        spawn_by_default,
         territories: Vec::new(),
         banned_territories: Vec::new(),
-        npcs: (0..room_size)
-            .map(|_| TemplateSpawn {
-                npc_id: TRASH,
-                x: -87000,
-                y: -141000,
-                z: -9168,
-                heading: 0,
-                count: 1,
-                respawn_secs: 0,
-                respawn_random_secs: 0,
-                in_territory: false,
-                parameters: Default::default(),
-                minions: Vec::new(),
-                spawn_animation: false,
-            })
-            .collect(),
+        npcs,
     };
+    let room = |name: &str| group(name, false, vec![mob(TRASH, -87000, -141000); room_size]);
     world
         .data
         .instance_templates
@@ -110,32 +97,21 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 })
                 .to_vec(),
             groups: vec![
-                SpawnGroup {
-                    name: "default".into(),
-                    spawn_by_default: true,
-                    territories: Vec::new(),
-                    banned_territories: Vec::new(),
-                    npcs: vec![TemplateSpawn {
-                        npc_id: HALL_ALARM,
-                        x: -87904,
-                        y: -141296,
-                        z: -9168,
-                        heading: 0,
-                        count: 1,
-                        respawn_secs: 0,
-                        respawn_random_secs: 0,
-                        in_territory: false,
-                        parameters: Default::default(),
-                        minions: Vec::new(),
-                        spawn_animation: false,
-                    }],
-                },
+                group("default", true, vec![mob(HALL_ALARM, -87904, -141296)]),
                 room("room1"),
                 room("room2_part1"),
                 room("room2_part2"),
             ],
             ..test_instance(frintezza::TEMPLATE_ID)
         });
+}
+
+/// Player 100 inside a tomb of one-mob rooms.
+fn entered(world: &mut World) -> (i32, UnboundedReceiver<bytes::Bytes>) {
+    seed_frintezza(world);
+    let rx = ingame_player(world, 1, 100, 1000, 1000, 0);
+    frintezza::try_enter(world, 100);
+    (instance_of(world, 100), rx)
 }
 
 #[test]
@@ -159,78 +135,51 @@ fn entry_builds_the_instance_and_spawns_the_alarm() {
 }
 
 #[test]
-fn the_crawl_advances_room_by_room_to_status_4() {
+fn a_room_advances_only_once_every_mob_is_dead() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza(&mut world);
+    seed_frintezza_rooms(&mut world, 3); // three mobs per room
     let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
     frintezza::try_enter(&mut world, 100);
     let iid = instance_of(&world, 100);
 
     // The alarm falls → status 1, room1 populated.
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM);
-    assert_eq!(world.instances.status(iid), 1, "alarm opened room 1");
-
-    // Each cleared one-mob room advances the status.
-    frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
-    assert_eq!(
-        world.instances.status(iid),
-        2,
-        "room1 cleared → room2_part1"
-    );
-    frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
-    assert_eq!(
-        world.instances.status(iid),
-        3,
-        "part1 cleared → room2_part2"
-    );
-    frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
-    assert_eq!(
-        world.instances.status(iid),
-        4,
-        "final room cleared → ready for Frintezza"
-    );
+    // room1, room2_part1 and room2_part2; 4 is ready for Frintezza.
+    for room in 1..=3 {
+        for left in (0..3).rev() {
+            assert_eq!(world.instances.status(iid), room, "{} mobs left", left + 1);
+            frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
+        }
+        assert_eq!(world.instances.status(iid), room + 1, "room {room} cleared");
+    }
 }
 
 /// Find a spawned room guard (a `TRASH` mob) inside the instance.
 fn a_room_guard(world: &World, iid: i32) -> i32 {
-    world
-        .instances
-        .get(iid)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .find(|&o| npc_id_of(world, o) == TRASH)
+    *alive(world, iid, TRASH)
+        .first()
         .expect("a room guard was spawned")
 }
 
 #[test]
 fn a_spawned_room_immediately_aggros_the_intruder() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza(&mut world);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(&mut world, 100);
-    let iid = instance_of(&world, 100);
+    let (iid, _rx) = entered(&mut world);
 
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM); // spawn room1 + nudge
     let mob = a_room_guard(&world, iid);
-    let hate = world
-        .objects
-        .get_component::<AggroList>(&mob)
-        .and_then(|a| a.0.get(&100))
-        .map(|h| h.hate)
-        .unwrap_or(0.0);
     // Round 6: Java `attackPlayer` — 500 hate on a random living member.
-    assert_eq!(hate, 500.0, "the room woke and aggroed the intruder");
+    assert_eq!(
+        hate_on(&world, mob, 100),
+        500.0,
+        "the room woke and aggroed the intruder"
+    );
 }
 
 #[test]
 fn crawl_trash_can_drop_a_dewdrop_of_destruction() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza(&mut world);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(&mut world, 100);
-    let iid = instance_of(&world, 100);
+    let (iid, _rx) = entered(&mut world);
 
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM); // status 1, a room1 guard
     let mob = a_room_guard(&world, iid);
@@ -256,10 +205,7 @@ fn crawl_trash_can_drop_a_dewdrop_of_destruction() {
 #[test]
 fn killing_the_alarm_opens_the_first_room_doors() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza(&mut world);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(&mut world, 100);
-    let iid = instance_of(&world, 100);
+    let (iid, _rx) = entered(&mut world);
 
     // The instance's door copy starts closed.
     let door = *world.instances.get(iid).unwrap().doors.first().unwrap();
@@ -277,25 +223,17 @@ fn killing_the_alarm_opens_the_first_room_doors() {
 #[test]
 fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza(&mut world);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(&mut world, 100);
-    let iid = instance_of(&world, 100);
-
-    let paralyzed = |world: &World| {
-        world
-            .objects
-            .get_component::<AdminFlags>(&100)
-            .map(|f| f.paralyzed)
-            .unwrap_or(false)
-    };
+    let (iid, _rx) = entered(&mut world);
 
     // The steps mirror Java's `FRINTEZZA_INTRO_START`/`_1`..`_20` one for one.
     // `_2` is the beat that freezes the party and raises Frintezza.
     for step in 0..=2 {
         frintezza::intro::handle_intro_step(&mut world, iid, step);
     }
-    assert!(paralyzed(&world), "players are frozen during the cinematic");
+    assert!(
+        paralyzed(&world, 100),
+        "players are frozen during the cinematic"
+    );
     let frintezza_oid = world.instances.get_var(iid, "frintezza") as i32;
     assert!(
         frintezza_oid != 0
@@ -324,7 +262,7 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
         1,
         "the fight is on"
     );
-    assert!(!paralyzed(&world), "control returns to the players");
+    assert!(!paralyzed(&world, 100), "control returns to the players");
     // All four portraits and demons were recorded.
     for i in 0..4 {
         assert_ne!(world.instances.get_var(iid, &format!("portrait{i}")), 0);
@@ -335,10 +273,7 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
 /// Drive the crawl + intro so Scarlet1 is on the field, returning `(iid,
 /// scarlet1_oid)`.
 fn arena_with_scarlet(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::Bytes>) {
-    seed_frintezza(world);
-    let rx = ingame_player(world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(world, 100);
-    let iid = instance_of(world, 100);
+    let (iid, rx) = entered(world);
     for step in 0..=20 {
         frintezza::intro::handle_intro_step(world, iid, step);
     }
@@ -364,13 +299,6 @@ fn set_hp_fraction(world: &mut World, oid: i32, frac: f64) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
         v.cur_hp = v.max_hp as f64 * frac;
     }
-}
-
-fn npc_id_of(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<model::npc::Npc>(&oid)
-        .map_or(0, |n| n.npc_id)
 }
 
 /// A bare skill for the casts these tests watch.
@@ -408,7 +336,7 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     use data::model::components::combat::Casting;
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, scarlet1, mut arena_rx) = arena_with_scarlet(&mut world);
-    assert_eq!(npc_id_of(&world, scarlet1), frintezza::SCARLET1);
+    assert_eq!(npc_id_of(&world, scarlet1), Some(frintezza::SCARLET1));
     assert_eq!(
         world.comp::<model::npc::Npc>(scarlet1).rhand_override,
         Some(8204),
@@ -482,7 +410,7 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     assert_ne!(scarlet2, scarlet1, "a new actor took the field");
     assert_eq!(
         npc_id_of(&world, scarlet2),
-        frintezza::SCARLET2,
+        Some(frintezza::SCARLET2),
         "final form"
     );
     assert_eq!(
@@ -684,7 +612,7 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
 
     // A normal skill seen does nothing; the Dewdrop (2276) seen kills it
     // (Java `onSkillSee`, whatever the cast's target).
-    let id = crate::game_loop::npc::npc_id_of(&world, portrait0).unwrap();
+    let id = npc_id_of(&world, portrait0).unwrap();
     crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 1234, 1, &[], false);
     assert!(!world.vitals(portrait0).dead);
     crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 2276, 1, &[], false);
@@ -860,26 +788,6 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     );
 }
 
-#[test]
-fn a_room_advances_only_once_every_mob_is_dead() {
-    let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza_rooms(&mut world, 3); // three mobs per room
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(&mut world, 100);
-    let iid = instance_of(&world, 100);
-
-    frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM); // → status 1, room1 (3 mobs)
-
-    // The first two kills leave two/one mobs standing → still status 1.
-    frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
-    assert_eq!(world.instances.status(iid), 1, "two mobs left");
-    frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
-    assert_eq!(world.instances.status(iid), 1, "one mob left");
-    // The third clears the room → advance.
-    frintezza::on_monster_killed(&mut world, 100, 0, TRASH);
-    assert_eq!(world.instances.status(iid), 2, "room cleared → advance");
-}
-
 /// Every `SpecialCamera` in a drained batch, as
 /// `(target_oid, force, angle1, angle2, time, duration)` — the six fields the
 /// choreography is actually written in terms of.
@@ -905,10 +813,7 @@ fn cameras(pkts: &[Vec<u8>]) -> Vec<(i32, i32, i32, i32, i32, i32)> {
 #[test]
 fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    frintezza::try_enter(&mut world, 100);
-    let iid = instance_of(&world, 100);
+    let (iid, mut rx) = entered(&mut world);
 
     for step in 0..=2 {
         frintezza::intro::handle_intro_step(&mut world, iid, step);

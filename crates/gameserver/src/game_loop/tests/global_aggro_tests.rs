@@ -16,9 +16,6 @@
 
 use super::*;
 
-use data::model::components::space::Position;
-use data::model::npc::{AggroList, NpcAi, NpcIntention};
-
 const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;
 const MOB_ID: i32 = 45100;
@@ -38,10 +35,6 @@ fn mob_hating_player(world: &mut World, hate: f64) {
 /// is what a forget compares against.
 fn aim_at_player(world: &mut World) {
     world.comp_mut::<NpcAi>(MOB).target = PLAYER;
-}
-
-fn intention(world: &World) -> NpcIntention {
-    world.comp::<NpcAi>(MOB).intention
 }
 
 fn global_aggro(world: &World) -> i32 {
@@ -65,9 +58,9 @@ fn hate_count(world: &World) -> usize {
 /// gets weighed against `_globalAggro` at all while it is negative. With only
 /// the scan gated, `100 + (-9) > 0` promoted the mob to `Attack` on its first
 /// think — a mob that faction-called or was script-seeded charged out of its
-/// spawn window instantly.
+/// spawn window instantly. Once the window closes, the very same hate engages.
 #[test]
-fn a_calm_mob_ignores_hate_it_already_carries() {
+fn hate_already_carried_waits_for_the_calm_window_to_close() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     mob_hating_player(&mut world, 100.0);
@@ -77,29 +70,19 @@ fn a_calm_mob_ignores_hate_it_already_carries() {
 
     assert_eq!(global_aggro(&world), -9, "the counter ticked one step");
     assert_eq!(
-        intention(&world),
+        intention(&world, MOB),
         NpcIntention::Active,
         "still calm: 100 hate does not out-vote a negative _globalAggro"
     );
-}
 
-/// The zero case that keeps the one above honest — once the window closes the
-/// very same hate does engage the mob.
-#[test]
-fn hate_takes_effect_once_the_calm_window_closes() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    mob_hating_player(&mut world, 100.0);
-    drain(&mut rx);
-
-    // 10 thinks to walk -10 up to 0, and one more to act on it.
-    for _ in 0..11 {
+    // Nine more thinks to walk it up to 0, and one more to act on it.
+    for _ in 0..10 {
         ai::npc_ai_tick(&mut world);
     }
 
     assert_eq!(global_aggro(&world), 0, "window closed");
     assert_eq!(
-        intention(&world),
+        intention(&world, MOB),
         NpcIntention::Attack,
         "engages once the spawn window is over"
     );
@@ -125,7 +108,7 @@ fn a_calm_mob_still_drifts_back_towards_its_spawn() {
 
     // The walk home is `setIntention(MOVE_TO, spawn)`; what matters is that
     // the mob did not engage.
-    assert_ne!(intention(&world), NpcIntention::Attack, "still calm");
+    assert_ne!(intention(&world, MOB), NpcIntention::Attack, "still calm");
     assert!(
         world.objects.has_component::<Movement>(&MOB),
         "the idle branches still ran: it is walking home, not parked on its hate list"
@@ -162,7 +145,11 @@ fn a_mob_whose_only_target_leaves_the_block_stands_down_for_25s() {
         -25,
         "dropped into the long calm window"
     );
-    assert_eq!(intention(&world), NpcIntention::Active, "back to the scan");
+    assert_eq!(
+        intention(&world, MOB),
+        NpcIntention::Active,
+        "back to the scan"
+    );
 }
 
 /// Logging out mid-fight is the other departure Java forgets on
@@ -338,5 +325,5 @@ fn an_invulnerable_target_is_struck_off_when_weighed() {
         ai::npc_ai_tick(&mut world);
     }
     assert_eq!(hate_count(&world), 0, "struck off");
-    assert_eq!(intention(&world), NpcIntention::Active);
+    assert_eq!(intention(&world, MOB), NpcIntention::Active);
 }

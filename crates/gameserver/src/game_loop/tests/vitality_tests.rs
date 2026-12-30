@@ -34,156 +34,116 @@ fn vitality_world() -> (
     (world, tx, rx, link)
 }
 
-fn set_points(world: &mut World, oid: i32, points: i32) {
-    world.player_mut(oid).vitality_points = points;
-}
-
 // ---------------------------------------------------------------------------
 // The pool itself (`PlayerStat.setVitalityPoints` / `updateVitalityPoints`)
 // ---------------------------------------------------------------------------
 
-/// Setting the pool clamps to `0..=140_000` and announces the direction of the
-/// change plus the "at maximum" edge line.
+/// Setting the pool clamps to `0..=140_000` and announces a gain plus the "at
+/// maximum" / "exhausted" edge line. Java would also send
+/// `YOUR_VITALITY_HAS_DECREASED`; it is suppressed on purpose (every monster
+/// kill drains the pool), so a plain drain says nothing. `quiet = true` (what
+/// `//set_vitality` uses) drops the messages too; the gauge packet goes out in
+/// every case (Java sends it outside the quiet guard). The same value again
+/// returns false and sends nothing.
 #[test]
-fn set_clamps_and_announces() {
+fn setting_the_pool_clamps_and_announces() {
     let (mut world, _tx, _rx, _l) = vitality_world();
     let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 1000);
-    drain(&mut out);
+    let lines = [
+        sm_ids::YOUR_VITALITY_HAS_INCREASED,
+        sm_ids::YOUR_VITALITY_IS_AT_MAXIMUM,
+        sm_ids::YOUR_VITALITY_HAS_DECREASED,
+        sm_ids::YOUR_VITALITY_IS_FULLY_EXHAUSTED,
+    ];
+    for (case, from, to, quiet, lands, heard) in [
+        (
+            "over the cap",
+            1000,
+            999_999,
+            false,
+            MAX_VITALITY_POINTS,
+            &lines[..2],
+        ),
+        (
+            "below empty",
+            1000,
+            -50,
+            false,
+            MIN_VITALITY_POINTS,
+            &lines[3..],
+        ),
+        (
+            "an ordinary drain",
+            50_000,
+            49_000,
+            false,
+            49_000,
+            &lines[..0],
+        ),
+        ("a quiet gain", 1000, 5000, true, 5000, &lines[..0]),
+    ] {
+        set_vitality(&mut world, OID, from);
+        drain(&mut out);
+        assert!(
+            vitality::set_vitality_points(&mut world, OID, to, quiet),
+            "{case}"
+        );
+        assert_eq!(vitality_of(&world, OID), lands, "{case}");
+        let packets = drain(&mut out);
+        for line in lines {
+            assert_eq!(
+                has_sm(&packets, line),
+                heard.contains(&line),
+                "{case}: message {line}"
+            );
+        }
+        assert!(
+            packets.iter().any(|p| is_ex(p, 0xA1)),
+            "{case}: expected ExVitalityPointInfo"
+        );
+    }
 
-    // Way over the cap: clamped, and the "at maximum" line fires.
-    assert!(vitality::set_vitality_points(
-        &mut world, OID, 999_999, false
-    ));
-    assert_eq!(vitality_of(&world, OID), MAX_VITALITY_POINTS);
-    let packets = drain(&mut out);
-    assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_INCREASED));
-    assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_IS_AT_MAXIMUM));
-
-    // Down to empty: only the exhausted line. Java would also send
-    // `YOUR_VITALITY_HAS_DECREASED` here; it is suppressed on purpose (it would
-    // fire on nearly every monster kill), so this pins its absence.
-    assert!(vitality::set_vitality_points(&mut world, OID, -50, false));
-    assert_eq!(vitality_of(&world, OID), MIN_VITALITY_POINTS);
-    let packets = drain(&mut out);
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_DECREASED));
-    assert!(has_sm(&packets, sm_ids::YOUR_VITALITY_IS_FULLY_EXHAUSTED));
+    assert!(!vitality::set_vitality_points(&mut world, OID, 5000, false));
+    assert!(drain(&mut out).is_empty(), "the same value");
 }
 
-/// A plain drain that doesn't reach zero is now completely silent — no
-/// decrease line, and no edge line either. This is the case that mattered:
-/// every monster kill calls `updateVitalityPoints` with a negative delta.
+/// `updateVitalityPoints` applies a signed delta and floors at 0.
+/// `RateVitalityLost` scales a consumption, `RateVitalityGain` a restore, and
+/// `useRates = false` bypasses both. With `EnableVitality = False` the whole
+/// path is inert (Java's first guard).
 #[test]
-fn ordinary_drain_sends_no_system_message() {
+fn an_update_applies_the_rated_delta_and_floors_at_zero() {
     let (mut world, _tx, _rx, _l) = vitality_world();
-    let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 50_000);
-    drain(&mut out);
-
-    assert!(vitality::set_vitality_points(
-        &mut world, OID, 49_000, false
-    ));
-    let packets = drain(&mut out);
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_DECREASED));
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_IS_FULLY_EXHAUSTED));
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_IS_AT_MAXIMUM));
-    // The gauge still updates, so the client shows the drain.
-    assert!(
-        packets.iter().any(|p| is_ex(p, 0xA1)),
-        "expected ExVitalityPointInfo"
-    );
-}
-
-/// `quiet = true` (what `//set_vitality` uses) suppresses the system messages
-/// but still pushes the gauge packet — Java sends `ExVitalityPointInfo`
-/// outside the quiet guard.
-#[test]
-fn quiet_set_skips_messages_but_updates_gauge() {
-    let (mut world, _tx, _rx, _l) = vitality_world();
-    let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    drain(&mut out);
-
-    vitality::set_vitality_points(&mut world, OID, 5000, true);
-    let packets = drain(&mut out);
-    assert_eq!(vitality_of(&world, OID), 5000);
-    assert!(!has_sm(&packets, sm_ids::YOUR_VITALITY_HAS_INCREASED));
-    // 0xFE extended packet 0xA1 = ExVitalityPointInfo.
-    assert!(
-        packets.iter().any(|p| is_ex(p, 0xA1)),
-        "expected ExVitalityPointInfo"
-    );
-}
-
-/// A no-op set (same value) returns false and sends nothing.
-#[test]
-fn set_to_same_value_is_a_no_op() {
-    let (mut world, _tx, _rx, _l) = vitality_world();
-    let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 4242);
-    drain(&mut out);
-
-    assert!(!vitality::set_vitality_points(&mut world, OID, 4242, false));
-    assert!(drain(&mut out).is_empty());
-}
-
-/// `updateVitalityPoints` applies a signed delta and floors at 0 rather than
-/// going negative.
-#[test]
-fn update_applies_delta_and_floors_at_zero() {
-    let (mut world, _tx, _rx, _l) = vitality_world();
-    let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 500);
-    drain(&mut out);
-
-    vitality::update_vitality_points(&mut world, OID, -200, true, true);
-    assert_eq!(vitality_of(&world, OID), 300);
-
-    // Overdraw: floored, not negative.
-    vitality::update_vitality_points(&mut world, OID, -9999, true, true);
-    assert_eq!(vitality_of(&world, OID), MIN_VITALITY_POINTS);
-}
-
-/// With `EnableVitality = False` the whole update path is inert (Java's first
-/// guard in `updateVitalityPoints`).
-#[test]
-fn update_is_inert_when_the_system_is_off() {
-    let (mut world, _tx, _rx, _l) = vitality_world();
-    world.cfg.character.enable_vitality = false;
     let _out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 500);
+    // Rates (lost, gain), then the pool, the delta, `useRates` and the result.
+    for (case, lost, gain, from, delta, use_rates, lands) in [
+        ("rates of 1", 1.0, 1.0, 500, -200, true, 300),
+        (
+            "an overdraw",
+            1.0,
+            1.0,
+            300,
+            -9999,
+            true,
+            MIN_VITALITY_POINTS,
+        ),
+        ("lost ×3", 3.0, 10.0, 1000, -100, true, 700),
+        ("gain ×10", 3.0, 10.0, 700, 30, true, 1000),
+        ("no rates", 3.0, 10.0, 1000, -100, false, 900),
+    ] {
+        world.cfg.rates.rate_vitality_lost = lost;
+        world.cfg.rates.rate_vitality_gain = gain;
+        set_vitality(&mut world, OID, from);
+        vitality::update_vitality_points(&mut world, OID, delta, use_rates, true);
+        assert_eq!(vitality_of(&world, OID), lands, "{case}");
+    }
 
+    world.cfg.character.enable_vitality = false;
+    set_vitality(&mut world, OID, 500);
     assert!(!vitality::update_vitality_points(
         &mut world, OID, -200, true, true
     ));
-    assert_eq!(vitality_of(&world, OID), 500);
-}
-
-/// `RateVitalityLost` scales a consumption; `RateVitalityGain` a restore.
-#[test]
-fn gain_and_lost_rates_scale_the_delta() {
-    let (mut world, _tx, _rx, _l) = vitality_world();
-    world.cfg.rates.rate_vitality_lost = 3.0;
-    world.cfg.rates.rate_vitality_gain = 10.0;
-    let _out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 1000);
-
-    vitality::update_vitality_points(&mut world, OID, -100, true, true);
-    assert_eq!(
-        vitality_of(&world, OID),
-        700,
-        "-100 at RateVitalityLost=3 spends 300"
-    );
-
-    vitality::update_vitality_points(&mut world, OID, 30, true, true);
-    assert_eq!(
-        vitality_of(&world, OID),
-        1000,
-        "+30 at RateVitalityGain=10 restores 300"
-    );
-
-    // `useRates = false` bypasses both.
-    vitality::update_vitality_points(&mut world, OID, -100, false, true);
-    assert_eq!(vitality_of(&world, OID), 900);
+    assert_eq!(vitality_of(&world, OID), 500, "the system is off");
 }
 
 // ---------------------------------------------------------------------------
@@ -197,11 +157,11 @@ fn exp_bonus_is_all_or_nothing() {
     let (mut world, _tx, _rx, _l) = vitality_world();
     let _out = ingame_player(&mut world, CID, OID, 0, 0, 0);
 
-    set_points(&mut world, OID, 1);
+    set_vitality(&mut world, OID, 1);
     assert_eq!(vitality::vitality_exp_bonus(&world, OID), 2.0);
     assert_eq!(vitality::exp_bonus_multiplier(&world, OID), 2.0);
 
-    set_points(&mut world, OID, 0);
+    set_vitality(&mut world, OID, 0);
     assert_eq!(vitality::vitality_exp_bonus(&world, OID), 1.0);
     assert_eq!(vitality::exp_bonus_multiplier(&world, OID), 1.0);
 }
@@ -212,7 +172,7 @@ fn exp_bonus_is_all_or_nothing() {
 fn vitality_doubles_awarded_exp_and_reports_the_bonus() {
     let (mut world, _tx, _rx, _l) = vitality_world();
     let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 10_000);
+    set_vitality(&mut world, OID, 10_000);
     drain(&mut out);
 
     let before = world.player(OID).exp;
@@ -229,7 +189,7 @@ fn vitality_doubles_awarded_exp_and_reports_the_bonus() {
     assert!(drain(&mut out).contains(&expected));
 
     // Drained pool: the same call now pays base only.
-    set_points(&mut world, OID, 0);
+    set_vitality(&mut world, OID, 0);
     let before = world.player(OID).exp;
     crate::game_loop::death::add_exp_and_sp(&mut world, OID, 1000.0, 100.0, true);
     let gained = world.player(OID).exp - before;
@@ -242,7 +202,7 @@ fn vitality_doubles_awarded_exp_and_reports_the_bonus() {
 fn quest_rewards_skip_the_vitality_bonus() {
     let (mut world, _tx, _rx, _l) = vitality_world();
     let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, MAX_VITALITY_POINTS);
+    set_vitality(&mut world, OID, MAX_VITALITY_POINTS);
     drain(&mut out);
 
     let before = world.player(OID).exp;
@@ -255,48 +215,26 @@ fn quest_rewards_skip_the_vitality_bonus() {
 // ---------------------------------------------------------------------------
 
 /// Below level 85 the divisor is a hard-coded 1000 and the level gap is
-/// floored at 1: `-(exp / 1000 * max(playerLvl - npcLvl, 1))`.
+/// floored at 1: `-(exp / 1000 * max(playerLvl - npcLvl, 1))`. Any
+/// positive-exp kill costs at least one point (Java's `Math.max(…, 1)`), and a
+/// mob with no level or no exp reward costs nothing.
 #[test]
 fn kill_cost_uses_the_sub_85_formula() {
     let (world, _tx, _rx, _l) = vitality_world();
-
-    // exp 5000, same level → gap floors to 1 → -(5000/1000 * 1) = -5.
-    assert_eq!(
-        vitality::kill_vitality_delta(&world, 20, 100.0, 20, 5000.0, false),
-        -5
-    );
-    // Killer 5 levels above → gap 5 → -25.
-    assert_eq!(
-        vitality::kill_vitality_delta(&world, 20, 100.0, 25, 5000.0, false),
-        -25
-    );
-    // Killer *below* the mob still floors the gap at 1.
-    assert_eq!(
-        vitality::kill_vitality_delta(&world, 40, 100.0, 20, 5000.0, false),
-        -5
-    );
-}
-
-/// Any positive-exp kill costs at least one point (Java's `Math.max(…, 1)`),
-/// and a mob with no level or no exp reward costs nothing.
-#[test]
-fn kill_cost_floors_at_one_and_skips_worthless_mobs() {
-    let (world, _tx, _rx, _l) = vitality_world();
-
-    // Tiny exp truncates to 0 → floored to 1 point.
-    assert_eq!(
-        vitality::kill_vitality_delta(&world, 10, 100.0, 10, 1.0, false),
-        -1
-    );
-    // No exp reward on the template, or a level-less NPC: no change at all.
-    assert_eq!(
-        vitality::kill_vitality_delta(&world, 10, 0.0, 10, 500.0, false),
-        0
-    );
-    assert_eq!(
-        vitality::kill_vitality_delta(&world, 0, 100.0, 10, 500.0, false),
-        0
-    );
+    for (case, npc_level, exp_reward, player_level, exp, cost) in [
+        ("same level: the gap is 1", 20, 100.0, 20, 5000.0, -5),
+        ("five levels above", 20, 100.0, 25, 5000.0, -25),
+        ("below the mob", 40, 100.0, 20, 5000.0, -5),
+        ("tiny exp truncates to 0", 10, 100.0, 10, 1.0, -1),
+        ("no exp reward", 10, 0.0, 10, 500.0, 0),
+        ("a level-less NPC", 0, 100.0, 10, 500.0, 0),
+    ] {
+        assert_eq!(
+            vitality::kill_vitality_delta(&world, npc_level, exp_reward, player_level, exp, false),
+            cost,
+            "{case}"
+        );
+    }
 }
 
 /// From level 85 the divisor is `VitalityConsumeByBoss` for anything Java
@@ -317,18 +255,18 @@ fn a_raid_minion_is_charged_at_the_boss_divisor() {
     t.exp = 5000.0;
 
     // exp 11 250 at level 85, gap floored to 1: 11250 / 2250 = 5 as a mob.
-    set_points(&mut world, OID, 10_000);
+    set_vitality(&mut world, OID, 10_000);
     crate::game_loop::death::consume_kill_vitality(&mut world, OID, 85, &t, 11_250.0, false);
     assert_eq!(vitality_of(&world, OID), 9_995);
 
     // The same monster as a raid's minion: 11250 / 1125 = 10, still a charge.
-    set_points(&mut world, OID, 10_000);
+    set_vitality(&mut world, OID, 10_000);
     crate::game_loop::death::consume_kill_vitality(&mut world, OID, 85, &t, 11_250.0, true);
     assert_eq!(vitality_of(&world, OID), 9_990);
 
     // A `RaidBoss` restores by the boss amount (`-super.getVitalityPoints`).
     t.type_name = "RaidBoss".into();
-    set_points(&mut world, OID, 10_000);
+    set_vitality(&mut world, OID, 10_000);
     crate::game_loop::death::consume_kill_vitality(&mut world, OID, 85, &t, 11_250.0, true);
     assert_eq!(vitality_of(&world, OID), 10_010);
 }
@@ -339,7 +277,7 @@ fn a_raid_minion_is_charged_at_the_boss_divisor() {
 fn killing_a_monster_drains_vitality() {
     let (mut world, _tx, _rx, _l) = vitality_world();
     let mut out = ingame_player(&mut world, CID, OID, 0, 0, 0);
-    set_points(&mut world, OID, 10_000);
+    set_vitality(&mut world, OID, 10_000);
     drain(&mut out);
 
     // Register the template first, with a real exp reward — the kill is only

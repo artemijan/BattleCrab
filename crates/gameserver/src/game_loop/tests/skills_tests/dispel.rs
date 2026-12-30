@@ -12,7 +12,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
     use model::components::skills::Buffs;
     use model::skill::Skill;
     use model::skill::effects::SkillEffect;
-    use model::skill::target::{OperateType, TargetType};
+    use model::skill::target::TargetType;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -23,207 +23,39 @@ fn cure_poison_dispels_matching_poison_debuff() {
     // values: Poison 129 (abnormalType POISON, abnormalLevel 3 @ lvl 1 / 7 @
     // lvl 4, a DamOverTime debuff) and Cure Poison 1012 (DispelBySlot POISON,3).
     let poison = |level: i32, abnormal_level: i32| Skill {
-        effect_names: Vec::new(),
-        self_continuous: false,
-        synergy: false,
-        not_broadcastable: false,
-        necessary_toggle: false,
-        attach_toggle_group_id: -1,
-        attach_skills: Vec::new(),
-        fly: None,
-        basic_property: model::skill::BasicProperty::None,
-        conditions: Vec::new(),
-        target_conditions: Vec::new(),
-        passive_conditions: Vec::new(),
-        without_action: false,
-        is_suicide_attack: false,
-        is_mentoring: false,
-        is_recovery_herb: false,
-        icon: String::from("icon.skill0000"),
-        trait_type: model::skill::traits::TraitType::None,
-        static_reuse: false,
-        item_consume_id: 0,
-        item_consume_count: 0,
         id: 129,
         level,
         name: "Poison".into(),
-        display_id: None,
-        operate_type: OperateType::Active,
-        is_continuous: false,
         target_type: TargetType::EnemyOnly,
         magic_type: 1,
         magic_level: 20,
         effect_point: -204,
-        blocked_in_olympiad: false,
-        cast_range: 600,
-        effect_range: 1100,
-        hit_time: 3000,
-        next_action: Default::default(),
-        abnormal_resists: Vec::new(),
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 2000,
-        reuse_delay_group: -1,
-        mp_consume: 8,
-        mp_initial_consume: 2,
-        hp_consume: 0,
         abnormal_time: 30,
         abnormal_level,
         abnormal_type: "POISON".into(),
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
-        magic_critical_rate: 0.0,
-        over_hit: false,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        fan_range: [0; 4],
-        attribute_type: None,
-        sub_level: 0,
-        attribute_value: 0,
-        end_effects: Vec::new(),
-        start_effects: Vec::new(),
-        channeling_effects: Vec::new(),
-        mp_per_channeling: 0,
-        channeling_skill_id: 0,
-        channeling_tick_ms: 0,
-        channeling_start_ms: 0,
-        can_be_dispelled: true,
-        is_debuff: false,
-        excluded_from_check: false,
-        shared_with_summon: true,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
-        can_cast_while_disabled: false,
-        removed_on_damage: false,
-        removed_on_any_action_except_move: false,
-        abnormal_instant: false,
-        irreplaceable_buff: false,
-        subordination_abnormal_type: "NONE".into(),
-        fame_point_consume: 0,
-        clan_rep_consume: 0,
-        block_action_use_skill: false,
-        display_in_list: true,
-        hiding_messages: false,
-        operate_code: String::new(),
-        self_effects: Vec::new(),
-        pve_effects: Vec::new(),
-        pvp_effects: Vec::new(),
         effects: vec![SkillEffect::DamOverTime {
             power: 24.0,
             ticks: 5,
             can_kill: false,
         }],
+        ..Default::default()
     };
-    world.data.skill_data.insert_for_test(poison(1, 3));
-    world.data.skill_data.insert_for_test(poison(4, 7));
-    world.data.skill_data.insert_for_test(Skill {
-        effect_names: Vec::new(),
-        self_continuous: false,
-        synergy: false,
-        not_broadcastable: false,
-        necessary_toggle: false,
-        attach_toggle_group_id: -1,
-        attach_skills: Vec::new(),
-        fly: None,
-        basic_property: model::skill::BasicProperty::None,
-        conditions: Vec::new(),
-        target_conditions: Vec::new(),
-        passive_conditions: Vec::new(),
-        without_action: false,
-        is_suicide_attack: false,
-        is_mentoring: false,
-        is_recovery_herb: false,
-        icon: String::from("icon.skill0000"),
-        trait_type: model::skill::traits::TraitType::None,
-        static_reuse: false,
-        item_consume_id: 0,
-        item_consume_count: 0,
+    let (poison1, poison4) = (poison(1, 3), poison(4, 7));
+    let cure = Skill {
         id: 1012,
-        level: 1,
         name: "Cure Poison".into(),
-        display_id: None,
-        operate_type: OperateType::Active,
-        is_continuous: false,
         target_type: TargetType::Target,
         magic_type: 1,
         magic_level: 7,
         effect_point: 121,
-        blocked_in_olympiad: false,
-        cast_range: 600,
-        effect_range: 1100,
-        hit_time: 4000,
-        next_action: Default::default(),
-        abnormal_resists: Vec::new(),
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 4000,
-        reuse_delay_group: -1,
-        mp_consume: 8,
-        mp_initial_consume: 2,
-        hp_consume: 0,
-        abnormal_time: 0,
-        abnormal_level: 0,
-        abnormal_type: "NONE".into(),
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
-        magic_critical_rate: 0.0,
-        over_hit: false,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        fan_range: [0; 4],
-        attribute_type: None,
-        sub_level: 0,
-        attribute_value: 0,
-        end_effects: Vec::new(),
-        start_effects: Vec::new(),
-        channeling_effects: Vec::new(),
-        mp_per_channeling: 0,
-        channeling_skill_id: 0,
-        channeling_tick_ms: 0,
-        channeling_start_ms: 0,
-        can_be_dispelled: true,
-        is_debuff: false,
-        excluded_from_check: false,
-        shared_with_summon: true,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
-        can_cast_while_disabled: false,
-        removed_on_damage: false,
-        removed_on_any_action_except_move: false,
-        abnormal_instant: false,
-        irreplaceable_buff: false,
-        subordination_abnormal_type: "NONE".into(),
-        fame_point_consume: 0,
-        clan_rep_consume: 0,
-        block_action_use_skill: false,
-        display_in_list: true,
-        hiding_messages: false,
-        operate_code: String::new(),
-        self_effects: Vec::new(),
-        pve_effects: Vec::new(),
-        pvp_effects: Vec::new(),
         effects: vec![SkillEffect::DispelBySlot {
             dispel: vec![("POISON".into(), 3)],
         }],
-    });
-
-    let poison1 = world.data.skill_data.get(129, 1).unwrap().clone();
-    let poison4 = world.data.skill_data.get(129, 4).unwrap().clone();
-    let cure = world.data.skill_data.get(1012, 1).unwrap().clone();
+        ..Default::default()
+    };
+    for skill in [&poison1, &poison4, &cure] {
+        world.data.skill_data.insert_for_test(skill.clone());
+    }
 
     // Land Poison lvl 1 (abnormalLevel 3) on the mob.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &poison1);
@@ -254,106 +86,23 @@ mod dispel_by_category {
     use model::components::skills::Buffs;
     use model::skill::Skill;
     use model::skill::effects::{DispelSlot, SkillEffect};
-    use model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+    use model::skill::target::TargetType;
     use model::stats::{Stat, StatModifierType};
 
     /// A minimal continuous skill — override `id`/`magic_type`/`effect_point`/
     /// `can_be_dispelled`/`is_debuff`/`effects` per case.
     fn base_skill(id: i32, name: &str) -> Skill {
         Skill {
-            effect_names: Vec::new(),
-            self_continuous: false,
-            synergy: false,
-            not_broadcastable: false,
-            necessary_toggle: false,
-            attach_toggle_group_id: -1,
-            attach_skills: Vec::new(),
-            fly: None,
-            basic_property: model::skill::BasicProperty::None,
-            conditions: Vec::new(),
-            target_conditions: Vec::new(),
-            passive_conditions: Vec::new(),
-            without_action: false,
-            is_suicide_attack: false,
-            is_mentoring: false,
-            is_recovery_herb: false,
-            icon: String::from("icon.skill0000"),
-            trait_type: model::skill::traits::TraitType::None,
-            static_reuse: false,
-            item_consume_id: 0,
-            item_consume_count: 0,
             id,
-            level: 1,
             name: name.into(),
-            display_id: None,
-            operate_type: OperateType::Active,
             is_continuous: true,
             target_type: TargetType::Target,
             magic_type: 1,
             magic_level: 20,
             effect_point: 100,
-            blocked_in_olympiad: false,
-            cast_range: 600,
-            effect_range: 900,
-            hit_time: 1000,
-            next_action: Default::default(),
-            abnormal_resists: Vec::new(),
-            hit_cancel_time: 0.0,
-            cool_time: 0,
-            reuse_delay: 0,
-            reuse_delay_group: -1,
-            mp_consume: 0,
-            mp_initial_consume: 0,
-            hp_consume: 0,
             abnormal_time: 120,
             abnormal_level: 1,
-            abnormal_type: "NONE".into(),
-            activate_rate: -1,
-            lvl_bonus_rate: 0,
-            magic_critical_rate: 0.0,
-            over_hit: false,
-            soul_max_consume_count: 0,
-            is_triggered_skill: false,
-            charge_consume_count: 0,
-            abnormal_visuals: Vec::new(),
-            toggle_group_id: 0,
-            affect_scope: AffectScope::Single,
-            affect_object: AffectObject::All,
-            affect_range: 0,
-            affect_limit: (0, 0),
-            fan_range: [0; 4],
-            attribute_type: None,
-            sub_level: 0,
-            attribute_value: 0,
-            end_effects: Vec::new(),
-            start_effects: Vec::new(),
-            channeling_effects: Vec::new(),
-            mp_per_channeling: 0,
-            channeling_skill_id: 0,
-            channeling_tick_ms: 0,
-            channeling_start_ms: 0,
-            can_be_dispelled: true,
-            is_debuff: false,
-            excluded_from_check: false,
-            shared_with_summon: true,
-            stay_after_death: false,
-            delete_abnormal_on_leave: false,
-            can_cast_while_disabled: false,
-            removed_on_damage: false,
-            removed_on_any_action_except_move: false,
-            abnormal_instant: false,
-            irreplaceable_buff: false,
-            subordination_abnormal_type: "NONE".into(),
-            fame_point_consume: 0,
-            clan_rep_consume: 0,
-            block_action_use_skill: false,
-            display_in_list: true,
-            hiding_messages: false,
-            operate_code: String::new(),
-            self_effects: Vec::new(),
-            pve_effects: Vec::new(),
-            pvp_effects: Vec::new(),
-            effects: Vec::new(),
+            ..Default::default()
         }
     }
 
@@ -372,21 +121,17 @@ mod dispel_by_category {
         spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
 
         let mut buff = base_skill(9001, "Regular Buff");
-        buff.target_type = TargetType::Target;
         buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
 
         let mut undispellable = base_skill(9002, "Undispellable Buff");
-        undispellable.target_type = TargetType::Target;
         undispellable.can_be_dispelled = false;
         undispellable.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
 
         let mut dance = base_skill(9003, "A Dance");
-        dance.target_type = TargetType::Target;
         dance.magic_type = 3; // isMagic==3 -> Dance slot
         dance.effects = vec![stat_buff(Stat::MaxCp, 100.0)];
 
         let mut cancel = base_skill(1056, "Cancellation");
-        cancel.target_type = TargetType::Target;
         cancel.magic_level = 40; // higher than the buffs' 20 so calcCancelSuccess isn't needed at rate=100
         cancel.effects = vec![SkillEffect::DispelByCategory {
             slot: DispelSlot::Buff,
@@ -420,17 +165,14 @@ mod dispel_by_category {
         spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
 
         let mut buff = base_skill(9001, "Regular Buff");
-        buff.target_type = TargetType::Target;
         buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
 
         let mut debuff = base_skill(9010, "A Debuff");
-        debuff.target_type = TargetType::Target;
         debuff.effect_point = -50;
         debuff.is_debuff = true;
         debuff.effects = vec![stat_buff(Stat::PhysicalDefence, -20.0)];
 
         let mut cleanse = base_skill(1409, "Cleanse");
-        cleanse.target_type = TargetType::Target;
         cleanse.effects = vec![SkillEffect::DispelByCategory {
             slot: DispelSlot::Debuff,
             rate: 100,
@@ -469,7 +211,6 @@ mod dispel_by_category {
         stat_skill.abnormal_type = "STAT_SKILL".into();
         stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
         let mut steal = base_skill(1440, "Soul Steal");
-        steal.target_type = TargetType::Target;
         steal.magic_level = 40;
         steal.effects = vec![SkillEffect::StealAbnormal {
             slot: DispelSlot::Buff,
@@ -604,63 +345,38 @@ fn dispel_body(object_id: i32, skill_id: i32, skill_level: i32, skill_sub_level:
 }
 
 /// Alt+clicking a normal self-buff strips it: the buff leaves and its stat
-/// contribution (P.Def +8%) reverts.
+/// contribution (P.Def +8 %) reverts. Three things stop it: a debuff
+/// (`skill.isDebuff()`), a skill with `canBeDispelled=false`, and an object id
+/// that is neither the player's own nor their summon's.
 #[test]
-fn dispel_removes_self_buff() {
-    use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+fn alt_click_strips_only_ones_own_dispellable_buff() {
+    use crate::game_loop::skills::handle_request_dispel;
+    const OWN: i32 = 3001;
+    let cases: [(&str, fn(&mut Skill), i32, bool); 4] = [
+        ("a buff", |_| {}, OWN, true),
+        ("a debuff", |s| s.is_debuff = true, OWN, false),
+        ("undispellable", |s| s.can_be_dispelled = false, OWN, false),
+        ("a foreign object id", |_| {}, 9999, false),
+    ];
+    for (label, edit, object_id, stripped) in cases {
+        let (mut world, ..) = combat_test_world();
+        let _rx = ingame_caster(&mut world, 1, OWN, 0, 0);
+        let bare = pcs(&world, OWN).p_def;
+        let mut buff = synthetic_buff(9200, 1, "MYBUFF", 1, 1);
+        edit(&mut buff);
+        world.data.skill_data.insert_for_test(buff.clone());
+        effects::apply_skill_effects(&mut world, OWN, OWN, &buff);
+        assert!(has_buff(&world, OWN, 9200), "{label}: landed");
+        assert_eq!(pbuffs(&world, OWN), 1, "{label}");
+        let up = pcs(&world, OWN).p_def;
+        assert!(up > bare, "{label}: P.Def {bare} -> {up}");
 
-    let buff = synthetic_buff(9200, 1, "MYBUFF", 1, 1);
-    world.data.skill_data.insert_for_test(buff.clone());
-    apply_skill_effects(&mut world, 3001, 3001, &buff);
-    assert!(has_buff(&world, 3001, 9200), "buff landed");
-    assert_eq!(pbuffs(&world, 3001), 1);
-
-    handle_request_dispel(&mut world, 1, &dispel_body(3001, 9200, 1, 0));
-    assert!(!has_buff(&world, 3001, 9200), "alt+click removed the buff");
-    assert_eq!(pbuffs(&world, 3001), 0, "buff slot freed after dispel");
-}
-
-/// A debuff can't be self-dispelled (Java `skill.isDebuff()` guard), even though
-/// it sits in the buff list.
-#[test]
-fn dispel_refuses_debuff() {
-    use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    let mut debuff = synthetic_buff(9201, 1, "MYDEBUFF", 1, 1);
-    debuff.is_debuff = true;
-    world.data.skill_data.insert_for_test(debuff.clone());
-    apply_skill_effects(&mut world, 3001, 3001, &debuff);
-    assert!(has_buff(&world, 3001, 9201), "debuff landed");
-
-    handle_request_dispel(&mut world, 1, &dispel_body(3001, 9201, 1, 0));
-    assert!(
-        has_buff(&world, 3001, 9201),
-        "debuff cannot be alt+click dispelled"
-    );
-}
-
-/// A skill flagged `canBeDispelled=false` survives an alt+click.
-#[test]
-fn dispel_refuses_undispellable_buff() {
-    use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    let mut buff = synthetic_buff(9202, 1, "MYBUFF", 1, 1);
-    buff.can_be_dispelled = false;
-    world.data.skill_data.insert_for_test(buff.clone());
-    apply_skill_effects(&mut world, 3001, 3001, &buff);
-    assert!(has_buff(&world, 3001, 9202), "buff landed");
-
-    handle_request_dispel(&mut world, 1, &dispel_body(3001, 9202, 1, 0));
-    assert!(
-        has_buff(&world, 3001, 9202),
-        "undispellable buff survives alt+click"
-    );
+        handle_request_dispel(&mut world, 1, &dispel_body(object_id, 9200, 1, 0));
+        assert_eq!(has_buff(&world, OWN, 9200), !stripped, "{label}");
+        assert_eq!(pbuffs(&world, OWN), usize::from(!stripped), "{label}: slot");
+        let left = if stripped { bare } else { up };
+        assert_eq!(pcs(&world, OWN).p_def, left, "{label}: P.Def");
+    }
 }
 
 /// A dance/song (`magic_type == 3`) is only strippable when `DanceCancelBuff`
@@ -690,26 +406,6 @@ fn dispel_dance_gated_by_config() {
     assert!(
         !has_buff(&world, 3001, 9203),
         "dance removed while DanceCancelBuff is on"
-    );
-}
-
-/// A dispel aimed at a foreign object id (not the player's own, nor their
-/// summon) is a no-op for the player's buffs.
-#[test]
-fn dispel_wrong_object_id_ignored() {
-    use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    let buff = synthetic_buff(9204, 1, "MYBUFF", 1, 1);
-    world.data.skill_data.insert_for_test(buff.clone());
-    apply_skill_effects(&mut world, 3001, 3001, &buff);
-    assert!(has_buff(&world, 3001, 9204), "buff landed");
-
-    handle_request_dispel(&mut world, 1, &dispel_body(9999, 9204, 1, 0));
-    assert!(
-        has_buff(&world, 3001, 9204),
-        "dispel on a foreign object id leaves the player's buff"
     );
 }
 

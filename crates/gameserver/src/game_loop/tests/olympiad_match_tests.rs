@@ -44,7 +44,7 @@ fn state(world: &World) -> Option<MatchState> {
 }
 
 /// Let the stadium's clock run until `until`.
-fn run_until(world: &mut World, until: Option<MatchState>) {
+fn run_to_state(world: &mut World, until: Option<MatchState>) {
     for _ in 0..8000 {
         if state(world) == until {
             return;
@@ -60,7 +60,7 @@ fn start(world: &mut World) {
 
 fn to_battle(world: &mut World) {
     start(world);
-    run_until(world, Some(MatchState::BattleInProgress));
+    run_to_state(world, Some(MatchState::BattleInProgress));
     appear(world);
 }
 
@@ -76,7 +76,7 @@ fn at_home(world: &World, oid: i32) -> bool {
     pos_of(world, oid).is_some_and(|(x, y, _)| (x, y) == (HOME.0, HOME.1))
 }
 
-fn hit(world: &mut World, attacker: i32, target: i32, damage: f64) {
+fn deal(world: &mut World, attacker: i32, target: i32, damage: f64) {
     let hit = combat::DamageHit::SKILL;
     combat::apply_physical_damage(world, attacker, target, damage, hit);
 }
@@ -96,7 +96,7 @@ fn a_bout_from_the_notice_to_the_way_home() {
     assert!(at_home(&world, ONE));
     assert!(!matches::in_match(&world, ONE));
 
-    run_until(&mut world, Some(MatchState::BattleCountdownFirst));
+    run_to_state(&mut world, Some(MatchState::BattleCountdownFirst));
     let instance = instance_of(&world, ONE);
     assert!(instance != 0 && instance == instance_of(&world, TWO));
     assert_eq!(pos_of(&world, ONE).unwrap().0, -89597);
@@ -118,7 +118,7 @@ fn a_bout_from_the_notice_to_the_way_home() {
     assert_eq!(buffers(&world), 2);
 
     drain(&mut one);
-    run_until(&mut world, Some(MatchState::BattleInProgress));
+    run_to_state(&mut world, Some(MatchState::BattleInProgress));
     assert!(has_sm(
         &drain(&mut one),
         sm_ids::THE_MATCH_HAS_STARTED_FIGHT
@@ -128,9 +128,9 @@ fn a_bout_from_the_notice_to_the_way_home() {
     drain_db(&mut db_rx);
     appear(&mut world);
 
-    hit(&mut world, ONE, TWO, 1.0e9);
+    deal(&mut world, ONE, TWO, 1.0e9);
     assert!(is_dead(&world, TWO));
-    run_until(&mut world, Some(MatchState::TeleportToTown));
+    run_to_state(&mut world, Some(MatchState::TeleportToTown));
     assert!(has_sm(
         &drain(&mut two),
         sm_ids::CONGRATULATIONS_C1_YOU_WIN_THE_MATCH
@@ -151,7 +151,7 @@ fn a_bout_from_the_notice_to_the_way_home() {
     });
     assert!(saved, "the fight is on record");
 
-    run_until(&mut world, None);
+    run_to_state(&mut world, None);
     for oid in [ONE, TWO] {
         assert!(at_home(&world, oid));
         assert_eq!(instance_of(&world, oid), 0);
@@ -165,7 +165,7 @@ fn the_unfit_lose_points_and_nobody_travels() {
     let (mut world, mut one, _two, _db) = oly_world();
     start(&mut world);
     world.player_mut(TWO).class_index = 1;
-    run_until(&mut world, None);
+    run_to_state(&mut world, None);
     assert_eq!((points(&world, ONE), points(&world, TWO)), (50, 40));
     assert_eq!(world.olympiad.nobles[&ONE].comp_done, 0);
     assert!(at_home(&world, ONE));
@@ -184,10 +184,10 @@ fn a_fighter_who_leaves_loses_and_is_saved_at_home() {
     matches::on_leave_world(&mut world, TWO);
     assert!(at_home(&world, TWO));
     assert_eq!(instance_of(&world, TWO), 0);
-    run_until(&mut world, Some(MatchState::TeleportToTown));
+    run_to_state(&mut world, Some(MatchState::TeleportToTown));
     assert_eq!((points(&world, ONE), points(&world, TWO)), (60, 40));
     assert_eq!(world.olympiad.nobles[&TWO].comp_lost, 1);
-    run_until(&mut world, None);
+    run_to_state(&mut world, None);
     assert!(at_home(&world, ONE));
 }
 
@@ -200,7 +200,7 @@ fn a_jailed_fighter_forfeits() {
     assert!(!matches::in_match(&world, TWO));
     assert_eq!(instance_of(&world, TWO), 0);
     let before = pos_of(&world, TWO);
-    run_until(&mut world, None);
+    run_to_state(&mut world, None);
     assert_eq!(world.olympiad.nobles[&ONE].comp_won, 1);
     assert_eq!(pos_of(&world, TWO), before, "the port home is not for them");
 }
@@ -212,13 +212,13 @@ fn damage_between_the_fighters_is_counted() {
     let (mut world, _one, _two, _db) = oly_world();
     to_battle(&mut world);
     let _guest = noble(&mut world, 3, GUEST);
-    hit(&mut world, ONE, TWO, 50.0);
-    hit(&mut world, GUEST, TWO, 50.0);
+    deal(&mut world, ONE, TWO, 50.0);
+    deal(&mut world, GUEST, TWO, 50.0);
     let m = world.olympiad.match_in(0).unwrap();
     assert!(m.fighters[0].damage > 0);
     assert_eq!(m.fighters[1].damage, 0);
     let dealt = m.fighters[0].damage;
-    hit(&mut world, TWO, TWO, 50.0);
+    deal(&mut world, TWO, TWO, 50.0);
     assert_eq!(
         world.olympiad.match_in(0).unwrap().fighters[0].damage,
         dealt
@@ -285,9 +285,9 @@ fn a_spectator_comes_by_the_manager_and_stays_between_bouts() {
     olympiad::change_arena(&mut world, 3, GUEST, 0);
     assert!(olympiad::is_observing(&world, GUEST));
     start(&mut world);
-    run_until(&mut world, Some(MatchState::BattleInProgress));
+    run_to_state(&mut world, Some(MatchState::BattleInProgress));
     assert_eq!(instance_of(&world, ONE), instance_of(&world, GUEST));
-    run_until(&mut world, None);
+    run_to_state(&mut world, None);
     assert!(world.objects.has_component::<OlympiadObserver>(&GUEST));
 
     // From the stands to another stadium without the walk.
@@ -308,8 +308,8 @@ fn the_evening_closes_after_the_last_bout() {
     olympiad::handle_comp_end(&mut world);
     assert!(!world.olympiad.in_comp_period, "no more bouts are drawn");
     assert!(state(&world).is_some(), "this one goes on");
-    hit(&mut world, ONE, TWO, 1.0e9);
-    run_until(&mut world, None);
+    deal(&mut world, ONE, TWO, 1.0e9);
+    run_to_state(&mut world, None);
     advance_ticks(&mut world, 601);
     assert!(!world.olympiad.is_registered(GUEST));
 }
@@ -320,8 +320,8 @@ fn a_heros_fight_is_added_to_their_page() {
     let (mut world, _one, _two, _db) = oly_world();
     world.olympiad.heroes.push((ONE, 148));
     to_battle(&mut world);
-    hit(&mut world, ONE, TWO, 1.0e9);
-    run_until(&mut world, Some(MatchState::TeleportToTown));
+    deal(&mut world, ONE, TWO, 1.0e9);
+    run_to_state(&mut world, Some(MatchState::TeleportToTown));
     let fights = &world.olympiad.hero_fights[&ONE];
     assert_eq!(fights.len(), 1);
     assert_eq!(fights[0].won, Some(true));
@@ -388,13 +388,13 @@ fn a_not_in_olympiad_passive_is_off_for_the_bout() {
     assert!(pumped(&world), "in town: on");
 
     start(&mut world);
-    run_until(&mut world, Some(MatchState::BattleCountdownFirst));
+    run_to_state(&mut world, Some(MatchState::BattleCountdownFirst));
     assert!(!pumped(&world), "in the arena: off");
 
-    run_until(&mut world, Some(MatchState::BattleInProgress));
+    run_to_state(&mut world, Some(MatchState::BattleInProgress));
     appear(&mut world);
-    hit(&mut world, ONE, TWO, 1.0e9);
-    run_until(&mut world, None);
+    deal(&mut world, ONE, TWO, 1.0e9);
+    run_to_state(&mut world, None);
     assert!(at_home(&world, ONE));
     assert!(pumped(&world), "home again: on");
 }

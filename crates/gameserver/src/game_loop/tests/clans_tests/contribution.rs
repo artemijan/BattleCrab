@@ -65,7 +65,7 @@ fn increase_caps_the_weekly_score() {
     assert!(drain(&mut a).is_empty());
 }
 
-fn info(pkts: &[Vec<u8>]) -> Option<Vec<i32>> {
+fn contribution_info(pkts: &[Vec<u8>]) -> Option<Vec<i32>> {
     let p = pkts
         .iter()
         .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_CONTRIBUTION_INFO))?;
@@ -83,86 +83,72 @@ fn info(pkts: &[Vec<u8>]) -> Option<Vec<i32>> {
 fn info_and_reward() {
     let (mut world, _db, mut a, _b) = setup();
     contribution::increase(&mut world, A, 50);
-    helpers_set(&mut world, A, CLAN_CONTRIBUTION_PREVIOUS, 9);
+    helpers::set_player_var_int(&mut world, A, CLAN_CONTRIBUTION_PREVIOUS, 9);
     drain(&mut a);
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[1]);
-    assert_eq!(info(&drain(&mut a)), Some(vec![50, 50, 2000, -1, 0, 1300]));
+    assert_eq!(
+        contribution_info(&drain(&mut a)),
+        Some(vec![50, 50, 2000, -1, 0, 1300])
+    );
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[0]);
-    assert_eq!(info(&drain(&mut a)).unwrap()[0], 9);
+    assert_eq!(contribution_info(&drain(&mut a)).unwrap()[0], 9);
 
     // Total 50 < 100: silent.
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
     assert!(drain(&mut a).is_empty());
 
-    helpers_set(&mut world, A, CLAN_CONTRIBUTION_TOTAL, 100);
+    helpers::set_player_var_int(&mut world, A, CLAN_CONTRIBUTION_TOTAL, 100);
     for n in 1..=5 {
         send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
         let pkts = drain(&mut a);
-        assert!(info(&pkts).is_some());
+        assert!(contribution_info(&pkts).is_some());
         assert_eq!(world.player(A).fame, 300 * n);
     }
     // After five claims the tier is computed: 15000 × 5, 10600 + 200.
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[1]);
-    let i = info(&drain(&mut a)).unwrap();
+    let i = contribution_info(&drain(&mut a)).unwrap();
     assert_eq!((i[2], i[5]), (75_000, 10_800));
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
-    let texts: Vec<String> = drain(&mut a)
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
     assert_eq!(
-        texts,
-        vec!["You have already been rewarded for this cycle."]
+        texts(&drain(&mut a)),
+        ["You have already been rewarded for this cycle."]
     );
 }
 
-fn helpers_set(world: &mut World, oid: i32, key: &str, val: i32) {
-    crate::game_loop::helpers::set_player_var_int(world, oid, key, val);
-}
-
 /// The rank: every member, online ones from their variables and the offline
-/// one from its record, names padded to 24.
+/// one from its record, names padded to 24. A cycle other than 1 reads as the
+/// previous one (F11).
 #[test]
 fn rank_lists_online_and_offline_members() {
     let (mut world, _db, mut a, _b) = setup();
     contribution::increase(&mut world, B, 4);
     drain(&mut a);
-    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[1]);
-    let pkts = drain(&mut a);
-    let p = pkts
-        .iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_CONTRIBUTION_RANK))
-        .expect("rank");
-    let mut r = commons::network::PacketReader::new(&p[3..]);
-    assert_eq!(r.read_u8(), Some(1));
-    assert_eq!(r.read_i32(), Some(3));
-    let mut rows = Vec::new();
-    for _ in 0..3 {
-        let order = r.read_i32().unwrap();
-        let name = r.read_string().unwrap();
-        assert_eq!(name.chars().count(), 24);
-        let _pledge = r.read_i32().unwrap();
-        rows.push((
-            order,
-            name.trim_end().to_string(),
-            r.read_i32().unwrap(),
-            r.read_i32().unwrap(),
-        ));
+    for (cycle, scores) in [
+        (1, [(0, 0), (4, 4), (7, 40)]),
+        (0, [(0, 0), (0, 0), (3, 30)]),
+        (2, [(0, 0), (0, 0), (3, 30)]),
+    ] {
+        send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[cycle]);
+        let pkts = drain(&mut a);
+        let p = pkts
+            .iter()
+            .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_CONTRIBUTION_RANK))
+            .unwrap_or_else(|| panic!("no rank for cycle {cycle}"));
+        let mut r = commons::network::PacketReader::new(&p[3..]);
+        assert_eq!(r.read_u8(), Some(cycle));
+        assert_eq!(r.read_i32(), Some(3), "cycle {cycle}");
+        for (i, score) in scores.into_iter().enumerate() {
+            assert_eq!(r.read_i32(), Some(i as i32 + 1), "cycle {cycle}");
+            let name = r.read_string().unwrap();
+            assert_eq!(name.chars().count(), 24, "{name:?}");
+            let _pledge = r.read_i32().unwrap();
+            assert_eq!(
+                (r.read_i32().unwrap(), r.read_i32().unwrap()),
+                score,
+                "row {i}, cycle {cycle}"
+            );
+        }
     }
-    assert_eq!(rows[0].0, 1);
-    assert_eq!((rows[1].2, rows[1].3), (4, 4));
-    assert_eq!((rows[2].2, rows[2].3), (7, 40));
-
-    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[0]);
-    let pkts = drain(&mut a);
-    let p = pkts
-        .iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_CONTRIBUTION_RANK))
-        .unwrap();
-    assert!(
-        p.ends_with(&[3, 0, 0, 0, 30, 0, 0, 0]),
-        "offline previous pair last"
-    );
 }
 
 /// Wednesday: online and offline members alike move both scores to the
@@ -172,7 +158,7 @@ fn rank_lists_online_and_offline_members() {
 fn weekly_reset_moves_the_scores() {
     let (mut world, mut db_rx, _a, _b) = setup();
     contribution::increase(&mut world, A, 20);
-    helpers_set(&mut world, A, CLAN_CONTRIBUTION_REWARDED_COUNT, 5);
+    helpers::set_player_var_int(&mut world, A, CLAN_CONTRIBUTION_REWARDED_COUNT, 5);
     drain_db(&mut db_rx);
     contribution::weekly_reset(&mut world);
     let v = vars(&world, A);
@@ -207,9 +193,8 @@ fn weekly_reset_moves_the_scores() {
 
 fn claims(world: &World, oid: i32) -> i32 {
     world
-        .objects
-        .get_component::<data::model::components::player::PlayerVariables>(&oid)
-        .map_or(0, |v| v.get_int(CLAN_CONTRIBUTION_REWARDED_COUNT, 0))
+        .comp::<data::model::components::player::PlayerVariables>(oid)
+        .get_int(CLAN_CONTRIBUTION_REWARDED_COUNT, 0)
 }
 
 /// Removing a member clears that member's pair only (F8): the other online
@@ -236,19 +221,6 @@ fn member_removal_clears_only_the_leaver() {
             .iter()
             .any(|c| matches!(c, db::DbCommand::DeleteCharVarForAll { .. }))
     );
-}
-
-/// A rank cycle other than 0 or 1 reads as the previous cycle (F11).
-#[test]
-fn rank_with_an_odd_cycle_writes_previous_scores() {
-    let (mut world, _db, mut a, _b) = setup();
-    send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_RANK, &[2]);
-    let pkts = drain(&mut a);
-    let p = pkts
-        .iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_CONTRIBUTION_RANK))
-        .unwrap();
-    assert!(p.ends_with(&[3, 0, 0, 0, 30, 0, 0, 0]));
 }
 
 /// A clan-war kill credits the killer, not the victim (F7).

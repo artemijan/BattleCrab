@@ -27,7 +27,7 @@ use data::model::components::combat::Casting;
 use data::model::components::skills::Buffs;
 use data::model::components::space::Movement;
 use data::model::skill::effects::SkillEffect;
-use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::skill::target::{AffectObject, AffectScope, TargetType};
 use data::model::skill::{Skill, effect_flag};
 
 const CASTER: i32 = 2001;
@@ -46,58 +46,44 @@ const ROOT_ID: i32 = 9301;
 /// entirely the state flag.
 fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
     Skill {
-        without_action: false,
-        trait_type: model::skill::traits::TraitType::None,
-        item_consume_id: 0,
-        item_consume_count: 0,
         id,
-        level: 1,
         name: format!("CC {id}"),
-        operate_type: OperateType::Active,
-        is_continuous: false,
         target_type: TargetType::Enemy,
         magic_type: 1,
-        magic_level: 0,
         effect_point: -100,
         cast_range: 900,
         effect_range: 1000,
         hit_time: 100,
-        hit_cancel_time: 0.0,
-        cool_time: 0,
-        reuse_delay: 0,
-        reuse_delay_group: -1,
-        mp_consume: 0,
-        mp_initial_consume: 0,
-        hp_consume: 0,
         abnormal_time: 9,
         abnormal_level: 1,
         abnormal_type: abnormal.into(),
-        activate_rate: -1,
-        lvl_bonus_rate: 0,
-        over_hit: false,
-        soul_max_consume_count: 0,
-        is_triggered_skill: false,
-        charge_consume_count: 0,
-        abnormal_visuals: Vec::new(),
-        toggle_group_id: 0,
-        affect_scope: AffectScope::Single,
-        affect_object: AffectObject::All,
-        affect_range: 0,
-        affect_limit: (0, 0),
-        can_be_dispelled: true,
         is_debuff: true,
-        stay_after_death: false,
-        delete_abnormal_on_leave: false,
         effects: vec![effect],
         ..Default::default()
     }
 }
 
-/// Land a CC skill straight onto `target`, bypassing the cast pipeline (which
-/// the affect/cast tests already cover) so these cases isolate the state.
-fn land(world: &mut World, skill_id: i32, target: i32) {
-    let skill = skill_by_id(world, skill_id, 1).expect("registered");
-    effects::apply_skill_effects(world, CASTER, target, &skill);
+/// The two players most of these tests need, 50 apart, and what each is sent.
+fn caster_and_victim(
+    world: &mut World,
+) -> (
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    (
+        ingame_caster(world, CID, CASTER, 0, 0),
+        ingame_caster(world, VICTIM_CID, VICTIM, 50, 0),
+    )
+}
+
+/// `oid`'s copy of a buff, if it holds one.
+fn buff_of(
+    world: &World,
+    oid: i32,
+    skill_id: i32,
+) -> Option<&model::skill::active_buff::ActiveBuff> {
+    let buffs = world.objects.get_component::<Buffs>(&oid)?;
+    buffs.0.iter().find(|b| b.skill_id == skill_id)
 }
 
 fn cc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {

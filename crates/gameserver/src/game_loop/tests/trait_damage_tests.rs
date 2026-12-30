@@ -27,6 +27,34 @@ fn two_players() -> World {
     world
 }
 
+const SHORT_SWORD: i32 = 1;
+const SHORT_BOW: i32 = 13;
+
+/// The weapon in the attacker's hand and nothing else: no stat recompute.
+fn wield(world: &mut World, weapon: i32) {
+    let World { objects, data, .. } = world;
+    let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
+    let oid = inv.add_item(&data.item_data, 0x5300_0001, weapon, 1);
+    inv.equip_item(
+        &data.item_data,
+        oid,
+        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+    );
+}
+
+/// The attacker with `weapon`, and a mob of `hp` within reach.
+fn armed_beside_a_mob(weapon: i32, hp: i32) -> World {
+    let (mut world, _db, _l) = combat_test_world();
+    let _a = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
+    world.data.item_data = dist::items_owned();
+    add_test_npc(&mut world, NPC_OID, 40001, "Monster", 5, 40, 0, 0);
+    let v = world.vitals_mut(NPC_OID);
+    v.max_hp = hp;
+    v.cur_hp = f64::from(hp);
+    wield(&mut world, weapon);
+    world
+}
+
 // ---------------------------------------------------------------------------
 // The attacker-side accumulator
 // ---------------------------------------------------------------------------
@@ -114,78 +142,35 @@ fn an_attack_trait_buff_brings_its_traits_and_takes_them_back() {
 
 /// **Deflect Arrow really deflects arrows now.** The attacker's *weapon type* is
 /// itself a trait, and the target's matching `DefenceTrait` softens the hit:
-/// `max(0.22, 1 − defence)`.
+/// `max(0.22, 1 − defence)`. A **negative** one is a vulnerability — Provoke
+/// (286) takes POLE −10, i.e. the taunt makes pole hits land *harder* — and the
+/// whole term floors at Java's 0.22, however much resistance is stacked.
 #[test]
-fn a_weapon_defence_trait_softens_that_weapons_hits() {
+fn a_weapon_defence_trait_scales_that_weapons_hits() {
     let mut world = two_players();
     world.data.item_data = dist::items_owned();
+    let bow = TraitType::Weapon(WeaponTrait::Bow);
+    let fist = TraitType::Weapon(WeaponTrait::Fist);
+    let bonus = |world: &World| calc_weapon_trait_bonus(world, ATTACKER, TARGET);
     // Bare-handed: the attack type is the fist template's NONE, which
     // nothing here defends.
-    assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 1.0);
+    assert_eq!(bonus(&world), 1.0);
     // Nor does a FIST defence: the bare-handed swing is NONE, not FIST
     // (round 25).
-    merge_defence_traits(
-        &mut world,
-        TARGET,
-        &[(TraitType::Weapon(WeaponTrait::Fist), 0.25)],
-    );
-    assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 1.0);
-    remove_defence_traits(
-        &mut world,
-        TARGET,
-        &[(TraitType::Weapon(WeaponTrait::Fist), 0.25)],
-    );
+    merge_defence_traits(&mut world, TARGET, &[(fist, 0.25)]);
+    assert_eq!(bonus(&world), 1.0, "a FIST defence");
+    remove_defence_traits(&mut world, TARGET, &[(fist, 0.25)]);
 
-    // Deflect Arrow 4 is BOW 40 %.
-    merge_defence_traits(
-        &mut world,
-        TARGET,
-        &[(TraitType::Weapon(WeaponTrait::Bow), 0.40)],
-    );
-    // …but only against a bow.
-    assert_eq!(
-        calc_weapon_trait_bonus(&world, ATTACKER, TARGET),
-        1.0,
-        "an unarmed swing is not an arrow"
-    );
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
-        let oid = inv.add_item(&data.item_data, 0x5300_0001, 13, 1); // Short Bow
-        inv.equip_item(
-            &data.item_data,
-            oid,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    assert!(
-        (calc_weapon_trait_bonus(&world, ATTACKER, TARGET) - 0.60).abs() < 1e-9,
-        "1 - 0.40"
-    );
-}
-
-/// A **negative** weapon defence trait is a vulnerability — Provoke (286) takes
-/// POLE −10, i.e. the taunt makes pole hits land *harder*. And the whole term
-/// floors at Java's 0.22, however much resistance is stacked.
-#[test]
-fn a_negative_weapon_trait_is_a_vulnerability_and_the_floor_is_0_22() {
-    let mut world = two_players();
-    world.data.item_data = dist::items_owned();
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
-        let oid = inv.add_item(&data.item_data, 0x5300_0002, 13, 1);
-        inv.equip_item(
-            &data.item_data,
-            oid,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    let bow = TraitType::Weapon(WeaponTrait::Bow);
+    // Deflect Arrow 4 is BOW 40 %, but only against a bow.
+    merge_defence_traits(&mut world, TARGET, &[(bow, 0.40)]);
+    assert_eq!(bonus(&world), 1.0, "an unarmed swing is not an arrow");
+    wield(&mut world, SHORT_BOW);
+    assert!((bonus(&world) - 0.60).abs() < 1e-9, "1 - 0.40");
+    remove_defence_traits(&mut world, TARGET, &[(bow, 0.40)]);
 
     merge_defence_traits(&mut world, TARGET, &[(bow, -0.10)]);
     assert!(
-        (calc_weapon_trait_bonus(&world, ATTACKER, TARGET) - 1.10).abs() < 1e-9,
+        (bonus(&world) - 1.10).abs() < 1e-9,
         "a negative trait multiplies damage up"
     );
 
@@ -196,9 +181,9 @@ fn a_negative_weapon_trait_is_a_vulnerability_and_the_floor_is_0_22() {
     merge_defence_traits(&mut world, TARGET, &[(bow, 0.9)]);
     merge_defence_traits(&mut world, TARGET, &[(bow, 0.9)]);
     assert!(
-        (calc_weapon_trait_bonus(&world, ATTACKER, TARGET) - 0.22).abs() < 1e-9,
+        (bonus(&world) - 0.22).abs() < 1e-9,
         "1 - 1.7 floors at 0.22, got {}",
-        calc_weapon_trait_bonus(&world, ATTACKER, TARGET)
+        bonus(&world)
     );
 }
 
@@ -208,51 +193,34 @@ fn a_negative_weapon_trait_is_a_vulnerability_and_the_floor_is_0_22() {
 
 /// A weakness needs **both sides**: the attacker's `AttackTrait` and the
 /// target's `DefenceTrait`. Either alone is a no-op — which is exactly why
-/// "Detect Beast Weakness" looked inert before the target side landed.
-#[test]
-fn a_weakness_needs_both_the_attack_and_the_defence_trait() {
-    let beast = TraitType::Weakness(WeaknessTrait::Beast);
-
-    // Attacker side only.
-    let mut world = two_players();
-    merge_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
-    assert_eq!(
-        calc_weakness_bonus(&world, ATTACKER, TARGET, TraitType::None),
-        1.0
-    );
-
-    // Target side only.
-    let mut world = two_players();
-    merge_defence_traits(&mut world, TARGET, &[(beast, -0.15)]);
-    assert_eq!(
-        calc_weakness_bonus(&world, ATTACKER, TARGET, TraitType::None),
-        1.0
-    );
-
-    // Both: `max(attackTrait - defenceTrait, 0.05)` = 1.30 - (-0.15) = 1.45.
-    merge_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
-    assert!(
-        (calc_weakness_bonus(&world, ATTACKER, TARGET, TraitType::None) - 1.45).abs() < 1e-9,
-        "the race skill's -15 vulnerability plus the Hunter's +30"
-    );
-}
-
-/// `calcWeaknessBonus` **excludes the skill's own trait** — that one is already
-/// counted by `calcGeneralTraitBonus`, and double-counting it would square the
+/// "Detect Beast Weakness" looked inert before the target side landed. And
+/// `calcWeaknessBonus` **excludes the skill's own trait**: that one is already
+/// counted by `calcGeneralTraitBonus`, and counting it twice would square the
 /// bonus.
 #[test]
-fn the_skills_own_trait_is_excluded_from_the_weakness_product() {
+fn a_weakness_needs_both_sides_and_is_not_the_skills_own_trait() {
     let beast = TraitType::Weakness(WeaknessTrait::Beast);
     let mut world = two_players();
-    merge_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
-    merge_defence_traits(&mut world, TARGET, &[(beast, -0.15)]);
+    let bonus =
+        |world: &World, skill_trait| calc_weakness_bonus(world, ATTACKER, TARGET, skill_trait);
 
-    assert!((calc_weakness_bonus(&world, ATTACKER, TARGET, TraitType::None) - 1.45).abs() < 1e-9);
+    merge_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
+    assert_eq!(bonus(&world, TraitType::None), 1.0, "attacker side only");
+
+    // Both: `max(attackTrait - defenceTrait, 0.05)` = 1.30 - (-0.15) = 1.45.
+    merge_defence_traits(&mut world, TARGET, &[(beast, -0.15)]);
+    assert!(
+        (bonus(&world, TraitType::None) - 1.45).abs() < 1e-9,
+        "the race skill's -15 vulnerability plus the Hunter's +30"
+    );
     assert_eq!(
-        calc_weakness_bonus(&world, ATTACKER, TARGET, beast),
+        bonus(&world, beast),
         1.0,
         "a BEAST_WEAKNESS skill does not count BEAST_WEAKNESS twice"
     );
+
+    remove_attack_traits(&mut world, ATTACKER, &[(beast, 0.30)]);
+    assert_eq!(bonus(&world, TraitType::None), 1.0, "target side only");
 }
 
 /// `ignore_resistance` is what separates the damage formulas from the landing
@@ -287,16 +255,7 @@ fn ignore_resistance_short_circuits_the_resistable_group() {
 fn the_auto_attack_trait_bonus_multiplies_weapon_and_weakness() {
     let mut world = two_players();
     world.data.item_data = dist::items_owned();
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
-        let oid = inv.add_item(&data.item_data, 0x5300_0003, 13, 1);
-        inv.equip_item(
-            &data.item_data,
-            oid,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
+    wield(&mut world, SHORT_BOW);
     let bow = TraitType::Weapon(WeaponTrait::Bow);
     let beast = TraitType::Weakness(WeaknessTrait::Beast);
 
@@ -325,43 +284,18 @@ fn the_auto_attack_trait_bonus_multiplies_weapon_and_weakness() {
 /// unarmed one carries no weapon trait to defend against.
 #[test]
 fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
+    // Room for a big hit: a swing's damage is a whole number, and on a
+    // small one the rounding would hide the ratio.
+    const MAX_HP: i32 = 10_000_000;
     let swing = |trait_pct: Option<f64>| {
-        let (mut world, _db, _l) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
-        world.data.item_data = dist::items_owned();
-        let npc_oid = 0x4000_0444;
-        let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-        world.npc_regions.insert(extra.1.0, npc_oid);
-        world.objects.spawn(npc_oid, (npc, extra));
-        let cs = data::model::npc_stats::npc_combat_stats(
-            world.data.npc_data.get(40001).unwrap(),
-            &world.data.stat_bonus,
-        );
-        world.objects.add_components(&npc_oid, cs);
-        drain(&mut a_rx);
-        {
-            let World { objects, data, .. } = &mut world;
-            let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
-            let oid = inv.add_item(&data.item_data, 0x5300_0005, 1, 1); // Short Sword
-            inv.equip_item(
-                &data.item_data,
-                oid,
-                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-            );
-        }
+        let mut world = armed_beside_a_mob(SHORT_SWORD, MAX_HP);
         if let Some(pct) = trait_pct {
             merge_defence_traits(
                 &mut world,
-                npc_oid,
+                NPC_OID,
                 &[(TraitType::Weapon(WeaponTrait::Sword), pct)],
             );
         }
-        // Room for a big hit: a swing's damage is a whole number, and on a
-        // small one the rounding would hide the ratio.
-        let max = 10_000_000.0;
-        let v = world.vitals_mut(npc_oid);
-        v.max_hp = max as i32;
-        v.cur_hp = max;
         // No random spread, and every roll the swing takes forced, so the two
         // swings differ **only** by the trait. Leaving the miss/crit rolls to
         // the RNG made this compare two independently-rolled swings, which is
@@ -371,9 +305,9 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
         stats.random_dmg = 0;
         stats.p_atk = 100_000.0;
         world.force_rolls([0, 99, 99, 99]);
-        combat::do_auto_attack(&mut world, ATTACKER, npc_oid);
+        combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
         // Up to the hit and no further: nothing else may move the HP.
-        let taken = |world: &World| max - world.vitals(npc_oid).cur_hp;
+        let taken = |world: &World| f64::from(MAX_HP) - world.vitals(NPC_OID).cur_hp;
         for _ in 0..40 {
             advance_ticks(&mut world, 1);
             if taken(&world) > 0.0 {
@@ -398,34 +332,12 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
 #[test]
 fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
     let hit = |with_trait: bool| {
-        let (mut world, _db, _l) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
-        world.data.item_data = dist::items_owned();
-        let npc_oid = 0x4000_0555;
-        let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-        world.npc_regions.insert(extra.1.0, npc_oid);
-        world.objects.spawn(npc_oid, (npc, extra));
-        let cs = data::model::npc_stats::npc_combat_stats(
-            world.data.npc_data.get(40001).unwrap(),
-            &world.data.stat_bonus,
-        );
-        world.objects.add_components(&npc_oid, cs);
-        drain(&mut a_rx);
+        let mut world = armed_beside_a_mob(SHORT_BOW, 1_000_000);
         world.comp_mut::<CombatStats>(ATTACKER).random_dmg = 0;
-        {
-            let World { objects, data, .. } = &mut world;
-            let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
-            let oid = inv.add_item(&data.item_data, 0x5300_0006, 13, 1);
-            inv.equip_item(
-                &data.item_data,
-                oid,
-                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-            );
-        }
         if with_trait {
             merge_defence_traits(
                 &mut world,
-                npc_oid,
+                NPC_OID,
                 &[(TraitType::Weapon(WeaponTrait::Bow), 0.40)],
             );
         }
@@ -447,11 +359,11 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
             race_modifier: 1.0,
         }];
 
-        let max = world.vitals(npc_oid).max_hp as f64;
-        world.vitals_mut(npc_oid).cur_hp = max;
+        let max = world.vitals(NPC_OID).max_hp as f64;
+        world.vitals_mut(NPC_OID).cur_hp = max;
         world.force_rolls([0, 50]);
-        effects::apply_skill_effects(&mut world, ATTACKER, npc_oid, &skill);
-        max - world.vitals(npc_oid).cur_hp
+        effects::apply_skill_effects(&mut world, ATTACKER, NPC_OID, &skill);
+        max - world.vitals(NPC_OID).cur_hp
     };
 
     let plain = hit(false);

@@ -14,7 +14,7 @@ mod teleport;
 mod transforms;
 mod world;
 
-use super::round18_admin_characters_tests::gm_cmd_confirmed;
+use super::admin_player_commands_tests::gm_cmd_confirmed;
 use super::*;
 use crate::game_loop;
 use crate::game_loop::admin;

@@ -368,16 +368,11 @@ mod tests {
         assert!(matches!(err, MailError::Address(_)));
     }
 
-    #[test]
-    fn a_disabled_mailer_reports_itself_as_disabled() {
-        let mailer = Mailer::disabled();
-        assert!(!mailer.is_enabled());
-    }
-
     #[tokio::test]
     async fn a_disabled_mailer_succeeds_without_sending() {
         // Local development must not fail just because SMTP is unconfigured.
         let mailer = Mailer::disabled();
+        assert!(!mailer.is_enabled());
         assert!(
             mailer
                 .send_email_verification("a@b.c", "alice", "https://x/t")

@@ -113,41 +113,77 @@ pub(super) fn give_collar(world: &mut World) -> i32 {
     t.base_mp_max = 100.0;
     t.collision_radius = 10.0;
     world.data.npc_data.insert_for_test(t);
-    world
-        .data
-        .pet_data
-        .insert_for_test(data::pet_data::PetTemplate {
-            npc_id: WOLF_NPC,
-            item_id: WOLF_COLLAR,
-            food: vec![2515],
-            hungry_limit: 55,
-            load: 54_510,
-            levels: [(
-                1,
-                data::pet_data::PetLevel {
-                    max_meal: 248,
-                    consume_meal_in_normal: 10,
-                    consume_meal_in_battle: 15,
-                    ..Default::default()
-                },
-            )]
-            .into_iter()
-            .collect(),
-            sync_level: false,
-            skills: Vec::new(),
-        });
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .add_item(&data.item_data, 7_100_001, WOLF_COLLAR, 1);
+    let level_1 = data::pet_data::PetLevel {
+        max_meal: 248,
+        consume_meal_in_normal: 10,
+        consume_meal_in_battle: 15,
+        ..Default::default()
+    };
+    let t = pet_template(WOLF_NPC, WOLF_COLLAR, [(1, level_1)]);
+    world.data.pet_data.insert_for_test(t);
+    give_item(world, OWNER, 7_100_001, WOLF_COLLAR, 1);
     world
         .bag(OWNER)
-        .items()
-        .iter()
-        .find(|i| i.item_id == WOLF_COLLAR)
+        .first_of_item(WOLF_COLLAR)
         .unwrap()
         .object_id
+}
+
+/// A pet species that eats Wolf Food, with these level rows.
+fn pet_template<const N: usize>(
+    npc_id: i32,
+    item_id: i32,
+    levels: [(i32, data::pet_data::PetLevel); N],
+) -> data::pet_data::PetTemplate {
+    data::pet_data::PetTemplate {
+        npc_id,
+        item_id,
+        food: vec![2515],
+        hungry_limit: 55,
+        load: 54_510,
+        levels: levels.into_iter().collect(),
+        sync_level: false,
+        skills: Vec::new(),
+    }
+}
+
+/// The Wolf out of its collar with [`give_collar`]'s one bare level row;
+/// [`summoned_pet`] gives it the exp curve and the stats too.
+fn plain_wolf(world: &mut World) -> i32 {
+    let collar = give_collar(world);
+    park_collar(world, collar);
+    summon_pet(world, OWNER).unwrap()
+}
+
+/// The body that moves (or destroys) `count` of an item: object id, count.
+fn transfer_body(oid: i32, count: i64) -> Vec<u8> {
+    let mut body = oid.to_le_bytes().to_vec();
+    body.extend_from_slice(&count.to_le_bytes());
+    body
+}
+
+/// Put `count` of an item into the pet's bag; its object id there.
+fn give_pet_item(world: &mut World, object_id: i32, item_id: i32, count: i64) -> i32 {
+    let World { data, objects, .. } = world;
+    objects
+        .get_component_mut::<PetInventory>(&OWNER)
+        .unwrap()
+        .0
+        .add_item(&data.item_data, object_id, item_id, count)
+}
+
+/// How many of an item the pet's bag holds.
+fn pet_item_count(world: &World, item_id: i32) -> i64 {
+    world.comp::<PetInventory>(OWNER).0.count_of(item_id)
+}
+
+/// Another player casts a full resurrection on [`OWNER`]'s pet.
+fn offer_pet_revival(world: &mut World, pet_oid: i32) {
+    let reviver = OWNER + 5;
+    if !world.objects.has_component::<Player>(&reviver) {
+        let _ = ingame_caster(world, CID + 5, reviver, 50, 0);
+    }
+    crate::game_loop::death::revive_request(world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
 }
 
 /// What [`OWNER`]'s servitor summoned by `skill` was last put away with
@@ -247,12 +283,7 @@ fn register_food(world: &mut World, restores: i32) {
 }
 
 fn put_food_in_pet(world: &mut World, count: i64) {
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<PetInventory>(&OWNER)
-        .unwrap()
-        .0
-        .add_item(&data.item_data, 7_200_001, WOLF_FOOD, count);
+    give_pet_item(world, 7_200_001, WOLF_FOOD, count);
 }
 
 fn fed(world: &World, pet_oid: i32) -> i32 {
@@ -320,35 +351,27 @@ fn pet_exp(world: &World, pet_oid: i32) -> i64 {
 
 const BEAST_SOULSHOT: i32 = 6645;
 
-fn register_beast_soulshot(world: &mut World) {
+const BEAST_SPIRITSHOT: i32 = 6646;
+
+/// Register [`BEAST_SOULSHOT`] or [`BEAST_SPIRITSHOT`].
+fn register_beast_shot(world: &mut World, item_id: i32) {
+    use data::item_data::kinds::{ActionType, ItemHandler};
     let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = BEAST_SOULSHOT;
-    t.name = "Beast Soulshot".into();
+    t.item_id = item_id;
+    t.name = "Beast Shot".into();
     t.is_stackable = true;
-    t.handler = data::item_data::kinds::ItemHandler::BeastSoulShot;
-    t.default_action = data::item_data::kinds::ActionType::SummonSoulshot;
+    (t.handler, t.default_action) = if item_id == BEAST_SOULSHOT {
+        (ItemHandler::BeastSoulShot, ActionType::SummonSoulshot)
+    } else {
+        (ItemHandler::BeastSpiritShot, ActionType::SummonSpiritshot)
+    };
     world.data.item_data.insert_for_test(t);
 }
 
-fn give_owner_shots(world: &mut World, count: i64) {
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .add_item(&data.item_data, 7_500_001, BEAST_SOULSHOT, count);
-    objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .auto_shots
-        .push(BEAST_SOULSHOT);
-}
-
-fn owner_shot_count(world: &World) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .map(|inv| inv.count_of(BEAST_SOULSHOT))
-        .unwrap_or(0)
+/// Beast shots in the owner's bag, armed for auto-use.
+fn give_owner_shots(world: &mut World, item_id: i32, count: i64) {
+    give_item(world, OWNER, 7_500_000 + item_id, item_id, count);
+    world.player_mut(OWNER).auto_shots.push(item_id);
 }
 
 const GREAT_WOLF_NPC: i32 = 16025;
@@ -374,25 +397,16 @@ fn add_great_wolf(world: &mut World) {
         exp,
         ..Default::default()
     };
-    world
-        .data
-        .pet_data
-        .insert_for_test(data::pet_data::PetTemplate {
-            npc_id: GREAT_WOLF_NPC,
-            item_id: GREAT_WOLF_COLLAR,
-            food: vec![2515],
-            hungry_limit: 55,
-            load: 54_510,
-            levels: [(55, lvl(1_000_000)), (56, lvl(1_200_000))]
-                .into_iter()
-                .collect(),
-            sync_level: false,
-            skills: Vec::new(),
-        });
+    let t = pet_template(
+        GREAT_WOLF_NPC,
+        GREAT_WOLF_COLLAR,
+        [(55, lvl(1_000_000)), (56, lvl(1_200_000))],
+    );
+    world.data.pet_data.insert_for_test(t);
 }
 
 /// Hit `summon_oid` for 50, as an auto-attack from `attacker`.
-fn hit(world: &mut World, summon_oid: i32, attacker: i32) {
+fn hit_summon(world: &mut World, summon_oid: i32, attacker: i32) {
     combat::npc_receive_damage(
         world,
         summon_oid,

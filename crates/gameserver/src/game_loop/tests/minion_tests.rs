@@ -5,7 +5,7 @@ use super::*;
 
 use crate::game_loop::npc::minions::MinionOf;
 use data::model::components::stats::Vitals;
-use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use data::model::npc::Npc;
 use data::npc_data::MinionHolder;
 
 const PLAYER: i32 = 2001;
@@ -95,53 +95,25 @@ pub(crate) fn kill(world: &mut World, oid: i32) {
 // ---------------------------------------------------------------------------
 // Spawning.
 
+/// The declared three, near the leader, and no more of them however often
+/// `spawnMinions` is called: it spawns `count - alreadyAlive`, and the respawn
+/// path calls it again.
 #[test]
-fn leader_spawns_its_declared_escort() {
+fn a_leader_keeps_its_declared_escort_around_it() {
     let (mut world, _db, _l) = minion_world();
     place_leader(&mut world, LEADER_ID);
-
-    assert_eq!(
-        minions_of(&mut world, LEADER_OID).len(),
-        3,
-        "count=3 means three minions"
-    );
-}
-
-#[test]
-fn minions_spawn_near_the_leader() {
-    let (mut world, _db, _l) = minion_world();
-    place_leader(&mut world, LEADER_ID);
-
-    // Leader is at the origin; Java's placement keeps the escort within
-    // roughly `offset` (200) plus the collision allowance.
-    for oid in minions_of(&mut world, LEADER_OID) {
-        let p = world
-            .objects
-            .get_component::<Position>(&oid)
-            .copied()
-            .unwrap();
-        let dist = ((p.x as f64).powi(2) + (p.y as f64).powi(2)).sqrt();
-        assert!(
-            dist <= 400.0,
-            "minion spawned {dist} away — should be in a ring around the leader"
-        );
+    for calls in 1..=3 {
+        let escort = minions_of(&mut world, LEADER_OID);
+        assert_eq!(escort.len(), 3, "after {calls} calls");
+        // Java's placement stays within roughly `offset` (200) plus the
+        // collision allowance.
+        for oid in escort {
+            let p = world.position(oid);
+            let dist = f64::from(p.x).hypot(f64::from(p.y));
+            assert!(dist <= 400.0, "{dist} away from the leader");
+        }
+        crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
     }
-}
-
-#[test]
-fn topping_up_does_not_overshoot_the_declared_count() {
-    // `spawnMinions` spawns `count - alreadyAlive`, so calling it repeatedly
-    // (which the respawn path does) must not stack extra minions.
-    let (mut world, _db, _l) = minion_world();
-    place_leader(&mut world, LEADER_ID);
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
-
-    assert_eq!(
-        minions_of(&mut world, LEADER_OID).len(),
-        3,
-        "still exactly three"
-    );
 }
 
 #[test]
@@ -199,17 +171,7 @@ fn an_ordinary_leaders_minion_does_not_come_back() {
 fn a_raid_leaders_minion_returns_after_the_configured_delay() {
     let (mut world, _db, _l) = minion_world();
     world.cfg.npc.raid_minion_respawn_time = 300_000; // 5 min, the dist value
-    add_test_npc(
-        &mut world,
-        LEADER_OID,
-        RAID_LEADER_ID,
-        "Monster",
-        20,
-        0,
-        0,
-        0,
-    );
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
+    place_leader(&mut world, RAID_LEADER_ID);
     let victim = minions_of(&mut world, LEADER_OID)[0];
     kill(&mut world, victim);
     crate::game_loop::npc::minions::on_minion_die(&mut world, victim);
@@ -238,17 +200,7 @@ fn a_custom_zero_override_beats_the_raid_default() {
         .npc
         .custom_minions_respawn_time
         .insert(MINION_ID, 0);
-    add_test_npc(
-        &mut world,
-        LEADER_OID,
-        RAID_LEADER_ID,
-        "Monster",
-        20,
-        0,
-        0,
-        0,
-    );
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
+    place_leader(&mut world, RAID_LEADER_ID);
 
     assert!(!lose_a_minion(&mut world), "no respawn is scheduled");
     assert_eq!(
@@ -261,17 +213,7 @@ fn a_custom_zero_override_beats_the_raid_default() {
 #[test]
 fn no_respawn_once_the_leader_is_dead() {
     let (mut world, _db, _l) = minion_world();
-    add_test_npc(
-        &mut world,
-        LEADER_OID,
-        RAID_LEADER_ID,
-        "Monster",
-        20,
-        0,
-        0,
-        0,
-    );
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
+    place_leader(&mut world, RAID_LEADER_ID);
     kill(&mut world, LEADER_OID);
 
     assert!(!lose_a_minion(&mut world), "no respawn is scheduled");
@@ -285,61 +227,25 @@ fn no_respawn_once_the_leader_is_dead() {
 // ---------------------------------------------------------------------------
 // Master death.
 
+/// Only a raid's death takes the escort with it, unless `ForceDeleteMinions`
+/// is on (Java's default, and this dist's, is off): killing the big mob of a
+/// camp does not evaporate the camp.
 #[test]
-fn a_raid_leaders_death_clears_its_escort() {
-    let (mut world, _db, _l) = minion_world();
-    add_test_npc(
-        &mut world,
-        LEADER_OID,
-        RAID_LEADER_ID,
-        "Monster",
-        20,
-        0,
-        0,
-        0,
-    );
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
-    assert_eq!(minions_of(&mut world, LEADER_OID).len(), 2);
+fn the_leaders_death_clears_a_raids_escort_only() {
+    for (label, leader, force, before, after) in [
+        ("raid", RAID_LEADER_ID, false, 2, 0),
+        ("plain", LEADER_ID, false, 3, 3),
+        ("plain, ForceDeleteMinions", LEADER_ID, true, 3, 0),
+    ] {
+        let (mut world, _db, _l) = minion_world();
+        world.cfg.npc.force_delete_minions = force;
+        place_leader(&mut world, leader);
+        assert_eq!(minions_of(&mut world, LEADER_OID).len(), before, "{label}");
 
-    kill(&mut world, LEADER_OID);
-    crate::game_loop::npc::minions::on_master_die(&mut world, LEADER_OID);
-
-    assert!(
-        minions_of(&mut world, LEADER_OID).is_empty(),
-        "a dead raid boss takes its escort with it"
-    );
-}
-
-#[test]
-fn an_ordinary_leaders_death_leaves_its_minions_alive() {
-    // Java's default (`ForceDeleteMinions = False` here): only raids clear.
-    // This is why killing the big mob in a camp doesn't evaporate the camp.
-    let (mut world, _db, _l) = minion_world();
-    place_leader(&mut world, LEADER_ID);
-    kill(&mut world, LEADER_OID);
-
-    crate::game_loop::npc::minions::on_master_die(&mut world, LEADER_OID);
-
-    assert_eq!(
-        minions_of(&mut world, LEADER_OID).len(),
-        3,
-        "a plain leader's minions outlive it"
-    );
-}
-
-#[test]
-fn force_delete_minions_clears_an_ordinary_leaders_escort_too() {
-    let (mut world, _db, _l) = minion_world();
-    world.cfg.npc.force_delete_minions = true;
-    place_leader(&mut world, LEADER_ID);
-    kill(&mut world, LEADER_OID);
-
-    crate::game_loop::npc::minions::on_master_die(&mut world, LEADER_OID);
-
-    assert!(
-        minions_of(&mut world, LEADER_OID).is_empty(),
-        "ForceDeleteMinions overrides the raid-only rule"
-    );
+        kill(&mut world, LEADER_OID);
+        crate::game_loop::npc::minions::on_master_die(&mut world, LEADER_OID);
+        assert_eq!(minions_of(&mut world, LEADER_OID).len(), after, "{label}");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -388,54 +294,23 @@ fn a_damaging_hit_on_the_leader_calls_the_pack_from_both_java_sites() {
     }
 }
 
+/// Java: 10 hate for the pack when the leader was struck, 1 when a minion was,
+/// and ten times that for a raid.
 #[test]
-fn attacking_the_leader_aggros_the_pack_harder_than_hitting_a_minion() {
-    // Java: aggro is 10 when the leader was struck, 1 when a minion was.
-    let (mut world, _db, _l) = minion_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    place_leader(&mut world, LEADER_ID);
-    let pack = minions_of(&mut world, LEADER_OID);
+fn the_packs_hate_goes_by_who_was_struck() {
+    for (label, leader, strike_leader, hate) in [
+        ("the leader", LEADER_ID, true, 10.0),
+        ("a minion", LEADER_ID, false, 1.0),
+        ("a raid leader", RAID_LEADER_ID, true, 100.0),
+        ("a raid's minion", RAID_LEADER_ID, false, 10.0),
+    ] {
+        let (mut world, _db, _l) = minion_world();
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        place_leader(&mut world, leader);
+        let pack = minions_of(&mut world, LEADER_OID);
+        let struck = if strike_leader { LEADER_OID } else { pack[0] };
 
-    crate::game_loop::npc::minions::on_assist(&mut world, LEADER_OID, PLAYER);
-    let via_leader = hate_on(&world, pack[0], PLAYER);
-
-    // Reset and hit a minion instead.
-    for oid in &pack {
-        world.comp_mut::<AggroList>(*oid).0.clear();
-        world.comp_mut::<NpcAi>(*oid).intention = NpcIntention::Active;
+        crate::game_loop::npc::minions::on_assist(&mut world, struck, PLAYER);
+        assert_eq!(hate_on(&world, pack[1], PLAYER), hate, "{label}");
     }
-    crate::game_loop::npc::minions::on_assist(&mut world, pack[0], PLAYER);
-    let via_minion = hate_on(&world, pack[1], PLAYER);
-
-    assert!(
-        via_leader > via_minion,
-        "hitting the leader should aggro the pack harder ({via_leader} vs {via_minion})"
-    );
-}
-
-#[test]
-fn a_raid_leader_multiplies_the_pack_aggro() {
-    let (mut world, _db, _l) = minion_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(
-        &mut world,
-        LEADER_OID,
-        RAID_LEADER_ID,
-        "Monster",
-        20,
-        0,
-        0,
-        0,
-    );
-    crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
-    let pack = minions_of(&mut world, LEADER_OID);
-
-    crate::game_loop::npc::minions::on_assist(&mut world, LEADER_OID, PLAYER);
-
-    // 10 (leader struck) x10 (raid) = 100.
-    assert_eq!(
-        hate_on(&world, pack[0], PLAYER),
-        100.0,
-        "raid packs aggro ten times harder"
-    );
 }

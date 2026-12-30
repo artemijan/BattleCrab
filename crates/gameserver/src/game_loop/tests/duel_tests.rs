@@ -34,14 +34,11 @@ fn duelists(
     (a, b)
 }
 
-fn name_of(world: &World, oid: i32) -> String {
-    world.player(oid).name.clone()
-}
-
-fn challenge(world: &mut World, from_cid: u32, target: i32) {
+/// `RequestDuelStart`, naming `target`.
+fn challenge(world: &mut World, from_cid: u32, target: i32, party_duel: bool) {
     let mut w = PacketWriter::new();
-    w.write_string(&name_of(world, target));
-    w.write_i32(0); // 1v1
+    w.write_string(&world.player(target).name);
+    w.write_i32(i32::from(party_duel));
     duel::handle_request_duel_start(world, from_cid, &w.into_bytes());
 }
 
@@ -53,12 +50,47 @@ fn has_requester(world: &World, oid: i32) -> bool {
         .is_some_and(|p| p.active_request.is_some())
 }
 
-fn answer(world: &mut World, cid: u32, accept: bool) {
+const ACCEPT: i32 = 1;
+const DECLINE: i32 = 0;
+/// What a client set to refuse duels answers by itself.
+const REFUSE_ALWAYS: i32 = -1;
+
+fn answer(world: &mut World, cid: u32, party_duel: bool, response: i32) {
     let mut w = PacketWriter::new();
-    w.write_i32(0); // partyDuel
+    w.write_i32(i32::from(party_duel));
     w.write_i32(0); // unused
-    w.write_i32(if accept { 1 } else { 0 });
+    w.write_i32(response);
     duel::handle_request_duel_answer(world, cid, &w.into_bytes());
+}
+
+/// [`duelists`] whose duel has just begun: A challenged, B accepted.
+fn fighting(
+    world: &mut World,
+) -> (
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let clients = duelists(world);
+    challenge(world, A_CID, B, false);
+    answer(world, B_CID, false, ACCEPT);
+    advance_ticks(world, TO_START);
+    clients
+}
+
+/// Two parties of healthy players, 2001 + 2002 and 2003 + 2004, the leaders
+/// first; `2000 + n` is client `n`.
+fn two_parties(world: &mut World) -> [UnboundedReceiver<bytes::Bytes>; 4] {
+    let clients = [1, 2, 3, 4].map(|n| {
+        let oid = 2000 + n as i32;
+        let rx = ingame_caster(world, n, oid, (n as i32 - 1) * 50, 0);
+        let v = world.vitals_mut(oid);
+        v.cur_hp = v.max_hp as f64;
+        v.cur_mp = v.max_mp as f64;
+        rx
+    });
+    make_party(world, &[2001, 2002], LootRule::FindersKeepers);
+    make_party(world, &[2003, 2004], LootRule::FindersKeepers);
+    clients
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +105,7 @@ fn challenge_asks_the_target() {
     let (mut _oa, mut ob) = duelists(&mut world);
     drain(&mut ob);
 
-    challenge(&mut world, A_CID, B);
+    challenge(&mut world, A_CID, B, false);
 
     assert!(
         has_requester(&world, B),
@@ -87,25 +119,33 @@ fn challenge_asks_the_target() {
     );
 }
 
-/// Declining tells the challenger and starts nothing.
+/// Declining tells the challenger and starts nothing. A client set to refuse
+/// duels answers -1 by itself, and the challenger is told so.
 #[test]
 fn declining_ends_it() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    drain(&mut oa);
+    use server_packets::sm_ids;
+    for (response, line) in [
+        (DECLINE, sm_ids::C1_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL),
+        (
+            REFUSE_ALWAYS,
+            sm_ids::C1_IS_SET_TO_REFUSE_DUEL_REQUESTS_AND_CANNOT_RECEIVE_A_DUEL_REQUEST,
+        ),
+    ] {
+        let (mut world, _db, _l) = cast_test_world();
+        let (mut oa, _ob) = duelists(&mut world);
+        challenge(&mut world, A_CID, B, false);
+        assert!(has_requester(&world, B), "answer {response}: asked");
+        drain(&mut oa);
 
-    answer(&mut world, B_CID, false);
+        answer(&mut world, B_CID, false, response);
 
-    assert!(
-        !has_requester(&world, B),
-        "the pending challenge is cleared"
-    );
-    assert!(world.duels.is_empty(), "no duel started");
-    assert!(has_sm(
-        &drain(&mut oa),
-        server_packets::sm_ids::C1_HAS_DECLINED_YOUR_CHALLENGE_TO_A_DUEL
-    ));
+        assert!(
+            !has_requester(&world, B),
+            "answer {response}: the pending challenge is cleared"
+        );
+        assert!(world.duels.is_empty(), "answer {response}: no duel started");
+        assert!(has_sm(&drain(&mut oa), line), "answer {response}");
+    }
 }
 
 /// Accepting starts the countdown and marks both sides as dueling, so neither
@@ -114,110 +154,70 @@ fn declining_ends_it() {
 fn accepting_starts_the_countdown() {
     let (mut world, _db, _l) = cast_test_world();
     let (_oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
+    challenge(&mut world, A_CID, B, false);
 
-    answer(&mut world, B_CID, true);
+    answer(&mut world, B_CID, false, ACCEPT);
 
     assert_eq!(world.duels.len(), 1, "a duel exists");
     assert!(duel::is_in_duel(&world, A) && duel::is_in_duel(&world, B));
     assert!(duel::are_dueling(&world, A, B));
 }
 
-/// A player with a challenge waiting on them is on another task: a second
-/// challenge does not reach them.
-#[test]
-fn a_challenged_player_is_on_another_task() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    drain(&mut oa);
-
-    challenge(&mut world, A_CID, B);
-
-    assert!(has_sm(
-        &drain(&mut oa),
-        server_packets::sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER
-    ));
-}
-
-/// A client set to refuse duels answers -1, and the challenger is told so.
-#[test]
-fn an_automatic_refusal_names_the_setting() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    drain(&mut oa);
-
-    let mut w = PacketWriter::new();
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(-1);
-    duel::handle_request_duel_answer(&mut world, B_CID, &w.into_bytes());
-
-    assert!(has_sm(
-        &drain(&mut oa),
-        server_packets::sm_ids::C1_IS_SET_TO_REFUSE_DUEL_REQUESTS_AND_CANNOT_RECEIVE_A_DUEL_REQUEST
-    ));
-    assert!(!has_requester(&world, B));
-    assert!(world.duels.is_empty());
-}
-
 // ---------------------------------------------------------------------------
 // canDuel gates
 // ---------------------------------------------------------------------------
 
-/// Below half HP, a player can't duel — and the challenger is told which
-/// reason applies.
+/// A refused challenge does not reach the target, and the challenger is told
+/// which reason applies.
 #[test]
-fn low_hp_refuses_the_duel() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    {
-        let v = world.vitals_mut(B);
-        v.cur_hp = v.max_hp as f64 * 0.4;
+fn a_refused_challenge_names_the_reason() {
+    use server_packets::sm_ids;
+    type Setup = fn(&mut World);
+    let cases: [(&str, Setup, i16); 4] = [
+        (
+            "the target is below half HP",
+            |world| {
+                let v = world.vitals_mut(B);
+                v.cur_hp = v.max_hp as f64 * 0.4;
+            },
+            sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50,
+        ),
+        (
+            "too far apart to hear it",
+            |world| world.position_mut(B).x = 9000,
+            sm_ids::C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE,
+        ),
+        (
+            "a challenge already waits on the target",
+            |world| challenge(world, A_CID, B, false),
+            sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+        ),
+        (
+            "already dueling",
+            |world| {
+                challenge(world, A_CID, B, false);
+                answer(world, B_CID, false, ACCEPT);
+            },
+            sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME,
+        ),
+    ];
+    for (why, setup, line) in cases {
+        let (mut world, _db, _l) = cast_test_world();
+        let (mut oa, mut ob) = duelists(&mut world);
+        setup(&mut world);
+        let waiting = has_requester(&world, B);
+        drain(&mut oa);
+        drain(&mut ob);
+
+        challenge(&mut world, A_CID, B, false);
+
+        assert_eq!(has_requester(&world, B), waiting, "{why}: nothing new");
+        assert!(
+            !got(&drain(&mut ob), server_packets::opcodes::EX_DUEL_ASK_START),
+            "{why}: the target is not asked"
+        );
+        assert!(has_sm(&drain(&mut oa), line), "{why}");
     }
-    drain(&mut oa);
-
-    challenge(&mut world, A_CID, B);
-
-    assert!(!has_requester(&world, B), "no challenge is sent");
-    assert!(has_sm(
-        &drain(&mut oa),
-        server_packets::sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50
-    ));
-}
-
-/// Someone already dueling can't be challenged again.
-#[test]
-fn already_dueling_refuses() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    drain(&mut oa);
-
-    challenge(&mut world, A_CID, B);
-    assert!(has_sm(
-        &drain(&mut oa),
-        server_packets::sm_ids::YOU_ARE_UNABLE_TO_REQUEST_A_DUEL_AT_THIS_TIME
-    ));
-}
-
-/// Too far apart to hear the challenge.
-#[test]
-fn out_of_range_refuses() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    world.position_mut(B).x = 9000;
-    drain(&mut oa);
-
-    challenge(&mut world, A_CID, B);
-
-    assert!(!has_requester(&world, B));
-    assert!(has_sm(
-        &drain(&mut oa),
-        server_packets::sm_ids::C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE
-    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -229,8 +229,8 @@ fn out_of_range_refuses() {
 fn countdown_runs_down_and_starts() {
     let (mut world, _db, _l) = cast_test_world();
     let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
+    challenge(&mut world, A_CID, B, false);
+    answer(&mut world, B_CID, false, ACCEPT);
     drain(&mut oa);
 
     // Five countdown steps take it to zero and start the duel.
@@ -265,10 +265,7 @@ fn countdown_runs_down_and_starts() {
 #[test]
 fn surrender_ends_the_duel() {
     let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    advance_ticks(&mut world, TO_START);
+    let (mut oa, _ob) = fighting(&mut world);
     drain(&mut oa);
 
     duel::handle_request_duel_surrender(&mut world, B_CID);
@@ -286,36 +283,39 @@ fn surrender_ends_the_duel() {
     ));
 }
 
-/// **A duel never kills.** The losing blow stops at 1 HP and declares the
-/// other side winner (`onPlayerDefeat`); the next condition check ends the
-/// duel — the loser is alive and restored afterwards.
+/// **A duel never kills.** Any lethal damage to a duellist ends in defeat, a
+/// monster's too (`newHp <= 0` with `isInDuel()`, whoever the attacker): the
+/// blow stops at 1 HP and declares the other side winner (`onPlayerDefeat`);
+/// the next condition check ends the duel — the loser is alive and restored
+/// afterwards.
 #[test]
-fn losing_blow_does_not_kill() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    advance_ticks(&mut world, TO_START);
+fn a_lethal_blow_is_a_defeat_not_a_death() {
+    for (who, attacker) in [("the opponent", A), ("a monster", NPC_OID)] {
+        let (mut world, _db, _l) = cast_test_world();
+        let (_oa, _ob) = fighting(&mut world);
+        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
 
-    // A blow far exceeding B's remaining CP and HP.
-    let huge = world.vitals(B).max_hp as f64 * 100.0;
-    combat::apply_physical_damage(&mut world, A, B, huge, combat::DamageHit::default());
+        // A blow far exceeding B's remaining CP and HP.
+        let huge = world.vitals(B).max_hp as f64 * 100.0;
+        if attacker == A {
+            combat::apply_physical_damage(&mut world, A, B, huge, combat::DamageHit::default());
+        } else {
+            combat::player_receive_damage(&mut world, B, attacker, huge);
+        }
 
-    let v = world.vitals(B);
-    assert!(!v.dead, "the duel loser is not killed");
-    assert_eq!(v.cur_hp, 1.0, "stopped at 1 HP");
-    let id = *world
-        .duels
-        .keys()
-        .next()
-        .expect("still running until the check");
-    assert_eq!(world.duels[&id].winner_team, 1, "A declared winner");
+        let v = world.vitals(B);
+        assert!(!v.dead, "{who}: the duel loser is not killed");
+        assert_eq!(v.cur_hp, 1.0, "{who}: stopped at 1 HP");
+        let duel = world.duels.values().next();
+        let duel = duel.expect("still running until the check");
+        assert_eq!(duel.winner_team, 1, "{who}: A declared winner");
 
-    advance_ticks(&mut world, TO_DECIDED_END);
-    assert!(world.duels.is_empty(), "the duel ended");
-    // Restored on the way out.
-    let v = world.vitals(B);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "the loser is restored");
+        advance_ticks(&mut world, TO_DECIDED_END);
+        assert!(world.duels.is_empty(), "{who}: the duel ended");
+        // Restored on the way out.
+        let v = world.vitals(B);
+        assert_eq!(v.cur_hp, v.max_hp as f64, "{who}: the loser is restored");
+    }
 }
 
 /// `PlayerStatus.reduceHp`: CP soaks a duel blow first. A hit that CP
@@ -324,10 +324,7 @@ fn losing_blow_does_not_kill() {
 #[test]
 fn a_blow_cp_soaks_is_no_defeat() {
     let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    advance_ticks(&mut world, TO_START);
+    let (_oa, _ob) = fighting(&mut world);
     world.vitals_mut(B).cur_hp = 10.0;
     {
         let pv = world.comp_mut::<PlayerVitals>(B);
@@ -341,34 +338,12 @@ fn a_blow_cp_soaks_is_no_defeat() {
     assert!(d.defeated.is_empty());
 }
 
-/// Any lethal damage to a duellist ends in defeat, not death — a monster's
-/// too (`newHp <= 0` with `isInDuel()`, whoever the attacker).
-#[test]
-fn a_monsters_lethal_blow_is_a_duel_defeat() {
-    let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    advance_ticks(&mut world, TO_START);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
-    let huge = world.vitals(B).max_hp as f64 * 100.0;
-
-    combat::player_receive_damage(&mut world, B, NPC_OID, huge);
-    let v = world.vitals(B);
-    assert!(!v.dead);
-    assert_eq!(v.cur_hp, 1.0);
-    assert_eq!(world.duels.values().next().unwrap().winner_team, 1);
-}
-
 /// `DUELSTATE_DEAD`: once knocked out, a duellist takes no more damage from
 /// a player.
 #[test]
 fn a_defeated_duellist_takes_no_more_player_damage() {
     let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    advance_ticks(&mut world, TO_START);
+    let (_oa, _ob) = fighting(&mut world);
     let huge = world.vitals(B).max_hp as f64 * 100.0;
     combat::player_receive_damage(&mut world, B, A, huge);
     assert_eq!(world.vitals(B).cur_hp, 1.0);
@@ -386,11 +361,8 @@ fn a_defeated_duellist_takes_no_more_player_damage() {
 fn an_outside_hit_interrupts_the_duel() {
     for outsider_hits in [true, false] {
         let (mut world, _db, _l) = cast_test_world();
-        let (_oa, _ob) = duelists(&mut world);
+        let (_oa, _ob) = fighting(&mut world);
         let _oc = ingame_caster(&mut world, 3, 2003, 50, 0);
-        challenge(&mut world, A_CID, B);
-        answer(&mut world, B_CID, true);
-        advance_ticks(&mut world, TO_START);
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
         let id = *world.duels.keys().next().unwrap();
 
@@ -415,10 +387,7 @@ fn an_outside_hit_interrupts_the_duel() {
 #[test]
 fn drifting_apart_cancels() {
     let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
-    advance_ticks(&mut world, TO_START);
+    let (mut oa, _ob) = fighting(&mut world);
     drain(&mut oa);
 
     world.position_mut(B).x = 50_000;
@@ -436,8 +405,8 @@ fn drifting_apart_cancels() {
 fn ending_clears_the_duel_state() {
     let (mut world, _db, _l) = cast_test_world();
     let (_oa, _ob) = duelists(&mut world);
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
+    challenge(&mut world, A_CID, B, false);
+    answer(&mut world, B_CID, false, ACCEPT);
     let duel_id = *world.duels.keys().next().unwrap();
 
     duel::end_duel(&mut world, duel_id, DuelResult::Canceled);
@@ -461,8 +430,8 @@ fn duel_end_restores_the_preduel_snapshot() {
         v.cur_mp = v.max_mp as f64 * 0.4;
         (v.cur_hp, v.cur_mp)
     };
-    challenge(&mut world, A_CID, B);
-    answer(&mut world, B_CID, true);
+    challenge(&mut world, A_CID, B, false);
+    answer(&mut world, B_CID, false, ACCEPT);
     let duel_id = *world.duels.keys().next().expect("duel created");
     advance_ticks(&mut world, TO_START);
 
@@ -495,49 +464,24 @@ fn duel_end_restores_the_preduel_snapshot() {
 /// end restores vitals, teleports everyone back and tears the instance down.
 #[test]
 fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
-    use data::model::components::social::PartyRef;
     use data::model::components::space::InstanceId;
     let (mut world, ..) = test_world();
-    let _ra = ingame_caster(&mut world, 1, 2001, 0, 0);
-    let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);
-    let mut rb = ingame_caster(&mut world, 3, 2003, 100, 0);
-    let _rb2 = ingame_caster(&mut world, 4, 2004, 150, 0);
-    for oid in [2001, 2002, 2003, 2004] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
-    // Two parties: A leads 2001+2002, B leads 2003+2004.
-    for (leader, member) in [(2001, 2002), (2003, 2004)] {
-        let pid = world.next_party_id;
-        world.next_party_id += 1;
-        let seq = world.next_request_seq();
-        world.parties.insert(
-            pid,
-            model::party::Party::new(leader, LootRule::FindersKeepers, seq),
-        );
-        world.objects.add_components(&leader, PartyRef(pid));
-        crate::game_loop::party::add_party_member(&mut world, pid, member);
-    }
+    let [_ra, _ra2, mut rb, _rb2] = two_parties(&mut world);
     drain(&mut rb);
 
     // Leader A challenges MEMBER 2004 — the ask must land on leader B (2003).
-    let mut w = PacketWriter::new();
-    w.write_string(&name_of(&world, 2004));
-    w.write_i32(1); // party duel
-    duel::handle_request_duel_start(&mut world, 1, &w.into_bytes());
+    challenge(&mut world, 1, 2004, true);
     assert!(
         has_requester(&world, 2003),
         "the target party's leader got the ask"
     );
-    assert!(!drain(&mut rb).is_empty(), "ExDuelAskStart to leader B");
+    assert!(
+        got(&drain(&mut rb), server_packets::opcodes::EX_DUEL_ASK_START),
+        "ExDuelAskStart to leader B"
+    );
 
     // Leader B accepts; the countdown starts with everyone locked in.
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(&mut world, 3, &w.into_bytes());
+    answer(&mut world, 3, true, ACCEPT);
     for oid in [2001, 2002, 2003, 2004] {
         assert!(world.objects.has_component::<DuelRef>(&oid), "{oid} locked");
     }
@@ -596,43 +540,10 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
 /// Any member may surrender a party duel — the whole team forfeits.
 #[test]
 fn a_member_surrender_forfeits_the_whole_party_duel() {
-    use data::model::components::social::PartyRef;
     let (mut world, ..) = test_world();
-    let mut ra = ingame_caster(&mut world, 1, 2001, 0, 0);
-    let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);
-    let _rb = ingame_caster(&mut world, 3, 2003, 100, 0);
-    for oid in [2001, 2002, 2003] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
-    let pid = world.next_party_id;
-    world.next_party_id += 1;
-    let seq = world.next_request_seq();
-    world.parties.insert(
-        pid,
-        model::party::Party::new(2001, LootRule::FindersKeepers, seq),
-    );
-    world.objects.add_components(&2001, PartyRef(pid));
-    crate::game_loop::party::add_party_member(&mut world, pid, 2002);
-    let pid2 = world.next_party_id;
-    world.next_party_id += 1;
-    let seq2 = world.next_request_seq();
-    world.parties.insert(
-        pid2,
-        model::party::Party::new(2003, LootRule::FindersKeepers, seq2),
-    );
-    world.objects.add_components(&2003, PartyRef(pid2));
-
-    let mut w = PacketWriter::new();
-    w.write_string(&name_of(&world, 2003));
-    w.write_i32(1);
-    duel::handle_request_duel_start(&mut world, 1, &w.into_bytes());
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(&mut world, 3, &w.into_bytes());
+    let [mut ra, _ra2, _rb, _rb2] = two_parties(&mut world);
+    challenge(&mut world, 1, 2003, true);
+    answer(&mut world, 3, true, ACCEPT);
     world.force_roll(0);
     advance_ticks(&mut world, 31 + 200 + 31);
     let duel_id = *world.duels.keys().next().unwrap();
@@ -646,7 +557,9 @@ fn a_member_surrender_forfeits_the_whole_party_duel() {
     assert!(world.duels.is_empty(), "the surrender ended the duel");
     let won = server_packets::system_message_with(
         server_packets::sm_ids::C1_S_PARTY_HAS_WON_THE_DUEL,
-        &[server_packets::SmParam::PlayerName(name_of(&world, 2003))],
+        &[server_packets::SmParam::PlayerName(
+            world.player(2003).name.clone(),
+        )],
     );
     assert!(drain(&mut ra).contains(&won), "team B's leader is named");
 }

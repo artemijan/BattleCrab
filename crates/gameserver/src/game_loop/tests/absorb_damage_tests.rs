@@ -21,15 +21,11 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn set_hp(world: &mut World, hp: f64) {
+/// `hp` of 5000, and no CP to soak a hit first.
+fn set_hp_without_cp(world: &mut World, hp: f64) {
     let v = world.vitals_mut(PLAYER);
     (v.max_hp, v.cur_hp) = (5000, hp);
-    let p = world.comp_mut::<PlayerVitals>(PLAYER);
-    p.cur_cp = 0.0;
-}
-
-fn hp(world: &World) -> f64 {
-    world.vitals(PLAYER).cur_hp
+    world.comp_mut::<PlayerVitals>(PLAYER).cur_cp = 0.0;
 }
 
 fn max_hp(world: &World) -> f64 {
@@ -40,7 +36,8 @@ fn buffed(world: &World, id: i32) -> bool {
     crate::game_loop::skills::abnormal::has_buff(world, PLAYER, id)
 }
 
-fn hit(world: &mut World, damage: f64, hit: DamageHit) {
+/// The monster's blow.
+fn mob_hits(world: &mut World, damage: f64, hit: DamageHit) {
     combat::apply_physical_damage(world, MOB, PLAYER, damage, hit);
 }
 
@@ -76,16 +73,16 @@ fn the_barrier_soaks_until_its_pool_runs_out() {
     let (mut world, _rx) = world();
     let s = barrier(&mut world);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
-    set_hp(&mut world, 3000.0);
+    set_hp_without_cp(&mut world, 3000.0);
 
-    hit(&mut world, 30.0, DamageHit::default());
-    assert_eq!(hp(&world), 3000.0);
+    mob_hits(&mut world, 30.0, DamageHit::default());
+    assert_eq!(hp(&world, PLAYER), 3000.0);
     assert!(buffed(&world, BARRIER));
 
     // The buff's exit recomputes the max pools ahead of the 10 that lands.
-    hit(&mut world, 30.0, DamageHit::default());
+    mob_hits(&mut world, 30.0, DamageHit::default());
     assert!(!buffed(&world, BARRIER));
-    assert_eq!(hp(&world), max_hp(&world).min(3000.0) - 10.0);
+    assert_eq!(hp(&world, PLAYER), max_hp(&world).min(3000.0) - 10.0);
 }
 
 /// "DOT effects are not taken into account": a tick goes straight through.
@@ -94,8 +91,8 @@ fn a_dot_tick_passes_the_barrier() {
     let (mut world, _rx) = world();
     let s = barrier(&mut world);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
-    set_hp(&mut world, 3000.0);
-    hit(
+    set_hp_without_cp(&mut world, 3000.0);
+    mob_hits(
         &mut world,
         40.0,
         DamageHit {
@@ -103,7 +100,7 @@ fn a_dot_tick_passes_the_barrier() {
             ..Default::default()
         },
     );
-    assert_eq!(hp(&world), 2960.0);
+    assert_eq!(hp(&world, PLAYER), 2960.0);
     assert!(buffed(&world, BARRIER));
 }
 
@@ -125,18 +122,18 @@ fn shillien_protection_cheats_one_death() {
     let s = listener_buff(&mut world, SHILLIEN_PROTECTION, effect);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
     assert!(buffed(&world, SHILLIEN_PROTECTION));
-    set_hp(&mut world, 100.0);
+    set_hp_without_cp(&mut world, 100.0);
     world.vitals_mut(PLAYER).cur_mp = 1.0;
 
-    hit(&mut world, 500.0, DamageHit::default());
+    mob_hits(&mut world, 500.0, DamageHit::default());
     assert!(!buffed(&world, SHILLIEN_PROTECTION));
     let v = world.vitals(PLAYER);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, f64::from(v.max_hp));
     assert_eq!(v.cur_mp, f64::from(v.max_mp));
 
-    set_hp(&mut world, 100.0);
-    hit(&mut world, 500.0, DamageHit::default());
+    set_hp_without_cp(&mut world, 100.0);
+    mob_hits(&mut world, 500.0, DamageHit::default());
     assert!(world.vitals(PLAYER).dead);
 }
 
@@ -159,9 +156,9 @@ fn a_partial_cheat_death_restores_its_share() {
     };
     let s = listener_buff(&mut world, SHILLIEN_PROTECTION, effect);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
-    set_hp(&mut world, 100.0);
+    set_hp_without_cp(&mut world, 100.0);
 
-    hit(&mut world, 500.0, DamageHit::default());
+    mob_hits(&mut world, 500.0, DamageHit::default());
     let v = world.vitals(PLAYER);
     assert!(!v.dead);
     assert_eq!(v.cur_hp, 3500.0);

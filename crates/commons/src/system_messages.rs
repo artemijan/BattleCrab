@@ -268,30 +268,16 @@ pub fn by_name(name: &str) -> Option<&'static MessageInfo> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_table_is_populated_and_ids_are_unique() {
-        assert!(generated::ALL.len() > 5000, "{}", generated::ALL.len());
-        let mut ids: Vec<i32> = generated::ALL.iter().map(|m| m.id).collect();
-        ids.sort_unstable();
-        let before = ids.len();
-        ids.dedup();
-        assert_eq!(ids.len(), before, "duplicate message ids in the table");
-    }
-
-    #[test]
-    fn names_are_unique_too() {
-        let mut names: Vec<&str> = generated::ALL.iter().map(|m| m.name).collect();
-        names.sort_unstable();
-        let before = names.len();
-        names.dedup();
-        assert_eq!(names.len(), before, "duplicate message names");
-    }
-
-    /// The count in the table must match what the name implies, since that is
+    /// The count of parameters must match what the name implies, since that is
     /// what the generated constructors enforce.
     #[test]
-    fn declared_param_counts_match_the_names() {
+    fn the_table_has_unique_ids_and_names_and_the_right_param_counts() {
+        use std::collections::HashSet;
+        assert!(generated::ALL.len() > 5000, "{}", generated::ALL.len());
+        let (mut ids, mut names) = (HashSet::new(), HashSet::new());
         for m in generated::ALL {
+            assert!(ids.insert(m.id), "duplicate id {} ({})", m.id, m.name);
+            assert!(names.insert(m.name), "duplicate name {}", m.name);
             assert_eq!(m.params, arity(m.name), "{}", m.name);
         }
     }

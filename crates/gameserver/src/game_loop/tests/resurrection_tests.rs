@@ -86,52 +86,33 @@ fn restore_percent_matches_javas_formula_including_the_plus_twenty_jump() {
 // The proposal
 // ---------------------------------------------------------------------------
 
-/// A proposal does **not** revive — it only puts the request on the corpse.
+/// A proposal does **not** revive — it only puts the request on the corpse. A
+/// living player is never proposed to, and a second proposal while one is
+/// outstanding is refused — what stops two clerics from racing.
 #[test]
-fn a_proposal_does_not_revive_by_itself() {
+fn a_proposal_waits_on_a_corpse_and_keeps_out_the_next() {
     let (mut world, _db, _l) = cast_test_world();
     let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
-    kill(&mut world, CORPSE, 10_000);
 
     revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
-
-    assert!(is_dead(&world, CORPSE), "still dead until they accept");
     assert!(
-        world.player(CORPSE).revive_request.is_some(),
-        "but the proposal is recorded"
+        world.player(CORPSE).revive_request.is_none(),
+        "a living player gets no proposal"
     );
-}
 
-/// A second proposal while one is outstanding is refused — what stops two
-/// clerics from racing.
-#[test]
-fn a_second_proposal_is_refused_while_one_is_pending() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
-    let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     kill(&mut world, CORPSE, 10_000);
-
     revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
+    assert!(is_dead(&world, CORPSE), "still dead until they accept");
     let first = world.player(CORPSE).revive_request;
-    revive_request(&mut world, REVIVER, CORPSE, 90, 10, 10, 0, 1016, 0);
-    let second = world.player(CORPSE).revive_request;
+    assert!(first.is_some(), "but the proposal is recorded");
 
+    revive_request(&mut world, REVIVER, CORPSE, 90, 10, 10, 0, 1016, 0);
     assert_eq!(
-        first, second,
+        world.player(CORPSE).revive_request,
+        first,
         "the pending proposal is untouched by the second attempt"
     );
-}
-
-/// A living player is never proposed to.
-#[test]
-fn a_living_player_gets_no_proposal() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
-    let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
-
-    revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
-    assert!(world.player(CORPSE).revive_request.is_none());
 }
 
 // ---------------------------------------------------------------------------
@@ -306,44 +287,38 @@ fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, r)
 }
 
-fn set_clan(world: &mut World, oid: i32, clan_id: i32) {
-    world.player_mut(oid).clan_id = clan_id;
-}
-
 fn proposed(world: &World) -> bool {
     world.player(CORPSE).revive_request.is_some()
 }
 
 /// **A single-target resurrection never works on a battlefield.** Java's
 /// `PcBody` target handler refuses a dead player inside a running siege's
-/// zone.
+/// zone, with the one battleground line whoever lies there.
 #[test]
 fn a_normal_resurrection_is_refused_during_a_siege() {
-    let (mut world, _rx) = battlefield();
-    revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
-    assert!(
-        !proposed(&world),
-        "no dialog was put in front of the corpse"
-    );
-}
-
-/// The refusal reads the one battleground line, whoever lies there.
-#[test]
-fn the_refusal_reads_the_battleground_line() {
     use network::server_packets::sm_ids;
 
-    let refusal = |setup: &dyn Fn(&mut World)| {
+    for (corpse, clan) in [
+        ("clanless", 0),
+        ("the owner's", 500),
+        ("an attacker's", 700),
+    ] {
         let (mut world, mut rx) = battlefield();
-        setup(&mut world);
+        world.player_mut(CORPSE).clan_id = clan;
         drain(&mut rx);
         revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-    };
-    let line =
-        sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE;
-    assert!(refusal(&|_w| {}).contains(&line));
-    assert!(refusal(&|w| set_clan(w, CORPSE, 500)).contains(&line));
-    assert!(refusal(&|w| set_clan(w, CORPSE, 700)).contains(&line));
+        assert!(
+            !proposed(&world),
+            "no dialog was put in front of the corpse: {corpse}"
+        );
+        assert!(
+            has_sm(
+                &drain(&mut rx),
+                sm_ids::IT_IS_NOT_POSSIBLE_TO_RESURRECT_IN_BATTLEGROUNDS_WHERE_A_SIEGE_WAR_IS_TAKING_PLACE
+            ),
+            "{corpse}"
+        );
+    }
 }
 
 /// **Two things get through**: the Blessed Scroll of Resurrection

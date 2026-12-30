@@ -74,26 +74,12 @@ async fn register_game_server(
     desired_id: u8,
     port: u16,
 ) -> SimGameServer {
-    let (mut gs, modulus) = open_link(gs_addr).await;
-
-    // BlowFishKey: RSA-encrypt a fresh 16-byte key into a 64-byte block.
     let mut new_key = [0u8; 16];
     new_key[0] = 0x42;
     for (i, b) in new_key.iter_mut().enumerate().skip(1) {
         *b = (i as u8).wrapping_mul(29).wrapping_add(3);
     }
-    let mut plain = [0u8; 64];
-    plain[48..].copy_from_slice(&new_key);
-    let c = BigUint::from_bytes_be(&plain).modpow(&BigUint::from(65537u32), &modulus);
-    let mut block = vec![0u8; 64];
-    let cb = c.to_bytes_be();
-    block[64 - cb.len()..].copy_from_slice(&cb);
-
-    let mut w = PacketWriter::new();
-    w.write_u8(0x00);
-    w.write_i32(block.len() as i32);
-    w.write_bytes(&block);
-    gs.send(w.into_bytes()).await;
+    let mut gs = connect_with_key(gs_addr, &new_key).await;
     gs.crypt = NewCrypt::new(&new_key);
 
     // GameServerAuth (AuthRequest sender layout).
@@ -262,33 +248,8 @@ async fn wrong_hexid_rejected() {
     config.accept_new_gameserver = false;
     let server = start_server(config).await;
 
-    let stream = TcpStream::connect(server.gs_addr).await.unwrap();
-    let (read, write) = stream.into_split();
-    let mut gs = SimGameServer {
-        read,
-        write,
-        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
-    };
-
-    let init = gs.recv().await.expect("no InitLS");
-    let mut r = PacketReader::new(&init);
-    r.read_u8();
-    r.read_i32();
-    let key_len = r.read_i32().unwrap() as usize;
-    let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
-
     let new_key = [0x11u8; 16];
-    let mut plain = [0u8; 64];
-    plain[48..].copy_from_slice(&new_key);
-    let c = BigUint::from_bytes_be(&plain).modpow(&BigUint::from(65537u32), &modulus);
-    let mut block = vec![0u8; 64];
-    let cb = c.to_bytes_be();
-    block[64 - cb.len()..].copy_from_slice(&cb);
-    let mut w = PacketWriter::new();
-    w.write_u8(0x00);
-    w.write_i32(block.len() as i32);
-    w.write_bytes(&block);
-    gs.send(w.into_bytes()).await;
+    let mut gs = connect_with_key(server.gs_addr, &new_key).await;
     gs.crypt = NewCrypt::new(&new_key);
 
     // Auth with a hexid that doesn't match server 1's registration.
@@ -473,15 +434,7 @@ async fn a_link_that_does_not_register_is_closed() {
     let server = start_server_with(test_config(), timeouts).await;
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
 
-    let stream = TcpStream::connect(server.gs_addr).await.unwrap();
-    let (read, write) = stream.into_split();
-    let mut silent = SimGameServer {
-        read,
-        write,
-        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
-    };
-    let init = silent.recv().await.expect("no InitLS");
-    assert_eq!(init[0], 0x00, "InitLS opcode");
+    let (silent, _) = open_link(server.gs_addr).await;
     let half_way = connect_with_key(server.gs_addr, &[0x11; 16]).await;
     for (mut link, case) in [(silent, "silent"), (half_way, "half way")] {
         let closed = tokio::time::timeout(Duration::from_secs(10), link.recv()).await;

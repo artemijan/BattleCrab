@@ -401,6 +401,24 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
     (only_diff(&ui_on, &ui_off), only_diff(&ci_on, &ci_off))
 }
 
+/// The glow bytes of the newest `UserInfo` the player got and the newest
+/// `CharInfo` the onlooker did. (`CharInfo` is coalesced 50 ms out, so the
+/// scheduler ticks first.)
+fn glow(
+    world: &mut World,
+    (in_user_info, in_char_info): (usize, usize),
+    own_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    onlooker_rx: &mut UnboundedReceiver<bytes::Bytes>,
+) -> (u8, u8) {
+    advance_ticks(world, 1);
+    let newest = |rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8| {
+        drain(rx).into_iter().rfind(|p| p[0] == opcode).unwrap()
+    };
+    let user_info = newest(own_rx, 0x32);
+    let char_info = newest(onlooker_rx, server_packets::opcodes::CHAR_INFO);
+    (user_info[in_user_info], char_info[in_char_info])
+}
+
 /// **The hero glow survives mounting.** Java writes the glow byte as
 /// `isHero() || (isGM() && GM_HERO_AURA)` in *both* `UserInfo` (the rider's
 /// own client) and `CharInfo` (everyone else's), and `Player.mount` neither
@@ -410,88 +428,46 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
 /// flag is on the wire in every state, mounted included.
 #[test]
 fn hero_glow_survives_mount_for_gm_and_hero() {
-    let (mut world, ..) = admin_world();
-    world.data.pet_data = dist::pets_owned();
-    world.data.npc_data = dist::npcs_owned();
-    world.data.gm.hero_aura = true;
+    use crate::game_loop::admin::{hero, mounts};
+    const RIDER: i32 = 8940;
+    for (who, access) in [("GM", 100), ("hero", 0)] {
+        let (mut world, ..) = admin_world();
+        world.data.pet_data = dist::pets_owned();
+        world.data.npc_data = dist::npcs_owned();
+        world.data.gm.hero_aura = true;
+        let mut own_rx = ingame_player_access(&mut world, 1, RIDER, access);
+        let mut onlooker_rx = ingame_player_access(&mut world, 2, 8942, 0);
+        let is_gm = who == "GM";
+        if !is_gm {
+            hero::set_hero(&mut world, RIDER, true);
+        }
+        assert!(world.player(RIDER).hero_aura, "the {who} glows");
+        let at = glow_offsets(&mut world, RIDER);
 
-    // The GM (glow from GMHeroAura) and a plain player crowned hero, plus an
-    // onlooker whose client receives their CharInfo.
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8940, 100);
-    let mut hero_rx = ingame_player_access(&mut world, 2, 8941, 0);
-    let mut ob_rx = ingame_player_access(&mut world, 3, 8942, 0);
-    crate::game_loop::admin::hero::set_hero(&mut world, 8941, true);
-    assert!(
-        world.player(8941).hero_aura,
-        "a crowned hero glows without being a GM"
-    );
-    drain(&mut gm_rx);
-    drain(&mut hero_rx);
-    drain(&mut ob_rx);
+        crate::game_loop::character::player_info::broadcast_user_info(&mut world, RIDER);
+        let on_foot = glow(&mut world, at, &mut own_rx, &mut onlooker_rx);
+        assert_eq!(on_foot, (1, 1), "{who}: on foot");
 
-    // The GM rides via `//ride_wyvern`; the hero has no admin rights, so they
-    // take the script path the WyvernManager uses (Java `Player.mount`).
-    for (is_gm, oid, own_rx) in [(true, 8940i32, &mut gm_rx), (false, 8941, &mut hero_rx)] {
-        let (ui_off, ci_off) = glow_offsets(&mut world, oid);
-        // Unmounted baseline. (`CharInfo` is coalesced 50 ms out, so tick
-        // the scheduler before draining the onlooker.)
-        crate::game_loop::character::player_info::broadcast_user_info(&mut world, oid);
-        advance_ticks(&mut world, 1);
-        let (ui, ci) = (
-            drain(own_rx).into_iter().find(|p| p[0] == 0x32).unwrap(),
-            drain(&mut ob_rx)
-                .into_iter()
-                .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
-                .unwrap(),
-        );
-        assert_eq!((ui[ui_off], ci[ci_off]), (1, 1), "{oid}: glows on foot");
-
-        // On the wyvern: the mount swaps speeds/collision, the glow stays.
+        // The GM rides via `//ride_wyvern`; the hero has no admin rights, so
+        // they take the script path the WyvernManager uses (Java
+        // `Player.mount`). The mount swaps speeds/collision, the glow stays.
         if is_gm {
             gm(&mut world, 1, "ride_wyvern");
         } else {
-            crate::game_loop::admin::mounts::mount_player(&mut world, oid, 12621, 2);
+            mounts::mount_player(&mut world, RIDER, 12621, 2);
         }
-        assert!(world.player(oid).is_flying(), "{oid}: on the wyvern");
-        fn drain_ob_and_own(
-            own_rx: &mut UnboundedReceiver<bytes::Bytes>,
-            ob_rx: &mut UnboundedReceiver<bytes::Bytes>,
-        ) -> (Vec<u8>, Vec<u8>) {
-            (
-                drain(own_rx)
-                    .into_iter()
-                    .rev()
-                    .find(|p| p[0] == 0x32)
-                    .unwrap(),
-                drain(ob_rx)
-                    .into_iter()
-                    .rev()
-                    .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
-                    .unwrap(),
-            )
-        }
-        advance_ticks(&mut world, 1);
-        let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
-        assert_eq!(
-            (ui[ui_off], ci[ci_off]),
-            (1, 1),
-            "{oid}: the glow byte is still set while mounted"
-        );
+        assert!(world.player(RIDER).is_flying(), "{who}: on the wyvern");
+        let mounted = glow(&mut world, at, &mut own_rx, &mut onlooker_rx);
+        assert_eq!(mounted, (1, 1), "{who}: while mounted");
 
-        // And after landing.
         if is_gm {
             gm(&mut world, 1, "unride");
         } else {
-            crate::game_loop::admin::mounts::dismount(&mut world, oid);
+            mounts::dismount(&mut world, RIDER);
         }
-        assert_eq!(world.player(oid).mount_type, 0, "{oid}: dismounted");
-        advance_ticks(&mut world, 1);
-        let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
-        assert_eq!(
-            (ui[ui_off], ci[ci_off]),
-            (1, 1),
-            "{oid}: the glow byte survives the dismount"
-        );
+        assert_eq!(world.player(RIDER).mount_type, 0, "{who}: dismounted");
+        let landed = glow(&mut world, at, &mut own_rx, &mut onlooker_rx);
+        assert_eq!(landed, (1, 1), "{who}: after the dismount");
     }
 }
 

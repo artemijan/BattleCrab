@@ -2,30 +2,53 @@
 
 use super::*;
 
-use crate::game_loop::npc::bosses::grand_boss::{ALIVE, DEAD};
+use crate::game_loop::npc::bosses::grand_boss::{self, ALIVE, DEAD};
+use crate::game_loop::scheduler::ScheduledTask;
+use data::model::grand_boss::GrandBoss;
 
 /// Queen Ant — the first boss this drives.
 const QUEEN: i32 = 29001;
 const QUEEN_OID: i32 = NPC_OID + 60;
 
-fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    register_npc_hp(&mut world, QUEEN, "GrandBoss", 40, 100_000.0);
-    world.grand_bosses.insert(
-        QUEEN,
-        model::grand_boss::GrandBoss {
-            loc_x: -21610,
-            loc_y: 181594,
-            loc_z: -5734,
-            status: ALIVE,
-            ..test_grand_boss(QUEEN)
-        },
-    );
-    (world, db, l)
+/// `boss_id`'s row: alive, at `(x, y, z)`.
+fn alive_row(boss_id: i32, (x, y, z): (i32, i32, i32)) -> GrandBoss {
+    GrandBoss {
+        loc_x: x,
+        loc_y: y,
+        loc_z: z,
+        status: ALIVE,
+        ..test_grand_boss(boss_id)
+    }
 }
 
-fn boss_alive_in_world(world: &mut World) -> bool {
-    npc_count(world, QUEEN) > 0
+/// The nest, where the Queen's row puts her.
+const NEST: (i32, i32, i32) = (-21610, 181594, -5734);
+
+/// A world that knows `boss_id` by a live row at `spot`; nobody is spawned.
+fn world_with_boss(boss_id: i32, spot: (i32, i32, i32)) -> World {
+    let (mut world, ..) = combat_test_world();
+    register_npc_hp(&mut world, boss_id, "GrandBoss", 40, 100_000.0);
+    world.grand_bosses.insert(boss_id, alive_row(boss_id, spot));
+    world
+}
+
+/// [`world_with_boss`] for the Queen, standing at `spot`.
+fn queen_at(spot: (i32, i32, i32)) -> World {
+    let mut world = world_with_boss(QUEEN, NEST);
+    let (x, y, z) = spot;
+    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, x, y, z);
+    world
+}
+
+/// The Queen's armed unlock timers: the ticks they fire on.
+fn respawn_timers(world: &World) -> Vec<u64> {
+    let pending = world.scheduler.pending_for_test().into_iter();
+    pending
+        .filter(
+            |(_, t)| matches!(t, ScheduledTask::GrandBossRespawn { boss_id } if *boss_id == QUEEN),
+        )
+        .map(|(at, _)| at)
+        .collect()
 }
 
 /// Regression: grand bosses must spawn when their `grandboss_data` row lands as
@@ -34,13 +57,10 @@ fn boss_alive_in_world(world: &mut World) -> bool {
 #[test]
 fn grand_bosses_spawn_when_their_data_arrives() {
     let (mut world, _db, _l) = combat_test_world();
-    let mut t = data::npc_data::default_template(QUEEN);
-    t.type_name = "GrandBoss".into();
-    t.base_hp_max = 100_000.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_hp(&mut world, QUEEN, "GrandBoss", 40, 100_000.0);
     assert!(world.grand_bosses.is_empty());
     assert!(
-        !boss_alive_in_world(&mut world),
+        npc_count(&mut world, QUEEN) == 0,
         "nothing spawned before the data arrives"
     );
 
@@ -49,47 +69,26 @@ fn grand_bosses_spawn_when_their_data_arrives() {
     handle_db_event(
         &mut world,
         DbEvent::GrandBossesLoaded {
-            bosses: vec![model::grand_boss::GrandBoss {
-                loc_x: -21610,
-                loc_y: 181594,
-                loc_z: -5734,
-                status: ALIVE,
-                ..test_grand_boss(QUEEN)
-            }],
+            bosses: vec![alive_row(QUEEN, NEST)],
         },
     );
 
     assert!(
-        boss_alive_in_world(&mut world),
+        npc_count(&mut world, QUEEN) > 0,
         "the Queen spawns once her data lands"
     );
 }
 
-/// Killing a grand boss marks it dead and arms a respawn window — the window
-/// is randomised, so it is asserted as a range, not a value.
-#[test]
-fn killing_a_grand_boss_arms_a_respawn_window() {
-    let (mut world, _db, _l) = boss_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-
-    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
-
-    let b = world.grand_bosses.get(&QUEEN).unwrap();
-    assert_eq!(b.status, DEAD);
-    // Queen Ant: 36 h ± 17 h.
-    let hours = (b.respawn_time - commons::util::now_millis()) as f64 / 3_600_000.0;
-    assert!(
-        (19.0..=53.5).contains(&hours),
-        "respawn within the configured window ({hours:.1} h)"
-    );
-}
-
+/// Killing a grand boss marks it dead, writes the whole row from the registered
+/// boss (`setStatSet`: where its corpse lies, and — `boss.isDead()` — its max
+/// HP/MP, not zero) and arms the unlock.
+///
 /// Round 6: Java draws the spread in milliseconds
 /// (`getRandom(-RANDOM * 3600000, RANDOM * 3600000)`), so the boss can come back
 /// at any minute, not only on the hour. Queen Ant is 36 h ± 17 h: a forced roll
-/// of `r` lands at `19 h + r ms`, and the timer is armed on that tick.
+/// of `r` lands at `19 h + r ms`, in the row and on the timer alike.
 #[test]
-fn the_respawn_spread_is_drawn_in_milliseconds() {
+fn a_kill_stores_the_corpse_and_arms_a_window_drawn_in_milliseconds() {
     let window = data::config::grand_boss::RespawnWindow {
         interval_hours: 36,
         random_hours: 17,
@@ -103,53 +102,70 @@ fn the_respawn_spread_is_drawn_in_milliseconds() {
     assert_eq!(i64::from(asked), range * 2 + 1, "inclusive on both ends");
     assert_eq!(delay, 19 * 3_600_000 + 1_234_567);
 
-    let (mut world, _db, _l) = boss_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
+    let mut world = queen_at((-21000, 181000, -5700));
+    let v = world.vitals(QUEEN_OID);
+    let full = (f64::from(v.max_hp), f64::from(v.max_mp));
     world.force_roll(1_234_567);
     let start = world.tick;
-    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
-    let fire_at = world
-        .scheduler
-        .pending_for_test()
-        .into_iter()
-        .find_map(|(at, t)| {
-            matches!(t, crate::game_loop::scheduler::ScheduledTask::GrandBossRespawn { boss_id } if boss_id == QUEEN)
-                .then_some(at)
-        })
-        .expect("the unlock timer is armed");
-    assert_eq!(fire_at - start, data::model::ticks::ms_to_ticks(delay));
+    let killed_at = commons::util::now_millis();
+    grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+
+    let b = &world.grand_bosses[&QUEEN];
+    assert_eq!(b.status, DEAD);
+    assert_eq!((b.loc_x, b.loc_y, b.loc_z), (-21000, 181000, -5700));
+    assert_eq!((b.current_hp, b.current_mp), full);
+    // The row takes the wall clock, so allow the test a slow minute.
+    let late = b.respawn_time - (killed_at + delay);
+    assert!((0..60_000).contains(&late), "the window, {late} ms off");
+    assert_eq!(
+        respawn_timers(&world),
+        [start + data::model::ticks::ms_to_ticks(delay)],
+        "the unlock timer is armed"
+    );
 }
 
 /// The timer firing brings the boss back, alive and in the world.
 #[test]
 fn the_respawn_timer_brings_the_boss_back() {
-    let (mut world, _db, _l) = boss_world();
-    world.grand_bosses.get_mut(&QUEEN).unwrap().status = DEAD;
-    world.grand_bosses.get_mut(&QUEEN).unwrap().respawn_time = 12_345;
+    let mut world = world_with_boss(QUEEN, NEST);
+    let b = world.grand_bosses.get_mut(&QUEEN).unwrap();
+    (b.status, b.respawn_time) = (DEAD, 12_345);
 
-    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
 
-    assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, ALIVE);
+    let b = &world.grand_bosses[&QUEEN];
+    assert_eq!(b.status, ALIVE);
     assert_eq!(
-        world.grand_bosses.get(&QUEEN).unwrap().respawn_time,
-        12_345,
+        b.respawn_time, 12_345,
         "Java's setStatus(ALIVE) keeps the old window in the row"
     );
-    assert!(
-        boss_alive_in_world(&mut world),
-        "and it is standing in the world"
-    );
+    assert_eq!(npc_count(&mut world, QUEEN), 1, "standing in the world");
+}
+
+/// An administrator's respawn cancels the armed unlock (`cancelQuestTimer`):
+/// left armed, it would bring the boss back early after his next death.
+#[test]
+fn a_respawn_cancels_the_armed_unlock_timer() {
+    let mut world = queen_at((0, 0, 0));
+    world.force_roll(0);
+    grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+    assert_eq!(respawn_timers(&world).len(), 1);
+
+    grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+
+    assert_eq!(world.grand_bosses[&QUEEN].status, ALIVE);
+    assert!(respawn_timers(&world).is_empty(), "no stale unlock left");
 }
 
 /// A respawn for a boss that is already alive must not stack a second one —
 /// a duplicate timer or an admin spawn would otherwise double the boss.
 #[test]
 fn respawning_an_already_alive_boss_is_a_no_op() {
-    let (mut world, _db, _l) = boss_world();
-    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    let mut world = world_with_boss(QUEEN, NEST);
+    grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
 
     let before = npc_count(&mut world, QUEEN);
-    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
     assert_eq!(npc_count(&mut world, QUEEN), before, "no second boss");
 }
 
@@ -157,20 +173,17 @@ fn respawning_an_already_alive_boss_is_a_no_op() {
 /// stored HP — a boss wounded before a restart comes back wounded.
 #[test]
 fn boot_spawns_a_living_boss_with_its_stored_hp() {
-    let (mut world, _db, _l) = boss_world();
+    let mut world = world_with_boss(QUEEN, NEST);
     world.grand_bosses.get_mut(&QUEEN).unwrap().current_hp = 4_242.0;
 
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    grand_boss::resolve_at_boot(&mut world);
 
-    let mut hp = None;
-    world
-        .objects
-        .for_each_mut::<(&model::npc::Npc, &Vitals)>(|(n, v)| {
-            if n.npc_id == QUEEN {
-                hp = Some(v.cur_hp);
-            }
-        });
-    assert_eq!(hp, Some(4_242.0), "came back as wounded as it was left");
+    let oid = *world.npcs_with_id(QUEEN).first().expect("the Queen is up");
+    assert_eq!(
+        hp(&world, oid),
+        4_242.0,
+        "came back as wounded as it was left"
+    );
 }
 
 /// A living boss stands at boot where her `grandboss_data` row says, and is
@@ -185,9 +198,9 @@ fn a_living_boss_stands_at_her_stored_spot_in_its_region() {
         (QUEEN, (-20_000, 180_000, -5_000)),
         (ORFEN, (50_000, 20_000, -4_000)),
     ] {
-        let (mut world, _db, _l) = simple_boss_world(boss_id, spot);
+        let mut world = world_with_boss(boss_id, spot);
 
-        crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+        grand_boss::resolve_at_boot(&mut world);
 
         let oid = *world
             .npcs_with_id(boss_id)
@@ -219,27 +232,23 @@ fn a_living_boss_stands_at_her_stored_spot_in_its_region() {
 /// `DBSpawnManager.load()` for exactly this reason.
 #[test]
 fn respawnall_puts_the_grand_bosses_back() {
-    let (mut world, ..) = boss_world();
+    let mut world = world_with_boss(QUEEN, NEST);
     // The admin command table, which `combat_test_world` does not load — without
     // it the dispatch answers "command does not exist" and the test would pass
     // by never running anything.
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    grand_boss::resolve_at_boot(&mut world);
     assert!(
-        boss_alive_in_world(&mut world),
+        npc_count(&mut world, QUEEN) > 0,
         "the boss starts on the map"
     );
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 7207, 100);
     drain(&mut gm_rx);
-    gm(&mut world, 1, "respawnall");
     // `respawnall` is `confirmDlg="true"` — answer "yes".
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm(&mut world, 1, "respawnall");
+    let yes = dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0);
+    send(&mut world, 1, cop::DLG_ANSWER, yes);
 
     // The command really ran: it tells the GMs so.
     let texts: Vec<String> = drain(&mut gm_rx)
@@ -251,69 +260,40 @@ fn respawnall_puts_the_grand_bosses_back() {
         "//respawnall ran: {texts:?}"
     );
     assert!(
-        boss_alive_in_world(&mut world),
+        npc_count(&mut world, QUEEN) > 0,
         "and the boss is still there afterwards"
     );
 }
 
-/// Boot with a window that **elapsed while the server was down** spawns the
-/// boss immediately. Miss this and the boss stays dead forever: nothing else
-/// can bring it back, because killing it again is impossible.
+/// Boot with a dead boss whose window **elapsed while the server was down**
+/// spawns it immediately. Miss this and the boss stays dead forever: nothing
+/// else can bring it back, because killing it again is impossible. A window
+/// **still running** leaves it dead and waiting — on one timer, even when the
+/// boot resolution runs again (`//respawnall`).
 #[test]
-fn boot_immediately_respawns_a_boss_whose_window_elapsed() {
-    let (mut world, _db, _l) = boss_world();
-    {
+fn boot_brings_a_dead_boss_back_only_when_its_window_is_over() {
+    for (label, left_ms, status, standing, timers) in [
+        ("elapsed", -1000, ALIVE, 1, 0),
+        ("still running", 10 * 3_600_000, DEAD, 0, 1),
+    ] {
+        let mut world = world_with_boss(QUEEN, NEST);
         let b = world.grand_bosses.get_mut(&QUEEN).unwrap();
         b.status = DEAD;
-        b.respawn_time = commons::util::now_millis() - 1000; // expired
+        b.respawn_time = commons::util::now_millis() + left_ms;
+
+        for run in 1..=2 {
+            grand_boss::resolve_at_boot(&mut world);
+            assert_eq!(world.grand_bosses[&QUEEN].status, status, "{label}");
+            if run == 1 {
+                assert_eq!(npc_count(&mut world, QUEEN), standing, "{label}");
+            }
+            assert_eq!(
+                respawn_timers(&world).len(),
+                timers,
+                "{label}: timers after run {run}"
+            );
+        }
     }
-
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
-
-    assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, ALIVE);
-    assert!(
-        boss_alive_in_world(&mut world),
-        "spawned rather than left dead forever"
-    );
-}
-
-/// Boot with a window **still running** leaves the boss dead and waiting.
-#[test]
-fn boot_leaves_a_pending_boss_dead() {
-    let (mut world, _db, _l) = boss_world();
-    {
-        let b = world.grand_bosses.get_mut(&QUEEN).unwrap();
-        b.status = DEAD;
-        b.respawn_time = commons::util::now_millis() + 10 * 3_600_000;
-    }
-
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
-
-    assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, DEAD);
-    assert!(
-        !boss_alive_in_world(&mut world),
-        "still waiting out its window"
-    );
-}
-
-/// A simple boss on the generic lifecycle, alive on its spot.
-fn simple_boss_world(
-    boss_id: i32,
-    (x, y, z): (i32, i32, i32),
-) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    register_npc_hp(&mut world, boss_id, "GrandBoss", 50, 800_000.0);
-    world.grand_bosses.insert(
-        boss_id,
-        model::grand_boss::GrandBoss {
-            loc_x: x,
-            loc_y: y,
-            loc_z: z,
-            status: ALIVE,
-            ..test_grand_boss(boss_id)
-        },
-    );
-    (world, db, l)
 }
 
 /// The simple bosses roar: `BS01_A` broadcast on spawn, `BS02_D` on death —
@@ -321,16 +301,16 @@ fn simple_boss_world(
 #[test]
 fn a_simple_boss_roars_on_spawn_and_on_death() {
     const CORE: i32 = crate::game_loop::npc::bosses::core_boss::CORE;
-    let (mut world, _db, _l) = simple_boss_world(CORE, (17726, 108915, -6480));
+    let mut world = world_with_boss(CORE, (17726, 108915, -6480));
     let mut rx = ingame_player(&mut world, 9, 5001, 17726, 108915, -6480);
 
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    grand_boss::resolve_at_boot(&mut world);
     assert!(
         sound_names(&drain(&mut rx)).contains(&"BS01_A".to_string()),
         "the spawn roar reaches a player in the lair"
     );
 
-    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, CORE);
+    grand_boss::on_grand_boss_killed(&mut world, CORE);
     assert!(
         sound_names(&drain(&mut rx)).contains(&"BS02_D".to_string()),
         "the death roar reaches a player in the lair"
@@ -341,21 +321,12 @@ fn a_simple_boss_roars_on_spawn_and_on_death() {
 /// and silent; his sounds belong to his own cinematic and death tail.
 #[test]
 fn a_cinematic_boss_spawns_silently() {
-    let (mut world, _db, _l) = combat_test_world();
     const ANTHARAS: i32 = 29068;
-    register_npc_kind(&mut world, ANTHARAS, "GrandBoss");
-    world.grand_bosses.insert(
-        ANTHARAS,
-        model::grand_boss::GrandBoss {
-            loc_x: 185708,
-            loc_y: 114298,
-            loc_z: -8221,
-            ..test_grand_boss(ANTHARAS)
-        },
-    );
+    const LAIR: (i32, i32, i32) = (185708, 114298, -8221);
+    let mut world = world_with_boss(ANTHARAS, LAIR);
     let mut rx = ingame_player(&mut world, 9, 5001, 185708, 114298, -8221);
 
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    grand_boss::resolve_at_boot(&mut world);
     assert_eq!(npc_count(&mut world, ANTHARAS), 1, "he did spawn");
     assert_eq!(
         at(&world, 5001),
@@ -400,9 +371,7 @@ fn the_respawn_windows_are_read_from_the_ini() {
 /// `grandboss_data` row are 29068, and a window under 29019 was never found.
 #[test]
 fn each_boss_script_finds_its_own_window() {
-    use crate::game_loop::npc::bosses::{
-        antharas, baium, core_boss, grand_boss, orfen, queen_ant, valakas,
-    };
+    use crate::game_loop::npc::bosses::{antharas, baium, core_boss, orfen, queen_ant, valakas};
     use data::config::GrandBossConfig;
 
     let mut cfg = GrandBossConfig::default();
@@ -446,18 +415,15 @@ fn each_boss_script_finds_its_own_window() {
 /// where and as hurt as it was.
 #[test]
 fn a_live_boss_is_stored_with_its_place_and_health() {
-    let (mut world, _db, _l) = boss_world();
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    let mut world = world_with_boss(QUEEN, NEST);
+    grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(QUEEN).first().expect("the Queen is up");
-    {
-        let p = world.position_mut(oid);
-        p.x = -21_000;
-        p.y = 182_000;
-    }
+    let p = world.position_mut(oid);
+    (p.x, p.y) = (-21_000, 182_000);
     world.vitals_mut(oid).cur_hp = 1_234.0;
 
     let before = world.scheduler.len();
-    crate::game_loop::npc::bosses::grand_boss::handle_store_tick(&mut world);
+    grand_boss::handle_store_tick(&mut world);
 
     let b = world.grand_bosses.get(&QUEEN).unwrap();
     assert_eq!((b.loc_x, b.loc_y), (-21_000, 182_000));

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::commerce::shop;
+use data::admin_data::AccessLevel;
 use data::item_data::ADENA_ID;
 use data::model::components::player::AdminFlags;
 use network::server_packets::sm_ids;
@@ -20,6 +21,12 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let adena = inventory::add_inventory_item(&mut world, P, ADENA_ID, 2_000_000).unwrap()[0];
     drain(&mut rx);
     (world, rx, adena)
+}
+
+/// Give `oid` an access level of its own.
+fn set_access(world: &mut World, oid: i32, access: AccessLevel) {
+    world.player_mut(oid).access_level = access.level;
+    world.data.admin.insert_level_for_test(access);
 }
 
 fn held(world: &World, oid: i32) -> i64 {
@@ -57,15 +64,15 @@ fn an_invulnerable_player_cannot_drop() {
 #[test]
 fn an_access_level_without_transactions_cannot_drop() {
     let (mut world, mut rx, adena) = world();
-    world
-        .data
-        .admin
-        .insert_level_for_test(data::admin_data::AccessLevel {
+    set_access(
+        &mut world,
+        P,
+        AccessLevel {
             level: 30,
             allow_transaction: false,
             ..Default::default()
-        });
-    world.player_mut(P).access_level = 30;
+        },
+    );
     on_packet(&mut world, 1, drop_packet(adena, 10));
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::NOTHING_HAPPENED));
@@ -128,15 +135,15 @@ fn the_item_a_cast_consumes_cannot_be_dropped() {
 fn a_million_adena_drop_warns_the_gms() {
     let (mut world, _rx, adena) = world();
     let mut gm_rx = ingame_player(&mut world, 2, Q, 5000, 5000, -3000);
-    world
-        .data
-        .admin
-        .insert_level_for_test(data::admin_data::AccessLevel {
+    set_access(
+        &mut world,
+        Q,
+        AccessLevel {
             level: 100,
             is_gm: true,
             ..Default::default()
-        });
-    world.player_mut(Q).access_level = 100;
+        },
+    );
     drain(&mut gm_rx);
     on_packet(&mut world, 1, drop_packet(adena, 999_999));
     assert!(
@@ -243,12 +250,7 @@ fn an_open_trade_keeps_the_deposit_fee() {
 #[test]
 fn a_deposit_flood_says_so() {
     let (mut world, mut rx, adena) = world();
-    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
-        &commons::config::PropertiesParser::from_content(
-            "FloodProtector.ini",
-            "FloodProtectorTransactionInterval = 100\n",
-        ),
-    );
+    set_flood_config(&mut world, "FloodProtectorTransactionInterval = 100\n");
     open_private(&mut world);
     stand_at_warehouse_keeper(&mut world, P, NPC_OID);
     deposit(&mut world, &[(adena, 100)]);
@@ -302,12 +304,7 @@ fn potions_of(world: &World) -> i64 {
 #[test]
 fn buying_too_fast_says_so() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
-        &commons::config::PropertiesParser::from_content(
-            "FloodProtector.ini",
-            "FloodProtectorTransactionInterval = 100\n",
-        ),
-    );
+    set_flood_config(&mut world, "FloodProtectorTransactionInterval = 100\n");
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 1)]));
     drain(&mut rx);
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 1)]));
@@ -336,15 +333,15 @@ fn a_criminal_cannot_shop() {
 #[test]
 fn a_gm_shops_with_no_merchant_targeted() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    world
-        .data
-        .admin
-        .insert_level_for_test(data::admin_data::AccessLevel {
+    set_access(
+        &mut world,
+        3001,
+        AccessLevel {
             level: 100,
             is_gm: true,
             ..Default::default()
-        });
-    world.player_mut(3001).access_level = 100;
+        },
+    );
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
     drain(&mut rx);
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(1061, 2)]));
@@ -477,26 +474,39 @@ fn an_overflowing_purchase_locks_the_store() {
     assert_eq!(crystals_of(&world, Q), 0);
 }
 
+/// What bars a buyer, each with its own words, and the sale once neither does.
 #[test]
-fn an_access_level_without_transactions_cannot_buy_from_a_store() {
+fn a_barred_buyer_is_told_why() {
     let (mut world, _seller_rx, _) = world();
     let (crystals, mut buyer_rx) = sell_store(&mut world, 10);
-    world
-        .data
-        .admin
-        .insert_level_for_test(data::admin_data::AccessLevel {
-            level: 30,
-            allow_transaction: false,
-            ..Default::default()
-        });
-    world.player_mut(Q).access_level = 30;
+    let mut refusal = |world: &mut World, text: &str| {
+        drain(&mut buyer_rx);
+        store_buy(world, crystals, 1, 10);
+        let told = drain(&mut buyer_rx).iter().any(|p| contains_utf16(p, text));
+        told && crystals_of(world, Q) == 0
+    };
+
+    let no_transactions = AccessLevel {
+        level: 30,
+        allow_transaction: false,
+        ..Default::default()
+    };
+    set_access(&mut world, Q, no_transactions);
+    assert!(refusal(
+        &mut world,
+        "Transactions are disabled for your Access Level."
+    ));
+    world.player_mut(Q).access_level = 0;
+
+    world.player_mut(Q).on_event = true;
+    assert!(refusal(
+        &mut world,
+        "You cannot open a private store while participating in an event."
+    ));
+    world.player_mut(Q).on_event = false;
+
     store_buy(&mut world, crystals, 1, 10);
-    assert!(
-        drain(&mut buyer_rx)
-            .iter()
-            .any(|p| contains_utf16(p, "Transactions are disabled for your Access Level."))
-    );
-    assert_eq!(crystals_of(&world, Q), 0);
+    assert_eq!(crystals_of(&world, Q), 1, "nothing in the way");
 }
 
 #[test]
@@ -511,17 +521,4 @@ fn a_sold_out_store_closes_without_reopening_the_window() {
             .iter()
             .any(|p| p[0] == server_packets::opcodes::PRIVATE_STORE_LIST)
     );
-}
-
-#[test]
-fn an_event_registrant_cannot_buy_from_a_store() {
-    let (mut world, _seller_rx, _) = world();
-    let (crystals, mut buyer_rx) = sell_store(&mut world, 10);
-    world.player_mut(Q).on_event = true;
-    store_buy(&mut world, crystals, 1, 10);
-    assert!(drain(&mut buyer_rx).iter().any(|p| contains_utf16(
-        p,
-        "You cannot open a private store while participating in an event."
-    )));
-    assert_eq!(crystals_of(&world, Q), 0);
 }

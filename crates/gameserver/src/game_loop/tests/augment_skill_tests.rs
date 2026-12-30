@@ -8,9 +8,10 @@
 
 use super::*;
 
-use crate::game_loop::character::inventory::item_id_of;
 use crate::game_loop::commerce::multisell;
-use data::model::components::skills::{Buffs, OptionSkills, OptionTriggers, SkillBook};
+use crate::game_loop::skills::abnormal::has_buff;
+use data::item_data::kinds::ItemKind;
+use data::model::components::skills::{OptionSkills, OptionTriggers, SkillBook};
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::TargetType;
@@ -58,13 +59,6 @@ fn select_mob(world: &mut World) {
     crate::game_loop::combat::target::set_ref(world, PLAYER, Some(MOB_OID));
 }
 
-fn has_buff(world: &World, oid: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill_id && !x.passive))
-}
-
 /// An option granting one active skill.
 fn active_option(id: i32) -> OptionEntry {
     OptionEntry {
@@ -90,52 +84,43 @@ fn proc_option(id: i32, kind: OptionSkillType, chance: f64) -> OptionEntry {
     }
 }
 
-/// Equip an augmented weapon carrying `options`, through the real item path.
-fn equip_augmented(
-    world: &mut World,
-    rx: &mut UnboundedReceiver<bytes::Bytes>,
-    options: [i32; 2],
-) -> i32 {
-    use data::item_data::SLOT_R_HAND;
-    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use data::item_data::template::{ItemStats, ItemTemplate};
-    use data::model::inventory::Inventory;
-    use data::model::stats::Stat;
+const BLADE: i32 = 601;
+const BLADE_OID: i32 = 9501;
 
-    const ITEM_ID: i32 = 601;
-    const ITEM_OID: i32 = 9501;
-    if world.data.item_data.get(ITEM_ID).is_none() {
-        world.data.item_data.insert_for_test(ItemTemplate {
-            item_id: ITEM_ID,
-            name: "Augmented Blade".into(),
-            kind: ItemKind::Weapon,
-            body_part: SLOT_R_HAND,
-            time: -1,
-            duration: -1,
-            crystal_type: CrystalType::None,
-            handler: ItemHandler::None,
-            default_action: data::item_data::kinds::ActionType::Other,
-            attack_radius: 40,
-            is_sellable: true,
-            ..Default::default()
-        });
-        world.data.item_data.set_item_stats_for_test(
-            ITEM_ID,
-            ItemStats {
-                bonuses: vec![(Stat::PhysicalAttack, 10.0)],
-                ..Default::default()
-            },
-        );
-    }
-    {
-        let World { objects, data, .. } = world;
-        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
-        inv.add_item(&data.item_data, ITEM_OID, ITEM_ID, 1);
-        inv.set_augmentation(ITEM_OID, 8723, options[0], options[1]);
-    }
-    drain(rx);
-    items::handle_use_item(world, CID, &use_item_body(ITEM_OID));
-    ITEM_OID
+/// An augmented weapon carrying `options`, in the player's bag.
+fn give_augmented(world: &mut World, options: [i32; 2]) {
+    let blade = gear(BLADE, ItemKind::Weapon, data::item_data::SLOT_R_HAND);
+    world.data.item_data.insert_for_test(blade);
+    give_item(world, PLAYER, BLADE_OID, BLADE, 1);
+    let bag = world.bag_mut(PLAYER);
+    bag.set_augmentation(BLADE_OID, 8723, options[0], options[1]);
+}
+
+/// Equip an augmented weapon carrying `options`, through the real item path.
+fn equip_augmented(world: &mut World, options: [i32; 2]) {
+    give_augmented(world, options);
+    use_item(world, BLADE_OID);
+}
+
+/// The level at which a worn option grants [`ACTIVE`].
+fn granted(world: &World) -> Option<i32> {
+    let skills = world.objects.get_component::<OptionSkills>(&PLAYER)?;
+    skills.0.get(&ACTIVE).copied()
+}
+
+/// A player wearing [`BLADE`], whose option grants [`ACTIVE`].
+fn wearing_the_active() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = augment_world();
+    let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    world.id_pool = 0x4200_0000..0x4200_0100;
+    world.data.options.insert_for_test(active_option(4001));
+    equip_augmented(&mut world, [4001, 0]);
+    assert_eq!(
+        known_skill_level(&world, PLAYER, ACTIVE),
+        Some(1),
+        "granted while worn"
+    );
+    (world, rx)
 }
 
 // ---------------------------------------------------------------------------
@@ -148,49 +133,19 @@ fn equip_augmented(
 /// this port writes the whole book to `character_skills`.
 #[test]
 fn an_augment_active_is_granted_castable_and_never_persisted() {
-    let (mut world, ..) = augment_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world.id_pool = 0x4200_0000..0x4200_0100;
-    world.data.options.insert_for_test(active_option(4001));
-    world.data.options.insert_for_test(OptionEntry {
-        id: 4002,
-        ..Default::default()
-    });
-
-    let item_oid = equip_augmented(&mut world, &mut rx, [4001, 4002]);
-
-    assert_eq!(
-        world
-            .objects
-            .get_component::<OptionSkills>(&PLAYER)
-            .and_then(|s| s.0.get(&ACTIVE).copied()),
-        Some(1),
-        "granted into the transient set"
-    );
+    // Castable: the cast path's known-skill lookup sees it (`known_skill_level`
+    // in the set-up), or the skill sits on the bar and answers every click with
+    // ActionFailed.
+    let (mut world, _rx) = wearing_the_active();
+    assert_eq!(granted(&world), Some(1), "granted into the transient set");
     assert!(
-        !world
-            .objects
-            .get_component::<SkillBook>(&PLAYER)
-            .is_some_and(|b| b.0.contains_key(&ACTIVE)),
+        !knows(&world, ACTIVE, PLAYER),
         "must never reach the persisted book — Java's addSkill(…, false)"
-    );
-    // Castable: the cast path's known-skill lookup has to see it, or the skill
-    // sits on the bar and answers every click with ActionFailed.
-    assert_eq!(
-        known_skill_level(&world, PLAYER, ACTIVE),
-        Some(1),
-        "the cast path resolves it"
     );
 
     // Unequip: gone again.
-    items::handle_use_item(&mut world, CID, &use_item_body(item_oid));
-    assert!(
-        !world
-            .objects
-            .get_component::<OptionSkills>(&PLAYER)
-            .is_some_and(|s| s.0.contains_key(&ACTIVE)),
-        "taken back with the item"
-    );
+    use_item(&mut world, BLADE_OID);
+    assert_eq!(granted(&world), None, "taken back with the item");
     assert_eq!(known_skill_level(&world, PLAYER, ACTIVE), None);
 }
 
@@ -211,56 +166,24 @@ fn the_skill_book_wins_over_an_option_granting_the_same_skill() {
 /// manually re-equipped.
 #[test]
 fn equipped_augments_are_reapplied_at_enter_world() {
-    use data::item_data::SLOT_R_HAND;
-    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use data::item_data::template::ItemTemplate;
-    use data::model::inventory::Inventory;
-
     let (mut world, ..) = augment_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world.data.options.insert_for_test(active_option(4001));
-    world.data.item_data.insert_for_test(ItemTemplate {
-        item_id: 601,
-        name: "Augmented Blade".into(),
-        kind: ItemKind::Weapon,
-        body_part: SLOT_R_HAND,
-        time: -1,
-        duration: -1,
-        crystal_type: CrystalType::None,
-        handler: ItemHandler::None,
-        default_action: data::item_data::kinds::ActionType::Other,
-        attack_radius: 40,
-        is_sellable: true,
-        ..Default::default()
-    });
     // Straight into the paperdoll, as a restored character arrives: no equip
     // packet is ever sent, so only the enter-world replay can grant this.
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
-        inv.add_item(&data.item_data, 9501, 601, 1);
-        inv.set_augmentation(9501, 8723, 4001, 0);
-        inv.equip_item(
-            &data.item_data,
-            9501,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    assert!(
-        !world
-            .objects
-            .get_component::<OptionSkills>(&PLAYER)
-            .is_some_and(|s| s.0.contains_key(&ACTIVE)),
-        "nothing granted yet"
+    give_augmented(&mut world, [4001, 0]);
+    let World { objects, data, .. } = &mut world;
+    let bag = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
+    bag.equip_item(
+        &data.item_data,
+        BLADE_OID,
+        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
     );
+    assert_eq!(granted(&world), None, "nothing granted yet");
 
     crate::game_loop::stats::options::apply_equipped_item_options(&mut world, PLAYER);
-
     assert_eq!(
-        world
-            .objects
-            .get_component::<OptionSkills>(&PLAYER)
-            .and_then(|s| s.0.get(&ACTIVE).copied()),
+        granted(&world),
         Some(1),
         "the worn augment's active is back after login"
     );
@@ -269,6 +192,14 @@ fn equipped_augments_are_reapplied_at_enter_world() {
 // ---------------------------------------------------------------------------
 // Activation (proc) skills
 // ---------------------------------------------------------------------------
+
+/// The player, with the mob 60 off.
+fn facing_the_mob() -> World {
+    let (mut world, ..) = augment_world();
+    let _ = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+    world
+}
 
 fn arm_trigger(world: &mut World, kind: OptionSkillType, chance: f64) {
     world.comp_mut::<OptionTriggers>(PLAYER).0.insert(
@@ -293,10 +224,8 @@ fn attack_and_critical_procs_split_on_criticality() {
         (OptionSkillType::Critical, true, true),
         (OptionSkillType::Critical, false, false),
     ] {
-        let (mut world, ..) = augment_world();
-        let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+        let mut world = facing_the_mob();
         world.id_pool = 0x4200_0000..0x4200_0100;
-        add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
         // End-to-end: the proc is registered by equipping a real augmented
         // weapon, so this covers `Options.apply`'s trigger half and the
         // auto-attack call site as well as the routing.
@@ -308,13 +237,10 @@ fn attack_and_critical_procs_split_on_criticality() {
             id: 4004,
             ..Default::default()
         });
-        equip_augmented(&mut world, &mut rx, [4003, 4004]);
+        equip_augmented(&mut world, [4003, 4004]);
         select_mob(&mut world);
         assert!(
-            world
-                .objects
-                .get_component::<OptionTriggers>(&PLAYER)
-                .is_some_and(|r| r.0.contains_key(&PROC)),
+            world.comp::<OptionTriggers>(PLAYER).0.contains_key(&PROC),
             "the option registered its proc on equip"
         );
 
@@ -331,9 +257,7 @@ fn attack_and_critical_procs_split_on_criticality() {
 /// A 0-chance proc never fires — the roll is real, not bypassed.
 #[test]
 fn a_zero_chance_proc_never_fires() {
-    let (mut world, ..) = augment_world();
-    let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+    let mut world = facing_the_mob();
     select_mob(&mut world);
     arm_trigger(&mut world, OptionSkillType::Attack, 0.0);
 
@@ -345,7 +269,8 @@ fn a_zero_chance_proc_never_fires() {
 
 /// The cast half: `MAGIC` fires on a magic cast, `ATTACK` on a physical one,
 /// and a **static** skill (`magic_type = 2`) fires nothing — Java wraps the
-/// whole block in `!skill.isStatic()`.
+/// whole block in `!skill.isStatic()`. `CRITICAL` belongs to the attack path
+/// only: no cast fires it.
 #[test]
 fn cast_procs_split_magic_from_physical_and_skip_static() {
     for (kind, magic_type, expect) in [
@@ -356,10 +281,10 @@ fn cast_procs_split_magic_from_physical_and_skip_static() {
         // Static: neither kind may fire.
         (OptionSkillType::Magic, 2, false),
         (OptionSkillType::Attack, 2, false),
+        (OptionSkillType::Critical, 0, false),
+        (OptionSkillType::Critical, 1, false),
     ] {
-        let (mut world, ..) = augment_world();
-        let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-        add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+        let mut world = facing_the_mob();
         select_mob(&mut world);
         arm_trigger(&mut world, kind, 100.0);
 
@@ -383,9 +308,7 @@ fn a_proc_resolves_its_own_target_type() {
         (TargetType::Self_, true, true, false),
         (TargetType::Target, false, false, false),
     ] {
-        let (mut world, ..) = augment_world();
-        let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-        add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
+        let mut world = facing_the_mob();
         if selected {
             select_mob(&mut world);
         }
@@ -409,106 +332,48 @@ fn a_proc_resolves_its_own_target_type() {
     }
 }
 
-/// A `CRITICAL` proc belongs to the attack path only — a cast never fires it,
-/// whatever the skill's type.
-#[test]
-fn a_critical_proc_never_fires_from_a_cast() {
-    for magic_type in [0, 1] {
-        let (mut world, ..) = augment_world();
-        let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-        add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 60, 0, 0);
-        select_mob(&mut world);
-        arm_trigger(&mut world, OptionSkillType::Critical, 100.0);
-
-        effects::fire_option_cast_triggers(&mut world, PLAYER, MOB_OID, magic_type);
-        assert!(!has_buff(&world, MOB_OID, PROC), "magic_type={magic_type}");
-    }
-}
-
-/// Destroying a *worn* augmented item must take its options back with it.
+/// Destroying a *worn* augmented item must take its options back with it. The
+/// port's `remove_item` did none of the destroy protocol on its own, so the
+/// wearer kept the option's stats and granted skills.
 ///
-/// This drives the documented destroy protocol exactly as `remove_item`'s doc
-/// comment prescribes — snapshot `equipped_object_ids`, remove, intersect via
-/// `unequipped_by_removal`, hand the result to `finish_equipped_item_destroyed`
-/// — so a failure here is a hole in the protocol itself, not in a call site
-/// that skipped it.
+/// Driven once by the protocol itself, as `remove_item`'s doc comment
+/// prescribes (snapshot `equipped_object_ids`, remove, intersect via
+/// `unequipped_by_removal`, hand the result to
+/// `finish_equipped_item_destroyed`), and once through
+/// `items::destroy_item_by_id`, which `//destroy` calls.
 #[test]
 fn destroying_a_worn_augmented_item_takes_its_option_back() {
-    use data::model::inventory::Inventory;
-    let (mut world, ..) = augment_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world.id_pool = 0x4200_0000..0x4200_0100;
-    world.data.options.insert_for_test(active_option(4001));
-
-    let item_oid = equip_augmented(&mut world, &mut rx, [4001, 0]);
-    let item_id = item_id_of(&world, PLAYER, item_oid).expect("the augmented weapon is in the bag");
-    assert_eq!(
-        known_skill_level(&world, PLAYER, ACTIVE),
-        Some(1),
-        "granted while worn"
-    );
-
-    // The destroy protocol, by the book.
-    let before = world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .map(|inv| inv.equipped_object_ids())
-        .unwrap_or_default();
-    let changes = world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .map(|inv| inv.remove_item(item_id, 1))
-        .unwrap_or_default();
-    let unequipped = items::unequipped_by_removal(&before, &changes);
-    assert_eq!(
-        unequipped.iter().map(|i| i.object_id).collect::<Vec<_>>(),
-        vec![item_oid],
-        "the protocol correctly identifies the destroyed worn item"
-    );
-    items::finish_equipped_item_destroyed(&mut world, CID, PLAYER, &unequipped);
-
-    assert_eq!(
-        known_skill_level(&world, PLAYER, ACTIVE),
-        None,
-        "the option's skill must go with the destroyed item"
-    );
-}
-
-/// A GM destroying gear off a player's back takes the augment options with it.
-///
-/// `//destroy` ran a bare `remove_item` — none of the destroy protocol — so the
-/// target kept the option's stats and granted skills. This drives the real
-/// admin command, so it covers the wiring, not just the helper.
-#[test]
-fn admin_destroy_takes_the_options_off_a_worn_item() {
-    use data::model::inventory::Inventory;
-    let (mut world, ..) = augment_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world.id_pool = 0x4200_0000..0x4200_0100;
-    world.data.options.insert_for_test(active_option(4001));
-
-    let item_oid = equip_augmented(&mut world, &mut rx, [4001, 0]);
-    let item_id = item_id_of(&world, PLAYER, item_oid).expect("worn augmented weapon");
-    assert_eq!(
-        known_skill_level(&world, PLAYER, ACTIVE),
-        Some(1),
-        "granted while worn"
-    );
-
-    items::destroy_item_by_id(&mut world, PLAYER, item_id, 1);
-
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .is_some_and(|inv| inv.first_of_item(item_id).is_none()),
-        "the item is gone"
-    );
-    assert_eq!(
-        known_skill_level(&world, PLAYER, ACTIVE),
-        None,
-        "and so is the option it granted"
-    );
+    let by_protocol = |world: &mut World| {
+        let before = world.bag(PLAYER).equipped_object_ids();
+        let changes = world.bag_mut(PLAYER).remove_item(BLADE, 1);
+        let unequipped = items::unequipped_by_removal(&before, &changes);
+        assert_eq!(
+            unequipped.iter().map(|i| i.object_id).collect::<Vec<_>>(),
+            vec![BLADE_OID],
+            "the protocol correctly identifies the destroyed worn item"
+        );
+        items::finish_equipped_item_destroyed(world, CID, PLAYER, &unequipped);
+    };
+    let by_item_id = |world: &mut World| {
+        items::destroy_item_by_id(world, PLAYER, BLADE, 1);
+    };
+    let paths: [(&str, &dyn Fn(&mut World)); 2] = [
+        ("the protocol", &by_protocol),
+        ("destroy_item_by_id", &by_item_id),
+    ];
+    for (label, destroy) in paths {
+        let (mut world, _rx) = wearing_the_active();
+        destroy(&mut world);
+        assert!(
+            world.bag(PLAYER).first_of_item(BLADE).is_none(),
+            "{label}: the item is gone"
+        );
+        assert_eq!(
+            known_skill_level(&world, PLAYER, ACTIVE),
+            None,
+            "{label}: and so is the option it granted"
+        );
+    }
 }
 
 /// A multisell that consumes a **worn** ingredient takes its options with it.
@@ -520,23 +385,10 @@ fn admin_destroy_takes_the_options_off_a_worn_item() {
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use data::model::components::commerce::{ActiveMultisell, PreparedRow};
-    use data::model::inventory::Inventory;
     use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 
-    let (mut world, ..) = augment_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world.id_pool = 0x4200_0000..0x4200_0100;
-    world.data.options.insert_for_test(active_option(4001));
-
-    let item_oid = equip_augmented(&mut world, &mut rx, [4001, 0]);
-    let item_id = item_id_of(&world, PLAYER, item_oid).expect("worn augmented weapon");
-    assert_eq!(
-        known_skill_level(&world, PLAYER, ACTIVE),
-        Some(1),
-        "granted while worn"
-    );
-
-    world.bag_mut(PLAYER).set_item_enchant(item_oid, 1);
+    let (mut world, _rx) = wearing_the_active();
+    world.bag_mut(PLAYER).set_item_enchant(BLADE_OID, 1);
 
     const LIST_ID: i32 = 990_501;
     world.data.multisells.insert_for_test(MultisellList {
@@ -548,7 +400,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
         product_multiplier: 1.0,
         entries: vec![MultisellEntry {
             ingredients: vec![Ingredient {
-                id: item_id,
+                id: BLADE,
                 count: 1,
                 enchant_level: 1,
                 maintain: false,
@@ -578,10 +430,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     multisell::handle_multi_sell_choose(&mut world, CID, &multisell_choose_body(LIST_ID, 1, 1));
 
     assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .is_some_and(|inv| inv.first_of_item(item_id).is_none()),
+        world.bag(PLAYER).first_of_item(BLADE).is_none(),
         "the worn ingredient was consumed"
     );
     assert_eq!(
@@ -607,28 +456,22 @@ fn admin_augment_sets_one_option_and_applies_it() {
         });
     }
     world.data.options.insert_for_test(active_option(4001));
-    let item_oid = equip_augmented(&mut world, &mut rx, [4002, 4003]);
+    equip_augmented(&mut world, [4002, 4003]);
     let options = |w: &World| {
-        let i = *w.bag(PLAYER).by_object_id(item_oid).unwrap();
+        let i = *w.bag(PLAYER).by_object_id(BLADE_OID).unwrap();
         (i.augment_option1, i.augment_option2, i.augment_mineral)
     };
 
     // `confirmDlg="true"` in AdminCommands.xml: every `//augment` asks first.
     let augment = |world: &mut World, args: &str| {
         gm(world, CID, &format!("augment {args}"));
-        let mut w = commons::network::PacketWriter::new();
-        w.write_i32(server_packets::S1_3_MESSAGE_ID);
-        w.write_i32(1);
-        w.write_i32(0);
-        send(world, CID, cop::DLG_ANSWER, w.into_bytes());
+        let yes = dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0);
+        send(world, CID, cop::DLG_ANSWER, yes);
     };
     augment(&mut world, "601 1 4001");
     assert_eq!(options(&world), (4001, 4003, 0), "slot 1 set, slot 2 kept");
     assert_eq!(
-        world
-            .objects
-            .get_component::<OptionSkills>(&PLAYER)
-            .and_then(|s| s.0.get(&ACTIVE).copied()),
+        granted(&world),
         Some(1),
         "the new option's skill is granted without a re-equip"
     );

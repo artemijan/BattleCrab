@@ -54,6 +54,17 @@ fn open_sell_store(world: &mut World, oid: i32, item_object_id: i32, count: i64,
     }
 }
 
+/// `RequestPrivateStoreBuy` from client 2: two of shop 5001's crystals, at 100.
+fn buy_two(world: &mut World, crystal: i32) {
+    let mut w = PacketWriter::new();
+    w.write_i32(5001);
+    w.write_i32(1);
+    w.write_i32(crystal);
+    w.write_i64(2);
+    w.write_i64(100);
+    send(world, 2, cop::REQUEST_PRIVATE_STORE_BUY, w.into_bytes());
+}
+
 /// **Logging out with a store open leaves the shop standing.** The session is
 /// gone (so the socket closed and the login server was told), but the `Player`
 /// stays in the world with its store, and the rows are written straight away
@@ -118,45 +129,38 @@ fn a_logout_with_a_store_open_leaves_the_shop_behind() {
     );
 }
 
-/// **Without a store there is no shop to leave behind** — the ordinary logout
-/// runs and the player leaves the world.
+/// **The ordinary logout**, the player leaving the world with nothing stored:
+/// without a store there is no shop to leave behind, and with
+/// `OfflineTradeEnable` off a store owner just logs out too (Java's
+/// `canSetShop` stays false).
 #[test]
-fn a_logout_without_a_store_is_an_ordinary_logout() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    enable_offline(&mut world);
-    let _rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+fn a_logout_without_a_store_or_the_feature_is_an_ordinary_logout() {
+    for (label, trade_enable, has_store) in
+        [("no store", true, false), ("feature off", false, true)]
+    {
+        let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+        enable_offline(&mut world);
+        world.cfg.offline_trade.trade_enable = trade_enable;
+        let _rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+        if has_store {
+            open_sell_store(&mut world, 5001, 4242, 3, 100);
+        }
+        drain_db(&mut db_rx);
 
-    handle_logout(&mut world, 1);
+        handle_logout(&mut world, 1);
 
-    assert!(
-        world.objects.get_component::<Player>(&5001).is_none(),
-        "the player left the world"
-    );
-    assert!(world.offline_traders.is_empty());
-    assert!(
-        !drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, db::DbCommand::StoreOfflineTrader { .. })),
-        "nothing to store"
-    );
-}
-
-/// **The config gate is load-bearing**: with `OfflineTradeEnable` off, a store
-/// owner logging out just logs out (Java's `canSetShop` stays false).
-#[test]
-fn the_feature_switch_refuses_the_shop() {
-    let (mut world, _db_tx, ..) = test_world();
-    enable_offline(&mut world);
-    world.cfg.offline_trade.trade_enable = false;
-    let _rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    open_sell_store(&mut world, 5001, 4242, 3, 100);
-
-    handle_logout(&mut world, 1);
-
-    assert!(
-        world.objects.get_component::<Player>(&5001).is_none(),
-        "no shop is left behind when the feature is off"
-    );
+        assert!(
+            world.objects.get_component::<Player>(&5001).is_none(),
+            "{label}: the player left the world"
+        );
+        assert!(world.offline_traders.is_empty(), "{label}");
+        assert!(
+            !drain_db(&mut db_rx)
+                .iter()
+                .any(|c| matches!(c, db::DbCommand::StoreOfflineTrader { .. })),
+            "{label}: nothing to store"
+        );
+    }
 }
 
 /// **A shopper sees the unattended shop.** It has no session, so the
@@ -194,27 +198,14 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     let _buyer_rx = ingame_player(&mut world, 2, 5002, 120, 200, 0);
     inventory::add_inventory_item(&mut world, 5001, 1458, 4).unwrap();
     inventory::add_inventory_item(&mut world, 5002, 57, 1000).unwrap();
-    let crystal = world
-        .bag(5001)
-        .items()
-        .iter()
-        .find(|i| i.item_id == 1458)
-        .unwrap()
-        .object_id;
+    let crystal = item_oid(&world, 5001, 1458);
     open_sell_store(&mut world, 5001, crystal, 4, 100);
     handle_logout(&mut world, 1);
     assert!(world.offline_traders.contains_key(&5001));
     drain_db(&mut db_rx);
 
     // Buy 2 of the 4: the shop stays, its rows are rewritten with what's left.
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PRIVATE_STORE_BUY);
-    w.write_i32(5001);
-    w.write_i32(1);
-    w.write_i32(crystal);
-    w.write_i64(2);
-    w.write_i64(100);
-    on_packet(&mut world, 2, w.into_bytes());
+    buy_two(&mut world, crystal);
 
     assert!(
         world.offline_traders.contains_key(&5001),
@@ -235,14 +226,7 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     assert_eq!(world.bag(5002).count_of(1458), 2, "the buyer got them");
 
     // Buy the rest: the store empties, so the shop goes home.
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PRIVATE_STORE_BUY);
-    w.write_i32(5001);
-    w.write_i32(1);
-    w.write_i32(crystal);
-    w.write_i64(2);
-    w.write_i64(100);
-    on_packet(&mut world, 2, w.into_bytes());
+    buy_two(&mut world, crystal);
 
     assert!(
         !world.offline_traders.contains_key(&5001),
@@ -305,8 +289,10 @@ fn the_offline_command_confirms_before_detaching() {
         &say2_body(".offline", data::enums::ChatType::General.client_id(), None),
     );
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::PRIVATE_STORE_ALREADY_CLOSED),
+        has_sm(
+            &drain(&mut rx),
+            server_packets::sm_ids::PRIVATE_STORE_ALREADY_CLOSED
+        ),
         "refused without a store"
     );
     assert!(world.clients.contains_key(&1));

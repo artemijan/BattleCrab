@@ -198,31 +198,13 @@ fn freight_withdraw_and_persist() {
 /// and writes the items to the (offline) recipient's freight rows.
 #[test]
 fn freight_send_delivers_to_an_offline_character() {
-    use data::model::components::player::LastFolkNpc;
-
-    let (mut world, mut db, _link) = quest_test_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4400_0000..0x4400_0200;
-
-    // The sender, with a second character (9902 "Alt") on the account.
-    let chr = dummy_char(9901, "Sender");
-    let bundle = Player::from_char(&world.data, &chr);
-    let mut rx = ingame_bundle(
-        &mut world,
-        1,
-        vec![dummy_char(9901, "Sender"), dummy_char(9902, "Alt")],
-        bundle,
-    );
-
-    // A freight manager in range (the send checks the last folk NPC).
-    add_test_npc(&mut world, NPC_OID, 30001, "Warehouse", 70, 0, 0, 0);
-    world.objects.add_components(&9901, LastFolkNpc(NPC_OID));
-
     // **No item below id 10000 declares `is_freightable` on this dist** — every
     // one of the 3416 that do is later-chronicle (10649+). Java's gate is the
     // same, so the freight can only ever carry those; 10649 (Feather of
     // Blessing) is the lowest and stands in for the mechanism here.
     const FREIGHTABLE: i32 = 10649;
+    // The sender, with a second character (9902) on the account.
+    let (mut world, mut rx, mut db) = freight_sender(9901, &[(FREIGHTABLE, 10)]);
     assert!(
         world
             .data
@@ -232,10 +214,7 @@ fn freight_send_delivers_to_an_offline_character() {
             .is_freightable,
         "fixture assumption: 10649 is freightable"
     );
-    inventory::add_inventory_item(&mut world, 9901, FREIGHTABLE, 10).unwrap();
-    inventory::add_inventory_item(&mut world, 9901, 57, 5_000).unwrap();
-    let crystal = item_oid(&world, 9901, FREIGHTABLE);
-    drain(&mut rx);
+    let feather = item_oid(&world, 9901, FREIGHTABLE);
 
     // `package_deposit` → the account's other characters.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_package_deposit"));
@@ -250,10 +229,12 @@ fn freight_send_delivers_to_an_offline_character() {
     );
 
     // The send window lists the freightable item.
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PACKAGE_SENDABLE_ITEM_LIST);
-    w.write_i32(9902);
-    on_packet(&mut world, 1, w.into_bytes());
+    send(
+        &mut world,
+        1,
+        cop::REQUEST_PACKAGE_SENDABLE_ITEM_LIST,
+        int_body(9902),
+    );
     assert!(
         drain(&mut rx)
             .iter()
@@ -263,16 +244,10 @@ fn freight_send_delivers_to_an_offline_character() {
     // The DB answers the window's read of the offline recipient's freight.
     crate::game_loop::commerce::warehouse::on_freight_preview(&mut world, 1, 9902, Vec::new());
 
-    // Send 4 crystals: they leave the inventory, the 1000-adena slot fee is
+    // Send 4 of them: they leave the inventory, the 1000-adena slot fee is
     // charged, and the delivery is written to the offline recipient's rows.
     drain_db(&mut db);
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PACKAGE_SEND);
-    w.write_i32(9902);
-    w.write_i32(1);
-    w.write_i32(crystal);
-    w.write_i64(4);
-    on_packet(&mut world, 1, w.into_bytes());
+    send_package(&mut world, 9902, &[(feather, 4)]);
 
     let inv = world.bag(9901);
     assert_eq!(inv.count_of(FREIGHTABLE), 6, "4 items left the sender");
@@ -305,58 +280,31 @@ fn freight_send_delivers_to_an_offline_character() {
 /// recipient who isn't on the account both leave everything where it is.
 #[test]
 fn freight_send_refuses_bad_items_and_strangers() {
-    use data::model::components::player::LastFolkNpc;
-
-    let (mut world, _db, _link) = quest_test_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4500_0000..0x4500_0200;
-    let chr = dummy_char(9903, "Sender");
-    let bundle = Player::from_char(&world.data, &chr);
-    let mut rx = ingame_bundle(
-        &mut world,
-        1,
-        vec![dummy_char(9903, "Sender"), dummy_char(9904, "Alt")],
-        bundle,
-    );
-    add_test_npc(&mut world, NPC_OID, 30001, "Warehouse", 70, 0, 0, 0);
-    world.objects.add_components(&9903, LastFolkNpc(NPC_OID));
-
     // Adena — like every other Interlude-range item on this dist — is not
     // freightable; 10649 is, and stands in for a legal cargo below.
-    inventory::add_inventory_item(&mut world, 9903, 57, 5_000).unwrap();
-    inventory::add_inventory_item(&mut world, 9903, 10649, 5).unwrap();
+    let (mut world, ..) = freight_sender(9903, &[(10649, 5)]);
     assert!(
         !world.data.item_data.get(1458).unwrap().is_freightable,
         "Crystal (D) — an Interlude item — may not be freighted"
     );
-    let (adena_oid, crystal) = (item_oid(&world, 9903, 57), item_oid(&world, 9903, 10649));
-    drain(&mut rx);
+    let (adena, feather) = (item_oid(&world, 9903, 57), item_oid(&world, 9903, 10649));
 
     // A non-freightable line aborts the whole send.
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PACKAGE_SEND);
-    w.write_i32(9904);
-    w.write_i32(1);
-    w.write_i32(adena_oid);
-    w.write_i64(100);
-    on_packet(&mut world, 1, w.into_bytes());
+    send_package(&mut world, 9904, &[(adena, 100)]);
     assert_eq!(
-        world.bag(9903).count_of(57),
+        adena_of(&world, 9903),
         5_000,
         "a non-freightable item is refused, fee included"
     );
 
     // A recipient who isn't on the account is refused too.
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PACKAGE_SEND);
-    w.write_i32(7777);
-    w.write_i32(1);
-    w.write_i32(crystal);
-    w.write_i64(5);
-    on_packet(&mut world, 1, w.into_bytes());
-    let inv = world.bag(9903);
-    assert_eq!(inv.count_of(10649), 5, "nothing was sent to a stranger");
-    assert_eq!(inv.count_of(57), 5_000, "and no fee was taken");
+    send_package(&mut world, 7777, &[(feather, 5)]);
+    assert_eq!(
+        item_count(&world, 9903, 10649),
+        5,
+        "nothing was sent to a stranger"
+    );
+    assert_eq!(adena_of(&world, 9903), 5_000, "and no fee was taken");
 }
 
 /// A sender (`sender`, holding `stacks` and 5,000 adena at a freight manager)
@@ -417,48 +365,42 @@ fn freight_rows(db: &mut db::CmdRx, owner: i32) -> Vec<(i32, i64)> {
 
 /// **One stack named on two lines (N-1, then N) is not copied.** Both lines
 /// passed against the untouched stack and an offline recipient was credited
-/// with 2N-1, at once or after the send had waited for the freight preview.
+/// with 2N-1, at once or after the send had waited for the freight preview;
+/// one in game got the same.
 #[test]
-fn freight_send_refuses_one_stack_named_twice_offline() {
-    let (mut world, _rx, mut db) = freight_sender(9911, &[(10649, 10)]);
-    let feather = item_oid(&world, 9911, 10649);
-    let lines = [(feather, 9), (feather, 10)];
+fn freight_send_refuses_one_stack_named_twice() {
+    for online in [false, true] {
+        let (mut world, _rx, mut db) = freight_sender(9911, &[(10649, 10)]);
+        let _alt = online.then(|| ingame_player_access(&mut world, 2, 9912, 0));
+        let feather = item_oid(&world, 9911, 10649);
+        let lines = [(feather, 9), (feather, 10)];
 
-    // Without a preview the send used to be held and run by its arrival.
-    send_package(&mut world, 9912, &lines);
-    warehouse::on_freight_preview(&mut world, 1, 9912, Vec::new());
-    assert!(freight_rows(&mut db, 9912).is_empty(), "held send");
-    // With the preview there it used to run at once.
-    world.tick += 1_000;
-    send_package(&mut world, 9912, &lines);
-    assert!(freight_rows(&mut db, 9912).is_empty(), "direct send");
+        // Offline and without a preview, the send used to be held and run by
+        // its arrival.
+        send_package(&mut world, 9912, &lines);
+        if !online {
+            warehouse::on_freight_preview(&mut world, 1, 9912, Vec::new());
+            assert!(freight_rows(&mut db, 9912).is_empty(), "held send");
+            // With the preview there it used to run at once.
+            world.tick += 1_000;
+            send_package(&mut world, 9912, &lines);
+            assert!(freight_rows(&mut db, 9912).is_empty(), "direct send");
+        }
+        assert_eq!(live_freight(&world, 9912, 10649), 0, "nothing arrived");
+        assert_eq!(
+            item_count(&world, 9911, 10649),
+            10,
+            "the stack stays (online: {online})"
+        );
+        assert_eq!(adena_of(&world, 9911), 5_000, "no fee (online: {online})");
 
-    let inv = world.bag(9911);
-    assert_eq!(inv.count_of(10649), 10, "the stack stays");
-    assert_eq!(inv.count_of(57), 5_000, "no fee");
-}
-
-/// The same request to a recipient who is in game.
-#[test]
-fn freight_send_refuses_one_stack_named_twice_online() {
-    use data::model::inventory::Freight;
-    let (mut world, _rx, _db) = freight_sender(9913, &[(10649, 10)]);
-    let _alt = ingame_player_access(&mut world, 2, 9914, 0);
-    let feather = item_oid(&world, 9913, 10649);
-
-    send_package(&mut world, 9914, &[(feather, 9), (feather, 10)]);
-
-    let freight = world.comp::<Freight>(9914);
-    assert_eq!(freight.0.count_of(10649), 0, "nothing arrived");
-    let inv = world.bag(9913);
-    assert_eq!(inv.count_of(10649), 10, "the stack stays");
-    assert_eq!(inv.count_of(57), 5_000, "no fee");
-
-    // A plain send of the stack still arrives.
-    world.tick += 1_000;
-    send_package(&mut world, 9914, &[(feather, 4)]);
-    let freight = world.comp::<Freight>(9914);
-    assert_eq!(freight.0.count_of(10649), 4);
+        if online {
+            // A plain send of the stack still arrives.
+            world.tick += 1_000;
+            send_package(&mut world, 9912, &[(feather, 4)]);
+            assert_eq!(live_freight(&world, 9912, 10649), 4);
+        }
+    }
 }
 
 /// Two different stacks in one send both go, for a fee each.

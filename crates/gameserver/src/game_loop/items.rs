@@ -55,8 +55,9 @@ pub(crate) use handlers::{
     handle_request_un_equip_item, handle_use_item, send_item_message,
 };
 pub(crate) use shots::{
-    auto_shots, broadcast_shot_visual, charge_fish_shot, charge_shot, disable_auto_shots_all,
-    handle_request_auto_soul_shot, recharge_shots, remove_auto_shot, use_beast_shot,
+    auto_shots, broadcast_shot_visual, charge_fish_shot, charge_shot, disable_auto_shot,
+    disable_auto_shots_all, handle_request_auto_soul_shot, recharge_shots, remove_auto_shot,
+    use_beast_shot,
 };
 
 /// `Item.isEquipped()`: whether `item_object_id` sits in a paperdoll slot of

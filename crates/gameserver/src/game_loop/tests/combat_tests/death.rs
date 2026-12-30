@@ -3,62 +3,36 @@
 
 use super::*;
 
-/// The full melee kill: AttackRequest → Attack packet + combat stance, the
-/// scheduled hit lands with `Formulas` damage, the monster dies (Die), the
-/// killer gets XP/SP (level-up: SocialAction 2122 + SM 96), auto-loot adena
-/// (SM 28 + InventoryUpdate; memory-first — the loot persists on the next
-/// flush, not on pickup), and the corpse decays (DeleteObject) with no respawn
-/// for a respawn-less spawn line.
+/// A swing: AttackRequest → Attack packet and combat stance, and the hit
+/// lands 11 ticks later (timeToHit = 1666 × 0.644 ≈ 1073 ms) with `Formulas`
+/// damage.
 #[test]
-fn melee_kill_rewards_and_decay() {
+fn a_swing_draws_the_stance_and_lands_with_the_formula_damage() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    {
-        // Level 5 exactly at its threshold +500 (table: L5 = 4000, L6 = 5000).
-        let p = world.player_mut(3001);
-        p.exp = 4500;
-    }
     let npc_oid = NPC_OID + 7;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 30, 0, 5000);
 
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut a_rx);
-
-    // Swing rolls: hit (miss roll 0), no crit (99), random-damage delta 0
-    // (roll(21) == 10 → ±0 on rndDam 10).
-    world.force_rolls([0, 99, 10]);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-
-    let packets = drain(&mut a_rx);
+    let packets = swing_at(&mut world, &mut a_rx, npc_oid);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        has_opcode(&packets, server_packets::opcodes::ATTACK),
         "Attack broadcast"
     );
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::AUTO_ATTACK_START),
+        has_opcode(&packets, server_packets::opcodes::AUTO_ATTACK_START),
         "combat stance"
     );
+    advance_world(&mut world, 10);
+    assert_eq!(hp(&world, npc_oid), 5000.0, "not landed yet");
+    advance_world(&mut world, 2);
 
     // Expected damage: pAtk × rand(1.0) [+ position bonus] ×77 / pDef.
     // Attacker at (0,0), target heading 0 at (30,0) → attacker is BEHIND.
-    let p_atk = pcs(&world, 3001).p_atk;
-    let p_def = 40.0 * (5.0 + 89.0) / 100.0;
     let expected = formulas::physical::calc_auto_attack_damage(
-        p_atk,
+        pcs(&world, 3001).p_atk,
         1.0,
         model::movement::Position::Back,
-        p_def,
+        40.0 * (5.0 + 89.0) / 100.0,
         false,
         formulas::physical::CritDamage::default(),
         false,
@@ -69,18 +43,45 @@ fn melee_kill_rewards_and_decay() {
         1.0,
         1.0,
     );
+    let lost = 5000.0 - hp(&world, npc_oid);
     assert!(
-        expected > 100.0,
-        "sanity: one swing must kill the 100 HP monster ({expected})"
+        (lost - expected).abs() <= 1.0,
+        "lost {lost}, expected {expected}"
     );
+}
 
-    // Hit lands at timeToHit = 1666 × 0.644 ≈ 1073 ms ⇒ 11 ticks. Queue the
-    // rolls it will consume: `calcRealTargetBreak` (50, no break), then the
-    // drop rolls on death: level-gap pass (0), chance pass (0 < 70%).
+/// The player's attack on `npc_oid`, rolled to a plain hit; what they are sent.
+fn swing_at(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc_oid: i32,
+) -> Vec<Vec<u8>> {
+    handle_action(world, 1, &action_body(npc_oid, 0));
+    drain(rx);
+    // Swing rolls: hit (miss roll 0), no crit (99), random-damage delta 0
+    // (roll(21) == 10 → ±0 on rndDam 10). On landing: `calcRealTargetBreak`
+    // (50, no break), then for a kill the drop: level-gap pass (0), chance
+    // pass (0 < 70%).
+    world.force_rolls([0, 99, 10]);
+    handle_attack_request(world, 1, &attack_request_body(npc_oid));
     world.force_rolls([50, 0, 0]);
+    drain(rx)
+}
+
+/// The killer of a monster gets XP/SP (level-up: SocialAction 2122 + SM 96)
+/// and auto-loots its adena (SM 28 + InventoryUpdate; memory-first — the loot
+/// persists on the next flush, not on pickup).
+#[test]
+fn a_kill_pays_xp_sp_a_level_and_the_loot() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    // Level 5 exactly at its threshold +500 (table: L5 = 4000, L6 = 5000).
+    world.player_mut(3001).exp = 4500;
+    let npc_oid = NPC_OID + 7;
+    spawn_monster(&mut world, npc_oid, 30, 0, 100);
+    swing_at(&mut world, &mut a_rx, npc_oid);
     advance_world(&mut world, 12);
 
-    // Monster died: Die broadcast, rewards granted.
     assert!(nvit(&world, npc_oid).dead);
     let packets = drain(&mut a_rx);
     assert!(
@@ -90,20 +91,21 @@ fn melee_kill_rewards_and_decay() {
         "Die broadcast for the monster"
     );
     // XP: 2000 × share 1.0 × gap 1.0 (same level) → 4500 + 2000 = 6500 ⇒ level 6.
-    let p = &world.player(3001);
-    assert_eq!(p.exp, 6500);
-    assert_eq!(p.level, 6);
+    let p = world.player(3001);
+    assert_eq!((p.exp, p.level, p.sp), (6500, 6, 100));
     let cp = pcp(&world, 3001);
     assert_eq!(cp.cur_cp, cp.max_cp as f64, "level-up refills CP");
-    assert_eq!(p.sp, 100);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p)
-                    == server_packets::sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4),
-        "XP/SP system message"
-    );
+    use server_packets::sm_ids;
+    for (what, id) in [
+        (
+            "XP/SP",
+            sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4,
+        ),
+        ("level-up", sm_ids::YOUR_LEVEL_HAS_INCREASED),
+        ("obtained adena", sm_ids::YOU_HAVE_OBTAINED_S1_ADENA),
+    ] {
+        assert!(has_sm(&packets, id), "{what} message");
+    }
     assert!(
         packets
             .iter()
@@ -112,68 +114,43 @@ fn melee_kill_rewards_and_decay() {
                     == server_packets::SOCIAL_ACTION_LEVEL_UP),
         "level-up flourish"
     );
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOUR_LEVEL_HAS_INCREASED),
-        "level-up message"
-    );
     // `PlayerStat.addLevel` → `sendPacket(new AcquireSkillList(player))`: the
     // client's learn tree moves the skills the new level unlocks to the
     // learnable branch only on a fresh list.
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_LIST),
+        has_opcode(&packets, server_packets::opcodes::ACQUIRE_SKILL_LIST),
         "learnable skill list after the level-up"
     );
-    // Auto-loot: 5 adena in the inventory, SM 28, persisted via InsertItem.
-    let inv = world.bag(3001);
-    let adena = inv
-        .items()
-        .iter()
-        .find(|i| i.item_id == 57)
-        .expect("looted adena");
-    assert_eq!(adena.count, 5);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOU_HAVE_OBTAINED_S1_ADENA),
-        "obtained-adena message"
-    );
+    assert_eq!(count_of_item(&world, 3001, 57), 5, "looted adena");
     // Java `Player.addItem` → `PlayerInventory.addItem` → `sendInventoryUpdate`,
     // which never sends the `InventoryUpdate` alone: the status-bar adena
     // counter and weight bar ride along, so the bar tracks the loot live.
-    assert!(
-        packets.iter().any(|p| p[0] == 0x21),
-        "auto-loot InventoryUpdate"
-    );
-    assert!(
-        packets.iter().any(|p| is_ex(p, 0x13E)),
-        "auto-loot refreshes the status-bar adena counter (ExAdenaInvenCount)"
-    );
-    assert!(
-        packets.iter().any(|p| is_ex(p, 0x166)),
-        "auto-loot refreshes the weight bar (ExUserInfoInvenWeight)"
-    );
-    // Memory-first: loot lands in the Inventory component (adena count asserted
-    // above); it persists on the next flush, not on pickup.
+    assert!(has_opcode(&packets, 0x21), "auto-loot InventoryUpdate");
+    assert!(got(&packets, 0x13E), "ExAdenaInvenCount");
+    assert!(got(&packets, 0x166), "ExUserInfoInvenWeight");
+}
 
-    // The attack intent drops on the next combat tick (dead target).
+/// After the kill the attack intent drops on the next combat tick (dead
+/// target), and the corpse decays after its 2 s (DeleteObject) with no
+/// respawn for a respawn-less spawn line.
+#[test]
+fn a_killed_monster_decays_for_good_without_a_respawn_time() {
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = NPC_OID + 7;
+    spawn_monster(&mut world, npc_oid, 30, 0, 100);
+    swing_at(&mut world, &mut a_rx, npc_oid);
+    advance_world(&mut world, 12);
+    assert!(nvit(&world, npc_oid).dead);
+
     advance_world(&mut world, 1);
     assert!(!world.objects.has_component::<Intent>(&3001));
+    drain(&mut a_rx);
 
-    // Decay after the 2 s corpse time: DeleteObject, corpse gone, no respawn
-    // scheduled (respawn_secs == 0).
     advance_world(&mut world, 20);
     assert!(!world.objects.has_component::<model::npc::Npc>(&npc_oid));
-    let packets = drain(&mut a_rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT),
+        has_opcode(&drain(&mut a_rx), server_packets::opcodes::DELETE_OBJECT),
         "corpse DeleteObject"
     );
     assert!(
@@ -260,14 +237,7 @@ fn player_death_penalty_and_revive_to_village() {
     world.vitals_mut(3001).cur_hp = 1.0;
     world.comp_mut::<PlayerVitals>(3001).cur_cp = 0.0;
     let npc_oid = NPC_OID + 10;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 30, 0, 5000);
     // Wake the monster by damage (as if the player had hit it).
     combat::npc_receive_damage(&mut world, npc_oid, 3001, 10.0, combat::DamageHit::SKILL);
     drain(&mut a_rx);
@@ -292,20 +262,16 @@ fn player_death_penalty_and_revive_to_village() {
         "to-village enabled"
     );
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOUR_XP_HAS_DECREASED_BY_S1),
+        has_sm(
+            &packets,
+            server_packets::sm_ids::YOUR_XP_HAS_DECREASED_BY_S1
+        ),
         "XP-loss message"
     );
 
     // To village: teleport to the region respawn point.
     world.force_roll(0); // random respawn-point pick
-    handle_request_restart_point(&mut world, 1, &{
-        let mut w = PacketWriter::new();
-        w.write_i32(0); // TO_VILLAGE
-        w.into_bytes()
-    });
+    handle_request_restart_point(&mut world, 1, &restart_to(0)); // TO_VILLAGE
     let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
@@ -368,20 +334,14 @@ fn a_feather_of_blessing_resurrects_in_place() {
         p.exp = 4000;
         p.lost_exp_on_death = 250;
     }
-    let restart_fixed = 5i32.to_le_bytes();
+    let restart_fixed = restart_to(5);
 
     // No feather, no button, and the request is refused.
     assert!(!game_loop::combat::death::die_options(&world, 3001).use_feather);
     handle_request_restart_point(&mut world, 1, &restart_fixed);
     assert!(pvit(&world, 3001).dead);
 
-    {
-        let World { objects, data, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&3001)
-            .unwrap()
-            .add_item(&data.item_data, 0x5400_0001, FEATHER, 1);
-    }
+    give_item(&mut world, 3001, 0x5400_0001, FEATHER, 1);
     assert!(game_loop::combat::death::die_options(&world, 3001).use_feather);
     handle_request_restart_point(&mut world, 1, &restart_fixed);
 
@@ -401,40 +361,15 @@ fn a_feather_of_blessing_resurrects_in_place() {
 #[test]
 fn dead_monster_decays_and_respawns() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    world.data.spawn_data = data::SpawnData {
-        spawns: vec![data::spawn_data::SpawnTemplate {
-            file: "test/combat.xml".to_string(),
-            ai: None,
-            parameters: Default::default(),
-            name: None,
-            territories: vec![],
-            banned_territories: Vec::new(),
-            groups: vec![data::spawn_data::SpawnGroup {
-                name: None,
-                spawn_by_default: true,
-                territories: vec![],
-                banned_territories: Vec::new(),
-                npcs: vec![data::spawn_data::NpcSpawnDef {
-                    npc_id: 40001,
-                    count: 1,
-                    loc: Some(data::spawn_data::FixedLoc {
-                        x: 30,
-                        y: 0,
-                        z: 0,
-                        heading: 0,
-                    }),
-                    respawn_secs: 3,
-                    respawn_random_secs: 0,
-                    chase_range: 0,
-                    db_save: false,
-                    locations: Vec::new(),
-                    minions: Vec::new(),
-                    parameters: Default::default(),
-                }],
-            }],
-        }],
-    }
-    .into();
+    let mut line = spawn_line(40001);
+    line.loc = Some(data::spawn_data::FixedLoc {
+        x: 30,
+        y: 0,
+        z: 0,
+        heading: 0,
+    });
+    line.respawn_secs = 3;
+    world.data.spawn_data.spawns.push(spawn_line_template(line));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     world.comp_mut::<TargetRef>(3001).0 = Some(npc_oid);
@@ -457,11 +392,7 @@ fn dead_monster_decays_and_respawns() {
     assert!(!world.objects.has_component::<model::npc::Npc>(&npc_oid));
     assert_eq!(world.comp::<TargetRef>(3001).0, None);
     let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT)
-    );
+    assert!(has_opcode(&packets, server_packets::opcodes::DELETE_OBJECT));
 
     // Respawn at +3 s more on the same spawn line, announced. Java's
     // `Spawn.respawnNpc(oldNpc)` brings back the same object (round 44).
@@ -473,9 +404,7 @@ fn dead_monster_decays_and_respawns() {
     assert!(!nvit(&world, respawned_oid).dead);
     let packets = drain(&mut a_rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_INFO),
+        has_opcode(&packets, server_packets::opcodes::NPC_INFO),
         "respawn announced with NpcInfo"
     );
 }
@@ -483,67 +412,7 @@ fn dead_monster_decays_and_respawns() {
 /// A spoil-only monster next to the caster: no death drops, one guaranteed
 /// spoil item (Charcoal 1871 ×3, chance 100%).
 fn charcoal_spoil_mob(world: &mut World) -> i32 {
-    world
-        .data
-        .item_data
-        .insert_for_test(data::item_data::template::ItemTemplate {
-            trade_flags: Default::default(),
-            pre_conditions: Vec::new(),
-            is_oly_restricted: false,
-            is_event_restricted: false,
-            for_npc: false,
-            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-            change_weapon_id: 0,
-            ensoul_normal_slots: 0,
-            ensoul_special_slots: 0,
-            elementable: false,
-            attributes: Default::default(),
-            time: -1,
-            duration: -1,
-            immediate_effect: false,
-            ex_immediate_effect: false,
-            default_action: data::item_data::kinds::ActionType::Other,
-            item_id: 1871,
-            name: "Charcoal".into(),
-            kind: data::item_data::kinds::ItemKind::Etc,
-            body_part: 0,
-            weight: 0,
-            is_stackable: true,
-            is_infinite: false,
-            type1: 4,
-            type2: 5,
-            is_quest_item: false,
-            is_sellable: true,
-            is_freightable: false,
-            price: 0,
-            handler: data::item_data::kinds::ItemHandler::None,
-            crystal_type: data::item_data::kinds::CrystalType::None,
-            blessed: false,
-            is_dragon_weapon: false,
-            crystal_count: 0,
-            attack_radius: 40,
-            attack_angle: 0,
-            mp_consume: 0,
-            reduced_mp_consume: 0,
-            reduced_mp_consume_chance: 0,
-            reduced_soulshot: 0,
-            reduced_soulshot_chance: 0,
-            capsuled_items: Vec::new(),
-            extractable_count_min: 0,
-            extractable_count_max: 0,
-            item_skills: Vec::new(),
-            typed_skills: Vec::new(),
-            equip_reuse_delay_ms: 0,
-            reuse_delay: 0,
-            shared_reuse_group: 0,
-            enchant_options: Default::default(),
-            is_appearanceable: false,
-            etc_item_type: data::item_data::kinds::EtcItemType::Other,
-            enchant_enabled: false,
-            enchant_limit: 0,
-            is_magic_weapon: false,
-            is_force_equip: false,
-        });
+    add_quest_items(world, &[(1871, "Charcoal", false)]);
     let mut t = data::npc_data::default_template(40777);
     t.type_name = "Monster".into();
     t.level = 5;
@@ -561,6 +430,20 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
     let npc_oid = NPC_OID + 77;
     add_test_npc(world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
     npc_oid
+}
+
+/// Skill 45281, near-certain to land on the level-5 mob.
+fn plunder_skill() -> Skill {
+    Skill {
+        id: 45281,
+        target_type: TargetType::EnemyOnly,
+        magic_level: 10,
+        effect_point: -1,
+        cast_range: 400,
+        effect_range: 400,
+        effects: vec![model::skill::effects::SkillEffect::Plunder],
+        ..Default::default()
+    }
 }
 
 /// Spoil → death → Sweeper end to end: casting Spoil marks the mob
@@ -642,25 +525,12 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
 #[test]
 fn plunder_sweeps_a_live_mob_once() {
     use crate::game_loop::npc;
-    use model::skill::Skill;
-    use model::skill::effects::SkillEffect;
-    use model::skill::target::TargetType;
-
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = charcoal_spoil_mob(&mut world);
     // No Lady Luck: the counts stay as rolled.
     world.cfg.rates.lucky_chance_multiplier = 0.0;
-    let plunder = Skill {
-        id: 45281,
-        target_type: TargetType::EnemyOnly,
-        magic_level: 10,
-        effect_point: -1,
-        cast_range: 400,
-        effect_range: 400,
-        effects: vec![SkillEffect::Plunder],
-        ..Default::default()
-    };
+    let plunder = plunder_skill();
     let charcoal = |world: &World| world.bag(3001).count_of(1871);
 
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
@@ -672,11 +542,10 @@ fn plunder_sweeps_a_live_mob_once() {
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
     assert_eq!(charcoal(&world), 3);
-    assert!(drain(&mut rx).iter().any(|p| {
-        p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
-            && sm_id(p)
-                == server_packets::sm_ids::PLUNDER_SKILL_HAS_BEEN_ALREADY_USED_ON_THIS_TARGET
-    }));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::PLUNDER_SKILL_HAS_BEEN_ALREADY_USED_ON_THIS_TARGET
+    ));
 
     npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert!(
@@ -689,10 +558,6 @@ fn plunder_sweeps_a_live_mob_once() {
 /// smiles, every count doubles.
 #[test]
 fn a_lucky_plunder_doubles_the_loot() {
-    use model::skill::Skill;
-    use model::skill::effects::SkillEffect;
-    use model::skill::target::TargetType;
-
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = charcoal_spoil_mob(&mut world);
@@ -702,23 +567,14 @@ fn a_lucky_plunder_doubles_the_loot() {
         .skill_data
         .insert_for_test(dist::skills().get(18103, 1).unwrap().clone());
     world.cfg.rates.lucky_chance_multiplier = 1.0e9;
-    let plunder = Skill {
-        id: 45281,
-        target_type: TargetType::EnemyOnly,
-        magic_level: 10,
-        effect_point: -1,
-        cast_range: 400,
-        effect_range: 400,
-        effects: vec![SkillEffect::Plunder],
-        ..Default::default()
-    };
+    let plunder = plunder_skill();
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
     assert_eq!(world.bag(3001).count_of(1871), 6);
-    assert!(drain(&mut rx).iter().any(|p| {
-        p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
-            && sm_id(p) == server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
-    }));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
+    ));
 }
 
 /// `DropType.LUCKY`: a `<lucky>` line rides the death list, but drops only
@@ -750,8 +606,6 @@ fn a_lucky_line_drops_only_when_lady_luck_smiles() {
     world.cfg.rates.lucky_chance_multiplier = 1.0e9;
     assert_eq!(rolled(&mut world), vec![(39629, 1)]);
 }
-
-// --- G24 sweep: siege sides ------------------------------------------------
 
 /// `PlayableStat.addLevel` + `PlayerStat.addLevel`: a level gained refills
 /// HP, MP and CP.

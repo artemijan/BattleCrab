@@ -30,10 +30,13 @@ fn swim_speeds() -> Speeds {
 /// Java fills it from `getRunSpeed()`, which returns `SWIM_RUN_SPEED` while
 /// `isInsideZone(WATER)` — the client predicts movement and paces the run
 /// animation off that slot, so sending the land speed there is what made
-/// entering water feel like no slowdown at all.
+/// entering water feel like no slowdown at all. The animation-rate divisor is
+/// picked by mode too: Java's `getMovementSpeedMultiplier` chooses among all
+/// four template bases.
 #[test]
 fn client_speed_fields_switch_to_swim_speeds_underwater() {
     let mut s = swim_speeds();
+    assert!((s.client_move_multiplier() - 1.0).abs() < 1e-9);
     assert_eq!(
         s.client_speed_fields(),
         [120, 80, 50, 30],
@@ -51,19 +54,15 @@ fn client_speed_fields_switch_to_swim_speeds_underwater() {
          getRunSpeed()/getWalkSpeed() are water-aware); slots 3/4 are the raw \
          swim stats, which is why they duplicate 1/2 here"
     );
-}
 
-/// The animation-rate divisor is picked by mode, not fixed to the run base:
-/// Java's `getMovementSpeedMultiplier` chooses among all four template bases.
-#[test]
-fn move_multiplier_uses_the_base_for_the_current_mode() {
-    let mut s = swim_speeds();
-    s.base_swim_run_spd = 100.0; // make the swim base differ from swim speed
-    s.swimming = true;
     // move_speed = swim_run 50, base = swim_run base 100 → half cadence.
+    s.base_swim_run_spd = 100.0;
     assert!((s.client_move_multiplier() - 0.5).abs() < 1e-9);
     s.swimming = false;
-    assert!((s.client_move_multiplier() - 1.0).abs() < 1e-9);
+    assert!(
+        (s.client_move_multiplier() - 1.0).abs() < 1e-9,
+        "the swim base does not count on land"
+    );
 }
 
 /// **Drowning.** `checkWaterState` arms the breath gauge on entering water;
@@ -88,11 +87,7 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
     );
 
     // Wade in.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 5500;
+    world.position_mut(3001).x = 5500;
     zones::revalidate_zone(&mut world, 3001, true);
     assert!(world.objects.has_component::<WaterTask>(&3001));
     let gauge = drain(&mut rx)
@@ -154,11 +149,7 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
     );
 
     // Surface: the clock stops and the bar is blanked.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 0;
+    world.position_mut(3001).x = 0;
     zones::revalidate_zone(&mut world, 3001, true);
     assert!(!world.objects.has_component::<WaterTask>(&3001));
     let gauge = drain(&mut rx)
@@ -288,7 +279,7 @@ fn a_long_swim_click_is_clamped_to_700_units() {
 /// from reading Java's finalizer while porting a *different* stat
 /// (`Stat.FALL`, `game_loop::space::falling`) that runs through the same function.
 #[test]
-fn the_breath_stat_extends_the_gauge() {
+fn the_breath_stat_and_the_class_base_set_the_gauge() {
     use data::model::stats::Stat;
     let (mut world, ..) = test_world();
     let oid = 6201;
@@ -305,6 +296,7 @@ fn the_breath_stat_extends_the_gauge() {
         .get_component::<model::components::stats::StatModifiers>(&oid)
         .cloned()
         .expect("stat modifiers");
+    let unbuffed = mods.clone();
     // Eva's Kiss level 2: `PER 600` → ×7.
     mods.mul.insert(Stat::Breath, 7.0);
     world.objects.add_components(&oid, mods.clone());
@@ -336,15 +328,10 @@ fn the_breath_stat_extends_the_gauge() {
         600_000 / 100,
         "the first drown tick is the buffed gauge, not the 60 s base"
     );
-}
 
-/// Round 8: the gauge's base is the base class's `<baseBreath>` percentage —
-/// a Dwarven Fighter's 80 % holds 48 s, not 60.
-#[test]
-fn the_breath_base_is_the_base_class_template_value() {
-    let (mut world, ..) = test_world();
-    let oid = 6202;
-    let _rx = ingame_player_access(&mut world, 1, oid, 0);
+    // The base is the base class's `<baseBreath>` percentage: a Dwarven
+    // Fighter's 80 % holds 48 s, not 60.
+    world.objects.add_components(&oid, unbuffed);
     world.data.player_templates =
         data::PlayerTemplateData::from_vec(vec![data::player_template::PlayerTemplate {
             class_id: 0,
@@ -374,10 +361,7 @@ fn the_movement_byte_reports_a_player_in_water() {
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     // Dry first: outside the zone the byte must stay 0.
-    if let Some(p) = world.objects.get_component_mut::<Position>(&3001) {
-        p.x = 50_000;
-        p.y = 50_000;
-    }
+    stand(&mut world, 3001, (50_000, 50_000, 0));
     zones::revalidate_zone(&mut world, 3001, true);
     assert!(
         !crate::game_loop::character::player_info::player_view(&world, 3001)
@@ -387,10 +371,7 @@ fn the_movement_byte_reports_a_player_in_water() {
     );
 
     // Back into the water.
-    if let Some(p) = world.objects.get_component_mut::<Position>(&3001) {
-        p.x = 0;
-        p.y = 0;
-    }
+    stand(&mut world, 3001, (0, 0, 0));
     zones::revalidate_zone(&mut world, 3001, true);
     assert!(
         is_in_water(&world, 3001),

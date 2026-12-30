@@ -194,28 +194,14 @@ fn quest_abort_wipes_state_and_items() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world.player_mut(3001).level = 71;
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script Q00623_TheFinestFood"),
-    );
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script Q00623_TheFinestFood 31521-03.htm"),
-    );
+    talk(&mut world, NPC_OID, "Q00623_TheFinestFood");
+    event(&mut world, NPC_OID, "Q00623_TheFinestFood", "31521-03.htm");
     // Buffalo Meat, one of the quest's three ingredients.
     inventory::add_inventory_item(&mut world, 3001, 7200, 5).unwrap();
     drain(&mut rx);
     drain_db(&mut db_rx);
 
-    let mut w = PacketWriter::new();
-    w.write_i32(623);
-    on_packet(&mut world, 1, {
-        let mut v = vec![cop::REQUEST_QUEST_ABORT];
-        v.extend(w.into_bytes());
-        v
-    });
+    send(&mut world, 1, cop::REQUEST_QUEST_ABORT, int_body(623));
 
     let pkts = drain(&mut rx);
     assert!(
@@ -284,11 +270,7 @@ fn quest_timer_fires_once_and_cancels() {
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TimerTest start"),
-    );
+    event(&mut world, NPC_OID, "TimerTest", "start");
     drain(&mut rx);
     advance_ticks(&mut world, 5);
     let pkts = drain(&mut rx);
@@ -300,16 +282,8 @@ fn quest_timer_fires_once_and_cancels() {
     assert!(drain(&mut rx).is_empty(), "non-repeating: fires once");
 
     // Start then cancel: the stale seq no-ops.
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TimerTest start"),
-    );
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TimerTest cancel"),
-    );
+    event(&mut world, NPC_OID, "TimerTest", "start");
+    event(&mut world, NPC_OID, "TimerTest", "cancel");
     drain(&mut rx);
     advance_ticks(&mut world, 10);
     assert!(
@@ -358,129 +332,56 @@ fn teleport_with_charm_consumes_token() {
 
 /// TeleportToRaceTrack: a gatekeeper's free "Monster Race Track" button
 /// (`Script TeleportToRaceTrack TELEPORT`, round 9: the event, as every dist
-/// html sends it) sends the player to the arena and records the origin in
-/// `MONSTER_RETURN`;
-/// the Race Manager reads it back and returns them, clearing the variable.
+/// html sends it, in any case, Java's `equalsIgnoreCase`) sends the player to
+/// the arena and records the origin in `MONSTER_RETURN`; the name alone is a
+/// talk, which the script does not answer. The Race Manager reads the origin
+/// back and returns them, clearing the variable; with none stored he falls
+/// back to Trisha (Dion), Java's `TELEPORTER_LOCATIONS.get(30059)` branch.
 /// (Destination z is lifted by 5 by `teleToLocation`, as in the charm test.)
 #[test]
-fn teleport_to_race_track_round_trips_via_monster_return() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    // Trisha (Dion gatekeeper) and the Race Manager at the arena.
-    add_test_npc(&mut world, NPC_OID, 30059, "Teleporter", 70, 100, 0, 0);
-    add_test_npc(
-        &mut world,
-        NPC_OID + 1,
-        30995,
-        "RaceManager",
-        70,
-        12661,
-        181687,
-        -3540,
-    );
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain_db(&mut db_rx);
-    drain(&mut rx);
+fn the_race_track_and_back() {
+    const TRACK: (i32, i32, i32) = (12661, 181687, -3535);
+    const DION: (i32, i32, i32) = (15670, 142983, -2700);
+    const SCRIPT: &str = "TeleportToRaceTrack";
+    let origin = |w: &World| {
+        w.comp::<model::components::player::PlayerVariables>(3001)
+            .get_int("MONSTER_RETURN", -1)
+    };
+    for button in ["TELEPORT", "teleport"] {
+        let (mut world, _db_rx, _link_rx) = quest_test_world();
+        // Trisha (Dion gatekeeper) and the Race Manager at the arena.
+        let (trisha, manager) = (NPC_OID, NPC_OID + 1);
+        add_test_npc(&mut world, trisha, 30059, "Teleporter", 70, 100, 0, 0);
+        let (x, y, z) = (12661, 181687, -3540);
+        add_test_npc(&mut world, manager, 30995, "RaceManager", 70, x, y, z);
+        let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+        drain(&mut rx);
 
-    // Outbound: the gatekeeper's button.
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"),
-    );
-    let pos = world.position(3001);
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (12661, 181687, -3535),
-        "at the race track"
-    );
-    assert_eq!(
-        world
-            .comp::<model::components::player::PlayerVariables>(3001)
-            .get_int("MONSTER_RETURN", -1),
-        30059,
-        "origin gatekeeper remembered"
-    );
-    assert!(
-        drain(&mut rx).iter().any(|p| p[0] == 0x22),
-        "TeleportToLocation sent"
-    );
+        talk(&mut world, trisha, SCRIPT);
+        assert_eq!(at(&world, 3001), (0, 0, 0), "a talk does not teleport");
 
-    // Inbound: the manager sends them back to Trisha's town, not the default.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .teleporting = false;
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{}_Script TeleportToRaceTrack TELEPORT", NPC_OID + 1),
-    );
-    let pos = world.position(3001);
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (15670, 142983, -2700),
-        "returned to Dion"
-    );
-    assert_eq!(
-        world
-            .comp::<model::components::player::PlayerVariables>(3001)
-            .get_int("MONSTER_RETURN", -1),
-        -1,
-        "return point consumed"
-    );
-}
+        // Outbound: the gatekeeper's button.
+        event(&mut world, trisha, SCRIPT, button);
+        assert_eq!(at(&world, 3001), TRACK, "{button}: at the race track");
+        assert_eq!(origin(&world), 30059, "origin gatekeeper remembered");
+        assert!(
+            drain(&mut rx).iter().any(|p| p[0] == 0x22),
+            "TeleportToLocation sent"
+        );
 
-/// The Race Manager with no stored origin falls back to Trisha (Dion) —
-/// Java's `TELEPORTER_LOCATIONS.get(30059)` branch.
-#[test]
-fn race_manager_without_monster_return_falls_back_to_dion() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    // Within interaction range of the player — the bypass is distance-gated.
+        // Inbound: the manager sends them back to Trisha's town.
+        world.player_mut(3001).teleporting = false;
+        event(&mut world, manager, SCRIPT, button);
+        assert_eq!(at(&world, 3001), DION, "returned to Dion");
+        assert_eq!(origin(&world), -1, "return point consumed");
+    }
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    // Within interaction range of the player: the bypass is distance-gated.
     add_test_npc(&mut world, NPC_OID, 30995, "RaceManager", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain_db(&mut db_rx);
-    drain(&mut rx);
-
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT"),
-    );
-    let pos = world.position(3001);
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (15670, 142983, -2700),
-        "default return is Dion"
-    );
-}
-
-/// Round 9: the gatekeeper's button is the bare-name bypass plus the
-/// `TELEPORT` event (any case, Java's `equalsIgnoreCase`); the name alone
-/// is a talk, which the script does not answer.
-#[test]
-fn race_track_gatekeeper_answers_only_the_teleport_event() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30059, "Teleporter", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain_db(&mut db_rx);
-    drain(&mut rx);
-
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack"),
-    );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y), (0, 0), "a talk does not teleport");
-
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script TeleportToRaceTrack teleport"),
-    );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y), (12661, 181687), "at the race track");
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    event(&mut world, NPC_OID, SCRIPT, "TELEPORT");
+    assert_eq!(at(&world, 3001), DION, "default return is Dion");
 }
 
 /// Boats (G24.5) — the milestone gate: board a docked ferry, ride it to the far
@@ -579,7 +480,6 @@ fn request_quest_list_resends_the_journal() {
 #[test]
 fn quest_kill_credit_reaches_a_party_member() {
     use crate::game_loop::npc;
-    use data::model::components::social::PartyRef;
 
     struct PartyCreditScript;
     impl quests::QuestScript for PartyCreditScript {
@@ -641,16 +541,7 @@ fn quest_kill_credit_reaches_a_party_member() {
     );
     assert_eq!(quest_cond(&world, 3005, "PartyCredit"), Some(1));
 
-    // Party them up.
-    let party_id = world.next_party_id;
-    world.next_party_id += 1;
-    let seq = world.next_request_seq();
-    world.parties.insert(
-        party_id,
-        model::party::Party::new(3001, LootRule::FindersKeepers, seq),
-    );
-    world.objects.add_components(&3001, PartyRef(party_id));
-    crate::game_loop::party::add_party_member(&mut world, party_id, 3005);
+    make_party(&mut world, &[3001, 3005], LootRule::FindersKeepers);
 
     // The questless killer fells the marksman: the pick (roll 0 over one
     // candidate) and the 40% drop roll both forced.
@@ -666,11 +557,7 @@ fn quest_kill_credit_reaches_a_party_member() {
     assert_eq!(item_count(&world, 3001, 963), 0, "not on the killer");
 
     // Across the map (past AltPartyRange 1500), the mate collects nothing.
-    world
-        .objects
-        .get_component_mut::<Position>(&3005)
-        .unwrap()
-        .x = 99_999;
+    set_position(&mut world, 3005, (99_999, 0, 0));
     add_test_npc(&mut world, mob + 1, 20361, "Monster", 11, 30, 0, 0);
     world.force_rolls([0, 0]);
     npc::death::npc_do_die(&mut world, mob + 1, 3001);

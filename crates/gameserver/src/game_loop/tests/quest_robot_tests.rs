@@ -166,7 +166,7 @@ const BODIES: [(i32, i32); 14] = [
 ];
 
 /// The player before `npc`, for a call into the script itself.
-fn at(world: &mut World, npc: i32, script: Arc<dyn QuestScript>) -> QuestCtx<'_> {
+fn ctx_at(world: &mut World, npc: i32, script: Arc<dyn QuestScript>) -> QuestCtx<'_> {
     let npc_id = world
         .objects
         .get_component::<model::npc::Npc>(&npc)
@@ -342,11 +342,11 @@ impl Robot {
             notify_monster_kill(world, PLAYER, raid);
             if self.script.handles_olympiad_results() {
                 let script = self.script.clone();
-                script.on_olympiad_match_result(&mut at(world, 0, script.clone()), Some(true));
+                script.on_olympiad_match_result(&mut ctx_at(world, 0, script.clone()), Some(true));
             }
             if self.script.handles_ceremony_results() {
                 let script = self.script.clone();
-                script.on_ceremony_match_result(&mut at(world, 0, script.clone()));
+                script.on_ceremony_match_result(&mut ctx_at(world, 0, script.clone()));
             }
         }
         game_loop::npc::death::despawn_npc_by_oid(world, raid);
@@ -354,7 +354,7 @@ impl Robot {
             // The last of the errands for the Blackbirds says so.
             10836 => {
                 let script = self.script.clone();
-                script.on_event(&mut at(world, 0, script.clone()), "REPORT");
+                script.on_event(&mut ctx_at(world, 0, script.clone()), "REPORT");
             }
             10817 => set_level(world, PLAYER, 100),
             10873 => set_level(world, PLAYER, 104),
@@ -378,7 +378,7 @@ impl Robot {
                 set_level_race_class(&mut self.world, PLAYER, level, race, class);
                 for &npc in &starts {
                     let oid = npc_here(&mut self.world, npc);
-                    let mut ctx = at(&mut self.world, oid, self.script.clone());
+                    let mut ctx = ctx_at(&mut self.world, oid, self.script.clone());
                     if self.script.id() == 177 {
                         // An awakened knight, with the duelist under way.
                         let player = ctx.world.objects.get_component_mut::<Player>(&PLAYER);
@@ -509,7 +509,7 @@ impl Robot {
             let name = self.script.name();
             let mut pages = vec![self.act(npc, &format!("npc_{npc}_Script {name}"))];
             if self.script.first_talk_npcs().contains(&npc_id) {
-                let mut ctx = at(&mut self.world, npc, self.script.clone());
+                let mut ctx = ctx_at(&mut self.world, npc, self.script.clone());
                 if let Some(page) = self.script.on_first_talk(&mut ctx) {
                     let html = if page.starts_with('<') {
                         page

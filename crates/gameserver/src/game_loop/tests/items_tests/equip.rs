@@ -2,123 +2,99 @@
 //! and its enchant do to combat stats, max HP/MP and attack range.
 
 use super::*;
+use data::enums::InventorySlot;
+use data::item_data::kinds::{CrystalType, ItemKind, WeaponType};
+use data::item_data::template::{ItemStats, ItemTemplate};
+use data::item_data::{
+    SLOT_AGATHION, SLOT_CHEST, SLOT_L_EAR, SLOT_LR_HAND, SLOT_NECK, SLOT_R_EAR, SLOT_R_HAND,
+};
+use data::model::components::stats::StatModifiers;
+use data::model::inventory::PaperdollSlot;
+use data::model::stats::Stat;
+
+const PLAYER: i32 = 3001;
+
+/// A caster in game as client 1, on the cast-test world.
+fn caster_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cast_test_world();
+    let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    (world, rx)
+}
+
+/// Register `template` and what it adds to `bonuses` while worn, and put one
+/// into the player's bag as `object_id`.
+fn carry(world: &mut World, object_id: i32, template: ItemTemplate, bonuses: &[(Stat, f64)]) {
+    let item_id = template.item_id;
+    world.data.item_data.insert_for_test(template);
+    world.data.item_data.set_item_stats_for_test(
+        item_id,
+        ItemStats {
+            bonuses: bonuses.to_vec(),
+            ..Default::default()
+        },
+    );
+    give_item(world, PLAYER, object_id, item_id, 1);
+}
+
+/// `(object id, item id)` the latest `ExUserInfoEquipSlot` reports for `slot`.
+fn painted(packets: &[Vec<u8>], slot: InventorySlot) -> (i32, i32) {
+    let pkt = packets
+        .iter()
+        .rev()
+        .find(|p| is_ex(p, 0x156))
+        .expect("ExUserInfoEquipSlot not sent");
+    let int = |at: usize| i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
+    let mut offset = 14usize;
+    for each in InventorySlot::VALUES {
+        if each == slot {
+            return (int(offset + 2), int(offset + 6));
+        }
+        offset += u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
+    }
+    panic!("no block of that slot in ExUserInfoEquipSlot");
+}
 
 /// Equipping gear during a cast is deferred to cast end (Java `UseItem`'s
 /// `setNextAction(NextAction(EVT_FINISH_CASTING, …))`), silently — no packet
 /// at click time, the equip lands when the cast stops.
 #[test]
 fn equip_click_during_cast_is_deferred_to_cast_end() {
-    use data::model::inventory::Inventory;
+    use data::model::components::combat::PendingEquip;
 
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world
-        .data
-        .item_data
-        .insert_for_test(data::item_data::template::ItemTemplate {
-            trade_flags: Default::default(),
-            pre_conditions: Vec::new(),
-            is_oly_restricted: false,
-            is_event_restricted: false,
-            for_npc: false,
-            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-            change_weapon_id: 0,
-            ensoul_normal_slots: 0,
-            ensoul_special_slots: 0,
-            elementable: false,
-            attributes: Default::default(),
-            time: -1,
-            duration: -1,
-            immediate_effect: false,
-            ex_immediate_effect: false,
-            default_action: data::item_data::kinds::ActionType::Other,
-            item_id: 2,
-            name: "Test Sword".into(),
-            kind: data::item_data::kinds::ItemKind::Weapon,
-            body_part: data::item_data::SLOT_R_HAND,
-            weight: 0,
-            is_stackable: false,
-            is_infinite: false,
-            type1: 0,
-            type2: 0,
-            is_quest_item: false,
-            is_sellable: true,
-            is_freightable: false,
-            price: 0,
-            handler: data::item_data::kinds::ItemHandler::None,
-            crystal_type: data::item_data::kinds::CrystalType::None,
-            blessed: false,
-            is_dragon_weapon: false,
-            crystal_count: 0,
-            attack_radius: 40,
-            attack_angle: 0,
-            mp_consume: 0,
-            reduced_mp_consume: 0,
-            reduced_mp_consume_chance: 0,
-            reduced_soulshot: 0,
-            reduced_soulshot_chance: 0,
-            capsuled_items: Vec::new(),
-            extractable_count_min: 0,
-            extractable_count_max: 0,
-            item_skills: Vec::new(),
-            typed_skills: Vec::new(),
-            equip_reuse_delay_ms: 0,
-            reuse_delay: 0,
-            shared_reuse_group: 0,
-            enchant_options: Default::default(),
-            is_appearanceable: false,
-            etc_item_type: data::item_data::kinds::EtcItemType::Other,
-            enchant_enabled: false,
-            enchant_limit: 0,
-            is_magic_weapon: false,
-            is_force_equip: false,
-        });
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9001, 2, 1);
-    }
+    let (mut world, mut rx) = caster_world();
+    carry(
+        &mut world,
+        9001,
+        gear(2, ItemKind::Weapon, SLOT_R_HAND),
+        &[],
+    );
 
     // Slow self-cast, then the equip click mid-cast: swallowed silently.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
-    drain(&mut a_rx);
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
+    drain(&mut rx);
+    use_item(&mut world, 9001);
     assert!(
-        a_rx.try_recv().is_err(),
+        rx.try_recv().is_err(),
         "no packet at click time (Java sends none)"
     );
-    assert!(matches!(
-        world
-            .objects
-            .get_component::<model::components::combat::PendingEquip>(&3001),
-        Some(model::components::combat::PendingEquip {
-            item_object_id: 9001
-        })
-    ));
-    {
-        let inv = world.bag(3001);
-        assert!(
-            inv.paperdoll_slot_of(9001).is_none(),
-            "not equipped mid-cast"
-        );
-    }
+    assert_eq!(world.comp::<PendingEquip>(PLAYER).item_object_id, 9001);
+    assert!(
+        world.bag(PLAYER).paperdoll_slot_of(9001).is_none(),
+        "not equipped mid-cast"
+    );
 
     // Cast ends (hit 9500 + finish 500 ms): the equip fires.
     advance_ticks(&mut world, 101);
     assert!(
-        !world
-            .objects
-            .has_component::<model::components::combat::PendingEquip>(&3001),
+        !world.objects.has_component::<PendingEquip>(&PLAYER),
         "queue consumed"
     );
-    let inv = world.bag(3001);
     assert!(
-        inv.paperdoll_slot_of(9001).is_some(),
+        world.bag(PLAYER).paperdoll_slot_of(9001).is_some(),
         "sword equipped at cast end"
     );
-    let packets = drain(&mut a_rx);
     assert!(
-        !packets.is_empty(),
+        !drain(&mut rx).is_empty(),
         "InventoryUpdate/UserInfo sent with the deferred equip"
     );
 }
@@ -130,122 +106,28 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
 /// enter-world.
 #[test]
 fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
-    use data::enums::InventorySlot;
-    use data::model::inventory::Inventory;
-
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    for id in [501, 502] {
-        world
-            .data
-            .item_data
-            .insert_for_test(data::item_data::template::ItemTemplate {
-                trade_flags: Default::default(),
-                pre_conditions: Vec::new(),
-                is_oly_restricted: false,
-                is_event_restricted: false,
-                for_npc: false,
-                commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-                change_weapon_id: 0,
-                ensoul_normal_slots: 0,
-                ensoul_special_slots: 0,
-                elementable: false,
-                attributes: Default::default(),
-                time: -1,
-                duration: -1,
-                immediate_effect: false,
-                ex_immediate_effect: false,
-                default_action: data::item_data::kinds::ActionType::Other,
-                item_id: id,
-                name: format!("earring{id}"),
-                kind: data::item_data::kinds::ItemKind::Armor,
-                body_part: data::item_data::SLOT_L_EAR | data::item_data::SLOT_R_EAR,
-                weight: 0,
-                is_stackable: false,
-                is_infinite: false,
-                type1: 0,
-                type2: 0,
-                is_quest_item: false,
-                is_sellable: true,
-                is_freightable: false,
-                price: 0,
-                handler: data::item_data::kinds::ItemHandler::None,
-                crystal_type: data::item_data::kinds::CrystalType::None,
-                blessed: false,
-                is_dragon_weapon: false,
-                crystal_count: 0,
-                attack_radius: 40,
-                attack_angle: 0,
-                mp_consume: 0,
-                reduced_mp_consume: 0,
-                reduced_mp_consume_chance: 0,
-                reduced_soulshot: 0,
-                reduced_soulshot_chance: 0,
-                capsuled_items: Vec::new(),
-                extractable_count_min: 0,
-                extractable_count_max: 0,
-                item_skills: Vec::new(),
-                typed_skills: Vec::new(),
-                equip_reuse_delay_ms: 0,
-                reuse_delay: 0,
-                shared_reuse_group: 0,
-                enchant_options: Default::default(),
-                is_appearanceable: false,
-                etc_item_type: data::item_data::kinds::EtcItemType::Other,
-                enchant_enabled: false,
-                enchant_limit: 0,
-                is_magic_weapon: false,
-                is_force_equip: false,
-            });
+    let (mut world, mut rx) = caster_world();
+    for (object_id, item_id) in [(9001, 501), (9002, 502)] {
+        let earring = gear(item_id, ItemKind::Armor, SLOT_L_EAR | SLOT_R_EAR);
+        carry(&mut world, object_id, earring, &[]);
     }
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9001, 501, 1);
-        inv.add_item(&data.item_data, 9002, 502, 1);
-    }
-
-    // Extract (object_id, item_id) for a given InventorySlot from the most
-    // recent ExUserInfoEquipSlot packet in `packets`, panicking if absent.
-    fn ear_slots(packets: &[Vec<u8>]) -> (i32, i32, i32, i32) {
-        let pkt = packets
-            .iter()
-            .rev()
-            .find(|p| is_ex(p, 0x156))
-            .expect("ExUserInfoEquipSlot not sent");
-        let mut offset = 14usize;
-        let (mut rear, mut lear) = ((0, 0), (0, 0));
-        for slot in InventorySlot::VALUES {
-            let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
-            let obj_id = i32::from_le_bytes(pkt[offset + 2..offset + 6].try_into().unwrap());
-            let item_id = i32::from_le_bytes(pkt[offset + 6..offset + 10].try_into().unwrap());
-            match slot {
-                InventorySlot::REar => rear = (obj_id, item_id),
-                InventorySlot::LEar => lear = (obj_id, item_id),
-                _ => {}
-            }
-            offset += block_len;
-        }
-        (rear.0, rear.1, lear.0, lear.1)
-    }
+    let mut click = |world: &mut World, object_id: i32| {
+        use_item(world, object_id);
+        let packets = drain(&mut rx);
+        (
+            painted(&packets, InventorySlot::REar),
+            painted(&packets, InventorySlot::LEar),
+        )
+    };
 
     // First earring: fills LEar (equip_item fills left-then-right).
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
-    let packets = drain(&mut a_rx);
-    let (rear_oid, _rear_iid, lear_oid, lear_iid) = ear_slots(&packets);
-    assert_eq!(
-        (rear_oid, lear_oid, lear_iid),
-        (0, 9001, 501),
-        "first earring lands in LEar"
-    );
+    let (right, left) = click(&mut world, 9001);
+    assert_eq!((right.0, left), (0, (9001, 501)), "the first lands in LEar");
 
     // Second earring: fills the free REar slot, LEar untouched.
-    items::handle_use_item(&mut world, 1, &use_item_body(9002));
-    let packets = drain(&mut a_rx);
-    let (rear_oid, rear_iid, lear_oid, lear_iid) = ear_slots(&packets);
     assert_eq!(
-        (rear_oid, rear_iid, lear_oid, lear_iid),
-        (9002, 502, 9001, 501),
+        click(&mut world, 9002),
+        ((9002, 502), (9001, 501)),
         "second earring lands in REar, first stays put"
     );
 
@@ -253,21 +135,14 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
     // resolves this via `getSlotFromItem` (the single-bit slot the item
     // currently occupies), not the item's raw (combined, for ears/fingers)
     // template body part — passing the latter used to silently no-op.
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
-    let packets = drain(&mut a_rx);
-    assert!(
-        !packets.is_empty(),
-        "unequip-via-click must send packets, not silently no-op"
-    );
-    let (rear_oid, rear_iid, lear_oid, _lear_iid) = ear_slots(&packets);
+    let (right, left) = click(&mut world, 9001);
     assert_eq!(
-        (rear_oid, rear_iid, lear_oid),
-        (9002, 502, 0),
+        (right, left.0),
+        ((9002, 502), 0),
         "LEar cleared, REar untouched"
     );
-    let inv = world.bag(3001);
     assert!(
-        inv.paperdoll_slot_of(9001).is_none(),
+        world.bag(PLAYER).paperdoll_slot_of(9001).is_none(),
         "first earring actually unequipped"
     );
 }
@@ -286,258 +161,104 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
 /// correctly showed nothing equipped.
 #[test]
 fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
-    use data::enums::InventorySlot;
-    use data::item_data::SLOT_R_HAND;
-    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use data::item_data::template::ItemTemplate;
-    use data::model::inventory::Inventory;
-
     const SWORD: i32 = 3029;
     const SWORD_OID: i32 = 9101;
 
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.data.item_data.insert_for_test(ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: true,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::Other,
-        item_id: SWORD,
-        name: "Sword of Seal".to_string(),
-        kind: ItemKind::Weapon,
-        body_part: SLOT_R_HAND,
-        weight: 1200,
-        is_stackable: false,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        // Registered as a quest item by Q229, which is the quest's own list:
-        // the template is no `is_questitem`, so `UseItem` lets it on.
-        is_quest_item: false,
-        is_sellable: false,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::None,
-        crystal_type: CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
-    });
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, SWORD_OID, SWORD, 1);
-    }
+    let (mut world, mut rx) = caster_world();
+    // Registered as a quest item by Q229, which is the quest's own list: the
+    // template is no `is_questitem`, so `UseItem` lets it on.
+    carry(
+        &mut world,
+        SWORD_OID,
+        gear(SWORD, ItemKind::Weapon, SLOT_R_HAND),
+        &[],
+    );
 
-    // The object id the latest ExUserInfoEquipSlot reports for the right hand.
-    fn rhand_oid(packets: &[Vec<u8>]) -> i32 {
-        let pkt = packets
-            .iter()
-            .rev()
-            .find(|p| is_ex(p, 0x156))
-            .expect("ExUserInfoEquipSlot not sent");
-        let mut offset = 14usize;
-        for slot in InventorySlot::VALUES {
-            let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
-            if slot == InventorySlot::RHand {
-                return i32::from_le_bytes(pkt[offset + 2..offset + 6].try_into().unwrap());
-            }
-            offset += block_len;
-        }
-        panic!("no RHand block in ExUserInfoEquipSlot");
-    }
-
-    items::handle_use_item(&mut world, 1, &use_item_body(SWORD_OID));
-    let packets = drain(&mut a_rx);
-    assert_eq!(rhand_oid(&packets), SWORD_OID, "sword equipped in RHand");
+    use_item(&mut world, SWORD_OID);
+    let on = painted(&drain(&mut rx), InventorySlot::RHand);
+    assert_eq!(on.0, SWORD_OID, "sword equipped in RHand");
 
     // `exitQuest`'s registered-quest-item sweep: destroy every one of them.
-    let taken = inventory::take_items(&mut world, 1, 3001, SWORD, -1);
+    let taken = inventory::take_items(&mut world, 1, PLAYER, SWORD, -1);
     assert!(taken, "the sword was destroyed");
 
-    let packets = drain(&mut a_rx);
+    let off = painted(&drain(&mut rx), InventorySlot::RHand);
     assert_eq!(
-        rhand_oid(&packets),
-        0,
+        off.0, 0,
         "destroying the worn sword must clear the client's RHand slot"
     );
-    let inv = world.bag(3001);
     assert!(
-        inv.paperdoll_slot_of(SWORD_OID).is_none() && inv.count_of(SWORD) == 0,
-        "sword gone from both the paperdoll and the bag"
+        world.bag(PLAYER).paperdoll_slot_of(SWORD_OID).is_none(),
+        "off the paperdoll"
     );
+    assert_eq!(item_count(&world, PLAYER, SWORD), 0, "and out of the bag");
 }
 
 /// The bug this guards: equipping gear moved the paperdoll but never recomputed
 /// combat stats, so a freshly-equipped weapon's P.Atk / armor's P.Def never
 /// reached the client's stat panel. `finish_equip_change` now reruns
 /// `recalculate_stats`, and the weapon's stat *replaces* the naked base while
-/// armor's *sums* on top (matching the Java finalizers).
+/// armor's *sums* on top (matching the Java finalizers). `maxHp` and `maxMp`
+/// live in `Vitals`, computed on a separate path.
 #[test]
-fn equipping_gear_updates_combat_stats() {
-    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use data::item_data::template::{ItemStats, ItemTemplate};
-    use data::item_data::{SLOT_CHEST, SLOT_R_HAND};
-    use data::model::inventory::Inventory;
-    use data::model::stats::Stat;
-
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::Other,
-        item_id,
-        name: format!("gear{item_id}"),
-        kind,
-        body_part,
-        weight: 0,
-        is_stackable: false,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::None,
-        crystal_type: CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
-    };
-    // Weapon P.Atk 500 (well above the class base of 100, so equip must raise
-    // P.Atk); chest armor P.Def 30 (class base P.Def is 0, so it must appear).
-    world
-        .data
-        .item_data
-        .insert_for_test(template(500, ItemKind::Weapon, SLOT_R_HAND));
-    world.data.item_data.set_item_stats_for_test(
-        500,
-        ItemStats {
-            bonuses: vec![(Stat::PhysicalAttack, 500.0)],
-            ..Default::default()
-        },
-    );
-    world
-        .data
-        .item_data
-        .insert_for_test(template(510, ItemKind::Armor, SLOT_CHEST));
-    world.data.item_data.set_item_stats_for_test(
-        510,
-        ItemStats {
-            bonuses: vec![(Stat::PhysicalDefence, 30.0)],
-            ..Default::default()
-        },
-    );
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9001, 500, 1);
-        inv.add_item(&data.item_data, 9002, 510, 1);
+fn worn_gear_moves_the_stats_it_adds_to() {
+    const WEAPON: i32 = 9001;
+    const CHEST: i32 = 9002;
+    const NECKLACE: i32 = 9003;
+    let (mut world, _rx) = caster_world();
+    // The weapon's 500 is well above the class base of 100, so it must raise
+    // P.Atk; the class base P.Def is 0, so the chest's 30 must appear.
+    for (object_id, template, bonuses) in [
+        (
+            WEAPON,
+            gear(500, ItemKind::Weapon, SLOT_R_HAND),
+            vec![(Stat::PhysicalAttack, 500.0)],
+        ),
+        (
+            CHEST,
+            gear(510, ItemKind::Armor, SLOT_CHEST),
+            vec![(Stat::PhysicalDefence, 30.0)],
+        ),
+        (
+            NECKLACE,
+            gear(520, ItemKind::Armor, SLOT_NECK),
+            vec![(Stat::MaxMp, 100.0), (Stat::MaxHp, 70.0)],
+        ),
+    ] {
+        carry(&mut world, object_id, template, &bonuses);
     }
+    let naked = pcs(&world, PLAYER);
+    let (max_hp, max_mp) = (world.vitals(PLAYER).max_hp, world.vitals(PLAYER).max_mp);
 
-    let base_p_atk = pcs(&world, 3001).p_atk;
-    let base_p_def = pcs(&world, 3001).p_def;
+    use_item(&mut world, WEAPON);
+    let armed = pcs(&world, PLAYER);
+    assert!(armed.p_atk > naked.p_atk, "a weapon raises P.Atk");
 
-    // Equip the weapon → P.Atk jumps (weapon base 500 replaces the naked 100).
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
-    assert!(
-        pcs(&world, 3001).p_atk > base_p_atk,
-        "equipping a weapon must raise P.Atk (was {base_p_atk}, now {})",
-        pcs(&world, 3001).p_atk
-    );
+    use_item(&mut world, CHEST);
+    let clad = pcs(&world, PLAYER);
+    assert!(clad.p_def > naked.p_def, "armour raises P.Def");
+    assert_eq!(clad.p_atk, armed.p_atk, "and leaves P.Atk alone");
 
-    // Equip the armor → P.Def rises by its contribution, P.Atk unchanged.
-    let after_weapon_p_atk = pcs(&world, 3001).p_atk;
-    items::handle_use_item(&mut world, 1, &use_item_body(9002));
-    assert!(
-        pcs(&world, 3001).p_def > base_p_def,
-        "equipping armor must raise P.Def (was {base_p_def}, now {})",
-        pcs(&world, 3001).p_def
-    );
+    use_item(&mut world, WEAPON);
     assert_eq!(
-        pcs(&world, 3001).p_atk,
-        after_weapon_p_atk,
-        "armor doesn't touch P.Atk"
+        pcs(&world, PLAYER).p_atk,
+        naked.p_atk,
+        "taking the weapon off restores the naked P.Atk"
     );
 
-    // Unequip the weapon → P.Atk falls back to the naked value.
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
-    assert_eq!(
-        pcs(&world, 3001).p_atk,
-        base_p_atk,
-        "unequipping the weapon restores naked P.Atk"
+    use_item(&mut world, NECKLACE);
+    let v = world.vitals_mut(PLAYER);
+    assert_eq!(v.max_mp, max_mp + 100, "Max MP by exactly the flat bonus");
+    assert_eq!(v.max_hp, max_hp + 70, "and Max HP");
+    v.cur_mp = v.max_mp as f64;
+    v.cur_hp = v.max_hp as f64;
+
+    use_item(&mut world, NECKLACE);
+    let v = world.vitals(PLAYER);
+    assert_eq!((v.max_hp, v.max_mp), (max_hp, max_mp), "taken off");
+    assert!(
+        v.cur_mp <= v.max_mp as f64 && v.cur_hp <= v.max_hp as f64,
+        "the current ones are held to the lowered maxima"
     );
 }
 
@@ -552,26 +273,22 @@ fn equipping_gear_updates_combat_stats() {
 /// ceiling as the physical one, which a buffed level-80 caster can reach.
 #[test]
 fn evasion_may_go_negative_but_never_past_the_ceiling() {
-    use data::model::components::stats::StatModifiers;
-    use data::model::stats::Stat;
+    let (mut world, _rx) = caster_world();
 
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    let base_evasion = pcs(&world, 3001).evasion;
-    let base_magic_evasion = pcs(&world, 3001).magic_evasion;
+    let base_evasion = pcs(&world, PLAYER).evasion;
+    let base_magic_evasion = pcs(&world, PLAYER).magic_evasion;
     assert!(base_evasion > 0, "the fixture starts with some evasion");
 
     let set_mods = |world: &mut World, evasion: f64, magic: f64| {
         let mut mods = world
             .objects
-            .get_component::<StatModifiers>(&3001)
+            .get_component::<StatModifiers>(&PLAYER)
             .cloned()
             .unwrap_or_default();
         mods.add.insert(Stat::EvasionRate, evasion);
         mods.add.insert(Stat::MagicEvasionRate, magic);
-        world.objects.add_components(&3001, mods);
-        crate::game_loop::helpers::recalculate_player_stats(world, 3001);
+        world.objects.add_components(&PLAYER, mods);
+        crate::game_loop::helpers::recalculate_player_stats(world, PLAYER);
     };
 
     // A debuff bigger than the whole base drives it under zero rather than to it.
@@ -579,7 +296,7 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
     // toward zero (`as i32`) while the finalizer works in f64, so this asserts
     // the band rather than a single number — the point is the sign.
     set_mods(&mut world, -(base_evasion as f64) - 40.0, 0.0);
-    let sunk = pcs(&world, 3001).evasion;
+    let sunk = pcs(&world, PLAYER).evasion;
     assert!(
         (-41..=-39).contains(&sunk),
         "no floor — Java's minValue is NEGATIVE_INFINITY, got {sunk}"
@@ -587,16 +304,20 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 
     // And both stats stop at `MaxEvasion` (250 on this dist).
     set_mods(&mut world, 10_000.0, 10_000.0);
-    assert_eq!(pcs(&world, 3001).evasion, 250, "the physical ceiling holds");
     assert_eq!(
-        pcs(&world, 3001).magic_evasion,
+        pcs(&world, PLAYER).evasion,
+        250,
+        "the physical ceiling holds"
+    );
+    assert_eq!(
+        pcs(&world, PLAYER).magic_evasion,
         250,
         "and the magic one runs through the same `validateValue`"
     );
 
     set_mods(&mut world, 0.0, 0.0);
-    assert_eq!(pcs(&world, 3001).evasion, base_evasion);
-    assert_eq!(pcs(&world, 3001).magic_evasion, base_magic_evasion);
+    assert_eq!(pcs(&world, PLAYER).evasion, base_evasion);
+    assert_eq!(pcs(&world, PLAYER).magic_evasion, base_magic_evasion);
 }
 
 /// `IStatFunction.calcEnchantedItemBonus` — **enchanting gear raises its stats**,
@@ -614,12 +335,6 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 /// number — the multipliers cancel and the table is what is left.
 #[test]
 fn enchanting_gear_raises_attack_and_defence() {
-    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind, WeaponType};
-    use data::item_data::template::{ItemStats, ItemTemplate};
-    use data::item_data::{SLOT_CHEST, SLOT_LR_HAND};
-    use data::model::inventory::Inventory;
-    use data::model::stats::Stat;
-
     const SWORD: i32 = 530;
     const ARMOUR: i32 = 531;
     const SWORD_OID: i32 = 9101;
@@ -627,128 +342,55 @@ fn enchanting_gear_raises_attack_and_defence() {
     const WEAPON_P_ATK: f64 = 500.0;
     const ARMOUR_P_DEF: f64 = 300.0;
 
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::Other,
-        item_id,
-        name: format!("enchant{item_id}"),
-        kind,
-        body_part,
-        weight: 0,
-        is_stackable: false,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::None,
-        // S-grade: the top arm of both weapon tables that Interlude can reach.
+    let (mut world, _rx) = caster_world();
+    // S-grade: the top arm of both weapon tables that Interlude can reach.
+    let s_grade = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
         crystal_type: CrystalType::S,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: true,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
+        ..gear(item_id, kind, body_part)
     };
-
-    world
-        .data
-        .item_data
-        .insert_for_test(template(SWORD, ItemKind::Weapon, SLOT_LR_HAND));
+    carry(
+        &mut world,
+        SWORD_OID,
+        s_grade(SWORD, ItemKind::Weapon, SLOT_LR_HAND),
+        &[(Stat::PhysicalAttack, WEAPON_P_ATK)],
+    );
     // A two-handed **sword**: `SLOT_LR_HAND && itemType != POLE` is the arm that
     // pays 6/12 rather than the one-handed 5/10.
     world
         .data
         .item_data
         .set_weapon_type_for_test(SWORD, WeaponType::Sword);
-    world.data.item_data.set_item_stats_for_test(
-        SWORD,
-        ItemStats {
-            bonuses: vec![(Stat::PhysicalAttack, WEAPON_P_ATK)],
-            ..Default::default()
-        },
+    carry(
+        &mut world,
+        ARMOUR_OID,
+        s_grade(ARMOUR, ItemKind::Armor, SLOT_CHEST),
+        &[(Stat::PhysicalDefence, ARMOUR_P_DEF)],
     );
-    world
-        .data
-        .item_data
-        .insert_for_test(template(ARMOUR, ItemKind::Armor, SLOT_CHEST));
-    world.data.item_data.set_item_stats_for_test(
-        ARMOUR,
-        ItemStats {
-            bonuses: vec![(Stat::PhysicalDefence, ARMOUR_P_DEF)],
-            ..Default::default()
-        },
-    );
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, SWORD_OID, SWORD, 1);
-        inv.add_item(&data.item_data, ARMOUR_OID, ARMOUR, 1);
-    }
-    items::handle_use_item(&mut world, 1, &use_item_body(SWORD_OID));
-    items::handle_use_item(&mut world, 1, &use_item_body(ARMOUR_OID));
+    use_item(&mut world, SWORD_OID);
+    use_item(&mut world, ARMOUR_OID);
 
-    let plain_p_atk = pcs(&world, 3001).p_atk;
-    let plain_p_def = pcs(&world, 3001).p_def;
+    let plain_p_atk = pcs(&world, PLAYER).p_atk;
+    let plain_p_def = pcs(&world, PLAYER).p_def;
     assert!(plain_p_atk > 0.0 && plain_p_def > 0.0, "the gear is on");
 
     let enchant_to = |world: &mut World, level: i32| {
-        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&3001) {
-            inv.set_item_enchant(SWORD_OID, level);
-            inv.set_item_enchant(ARMOUR_OID, level);
+        for oid in [SWORD_OID, ARMOUR_OID] {
+            world.bag_mut(PLAYER).set_item_enchant(oid, level);
         }
-        crate::game_loop::helpers::recalculate_player_stats(world, 3001);
+        crate::game_loop::helpers::recalculate_player_stats(world, PLAYER);
     };
 
     // +3 is still on the cheap half of both curves: 6·3 = 18 P.Atk, 3 P.Def.
     enchant_to(&mut world, 3);
-    let p_atk_3 = pcs(&world, 3001).p_atk;
+    let p_atk_3 = pcs(&world, PLAYER).p_atk;
     assert!(
         ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 18.0) / WEAPON_P_ATK).abs() < 1e-9,
         "+3 S-grade two-hander adds 6·3 = 18 P.Atk (ratio {})",
         p_atk_3 / plain_p_atk
     );
     assert!(
-        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 3.0) / ARMOUR_P_DEF).abs()
+        ((pcs(&world, PLAYER).p_def / plain_p_def) - (ARMOUR_P_DEF + 3.0) / ARMOUR_P_DEF).abs()
             < 1e-9,
         "+3 armour adds a flat 3 P.Def"
     );
@@ -756,135 +398,28 @@ fn enchanting_gear_raises_attack_and_defence() {
     // +6 crosses the +3 wall: 6·6 + 12·3 = 72 P.Atk, 6 + 3·3 = 15 P.Def.
     enchant_to(&mut world, 6);
     assert!(
-        ((pcs(&world, 3001).p_atk / plain_p_atk) - (WEAPON_P_ATK + 72.0) / WEAPON_P_ATK).abs()
+        ((pcs(&world, PLAYER).p_atk / plain_p_atk) - (WEAPON_P_ATK + 72.0) / WEAPON_P_ATK).abs()
             < 1e-9,
         "past +3 each level pays triple — 6·6 + 12·3 = 72"
     );
     assert!(
-        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 15.0) / ARMOUR_P_DEF).abs()
+        ((pcs(&world, PLAYER).p_def / plain_p_def) - (ARMOUR_P_DEF + 15.0) / ARMOUR_P_DEF).abs()
             < 1e-9,
         "and the defence curve steps the same way — 6 + 3·3 = 15"
     );
 
     // `ShotsBonusFinalizer` rides the same enchant: `1 + level·0.007`.
     assert!(
-        (pcs(&world, 3001).shots_bonus() - 1.042).abs() < 1e-12,
+        (pcs(&world, PLAYER).shots_bonus() - 1.042).abs() < 1e-12,
         "a +6 weapon lifts the shots bonus by 4.2 %, got {}",
-        pcs(&world, 3001).shots_bonus()
+        pcs(&world, PLAYER).shots_bonus()
     );
 
     // Unenchanted again → both fall back exactly.
     enchant_to(&mut world, 0);
-    assert!((pcs(&world, 3001).p_atk - plain_p_atk).abs() < 1e-9);
-    assert!((pcs(&world, 3001).p_def - plain_p_def).abs() < 1e-9);
-    assert_eq!(pcs(&world, 3001).shots_bonus(), 1.0);
-}
-
-/// Companion to the combat-stat test: `maxMp` (and `maxHp`) item bonuses live
-/// in `Vitals`, computed on a separate path from `recalculate_stats`. Equipping
-/// +MP jewelry must raise Max MP; unequipping restores it and clamps current MP.
-#[test]
-fn equipping_gear_updates_max_hp_mp() {
-    use data::item_data::SLOT_NECK;
-    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use data::item_data::template::{ItemStats, ItemTemplate};
-
-    use data::model::inventory::Inventory;
-    use data::model::stats::Stat;
-
-    let (mut world, ..) = cast_test_world();
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    // A necklace granting +100 Max MP.
-    world.data.item_data.insert_for_test(ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::Other,
-        item_id: 520,
-        name: "MP Necklace".into(),
-        kind: ItemKind::Armor,
-        body_part: SLOT_NECK,
-        weight: 0,
-        is_stackable: false,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::None,
-        crystal_type: CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
-    });
-    world.data.item_data.set_item_stats_for_test(
-        520,
-        ItemStats {
-            bonuses: vec![(Stat::MaxMp, 100.0)],
-            ..Default::default()
-        },
-    );
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9003, 520, 1);
-    }
-
-    let base_max_mp = world.vitals(3001).max_mp;
-
-    // Equip → Max MP rises by exactly the item's flat bonus.
-    items::handle_use_item(&mut world, 1, &use_item_body(9003));
-    assert_eq!(
-        world.vitals(3001).max_mp,
-        base_max_mp + 100,
-        "equipping +100 MP jewelry raises Max MP by 100"
-    );
-
-    // Unequip → Max MP falls back, and current MP is clamped to the new max.
-    items::handle_use_item(&mut world, 1, &use_item_body(9003));
-    let v = world.vitals(3001);
-    assert_eq!(v.max_mp, base_max_mp, "unequipping restores base Max MP");
-    assert!(
-        v.cur_mp <= v.max_mp as f64,
-        "current MP clamped to the lowered max"
-    );
+    assert!((pcs(&world, PLAYER).p_atk - plain_p_atk).abs() < 1e-9);
+    assert!((pcs(&world, PLAYER).p_def - plain_p_def).abs() < 1e-9);
+    assert_eq!(pcs(&world, PLAYER).shots_bonus(), 1.0);
 }
 
 /// `UserInfo`'s STATS block leads with the character's physical attack range —
@@ -921,96 +456,65 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
 
 /// **`enchantHPBonus.xml` was read by nothing**, so an enchanted set was worth
 /// exactly its unenchanted stats. `MaxHpFinalizer` adds a flat per-piece figure
-/// on top, keyed on the piece's grade and enchant level.
-#[test]
-fn enchanted_armour_adds_its_max_hp_bonus() {
-    use data::item_data::kinds::CrystalType;
-    let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.enchant_hp_bonus = data::EnchantHpBonusData::load_from(data::DIST_GAME).into();
-    world.id_pool = 0x4700_0000..0x4700_0200;
-    let _rx = ingame_player(&mut world, 1, 8901, 0, 0, 0);
-
-    // Dark Crystal Leather Armor — an A-grade chest piece: neither jewellery
-    // nor a one-piece suit, so it takes the plain arm of the bonus. The grade
-    // is read rather than assumed; the point of the test is that the piece's
-    // *own* grade row is what gets paid.
-    const CHEST: i32 = 2385;
-    let (grade, body_part) = {
-        let t = world.data.item_data.get(CHEST).expect("a chest piece");
-        (t.crystal_type, t.body_part)
-    };
-    assert_ne!(
-        grade,
-        CrystalType::None,
-        "a graded piece, or there is no row"
-    );
-    assert_eq!(
-        body_part,
-        data::item_data::SLOT_CHEST,
-        "the plain arm, not the full-armour one"
-    );
-
-    inventory::add_inventory_item(&mut world, 8901, CHEST, 1).unwrap();
-    let obj = item_oid(&world, 8901, CHEST);
-    items::use_equipable_item(&mut world, 1, 8901, obj);
-
-    let max_hp_at = |world: &mut World, enchant: i32| -> f64 {
-        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8901) {
-            inv.set_item_enchant(obj, enchant);
-        }
-        crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, 8901);
-        world.vitals(8901).max_hp as f64
-    };
-
-    let plain = max_hp_at(&mut world, 0);
-    let plus4 = max_hp_at(&mut world, 4);
-    let plus12 = max_hp_at(&mut world, 12);
-
-    let expected4 = world.data.enchant_hp_bonus.bonus(grade, 4, body_part);
-    assert!(expected4 > 0.0, "the shipped table has a +4 B-grade figure");
-    assert_eq!(
-        plus4 - plain,
-        expected4,
-        "a +4 piece is worth exactly its table row"
-    );
-    assert!(plus12 > plus4, "and +12 more than +4");
-}
-
+/// on top, keyed on the piece's own grade and enchant level.
+///
 /// Java excludes necklace, earrings and rings by **body part** — `ItemKind`
 /// calls them armour too, so testing the kind alone would pay a bonus on a
 /// +12 ring.
 #[test]
-fn enchanted_jewellery_pays_no_hp_bonus() {
-    let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.enchant_hp_bonus = data::EnchantHpBonusData::load_from(data::DIST_GAME).into();
-    world.id_pool = 0x4800_0000..0x4800_0200;
-    let _rx = ingame_player(&mut world, 1, 8902, 0, 0, 0);
+fn enchanted_armour_adds_max_hp_and_jewellery_does_not() {
+    // The bonus of each enchant level from +1, a row per grade.
+    const BONUSES: &str = r#"<list>
+        <enchantHP grade="A">
+            <bonus>1</bonus><bonus>2</bonus><bonus>3</bonus><bonus>21</bonus><bonus>50</bonus>
+        </enchantHP>
+        <enchantHP grade="B">
+            <bonus>7</bonus><bonus>7</bonus><bonus>7</bonus><bonus>7</bonus><bonus>7</bonus>
+        </enchantHP>
+    </list>"#;
+    let (mut world, _rx) = caster_world();
+    world.data.enchant_hp_bonus = crate::game_loop::testutils::with_datapack_files(
+        &[("data/stats/enchantHPBonus.xml", BONUSES)],
+        data::EnchantHpBonusData::load_from,
+    )
+    .into();
 
-    // Necklace of Mermaid — B-grade, `SLOT_NECK`.
-    const NECKLACE: i32 = 916;
-    let neck_slot = world
-        .data
-        .item_data
-        .get(NECKLACE)
-        .expect("a B-grade neck")
-        .body_part;
-    assert_eq!(neck_slot, data::item_data::SLOT_NECK, "slot assumption");
-
-    inventory::add_inventory_item(&mut world, 8902, NECKLACE, 1).unwrap();
-    let obj = item_oid(&world, 8902, NECKLACE);
-    items::use_equipable_item(&mut world, 1, 8902, obj);
-    crate::game_loop::helpers::recalculate_player_stats_and_vitals(&mut world, 8902);
-    let plain = world.vitals(8902).max_hp;
-
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8902) {
-        inv.set_item_enchant(obj, 12);
+    for (object_id, body_part, at_4, at_5) in [(9001, SLOT_CHEST, 21, 50), (9002, SLOT_NECK, 0, 0)]
+    {
+        let piece = ItemTemplate {
+            crystal_type: CrystalType::A,
+            ..gear(object_id - 8000, ItemKind::Armor, body_part)
+        };
+        carry(&mut world, object_id, piece, &[]);
+        use_item(&mut world, object_id);
+        let mut max_hp_at = |enchant: i32| {
+            world.bag_mut(PLAYER).set_item_enchant(object_id, enchant);
+            crate::game_loop::helpers::recalculate_player_stats_and_vitals(&mut world, PLAYER);
+            world.vitals(PLAYER).max_hp
+        };
+        let plain = max_hp_at(0);
+        assert_eq!(max_hp_at(4) - plain, at_4, "slot {body_part:#x} at +4");
+        assert_eq!(max_hp_at(5) - plain, at_5, "slot {body_part:#x} at +5");
+        use_item(&mut world, object_id);
     }
-    crate::game_loop::helpers::recalculate_player_stats_and_vitals(&mut world, 8902);
-    let enchanted = world.vitals(8902).max_hp;
+}
 
-    assert_eq!(plain, enchanted, "a +12 necklace grants no HP");
+/// An agathion charm, put into the player's bag as `object_id`.
+fn carry_charm(world: &mut World, object_id: i32, item_id: i32) {
+    let charm = ItemTemplate {
+        type2: data::item_data::TYPE2_ACCESSORY,
+        ..gear(item_id, ItemKind::Armor, SLOT_AGATHION)
+    };
+    carry(world, object_id, charm, &[]);
+}
+
+/// Open two agathion slots by hand: the rebuild a charm's passives cause drops
+/// the modifier again.
+fn open_two_agathion_slots(world: &mut World) {
+    world
+        .comp_mut::<StatModifiers>(PLAYER)
+        .add
+        .insert(Stat::AgathionSlots, 2.0);
 }
 
 /// In the world, an agathion goes on only once `AGATHION_SLOTS` opens a slot,
@@ -1018,40 +522,29 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
 /// `fromPaperdollSlot` folds the run onto `AGATHION`, whose slot is the first).
 #[test]
 fn agathions_need_an_open_slot_and_unequip_by_their_first() {
-    use data::model::components::stats::StatModifiers;
-    use data::model::inventory::PaperdollSlot;
-    use data::model::stats::Stat;
-
-    // Libra Agathion Charm, two of its stages.
-    const CHARMS: [i32; 2] = [28800, 28801];
-    let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4800_0000..0x4800_0200;
-    let _rx = ingame_player(&mut world, 1, 8903, 0, 0, 0);
-    world.player_mut(8903).entered_world = true;
-    let oids = CHARMS.map(|id| {
-        inventory::add_inventory_item(&mut world, 8903, id, 1).unwrap();
-        item_oid(&world, 8903, id)
-    });
-    let worn = |world: &World, slot| world.bag(8903).paperdoll_object_id(slot);
-
-    items::use_equipable_item(&mut world, 1, 8903, oids[0]);
-    assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0, "no slot is open");
-
-    world
-        .comp_mut::<StatModifiers>(8903)
-        .add
-        .insert(Stat::AgathionSlots, 2.0);
-    for oid in oids {
-        items::use_equipable_item(&mut world, 1, 8903, oid);
+    const CHARMS: [i32; 2] = [9001, 9002];
+    let (mut world, _rx) = caster_world();
+    world.player_mut(PLAYER).entered_world = true;
+    for oid in CHARMS {
+        carry_charm(&mut world, oid, oid + 41_000);
     }
-    assert_eq!(worn(&world, PaperdollSlot::Agathion1), oids[0]);
-    assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
+    let worn = |world: &World| {
+        [PaperdollSlot::Agathion1, PaperdollSlot::Agathion2]
+            .map(|slot| world.bag(PLAYER).paperdoll_object_id(slot))
+    };
 
-    let body = (PaperdollSlot::Agathion2 as i32).to_le_bytes();
-    items::handle_request_un_equip_item(&mut world, 1, &body);
-    assert_eq!(worn(&world, PaperdollSlot::Agathion1), 0);
-    assert_eq!(worn(&world, PaperdollSlot::Agathion2), oids[1]);
+    items::use_equipable_item(&mut world, 1, PLAYER, CHARMS[0]);
+    assert_eq!(worn(&world), [0, 0], "no slot is open");
+
+    open_two_agathion_slots(&mut world);
+    for oid in CHARMS {
+        items::use_equipable_item(&mut world, 1, PLAYER, oid);
+    }
+    assert_eq!(worn(&world), CHARMS);
+
+    let second = int_body(PaperdollSlot::Agathion2 as i32);
+    items::handle_request_un_equip_item(&mut world, 1, &second);
+    assert_eq!(worn(&world), [0, CHARMS[1]]);
 }
 
 /// Java `setPaperdollItem`'s `AgathionData` block: the charm in the first
@@ -1061,8 +554,6 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
 #[test]
 fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     use data::model::components::skills::OptionSkills;
-    use data::model::components::stats::StatModifiers;
-    use data::model::stats::Stat;
 
     // Each charm has one main and one sub skill; the first grows at +4.
     const FIRST: i32 = 50001;
@@ -1072,19 +563,10 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
         <agathion id="50001" enchant="4" mainSkill="701,2" subSkill="702,5" />
         <agathion id="50002" enchant="0" mainSkill="703,1" subSkill="704,1" />
     </list>"#;
-    let (mut world, ..) = test_world();
-    for item_id in [FIRST, SECOND] {
-        world
-            .data
-            .item_data
-            .insert_for_test(data::item_data::template::ItemTemplate {
-                item_id,
-                kind: data::item_data::kinds::ItemKind::Armor,
-                type2: data::item_data::TYPE2_ACCESSORY,
-                body_part: data::item_data::SLOT_AGATHION,
-                ..data::item_data::template::ItemTemplate::for_test()
-            });
-    }
+    let (mut world, _rx) = caster_world();
+    let (first, second) = (9001, 9002);
+    carry_charm(&mut world, first, FIRST);
+    carry_charm(&mut world, second, SECOND);
     for (id, level) in [(701, 1), (701, 2), (702, 1), (702, 5), (703, 1), (704, 1)] {
         world.data.skill_data.insert_for_test(Skill {
             id,
@@ -1098,23 +580,10 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
         |root| data::AgathionData::load_from(root, &world.data.item_data, &world.data.skill_data),
     )
     .into();
-    world.id_pool = 0x4800_0000..0x4800_0200;
-    let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
-    world.player_mut(8904).entered_world = true;
-    // Set by hand, so the rebuild a charm's passives cause drops it again.
-    let open_two = |world: &mut World| {
-        world
-            .comp_mut::<StatModifiers>(8904)
-            .add
-            .insert(Stat::AgathionSlots, 2.0);
-    };
-    let [first, second] = [FIRST, SECOND].map(|id| {
-        inventory::add_inventory_item(&mut world, 8904, id, 1).unwrap();
-        item_oid(&world, 8904, id)
-    });
+    world.player_mut(PLAYER).entered_world = true;
     let granted = |world: &World| {
         let mut v: Vec<(i32, i32)> = world
-            .comp::<OptionSkills>(8904)
+            .comp::<OptionSkills>(PLAYER)
             .0
             .iter()
             .map(|(&id, &level)| (id, level))
@@ -1124,39 +593,49 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     };
 
     for oid in [first, second] {
-        open_two(&mut world);
-        items::use_equipable_item(&mut world, 1, 8904, oid);
+        open_two_agathion_slots(&mut world);
+        items::use_equipable_item(&mut world, 1, PLAYER, oid);
     }
     assert_eq!(granted(&world), vec![(701, 1), (702, 1), (704, 1)]);
 
-    world.bag_mut(8904).set_item_enchant(first, 4);
-    crate::game_loop::items::agathion::on_enchant_change(&mut world, 8904, first, 0);
+    world.bag_mut(PLAYER).set_item_enchant(first, 4);
+    crate::game_loop::items::agathion::on_enchant_change(&mut world, PLAYER, first, 0);
     assert_eq!(granted(&world), vec![(701, 2), (702, 5), (704, 1)]);
 
-    items::use_equipable_item(&mut world, 1, 8904, first);
+    items::use_equipable_item(&mut world, 1, PLAYER, first);
     assert_eq!(granted(&world), vec![(704, 1)], "the charm came off");
 }
 
-/// `RequestUnEquipItem` leaves ammunition in the left hand ("Arrows and
-/// bolts."), and an index past the paperdoll is ignored.
+/// `Inventory.restore`: a non-hero's worn hero item comes back in the bag;
+/// other items stay worn, and so does a hero's.
 #[test]
-fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
-    use data::model::inventory::PaperdollSlot;
-
-    const WOODEN_ARROW: i32 = 17;
-    let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4800_0000..0x4800_0200;
-    let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 8904, WOODEN_ARROW, 10).unwrap();
-    let arrows = item_oid(&world, 8904, WOODEN_ARROW);
-    world.bag_mut(8904).equip_ammunition(arrows);
-
-    for index in [PaperdollSlot::LHand as i32, 37, -1] {
-        items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());
+fn a_non_hero_s_hero_item_is_unworn_at_login() {
+    let (mut world, _rx) = caster_world();
+    for item_id in [6611, 2] {
+        world
+            .data
+            .item_data
+            .insert_for_test(gear(item_id, ItemKind::Weapon, SLOT_R_HAND));
     }
-    assert_eq!(
-        world.bag(8904).paperdoll_object_id(PaperdollSlot::LHand),
-        arrows
-    );
+    assert!(world.data.item_data.get(6611).unwrap().is_hero_item());
+    let locations_after_restore = |world: &World| -> Vec<String> {
+        let mut chr = dummy_char(PLAYER, "P");
+        chr.items = vec![
+            paperdoll_row(0x3000_0002, 6611, 5),
+            paperdoll_row(0x3000_0003, 2, 7),
+        ];
+        crate::game_loop::items::unwear_hero_items_at_restore(world, &mut chr);
+        chr.items.into_iter().map(|row| row.loc).collect()
+    };
+    assert_eq!(locations_after_restore(&world), ["INVENTORY", "PAPERDOLL"]);
+
+    world.olympiad.heroes.push((PLAYER, 88));
+    world.olympiad.claimed_heroes.insert(PLAYER);
+    assert_eq!(locations_after_restore(&world), ["PAPERDOLL", "PAPERDOLL"]);
+}
+
+/// `WeaponType.ETC` is its own type with its own trait, not FIST's.
+#[test]
+fn etc_weapons_keep_their_type() {
+    assert_eq!(WeaponType::from_name("ETC"), WeaponType::Etc);
 }

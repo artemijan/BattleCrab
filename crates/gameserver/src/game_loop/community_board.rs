@@ -339,40 +339,45 @@ mod tests {
         r.read_string().unwrap()
     }
 
+    /// Three packets whatever the length, tagged 101 to 103; an empty chunk
+    /// reproduces Java's literal `null`.
     #[test]
-    fn short_html_is_one_content_packet_plus_two_empty() {
-        let pkts = build_cb_packets("<html><body>hi</body></html>");
-        assert_eq!(pkts.len(), 3);
-        assert!(
-            cb_content(&pkts[0]).starts_with("101\u{0008}"),
-            "first chunk tagged 101"
-        );
-        assert!(
-            cb_content(&pkts[0]).contains("hi"),
-            "html lands in the first chunk"
-        );
-        // Empty continuation chunks reproduce Java's literal `null`.
-        assert_eq!(cb_content(&pkts[1]), "102\u{0008}null");
-        assert_eq!(cb_content(&pkts[2]), "103\u{0008}null");
-    }
-
-    #[test]
-    fn long_html_splits_across_two_chunks() {
-        let html = "x".repeat(CHUNK + 500); // between 1 and 2 chunks
-        let pkts = build_cb_packets(&html);
-        assert_eq!(pkts.len(), 3);
-        let c0 = cb_content(&pkts[0]);
-        let c1 = cb_content(&pkts[1]);
-        assert_eq!(
-            c0.chars().count(),
-            "101\u{0008}".chars().count() + CHUNK,
-            "first chunk is full"
-        );
-        assert_eq!(
-            c1.chars().count(),
-            "102\u{0008}".chars().count() + 500,
-            "remainder in the second"
-        );
-        assert_eq!(cb_content(&pkts[2]), "103\u{0008}null", "third chunk empty");
+    fn a_page_is_cut_into_three_chunks() {
+        const EMPTY: &str = "null";
+        const TOO_LONG: &str =
+            "<html><body><br><center>Error: HTML was too long!</center></body></html>";
+        // No two stretches alike, so that a wrong cut shows.
+        let page: String = (0..)
+            .flat_map(|n: u32| format!("{n} ").into_bytes())
+            .take(CHUNK * 3)
+            .map(char::from)
+            .collect();
+        let cases = [
+            ("short", 28, [&page[..28], EMPTY, EMPTY]),
+            ("one chunk full", CHUNK, [&page[..CHUNK], "", EMPTY]),
+            (
+                "two chunks",
+                CHUNK + 500,
+                [&page[..CHUNK], &page[CHUNK..CHUNK + 500], EMPTY],
+            ),
+            (
+                "three chunks",
+                CHUNK * 3 - 1,
+                [
+                    &page[..CHUNK],
+                    &page[CHUNK..CHUNK * 2],
+                    &page[CHUNK * 2..CHUNK * 3 - 1],
+                ],
+            ),
+            ("too long", CHUNK * 3, [TOO_LONG, EMPTY, EMPTY]),
+        ];
+        for (label, len, chunks) in cases {
+            let pkts = build_cb_packets(&page[..len]);
+            assert_eq!(pkts.len(), 3, "{label}");
+            for (i, (pkt, chunk)) in pkts.iter().zip(chunks).enumerate() {
+                let expected = format!("{}\u{8}{chunk}", 101 + i);
+                assert!(cb_content(pkt) == expected, "{label}: chunk {i}");
+            }
+        }
     }
 }

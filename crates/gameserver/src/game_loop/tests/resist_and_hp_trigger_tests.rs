@@ -22,7 +22,7 @@ fn timed(id: i32, abnormal: &str, effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
-fn land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
+fn register_and_land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_skill_effects(world, caster, target, skill);
 }
@@ -47,7 +47,7 @@ fn dam_over_time_percent_scales_with_current_hp() {
             can_kill: false,
         }],
     );
-    land(&mut world, PLAYER, NPC_OID, &curse);
+    register_and_land(&mut world, PLAYER, NPC_OID, &curse);
     let tick = |world: &mut World, start: f64| {
         set_hp(world, NPC_OID, 100_000, start);
         let chain = effects::damage::tick_chain(&*world, NPC_OID, 9810);
@@ -77,7 +77,7 @@ fn a_dot_toggle_cancels_for_lack_of_hp() {
     );
     toggle.operate_type = OperateType::Toggle;
     toggle.abnormal_time = 0;
-    land(&mut world, PLAYER, PLAYER, &toggle);
+    register_and_land(&mut world, PLAYER, PLAYER, &toggle);
     assert!(crate::game_loop::skills::abnormal::has_buff(
         &world, PLAYER, 9811
     ));
@@ -107,11 +107,11 @@ fn resist_skill_ignores_the_listed_skill() {
             skills: vec![(9813, 0)],
         }],
     );
-    land(&mut world, PLAYER, PLAYER, &core);
+    register_and_land(&mut world, PLAYER, PLAYER, &core);
     let resisted = timed(9813, "TEST_RESISTED", vec![SkillEffect::Faceoff]);
     let other = timed(9814, "TEST_OTHER", vec![SkillEffect::Faceoff]);
-    land(&mut world, PLAYER, PLAYER, &resisted);
-    land(&mut world, PLAYER, PLAYER, &other);
+    register_and_land(&mut world, PLAYER, PLAYER, &resisted);
+    register_and_land(&mut world, PLAYER, PLAYER, &other);
     assert!(!crate::game_loop::skills::abnormal::has_buff(
         &world, PLAYER, 9813
     ));
@@ -137,7 +137,7 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
             percent_to: 30,
         }],
     );
-    land(&mut world, PLAYER, PLAYER, &carrier);
+    register_and_land(&mut world, PLAYER, PLAYER, &carrier);
     let has = |w: &World| crate::game_loop::skills::abnormal::has_buff(w, PLAYER, 9815);
     let change = |world: &mut World, cur: f64| {
         set_hp(world, PLAYER, 1000, cur);
@@ -177,7 +177,7 @@ fn a_relanded_dot_runs_one_tick_chain() {
             if i > 0 {
                 advance_ticks(&mut world, 1);
             }
-            land(&mut world, PLAYER, NPC_OID, &curse);
+            register_and_land(&mut world, PLAYER, NPC_OID, &curse);
         }
         set_hp(&mut world, NPC_OID, 100_000, 100_000.0);
         advance_ticks(&mut world, interval);

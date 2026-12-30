@@ -62,7 +62,8 @@ fn take(log: &Log) -> Vec<String> {
     std::mem::take(&mut *log.lock().unwrap())
 }
 
-fn send(world: &World, packet: Vec<u8>) {
+/// The server shows the player a page.
+fn show(world: &World, packet: Vec<u8>) {
     crate::game_loop::helpers::send_to_client(world, 1, packet);
 }
 
@@ -103,13 +104,13 @@ fn a_page_may_carry_another_scripts_button() {
     let (mut world, _rx, log) = echo_world();
     world.objects.add_components(&PLAYER, LastFolkNpc(FOREIGN));
     let page = "<a action=\"bypass -h Script EchoTest ping\">Enter</a>";
-    send(&world, server_packets::npc_html_message(FOREIGN, page));
+    show(&world, server_packets::npc_html_message(FOREIGN, page));
     press(&mut world, "Script EchoTest ping");
     assert_eq!(take(&log), [format!("ping {FOREIGN}")]);
 
     let command = format!("npc_{FOREIGN}_Script EchoTest ping");
     let page = format!("<a action=\"bypass -h {command}\">Enter</a>");
-    send(&world, server_packets::npc_html_message(FOREIGN, &page));
+    show(&world, server_packets::npc_html_message(FOREIGN, &page));
     press(&mut world, &command);
     assert_eq!(take(&log), [format!("ping {FOREIGN}")]);
 }
@@ -123,11 +124,11 @@ fn the_tutorial_window_runs_only_what_its_page_offered() {
     tutorial_press(&mut world, "Script EchoTest ping");
     assert!(take(&log).is_empty(), "no page is open");
 
-    send(&world, server_packets::npc_html_message(OWN, page));
+    show(&world, server_packets::npc_html_message(OWN, page));
     tutorial_press(&mut world, "Script EchoTest ping");
     assert!(take(&log).is_empty(), "another window's page");
 
-    send(&world, server_packets::tutorial_show_html(page));
+    show(&world, server_packets::tutorial_show_html(page));
     tutorial_press(&mut world, "Script EchoTest pong");
     assert!(take(&log).is_empty(), "not on the page");
     tutorial_press(&mut world, "Script EchoTest ping");
@@ -140,7 +141,7 @@ fn tutorial_presses_charge_the_bypass_window() {
     set_flood_config(&mut world, "FloodProtectorServerBypassInterval = 6000\n");
     world.objects.add_components(&PLAYER, LastFolkNpc(OWN));
     let page = "<a action=\"bypass -h Script EchoTest ping\">x</a>";
-    send(&world, server_packets::tutorial_show_html(page));
+    show(&world, server_packets::tutorial_show_html(page));
     // One that no page offered charges nothing.
     tutorial_press(&mut world, "Script EchoTest pong");
     tutorial_press(&mut world, "Script EchoTest ping");

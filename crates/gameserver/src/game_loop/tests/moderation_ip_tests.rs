@@ -7,55 +7,29 @@ use super::*;
 use crate::game_loop::admin::moderation::dualbox_ips;
 use network::loginlink::LoginLinkCommand;
 
-/// Drain the pending game→login commands.
-fn drain_link(rx: &mut UnboundedReceiver<LoginLinkCommand>) -> Vec<LoginLinkCommand> {
-    let mut out = Vec::new();
-    while let Ok(c) = rx.try_recv() {
-        out.push(c);
+/// `ChangeAccessLevel` to the login server, -1 or 0; the ban drops whoever is
+/// online on the account.
+#[test]
+fn login_ban_and_unban_relay_the_access_level() {
+    for (command, access, online) in [("login_ban", -1, false), ("login_unban", 0, true)] {
+        let (mut world, _db_tx, _db_rx, mut link_rx) = admin_world();
+        // The session accounts are all "bob" (the test session fixture).
+        let _gm = ingame_player_access(&mut world, 1, 7401, 100);
+        let _victim = ingame_player_access(&mut world, 2, 7402, 0);
+        drain_rx(&mut link_rx);
+
+        gm(&mut world, 1, &format!("{command} bob"));
+
+        assert!(
+            drain_rx(&mut link_rx).iter().any(|c| matches!(
+                c,
+                LoginLinkCommand::SetAccountAccessLevel { account, level }
+                    if account == "bob" && *level == access
+            )),
+            "{command} relayed"
+        );
+        assert_eq!(world.clients.get(&2).is_some(), online, "{command}");
     }
-    out
-}
-
-#[test]
-fn login_ban_relays_access_level_and_kicks_the_account() {
-    let (mut world, _db_tx, _db_rx, mut link_rx) = admin_world();
-    // The session accounts are all "bob" (the test session fixture).
-    let _gm = ingame_player_access(&mut world, 1, 7401, 100);
-    let _victim = ingame_player_access(&mut world, 2, 7402, 0);
-    drain_link(&mut link_rx);
-
-    gm(&mut world, 1, "login_ban bob");
-
-    // A ChangeAccessLevel(-1) was relayed to the login server.
-    let cmds = drain_link(&mut link_rx);
-    assert!(
-        cmds.iter().any(|c| matches!(
-            c,
-            LoginLinkCommand::SetAccountAccessLevel { account, level }
-                if account == "bob" && *level == -1
-        )),
-        "login ban relayed"
-    );
-    // The online character on that account was dropped.
-    assert!(
-        world.clients.get(&2).is_none(),
-        "victim on the banned account disconnected"
-    );
-}
-
-#[test]
-fn login_unban_relays_a_zero_access_level() {
-    let (mut world, _db_tx, _db_rx, mut link_rx) = admin_world();
-    let _gm = ingame_player_access(&mut world, 1, 7401, 100);
-    drain_link(&mut link_rx);
-
-    gm(&mut world, 1, "login_unban bob");
-
-    assert!(drain_link(&mut link_rx).iter().any(|c| matches!(
-        c,
-        LoginLinkCommand::SetAccountAccessLevel { account, level }
-            if account == "bob" && *level == 0
-    )));
 }
 
 #[test]
@@ -68,23 +42,12 @@ fn find_ip_lists_only_matching_players() {
     drain(&mut gm_rx);
 
     gm(&mut world, 1, "find_ip 127.0.0.1");
-    let html = last_html(&drain(&mut gm_rx)).expect("ipfind.htm");
+    let html = served_html(&mut gm_rx).expect("ipfind.htm");
     assert!(html.contains("P3001") && html.contains("P3002"), "{html}");
 
     gm(&mut world, 1, "find_ip 10.0.0.9");
-    let html = last_html(&drain(&mut gm_rx)).expect("ipfind.htm");
+    let html = served_html(&mut gm_rx).expect("ipfind.htm");
     assert!(!html.contains("P3002"), "a different IP matches nobody");
-}
-
-/// The html body of the most recent `NpcHtmlMessage`.
-fn last_html(packets: &[Vec<u8>]) -> Option<String> {
-    let pkt = packets
-        .iter()
-        .rev()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)?;
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    r.read_i32()?;
-    r.read_string()
 }
 
 #[test]

@@ -70,18 +70,8 @@ fn register_pet(world: &mut World, npc_id: i32) {
 
 /// Put a baby buffalo out beside its owner and return its object id.
 fn summon_baby(world: &mut World) -> i32 {
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .add_item(&data.item_data, 7_100_050, BUFFALO_COLLAR, 1);
-    let collar = world
-        .bag(OWNER)
-        .items()
-        .iter()
-        .find(|i| i.item_id == BUFFALO_COLLAR)
-        .unwrap()
-        .object_id;
+    let collar = 7_100_050;
+    give_item(world, OWNER, collar, BUFFALO_COLLAR, 1);
     world.player_mut(OWNER).pending_pet_collar = Some(collar);
     crate::game_loop::servitor::summon_pet(world, OWNER).expect("summoned")
 }
@@ -105,14 +95,11 @@ fn set_owner_hp(world: &mut World, hp: f64) {
     v.dead = false;
 }
 
-fn owner_hp(world: &World) -> f64 {
-    world.vitals(OWNER).cur_hp
-}
-
 /// **The auto-heal.** A wounded owner gets a heal ordered at them without
 /// asking. The assertion is on the *cast the script starts* — its skill, its
 /// level and its target — rather than on the HP that lands, because the timer
 /// reschedules and a later tick's random rolls would mask the gate under test.
+/// The cast then does restore HP.
 #[test]
 fn a_baby_pet_heals_its_wounded_owner() {
     let (mut world, _rx) = baby_pet_world();
@@ -131,26 +118,9 @@ fn a_baby_pet_heals_its_wounded_owner() {
     assert_eq!(cast.0.target_object_id, OWNER, "aimed at the owner");
     // `getHealLv(55)` = 5.
     assert_eq!(cast.0.skill_level, 5, "scaled off the pet's level");
-}
 
-/// And the cast really does restore HP once it lands — the script's half is
-/// ordering it, but a heal that heals nothing would be no fix at all.
-#[test]
-fn the_ordered_heal_restores_hp_when_it_lands() {
-    let (mut world, _rx) = baby_pet_world();
-    let pet = summon_baby(&mut world);
-    give_pet_magic_attack(&mut world, pet);
-    set_owner_hp(&mut world, 100.0);
-    world.force_rolls([0, 0]);
-
-    baby_pets::handle_heal_tick(&mut world, pet);
     advance_world(&mut world, 400);
-
-    assert!(
-        owner_hp(&world) > 100.0,
-        "the owner was healed, got {}",
-        owner_hp(&world)
-    );
+    assert!(hp(&world, OWNER) > 100.0, "the owner was healed");
 }
 
 /// The two skills have different HP gates: Heal Trick tops up under 80 %,

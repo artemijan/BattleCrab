@@ -5,7 +5,6 @@ use super::*;
 use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
 use data::item_data::template::{CapsuledItem, ItemTemplate};
 use data::model::components::skills::ItemReuses;
-use data::model::inventory::Inventory;
 use network::server_packets::opcodes::EX_USE_SHARED_GROUP_ITEM;
 use network::server_packets::sm_ids;
 
@@ -71,13 +70,6 @@ fn supply_box(world: &mut World) {
     world.data.item_data.insert_for_test(mark);
 }
 
-fn count(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .map_or(0, |i| i.count_of(item_id))
-}
-
 /// A used potion is stamped and its group announced; a second click within
 /// the reuse is refused with the time left, and once it runs out the potion
 /// works again.
@@ -90,7 +82,7 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
     drain(&mut rx);
 
     use_item(&mut world, 60_001);
-    assert_eq!(count(&world, POTION), 4, "one drunk");
+    assert_eq!(item_count(&world, PLAYER, POTION), 4, "one drunk");
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter().any(|p| is_ex(p, EX_USE_SHARED_GROUP_ITEM)),
@@ -99,7 +91,11 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
 
     world.tick += 10;
     use_item(&mut world, 60_001);
-    assert_eq!(count(&world, POTION), 4, "refused while cooling");
+    assert_eq!(
+        item_count(&world, PLAYER, POTION),
+        4,
+        "refused while cooling"
+    );
     let pkts = drain(&mut rx);
     assert!(has_sm(
         &pkts,
@@ -109,7 +105,7 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
 
     world.tick += data::model::ticks::ms_to_ticks(300_000);
     use_item(&mut world, 60_001);
-    assert_eq!(count(&world, POTION), 3, "usable again");
+    assert_eq!(item_count(&world, PLAYER, POTION), 3, "usable again");
 }
 
 /// Another item of the same shared group waits on the first one's stamp.
@@ -124,7 +120,11 @@ fn a_group_mate_waits_on_the_shared_reuse() {
     drain(&mut rx);
 
     use_item(&mut world, 60_002);
-    assert_eq!(count(&world, POTION_MATE), 5, "the mate is refused");
+    assert_eq!(
+        item_count(&world, PLAYER, POTION_MATE),
+        5,
+        "the mate is refused"
+    );
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME
@@ -143,12 +143,12 @@ fn the_daily_supply_box_is_kept_and_reset_daily() {
     drain(&mut rx);
 
     use_item(&mut world, 60_003);
-    assert_eq!(count(&world, BOX), 1, "the box stays");
-    assert_eq!(count(&world, MARK), 3);
+    assert_eq!(item_count(&world, PLAYER, BOX), 1, "the box stays");
+    assert_eq!(item_count(&world, PLAYER, MARK), 3);
 
     world.tick += 10;
     use_item(&mut world, 60_003);
-    assert_eq!(count(&world, MARK), 3, "once a day");
+    assert_eq!(item_count(&world, PLAYER, MARK), 3, "once a day");
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME
@@ -163,7 +163,7 @@ fn the_daily_supply_box_is_kept_and_reset_daily() {
         "the reset clears the stamp"
     );
     use_item(&mut world, 60_003);
-    assert_eq!(count(&world, MARK), 6);
+    assert_eq!(item_count(&world, PLAYER, MARK), 6);
 }
 
 /// A refused handler takes no stamp: a box opened with a full bag can be
@@ -184,7 +184,7 @@ fn a_refused_use_takes_no_stamp() {
     }
 
     use_item(&mut world, 60_003);
-    assert_eq!(count(&world, MARK), 0, "refused");
+    assert_eq!(item_count(&world, PLAYER, MARK), 0, "refused");
     assert_eq!(
         crate::game_loop::items::item_reuse::remaining_ms(&world, PLAYER, 60_003),
         0

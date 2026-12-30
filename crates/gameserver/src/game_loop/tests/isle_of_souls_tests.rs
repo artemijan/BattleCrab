@@ -39,6 +39,13 @@ fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
     qs.vars.insert(key.into(), value.into());
 }
 
+/// What the quest window counts.
+fn quest_log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
+    let script = world.quests.by_name(quest).unwrap().clone();
+    let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
+    script.npc_log_list(&mut ctx)
+}
+
 /// 10386: one Vaccine Box however often the button is pressed, and each step
 /// in its turn. 10387 wants it done, the party kills Spicula Zero, and the
 /// third reward is the talk_page's four pouches (F215).
@@ -108,6 +115,11 @@ fn q587_more_aggressive_operation() {
     let golem = npcs_of(&mut world, 24130)[0];
     let hate = world.objects.get_component::<model::npc::AggroList>(&golem);
     assert!(hate.unwrap().0.contains_key(&PLAYER));
+    set_var(&mut world, Q587, "killed_23254", "399");
+    kill_rolling(&mut world, 23260, 99);
+    assert_eq!(quest_log(&mut world, Q587), [(58711, true, 400)]);
+    assert_eq!(quest_cond(&world, PLAYER, Q587), Some(1), "no modules yet");
+    set_var(&mut world, Q587, "killed_23254", "0");
     kill_rolling(&mut world, 24130, 40);
     assert_eq!(item_count(&world, PLAYER, 48383), 0);
     for _ in 0..40 {
@@ -131,8 +143,9 @@ fn q588_head_on_crash() {
     let verna = npc_here(&mut world, VERNA);
     talk(&mut world, verna, Q588);
     event(&mut world, verna, Q588, "33796-02.htm");
-    for _ in 0..4 {
+    for kills in 1..=4 {
         kill(&mut world, 23304);
+        assert_eq!(quest_log(&mut world, Q588), [(58811, true, kills)]);
     }
     event(&mut world, verna, Q588, "33796-05.html");
     assert_eq!(quest_cond(&world, PLAYER, Q588), Some(1));
@@ -163,12 +176,14 @@ fn q752_uncover_the_secret() {
     kill_rolling(&mut world, 23254, 5);
     kill_rolling(&mut world, 23254, 4);
     assert_eq!(item_count(&world, PLAYER, 36074), 1);
+    kill_rolling(&mut world, 23262, 4);
+    assert_eq!(item_count(&world, PLAYER, 36074), 2, "the third Yin kind");
     kill_rolling(&mut world, 23246, 10);
     kill_rolling(&mut world, 23246, 9);
     assert_eq!(item_count(&world, PLAYER, 36075), 1);
     assert_eq!(quest_cond(&world, PLAYER, Q752), Some(1));
     give_item(&mut world, PLAYER, 990_001, 36075, 19);
-    give_item(&mut world, PLAYER, 990_002, 36074, 8);
+    give_item(&mut world, PLAYER, 990_002, 36074, 7);
     kill(&mut world, 23246);
     assert_eq!(item_count(&world, PLAYER, 36075), 20);
     assert_eq!(quest_cond(&world, PLAYER, Q752), Some(1));
@@ -224,6 +239,7 @@ fn q753_reacting_to_a_crisis() {
             .get_component::<Vitals>(&generator)
             .is_none_or(|v| v.dead)
     );
+    assert_eq!(quest_log(&mut world, Q753), [(539354, true, 1)]);
     let golems = npcs_of(&mut world, 23269);
     assert_eq!(golems.len(), 4);
     let hate = world
@@ -411,7 +427,10 @@ fn q493_and_q569_seal_of_shilen() {
     set_level(&mut world, PLAYER, 95);
     talk(&mut world, georgio, Q493);
     event(&mut world, georgio, Q493, "33515-05.htm");
-    mate_on(&mut world, Q493, 1, 100);
+    // Java's `actionForEachPlayer` has no range.
+    mate_on(&mut world, Q493, 1, 5000);
+    kill(&mut world, 23147);
+    assert_eq!(quest_log(&mut world, Q493)[0], (23147, false, 1));
     for guest in 23147..=23151 {
         assert_eq!(quest_cond(&world, PLAYER, Q493), Some(1));
         for _ in 0..50 {
@@ -462,50 +481,4 @@ fn the_vaccine_in_use() {
     let left = game_loop::helpers::hp_fraction(&world, generator).unwrap();
     assert!((left - 0.5).abs() < 0.02, "{left}");
     assert_eq!(item_count(&world, PLAYER, 36065), 1, "kept");
-}
-
-/// What the quest window counts, the modules 587 wants beside the kills, the
-/// third of 752's Yin kind, and 493's credit to a party member far away.
-#[test]
-fn counts_and_ranges() {
-    let (mut world, _rx) = ti_world(95);
-    let mut start = |quest: &str| {
-        let mut quests = world
-            .objects
-            .get_component::<Quests>(&PLAYER)
-            .cloned()
-            .unwrap_or_default();
-        let qs = quests.0.entry(quest.to_string()).or_default();
-        qs.state = model::quest::state::STARTED;
-        qs.vars.insert("cond".into(), "1".into());
-        world.objects.add_components(&PLAYER, quests);
-    };
-    for quest in [Q493, Q587, Q588, Q752, Q753] {
-        start(quest);
-    }
-    let log = |world: &mut World, quest: &str| {
-        let script = world.quests.by_name(quest).unwrap().clone();
-        let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
-        script.npc_log_list(&mut ctx)
-    };
-    kill(&mut world, 23304);
-    assert_eq!(log(&mut world, Q588), [(58811, true, 1)]);
-    kill(&mut world, 19296);
-    assert_eq!(log(&mut world, Q753), [(539354, true, 1)]);
-    set_var(&mut world, Q587, "killed_23254", "399");
-    kill_rolling(&mut world, 23260, 99);
-    assert_eq!(log(&mut world, Q587), [(58711, true, 400)]);
-    assert_eq!(quest_cond(&world, PLAYER, Q587), Some(1), "no modules yet");
-    kill_rolling(&mut world, 23262, 4);
-    assert_eq!(item_count(&world, PLAYER, 36074), 1);
-
-    mate_on(&mut world, Q493, 1, 5000);
-    kill(&mut world, 23147);
-    assert_eq!(log(&mut world, Q493)[0], (23147, false, 1));
-    let quests = world.comp::<Quests>(MATE);
-    assert_eq!(
-        quests.0[Q493].vars.get("23147").map(String::as_str),
-        Some("1"),
-        "Java's actionForEachPlayer has no range"
-    );
 }

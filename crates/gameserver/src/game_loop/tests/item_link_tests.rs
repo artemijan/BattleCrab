@@ -39,10 +39,6 @@ fn link_world() -> (
     (world, db_tx, db_rx, link_rx)
 }
 
-fn say(world: &mut World, client_id: u32, text: &str) {
-    send(world, client_id, cop::SAY2, say2_body(text, 0, None));
-}
-
 fn request_item_link(world: &mut World, client_id: u32, object_id: i32) {
     send_ex(world, client_id, 0x1E, &object_id.to_le_bytes());
 }
@@ -82,7 +78,6 @@ fn a_shift_clicked_item_can_be_inspected_by_the_reader() {
 
     say(
         &mut world,
-        1,
         &format!("look {}", item_link(item_oid, "Squire's Sword")),
     );
     assert!(
@@ -145,7 +140,6 @@ fn linking_an_item_you_do_not_own_drops_the_line() {
 
     say(
         &mut world,
-        1,
         &format!("mine {}", item_link(other_oid, "Squire's Sword")),
     );
 
@@ -178,7 +172,7 @@ fn an_item_link_raises_the_chat_length_cap() {
         item_link(item_oid, "Squire's Sword")
     );
     assert!(line.chars().count() > 105 && line.chars().count() < 500);
-    say(&mut world, 1, &line);
+    say(&mut world, &line);
     assert!(
         has_opcode(&drain(&mut b_rx), server_packets::opcodes::SAY2),
         "a linked line over 105 chars is still said"
@@ -191,7 +185,7 @@ fn an_item_link_raises_the_chat_length_cap() {
         "x".repeat(500),
         item_link(item_oid, "Squire's Sword")
     );
-    say(&mut world, 1, &long);
+    say(&mut world, &long);
     assert_eq!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::WHEN_A_USER_S_KEYBOARD_INPUT_EXCEEDS_A_CERTAIN_CUMULATIVE_SCORE_A_CHAT_BAN_WILL_BE_APPLIED_THIS_IS_DONE_TO_DISCOURAGE_SPAMMING_PLEASE_AVOID_POSTING_THE_SAME_MESSAGE_MULTIPLE_TIMES_DURING_A_SHORT_PERIOD]
@@ -215,7 +209,6 @@ fn logging_out_kills_the_publishers_links() {
     drain(&mut b_rx);
     say(
         &mut world,
-        1,
         &format!("wts {}", item_link(item_oid, "Squire's Sword")),
     );
     drain(&mut a_rx);

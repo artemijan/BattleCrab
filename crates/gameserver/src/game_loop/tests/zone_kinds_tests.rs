@@ -14,27 +14,8 @@ use data::zone_data::{MotherTreeParams, Zone, ZoneKind};
 const PLAYER: i32 = 9701;
 const CID: u32 = 1;
 
-/// A cuboid of `kind` covering the origin, ±1000 on each axis.
-fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone {
-    Zone {
-        id: 0,
-        name: format!("test_{kind:?}"),
-        mother_tree,
-        sayune_map_id: -1,
-        ..test_zone(
-            kind,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1: -1000,
-                    x2: 1000,
-                    y1: -1000,
-                    y2: 1000,
-                },
-                min_z: -1000,
-                max_z: 1000,
-            },
-        )
-    }
+fn zone_at_origin(world: &mut World, kind: ZoneKind) {
+    insert_zone(world, kind, -1000, 1000, -1000, 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -53,15 +34,15 @@ fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let outside = hp_regen_rate(&world, PLAYER);
-    world.data.zone_data.insert(zone_at_origin(
-        ZoneKind::MotherTree,
-        Some(MotherTreeParams {
+    world.data.zone_data.insert(Zone {
+        mother_tree: Some(MotherTreeParams {
             hp_regen_bonus: 2,
             mp_regen_bonus: 1,
             enter_msg_id: 114,
             leave_msg_id: 115,
         }),
-    ));
+        ..test_zone(ZoneKind::MotherTree, test_territory())
+    });
     let inside = hp_regen_rate(&world, PLAYER);
     let level = world.player(PLAYER).level;
     let expected =
@@ -88,10 +69,7 @@ fn a_no_store_zone_refuses_a_private_store() {
         "a shop opens fine on open ground"
     );
 
-    world
-        .data
-        .zone_data
-        .insert(zone_at_origin(ZoneKind::NoStore, None));
+    zone_at_origin(&mut world, ZoneKind::NoStore);
 
     assert!(
         !crate::game_loop::commerce::private_store::can_open_private_store(&world, CID, PLAYER),
@@ -123,10 +101,7 @@ fn a_no_summon_friend_zone_blocks_summon_friend() {
     let ok = |w: &World| conditions::check_for_test(w, PLAYER, PLAYER, &[SkillCondition::CallPc]);
     assert!(ok(&world), "castable on open ground");
 
-    world
-        .data
-        .zone_data
-        .insert(zone_at_origin(ZoneKind::NoSummonFriend, None));
+    zone_at_origin(&mut world, ZoneKind::NoSummonFriend);
 
     assert!(!ok(&world), "refused inside the zone");
 }
@@ -139,7 +114,8 @@ fn a_no_summon_friend_zone_blocks_summon_friend() {
 /// `LandingZone` exists. A player in a flying form (Java's
 /// `isFlyingMounted()`, a flying *transformation*) may drop it over one of the
 /// 69 landing zones and nowhere else; anyone on foot is unaffected, and so is
-/// a wyvern rider, which is a mount and not a flying form.
+/// a wyvern rider, which is a mount and not a flying form. The zone is a
+/// *place*, not a flag on the player: stepping out of it changes the answer.
 #[test]
 fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     use data::model::skill::condition::SkillCondition;
@@ -160,32 +136,11 @@ fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     }
     assert!(!ok(&world), "in the air, outside a landing zone");
 
-    world
-        .data
-        .zone_data
-        .insert(zone_at_origin(ZoneKind::Landing, None));
+    zone_at_origin(&mut world, ZoneKind::Landing);
     assert!(ok(&world), "and permitted once over one");
-}
-
-/// The zone is a *place*, not a flag on the player: stepping out of its cuboid
-/// is what changes the answer.
-#[test]
-fn the_landing_zone_is_geometric() {
-    use data::model::skill::condition::SkillCondition;
-    let (mut world, ..) = test_world();
-    let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world.player_mut(PLAYER).transform_flying = true;
-    world
-        .data
-        .zone_data
-        .insert(zone_at_origin(ZoneKind::Landing, None));
-    let ok = |w: &World| {
-        conditions::check_for_test(w, PLAYER, PLAYER, &[SkillCondition::CanUntransform])
-    };
-    assert!(ok(&world), "inside");
 
     world.position_mut(PLAYER).x = 5000;
-    assert!(!ok(&world), "outside");
+    assert!(!ok(&world), "and refused again beside it");
 }
 
 // ---------------------------------------------------------------------------
@@ -201,10 +156,7 @@ fn wyvern_rider_in_no_landing(world: &mut World) -> UnboundedReceiver<bytes::Byt
         p.mount_type = MOUNT_WYVERN;
         p.mount_npc_id = 12621;
     }
-    world
-        .data
-        .zone_data
-        .insert(zone_at_origin(ZoneKind::NoLanding, None));
+    zone_at_origin(world, ZoneKind::NoLanding);
     refresh_zone_masks(world);
     rx
 }

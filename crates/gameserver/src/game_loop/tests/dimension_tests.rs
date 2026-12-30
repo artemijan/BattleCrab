@@ -9,8 +9,6 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, complete, give_quest, npc_here, open_chat, ti_world,
 };
-use data::model::components::player::AdminFlags;
-use data::model::components::space::InstanceDoorOpen;
 
 const WARP: &str = "DimensionalWrap";
 const CRYSTAL: i32 = 39597;
@@ -56,18 +54,6 @@ fn warp(n: i32) -> (World, Vec<Rx>, i32, i32) {
     (world, all, id, einster)
 }
 
-fn shield(world: &mut World, player: i32) {
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&player, flags);
-}
-
-fn floor(world: &World, id: i32) -> i32 {
-    world.instances.get(id).unwrap().status
-}
-
 fn monsters(world: &World, id: i32) -> Vec<i32> {
     (23462..=23483)
         .filter(|n| ![23466, 23473].contains(n))
@@ -75,20 +61,12 @@ fn monsters(world: &World, id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// No imps.
-fn slay(world: &mut World, id: i32) {
+/// Every monster of the floor falls to the player, and no imp comes.
+fn slay_wave(world: &mut World, id: i32) {
     world.instances.set_var(id, "chance", 0);
     for npc in monsters(world, id) {
         npc_do_die(world, npc, PLAYER);
     }
-}
-
-fn open(world: &World, id: i32, door: i32) -> bool {
-    world.instances.get(id).unwrap().doors.iter().any(|oid| {
-        let it = world.objects.get_component::<model::door::Door>(oid);
-        let open = world.objects.get_component::<InstanceDoorOpen>(oid);
-        it.is_some_and(|d| d.door_id == door) && open.is_some_and(|o| o.0)
-    })
 }
 
 fn left(world: &World, id: i32) -> u64 {
@@ -125,12 +103,12 @@ fn a_floor_of_the_warp() {
     drain(&mut all[1]);
     event(&mut world, einster, WARP, "240_warp_crystals");
     assert!(any_html(&mut all[1]).contains("120 Warp Crystals"));
-    assert_eq!(floor(&world, id), 0);
+    assert_eq!(status(&world, id), 0);
     event(&mut world, einster, WARP, "12_warp_crystals");
     event(&mut world, einster, WARP, "12_warp_crystals");
     for player in [PLAYER, MATE] {
         assert_eq!(item_count(&world, player, CRYSTAL), 91, "F250: once");
-        shield(&mut world, player);
+        make_invul(&mut world, player);
     }
     assert_eq!(world.instances.get_var(id, "chance"), 3);
 
@@ -140,22 +118,22 @@ fn a_floor_of_the_warp() {
     // The first one out: the floors go on without them.
     game_loop::space::instances::exit(&mut world, PLAYER);
     assert_eq!(instance_of(&world, PLAYER), 0);
-    slay(&mut world, id);
+    slay_wave(&mut world, id);
     pass_with_sweeps(&mut world, 42);
     assert_eq!(monsters(&world, id).len(), 3, "F250");
     assert_eq!(world.instances.get_var(id, "ThirdWave"), 0);
-    slay(&mut world, id);
-    assert!(!open(&world, id, 13250001), "one wave more");
+    slay_wave(&mut world, id);
+    assert!(!door_open(&world, id, 13250001), "one wave more");
     pass_with_sweeps(&mut world, 41);
     assert_eq!(monsters(&world, id).len(), 7);
-    slay(&mut world, id);
-    assert!(open(&world, id, 13250001));
+    slay_wave(&mut world, id);
+    assert!(door_open(&world, id, 13250001));
 
     let before = left(&world, id);
     pass_with_sweeps(&mut world, 8);
     let gained = left(&world, id) as i64 - before as i64 + 80;
     assert_eq!(gained, 1800, "F250: to the second");
-    assert_eq!(floor(&world, id), 2);
+    assert_eq!(status(&world, id), 2);
     assert!(alive(&world, id, 19556).is_empty());
     assert_eq!(alive(&world, id, 33975).len(), 1);
     pass_with_sweeps(&mut world, 12);
@@ -168,17 +146,17 @@ fn einster_sends_up_those_who_finished_the_quest() {
     event(&mut world, einster, WARP, "send_6_f");
     assert!(any_html(&mut all[0]).contains("haven't paid"));
     event(&mut world, einster, WARP, "12_warp_crystals");
-    shield(&mut world, PLAYER);
+    make_invul(&mut world, PLAYER);
     pass_with_sweeps(&mut world, 4);
     drain(&mut all[0]);
     event(&mut world, einster, WARP, "send_6_f");
     assert!(any_html(&mut all[0]).contains("cannot send you"));
-    assert_eq!(floor(&world, id), 1);
+    assert_eq!(status(&world, id), 1);
 
     give_quest(&mut world, PLAYER, PART_1, "1");
     complete(&mut world, PART_1);
     event(&mut world, einster, WARP, "send_6_f");
-    assert_eq!(floor(&world, id), 6, "F250");
+    assert_eq!(status(&world, id), 6, "F250");
     let at = pos_of(&world, PLAYER).unwrap();
     assert_eq!((at.0, at.1), (-219544, 248776));
     arrive(&mut world);
@@ -202,7 +180,7 @@ fn einster_sends_up_those_who_finished_the_quest() {
 #[test]
 fn imps_the_abyss_and_the_end_of_the_warp() {
     let (mut world, mut all, id, einster) = warp(1);
-    shield(&mut world, PLAYER);
+    make_invul(&mut world, PLAYER);
     event(&mut world, einster, WARP, "12_warp_crystals");
     world.instances.set_status(id, 20);
     pass_with_sweeps(&mut world, 4);
@@ -217,8 +195,8 @@ fn imps_the_abyss_and_the_end_of_the_warp() {
     npc_do_die(&mut world, archon, PLAYER);
     assert_eq!(alive(&world, id, 19555).len(), 1, "an imp");
     pass_with_sweeps(&mut world, 81);
-    slay(&mut world, id);
-    assert!(open(&world, id, 13250020));
+    slay_wave(&mut world, id);
+    assert!(door_open(&world, id, 13250020));
     step_to(&mut world, upstairs);
     drain(&mut all[0]);
     open_chat(&mut world, upstairs);
@@ -228,7 +206,7 @@ fn imps_the_abyss_and_the_end_of_the_warp() {
     arrive(&mut world);
 
     pass_with_sweeps(&mut world, 8);
-    assert_eq!(floor(&world, id), 21);
+    assert_eq!(status(&world, id), 21);
     world.instances.set_status(id, 35);
     pass_with_sweeps(&mut world, 100);
     let makkum = alive(&world, id, 26090)[0];
@@ -285,7 +263,7 @@ fn makkum_in_the_dimension() {
     );
     give_quest(&mut world, PLAYER, QUEST, "1");
     event(&mut world, lias, SCRIPT, "enter_instance");
-    shield(&mut world, PLAYER);
+    make_invul(&mut world, PLAYER);
     let id = arrive(&mut world);
     let makkum = alive(&world, id, 26195)[0];
     npc_do_die(&mut world, makkum, PLAYER);
@@ -307,7 +285,7 @@ fn makkum_is_gone_after_seven_minutes() {
     let lias = npc_here(&mut world, 34265);
     give_quest(&mut world, PLAYER, "Q10658_MakkumInTheDimension", "1");
     event(&mut world, lias, "DimensionMakkum", "enter_instance");
-    shield(&mut world, PLAYER);
+    make_invul(&mut world, PLAYER);
     let id = arrive(&mut world);
     pass_with_sweeps(&mut world, 425);
     assert_eq!(alive(&world, id, 26195).len(), 1);

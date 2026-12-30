@@ -6,145 +6,131 @@ use super::*;
 /// An idle monster with random walk enabled wanders: with no target and
 /// inside its drift radius, the 1-in-30 roll fires and it moves to a random
 /// spot near its spawn, broadcasting `MoveToLocation`
-/// (`AttackableAI.thinkActive`'s random-walk branch).
+/// (`AttackableAI.thinkActive`'s random-walk branch). Not one whose template
+/// has the walk off, nor one that may not return home: `if
+/// (!npc.canReturnToSpawnPoint()) return;` comes before the random walk too,
+/// not only before the walk home.
 #[test]
-fn idle_monster_random_walks_near_spawn() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    {
-        // 40001 is passive (won't aggro the nearby player) but wanders.
-        let mut t = world.data.npc_data.get(40001).unwrap().clone();
-        t.random_walk = true;
-        world.data.npc_data.insert_for_test(t);
+fn an_idle_monster_wanders_near_its_spawn_unless_held() {
+    for (label, random_walk, return_home, wanders) in [
+        ("a wanderer", true, true, true),
+        ("random walk off", false, true, false),
+        ("may not return home", true, false, false),
+    ] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        // 40001 is passive: it won't aggro the nearby player.
+        edit_npc(&mut world, 40001, |t| t.random_walk = random_walk);
+        // A player keeps the spawn region active so `npc_ai_tick` visits the mob.
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = NPC_OID + 9;
+        spawn_monster(&mut world, npc_oid, 0, 0, 5000);
+        if !return_home {
+            world.objects.add_components(
+                &npc_oid,
+                crate::game_loop::npc::spawn_scripts::SpawnActivity {
+                    random_walk: true,
+                    random_animation: false,
+                    return_home,
+                },
+            );
+        }
+        drain(&mut a_rx);
+
+        // Force the walk-rate hit (0) and a delta landing well within drift (300):
+        // deltaX = 500, deltaY = 500 + 83 = 583 → √(583²−500²) ≈ 299 → (200, −1).
+        world.force_rolls([0, 500, 83]);
+        ai::npc_ai_tick(&mut world);
+
+        let to = world
+            .objects
+            .get_component::<Movement>(&npc_oid)
+            .map(|m| (m.0.dest_x, m.0.dest_y));
+        assert_eq!(to.is_some(), wanders, "{label}: {to:?}");
+        assert_eq!(
+            drain(&mut a_rx).iter().any(|p| is_for(
+                p,
+                server_packets::opcodes::MOVE_TO_LOCATION,
+                npc_oid
+            )),
+            wanders,
+            "{label}: the wander is broadcast as MoveToLocation"
+        );
+        if let Some((x, y)) = to {
+            assert!(
+                f64::from(x).hypot(f64::from(y)) <= f64::from(world.cfg.npc.max_drift_range),
+                "{label}: within drift range"
+            );
+            assert_ne!((x, y), (0, 0), "{label}: off the spawn spot");
+        }
     }
-    // A player keeps the spawn region active so `npc_ai_tick` visits the mob.
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 9;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-    drain(&mut a_rx);
-
-    // Force the walk-rate hit (0) and a delta landing well within drift (300):
-    // deltaX = 500, deltaY = 500 + 83 = 583 → √(583²−500²) ≈ 299 → (200, −1).
-    world.force_rolls([0, 500, 83]);
-    ai::npc_ai_tick(&mut world);
-
-    let mv = world.comp::<Movement>(npc_oid);
-    let from_spawn = ((mv.0.dest_x as f64).powi(2) + (mv.0.dest_y as f64).powi(2)).sqrt();
-    assert!(
-        from_spawn <= world.cfg.npc.max_drift_range as f64,
-        "wander destination stays within drift range"
-    );
-    assert!(
-        (mv.0.dest_x, mv.0.dest_y) != (0, 0),
-        "actually moved off the spawn spot"
-    );
-    let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| is_for(p, server_packets::opcodes::MOVE_TO_LOCATION, npc_oid)),
-        "the wander is broadcast as MoveToLocation"
-    );
 }
 
 /// An idle NPC in an active region plays a random social animation once its
 /// pending timer elapses, broadcasting `SocialAction` with id 2 or 3
-/// (`RandomAnimationTaskManager` → `onRandomAnimation`).
+/// (`RandomAnimationTaskManager` → `onRandomAnimation`). A moving one
+/// (`!isMoving()`) or a stunned one (`hasBlockActions()`) does not: its timer
+/// is set again, the 6 s throttle is not.
 #[test]
-fn idle_npc_plays_random_social_animation() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 9;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-    // Pretend the animation timer already elapsed (skip the 5–60 s wait).
-    world.tick = 100;
-    world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
-    drain(&mut a_rx);
+fn only_an_idle_npc_plays_a_random_social_animation() {
+    for (label, walking, stunned) in [
+        ("idle", false, false),
+        ("walking", true, false),
+        ("stunned", false, true),
+    ] {
+        let plays = !walking && !stunned;
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_oid = NPC_OID + 9;
+        spawn_monster(&mut world, npc_oid, 0, 0, 5000);
+        // Pretend the animation timer already elapsed (skip the 5–60 s wait).
+        world.tick = 100;
+        world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
+        if walking {
+            world.objects.add_components(
+                &npc_oid,
+                Movement(model::movement::MoveData {
+                    start_x: 0,
+                    start_y: 0,
+                    start_z: 0,
+                    dest_x: 500,
+                    dest_y: 0,
+                    dest_z: 0,
+                    start_tick: 100,
+                    total_ticks: 100,
+                    speed: 0.0,
+                    geo_path: None,
+                    progress: None,
+                    last_broadcast_tick: None,
+                }),
+            );
+        }
+        if stunned {
+            world.objects.add_components(
+                &npc_oid,
+                Buffs(vec![model::skill::active_buff::ActiveBuff {
+                    effect_flags: data::model::skill::effect_flag::BLOCK_ACTIONS,
+                    ..test_buff()
+                }]),
+            );
+        }
+        drain(&mut a_rx);
 
-    ai::npc_ai_tick(&mut world);
+        ai::npc_ai_tick(&mut world);
 
-    let packets = drain(&mut a_rx);
-    let social = packets
-        .iter()
-        .find(|p| is_for(p, server_packets::opcodes::SOCIAL_ACTION, npc_oid))
-        .expect("idle NPC broadcast a SocialAction");
-    let action_id = i32::from_le_bytes(social[5..9].try_into().unwrap());
-    assert!(
-        (2..=3).contains(&action_id),
-        "random idle animation is 2 or 3, got {action_id}"
-    );
-    // The 6 s throttle is now armed and the next attempt was rescheduled out.
-    let ai = world.comp::<NpcAi>(npc_oid);
-    assert_eq!(ai.last_social_tick, 100);
-    assert!(
-        ai.next_animation_tick.unwrap() > 100,
-        "next animation rescheduled into the future"
-    );
-}
-
-/// A moving NPC does not play idle animations even when its timer is due
-/// (Java gates on `!isMoving()`).
-#[test]
-fn moving_npc_skips_random_animation() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 9;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-    world.tick = 100;
-    world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
-    // Currently walking somewhere (`isMoving()`), so no idle animation.
-    world.objects.add_components(
-        &npc_oid,
-        Movement(model::movement::MoveData {
-            start_x: 0,
-            start_y: 0,
-            start_z: 0,
-            dest_x: 500,
-            dest_y: 0,
-            dest_z: 0,
-            start_tick: 100,
-            total_ticks: 100,
-            speed: 0.0,
-            geo_path: None,
-            progress: None,
-            last_broadcast_tick: None,
-        }),
-    );
-    drain(&mut a_rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    let packets = drain(&mut a_rx);
-    assert!(
-        !packets
+        let played: Vec<i32> = drain(&mut a_rx)
             .iter()
-            .any(|p| p[0] == server_packets::opcodes::SOCIAL_ACTION),
-        "a walking NPC plays no idle animation"
-    );
-    // Still rescheduled, but the throttle stayed unarmed (nothing broadcast).
-    let ai = world.comp::<NpcAi>(npc_oid);
-    assert_eq!(ai.last_social_tick, 0);
-    assert!(ai.next_animation_tick.unwrap() > 100);
+            .filter(|p| is_for(p, server_packets::opcodes::SOCIAL_ACTION, npc_oid))
+            .map(|p| i32::from_le_bytes(p[5..9].try_into().unwrap()))
+            .collect();
+        assert_eq!(played.len(), usize::from(plays), "{label}: {played:?}");
+        assert!(played.iter().all(|id| (2..=3).contains(id)), "{played:?}");
+        let ai = world.comp::<NpcAi>(npc_oid);
+        assert_eq!(ai.last_social_tick, if plays { 100 } else { 0 }, "{label}");
+        assert!(
+            ai.next_animation_tick.unwrap() > 100,
+            "{label}: next animation rescheduled into the future"
+        );
+    }
 }
 
 /// An aggressive monster acquires a player who just stands inside its aggro
@@ -153,31 +139,20 @@ fn moving_npc_skips_random_animation() {
 #[test]
 fn aggressive_monster_aggros_idle_player() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    {
-        // Make 40001 aggressive for this test.
-        let mut t = world.data.npc_data.get(40001).unwrap().clone();
+    edit_npc(&mut world, 40001, |t| {
         t.is_aggressive = true;
         t.aggro_range = 300;
-        world.data.npc_data.insert_for_test(t);
-    }
+    });
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 150, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 150, 0, 5000);
     // Give the idle victim a deep HP pool: an NPC now re-swings at its true
     // weapon rate (not once per 1 s AI think), so a 100 HP player would be dead
     // — and its target-cleared AI back to ACTIVE — before the 140-tick window
     // ends. The deep pool keeps the fight going so we can observe the lock-on.
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&3001) {
-        v.max_hp = 5000;
-        v.cur_hp = 5000.0;
-    }
+    let v = world.vitals_mut(3001);
+    v.max_hp = 5000;
+    v.cur_hp = 5000.0;
     drain(&mut a_rx);
 
     // 10 think seconds of calm (globalAggro −10 → 0), then the scan seeds hate
@@ -237,7 +212,7 @@ fn on_spawn_hook_fires_for_registered_npcs() {
             .get_component::<model::npc::Npc>(&oid)
             .map(|n| n.script_value)
     };
-    let mut line = crate::game_loop::testutils::spawn_line(40001);
+    let mut line = spawn_line(40001);
     line.loc = Some(data::spawn_data::FixedLoc {
         x: 30,
         y: 0,
@@ -245,11 +220,7 @@ fn on_spawn_hook_fires_for_registered_npcs() {
         heading: 0,
     });
     line.respawn_secs = 1;
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(crate::game_loop::testutils::spawn_line_template(line));
+    world.data.spawn_data.spawns.push(spawn_line_template(line));
 
     let oid = npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     assert_eq!(stamp(&world, oid), Some(7), "a spawn line");
@@ -264,21 +235,14 @@ fn on_spawn_hook_fires_for_registered_npcs() {
     assert_eq!(stamp(&world, placed), Some(7), "a script's or GM's spawn");
 }
 
-// ---------------------------------------------------------------------------
-// Round 7 (monster AI).
-
 /// A passive 40001 at (x, y) set on attacking player 3001.
 fn mob_on_player(world: &mut World, oid: i32, x: i32, y: i32) {
     add_test_npc(world, oid, 40001, "Monster", 5, x, y, 0);
     add_hate(world, oid, 3001, 100.0, 0.0);
-    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&oid) {
-        ai.intention = NpcIntention::Attack;
-        ai.global_aggro = 0;
-        ai.attack_timeout_tick = u64::MAX;
-    }
+    ai_intention_test(world, oid, NpcIntention::Attack);
 }
 
-fn swinging(world: &World, oid: i32) -> bool {
+fn is_swinging(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<data::model::components::combat::AttackState>(&oid)
@@ -307,13 +271,13 @@ fn a_moving_mob_engages_at_twice_its_reach() {
         world.objects.has_component::<Movement>(&npc_oid),
         "a standing mob chases"
     );
-    assert!(!swinging(&world, npc_oid), "and does not swing yet");
+    assert!(!is_swinging(&world, npc_oid), "and does not swing yet");
 
     // On the move, the same distance is inside twice its reach.
     world.force_roll(99);
     ai::npc_ai_tick(&mut world);
     assert!(
-        swinging(&world, npc_oid),
+        is_swinging(&world, npc_oid),
         "a moving mob swings at 1.5 reach"
     );
 }
@@ -336,54 +300,14 @@ fn an_unseen_target_is_walked_to_only_from_within_6000() {
     };
 
     // Behind the wall at x 160..176 and 6055 away in 3D.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .z = 2500;
+    world.position_mut(3001).z = 2500;
     ai::npc_ai_tick(&mut world);
     assert!(!heading_for_it(&world), "too far to go after");
 
     // At ground level the same spot is 5515 away.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .z = 0;
+    world.position_mut(3001).z = 0;
     ai::npc_ai_tick(&mut world);
     assert!(heading_for_it(&world), "close enough to walk round to");
-}
-
-/// `RandomAnimationTaskManager` skips an NPC under `hasBlockActions()`.
-#[test]
-fn a_stunned_npc_plays_no_idle_animation() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 9;
-    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 0, 0, 0);
-    world.tick = 100;
-    world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
-    world.objects.add_components(
-        &npc_oid,
-        Buffs(vec![model::skill::active_buff::ActiveBuff {
-            effect_flags: data::model::skill::effect_flag::BLOCK_ACTIONS,
-            ..test_buff()
-        }]),
-    );
-    drain(&mut a_rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    assert!(
-        !drain(&mut a_rx).iter().any(|p| is_for(
-            p,
-            server_packets::opcodes::SOCIAL_ACTION,
-            npc_oid
-        )),
-        "a stunned NPC does not idle"
-    );
-    let ai = world.comp::<NpcAi>(npc_oid);
-    assert!(ai.next_animation_tick.unwrap() > 100, "still rescheduled");
 }
 
 /// `thinkActive`'s "chance to forget attackers": at full HP and MP an idle mob
@@ -415,34 +339,6 @@ fn an_idle_mob_at_full_health_may_forget_its_attackers() {
     world.force_roll(0);
     ai::npc_ai_tick(&mut world);
     assert!(!listed(&world), "the 1-in-500 roll forgets everyone");
-}
-
-/// `if (!npc.canReturnToSpawnPoint()) return;` comes before the random walk
-/// too, not only before the walk home.
-#[test]
-fn a_mob_that_may_not_return_home_does_not_wander_either() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    {
-        let mut t = world.data.npc_data.get(40001).unwrap().clone();
-        t.random_walk = true;
-        world.data.npc_data.insert_for_test(t);
-    }
-    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 9;
-    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 100, 0, 0);
-    world.objects.add_components(
-        &npc_oid,
-        crate::game_loop::npc::spawn_scripts::SpawnActivity {
-            random_walk: true,
-            random_animation: false,
-            return_home: false,
-        },
-    );
-
-    world.force_rolls([0, 500, 83]);
-    ai::npc_ai_tick(&mut world);
-
-    assert!(!world.objects.has_component::<Movement>(&npc_oid));
 }
 
 /// "Minions following leader": a minion past 200 of its leader heads for
@@ -512,11 +408,9 @@ fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
 #[test]
 fn a_backing_archer_holds_a_move_to_intention() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    {
-        let mut t = world.data.npc_data.get(40001).unwrap().clone();
+    edit_npc(&mut world, 40001, |t| {
         t.ai_type = data::npc_data::AiType::Archer;
-        world.data.npc_data.insert_for_test(t);
-    }
+    });
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
     mob_on_player(&mut world, npc_oid, 30, 0);
@@ -535,12 +429,10 @@ fn a_backing_archer_holds_a_move_to_intention() {
 #[test]
 fn an_aggressive_monster_aggros_a_summon_in_range() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    {
-        let mut t = world.data.npc_data.get(40001).unwrap().clone();
+    edit_npc(&mut world, 40001, |t| {
         t.is_aggressive = true;
         t.aggro_range = 300;
-        world.data.npc_data.insert_for_test(t);
-    }
+    });
     let _a_rx = ingame_caster(&mut world, 1, 3001, 2000, 0);
     let summon = 9_100;
     add_test_npc(&mut world, summon, 12077, "Servitor", 5, 0, 0, 0);

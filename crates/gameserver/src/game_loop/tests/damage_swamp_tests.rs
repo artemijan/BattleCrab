@@ -22,6 +22,15 @@ fn damage_params(castle_id: i32) -> DamageZoneParams {
     }
 }
 
+fn swamp_params(castle_id: i32) -> SwampZoneParams {
+    SwampZoneParams {
+        move_bonus: 0.2,
+        enabled: true,
+        castle_id,
+        event_id: 0,
+    }
+}
+
 fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
     world.data.zone_data.insert(Zone {
         id: 0,
@@ -60,201 +69,84 @@ fn run_speed(world: &World) -> f64 {
 // DamageZone.
 
 #[test]
-fn standing_in_a_damage_zone_hurts() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    insert_damage_zone(&mut world, damage_params(0));
-    let before = hp(&world, PLAYER);
+fn only_an_enabled_damage_zone_hurts_and_only_inside() {
+    for (at, enabled, hurts, why) in [
+        (0, true, true, "lava burns"),
+        (5000, true, false, "outside the zone"),
+        // 22 of the dist's 35 ship like this.
+        (0, false, false, "a disabled zone"),
+    ] {
+        let (mut world, _db, _l) = combat_test_world();
+        let _out = ingame_caster(&mut world, CID, PLAYER, at, at);
+        insert_damage_zone(
+            &mut world,
+            DamageZoneParams {
+                enabled,
+                ..damage_params(0)
+            },
+        );
+        let before = hp(&world, PLAYER);
 
-    sweep(&mut world, 20);
+        sweep(&mut world, 20);
 
-    assert!(
-        hp(&world, PLAYER) < before,
-        "lava should burn ({before} → {})",
-        hp(&world, PLAYER)
-    );
+        let after = hp(&world, PLAYER);
+        assert_eq!(after < before, hurts, "{why} ({before} → {after})");
+        assert!(after <= before, "{why} ({before} → {after})");
+    }
 }
 
+/// A castle trap is armed only while the siege runs, and it spares the castle's
+/// own defenders: otherwise the garrison would cook itself on its own defences.
 #[test]
-fn outside_the_zone_is_safe() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
-    insert_damage_zone(&mut world, damage_params(0));
-    let before = hp(&world, PLAYER);
-
-    sweep(&mut world, 20);
-
-    assert_eq!(hp(&world, PLAYER), before);
-}
-
-#[test]
-fn a_disabled_damage_zone_does_nothing() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let mut p = damage_params(0);
-    p.enabled = false; // 22 of the dist's 35 ship like this
-    insert_damage_zone(&mut world, p);
-    let before = hp(&world, PLAYER);
-
-    sweep(&mut world, 20);
-
-    assert_eq!(hp(&world, PLAYER), before);
-}
-
-#[test]
-fn a_castle_trap_is_inert_outside_a_siege() {
+fn a_castle_trap_bites_attackers_during_a_siege_only() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_damage_zone(&mut world, damage_params(CASTLE));
-    let before = hp(&world, PLAYER);
+    // Deep enough that three rounds of burning cannot empty it.
+    let v = world.vitals_mut(PLAYER);
+    (v.max_hp, v.cur_hp) = (1_000_000, 1_000_000.0);
+    let burn = |world: &mut World| {
+        let before = hp(world, PLAYER);
+        sweep(world, 20);
+        before - hp(world, PLAYER)
+    };
 
-    sweep(&mut world, 20);
+    assert_eq!(burn(&mut world), 0.0, "no siege, no trap");
 
-    assert_eq!(hp(&world, PLAYER), before, "no siege, no trap");
-}
+    let mut siege = model::siege::Siege::new(CASTLE);
+    siege.in_progress = true;
+    world.sieges.insert(CASTLE, siege);
+    assert!(burn(&mut world) > 0.0, "armed while the siege runs");
 
-#[test]
-fn a_castle_trap_bites_during_a_siege() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    insert_damage_zone(&mut world, damage_params(CASTLE));
-    world.sieges.insert(CASTLE, {
-        let mut s = model::siege::Siege::new(CASTLE);
-        s.in_progress = true;
-        s
-    });
-    let before = hp(&world, PLAYER);
-
-    sweep(&mut world, 20);
-
-    assert!(
-        hp(&world, PLAYER) < before,
-        "the trap is armed while the siege runs"
-    );
-}
-
-#[test]
-fn a_defender_is_spared_by_its_own_castles_trap() {
-    // Otherwise the garrison would cook itself on its own defences.
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    insert_damage_zone(&mut world, damage_params(CASTLE));
-    world.sieges.insert(CASTLE, {
-        let mut s = model::siege::Siege::new(CASTLE);
-        s.in_progress = true;
-        s
-    });
-    // Put the player in a clan that owns the castle.
-    let clan_id = 700;
-    world.player_mut(PLAYER).clan_id = clan_id;
+    world.player_mut(PLAYER).clan_id = 700;
     world.clans.insert(
-        clan_id,
+        700,
         Clan {
-            id: clan_id,
-            name: "Defenders".into(),
-            leader_id: PLAYER,
-            level: 5,
-            reputation_score: 0,
             castle_id: CASTLE,
-            members: Vec::new(),
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(700, PLAYER)
         },
     );
-    let before = hp(&world, PLAYER);
-
-    sweep(&mut world, 20);
-
-    assert_eq!(
-        hp(&world, PLAYER),
-        before,
-        "the castle's own defenders are immune"
-    );
+    assert_eq!(burn(&mut world), 0.0, "the castle's own defenders");
 }
 
 // ---------------------------------------------------------------------------
 // SwampZone.
 
 #[test]
-fn a_swamp_slows_the_player_down() {
+fn a_swamp_slows_the_player_until_they_leave() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
     let normal = run_speed(&world);
-    insert_swamp_zone(
-        &mut world,
-        SwampZoneParams {
-            move_bonus: 0.2,
-            enabled: true,
-            castle_id: 0,
-            event_id: 0,
-        },
-    );
+    insert_swamp_zone(&mut world, swamp_params(0));
 
-    // Walk into it and revalidate.
-    {
-        let pos = world.position_mut(PLAYER);
-        pos.x = 0;
-        pos.y = 0;
-    }
-    zones::revalidate_zone(&mut world, PLAYER, true);
-
+    step(&mut world, PLAYER, (0, 0, 0));
     let slowed = run_speed(&world);
     assert!(
-        slowed < normal,
-        "0.2 move_bonus should slow the player ({normal} → {slowed})"
+        slowed < normal && (slowed - normal * 0.2).abs() < 1.0,
+        "slowed by the declared 0.2 ({normal} → {slowed})"
     );
-    assert!(
-        (slowed - normal * 0.2).abs() < 1.0,
-        "and by the declared factor"
-    );
-}
 
-#[test]
-fn leaving_the_swamp_restores_full_speed() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
-    let normal = run_speed(&world);
-    insert_swamp_zone(
-        &mut world,
-        SwampZoneParams {
-            move_bonus: 0.2,
-            enabled: true,
-            castle_id: 0,
-            event_id: 0,
-        },
-    );
-    {
-        let pos = world.position_mut(PLAYER);
-        pos.x = 0;
-        pos.y = 0;
-    }
-    zones::revalidate_zone(&mut world, PLAYER, true);
-    assert!(run_speed(&world) < normal);
-
-    {
-        let pos = world.position_mut(PLAYER);
-        pos.x = 5000;
-        pos.y = 5000;
-    }
-    zones::revalidate_zone(&mut world, PLAYER, true);
-
+    step(&mut world, PLAYER, (5000, 5000, 0));
     assert_eq!(run_speed(&world), normal, "speed comes back on exit");
 }
 
@@ -263,21 +155,8 @@ fn a_castle_swamp_is_inert_outside_a_siege() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 5000, 5000);
     let normal = run_speed(&world);
-    insert_swamp_zone(
-        &mut world,
-        SwampZoneParams {
-            move_bonus: 0.2,
-            enabled: true,
-            castle_id: CASTLE,
-            event_id: 0,
-        },
-    );
-    {
-        let pos = world.position_mut(PLAYER);
-        pos.x = 0;
-        pos.y = 0;
-    }
-    zones::revalidate_zone(&mut world, PLAYER, true);
+    insert_swamp_zone(&mut world, swamp_params(CASTLE));
+    step(&mut world, PLAYER, (0, 0, 0));
 
     assert_eq!(
         run_speed(&world),

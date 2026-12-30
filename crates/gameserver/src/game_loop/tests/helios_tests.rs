@@ -40,7 +40,7 @@ pub(super) fn superion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, kekropus)
 }
 
-fn status(world: &World) -> i32 {
+fn helios_status(world: &World) -> i32 {
     grand_boss::status(world, HELIOS).unwrap()
 }
 
@@ -48,8 +48,7 @@ fn to_throne(world: &mut World) {
     let (x, y, z) = PLACE;
     for (i, member) in RAID.into_iter().enumerate() {
         let at = (x - 700, y - 60 * i as i32, z);
-        set_position(world, member, at);
-        world.set_player_region(member, data::model::region::region_of(at.0, at.1, at.2));
+        stand(world, member, at);
     }
 }
 
@@ -57,7 +56,7 @@ fn to_throne(world: &mut World) {
 pub(super) fn begin(world: &mut World, kekropus: i32) -> i32 {
     event(world, kekropus, "Kekropus", "helios");
     appear(world);
-    assert_eq!(status(world), 1);
+    assert_eq!(helios_status(world), 1);
     for member in RAID {
         let (x, y, _) = pos_of(world, member).unwrap();
         let off = f64::from(x - ENTRANCE.0).hypot(f64::from(y - ENTRANCE.1));
@@ -67,7 +66,7 @@ pub(super) fn begin(world: &mut World, kekropus: i32) -> i32 {
     assert!(living(world, FIRST).is_empty());
     to_throne(world);
     pass(world, 12);
-    assert_eq!(status(world), 2);
+    assert_eq!(helios_status(world), 2);
     living(world, FIRST)[0]
 }
 
@@ -76,7 +75,7 @@ fn next_form(world: &mut World, boss: i32, next: i32) -> i32 {
     npc_do_die(world, boss, 0);
     pass(world, 1);
     assert!(pos_of(world, boss).is_none(), "his old form is gone");
-    assert_eq!(status(world), 2);
+    assert_eq!(helios_status(world), 2);
     pass(world, 15);
     living(world, next)[0]
 }
@@ -119,7 +118,7 @@ fn kekropus_lets_a_raid_up() {
     event(&mut world, kekropus, "Kekropus", "teleport");
     let (x, y, _) = pos_of(&world, PLAYER).unwrap();
     assert_eq!((x, y), (79_827, 152_588));
-    assert_eq!(status(&world), 0);
+    assert_eq!(helios_status(&world), 0);
     set_position(&mut world, PLAYER, SPOT);
     begin(&mut world, kekropus);
     for npc in ESCORT {
@@ -135,7 +134,7 @@ fn helios_falls_in_three_forms() {
     hold_court(&mut world);
     drain(&mut rx);
     strike(&mut world, first, 0.9);
-    assert!(says_screen(&mut rx, 2_222_001));
+    assert!(says(&drain(&mut rx), 2_222_001));
     assert!(!has_buff(&world, first, RAGE) && !has_buff(&world, PLAYER, AUDIENCE));
     pass(&mut world, 7);
     assert!(has_buff(&world, PLAYER, AUDIENCE));
@@ -164,11 +163,11 @@ fn helios_falls_in_three_forms() {
     // His watchman's death takes a spear away, and nobody speaks of it again.
     drain(&mut rx);
     npc_do_die(&mut world, mimillus, 0);
-    assert!(says_screen(&mut rx, 2_222_010));
+    assert!(says(&drain(&mut rx), 2_222_010));
     assert!(living(&world, BLUE).is_empty() && living(&world, RED) == [red]);
     pass(&mut world, 125);
     let out = drain(&mut rx);
-    assert!(screen(&out, 2_222_012) && !screen(&out, 2_222_013), "F240");
+    assert!(says(&out, 2_222_012) && !says(&out, 2_222_013), "F240");
 
     let third = next_form(&mut world, second, HELIOS);
     assert!(living(&world, LEOPOLD).is_empty(), "a cannon to each form");
@@ -186,16 +185,10 @@ fn helios_falls_in_three_forms() {
     pass(&mut world, 5);
     assert_eq!(living(&world, LEOPOLD).len(), 1);
     // Nothing gets through the shield, until it is dissolved.
-    let hp = |world: &World| {
-        let v = world
-            .objects
-            .get_component::<data::model::components::stats::Vitals>(&third);
-        v.unwrap().cur_hp
-    };
     let hurt = |world: &mut World| {
-        let before = hp(world);
+        let before = hp(world, third);
         combat::npc_receive_damage(world, third, PLAYER, 100_000.0, combat::DamageHit::SKILL);
-        before - hp(world)
+        before - hp(world, third)
     };
     assert!(hurt(&mut world) < 1.0);
     let dissolver = world.data.skill_data.get(16626, 1).cloned().unwrap();
@@ -204,7 +197,7 @@ fn helios_falls_in_three_forms() {
     assert!(hurt(&mut world) > 1000.0);
 
     npc_do_die(&mut world, third, PLAYER);
-    assert_eq!(status(&world), 3);
+    assert_eq!(helios_status(&world), 3);
     assert!(world.helios.is_none());
     assert_eq!(quest_cond(&world, PLAYER, Q10859), Some(2));
     pass(&mut world, 60);
@@ -212,17 +205,6 @@ fn helios_falls_in_three_forms() {
         assert!(living(&world, npc).is_empty(), "{npc}");
     }
     assert!(world.grand_bosses[&HELIOS].respawn_time > commons::util::now_millis());
-}
-
-/// Is this announced on screen in these packets?
-fn screen(out: &[Vec<u8>], line: i32) -> bool {
-    out.iter()
-        .any(|p| p.windows(4).any(|w| w == line.to_le_bytes()))
-}
-
-fn says_screen(rx: &mut UnboundedReceiver<bytes::Bytes>, line: i32) -> bool {
-    let out = drain(rx);
-    screen(&out, line) || says(&out, line)
 }
 
 #[test]
@@ -235,11 +217,7 @@ fn the_five_hours_end_in_any_form() {
     strike(&mut world, third, 0.4);
     // Nobody to fight on while the hours run.
     for member in RAID {
-        set_position(&mut world, member, SPOT);
-        world.set_player_region(
-            member,
-            data::model::region::region_of(SPOT.0, SPOT.1, SPOT.2),
-        );
+        stand(&mut world, member, SPOT);
     }
     let timers = world.script_timers.len();
     world.script_timers.cancel("Helios", "resetRaid");
@@ -248,7 +226,7 @@ fn the_five_hours_end_in_any_form() {
     game_loop::quests::timers::add(&mut world, "Helios", "resetRaid", 1000, 0, 0, false);
     pass(&mut world, 2);
     appear(&mut world);
-    assert_eq!(status(&world), 0);
+    assert_eq!(helios_status(&world), 0);
     assert!(world.helios.is_none() && living(&world, HELIOS).is_empty());
     let zone = world.data.zone_data.by_id(THRONE).unwrap();
     assert!(!in_zone(&world, RAID[1], zone));

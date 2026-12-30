@@ -5,7 +5,6 @@
 //! back on when the buff ends.
 
 use super::*;
-use commons::network::PacketWriter;
 use data::item_data::kinds::ItemKind;
 use data::item_data::{SLOT_L_HAND, SLOT_R_HAND};
 use data::model::inventory::PaperdollSlot;
@@ -18,13 +17,6 @@ const DISARM: i32 = 485;
 
 fn worn(world: &World, slot: PaperdollSlot) -> i32 {
     world.bag(PLAYER).paperdoll_object_id(slot)
-}
-
-fn use_item(world: &mut World, object_id: i32) {
-    let mut w = PacketWriter::new();
-    w.write_i32(object_id);
-    w.write_i32(0);
-    crate::game_loop::items::handle_use_item(world, CID, &w.into_bytes());
 }
 
 #[test]

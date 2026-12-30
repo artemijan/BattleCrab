@@ -62,19 +62,38 @@ fn resummoning_replaces_rather_than_stacks() {
     );
 }
 
-/// Unsummoning removes the servitor from the world entirely.
+/// A party member's summon appears in everyone else's party window (the port
+/// once sent a hard-coded 0). Unsummoning removes the servitor from the world
+/// entirely and clears the owner link, or the window would keep showing a
+/// creature that no longer exists.
 #[test]
-fn unsummoning_removes_the_servitor() {
+fn unsummoning_removes_the_servitor_and_its_party_window_row() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let rows = |world: &World| {
+        crate::game_loop::party::member_view(world, OWNER)
+            .unwrap()
+            .summons
+    };
+    assert!(rows(&world).is_empty(), "no summon, no rows");
+
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    assert_eq!(first_servitor(&world, OWNER), Some(oid));
+    let shown = rows(&world);
+    assert_eq!(shown.len(), 1, "the servitor shows up in the party window");
+    assert_eq!(shown[0].summon_type, 1, "1 = servitor");
+    assert!(
+        shown[0].max_hp > 0,
+        "and carries real vitals for the HP bar"
+    );
 
     assert_eq!(unsummon(&mut world, oid), Some(oid));
-    assert_eq!(first_servitor(&world, OWNER), None, "no servitor left");
+    assert_eq!(first_servitor(&world, OWNER), None, "link cleared");
     assert!(
         world.objects.get_component::<Vitals>(&oid).is_none(),
-        "and the entity is despawned"
+        "the entity is despawned"
     );
+    assert!(rows(&world).is_empty(), "and the row goes with it");
 }
 
 /// Unsummoning something that is not a summon is a no-op rather than an
@@ -114,11 +133,7 @@ fn an_idle_servitor_trails_its_owner() {
     );
 
     // Owner walks well beyond the follow range.
-    world
-        .objects
-        .get_component_mut::<Position>(&OWNER)
-        .unwrap()
-        .x = 900;
+    world.position_mut(OWNER).x = 900;
     servitor_follow_tick(&mut world, oid);
 
     let m = world.objects.get_component::<Movement>(&oid);
@@ -135,11 +150,7 @@ fn a_servitor_already_close_does_not_move() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
     // Inside even the smallest `Rnd.get(50, 100)` follow range.
-    world
-        .objects
-        .get_component_mut::<Position>(&OWNER)
-        .unwrap()
-        .x = 40;
+    world.position_mut(OWNER).x = 40;
     servitor_follow_tick(&mut world, oid);
     assert!(
         world.objects.get_component::<Movement>(&oid).is_none(),
@@ -155,10 +166,7 @@ fn hold_toggles_following() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
     assert_eq!(
-        {
-            let s = first_servitor(&world, OWNER).unwrap();
-            summon_toggle_follow(&mut world, s)
-        },
+        summon_toggle_follow(&mut world, oid),
         Some(false),
         "now holding"
     );
@@ -170,10 +178,7 @@ fn hold_toggles_following() {
     );
 
     assert_eq!(
-        {
-            let s = first_servitor(&world, OWNER).unwrap();
-            summon_toggle_follow(&mut world, s)
-        },
+        summon_toggle_follow(&mut world, oid),
         Some(true),
         "and back to following"
     );
@@ -191,10 +196,7 @@ fn an_ordered_attack_targets_the_owners_target() {
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
 
     assert!(
-        {
-            let s = first_servitor(&world, OWNER).unwrap();
-            summon_attack(&mut world, s, FOE)
-        },
+        summon_attack(&mut world, oid, FOE),
         "the order was accepted"
     );
 
@@ -217,10 +219,7 @@ fn a_far_target_is_refused_and_the_servitor_keeps_following() {
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 9_000, 0, 0);
 
     assert!(
-        !{
-            let s = first_servitor(&world, OWNER).unwrap();
-            summon_attack_order(&mut world, s, FOE, false, OWNER)
-        },
+        !summon_attack_order(&mut world, oid, FOE, false, OWNER),
         "refused"
     );
     assert!(
@@ -244,15 +243,9 @@ fn stop_cancels_the_attack_and_resumes_following() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    {
-        let s = first_servitor(&world, OWNER).unwrap();
-        summon_attack(&mut world, s, FOE)
-    };
+    summon_attack(&mut world, oid, FOE);
 
-    assert!({
-        let s = first_servitor(&world, OWNER).unwrap();
-        summon_stop(&mut world, s)
-    });
+    assert!(summon_stop(&mut world, oid));
     assert_eq!(
         world
             .objects
@@ -388,22 +381,6 @@ fn a_servitor_entering_view_is_introduced_as_a_summon() {
 // Lifecycle (slice 4)
 // ---------------------------------------------------------------------------
 
-/// A no-expiry servitor (`lifeTime <= 0`) is never reaped by the tick.
-#[test]
-fn a_permanent_servitor_is_never_reaped() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-
-    world.tick += 10_000_000;
-    handle_life_tick(&mut world, oid);
-    assert_eq!(
-        first_servitor(&world, OWNER),
-        Some(oid),
-        "no deadline, no expiry"
-    );
-}
-
 /// The upkeep item is taken from the owner when it falls due, and the servitor
 /// carries on.
 #[test]
@@ -461,21 +438,14 @@ fn a_stranded_servitor_is_leashed_back_to_following() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    {
-        let s = first_servitor(&world, OWNER).unwrap();
-        summon_attack(&mut world, s, FOE)
-    };
+    summon_attack(&mut world, oid, FOE);
     assert!(
         !world.comp::<ServitorOf>(oid).following,
         "off following, mid-order"
     );
 
     // The owner runs far away.
-    world
-        .objects
-        .get_component_mut::<Position>(&OWNER)
-        .unwrap()
-        .x = 50_000;
+    world.position_mut(OWNER).x = 50_000;
     handle_life_tick(&mut world, oid);
 
     assert!(
@@ -526,89 +496,9 @@ fn a_dead_servitor_stops_ticking() {
 // Pets (slice 6)
 // ---------------------------------------------------------------------------
 
-/// A party member's summon must appear in everyone else's party window. The
-/// count was hard-coded to 0, so it never did — the third hard-coded-zero
-/// count found by the sweep that started with `CharInfo`'s cubics.
-#[test]
-fn the_party_window_carries_a_members_summon() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-
-    let before = crate::game_loop::party::member_view(&world, OWNER).unwrap();
-    assert!(before.summons.is_empty(), "no summon, no rows");
-
-    summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-
-    let after = crate::game_loop::party::member_view(&world, OWNER).unwrap();
-    assert_eq!(
-        after.summons.len(),
-        1,
-        "the servitor shows up in the party window"
-    );
-    assert_eq!(after.summons[0].summon_type, 1, "1 = servitor");
-    assert!(
-        after.summons[0].max_hp > 0,
-        "and carries real vitals for the HP bar"
-    );
-}
-
-/// The owner→summon link is what makes the lookup readable from `&World`.
-/// Unsummoning must clear it, or the party window would keep showing a
-/// creature that no longer exists.
-#[test]
-fn unsummoning_clears_the_owner_link() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    assert!(first_servitor(&world, OWNER).is_some());
-
-    unsummon(&mut world, oid);
-    assert!(first_servitor(&world, OWNER).is_none(), "link cleared");
-    assert!(
-        crate::game_loop::party::member_view(&world, OWNER)
-            .unwrap()
-            .summons
-            .is_empty(),
-        "and the party window row goes with it"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Pet experience (slice 12)
 // ---------------------------------------------------------------------------
-
-/// The owner also enters combat stance — Java hands the stance to
-/// `getActingPlayer()`, and it is the owner's stance that blocks their own
-/// sit/logout, not the summon's.
-#[test]
-fn a_summon_swing_puts_its_owner_in_combat_stance() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let victim = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-
-    combat::do_auto_attack(&mut world, servitor, victim);
-
-    let now = world.tick;
-    assert!(
-        world
-            .objects
-            .get_component::<model::components::combat::AttackState>(&OWNER)
-            .is_some_and(|s| s.stance_until_tick > now),
-        "the owner is in combat stance"
-    );
-}
-
-fn action_use_body(action_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(action_id);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_u8(0);
-    w.into_bytes()
-}
 
 /// **Betray (1380)** turns somebody's servitor against them. Three things have
 /// to happen and a port that only did the first would look plausible: the AI
@@ -633,10 +523,7 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
 
     // Before: the servitor obeys an attack order.
     assert!(
-        {
-            let s = first_servitor(&world, OWNER).unwrap();
-            summon_attack(&mut world, s, FOE)
-        },
+        summon_attack(&mut world, servitor, FOE),
         "an unbetrayed servitor takes orders"
     );
 
@@ -754,71 +641,40 @@ fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
 
 /// **A summon does not fight back on its own.** Java's `Summon` is not an
 /// `Attackable`: `SummonAI.onEvtAttacked` retaliates only in the `ServitorMode`
-/// defending stance, and a fresh summon starts passive. The port used to run
-/// every summon through the ordinary monster reaction, so it always retaliated
-/// — this is the gate that stops it.
+/// defending stance (option 2), and a fresh summon starts passive; the port
+/// once ran every summon through the monster reaction. `defendAttack`'s
+/// `owner != attacker` guard: its own master is exempt, however it got hit.
 #[test]
-fn a_passive_summon_does_not_fight_back() {
+fn a_summon_fights_back_only_in_the_defending_stance() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
 
-    hit(&mut world, oid, FOE);
-
-    assert_eq!(hate_on(&world, oid, FOE), 0.0, "no hate is taken");
+    hit_summon(&mut world, oid, FOE);
+    assert_eq!(hate_on(&world, oid, FOE), 0.0, "passive: no hate is taken");
     assert_ne!(
-        world.comp::<NpcAi>(oid).intention,
+        intention(&world, oid),
         NpcIntention::Attack,
         "and it does not switch to attacking"
     );
-    // The damage tally is still kept — it is what decides kill credit.
+    // The damage tally is still kept: it is what decides kill credit.
     assert!(
-        world
-            .objects
-            .get_component::<AggroList>(&oid)
-            .and_then(|a| a.0.get(&FOE))
-            .map(|i| i.damage)
-            .unwrap_or(0.0)
-            > 0.0,
+        world.comp::<AggroList>(oid).0[&FOE].damage > 0.0,
         "but the damage is recorded"
     );
-}
-
-/// `ServitorMode` option 2 — the defending stance. Now the same hit produces
-/// the retaliation Java's `defendAttack` does.
-#[test]
-fn servitor_mode_defending_makes_it_fight_back() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
 
     handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2, false, false);
     assert!(world.comp::<ServitorOf>(oid).defending, "the stance is set");
-
-    hit(&mut world, oid, FOE);
-
+    hit_summon(&mut world, oid, OWNER);
+    assert_eq!(hate_on(&world, oid, OWNER), 0.0, "its master is exempt");
+    hit_summon(&mut world, oid, FOE);
     assert!(hate_on(&world, oid, FOE) > 0.0, "it takes the attacker");
-    assert_eq!(world.comp::<NpcAi>(oid).intention, NpcIntention::Attack);
+    assert_eq!(intention(&world, oid), NpcIntention::Attack);
 
     // Option 1 puts it back to passive.
     handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 1, false, false);
     assert!(!world.comp::<ServitorOf>(oid).defending);
-}
-
-/// `defendAttack`'s `owner != attacker` guard: a defending summon does not turn
-/// on its own master, however it got hit by them.
-#[test]
-fn a_defending_summon_never_turns_on_its_owner() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 2, false, false);
-
-    hit(&mut world, oid, OWNER);
-
-    assert_eq!(hate_on(&world, oid, OWNER), 0.0, "its master is exempt");
 }
 
 /// `Summon.instant`'s upkeep period:
@@ -885,16 +741,8 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
 /// A second player standing by, neither flagged nor at war with anyone.
 const BYSTANDER: i32 = OWNER + 5;
 
-fn intention_of(world: &World, oid: i32) -> NpcIntention {
-    world.comp::<NpcAi>(oid).intention
-}
-
 fn is_following(world: &World, oid: i32) -> bool {
     world.comp::<ServitorOf>(oid).following
-}
-
-pub(crate) fn kill(world: &mut World, oid: i32) {
-    world.vitals_mut(oid).dead = true;
 }
 
 /// `Summon.canAttack`: "Summons can attack NPCs even when the owner cannot",
@@ -982,10 +830,10 @@ fn a_summon_returns_to_its_owner_when_its_target_dies() {
     assert!(summon_attack(&mut world, s, FOE));
     assert!(!is_following(&world, s));
 
-    kill(&mut world, FOE);
+    mark_dead(&mut world, FOE);
     servitor_follow_tick(&mut world, s);
 
-    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert_eq!(intention(&world, s), NpcIntention::Active);
     assert!(is_following(&world, s), "back to its owner");
 }
 
@@ -1011,10 +859,10 @@ fn a_servitor_typed_summon_thinks_through_the_ai_pass() {
     assert!(summon_attack(&mut world, s, FOE));
     assert!(!is_following(&world, s));
 
-    kill(&mut world, FOE);
+    mark_dead(&mut world, FOE);
     advance_world(&mut world, 20);
 
-    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert_eq!(intention(&world, s), NpcIntention::Active);
     assert!(is_following(&world, s), "back to its owner");
 }
 
@@ -1029,9 +877,9 @@ fn a_summon_on_hold_stays_put_after_the_kill_and_after_stop() {
     assert_eq!(summon_toggle_follow(&mut world, s), Some(false), "on Hold");
     assert!(summon_attack(&mut world, s, FOE));
 
-    kill(&mut world, FOE);
+    mark_dead(&mut world, FOE);
     servitor_follow_tick(&mut world, s);
-    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert_eq!(intention(&world, s), NpcIntention::Active);
     assert!(!is_following(&world, s), "Hold outlives the fight");
 
     assert!(summon_stop(&mut world, s));
@@ -1050,13 +898,13 @@ fn hold_pressed_mid_attack_only_flips_the_toggle() {
 
     assert_eq!(summon_toggle_follow(&mut world, s), Some(false));
     assert_eq!(
-        intention_of(&world, s),
+        intention(&world, s),
         NpcIntention::Attack,
         "the fight goes on"
     );
     assert!(hate_on(&world, s, FOE) > 0.0);
 
-    kill(&mut world, FOE);
+    mark_dead(&mut world, FOE);
     servitor_follow_tick(&mut world, s);
     assert!(!is_following(&world, s), "it holds where the fight ended");
 }
@@ -1075,7 +923,7 @@ fn a_move_order_drops_the_attack_and_leaves_the_summon_on_hold() {
     handle_servitor_action(&mut world, CID, OWNER, "ServitorMove", 0, false, false);
 
     assert_eq!(hate_on(&world, s, FOE), 0.0, "no longer attacking");
-    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert_eq!(intention(&world, s), NpcIntention::Active);
     assert!(world.objects.has_component::<SummonHold>(&s));
     assert!(
         world.objects.get_component::<Movement>(&s).is_some(),
@@ -1095,7 +943,7 @@ fn the_owners_death_calls_the_servitor_off() {
     crate::game_loop::death::player_do_die(&mut world, OWNER, FOE);
 
     assert_eq!(hate_on(&world, s, FOE), 0.0);
-    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert_eq!(intention(&world, s), NpcIntention::Active);
 }
 
 /// `Player.onTeleported`: the servitor is teleported onto its owner, comes
@@ -1194,7 +1042,7 @@ fn an_ordered_skill_out_of_range_walks_the_summon_in() {
     assert!(!world.objects.has_component::<Casting>(&s));
 
     // Arrived: the next think casts and the order is spent.
-    world.objects.get_component_mut::<Position>(&s).unwrap().x = 950;
+    world.position_mut(s).x = 950;
     assert!(summon_cast_think(&mut world, s));
     assert!(!world.objects.has_component::<SummonCastOrder>(&s));
 }
@@ -1324,11 +1172,7 @@ fn transfer_pain_moves_an_integer_share_to_the_servitor() {
     assert_eq!(before - hp(&world), 3.0, "(10 × 33) / 100 = 3");
 
     // The cap: never more than its HP less one.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 2.9;
+    world.vitals_mut(servitor).cur_hp = 2.9;
     combat::player_receive_damage(&mut world, OWNER, FOE, 10.7);
     assert_eq!(hp(&world), 1.9, "(int) 2.9 − 1 = 1 moved");
 }
@@ -1600,11 +1444,7 @@ fn a_defending_or_distant_summon_does_not_sidestep() {
     );
 
     // The same blow in the same place on a passive one.
-    world
-        .objects
-        .get_component_mut::<ServitorOf>(&servitor)
-        .unwrap()
-        .defending = false;
+    world.comp_mut::<ServitorOf>(servitor).defending = false;
     assert!(steps_aside(&mut world), "a passive one does");
 }
 

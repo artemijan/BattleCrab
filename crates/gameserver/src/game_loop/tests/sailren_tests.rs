@@ -122,13 +122,6 @@ fn sailren_enters_invulnerable_then_the_fight_begins() {
     );
 }
 
-#[test]
-fn felling_sailren_drops_the_exit_cube() {
-    let (mut world, _db, _l) = sailren_world();
-    sailren::on_wave_kill(&mut world, KILLER, SAILREN);
-    assert_eq!(npc_count(&mut world, CUBIC), 1, "the teleport cube appears");
-}
-
 /// A solo player can't start the fight — Java shows `32109-01.html`.
 #[test]
 fn a_solo_player_cannot_start_the_fight() {
@@ -206,6 +199,7 @@ fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
     give_item(&mut world, 100, 700_003, 8784, 1);
     sailren::on_wave_kill(&mut world, KILLER, SAILREN);
     assert!(!world.sailren.in_fight);
+    assert_eq!(npc_count(&mut world, CUBIC), 1, "the teleport cube appears");
     assert_eq!(
         sailren::entry_refusal(&mut world, 100),
         Some("32109-04.html")

@@ -19,14 +19,10 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     add_test_npc(&mut world, gilmore, 30754, "Folk", 50, 100, 0, 0);
     add_test_npc(&mut world, kaien, 30623, "Folk", 50, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.player_mut(3001).level = 50;
+    set_level(&mut world, 3001, 50);
     let q = "Q00344_1000YearsTheEndOfLamentation";
-    bypass(&mut world, 1, &format!("npc_{gilmore}_Script {q}"));
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{gilmore}_Script {q} 30754-04.htm"),
-    );
+    talk(&mut world, gilmore, q);
+    event(&mut world, gilmore, q, "30754-04.htm");
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Kill a Cave Servant → an Article.
     kill_mob(&mut world, NPC_OID + 10, 20236, 50, 0); // give_item_randomly roll_f64 (0.0 < 0.58)
@@ -39,11 +35,7 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     give_item(&mut world, 3001, 0x0344_0000, 4269, 4); // 5 total
     world.force_roll(0); // roll(1000) < count → relic path
     world.force_roll(0); // roll(4) → Old Hilt
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{gilmore}_Script {q} 30754-08.html"),
-    );
+    event(&mut world, gilmore, q, "30754-08.html");
     assert_eq!(
         quest_cond(&world, 3001, q),
         Some(2),
@@ -61,7 +53,7 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     );
     // Kaien exchanges the Old Hilt: roll(100)=0 ≤ 52 → 25 Oriharukon Ore, back to cond 1.
     world.force_roll(0);
-    bypass(&mut world, 1, &format!("npc_{kaien}_Script {q}"));
+    talk(&mut world, kaien, q);
     assert_eq!(
         item_count(&world, 3001, 1874),
         25,
@@ -73,11 +65,7 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     give_item(&mut world, 3001, 0x0344_0001, 4269, 3);
     let a = item_count(&world, 3001, 57);
     world.force_roll(500);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{gilmore}_Script {q} 30754-08.html"),
-    );
+    event(&mut world, gilmore, q, "30754-08.html");
     assert_eq!(
         item_count(&world, 3001, 57),
         a + 180,
@@ -99,9 +87,9 @@ fn q00344_level_window_is_48_to_55() {
         (56, "max Lv.55"),
         (47, "max Lv.55"),
     ] {
-        world.player_mut(3001).level = level;
+        set_level(&mut world, 3001, level);
         drain(&mut rx);
-        bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script {q}"));
+        talk(&mut world, NPC_OID, q);
         let html = any_html(&mut rx);
         assert!(html.contains(expect), "level {level}: {html}");
     }

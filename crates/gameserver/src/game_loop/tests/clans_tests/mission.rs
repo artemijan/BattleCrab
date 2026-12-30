@@ -1,5 +1,6 @@
 //! Salvation clan missions (pledge V2 ex 0x142 / 0x143).
 
+use super::mission_handlers::{claim, test_mission};
 use super::*;
 use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT, DAILY_MISSION_ONE_TIME};
 use data::daily_mission_data::{DailyMission, MissionHandler};
@@ -15,19 +16,12 @@ const MISSION_LEVEL: i32 = 80;
 
 fn level_mission(id: i32, min_level: i32, dual: bool) -> DailyMission {
     DailyMission {
-        id,
-        required_completions: min_level,
         rewards: vec![(-200, 300), (-300, 3000), (TOKEN, 1)],
-        class_restriction: vec![],
-        handler: MissionHandler::Level,
         min_level,
-        max_level: 127,
-        win_only: false,
-        daily_reset: true,
-        is_one_time: true,
         is_main_class_only: !dual,
         is_dual_class_only: dual,
         is_displayed_when_not_available: !dual,
+        ..test_mission(id, MissionHandler::Level, min_level, true)
     }
 }
 
@@ -57,27 +51,18 @@ fn count(pkts: &[Vec<u8>]) -> Option<(i32, i32)> {
     ))
 }
 
-fn claim(world: &mut World, id: i32) {
-    send_ex(world, 1, exop::EX_PLEDGE_MISSION_REWARD, &id.to_le_bytes());
-}
-
 /// The window lists the main-class mission (the dual one stays hidden),
-/// locked below its level; the count reads 0 of 16.
+/// locked below its level; the count reads 0 of 16. F14: the claim then pays
+/// nothing (Java paid every level mission at any level).
 #[test]
-fn info_lists_displayable_missions() {
+fn a_mission_is_locked_below_its_level() {
     let (mut world, _db, mut a) = setup(79);
     send_ex(&mut world, 1, exop::EX_PLEDGE_MISSION_INFO, &[]);
     let pkts = drain(&mut a);
     assert_eq!(info(&pkts), Some(vec![(3001, 80, 1)]));
     assert_eq!(count(&pkts), Some((0, 16)));
-}
 
-/// F14: below the mission level the claim pays nothing (Java paid every
-/// level mission at any level).
-#[test]
-fn claim_below_the_level_pays_nothing() {
-    let (mut world, _db, mut a) = setup(79);
-    claim(&mut world, 3001);
+    claim(&mut world, 1, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 0);
     assert_eq!(count_of_item(&world, A, TOKEN), 0);
     let vars = world.comp::<PlayerVariables>(A);
@@ -106,7 +91,7 @@ fn level_up_then_claim_once() {
         }
     )));
 
-    claim(&mut world, 3001);
+    claim(&mut world, 1, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 300);
     assert_eq!(world.player(A).fame, 3000);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
@@ -134,7 +119,7 @@ fn level_up_then_claim_once() {
     )));
 
     // Still listed (recently completed), but claimed: nothing more.
-    claim(&mut world, 3001);
+    claim(&mut world, 1, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 300);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
 }
@@ -148,7 +133,7 @@ fn clanless_player_gets_only_the_count() {
     let pkts = drain(&mut a);
     assert!(info(&pkts).is_none());
     assert_eq!(count(&pkts), Some((0, 16)));
-    claim(&mut world, 3001);
+    claim(&mut world, 1, 3001);
     assert!(drain(&mut a).is_empty());
     assert_eq!(count_of_item(&world, A, TOKEN), 0);
 }

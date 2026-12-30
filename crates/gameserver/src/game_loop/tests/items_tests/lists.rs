@@ -1,6 +1,6 @@
 //! The protocol-140 inventory lists: `ItemList` and `ExQuestItemList` go out
 //! as a header phase and an items phase, and `InventoryUpdate` carries an int
-//! count behind two new header fields.
+//! count behind two new header fields. The recipe book is a sorted list too.
 
 use super::*;
 use commons::network::PacketReader;
@@ -10,11 +10,7 @@ const INVENTORY_UPDATE: u8 = 0x21;
 const EX_QUEST_ITEM_LIST: i16 = 0xC7;
 
 /// A world whose player holds adena, a sword and one quest item.
-fn bag() -> (
-    World,
-    tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>,
-    i32,
-) {
+fn bag() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     let quest_item = world
@@ -35,6 +31,9 @@ fn bag() -> (
 
 /// `RequestItemList` answers with Java's `sendItemList()`: `ItemList` 1 and 2,
 /// `ExQuestItemList` 1 and 2, then the adena counter and the weight bar.
+///
+/// `writeItem`'s T1 byte is `isQuestItem() || equipped ? 0xFF : location`: the
+/// row of `ExQuestItemList` carries 0xFF, adena and an unworn sword 0.
 #[test]
 fn request_item_list_sends_both_phases_of_both_lists() {
     let (mut world, mut rx, quest_item) = bag();
@@ -59,7 +58,11 @@ fn request_item_list_sends_both_phases_of_both_lists() {
     assert_eq!(r.read_u8(), Some(2));
     assert_eq!(r.read_i32(), Some(2));
     assert_eq!(r.read_i32(), Some(2));
-    r.read_bytes(2 * 43);
+    for row in ["the first row", "the second row"] {
+        r.read_bytes(1 + 4 + 4); // mask, object id, item id
+        assert_eq!(r.read_u8(), Some(0), "T1 of {row}");
+        r.read_bytes(43 - 10);
+    }
     assert_eq!(r.read_i16(), Some(0));
     assert_eq!(r.remaining(), 0);
 
@@ -75,6 +78,7 @@ fn request_item_list_sends_both_phases_of_both_lists() {
         assert_eq!(r.read_i32(), Some(1));
         r.read_bytes(5);
         assert_eq!(r.read_i32(), Some(quest_item));
+        assert_eq!(r.read_u8(), Some(0xFF), "quest item T1");
     }
 
     assert!(
@@ -110,41 +114,6 @@ fn inventory_update_header_and_augment_block() {
     assert_eq!(r.remaining(), 0);
 }
 
-/// `writeItem`'s T1 byte is `isQuestItem() || equipped ? 0xFF : location`:
-/// every row of `ExQuestItemList` carries 0xFF, an unworn sword 0.
-#[test]
-fn a_quest_item_row_writes_ff_in_t1() {
-    let (mut world, mut rx, quest_item) = bag();
-    crate::game_loop::items::handle_request_item_list(&mut world, 1);
-    let out = drain(&mut rx);
-    let quest = out
-        .iter()
-        .filter(|p| is_ex(p, EX_QUEST_ITEM_LIST))
-        .nth(1)
-        .expect("ExQuestItemList phase 2");
-    let mut r = PacketReader::new(&quest[3..]);
-    r.read_bytes(1 + 4 + 4 + 1 + 4); // phase, count, count, mask, object id
-    assert_eq!(r.read_i32(), Some(quest_item));
-    assert_eq!(r.read_u8(), Some(0xFF), "quest item T1");
-
-    let list = out
-        .iter()
-        .filter(|p| p[0] == ITEM_LIST)
-        .nth(1)
-        .expect("ItemList phase 2");
-    let mut r = PacketReader::new(&list[1..]);
-    r.read_bytes(1 + 4 + 4);
-    let t1s: Vec<_> = (0..2)
-        .map(|_| {
-            r.read_bytes(1 + 4 + 4);
-            let t1 = r.read_u8();
-            r.read_bytes(43 - 10);
-            t1
-        })
-        .collect();
-    assert_eq!(t1s, vec![Some(0), Some(0)], "adena and the unworn sword");
-}
-
 /// `AbstractInventoryUpdate` keys its rows by object id: two changes of one
 /// item are one row, the later one.
 #[test]
@@ -166,4 +135,16 @@ fn inventory_update_writes_one_row_per_item() {
     assert_eq!(r.read_i16(), Some(2));
     r.read_bytes(43);
     assert_eq!(r.remaining(), 0);
+}
+
+/// The recipe book is Java's sorted map: ids in order, no repeats.
+#[test]
+fn the_recipe_book_stays_sorted() {
+    let mut book = data::model::components::commerce::RecipeBook::default();
+    for id in [30, 5, 17, 5] {
+        book.register(id, true);
+    }
+    book.register(2, false);
+    assert_eq!(book.dwarven, vec![5, 17, 30]);
+    assert_eq!(book.common, vec![2]);
 }

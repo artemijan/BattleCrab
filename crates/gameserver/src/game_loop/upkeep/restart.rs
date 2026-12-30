@@ -229,47 +229,33 @@ mod tests {
         assert_eq!(calendar_day_of_week(9 * MILLIS_PER_DAY), 7); // Sat
     }
 
-    /// The **soonest** entry wins, not the first one listed.
+    /// The **soonest** entry wins, not the first one listed; a time already past
+    /// today rolls to tomorrow rather than reading as "overdue" (Java's
+    /// `add(DAY_OF_WEEK, 1)`); `ServerRestartDays` skips forward to a permitted
+    /// weekday. An empty or malformed schedule, or days that no weekday
+    /// satisfies, arm nothing, which is Java's "config is not set properly" path
+    /// rather than a restart at midnight.
     #[test]
-    fn the_soonest_scheduled_time_is_chosen() {
-        // 1970-01-01 06:00 UTC.
-        let now = 6 * MILLIS_PER_HOUR;
-        let sched: Vec<String> = ["23:00", "08:00", "12:00"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        let delay = next_restart_delay_ms(now, &sched, &[]).unwrap();
-        assert_eq!(delay, 2 * MILLIS_PER_HOUR, "08:00 is two hours out");
-    }
-
-    /// A time already past today rolls to tomorrow rather than reading as
-    /// "overdue" — Java's `add(DAY_OF_WEEK, 1)`.
-    #[test]
-    fn a_time_already_past_rolls_to_tomorrow() {
-        let now = 20 * MILLIS_PER_HOUR; // 20:00
-        let sched = vec!["08:00".to_string()];
-        let delay = next_restart_delay_ms(now, &sched, &[]).unwrap();
-        assert_eq!(delay, 12 * MILLIS_PER_HOUR, "tomorrow 08:00");
-    }
-
-    /// With `ServerRestartDays` set, the slot skips forward to a permitted
-    /// weekday. From Thursday 06:00, a Monday-only schedule is four days out.
-    #[test]
-    fn restart_days_skip_forward_to_a_permitted_weekday() {
-        let now = 6 * MILLIS_PER_HOUR; // Thu 06:00
-        let sched = vec!["08:00".to_string()];
-        let delay = next_restart_delay_ms(now, &sched, &[2]).unwrap(); // Monday
-        assert_eq!(delay, 4 * MILLIS_PER_DAY + 2 * MILLIS_PER_HOUR);
-    }
-
-    /// An empty or malformed schedule schedules nothing, which is Java's
-    /// "config is not set properly" path rather than a restart at midnight.
-    #[test]
-    fn a_malformed_schedule_arms_nothing() {
-        assert!(next_restart_delay_ms(0, &[], &[]).is_none());
-        assert!(next_restart_delay_ms(0, &["nonsense".to_string()], &[]).is_none());
-        assert!(next_restart_delay_ms(0, &["25:00".to_string()], &[]).is_none());
-        // A day list that no weekday satisfies cannot fire either.
-        assert!(next_restart_delay_ms(0, &["08:00".to_string()], &[99]).is_none());
+    fn the_next_restart_is_the_soonest_permitted_slot() {
+        const MONDAY: i32 = 2;
+        const H: i64 = MILLIS_PER_HOUR;
+        // `now` is hours into Thursday 1970-01-01.
+        let cases: [(i64, &[&str], &[i32], Option<i64>); 7] = [
+            (6, &["23:00", "08:00", "12:00"], &[], Some(2 * H)),
+            (20, &["08:00"], &[], Some(12 * H)),
+            (6, &["08:00"], &[MONDAY], Some(4 * MILLIS_PER_DAY + 2 * H)),
+            (0, &[], &[], None),
+            (0, &["nonsense"], &[], None),
+            (0, &["25:00"], &[], None),
+            (0, &["08:00"], &[99], None),
+        ];
+        for (hour, times, days, want) in cases {
+            let schedule: Vec<String> = times.iter().map(|s| s.to_string()).collect();
+            assert_eq!(
+                next_restart_delay_ms(hour * H, &schedule, days),
+                want,
+                "at {hour}:00, {times:?} on {days:?}"
+            );
+        }
     }
 }

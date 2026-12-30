@@ -57,8 +57,10 @@ fn the_black_judge_weakens_a_breath_of_three_or_more_to_two() {
     assert_eq!(shilens_breath::level(&world, PLAYER), 2);
 }
 
+/// The three sets of buffs; the blessing (5182) goes to a first-class character
+/// under 40 only, and past 94 there are no buffs at all.
 #[test]
-fn the_guide_buffs_a_first_class_adventurer_and_blesses_them_under_40() {
+fn the_guide_buffs_by_choice_class_and_level() {
     let (mut world, mut rx, guide) = world_with(GUIDE);
     let page = |name: &str| {
         dist_page(
@@ -69,6 +71,15 @@ fn the_guide_buffs_a_first_class_adventurer_and_blesses_them_under_40() {
     quests::notify_first_talk(&mut world, 1, PLAYER, guide, GUIDE);
     assert_eq!(served_html(&mut rx), Some(page("32327.html")));
 
+    set_level_race_class(&mut world, PLAYER, 30, HUMAN, GLADIATOR);
+    event(&mut world, guide, "AdventurersGuide", "wizard");
+    assert!(has_buff(&world, PLAYER, 15650));
+    assert!(
+        !has_buff(&world, PLAYER, 5182),
+        "a 2nd-class character is not blessed"
+    );
+
+    set_level_race_class(&mut world, PLAYER, 30, HUMAN, WARRIOR_CLASS);
     event(&mut world, guide, "AdventurersGuide", "warrior");
     for id in [15642, 15643, 15644, 15645, 15651, 15652, 15653, 15649, 5182] {
         assert!(has_buff(&world, PLAYER, id), "buff {id}");
@@ -81,18 +92,6 @@ fn the_guide_buffs_a_first_class_adventurer_and_blesses_them_under_40() {
     event(&mut world, guide, "AdventurersGuide", "knight");
     assert_eq!(served_html(&mut rx), Some(page("guide-noBuffs.html")));
     assert!(!has_buff(&world, PLAYER, 15648));
-}
-
-#[test]
-fn the_guide_skips_the_blessing_past_the_first_class() {
-    let (mut world, _rx, guide) = world_with(GUIDE);
-    set_level_race_class(&mut world, PLAYER, 30, HUMAN, GLADIATOR);
-    event(&mut world, guide, "AdventurersGuide", "wizard");
-    assert!(has_buff(&world, PLAYER, 15650));
-    assert!(
-        !has_buff(&world, PLAYER, 5182),
-        "a 2nd-class character is not blessed"
-    );
 }
 
 #[test]

@@ -18,11 +18,6 @@ fn set_hp(world: &mut World, oid: i32, value: f64) {
     world.vitals_mut(oid).cur_hp = value;
 }
 
-fn add_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
-    let mods = world.comp_mut::<StatModifiers>(oid);
-    *mods.add.entry(stat).or_insert(0.0) += amount;
-}
-
 /// A caster plus a mob to hit.
 fn onhit_world() -> (World, i32) {
     let (mut world, _db, _l) = combat_test_world();
@@ -73,8 +68,8 @@ fn onhit_world() -> (World, i32) {
 #[test]
 fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0); // chance 1.0
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0); // chance 1.0
 
     // Baseline: 50 % of 40 damage, uncapped.
     set_hp(&mut world, ATTACKER, 10.0);
@@ -132,8 +127,8 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
 fn a_ranged_weapon_absorbs_hp_too() {
     let (mut world, mob) = onhit_world();
     world.data.item_data = dist::items_owned();
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
     set_hp(&mut world, ATTACKER, 10.0);
     {
         let World { objects, data, .. } = &mut world;
@@ -157,8 +152,8 @@ fn a_ranged_weapon_absorbs_hp_too() {
 fn a_skill_hit_absorbs_only_when_the_config_lets_it() {
     let (mut world, mob) = onhit_world();
     world.cfg.character.vampiric_attack_works_with_skills = false;
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
     set_hp(&mut world, ATTACKER, 10.0);
 
     world.force_rolls([0]);
@@ -199,8 +194,8 @@ fn a_skill_hit_absorbs_only_when_the_config_lets_it() {
 #[test]
 fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 1.0);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 10_000.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 1.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 10_000.0);
 
     // Nearly full: only 3 HP missing, so only 3 come back from a 100 drain.
     let max = world.vitals(ATTACKER).max_hp as f64;
@@ -271,8 +266,8 @@ fn earth_skin_stops_life_drain_magic_from_healing_its_caster() {
     );
 
     // 50 % vampirism, always landing.
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
     assert_eq!(hit(&mut world, Some(true)), 0.0, "a magic hit");
     assert_eq!(hit(&mut world, Some(false)), 20.0, "a physical skill");
     assert_eq!(
@@ -297,7 +292,7 @@ fn earth_skin_stops_life_drain_magic_from_healing_its_caster() {
 #[test]
 fn a_shielded_target_reflects_damage_at_its_attacker() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
     let before = hp(&world, ATTACKER);
 
     combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
@@ -313,7 +308,7 @@ fn a_shielded_target_reflects_damage_at_its_attacker() {
 #[test]
 fn an_hp_blocked_target_reflects_nothing() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
     world.objects.add_components(
         &mob,
         data::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
@@ -332,8 +327,8 @@ fn an_hp_blocked_target_reflects_nothing() {
 #[test]
 fn a_reflected_hit_does_not_bounce_back() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 50.0);
-    add_stat(&mut world, ATTACKER, Stat::ReflectDamagePercent, 50.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 50.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::ReflectDamagePercent, 50.0);
     let attacker_before = hp(&world, ATTACKER);
     let mob_before = hp(&world, mob);
 
@@ -351,7 +346,7 @@ fn a_reflected_hit_does_not_bounce_back() {
 #[test]
 fn a_dead_target_and_a_dot_reflect_nothing() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 50.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 50.0);
 
     // DoT: no bounce.
     let before = hp(&world, ATTACKER);
@@ -384,7 +379,7 @@ fn the_reflected_amount_is_capped_by_the_reflectors_defence() {
     use data::model::components::stats::CombatStats;
 
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
     let (p_def, m_def) = {
         let cs = world.comp::<CombatStats>(mob);
         (cs.p_def, cs.m_def)
@@ -401,7 +396,7 @@ fn the_reflected_amount_is_capped_by_the_reflectors_defence() {
 
     // The same through a *magic* skill caps at `mDef * 1.5` instead.
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
     let before = hp(&world, ATTACKER);
     combat::apply_attack_damage(
         &mut world,
@@ -422,7 +417,7 @@ fn the_reflected_amount_is_capped_by_the_reflectors_defence() {
 #[test]
 fn the_reflect_percentage_is_clamped_by_its_config_limit() {
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 400.0);
+    set_add_modifier(&mut world, mob, Stat::ReflectDamagePercent, 400.0);
     world.cfg.character.non_player_reflect_percent_limit = 50.0;
     let before = hp(&world, ATTACKER);
 
@@ -476,8 +471,8 @@ fn the_vampiric_switches_are_read_from_their_own_file() {
 fn the_absorb_rolls_its_chance() {
     let (mut world, mob) = onhit_world();
     // absorb 0.5, sum 2500 → chance = 2500 / 50 / 100 = 0.5.
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 2_500.0);
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 2_500.0);
     set_hp(&mut world, ATTACKER, 10.0);
 
     // `roll_f64` reads a forced value as `v / 1_000_000`: 0.6 loses the 0.5 roll.
@@ -498,7 +493,7 @@ fn the_absorb_rolls_its_chance() {
 fn reflect_magic_turns_a_magic_skill_back_on_its_caster() {
     use crate::game_loop::skills::effects::{SkillHit, apply_skill_damage};
     let (mut world, mob) = onhit_world();
-    add_stat(&mut world, mob, Stat::VengeanceSkillMagicDamage, 50.0);
+    set_add_modifier(&mut world, mob, Stat::VengeanceSkillMagicDamage, 50.0);
     let hit = |skill_id: i32| SkillHit {
         damage: 40.0,
         crit: false,

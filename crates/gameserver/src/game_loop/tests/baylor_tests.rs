@@ -63,34 +63,57 @@ fn shots(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(i32, i32)> {
         .collect()
 }
 
+/// The portal takes one party, by its leader. The script's own checks come
+/// before the template's: a member more than 1000 off stops the party with
+/// "Player <name> must come closer.", one still barred has the rest told so.
 #[test]
-fn the_portal_takes_one_party_by_its_leader() {
-    let refused = |sm: i16, change: fn(&mut World)| {
+fn the_portal_refuses_whoever_may_not_enter() {
+    let no_channel = |world: &mut World| world.command_channels.clear();
+    let refused = |label: &str, sm: i16, change: &dyn Fn(&mut World)| {
         let (mut world, mut rx, _) = raid();
         let portal = npc_here(&mut world, 33523);
         change(&mut world);
         drain(&mut rx);
         event(&mut world, portal, SCRIPT, "enterInstance");
-        assert_eq!(instance_of(&world, PLAYER), 0);
-        assert!(has_system_message(&drain(&mut rx), sm), "{sm}");
+        for member in RAID {
+            assert_eq!(instance_of(&world, member), 0, "{label}: {member}");
+        }
+        assert!(has_system_message(&drain(&mut rx), sm), "{label}: {sm}");
     };
     refused(
+        "a command channel",
         sm_ids::YOU_CANNOT_ENTER_BECAUSE_YOU_DO_NOT_MEET_THE_REQUIREMENTS,
-        |_| {},
+        &|_| {},
     );
     refused(
+        "not the leader",
         sm_ids::ONLY_A_PARTY_LEADER_CAN_MAKE_THE_REQUEST_TO_ENTER,
-        |world| {
-            world.command_channels.clear();
+        &|world| {
+            no_channel(world);
             let party = world.parties.values_mut().find(|p| p.members[0] == PLAYER);
             party.unwrap().members.rotate_left(1);
         },
     );
     refused(
+        "no party",
         sm_ids::YOU_ARE_NOT_CURRENTLY_IN_A_PARTY_SO_YOU_CANNOT_ENTER,
-        |world| {
-            world.command_channels.clear();
+        &|world| {
+            no_channel(world);
             game_loop::party::on_player_leave_world(world, PLAYER);
+        },
+    );
+    refused("a member too far", sm_ids::S1_2, &|world| {
+        no_channel(world);
+        let p = pos_of(world, PLAYER).unwrap();
+        set_position(world, RAID[3], (p.0 + 1500, p.1, p.2));
+    });
+    refused(
+        "a member still barred",
+        sm_ids::C1_MAY_NOT_RE_ENTER_YET,
+        &|world| {
+            no_channel(world);
+            let until = world.now_millis() + 3_600_000;
+            world.instances.set_reenter_penalty(RAID[2], 166, until);
         },
     );
 }
@@ -182,35 +205,6 @@ fn q180_is_done_once() {
     crate::game_loop::testutils::story::kill(&mut world, BAYLOR);
     assert_eq!(item_count(&world, PLAYER, MARK), 0);
     assert!(talk_page(&mut world, &mut rx, fioren, Q180).contains("Quest is completed"));
-}
-
-/// Round 6: the script's own party checks come before the template's — a
-/// member more than 1000 from the portal stops the party with "Player <name>
-/// must come closer.", and one still barred has the rest told so.
-#[test]
-fn the_portal_checks_the_party_itself_first() {
-    let (mut world, mut rx, portal) = party();
-    let p = pos_of(&world, PLAYER).unwrap();
-    set_position(&mut world, RAID[3], (p.0 + 1500, p.1, p.2));
-    drain(&mut rx);
-    event(&mut world, portal, SCRIPT, "enterInstance");
-    assert_eq!(instance_of(&world, PLAYER), 0);
-    assert_eq!(instance_of(&world, RAID[3]), 0);
-    assert!(
-        has_system_message(&drain(&mut rx), sm_ids::S1_2),
-        "must come closer"
-    );
-
-    let (mut world, mut rx, portal) = party();
-    let until = world.now_millis() + 3_600_000;
-    world.instances.set_reenter_penalty(RAID[2], 166, until);
-    drain(&mut rx);
-    event(&mut world, portal, SCRIPT, "enterInstance");
-    assert_eq!(instance_of(&world, PLAYER), 0);
-    assert!(has_system_message(
-        &drain(&mut rx),
-        sm_ids::C1_MAY_NOT_RE_ENTER_YET
-    ));
 }
 
 /// Round 6: without the third eye, `START_SCENE_14` skips only its shot — the

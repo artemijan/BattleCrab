@@ -16,10 +16,6 @@ fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-pub(crate) fn player(world: &World) -> &data::model::Player {
-    world.player(PLAYER)
-}
-
 /// A skill of one instant effect.
 fn instant(id: i32, effect: SkillEffect) -> Skill {
     Skill {
@@ -50,19 +46,17 @@ fn give_fame_credits_the_effector() {
     assert_eq!(fame(&world, PLAYER), 350);
 }
 
-fn treat() -> Skill {
+/// A 600 s buff of `effects`.
+fn timed_buff(id: i32, effects: Vec<SkillEffect>) -> Skill {
     Skill {
-        id: 9840,
+        id,
         level: 1,
         operate_type: OperateType::Active,
         is_continuous: true,
         abnormal_time: 600,
-        abnormal_type: "TEST_VITALITY_TREAT".into(),
+        abnormal_type: format!("TEST_BUFF_{id}"),
         activate_rate: -1,
-        effects: vec![SkillEffect::RecoverVitalityInPeaceZone {
-            amount: 100.0,
-            ticks: 10,
-        }],
+        effects,
         ..Default::default()
     }
 }
@@ -72,42 +66,27 @@ fn treat() -> Skill {
 fn vitality_recovers_only_in_a_peace_zone() {
     let (mut world, _rx) = player_world();
     world.cfg.character.enable_vitality = true;
-    let skill = treat();
+    let skill = timed_buff(
+        9840,
+        vec![SkillEffect::RecoverVitalityInPeaceZone {
+            amount: 100.0,
+            ticks: 10,
+        }],
+    );
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);
     world.player_mut(PLAYER).vitality_points = 1000;
 
     let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
-    assert_eq!(player(&world).vitality_points, 1000, "outside town");
+    assert_eq!(player(&world, PLAYER).vitality_points, 1000, "outside town");
 
     world
         .comp_mut::<data::model::components::space::ZoneFlags>(PLAYER)
         .mask |= data::zone_data::ZoneKind::Peace.bit();
     let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
-    assert_eq!(player(&world).vitality_points, 1100, "in town");
-}
-
-fn dex_buff(id: i32, with_speed_bonus: bool) -> Skill {
-    let m = |stat: Stat, amount: f64| {
-        SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Diff, amount))
-    };
-    let mut effects = vec![m(Stat::StatDex, 60.0)];
-    if with_speed_bonus {
-        effects.push(m(Stat::StatBonusSpeed, 2.0));
-    }
-    Skill {
-        id,
-        level: 1,
-        operate_type: OperateType::Active,
-        is_continuous: true,
-        abnormal_time: 600,
-        abnormal_type: format!("TEST_DEX_{id}"),
-        activate_rate: -1,
-        effects,
-        ..Default::default()
-    }
+    assert_eq!(player(&world, PLAYER).vitality_points, 1100, "in town");
 }
 
 /// `STAT_BONUS_SPEED` naming DEX adds DEX − 55 to the base run speed.
@@ -115,7 +94,14 @@ fn dex_buff(id: i32, with_speed_bonus: bool) -> Skill {
 fn stat_bonus_speed_adds_dex_over_55() {
     let run = |with: bool| {
         let (mut world, _rx) = player_world();
-        let buff = dex_buff(9841, with);
+        let m = |stat: Stat, amount: f64| {
+            SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Diff, amount))
+        };
+        let mut effects = vec![m(Stat::StatDex, 60.0)];
+        if with {
+            effects.push(m(Stat::StatBonusSpeed, 2.0));
+        }
+        let buff = timed_buff(9841, effects);
         world.data.skill_data.insert_for_test(buff.clone());
         effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &buff);
         let dex = world.comp::<BaseStats>(PLAYER).dex;
@@ -257,22 +243,18 @@ fn power_of_sayha_goes_to_the_summoned_portal() {
             party: false,
         },
     );
-    let at = |world: &World| {
-        let p = world.position(PLAYER);
-        (p.x, p.y)
-    };
     let strangers = spawn_npc_at(&mut world, PORTAL, 300, 0, 0, 0).unwrap();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
-    assert_eq!(at(&world), (0, 0), "not theirs");
+    assert_eq!(pos(&world, PLAYER), (0, 0), "not theirs");
     world
         .objects
         .add_components(&strangers, SummonerRef(PLAYER));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
-    assert_eq!(at(&world), (300, 0), "theirs now");
+    assert_eq!(pos(&world, PLAYER), (300, 0), "theirs now");
     let far = spawn_npc_at(&mut world, PORTAL, 1200, 0, 0, 0).unwrap();
     world.objects.add_components(&far, SummonerRef(PLAYER));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
-    assert_eq!(at(&world), (1200, 0), "the later one");
+    assert_eq!(pos(&world, PLAYER), (1200, 0), "the later one");
 }
 
 /// `Restoration` with an enchant level (the "+N … Pack" skills): the item

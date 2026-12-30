@@ -1,44 +1,18 @@
 //! Residential skills: what each castle grants, and how capturing or losing
-//! one moves them.
+//! one moves them. The clan hall lease.
 
 use super::*;
 
 /// Build a clan that owns `castle` with a single online member `leader`.
-#[cfg(test)]
 fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
-    use data::model::clan::Clan;
     Clan {
-        id,
-        name: format!("Clan{id}"),
-        leader_id: leader,
-        level: 5,
-        reputation_score: 0,
         castle_id: castle,
         members: vec![clan_leader(leader)],
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
+        ..test_clan(id, leader)
     }
 }
 
 /// A residence skill 593 gated to residence 3, with no social-class gate.
-#[cfg(test)]
 fn residence_learn() -> data::pledge_skill_tree::PledgeSkillLearn {
     data::pledge_skill_tree::PledgeSkillLearn {
         skill_id: 593,
@@ -164,7 +138,7 @@ fn residential_skills_follow_joining_and_leaving() {
 
     // Join.
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3003, 0));
-    clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(1));
+    clans::handle_request_answer_join_pledge(&mut world, 2, &int_body(1));
     assert!(
         has_clan_skill(&world, 3003, 593),
         "joining a castle-owning clan grants the residential skill immediately"
@@ -176,4 +150,45 @@ fn residential_skills_follow_joining_and_leaving() {
         !has_clan_skill(&world, 3003, 593),
         "and leaving takes it back"
     );
+}
+
+/// A lease check that fires before the due date is left over from an earlier
+/// owner or arming (Java cancels it); it charges nothing.
+#[test]
+fn a_lease_check_before_the_due_date_charges_nothing() {
+    const HALL: i32 = 27;
+    let (mut world, _db, _l) = quest_test_world();
+    world.clan_halls = data::clan_hall_data::load_clan_halls(data::DIST_GAME);
+    let now = 1_800_000_000_000;
+    world.forced_now_millis = Some(now);
+    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    let oid = world.alloc_object_id().unwrap();
+    let catalog = &world.data.item_data;
+    world.clans.get_mut(&5000).unwrap().warehouse.0.add_item(
+        catalog,
+        oid,
+        data::item_data::ADENA_ID,
+        100_000_000,
+    );
+    let due = now + 5 * 86_400_000;
+    {
+        let h = world.clan_halls.get_mut(&HALL).unwrap();
+        h.owner_id = 5000;
+        h.paid_until = due;
+    }
+
+    clans::hall_auction::handle_lease_check(&mut world, HALL);
+    assert_eq!(world.clan_halls[&HALL].paid_until, due);
+    assert_eq!(
+        world.clans[&5000]
+            .warehouse
+            .0
+            .count_of(data::item_data::ADENA_ID),
+        100_000_000
+    );
+
+    world.forced_now_millis = Some(due);
+    clans::hall_auction::handle_lease_check(&mut world, HALL);
+    assert!(world.clan_halls[&HALL].paid_until > due, "due: charged");
 }

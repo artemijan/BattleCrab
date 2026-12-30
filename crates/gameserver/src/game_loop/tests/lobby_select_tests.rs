@@ -1,7 +1,7 @@
 //! `CharacterSelect` enters the world with the character's row as it stands
 //! after its last save, never with the copy the lobby read for its list.
 
-use super::lobby_tests::{at_lobby, slot_body};
+use super::lobby_tests::at_lobby;
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::lobby::delete::handle_character_delete;
@@ -124,7 +124,7 @@ fn items_traded_away_do_not_come_back_through_a_reconnect() {
         "saved, gone"
     );
 
-    handle_character_select(&mut world, 3, &slot_body(0));
+    handle_character_select(&mut world, 3, &int_body(0));
     run_select(&mut world, &mut db_rx, 3, &listed);
     handle_enter_world(&mut world, 3);
 
@@ -188,7 +188,7 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
         }
         assert!(!world.objects.has_component::<Player>(&OWNER), "shop gone");
 
-        handle_character_select(&mut world, 3, &slot_body(0));
+        handle_character_select(&mut world, 3, &int_body(0));
         run_select(&mut world, &mut db_rx, 3, &listed);
         handle_enter_world(&mut world, 3);
 
@@ -208,8 +208,8 @@ fn only_its_own_answer_resumes_a_select() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let chars = vec![dummy_char(555, "First"), dummy_char(556, "Second")];
     let mut out = at_lobby(&mut world, 1, chars.clone());
-    handle_character_select(&mut world, 1, &slot_body(1));
-    handle_character_select(&mut world, 1, &slot_body(0));
+    handle_character_select(&mut world, 1, &int_body(1));
+    handle_character_select(&mut world, 1, &int_body(0));
     let reads = drain_db(&mut db_rx)
         .into_iter()
         .filter(|c| matches!(c, db::DbCommand::LoadSelectedCharacter { char_id: 556, .. }))
@@ -249,7 +249,7 @@ fn a_failed_read_goes_back_to_the_list() {
     for answer in [None, Some(foreign), Some(expired)] {
         let (mut world, _db_tx, mut db_rx, _link) = test_world();
         let mut out = at_lobby(&mut world, 1, vec![dummy_char(555, "Hero")]);
-        handle_character_select(&mut world, 1, &slot_body(0));
+        handle_character_select(&mut world, 1, &int_body(0));
         drain_db(&mut db_rx);
         answer_select(&mut world, 1, answer);
 
@@ -274,13 +274,13 @@ fn a_delete_or_a_disconnect_drops_the_select() {
     let (mut world, _db_tx, _db_rx, _link) = test_world();
     let hero = dummy_char(555, "Hero");
     let _out = at_lobby(&mut world, 1, vec![hero.clone()]);
-    handle_character_select(&mut world, 1, &slot_body(0));
-    handle_character_delete(&mut world, 1, &slot_body(0));
+    handle_character_select(&mut world, 1, &int_body(0));
+    handle_character_delete(&mut world, 1, &int_body(0));
     handler(&mut world, 1, 1, Some(hero.clone()));
     assert!(!is_entering(&world, 1), "deleted");
 
     let _out = at_lobby(&mut world, 2, vec![hero.clone()]);
-    handle_character_select(&mut world, 2, &slot_body(0));
+    handle_character_select(&mut world, 2, &int_body(0));
     on_disconnect(&mut world, 2);
     handler(&mut world, 2, 1, Some(hero));
     assert!(world.clients.get(&2).is_none());
@@ -293,7 +293,7 @@ fn a_ban_since_the_list_is_seen() {
     let (mut world, _db_tx, _db_rx, _link) = test_world();
     let mut hero = dummy_char(555, "Hero");
     let mut out = at_lobby(&mut world, 1, vec![hero.clone()]);
-    handle_character_select(&mut world, 1, &slot_body(0));
+    handle_character_select(&mut world, 1, &int_body(0));
     hero.access_level = -1;
     answer_select(&mut world, 1, Some(hero));
     assert_eq!(out.try_recv().unwrap(), server_packets::server_close());
@@ -316,13 +316,20 @@ fn crystal_world() -> (World, db::CmdRx) {
 
 /// Items stored while the character is being read may be missing from the
 /// answer. It is read again: entering with the first copy, the next save wiped
-/// them.
+/// them. A delivery to somebody else changes nothing.
 #[test]
 fn a_delivery_during_the_select_reads_the_character_again() {
     let (mut world, mut db_rx) = crystal_world();
+    let other = dummy_char(OTHER, "Other");
+    let _out = at_lobby(&mut world, 2, vec![other.clone()]);
+    handle_character_select(&mut world, 2, &int_body(0));
+    deliver_crystals(&mut world);
+    answer_select(&mut world, 2, Some(other));
+    assert!(is_entering(&world, 2), "the first copy will do");
+
     let hero = dummy_char(OWNER, "Owner");
     let _out = at_lobby(&mut world, 1, vec![hero.clone()]);
-    handle_character_select(&mut world, 1, &slot_body(0));
+    handle_character_select(&mut world, 1, &int_body(0));
     drain_db(&mut db_rx);
 
     deliver_crystals(&mut world);
@@ -345,18 +352,6 @@ fn a_delivery_during_the_select_reads_the_character_again() {
     answer_select(&mut world, 1, Some(fresh));
     handle_enter_world(&mut world, 1);
     assert_eq!(item_count(&world, OWNER, CRYSTAL), 5);
-}
-
-/// A delivery to somebody else does not.
-#[test]
-fn a_delivery_to_another_character_leaves_the_select_alone() {
-    let (mut world, _db_rx) = crystal_world();
-    let hero = dummy_char(OTHER, "Other");
-    let _out = at_lobby(&mut world, 1, vec![hero.clone()]);
-    handle_character_select(&mut world, 1, &slot_body(0));
-    deliver_crystals(&mut world);
-    answer_select(&mut world, 1, Some(hero));
-    assert!(is_entering(&world, 1));
 }
 
 /// Items stored while the client loads the world, before its `EnterWorld`, go

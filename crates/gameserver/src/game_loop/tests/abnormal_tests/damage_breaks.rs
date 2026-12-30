@@ -10,27 +10,19 @@ fn breaks_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cc_world();
     world.data.skill_data.insert_for_test(cc_skill(
         REAL_TARGET_ID,
-        SkillEffect::StatModifier(data::model::skill::effects::StatModifierEffect {
-            stat: data::model::stats::Stat::PhysicalDefence,
-            amount: -10.0,
-            mode: data::model::stats::StatModifierType::Diff,
-            ..Default::default()
-        }),
+        SkillEffect::StatModifier(stat_modifier(
+            Stat::PhysicalDefence,
+            data::model::stats::StatModifierType::Diff,
+            -10.0,
+        )),
         "REAL_TARGET",
     ));
     world.cfg.character.alt_game_stun_break = true;
     (world, db, l)
 }
 
-fn hit(world: &mut World, target: i32) {
+fn caster_strikes(world: &mut World, target: i32) {
     combat::apply_physical_damage(world, CASTER, target, 1.0, combat::DamageHit::default());
-}
-
-fn has(world: &World, oid: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill_id))
 }
 
 /// `CreatureStatus.reduceHp` breaks a stun on any creature: a monster rolling
@@ -40,17 +32,20 @@ fn a_hit_can_break_a_monsters_stun() {
     let (mut world, _db, _l) = breaks_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    land(&mut world, STUN_ID, NPC_OID);
+    land(&mut world, CASTER, NPC_OID, STUN_ID);
     assert!(abnormal::is_blocked_from_actions(&world, NPC_OID));
 
     // The stun roll misses (1), then the Real Target roll (50).
     world.force_rolls([1, 50]);
-    hit(&mut world, NPC_OID);
-    assert!(has(&world, NPC_OID, STUN_ID), "13 in 14 hits leave it");
+    caster_strikes(&mut world, NPC_OID);
+    assert!(has_buff(&world, NPC_OID, STUN_ID), "13 in 14 hits leave it");
 
     world.force_rolls([0, 50]);
-    hit(&mut world, NPC_OID);
-    assert!(!has(&world, NPC_OID, STUN_ID), "the 14th frees the mob");
+    caster_strikes(&mut world, NPC_OID);
+    assert!(
+        !has_buff(&world, NPC_OID, STUN_ID),
+        "the 14th frees the mob"
+    );
     assert!(!abnormal::is_blocked_from_actions(&world, NPC_OID));
 }
 
@@ -60,9 +55,8 @@ fn a_hit_can_break_a_monsters_stun() {
 #[test]
 fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
     let (mut world, _db, _l) = breaks_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-    land(&mut world, STUN_ID, VICTIM);
+    let _rx = caster_and_victim(&mut world);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     // 18 s left on a 9 s stun: the doubled duration.
     let now = world.tick;
     for b in &mut world.comp_mut::<Buffs>(VICTIM).0 {
@@ -71,14 +65,17 @@ fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
         }
     }
     world.force_rolls([0, 50]);
-    hit(&mut world, VICTIM);
-    assert!(has(&world, VICTIM, STUN_ID), "18 s left > the stun's 9 s");
+    caster_strikes(&mut world, VICTIM);
+    assert!(
+        has_buff(&world, VICTIM, STUN_ID),
+        "18 s left > the stun's 9 s"
+    );
 
     // Ten seconds on, 8 s remain — within the normal length.
     world.tick += 100;
     world.force_rolls([0, 50]);
-    hit(&mut world, VICTIM);
-    assert!(!has(&world, VICTIM, STUN_ID));
+    caster_strikes(&mut world, VICTIM);
+    assert!(!has_buff(&world, VICTIM, STUN_ID));
 }
 
 /// `calcRealTargetBreak`: `Rnd.get(100) <= 3` strips the mark, on a player and
@@ -86,18 +83,17 @@ fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
 #[test]
 fn a_hit_can_strip_a_real_target_mark() {
     let (mut world, _db, _l) = breaks_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let _rx = caster_and_victim(&mut world);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    land(&mut world, REAL_TARGET_ID, VICTIM);
-    land(&mut world, REAL_TARGET_ID, NPC_OID);
+    land(&mut world, CASTER, VICTIM, REAL_TARGET_ID);
+    land(&mut world, CASTER, NPC_OID, REAL_TARGET_ID);
 
     world.force_rolls([4]);
-    hit(&mut world, VICTIM);
-    assert!(has(&world, VICTIM, REAL_TARGET_ID), "4 keeps it");
+    caster_strikes(&mut world, VICTIM);
+    assert!(has_buff(&world, VICTIM, REAL_TARGET_ID), "4 keeps it");
     world.force_rolls([3]);
-    hit(&mut world, VICTIM);
-    assert!(!has(&world, VICTIM, REAL_TARGET_ID), "3 strips it");
+    caster_strikes(&mut world, VICTIM);
+    assert!(!has_buff(&world, VICTIM, REAL_TARGET_ID), "3 strips it");
 
     world.force_rolls([0]);
     combat::apply_physical_damage(
@@ -111,15 +107,15 @@ fn a_hit_can_strip_a_real_target_mark() {
         },
     );
     assert!(
-        has(&world, NPC_OID, REAL_TARGET_ID),
+        has_buff(&world, NPC_OID, REAL_TARGET_ID),
         "a DoT tick does not roll"
     );
     // The tick woke the monster, whose think in the blow may have drawn the
     // pinned roll; pin it again for the hit.
     world.clear_forced_rolls();
     world.force_rolls([0]);
-    hit(&mut world, NPC_OID);
-    assert!(!has(&world, NPC_OID, REAL_TARGET_ID));
+    caster_strikes(&mut world, NPC_OID);
+    assert!(!has_buff(&world, NPC_OID, REAL_TARGET_ID));
 }
 
 /// `PlayerStatus.reduceHp` returns on `DUELIST_FURY` without `FACEOFF` before
@@ -128,9 +124,8 @@ fn a_hit_can_strip_a_real_target_mark() {
 #[test]
 fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
     let (mut world, _db, _l) = breaks_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-    land(&mut world, REAL_TARGET_ID, VICTIM);
+    let _rx = caster_and_victim(&mut world);
+    land(&mut world, CASTER, VICTIM, REAL_TARGET_ID);
     give_flag_buff(
         &mut world,
         VICTIM,
@@ -139,9 +134,9 @@ fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
     );
     // 0 would strip the mark, were it rolled.
     world.force_rolls([0]);
-    hit(&mut world, VICTIM);
+    caster_strikes(&mut world, VICTIM);
     assert!(
-        has(&world, VICTIM, REAL_TARGET_ID),
+        has_buff(&world, VICTIM, REAL_TARGET_ID),
         "the Fury soaked the hit"
     );
     world.clear_forced_rolls();

@@ -3,7 +3,7 @@
 //! 10709; 10783, 10784) and Paterson's repeatable hunt (747).
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, stand_at, ti_world};
+use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
 
 const Q747: &str = "Q00747_DefendingTheForsakenPlains";
 const Q10401: &str = "Q10401_KekropusLetterDecodingTheBadge";
@@ -34,13 +34,7 @@ pub(super) fn first_of(world: &World, id: i32) -> Option<i32> {
 fn q10401_to_q10709_the_guardian_giant() {
     let (mut world, mut rx) = ti_world(56);
     drain(&mut rx);
-    crate::game_loop::quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10401);
-    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
-        &mut world,
-        1,
-        "Q10401_teleport",
-        true,
-    );
+    letter(&mut world, 10401);
     assert_eq!(quest_cond(&world, PLAYER, Q10401), Some(2));
     let paterson = npc_here(&mut world, PATERSON);
     stand_at(&mut world, paterson);
@@ -107,13 +101,7 @@ fn q10782_to_q10784_the_ertheia_plains() {
     let (mut world, mut rx) = ti_world(56);
     set_level_race_class(&mut world, PLAYER, 56, 6, 182);
     drain(&mut rx);
-    crate::game_loop::quests::dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10782);
-    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
-        &mut world,
-        1,
-        "Q10782_teleport",
-        true,
-    );
+    letter(&mut world, 10782);
     assert_eq!(quest_cond(&world, PLAYER, Q10782), Some(2));
     let orven = npc_here(&mut world, ORVEN);
     stand_at(&mut world, orven);

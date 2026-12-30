@@ -6,18 +6,13 @@
 use super::*;
 use crate::game_loop::quests::notify_skill_see;
 use crate::game_loop::space::instances::instance_of_for_test as instance_of;
-use crate::game_loop::space::position::set_position;
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, complete, give_quest, kill, npc_here, raid, ti_world,
+    PLAYER, RAID, SPOT, complete, give_quest, kill, npc_here, raid, stand_at, strike, ti_world,
 };
 
 const NOBLESSE: &str = "Q10369_NoblesseSoulTesting";
 const GOOD_TIME: &str = "Q10376_BloodyGoodTime";
 const CHAINS: &str = "Q00500_BrothersBoundInChains";
-
-fn hold(world: &World, item: i32) -> i64 {
-    item_count(world, PLAYER, item)
-}
 
 /// A world with `quest` at `step`.
 fn at_step(level: i32, quest: &str, step: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -31,12 +26,6 @@ fn noble_at(step: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = at_step(85, NOBLESSE, step);
     world.player_mut(PLAYER).class_index = 1;
     (world, rx)
-}
-
-/// Up to `npc`, to speak with it.
-fn go_to(world: &mut World, npc: i32) {
-    let spot = game_loop::space::position::pos_of(world, npc).unwrap();
-    set_position(world, PLAYER, (spot.0, spot.1, spot.2));
 }
 
 /// The player uses `skill` on `npc`.
@@ -60,7 +49,7 @@ fn a_noble_fills_the_bottle_gathers_fire_and_plants_the_tree() {
     for energy in 1..=5 {
         assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(10));
         use_on(&mut world, 33_735, 9442);
-        assert_eq!(hold(&world, 34_891), energy);
+        assert_eq!(item_count(&world, PLAYER, 34_891), energy);
     }
     assert_eq!(
         quest_cond(&world, PLAYER, NOBLESSE),
@@ -75,7 +64,7 @@ fn a_noble_fills_the_bottle_gathers_fire_and_plants_the_tree() {
         Some(17),
         "the tree is planted"
     );
-    assert_eq!(hold(&world, 34_962), 1);
+    assert_eq!(item_count(&world, PLAYER, 34_962), 1);
 }
 
 #[test]
@@ -87,11 +76,11 @@ fn evas_avatar_waits_in_the_hidden_space_and_makes_the_noble() {
     assert!(inside > 0, "let in");
     assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(15));
     let avatar = alive(&world, inside, 33_686)[0];
-    go_to(&mut world, avatar);
+    stand_at(&mut world, avatar);
     talk(&mut world, avatar, NOBLESSE);
     event(&mut world, avatar, NOBLESSE, "33686-06.html");
     assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(16));
-    assert_eq!(hold(&world, 34_961), 1, "the helping seed");
+    assert_eq!(item_count(&world, PLAYER, 34_961), 1, "the helping seed");
 
     let (mut world, _rx) = noble_at("17");
     let cerenas = npc_here(&mut world, 31_281);
@@ -99,12 +88,12 @@ fn evas_avatar_waits_in_the_hidden_space_and_makes_the_noble() {
     assert_eq!(quest_cond(&world, PLAYER, NOBLESSE), Some(18));
     let inside = instance_of(&world, PLAYER);
     let avatar = alive(&world, inside, 33_686)[0];
-    go_to(&mut world, avatar);
+    stand_at(&mut world, avatar);
     talk(&mut world, avatar, NOBLESSE);
     assert!(quest_completed(&world, PLAYER, NOBLESSE));
     let player = world.player(PLAYER);
     assert!(player.is_noble && !player.is_exalted);
-    assert_eq!(hold(&world, 7694), 1, "the tiara");
+    assert_eq!(item_count(&world, PLAYER, 7694), 1, "the tiara");
 }
 
 #[test]
@@ -120,7 +109,7 @@ fn the_advent_of_delusion_moves_the_quest_only_in_its_turn() {
     assert!(inside > 0);
     assert_eq!(quest_cond(&world, PLAYER, GOOD_TIME), Some(3));
     let casca = alive(&world, inside, 32_139)[0];
-    go_to(&mut world, casca);
+    stand_at(&mut world, casca);
     event(&mut world, casca, "AdventOfDelusion", "exitInstance");
     assert_eq!(
         quest_cond(&world, PLAYER, GOOD_TIME),
@@ -142,7 +131,7 @@ fn a_sin_eater_turns_kills_into_penitence() {
     let (mut world, _rx) = at_step(85, CHAINS, "1");
     world.force_rolls([0; 64]);
     kill(&mut world, 20_120);
-    assert_eq!(hold(&world, 36_077), 0, "nobody watches");
+    assert_eq!(item_count(&world, PLAYER, 36_077), 0, "nobody watches");
 
     summon_agathion(&mut world, PLAYER, 16_098);
     advance_ticks(&mut world, 30);
@@ -150,12 +139,12 @@ fn a_sin_eater_turns_kills_into_penitence() {
         world.force_rolls([0; 64]);
         kill(&mut world, 20_120);
     }
-    assert_eq!(hold(&world, 36_077), 10);
+    assert_eq!(item_count(&world, PLAYER, 36_077), 10);
     assert_eq!(quest_cond(&world, PLAYER, CHAINS), Some(2));
 
     unsummon_agathion(&mut world, PLAYER);
     kill(&mut world, 20_120);
-    assert_eq!(hold(&world, 36_077), 10, "the eater is gone");
+    assert_eq!(item_count(&world, PLAYER, 36_077), 10, "the eater is gone");
 }
 
 /// Round 5: after the day's penance the Dark Judge has Java's no-quest page,
@@ -184,8 +173,8 @@ fn gabrielle_takes_one_mark_for_the_herald() {
     give_item(&mut world, PLAYER, 990_337, MARK, 2);
     talk(&mut world, gabrielle, AUDIENCE);
     assert_eq!(quest_cond(&world, PLAYER, AUDIENCE), Some(3));
-    assert_eq!(hold(&world, MARK), 1);
-    assert_eq!(hold(&world, 3890), 1, "the Herald of Slayer");
+    assert_eq!(item_count(&world, PLAYER, MARK), 1);
+    assert_eq!(item_count(&world, PLAYER, 3890), 1, "the Herald of Slayer");
 }
 
 /// Round 6: 738's start button refuses a player with Tarti's ten reports,
@@ -212,34 +201,6 @@ fn tarti_takes_no_one_with_the_ten_reports() {
     }
 }
 
-/// Round 6: the Dark Rider counts for 760 in the killer's party within
-/// `AltPartyRange` only (F202), not for a member far away.
-#[test]
-fn the_dark_rider_counts_for_the_party_in_range() {
-    const QUEST: &str = "Q00760_BlockTheExit";
-    const FAR: i32 = 7_960;
-    let (mut world, _rx) = at_step(99, QUEST, "1");
-    let _far_rx = ingame_player(&mut world, 2, FAR, SPOT.0 + 20_000, SPOT.1, SPOT.2);
-    give_quest(&mut world, FAR, QUEST, "1");
-    make_party(&mut world, &[PLAYER, FAR], LootRule::FindersKeepers);
-    kill(&mut world, 26_102);
-    assert_eq!(quest_cond(&world, PLAYER, QUEST), Some(2));
-    assert_eq!(quest_cond(&world, FAR, QUEST), Some(1), "too far away");
-}
-
-/// Round 6: Krenaht pays 843 to a player who has since lost a level, as in
-/// Java; the reward has no level check.
-#[test]
-fn krenaht_pays_a_player_below_the_quests_level() {
-    const QUEST: &str = "Q00843_GiantEvolutionControl";
-    let (mut world, _rx) = at_step(99, QUEST, "4");
-    let krenaht = npc_here(&mut world, 34_237);
-    world.force_rolls([0]);
-    menu(&mut world, PLAYER, krenaht, 843, 3101);
-    assert!(quest_completed(&world, PLAYER, QUEST));
-    assert_eq!(hold(&world, 47_184), 1, "the basic supply box");
-}
-
 /// Round 6: alone, a 783 hunter is counted within `AltPartyRange` of the
 /// kill, as Java's `getRandomPartyMemberState` measures, not within 1000.
 #[test]
@@ -250,7 +211,7 @@ fn a_lone_vestige_hunter_is_counted_within_party_range() {
         game_loop::npc::spawn::spawn_npc_at(&mut world, 23_384, SPOT.0 + 1_200, SPOT.1, SPOT.2, 0)
             .expect("spawned");
     game_loop::npc::death::npc_do_die(&mut world, smaug, PLAYER);
-    assert_eq!(hold(&world, 46_557), 1, "a fragment at 1200");
+    assert_eq!(item_count(&world, PLAYER, 46_557), 1, "a fragment at 1200");
 }
 
 /// 456: the corpses give to those of the channel who fought.
@@ -271,10 +232,10 @@ fn the_corpses_give_their_essence_to_those_who_fought() {
     }
     for (place, boss) in [25_725, 25_726, 25_727].into_iter().enumerate() {
         let boss_here = npc_here(&mut world, boss);
-        crate::game_loop::testutils::story::strike(&mut world, boss_here, 0.5);
+        strike(&mut world, boss_here, 0.5);
         game_loop::npc::death::npc_do_die(&mut world, boss_here, PLAYER);
         let body = 32_884 + place as i32;
-        let corpse = super::beleth_tests::living(&world, body)[0];
+        let corpse = living(&world, body)[0];
         crate::game_loop::quests::notify_first_talk(&mut world, 1, PLAYER, corpse, body);
         crate::game_loop::quests::notify_first_talk(&mut world, 2, RAID[1], corpse, body);
     }
@@ -295,11 +256,7 @@ fn a_line_on_the_world_channel_counts() {
     w.write_string("hello");
     w.write_i32(data::enums::ChatType::World as i32);
     crate::game_loop::social::chat::handle_say2(&mut world, 1, &w.into_bytes());
-    let quests = world.comp::<model::components::social::Quests>(PLAYER);
-    assert_eq!(
-        quests.0[QUEST].vars.get("chat").map(String::as_str),
-        Some("1")
-    );
+    assert_eq!(quest_var_int(&world, PLAYER, QUEST, "chat"), 1);
 }
 
 #[test]
@@ -339,7 +296,7 @@ fn a_sieges_end_gives_a_mark_of_valor_on_the_field() {
         crate::game_loop::siege::start_siege(&mut world, GIRAN, 0);
         set_position(&mut world, PLAYER, place);
         crate::game_loop::siege::end_siege(&mut world, GIRAN);
-        assert_eq!(hold(&world, 46_059), marks);
+        assert_eq!(item_count(&world, PLAYER, 46_059), marks);
     }
 }
 

@@ -1,5 +1,5 @@
 //! `UseItem`'s gates, in Java's order: store mode, quest items, the
-//! equipment-slot checks, and the GM's click on another player's item.
+//! equipment-slot checks, what is worn by use, and the GM's click on another player's item.
 
 use super::*;
 use data::item_data::kinds::{ActionType, ItemKind};
@@ -80,11 +80,7 @@ fn a_talisman_needs_a_slot() {
         .insert_for_test(gear(7704, ItemKind::Armor, SLOT_DECO));
     give_item(&mut world, PLAYER, 50_004, 7704, 1);
     // Before `EnterWorld`, `PlayerStat` reports the maximum slots.
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .entered_world = true;
+    world.player_mut(PLAYER).entered_world = true;
     drain(&mut rx);
 
     items::handle_use_item(&mut world, 1, &use_item_body(50_004));
@@ -121,11 +117,13 @@ fn a_gm_click_on_another_player_s_item_uses_it_for_them() {
 }
 
 /// `RequestUnEquipItem` says what came off ("$s1 has been unequipped."),
-/// once, ahead of the `InventoryUpdate`.
+/// once, ahead of the `InventoryUpdate`. Ammunition stays in the left hand
+/// ("Arrows and bolts."), and an index past the paperdoll is ignored.
 #[test]
-fn unequip_by_slot_says_the_item_came_off() {
+fn unequip_by_slot() {
     use data::model::inventory::PaperdollSlot;
 
+    const ARROWS: i32 = 50_007;
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     world
@@ -137,8 +135,10 @@ fn unequip_by_slot_says_the_item_came_off() {
     assert!(worn(&world, PLAYER, 50_006));
     drain(&mut rx);
 
-    let index = PaperdollSlot::RHand as i32;
-    items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());
+    let unequip = |world: &mut World, index: i32| {
+        items::handle_request_un_equip_item(world, 1, &int_body(index));
+    };
+    unequip(&mut world, PaperdollSlot::RHand as i32);
     assert!(!worn(&world, PLAYER, 50_006));
     let out = drain(&mut rx);
     let sm = server_packets::sm_ids::S1_HAS_BEEN_UNEQUIPPED;
@@ -150,4 +150,41 @@ fn unequip_by_slot_says_the_item_came_off() {
         .position(|p| p[0] == 0x21)
         .expect("InventoryUpdate");
     assert!(line < iu, "the line comes first");
+
+    let quiver = gear(7706, ItemKind::Etc, data::item_data::SLOT_L_HAND);
+    world.data.item_data.insert_for_test(quiver);
+    give_item(&mut world, PLAYER, ARROWS, 7706, 10);
+    world.bag_mut(PLAYER).equip_ammunition(ARROWS);
+    for index in [PaperdollSlot::LHand as i32, 37, -1] {
+        unequip(&mut world, index);
+        let left = world.bag(PLAYER).paperdoll_object_id(PaperdollSlot::LHand);
+        assert_eq!(left, ARROWS, "index {index}");
+    }
+}
+
+/// Double-clicking arrows or bolts puts them in the left hand; other etc items
+/// stay in the bag, even one that names a body part (a coupon for it).
+#[test]
+fn arrows_are_worn_by_use() {
+    use data::item_data::kinds::EtcItemType;
+    use data::item_data::{SLOT_L_HAND, SLOT_NONE};
+    for (item_id, etc_item_type, body_part, in_hand) in [
+        (999_001, EtcItemType::Arrow, SLOT_L_HAND, true),
+        (999_002, EtcItemType::Bolt, SLOT_L_HAND, true),
+        (999_003, EtcItemType::Arrow, SLOT_NONE, false),
+        (999_004, EtcItemType::Other, SLOT_L_HAND, false),
+    ] {
+        let (mut world, ..) = test_world();
+        let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+        world.data.item_data.insert_for_test(ItemTemplate {
+            item_id,
+            etc_item_type,
+            body_part,
+            is_stackable: true,
+            ..ItemTemplate::for_test()
+        });
+        give_item(&mut world, PLAYER, 50_008, item_id, 10);
+        items::handle_use_item(&mut world, 1, &use_item_body(50_008));
+        assert_eq!(worn(&world, PLAYER, 50_008), in_hand, "item {item_id}");
+    }
 }

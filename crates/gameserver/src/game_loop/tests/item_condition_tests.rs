@@ -44,11 +44,7 @@ fn world_with_gated_item(
     let (mut world, db, _l) = cast_test_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     gated_item(&mut world, ITEM, SLOT_HEAD, node, msg_id);
-    let World { objects, data, .. } = &mut world;
-    objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .add_item(&data.item_data, ITEM_OID, ITEM, 1);
+    give_item(&mut world, PLAYER, ITEM_OID, ITEM, 1);
     drain(&mut rx);
     (world, rx, db)
 }
@@ -71,7 +67,7 @@ fn a_race_gated_item_is_refused_with_the_blocks_own_message() {
     let (mut world, mut rx, _db) = world_with_gated_item(Cond::Race(vec![Race::Kamael]), 1518);
     // `dummy_char` is a Human, and no Kamael can exist on this chronicle —
     // which is what makes the 698 Kamael-gated items unwearable here.
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
 
     assert!(!is_equipped(&world, ITEM_OID), "the race gate held");
     assert!(
@@ -81,7 +77,7 @@ fn a_race_gated_item_is_refused_with_the_blocks_own_message() {
 
     // The same item on a matching race goes on.
     set_player(&mut world, |p| p.race = Race::Kamael.ordinal());
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(is_equipped(&world, ITEM_OID));
 }
 
@@ -92,12 +88,12 @@ fn a_race_gated_item_is_refused_with_the_blocks_own_message() {
 fn taking_a_gated_item_off_is_never_refused() {
     let (mut world, mut rx, _db) = world_with_gated_item(Cond::Level(80), 1518);
     set_player(&mut world, |p| p.level = 80);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(is_equipped(&world, ITEM_OID), "qualified, so it went on");
 
     set_player(&mut world, |p| p.level = 1);
     drain(&mut rx);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(
         !is_equipped(&world, ITEM_OID),
         "no longer qualified, but still allowed to take it off"
@@ -108,36 +104,18 @@ fn taking_a_gated_item_off_is_never_refused() {
     );
 }
 
-/// An `<and>` of two `<player>` elements — the "Pledge Shield" shape — needs
-/// both, which a per-leaf evaluation could pass on either.
-#[test]
-fn an_and_block_needs_every_leaf() {
-    let (mut world, _rx, _db) =
-        world_with_gated_item(Cond::And(vec![Cond::Level(40), Cond::Sex(1)]), 1518);
-    set_player(&mut world, |p| {
-        p.level = 40;
-        p.is_female = false;
-    });
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(!is_equipped(&world, ITEM_OID), "level alone is not enough");
-
-    set_player(&mut world, |p| p.is_female = true);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID));
-}
-
 /// `ConditionPlayerPkCount` is an inclusive **maximum** (`getPkKills() <=
 /// value`) — read as a minimum it would gate the 16 items that use it exactly
 /// backwards.
 #[test]
 fn pk_count_is_a_maximum_not_a_minimum() {
     let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(is_equipped(&world, ITEM_OID), "0 kills passes `<= 0`");
 
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID)); // take off
+    use_item(&mut world, ITEM_OID); // take off
     set_player(&mut world, |p| p.pk_kills = 1);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(!is_equipped(&world, ITEM_OID), "one kill is one too many");
     assert!(
         has_system_message(&drain(&mut rx), 1685),
@@ -157,11 +135,11 @@ fn a_clan_leader_passes_any_pledge_class_and_minus_one_means_leaders_only() {
         p.clan_id = 77;
         p.pledge_class = 4;
     });
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(!is_equipped(&world, ITEM_OID), "rank 4 is below 8");
 
     world.clans.get_mut(&77).unwrap().leader_id = PLAYER;
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(
         is_equipped(&world, ITEM_OID),
         "the leader passes regardless"
@@ -175,17 +153,13 @@ fn a_clan_leader_passes_any_pledge_class_and_minus_one_means_leaders_only() {
         Cond::PledgeClass(-1),
         1518,
     );
-    let World { objects, data, .. } = &mut world;
-    objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .add_item(&data.item_data, ITEM_OID + 1, ITEM + 1, 1);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 1));
+    give_item(&mut world, PLAYER, ITEM_OID + 1, ITEM + 1, 1);
+    use_item(&mut world, ITEM_OID + 1);
     assert!(is_equipped(&world, ITEM_OID + 1));
 
     world.clans.get_mut(&77).unwrap().leader_id = PLAYER + 1;
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 1)); // off
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 1));
+    use_item(&mut world, ITEM_OID + 1); // off
+    use_item(&mut world, ITEM_OID + 1);
     assert!(
         !is_equipped(&world, ITEM_OID + 1),
         "-1 with no crown fails even at the highest rank"
@@ -204,73 +178,56 @@ fn the_gm_exemption_is_switched_off_by_gm_item_restriction() {
     // world builds a default config, so the dist value is set here rather
     // than assumed.
     world.cfg.general.gm_item_restriction = true;
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(
         !is_equipped(&world, ITEM_OID),
         "GMItemRestriction=True puts the GM back under the rules"
     );
 
     world.cfg.general.gm_item_restriction = false;
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(is_equipped(&world, ITEM_OID), "…and off, they bypass it");
 }
 
 /// The Olympiad arm sits *before* the `<cond>` loop and picks its message by
-/// whether the item is equippable.
+/// whether the item is equippable. It takes the restricted items and the hero
+/// ones, whose range is computed from the id (`_heroItem`), not read from a
+/// flag, so a hero item with no `<cond>` at all is still refused.
 #[test]
 fn olympiad_restricted_and_hero_items_are_refused_inside_a_match() {
+    // The hero circlet, the one id outside the two ranges.
+    const HERO_CIRCLET: i32 = 6842;
     let (mut world, mut rx, _db) = world_with_gated_item(Cond::Level(1), 1518);
-    world.data.item_data.insert_for_test(ItemTemplate {
-        item_id: ITEM,
-        name: "Restricted".into(),
-        kind: ItemKind::Armor,
-        body_part: SLOT_HEAD,
-        is_oly_restricted: true,
-        ..ItemTemplate::for_test()
-    });
-    world.olympiad.in_mode.insert(PLAYER);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(!is_equipped(&world, ITEM_OID));
-    assert!(
-        has_system_message(
-            &drain(&mut rx),
-            sm_ids::YOU_CANNOT_EQUIP_THAT_ITEM_IN_A_OLYMPIAD_MATCH
-        ),
-        "the equip wording, not the use one"
-    );
+    for (item_id, is_oly_restricted) in [(ITEM, true), (HERO_CIRCLET, false)] {
+        world.data.item_data.insert_for_test(ItemTemplate {
+            item_id,
+            name: "Restricted".into(),
+            kind: ItemKind::Armor,
+            body_part: SLOT_HEAD,
+            is_oly_restricted,
+            ..ItemTemplate::for_test()
+        });
+    }
+    give_item(&mut world, PLAYER, ITEM_OID + 5, HERO_CIRCLET, 1);
+    // Outside a match only a hero wears the circlet.
+    set_player(&mut world, |p| p.is_hero = true);
+    for item in [ITEM_OID, ITEM_OID + 5] {
+        world.olympiad.in_mode.insert(PLAYER);
+        drain(&mut rx);
+        use_item(&mut world, item);
+        assert!(!is_equipped(&world, item), "{item} in a match");
+        assert!(
+            has_system_message(
+                &drain(&mut rx),
+                sm_ids::YOU_CANNOT_EQUIP_THAT_ITEM_IN_A_OLYMPIAD_MATCH
+            ),
+            "{item}: the equip wording, not the use one"
+        );
 
-    world.olympiad.in_mode.remove(&PLAYER);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID), "outside a match it is gear");
-}
-
-/// The hero range is computed from the id (`_heroItem`), not read from a flag,
-/// so an item with no `<cond>` at all still hits the Olympiad arm.
-#[test]
-fn a_hero_item_is_recognised_by_its_id_range() {
-    let (mut world, mut rx, _db) = world_with_gated_item(Cond::Level(1), 1518);
-    // 6842 — the hero circlet, the one id outside the two ranges.
-    world.data.item_data.insert_for_test(ItemTemplate {
-        item_id: 6842,
-        name: "Wings of Destiny Circlet".into(),
-        kind: ItemKind::Armor,
-        body_part: SLOT_HEAD,
-        ..ItemTemplate::for_test()
-    });
-    let World { objects, data, .. } = &mut world;
-    objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .add_item(&data.item_data, ITEM_OID + 5, 6842, 1);
-    world.olympiad.in_mode.insert(PLAYER);
-    drain(&mut rx);
-
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 5));
-    assert!(!is_equipped(&world, ITEM_OID + 5));
-    assert!(has_system_message(
-        &drain(&mut rx),
-        sm_ids::YOU_CANNOT_EQUIP_THAT_ITEM_IN_A_OLYMPIAD_MATCH
-    ));
+        world.olympiad.in_mode.remove(&PLAYER);
+        use_item(&mut world, item);
+        assert!(is_equipped(&world, item), "{item} outside a match is gear");
+    }
 }
 
 /// `_isEventRestricted` answers with a plain `sendMessage`, which is `S1_2`
@@ -287,49 +244,35 @@ fn an_event_restricted_item_is_refused_while_on_an_event() {
         ..ItemTemplate::for_test()
     });
     set_player(&mut world, |p| p.on_event = true);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(!is_equipped(&world, ITEM_OID));
     assert!(has_system_message(&drain(&mut rx), sm_ids::S1_2));
 }
 
 /// The other half of the gate: what is already worn is re-judged when the
 /// state behind the condition moves, and comes off with Java's per-item line.
+/// An enchanted item's line carries the enchant level as well as the name.
 #[test]
 fn check_item_restriction_strips_what_stopped_qualifying() {
-    let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID));
-    drain(&mut rx);
-
-    // A PK pushes the wearer past `pkCount="0"`.
-    set_player(&mut world, |p| p.pk_kills = 1);
-    items::check_item_restriction(&mut world, PLAYER);
-
-    assert!(!is_equipped(&world, ITEM_OID), "stripped");
-    assert!(
-        has_system_message(&drain(&mut rx), sm_ids::S1_HAS_BEEN_UNEQUIPPED),
-        "the unenchanted removal line"
+    let (plain, enchanted) = (
+        sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+        sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED,
     );
-}
+    for (enchant, said, not_said) in [(0, plain, enchanted), (5, enchanted, plain)] {
+        let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
+        use_item(&mut world, ITEM_OID);
+        assert!(is_equipped(&world, ITEM_OID));
+        world.bag_mut(PLAYER).set_item_enchant(ITEM_OID, enchant);
+        drain(&mut rx);
 
-/// The enchanted variant of the same message, which carries the enchant level
-/// as well as the name.
-#[test]
-fn a_stripped_enchanted_item_gets_the_enchant_wording() {
-    let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    {
-        let inv = world.bag_mut(PLAYER);
-        inv.set_item_enchant(ITEM_OID, 5);
+        // A PK pushes the wearer past `pkCount="0"`.
+        set_player(&mut world, |p| p.pk_kills = 1);
+        items::check_item_restriction(&mut world, PLAYER);
+        assert!(!is_equipped(&world, ITEM_OID), "+{enchant} stripped");
+        let pkts = drain(&mut rx);
+        assert!(has_system_message(&pkts, said), "+{enchant}");
+        assert!(!has_system_message(&pkts, not_said), "+{enchant}");
     }
-    drain(&mut rx);
-
-    set_player(&mut world, |p| p.pk_kills = 1);
-    items::check_item_restriction(&mut world, PLAYER);
-    let pkts = drain(&mut rx);
-    assert!(!is_equipped(&world, ITEM_OID));
-    assert!(has_system_message(&pkts, sm_ids::S1_S2_HAS_BEEN_UNEQUIPPED));
-    assert!(!has_system_message(&pkts, sm_ids::S1_HAS_BEEN_UNEQUIPPED));
 }
 
 /// Java `return`s out of the whole sweep when a **cloak** comes off, and says
@@ -339,12 +282,8 @@ fn a_stripped_enchanted_item_gets_the_enchant_wording() {
 fn a_failing_cloak_ends_the_sweep_with_its_own_message() {
     let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
     gated_item(&mut world, ITEM + 2, SLOT_BACK, Cond::PkCount(0), 1685);
-    let World { objects, data, .. } = &mut world;
-    objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .add_item(&data.item_data, ITEM_OID + 2, ITEM + 2, 1);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID + 2));
+    give_item(&mut world, PLAYER, ITEM_OID + 2, ITEM + 2, 1);
+    use_item(&mut world, ITEM_OID + 2);
     assert!(is_equipped(&world, ITEM_OID + 2), "cloak on");
     drain(&mut rx);
 
@@ -367,89 +306,83 @@ fn a_failing_cloak_ends_the_sweep_with_its_own_message() {
 #[test]
 fn the_cloak_status_gate_is_closed_for_everyone() {
     let (mut world, _rx, _db) = world_with_gated_item(Cond::CloakStatus(true), 2453);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
+    use_item(&mut world, ITEM_OID);
     assert!(
         !is_equipped(&world, ITEM_OID),
         "nothing sets the cloak slot, in Java either"
     );
 }
 
-/// A castle condition reads the *clan's* castle, and `-1` means "any".
+/// Each condition with a wearer who misses it by the least there is, and the
+/// same wearer once they meet it.
 #[test]
-fn the_castle_gate_reads_the_clans_castle() {
-    let (mut world, _rx, _db) = world_with_gated_item(Cond::HasCastle(-1), 1518);
-    world.clans.insert(77, test_clan(77, PLAYER));
-    set_player(&mut world, |p| p.clan_id = 77);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(!is_equipped(&world, ITEM_OID), "a clan with no castle");
-
-    world.clans.get_mut(&77).unwrap().castle_id = 3;
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID));
-}
-
-/// `instanceId` matches the instance **template** id, not the runtime id the
-/// player's component carries.
-#[test]
-fn the_instance_gate_matches_the_template_id() {
-    let (mut world, _rx, _db) = world_with_gated_item(Cond::InstanceId(vec![43, 44]), 1518);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(!is_equipped(&world, ITEM_OID), "not in an instance");
-
-    let instance_id = world.instances.create(44);
-    world.objects.add_components(
-        &PLAYER,
-        data::model::components::space::InstanceId(instance_id),
-    );
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID), "inside template 44");
-}
-
-/// `MinimumVitalityPoints` is a floor on the live vitality pool.
-#[test]
-fn the_vitality_gate_is_a_floor() {
-    let (mut world, _rx, _db) = world_with_gated_item(Cond::MinimumVitalityPoints(35_000), 1518);
-    set_player(&mut world, |p| p.vitality_points = 34_999);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(!is_equipped(&world, ITEM_OID));
-
-    set_player(&mut world, |p| p.vitality_points = 35_000);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID));
-}
-
-/// `MaximumVitalityPoints` (Salvation) is a strict ceiling: Java's
-/// `ConditionMaximumVitalityPoints` tests `getVitalityPoints() < count`.
-#[test]
-fn the_vitality_ceiling_is_strict() {
-    let (mut world, _rx, _db) = world_with_gated_item(Cond::MaximumVitalityPoints(140_000), 1518);
-    set_player(&mut world, |p| p.vitality_points = 140_000);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(!is_equipped(&world, ITEM_OID));
-
-    set_player(&mut world, |p| p.vitality_points = 139_999);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID));
-}
-
-/// `categoryType` resolves against `CategoryData.xml` with the wearer's id —
-/// a player's **class** id.
-#[test]
-fn the_category_gate_reads_the_players_class_id() {
-    let (mut world, _rx, _db) =
-        world_with_gated_item(Cond::CategoryType(vec!["TEST_GROUP".into()]), 1518);
-    world
-        .data
-        .categories
-        .insert_for_test("TEST_GROUP", &[0, 1, 4]);
-    set_player(&mut world, |p| p.class_id = 7);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(
-        !is_equipped(&world, ITEM_OID),
-        "class 7 is not in the group"
-    );
-
-    set_player(&mut world, |p| p.class_id = 4);
-    items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
-    assert!(is_equipped(&world, ITEM_OID));
+fn each_condition_opens_for_the_wearer_who_meets_it() {
+    use data::model::components::space::InstanceId;
+    type Setup = fn(&mut World);
+    let cases: [(&str, Cond, Setup, Setup); 6] = [
+        // The "Pledge Shield" shape: a per-leaf evaluation could pass on
+        // either of the two `<player>` elements.
+        (
+            "<and> needs every leaf",
+            Cond::And(vec![Cond::Level(40), Cond::Sex(1)]),
+            |w| {
+                w.player_mut(PLAYER).level = 40;
+                w.player_mut(PLAYER).is_female = false;
+            },
+            |w| w.player_mut(PLAYER).is_female = true,
+        ),
+        // It reads the clan's castle, and `-1` means "any".
+        (
+            "a castle",
+            Cond::HasCastle(-1),
+            |w| {
+                w.clans.insert(77, test_clan(77, PLAYER));
+                w.player_mut(PLAYER).clan_id = 77;
+            },
+            |w| w.clans.get_mut(&77).unwrap().castle_id = 3,
+        ),
+        // `instanceId` is the template id, not the runtime one the player's
+        // component carries.
+        (
+            "an instance of the template",
+            Cond::InstanceId(vec![43, 44]),
+            |_| {},
+            |w| {
+                let id = w.instances.create(44);
+                w.objects.add_components(&PLAYER, InstanceId(id));
+            },
+        ),
+        (
+            "MinimumVitalityPoints is a floor",
+            Cond::MinimumVitalityPoints(35_000),
+            |w| w.player_mut(PLAYER).vitality_points = 34_999,
+            |w| w.player_mut(PLAYER).vitality_points = 35_000,
+        ),
+        // Salvation's; Java tests `getVitalityPoints() < count`.
+        (
+            "MaximumVitalityPoints is a strict ceiling",
+            Cond::MaximumVitalityPoints(140_000),
+            |w| w.player_mut(PLAYER).vitality_points = 140_000,
+            |w| w.player_mut(PLAYER).vitality_points = 139_999,
+        ),
+        // `CategoryData.xml` is asked with a player's class id.
+        (
+            "a category of classes",
+            Cond::CategoryType(vec!["TEST_GROUP".into()]),
+            |w| {
+                w.data.categories.insert_for_test("TEST_GROUP", &[0, 1, 4]);
+                w.player_mut(PLAYER).class_id = 7;
+            },
+            |w| w.player_mut(PLAYER).class_id = 4,
+        ),
+    ];
+    for (label, cond, miss, meet) in cases {
+        let (mut world, _rx, _db) = world_with_gated_item(cond, 1518);
+        miss(&mut world);
+        use_item(&mut world, ITEM_OID);
+        assert!(!is_equipped(&world, ITEM_OID), "{label}: missed");
+        meet(&mut world);
+        use_item(&mut world, ITEM_OID);
+        assert!(is_equipped(&world, ITEM_OID), "{label}: met");
+    }
 }

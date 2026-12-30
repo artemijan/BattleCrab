@@ -2,94 +2,75 @@
 
 use super::*;
 
+/// A packet as its opcode and, for the messages, the system message id.
+fn sent(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(u8, Option<i16>)> {
+    drain(rx).iter().map(|p| (p[0], sysmsg_id(p))).collect()
+}
+
+fn said(id: i16) -> (u8, Option<i16>) {
+    (server_packets::opcodes::SYSTEM_MESSAGE, Some(id))
+}
+
 /// The full happy path of an offensive cast on another player, phase by
-/// phase, plus the reuse gate on an immediate re-cast: exact
-/// Formulas.calcMagicDam damage, CP absorbed before HP, the SM
+/// phase: exact Formulas.calcMagicDam damage, CP absorbed before HP, the SM
 /// 2261/2262 damage messages, and every broadcast reaching the target.
 #[test]
-fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
+fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
+    use server_packets::{opcodes as op, sm_ids};
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // A nuke now carries Java's ±10 % `randomMod`; this test compares two
-    // casts, so the spread is switched off rather than averaged out.
+    // The nuke carries Java's ±10 % `randomMod`; the damage below is exact.
     zero_random_damage(&mut world, 3001);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // Without ctrl an unflagged player is not a valid enemy target.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::INVALID_TARGET
-    );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(!world.objects.has_component::<Casting>(&3001));
-
-    // With ctrl: ExRotation (face target) + initial-MP StatusUpdate +
-    // MagicSkillUse to everyone, YOU_USE_S1 + SetupGauge to the caster.
+    // ExRotation (face target) + initial-MP StatusUpdate + MagicSkillUse to
+    // everyone, YOU_USE_S1 + SetupGauge to the caster.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert_eq!(a_rx.try_recv().unwrap()[0], server_packets::opcodes::EX);
+    let start = drain(&mut a_rx);
+    let opcodes: Vec<u8> = start.iter().map(|p| p[0]).collect();
     assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STATUS_UPDATE
+        opcodes,
+        [
+            op::EX,
+            op::STATUS_UPDATE,
+            op::MAGIC_SKILL_USE,
+            op::SYSTEM_MESSAGE,
+            op::SETUP_GAUGE
+        ]
     );
-    let msu = a_rx.try_recv().unwrap();
-    assert_eq!(msu[0], server_packets::opcodes::MAGIC_SKILL_USE);
     assert_eq!(
-        i32::from_le_bytes(msu[25..29].try_into().unwrap()),
+        i32::from_le_bytes(start[2][25..29].try_into().unwrap()),
         -1,
         "ungrouped skill must send reuse group -1 (0 greys every icon client-side)"
     );
+    assert_eq!(sm_id(&start[3]), sm_ids::YOU_USE_S1);
     assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::YOU_USE_S1
+        sent(&mut b_rx),
+        [(op::EX, None), (op::MAGIC_SKILL_USE, None)]
     );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::SETUP_GAUGE
-    );
-    assert!(a_rx.try_recv().is_err());
-    assert_eq!(b_rx.try_recv().unwrap()[0], server_packets::opcodes::EX);
-    assert_eq!(
-        b_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::MAGIC_SKILL_USE
-    );
-    assert!(b_rx.try_recv().is_err());
-    assert_eq!(pvit(&world, 3001).cur_mp, 48.0, "50 - mpInitialConsume(2)");
+    assert_eq!(mp_of(&world, 3001), 48.0, "50 - mpInitialConsume(2)");
 
     // Launch at hit = 4000/1.0 − 500 = 3500 ms = 35 ticks.
     world.tick += 35;
     apply_due_tasks(&mut world);
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::MAGIC_SKILL_LAUNCHED
-    );
-    assert_eq!(
-        b_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::MAGIC_SKILL_LAUNCHED
-    );
+    assert_eq!(sent(&mut a_rx), [(op::MAGIC_SKILL_LAUNCHED, None)]);
+    assert_eq!(sent(&mut b_rx), [(op::MAGIC_SKILL_LAUNCHED, None)]);
 
     // Finish 500 ms later: MP consume, damage, messages, status updates.
     // Pin the two rolls the finish consumes: the magic crit (d1000) and the
     // `MagicFailures` success roll. PvP takes `calcMagicSuccess`' magic-accuracy
     // branch (both sides players, neither `isAttackable()`), which is only a
-    // 98 % rate — left unforced, the nuke would be resisted ~2 % of runs and the
-    // exact-damage assertions below would flake.
+    // 98 % rate.
     world.force_rolls([999, 0]);
     world.tick += 5;
     apply_due_tasks(&mut world);
 
-    let m_atk = pcs(&world, 3001).m_atk;
-    let m_def = pcs(&world, 3002).m_def;
     let damage = formulas::magic::calc_magic_dam(
-        m_atk,
-        m_def,
+        pcs(&world, 3001).m_atk,
+        pcs(&world, 3002).m_def,
         12.0,
         false,
         2.0,
@@ -101,83 +82,50 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
         damage > 100.0,
         "sanity: the nuke must overflow B's CP ({damage})"
     );
-    {
-        let b = pvit(&world, 3002);
-        let bcp = pcp(&world, 3002);
-        assert_eq!(bcp.cur_cp, 0.0, "CP absorbs first");
-        assert!(
-            (b.cur_hp - (100.0 - (damage - 100.0))).abs() < 1e-9,
-            "HP takes the rest"
-        );
-    }
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STATUS_UPDATE
-    ); // MP consume
+    assert_eq!(pcp(&world, 3002).cur_cp, 0.0, "CP absorbs first");
+    assert!(
+        (hp_of(&world, 3002) - (200.0 - damage)).abs() < 1e-9,
+        "HP takes the rest"
+    );
     // Being hit puts B in combat stance (CreatureAI.onEvtAttacked ->
-    // clientStartAutoAttack broadcast), then B's CP/HP status.
+    // clientStartAutoAttack broadcast), then B's CP/HP status;
+    // `sendDamageMessage` closes `reduceCurrentHp`, after the HP cut. Nuking a
+    // player flags the caster (SkillCaster: bad skill on a playable →
+    // updatePvPStatus(target)): a PVP_FLAG StatusUpdate for the caster, then
+    // their own stance, both broadcast.
+    let a_out = drain(&mut a_rx);
+    let about = |p: &[u8]| i32::from_le_bytes(p[1..5].try_into().unwrap());
+    let opcodes: Vec<u8> = a_out.iter().map(|p| p[0]).collect();
     assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::AUTO_ATTACK_START
+        opcodes,
+        [
+            op::STATUS_UPDATE, // MP consume
+            op::AUTO_ATTACK_START,
+            op::STATUS_UPDATE, // B's CP/HP
+            op::SYSTEM_MESSAGE,
+            op::STATUS_UPDATE,
+            op::AUTO_ATTACK_START,
+        ]
     );
+    assert_eq!(sm_id(&a_out[3]), sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2);
+    assert_eq!(about(&a_out[4]), 3001, "caster's own pvp-flag update");
+    assert_eq!(about(&a_out[5]), 3001, "caster's own stance");
+    let b_out = drain(&mut b_rx);
+    let opcodes: Vec<u8> = b_out.iter().map(|p| p[0]).collect();
     assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STATUS_UPDATE
-    ); // B's CP/HP
-    // `sendDamageMessage` closes `reduceCurrentHp`, after the HP cut.
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
+        opcodes,
+        [
+            op::SYSTEM_MESSAGE,
+            op::AUTO_ATTACK_START,
+            op::STATUS_UPDATE,
+            op::STATUS_UPDATE, // A's pvp flag, and the relation it changes
+            op::RELATION_CHANGED,
+            op::AUTO_ATTACK_START,
+        ]
     );
-    // Nuking a player flags the caster (SkillCaster: bad skill on a playable →
-    // updatePvPStatus(target)): a PVP_FLAG StatusUpdate for object 3001, then
-    // the caster's own stance — both broadcast, object 3001.
-    let a_flag = a_rx.try_recv().unwrap();
-    assert_eq!(a_flag[0], server_packets::opcodes::STATUS_UPDATE);
-    assert_eq!(
-        i32::from_le_bytes(a_flag[1..5].try_into().unwrap()),
-        3001,
-        "caster's own pvp-flag update"
-    );
-    let a_stance = a_rx.try_recv().unwrap();
-    assert_eq!(a_stance[0], server_packets::opcodes::AUTO_ATTACK_START);
-    assert_eq!(
-        i32::from_le_bytes(a_stance[1..5].try_into().unwrap()),
-        3001,
-        "caster's own stance"
-    );
-    assert!(a_rx.try_recv().is_err());
-    assert_eq!(
-        sm_id(&b_rx.try_recv().unwrap()),
-        server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2
-    );
-    assert_eq!(
-        b_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::AUTO_ATTACK_START
-    );
-    assert_eq!(
-        b_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STATUS_UPDATE
-    );
-    // B also sees A's flag: the PVP_FLAG StatusUpdate + a RelationChanged.
-    assert_eq!(
-        b_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STATUS_UPDATE,
-        "B sees A's pvp-flag update"
-    );
-    assert_eq!(
-        b_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::RELATION_CHANGED,
-        "B sees A's relation change"
-    );
-    let b_sees_a = b_rx.try_recv().unwrap();
-    assert_eq!(b_sees_a[0], server_packets::opcodes::AUTO_ATTACK_START);
-    assert_eq!(
-        i32::from_le_bytes(b_sees_a[1..5].try_into().unwrap()),
-        3001,
-        "B sees the caster's stance"
-    );
-    assert!(b_rx.try_recv().is_err());
+    assert_eq!(sm_id(&b_out[0]), sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2);
+    assert_eq!(about(&b_out[5]), 3001, "B sees the caster's stance");
+
     assert!(
         world
             .objects
@@ -194,19 +142,46 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
         !world.objects.has_component::<Casting>(&3001),
         "coolTime 0 frees the slot"
     );
+}
 
-    // Immediate re-cast: 10 s reuse still has 6 s left → SM 2303 + fail.
+/// Two clicks that start no cast: without ctrl an unflagged player is not a
+/// valid enemy target, and a skill cast again at once is still in its reuse
+/// (SM 2303). The target hears of neither.
+#[test]
+fn a_nuke_is_refused_without_ctrl_and_inside_its_reuse() {
+    use server_packets::{opcodes as op, sm_ids};
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    let mut refused = |world: &mut World, ctrl: bool, why: i16| {
+        drain(&mut a_rx);
+        drain(&mut b_rx);
+        handle_request_magic_skill_use(world, 1, &magic_skill_use_body(1177, ctrl));
+        assert_eq!(sent(&mut a_rx), [said(why), (op::ACTION_FAIL, None)]);
+        assert!(!world.objects.has_component::<Casting>(&3001));
+        assert!(
+            sent(&mut b_rx).is_empty(),
+            "rejected cast must not broadcast"
+        );
+    };
+    refused(&mut world, false, sm_ids::INVALID_TARGET);
+
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
+    assert!(world.objects.has_component::<Casting>(&3001));
+    world.tick += 35;
+    apply_due_tasks(&mut world);
+    world.force_rolls([999, 0]); // no crit, and the nuke lands
+    world.tick += 5;
+    apply_due_tasks(&mut world);
+    assert!(!world.objects.has_component::<Casting>(&3001), "it is over");
+
+    // The 10 s reuse still has 6 s left.
+    refused(
+        &mut world,
+        true,
+        sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME,
     );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(!world.objects.has_component::<Casting>(&3001));
-    assert!(b_rx.try_recv().is_err(), "rejected cast must not broadcast");
 }
 
 /// `RequestSkillCoolTime` reports the remaining reuse of a just-cast

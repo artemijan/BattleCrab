@@ -10,7 +10,8 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use data::model::components::player::LastFolkNpc;
 use data::model::event::{
-    CeremonyStep, Challenger, ColiseumFighter, ColiseumStep, KrateisClock, KrateisStep,
+    CeremonyPhase, CeremonyStep, Challenger, ColiseumFighter, ColiseumStep, KrateisClock,
+    KrateisStep,
 };
 use network::server_packets::{opcodes, sm_ids};
 
@@ -50,6 +51,12 @@ fn press(world: &mut World, client_id: u32, player: i32, npc: i32, command: &str
     world.objects.add_components(&player, LastFolkNpc(npc));
     game_loop::space::position::set_position(world, player, pos_of(world, npc).unwrap());
     bypass(world, client_id, &format!("npc_{npc}_{command}"));
+}
+
+/// The player's client says its teleport has landed (`Appearing`).
+fn land_client(world: &mut World, player: i32) {
+    let client = game_loop::helpers::client_for_player(world, player).unwrap();
+    game_loop::death::handle_appearing(world, client);
 }
 
 fn level_up(world: &mut World, player: i32, level: i32) {
@@ -167,8 +174,7 @@ fn a_cube_match_from_the_manager_and_back() {
     assert!(is_dead(&world, b));
     advance_ticks(&mut world, 102);
     // The revive waits for the teleport to land (`onTeleported`).
-    let client = crate::game_loop::helpers::client_for_player(&world, b).unwrap();
-    crate::game_loop::death::handle_appearing(&mut world, client);
+    land_client(&mut world, b);
     assert!(!is_dead(&world, b), "up in the waiting room after 10 s");
     advance_ticks(&mut world, 150);
     assert!(first && !is_open(&world), "the doors turn");
@@ -287,12 +293,12 @@ fn too_far_from_the_manager_cancels_the_match() {
 }
 
 #[test]
-fn a_wiped_team_without_a_tower_loses_the_coliseum() {
-    let (mut world, mut db_rx, who, mut rx, curator) = coliseum();
+fn the_fallen_get_up_while_their_tower_stands() {
+    let (mut world, _db_rx, who, _rx, curator) = coliseum();
     fight(&mut world, &who, curator);
-    let fighter = |world: &World, who: i32| *world.comp::<ColiseumFighter>(who);
-    assert_eq!(fighter(&world, who[0]).room, Some(0));
-    assert_eq!(fighter(&world, who[1]).room, Some(1));
+    let room = |world: &World, who: i32| world.comp::<ColiseumFighter>(who).room;
+    assert_eq!(room(&world, who[0]), Some(0));
+    assert_eq!(room(&world, who[1]), Some(1));
     let team = |who: i32| world.player(who).team;
     assert_eq!((team(who[0]), team(who[2])), (1, 2));
     assert!(!events::may_teleport_away(&mut world, who[0]));
@@ -302,14 +308,14 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     let red_tower = world.events.underground_coliseum.arenas[0].teams[1]
         .tower
         .unwrap();
-    assert!(is_auto_attackable(&world, who[0], red_tower));
-    assert!(is_auto_attackable(&world, who[2], red_tower));
-    assert!(!underground_coliseum::tower_refuses_hit(
-        &world, red_tower, who[0]
-    ));
-    assert!(underground_coliseum::tower_refuses_hit(
-        &world, red_tower, who[2]
-    ));
+    for (case, hitter, refused) in [("an enemy", who[0], false), ("its own", who[2], true)] {
+        assert!(is_auto_attackable(&world, hitter, red_tower), "{case}");
+        assert_eq!(
+            underground_coliseum::tower_refuses_hit(&world, red_tower, hitter),
+            refused,
+            "{case}"
+        );
+    }
 
     // While it stands, the fallen get up beside it. The room is open then.
     player_do_die(&mut world, who[2], who[0]);
@@ -317,15 +323,20 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
         world.events.underground_coliseum.arenas[0].teams[0].kills,
         1
     );
-    assert_eq!(fighter(&world, who[0]).room, None);
-    assert_eq!(fighter(&world, who[1]).room, Some(1));
+    assert_eq!(room(&world, who[0]), None);
+    assert_eq!(room(&world, who[1]), Some(1));
     assert!(!die_options(&world, who[2]).to_village);
     advance_ticks(&mut world, 101);
-    let client = crate::game_loop::helpers::client_for_player(&world, who[2]).unwrap();
-    crate::game_loop::death::handle_appearing(&mut world, client);
+    land_client(&mut world, who[2]);
     assert!(!is_dead(&world, who[2]));
+}
 
-    npc_do_die(&mut world, red_tower, who[0]);
+#[test]
+fn a_wiped_team_without_a_tower_loses_the_coliseum() {
+    let (mut world, _db_rx, who, mut rx, curator) = coliseum();
+    fight(&mut world, &who, curator);
+    let red_tower = world.events.underground_coliseum.arenas[0].teams[1].tower;
+    npc_do_die(&mut world, red_tower.unwrap(), who[0]);
     assert!(
         world.events.underground_coliseum.arenas[0].teams[1]
             .tower
@@ -333,7 +344,10 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     );
     player_do_die(&mut world, who[2], who[0]);
     advance_ticks(&mut world, 2);
-    assert!(world.events.underground_coliseum.arenas[0].fighting);
+    assert!(
+        world.events.underground_coliseum.arenas[0].fighting,
+        "one of the two still stands"
+    );
     // Not by a player's hand counts too.
     let before = fame(&world, who[0]);
     drain(&mut rx[0]);
@@ -343,21 +357,20 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     assert!(!arena.fighting && !arena.busy);
     let out = drain(&mut rx[0]);
     assert!(has_sm(&out, sm_ids::THE_BLUE_TEAM_IS_VICTORIOUS));
-    assert!(out.iter().any(|p| is_ex(p, opcodes::EX_PVP_MATCH_RECORD)));
+    assert!(got(&out, opcodes::EX_PVP_MATCH_RECORD));
     assert_eq!(fame(&world, who[0]) - before, 20);
     assert_eq!(fame(&world, who[2]), 0);
     // The fallen get up once their teleport out lands (`onTeleported`).
     for &oid in &who {
-        let client = crate::game_loop::helpers::client_for_player(&world, oid).unwrap();
-        crate::game_loop::death::handle_appearing(&mut world, client);
+        land_client(&mut world, oid);
     }
     for &oid in &who {
-        assert!(!underground_coliseum::is_fighting(&world, oid) && !is_dead(&world, oid));
-        assert!((pos_of(&world, oid).unwrap().2 + 10_728).abs() < 50);
-        assert_eq!(world.player(oid).team, 0);
+        assert!(!underground_coliseum::is_fighting(&world, oid), "{oid}");
+        assert!(!is_dead(&world, oid), "{oid}");
+        assert!((at(&world, oid).2 + 10_728).abs() < 50, "{oid}: back");
+        assert_eq!(world.player(oid).team, 0, "{oid}");
     }
     assert!(world.events.underground_coliseum.best_teams.is_empty());
-    drain_db(&mut db_rx);
 }
 
 #[test]
@@ -478,7 +491,7 @@ const ADEN: (i32, i32, i32) = (83_400, 148_600, -3400);
 /// Sigel Phoenix Knight.
 const SIXTH_CLASS: i32 = 148;
 
-pub(super) fn ceremony(n: i32) -> (World, db::CmdRx, Vec<i32>, Vec<Rx>) {
+fn ceremony(n: i32) -> (World, db::CmdRx, Vec<i32>, Vec<Rx>) {
     let (mut world, db_rx) = setup();
     world.cfg.ceremony_of_chaos.competition_days = (0..7).collect();
     world.cfg.ceremony_of_chaos.start_hour = 0;
@@ -499,7 +512,7 @@ fn make_clan(world: &mut World, id: i32, members: &[i32], level: i32) {
     }
 }
 
-pub(super) fn join(world: &mut World, n: usize) {
+fn join(world: &mut World, n: usize) {
     for client in 1..=n as u32 {
         ceremony_of_chaos::handle_join(world, client);
     }
@@ -646,6 +659,41 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
         assert_eq!(flags(&world, oid), (false, false));
         assert_eq!(game_loop::helpers::instance_of(&world, oid), 0);
         assert!((pos_of(&world, oid).unwrap().0 - ADEN.0).abs() < 100);
+    }
+}
+
+/// The match starts with its "1 second" line, and runs to the end of the
+/// arena's time, a second short.
+#[test]
+fn the_ceremony_fights_on_the_arenas_clock() {
+    let (mut world, _, _who, _rx) = ceremony(2);
+    join(&mut world, 2);
+    ceremony_of_chaos::on_step(&mut world, CeremonyStep::Close);
+    advance_ticks(&mut world, 601 + 595);
+    let m = world.events.ceremony.matches[0].clone();
+    assert_eq!(m.phase, CeremonyPhase::Fighting);
+    let end = world.instances.get(m.instance).unwrap().end_tick.unwrap();
+    assert_eq!(m.ends_at_tick, end - 10);
+}
+
+/// A tie pays no best killer.
+#[test]
+fn a_tied_ceremony_pays_no_best_killer() {
+    const BEST_KILLER_REWARD: i32 = 35982;
+    let (mut world, _, who, mut rx) = ceremony(4);
+    join(&mut world, 4);
+    ceremony_of_chaos::on_step(&mut world, CeremonyStep::Close);
+    advance_ticks(&mut world, 601 + 602);
+    player_do_die(&mut world, who[2], who[0]);
+    player_do_die(&mut world, who[3], who[1]);
+    drain(&mut rx[0]);
+    advance_ticks(&mut world, 5410);
+    assert!(has_sm(
+        &drain(&mut rx[0]),
+        sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE
+    ));
+    for &oid in &who {
+        assert_eq!(item_count(&world, oid, BEST_KILLER_REWARD), 0);
     }
 }
 

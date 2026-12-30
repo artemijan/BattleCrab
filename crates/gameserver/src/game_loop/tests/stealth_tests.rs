@@ -55,71 +55,43 @@ const AGGRO_WARMUP: u64 = 120;
 // The aggro gate
 // ---------------------------------------------------------------------------
 
-/// The baseline the rest of the file is measured against: an ordinary player
-/// standing in front of an aggressive monster *is* noticed.
+/// Whom an aggressive monster 300 units away notices. `SILENT_MOVE` hides from
+/// the scan (Silent Move 221, Stealth 411), but a raid boss sees through it
+/// (`!me.isRaid()` in Java's condition). `FAKE_DEATH` folds into
+/// `isAlikeDead()`, the *first* check in `isAggressiveTowards`, and from that a
+/// raid boss is **not** exempt. A guard runs the same check (`Guard extends
+/// Attackable`) in a scan of its own, here after a PK.
 #[test]
-fn an_unhidden_player_is_noticed() {
-    let (mut world, _db, _l) = stealth_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
-
-    advance_world(&mut world, AGGRO_WARMUP);
-    assert!(
-        hate_on(&world, MOB_OID, PLAYER) > 0.0,
-        "sanity: the scan works at this range"
-    );
-}
-
-/// `SILENT_MOVE`: the same player, same spot, now stealthed — the monster
-/// never seeds hate. This is the whole point of Silent Move 221 / Stealth 411.
-#[test]
-fn a_silent_moving_player_walks_past_an_aggressive_monster() {
-    let (mut world, _db, _l) = stealth_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
-    give_flag_buff(&mut world, PLAYER, 221, effect_flag::SILENT_MOVE);
-
-    advance_world(&mut world, AGGRO_WARMUP);
-    assert_eq!(
-        hate_on(&world, MOB_OID, PLAYER),
-        0.0,
-        "stealth hides the player from the scan"
-    );
-}
-
-/// **Raid bosses see through stealth** (`!me.isRaid()` in Java's condition) —
-/// the exemption that stops Stealth from trivialising raids.
-#[test]
-fn a_raid_boss_sees_through_silent_move() {
-    let (mut world, _db, _l) = stealth_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, RAID_ID, "RaidBoss", 20, 300, 0, 0);
-    give_flag_buff(&mut world, PLAYER, 221, effect_flag::SILENT_MOVE);
-
-    advance_world(&mut world, AGGRO_WARMUP);
-    assert!(
-        hate_on(&world, MOB_OID, PLAYER) > 0.0,
-        "a raid boss is not fooled by stealth"
-    );
-}
-
-/// `FAKE_DEATH` folds into `isAlikeDead()`, the *first* check in
-/// `isAggressiveTowards` — a fake-dead player is a corpse as far as aggro is
-/// concerned, and a raid boss is **not** exempt from that (unlike stealth).
-#[test]
-fn a_fake_dead_player_is_ignored_even_by_a_raid_boss() {
-    for npc_id in [MOB_ID, RAID_ID] {
+fn the_aggro_scan_and_the_two_ways_to_hide_from_it() {
+    const GUARD_ID: i32 = 45002;
+    let silent = Some((221, effect_flag::SILENT_MOVE));
+    let feigning = Some((60, effect_flag::FAKE_DEATH));
+    for (what, npc_id, buff, noticed) in [
+        ("a monster, nothing on", MOB_ID, None, true),
+        ("a monster, silent move", MOB_ID, silent, false),
+        ("a raid boss, silent move", RAID_ID, silent, true),
+        ("a monster, fake death", MOB_ID, feigning, false),
+        ("a raid boss, fake death", RAID_ID, feigning, false),
+        ("a guard, nothing on", GUARD_ID, None, true),
+        ("a guard, silent move", GUARD_ID, silent, false),
+    ] {
         let (mut world, _db, _l) = stealth_world();
+        world
+            .data
+            .npc_data
+            .insert_for_test(aggressive_template(GUARD_ID, "Guard"));
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-        add_test_npc(&mut world, MOB_OID, npc_id, "Monster", 20, 300, 0, 0);
-        give_flag_buff(&mut world, PLAYER, 60, effect_flag::FAKE_DEATH);
+        if npc_id == GUARD_ID {
+            world.player_mut(PLAYER).reputation = -500;
+        }
+        add_test_npc(&mut world, MOB_OID, npc_id, "", 20, 300, 0, 0);
+        if let Some((skill_id, flag)) = buff {
+            give_flag_buff(&mut world, PLAYER, skill_id, flag);
+        }
 
         advance_world(&mut world, AGGRO_WARMUP);
-        assert_eq!(
-            hate_on(&world, MOB_OID, PLAYER),
-            0.0,
-            "npc {npc_id} ignores a fake-dead player"
-        );
+        let hate = hate_on(&world, MOB_OID, PLAYER);
+        assert_eq!(hate > 0.0, noticed, "{what}: hate {hate}");
     }
 }
 
@@ -145,102 +117,33 @@ fn feigning_death_stops_a_grudge_already_held() {
     assert_eq!(held, Some(0.0), "the entry stays, its hate stopped");
 }
 
-/// Guards run the same `isAggressiveTowards` (Java `Guard extends
-/// Attackable`), so a stealthed PK slips past them too — the guard-specific
-/// scan needed the gate as well, not just the generic monster one.
-#[test]
-fn a_stealthed_pk_slips_past_a_guard() {
-    let (mut world, _db, _l) = stealth_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(aggressive_template(45002, "Guard"));
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, 45002, "Guard", 20, 300, 0, 0);
-    world.player_mut(PLAYER).reputation = -500;
-
-    // Unhidden first: the guard must actually want this PK.
-    advance_world(&mut world, AGGRO_WARMUP);
-    assert!(
-        hate_on(&world, MOB_OID, PLAYER) > 0.0,
-        "sanity: the guard hunts this PK"
-    );
-
-    // Now the same setup with stealth up.
-    let (mut world, _db, _l) = stealth_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(aggressive_template(45002, "Guard"));
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, 45002, "Guard", 20, 300, 0, 0);
-    world.player_mut(PLAYER).reputation = -500;
-    give_flag_buff(&mut world, PLAYER, 411, effect_flag::SILENT_MOVE);
-
-    advance_world(&mut world, AGGRO_WARMUP);
-    assert_eq!(
-        hate_on(&world, MOB_OID, PLAYER),
-        0.0,
-        "stealth hides a PK from a guard too"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Fake death: getting up
 // ---------------------------------------------------------------------------
 
 /// `Creature.reduceCurrentHp`'s fake-death branch (`FakeDeathDamageStand =
 /// True` on this dist): taking a hit ends the act outright — effect removed,
-/// not just the pose — so a rogue can't soak a fight from the floor.
+/// not just the pose — so a rogue can't soak a fight from the floor. Java gates
+/// on `amount > 0`: a missed swing must not stand the player up.
 #[test]
-fn damage_breaks_fake_death() {
+fn damage_breaks_fake_death_but_a_miss_does_not() {
     let (mut world, _db, _l) = stealth_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
     give_flag_buff(&mut world, PLAYER, 60, effect_flag::FAKE_DEATH);
-    assert_ne!(
-        abnormal::flags_of(&world, PLAYER) & effect_flag::FAKE_DEATH,
-        0,
-        "playing dead to begin with"
-    );
+    let feigning = |world: &World| abnormal::flags_of(world, PLAYER) & effect_flag::FAKE_DEATH != 0;
+    assert!(feigning(&world), "playing dead to begin with");
 
-    combat::apply_physical_damage(
-        &mut world,
-        MOB_OID,
-        PLAYER,
-        10.0,
-        combat::DamageHit::default(),
-    );
-
-    assert_eq!(
-        abnormal::flags_of(&world, PLAYER) & effect_flag::FAKE_DEATH,
-        0,
-        "one hit and the act is over"
-    );
-}
-
-/// A zero-damage event must *not* stand the player up (Java gates on
-/// `amount > 0`) — otherwise a missed swing would break fake death.
-#[test]
-fn a_zero_damage_hit_does_not_break_fake_death() {
-    let (mut world, _db, _l) = stealth_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
-    give_flag_buff(&mut world, PLAYER, 60, effect_flag::FAKE_DEATH);
-
-    combat::apply_physical_damage(
-        &mut world,
-        MOB_OID,
-        PLAYER,
-        0.0,
-        combat::DamageHit::default(),
-    );
-
-    assert_ne!(
-        abnormal::flags_of(&world, PLAYER) & effect_flag::FAKE_DEATH,
-        0,
-        "a 0-damage event leaves the act running"
-    );
+    for (damage, still) in [(0.0, true), (10.0, false)] {
+        combat::apply_physical_damage(
+            &mut world,
+            MOB_OID,
+            PLAYER,
+            damage,
+            combat::DamageHit::default(),
+        );
+        assert_eq!(feigning(&world), still, "after {damage} damage");
+    }
 }
 
 /// Standing up sends the client `ChangeWaitType(WT_STOP_FAKEDEATH)` **and**

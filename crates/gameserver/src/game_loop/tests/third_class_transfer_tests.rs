@@ -2,11 +2,9 @@
 //! instance, the Evil Incubator (185), on the real templates and htmls.
 
 use super::*;
-use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
 use data::model::components::social::Quests;
-use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
-const PLAYER: i32 = 7303;
 const Q10341: &str = "Q10341_DayOfDestinyHumansFate";
 const INCUBATOR: i32 = 185;
 
@@ -31,13 +29,9 @@ const WARRIOR: i32 = 1;
 const GLADIATOR: i32 = 2;
 const DUELIST: i32 = 88;
 
-const SPOT: (i32, i32, i32) = (147_450, 26_740, -2_200);
-
 /// A level-76 Human Gladiator.
 fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
+    let (mut world, rx) = ti_world(76);
     set_level_race_class(&mut world, PLAYER, 76, HUMAN, GLADIATOR);
     // The payout's exp recomputes the level from the total.
     let exp = world.data.experience.exp_for_level(76);
@@ -45,17 +39,13 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-        .expect("spawned")
-}
-
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+/// The event with the player next to the NPC, wherever that is.
+fn event_beside(world: &mut World, npc: i32, script: &str, event: &str) {
     stand_by(world, PLAYER, npc);
     bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
 }
 
-fn talk(world: &mut World, npc: i32, script: &str) {
+fn talk_beside(world: &mut World, npc: i32, script: &str) {
     stand_by(world, PLAYER, npc);
     bypass(world, 1, &format!("npc_{npc}_Script {script}"));
 }
@@ -90,50 +80,18 @@ fn wave(world: &World, id: i32) -> i64 {
 /// A started Q10341 at cond 4: the tags collected and handed in.
 fn ready_for_the_incubator() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
-    let orven = spawn(&mut world, ORVEN);
-    talk(&mut world, orven, Q10341);
-    event(&mut world, orven, Q10341, "30857-05.htm");
-    let qm = spawn(&mut world, QUARTERMASTER);
-    event(&mut world, qm, Q10341, "33407-02.html");
+    let orven = npc_here(&mut world, ORVEN);
+    talk_beside(&mut world, orven, Q10341);
+    event_beside(&mut world, orven, Q10341, "30857-05.htm");
+    let qm = npc_here(&mut world, QUARTERMASTER);
+    event_beside(&mut world, qm, Q10341, "33407-02.html");
     for id in VANGUARDS {
-        let v = spawn(&mut world, id);
-        event(&mut world, v, Q10341, "collectTag");
+        let v = npc_here(&mut world, id);
+        event_beside(&mut world, v, Q10341, "collectTag");
     }
-    event(&mut world, qm, Q10341, "33407-05.html");
+    event_beside(&mut world, qm, Q10341, "33407-05.html");
     assert_eq!(cond(&world), Some(4));
     (world, rx)
-}
-
-/// Login and the level-up onto exactly 76 show mark 101 to a second class
-/// of the quest's race; its click opens the invitation.
-#[test]
-fn mark_101_shows_from_level_76() {
-    let (mut world, mut rx) = destiny_world();
-    // Kekropus's 70–75 letters mark too; only 101 is under test.
-    let mut done = model::components::social::Quests::default();
-    for letter in [
-        "Q10414_KekropusLetterWithCourage",
-        "Q10415_KekropusLetterWithWisdom",
-    ] {
-        done.0.entry(letter.to_string()).or_default().state = model::quest::state::COMPLETED;
-    }
-    world.objects.add_components(&PLAYER, done);
-    set_level(&mut world, PLAYER, 75);
-    drain(&mut rx);
-    quests::notify_login(&mut world, 1, PLAYER);
-    assert!(!has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
-
-    set_level(&mut world, PLAYER, 76);
-    quests::dispatch::notify_level_changed(&mut world, PLAYER, 75, 76);
-    assert!(has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
-    quests::notify_login(&mut world, 1, PLAYER);
-    assert!(has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
-    quests::notify_tutorial_mark(&mut world, 1, PLAYER, 101);
-    assert!(has_opcode(&drain(&mut rx), TUTORIAL_SHOW_HTML));
-
-    world.cfg.character.disable_tutorial = true;
-    quests::notify_login(&mut world, 1, PLAYER);
-    assert!(!has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
 }
 
 /// Orven turns away a first class (`-12`), a low level and another race
@@ -141,24 +99,24 @@ fn mark_101_shows_from_level_76() {
 #[test]
 fn orven_gates_on_level_race_and_class_group() {
     let (mut world, mut rx) = destiny_world();
-    let orven = spawn(&mut world, ORVEN);
+    let orven = npc_here(&mut world, ORVEN);
     set_level_class(&mut world, PLAYER, 76, WARRIOR);
     drain(&mut rx);
-    talk(&mut world, orven, Q10341);
+    talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-12.html", orven));
 
     set_level_class(&mut world, PLAYER, 75, GLADIATOR);
-    talk(&mut world, orven, Q10341);
+    talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
 
     const ELF: i32 = 1;
     const TEMPLE_KNIGHT: i32 = 20;
     set_level_race_class(&mut world, PLAYER, 76, ELF, TEMPLE_KNIGHT);
-    talk(&mut world, orven, Q10341);
+    talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
 
     set_level_race_class(&mut world, PLAYER, 76, HUMAN, GLADIATOR);
-    talk(&mut world, orven, Q10341);
+    talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-01.htm", orven));
 }
 
@@ -168,40 +126,40 @@ fn orven_gates_on_level_race_and_class_group() {
 #[test]
 fn the_four_vanguard_tags() {
     let (mut world, mut rx) = destiny_world();
-    let orven = spawn(&mut world, ORVEN);
-    talk(&mut world, orven, Q10341);
-    event(&mut world, orven, Q10341, "30857-05.htm");
+    let orven = npc_here(&mut world, ORVEN);
+    talk_beside(&mut world, orven, Q10341);
+    event_beside(&mut world, orven, Q10341, "30857-05.htm");
     assert_eq!(cond(&world), Some(1));
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10341, "STARTED_CLASS"),
         GLADIATOR
     );
 
-    let qm = spawn(&mut world, QUARTERMASTER);
-    event(&mut world, qm, Q10341, "33407-02.html");
+    let qm = npc_here(&mut world, QUARTERMASTER);
+    event_beside(&mut world, qm, Q10341, "33407-02.html");
     assert_eq!(cond(&world), Some(2));
 
-    let first = spawn(&mut world, VANGUARDS[0]);
+    let first = npc_here(&mut world, VANGUARDS[0]);
     drain(&mut rx);
-    event(&mut world, first, Q10341, "collectTag");
+    event_beside(&mut world, first, Q10341, "collectTag");
     // The tag's inventory update leads with an EX packet, which `any_html`
     // would misread as a quest window.
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         page("vanguard-02.html", first)
     );
-    event(&mut world, first, Q10341, "collectTag");
+    event_beside(&mut world, first, Q10341, "collectTag");
     assert_eq!(any_html(&mut rx), page("vanguard-03.html", first));
     assert_eq!(item_count(&world, PLAYER, HUMAN_TAG), 1);
 
     for &id in &VANGUARDS[1..] {
-        let v = spawn(&mut world, id);
-        event(&mut world, v, Q10341, "collectTag");
+        let v = npc_here(&mut world, id);
+        event_beside(&mut world, v, Q10341, "collectTag");
     }
     assert_eq!(item_count(&world, PLAYER, HUMAN_TAG), 4);
     assert_eq!(cond(&world), Some(3));
 
-    event(&mut world, qm, Q10341, "33407-05.html");
+    event_beside(&mut world, qm, Q10341, "33407-05.html");
     assert_eq!(cond(&world), Some(4));
     assert_eq!(item_count(&world, PLAYER, HUMAN_TAG), 0);
 }
@@ -210,12 +168,12 @@ fn the_four_vanguard_tags() {
 #[test]
 fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     let (mut world, mut rx) = ready_for_the_incubator();
-    let member = spawn(&mut world, VANGUARD_MEMBER);
+    let member = npc_here(&mut world, VANGUARD_MEMBER);
     world.objects.add_components(
         &PLAYER,
         data::model::components::player::LastFolkNpc(member),
     );
-    event(&mut world, member, "EvilIncubator", "enterInstance");
+    event_beside(&mut world, member, "EvilIncubator", "enterInstance");
     let id = world
         .instances
         .allowed_instance_of(PLAYER)
@@ -224,15 +182,15 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     assert_eq!(cond(&world), Some(5));
 
     let adolph = in_world(&world, id, ADOLPH)[0];
-    event(&mut world, adolph, "EvilIncubator", "33170-02.html");
+    event_beside(&mut world, adolph, "EvilIncubator", "33170-02.html");
     assert_eq!(cond(&world), Some(6));
 
     // Pick Barton and Hayuk; Alice and Eliyah are sent away.
     let barton = in_world(&world, id, BARTON)[0];
     let hayuk = in_world(&world, id, HAYUK)[0];
-    event(&mut world, barton, "EvilIncubator", "selectHelper");
+    event_beside(&mut world, barton, "EvilIncubator", "selectHelper");
     assert_eq!(cond(&world), Some(6));
-    event(&mut world, hayuk, "EvilIncubator", "selectHelper");
+    event_beside(&mut world, hayuk, "EvilIncubator", "selectHelper");
     assert_eq!(cond(&world), Some(7));
     assert!(in_world(&world, id, ALICE).is_empty());
     assert!(in_world(&world, id, ELIYAH).is_empty());
@@ -240,7 +198,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     let at = *world.position(barton);
     assert_eq!((at.x, at.y), (56005, -175536));
 
-    event(&mut world, adolph, "EvilIncubator", "teamSelected");
+    event_beside(&mut world, adolph, "EvilIncubator", "teamSelected");
     assert_eq!(cond(&world), Some(8));
     assert!(alive_monsters(&world, id).is_empty());
     advance_ticks(&mut world, 60);
@@ -268,7 +226,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     assert_eq!(cond(&world), Some(9));
 
     drain(&mut rx);
-    event(&mut world, adolph, "EvilIncubator", "giveItem");
+    event_beside(&mut world, adolph, "EvilIncubator", "giveItem");
     assert_eq!(cond(&world), Some(10));
     assert_eq!(item_count(&world, PLAYER, GLADIATOR_PENDANT), 1);
     assert_eq!(
@@ -278,7 +236,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
 
     // Waves 8–15 come every 20 s whatever is left standing; 15 brings the
     // Gladiator's Death Wound.
-    event(&mut world, adolph, "EvilIncubator", "resumeFight");
+    event_beside(&mut world, adolph, "EvilIncubator", "resumeFight");
     assert_eq!(cond(&world), Some(11));
     assert_eq!(wave(&world, id), 9);
     for next in 10..=16 {
@@ -290,20 +248,20 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     game_loop::npc::death::npc_do_die(&mut world, boss[0], PLAYER);
     assert_eq!(cond(&world), Some(12));
 
-    talk(&mut world, adolph, "EvilIncubator");
+    talk_beside(&mut world, adolph, "EvilIncubator");
     assert_eq!(cond(&world), Some(13));
     assert_eq!(item_count(&world, PLAYER, SOE), 1);
 
     // Out of the instance, Orven does the transfer.
     game_loop::space::instances::exit(&mut world, PLAYER);
-    let orven = spawn(&mut world, ORVEN);
+    let orven = npc_here(&mut world, ORVEN);
     drain(&mut rx);
-    talk(&mut world, orven, Q10341);
+    talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-07.html", orven));
-    event(&mut world, orven, Q10341, "nextClassInfo");
+    event_beside(&mut world, orven, Q10341, "nextClassInfo");
     assert_eq!(any_html(&mut rx), page("class_preview_duelist.html", orven));
 
-    event(&mut world, orven, Q10341, "classTransfer");
+    event_beside(&mut world, orven, Q10341, "classTransfer");
     assert_eq!(class_id(&world, PLAYER), DUELIST);
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),

@@ -5,8 +5,6 @@ use super::*;
 use crate::game_loop::character::inventory::count_of;
 
 use data::model::components::skills::SkillBook;
-use data::model::components::stats::Vitals;
-use data::model::inventory::Inventory;
 
 const SELLER: i32 = 3001;
 const BUYER: i32 = 3002;
@@ -36,14 +34,12 @@ fn sell_world() -> (
     adena.is_stackable = true;
     world.data.item_data.insert_for_test(adena);
 
-    let mut skill = Skill {
+    let skill = Skill {
         id: BUFF,
-        level: 1,
         name: "Wind Walk".into(),
         mp_consume: 50,
         ..Default::default()
     };
-    skill.effects = vec![];
     world.data.skill_data.insert_for_test(skill);
 
     let seller_rx = ingame_player(&mut world, 1, SELLER, 0, 0, 0);
@@ -61,10 +57,18 @@ fn sell_world() -> (
     (world, seller_rx, buyer_rx)
 }
 
-fn bypass(world: &mut World, client_id: u32, cmd: &str) {
+/// A button of the shop, pressed by the seller (client 1) or the buyer.
+fn shop_bypass(world: &mut World, client_id: u32, cmd: &str) {
     let (c, rest) = cmd.split_once(' ').unwrap_or((cmd, ""));
     let oid = if client_id == 1 { SELLER } else { BUYER };
     crate::game_loop::commerce::sell_buffs::handle_bypass(world, client_id, oid, c, rest);
+}
+
+/// Whether a line sent since the last drain contains `line`.
+fn told(rx: &mut UnboundedReceiver<bytes::Bytes>, line: &str) -> bool {
+    let out = drain(rx);
+    let mut lines = out.iter().filter_map(|p| sysmsg_text(p));
+    lines.any(|t| t.contains(line))
 }
 
 fn listed(world: &World) -> Vec<(i32, i64)> {
@@ -78,39 +82,40 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
     drain(&mut rx);
 
     // Under the minimum.
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 50"));
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 50"));
     assert!(listed(&world).is_empty(), "too cheap");
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("Too small price")),
-    );
+    assert!(told(&mut rx, "Too small price"));
 
     // Over the maximum.
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 99999"));
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 99999"));
     assert!(listed(&world).is_empty(), "too dear");
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("Too big price")),
-    );
+    assert!(told(&mut rx, "Too big price"));
 
     // Just right.
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
     assert_eq!(listed(&world), vec![(BUFF, 500)]);
 
     // A skill the seller doesn't know is refused outright.
-    bypass(&mut world, 1, "sellbuffaddskill 9999 500");
+    shop_bypass(&mut world, 1, "sellbuffaddskill 9999 500");
     assert_eq!(listed(&world).len(), 1, "unknown skill ignored");
 
-    // Re-pricing works within the bounds.
-    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 700"));
+    // Re-pricing works within the same bounds (J: Java checked none, so a seller could
+    // ask a negative price and take the buyer's whole stack).
+    shop_bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 700"));
     assert_eq!(listed(&world), vec![(BUFF, 700)], "re-priced");
+    drain(&mut rx);
+    for (price, refusal) in [(-1, "Too small price"), (99_999, "Too big price")] {
+        shop_bypass(
+            &mut world,
+            1,
+            &format!("sellbuffchangeprice {BUFF} {price}"),
+        );
+        assert_eq!(listed(&world), vec![(BUFF, 700)], "not to {price}");
+        assert!(told(&mut rx, refusal), "{refusal}");
+    }
 
     // Removing empties the list again.
-    bypass(&mut world, 1, &format!("sellbuffremove {BUFF}"));
+    shop_bypass(&mut world, 1, &format!("sellbuffremove {BUFF}"));
     assert!(listed(&world).is_empty());
 
     // `MaxBuffs` (2 here) caps the list; the next one is told so.
@@ -123,52 +128,16 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
         learn_skill(&mut world, SELLER, &skill);
     }
     for id in [BUFF, BUFF + 1] {
-        bypass(&mut world, 1, &format!("sellbuffaddskill {id} 500"));
+        shop_bypass(&mut world, 1, &format!("sellbuffaddskill {id} 500"));
     }
     drain(&mut rx);
-    bypass(&mut world, 1, &format!("sellbuffaddskill {} 500", BUFF + 2));
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {} 500", BUFF + 2));
     assert_eq!(
         listed(&world),
         vec![(BUFF, 500), (BUFF + 1, 500)],
         "full at two"
     );
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("Max buffs is: 2")),
-    );
-}
-
-/// Round 9 (J): a re-price is held to the add's bounds. Java checked none, so
-/// a seller could ask a negative price, and a buyer paying it lost the whole
-/// stack of the payment item.
-#[test]
-fn a_re_price_keeps_to_the_price_bounds() {
-    let (mut world, mut rx, _b) = sell_world();
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
-    drain(&mut rx);
-
-    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} -1"));
-    assert_eq!(listed(&world), vec![(BUFF, 500)], "no negative price");
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("Too small price")),
-    );
-    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 99999"));
-    assert_eq!(
-        listed(&world),
-        vec![(BUFF, 500)],
-        "nor one over the maximum"
-    );
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("Too big price")),
-    );
+    assert!(told(&mut rx, "Max buffs is: 2"));
 }
 
 /// The shop opens only with a non-empty list, and opening seats the seller and
@@ -178,19 +147,14 @@ fn starting_the_shop_seats_the_seller() {
     let (mut world, mut rx, _b) = sell_world();
 
     // Empty list → refusal, no shop.
-    bypass(&mut world, 1, "sellbuffstart My Shop");
+    shop_bypass(&mut world, 1, "sellbuffstart My Shop");
     assert!(!crate::game_loop::commerce::sell_buffs::is_selling(
         &world, SELLER
     ));
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("list of buffs is empty")),
-    );
+    assert!(told(&mut rx, "list of buffs is empty"));
 
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
-    bypass(&mut world, 1, "sellbuffstart My Shop");
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
+    shop_bypass(&mut world, 1, "sellbuffstart My Shop");
     assert!(crate::game_loop::commerce::sell_buffs::is_selling(
         &world, SELLER
     ));
@@ -199,7 +163,7 @@ fn starting_the_shop_seats_the_seller() {
     assert_eq!(p.store_type, 8, "PACKAGE_SELL");
 
     // …and stopping puts it all back.
-    bypass(&mut world, 1, "sellbuffstop");
+    shop_bypass(&mut world, 1, "sellbuffstop");
     let p = world.player(SELLER);
     assert!(!p.selling_buffs && p.store_type == 0);
     assert_eq!(listed(&world).len(), 1, "the list survives a stop");
@@ -210,19 +174,13 @@ fn starting_the_shop_seats_the_seller() {
 #[test]
 fn buying_a_buff_moves_money_mana_and_the_skill() {
     let (mut world, _s, mut buyer_rx) = sell_world();
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
-    bypass(&mut world, 1, "sellbuffstart Shop");
-    {
-        let World { objects, data, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&BUYER)
-            .unwrap()
-            .add_item(&data.item_data, 0x4A00_0050, ADENA, 2000);
-    }
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
+    shop_bypass(&mut world, 1, "sellbuffstart Shop");
+    give_item(&mut world, BUYER, 0x4A00_0050, ADENA, 2000);
     let mp_of = |w: &World| w.vitals(SELLER).cur_mp;
 
     drain(&mut buyer_rx);
-    bypass(
+    shop_bypass(
         &mut world,
         2,
         &format!("sellbuffbuyskill {SELLER} {BUFF} 0"),
@@ -236,24 +194,15 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
     assert_eq!(mp_of(&world), 450.0, "the seller paid the MP");
 
     // A seller out of mana refuses with a message rather than casting.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&SELLER)
-        .unwrap()
-        .cur_mp = 10.0;
+    world.vitals_mut(SELLER).cur_mp = 10.0;
     drain(&mut buyer_rx);
-    bypass(
+    shop_bypass(
         &mut world,
         2,
         &format!("sellbuffbuyskill {SELLER} {BUFF} 0"),
     );
     assert_eq!(adena_of(&world, BUYER), 1500, "no charge when refused");
-    assert!(
-        drain(&mut buyer_rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("no enough mana")),
-    );
+    assert!(told(&mut buyer_rx, "no enough mana"));
 }
 
 /// Out of interaction range, the shop is not reachable at all — neither the
@@ -261,39 +210,30 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
 #[test]
 fn a_distant_buyer_cannot_reach_the_shop() {
     let (mut world, _s, mut buyer_rx) = sell_world();
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
-    bypass(&mut world, 1, "sellbuffstart Shop");
-    {
-        let World { objects, data, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&BUYER)
-            .unwrap()
-            .add_item(&data.item_data, 0x4A00_0051, ADENA, 2000);
-    }
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
+    shop_bypass(&mut world, 1, "sellbuffstart Shop");
+    give_item(&mut world, BUYER, 0x4A00_0051, ADENA, 2000);
     let menu = format!("sellbuffbuymenu {SELLER}");
     drain(&mut buyer_rx);
-    bypass(&mut world, 2, &menu);
+    shop_bypass(&mut world, 2, &menu);
     assert!(
         has_opcode(&drain(&mut buyer_rx), server_packets::opcodes::SHOW_BOARD),
         "beside the seller the menu opens"
     );
     world.position_mut(BUYER).x = 5000;
 
-    bypass(&mut world, 2, &menu);
+    shop_bypass(&mut world, 2, &menu);
     assert!(
         !has_opcode(&drain(&mut buyer_rx), server_packets::opcodes::SHOW_BOARD),
         "no menu across the map"
     );
-    bypass(
+    shop_bypass(
         &mut world,
         2,
         &format!("sellbuffbuyskill {SELLER} {BUFF} 0"),
     );
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&BUYER)
-            .map_or(0, |i| i.count_of(ADENA)),
+        adena_of(&world, BUYER),
         2000,
         "nothing changed hands across the map"
     );
@@ -305,8 +245,8 @@ fn a_distant_buyer_cannot_reach_the_shop() {
 fn a_buff_seller_cannot_open_a_normal_store() {
     let (mut world, ..) = sell_world();
     assert!(crate::game_loop::commerce::private_store::can_open_private_store(&world, 1, SELLER));
-    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
-    bypass(&mut world, 1, "sellbuffstart Shop");
+    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
+    shop_bypass(&mut world, 1, "sellbuffstart Shop");
     assert!(
         !crate::game_loop::commerce::private_store::can_open_private_store(&world, 1, SELLER),
         "the buff shop blocks the ordinary one"

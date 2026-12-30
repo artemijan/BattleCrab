@@ -640,13 +640,6 @@ pub(crate) fn on_valakas_killed(world: &mut World, valakas_oid: i32) {
 
 /// One death-cinematic beat. The eighth (`die_8`) also drops the fifteen exit
 /// cubes and arms the 15-minute `remove_players` oust.
-/// How many beats the death cinematic has — a test hook, so a test naming
-/// "the last beat" cannot drift from the table.
-#[cfg(test)]
-pub(crate) fn death_cinematic_len() -> usize {
-    DEATH_CINEMATIC.len()
-}
-
 pub(crate) fn handle_death_cinematic_step(world: &mut World, valakas_oid: i32, step: u8) {
     let Some((_, a)) = DEATH_CINEMATIC.get(step as usize).copied() else {
         return;

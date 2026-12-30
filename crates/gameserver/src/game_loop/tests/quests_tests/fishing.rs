@@ -51,101 +51,14 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
     world.data.fishing_data.bait_distance_max = world.data.fishing_data.bait_distance_min;
 }
 
-/// Fishing (G32) `canFish` gates: premium-only bait needs a premium account
-/// while the premium system is on, and a player standing in water can't fish.
-#[test]
-fn fishing_premium_and_underwater_gates() {
-    use data::model::inventory::{Inventory, PaperdollSlot};
-    use data::zone_data::ZoneKind;
-
-    const ROD: i32 = 45492;
-    const BAIT: i32 = 47547;
-    const FISH: i32 = 47550;
-
-    let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (ROD, "Fishing Rod", false),
-            (BAIT, "Bait", true),
-            (FISH, "Ugly Fish", true),
-        ],
-    );
-    install_tackle(&mut world, ROD, BAIT, FISH);
-    let bait = |premium: bool| bait_row(FISH, premium);
-
-    let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world.player_mut(3001).level = 20;
-    let inv = Inventory::from_rows(&[
-        item_row(0x4700_0011, ROD, 1, PaperdollSlot::RHand),
-        item_row(0x4700_0012, BAIT, 10, PaperdollSlot::LHand),
-    ]);
-    world.objects.add_components(&3001, inv);
-    insert_zone(&mut world, ZoneKind::Fishing, 0, 160, 0, 1000);
-    insert_zone(&mut world, ZoneKind::Water, 160, 1000, 0, 1000);
-
-    // --- Gate 1: premium-only bait, no premium account → the cast never starts
-    // (the bait gate is part of the premium system, so that is on). ---
-    world.cfg.premium.enabled = true;
-    world.cfg.premium.only_fishing = false;
-    world
-        .data
-        .fishing_data
-        .insert_bait_for_test(BAIT, bait(true));
-    fishing::request_auto_fish(&mut world, 3001, true);
-    advance_ticks(&mut world, 12);
-    assert_eq!(item_count(&world, 3001, FISH), 0, "premium bait blocked");
-    assert_eq!(item_count(&world, 3001, BAIT), 10, "no bait consumed");
-
-    // --- Control: the same bait, non-premium, lands a fish. ---
-    world
-        .data
-        .fishing_data
-        .insert_bait_for_test(BAIT, bait(false));
-    world.force_roll(0); // win
-    world.force_roll(0); // catch
-    fishing::request_auto_fish(&mut world, 3001, true);
-    advance_ticks(&mut world, 12);
-    assert_eq!(
-        item_count(&world, 3001, FISH),
-        1,
-        "non-premium bait catches"
-    );
-    fishing::request_auto_fish(&mut world, 3001, false); // stop the auto-recast
-
-    // --- Gate 2: standing in the water zone → can't fish. ---
-    world.position_mut(3001).x = 500; // inside the water zone (160..1000)
-    fishing::request_auto_fish(&mut world, 3001, true);
-    advance_ticks(&mut world, 12);
-    assert_eq!(
-        item_count(&world, 3001, FISH),
-        1,
-        "no fishing while in water"
-    );
-}
-
-/// Fishing (G32) — fishing shots double the win chance. The *same* reel roll (41)
+/// Fishing (G32): fishing shots double the win chance. The *same* reel roll (41)
 /// loses at the bare 40% chance but wins at the shot-doubled 80%.
 #[test]
 fn fishing_shots_double_the_win_chance() {
     use data::item_data::kinds::{ActionType, ItemHandler};
-    use data::model::inventory::{Inventory, PaperdollSlot};
-    use data::zone_data::ZoneKind;
-
-    const ROD: i32 = 45492;
-    const BAIT: i32 = 47547;
-    const FISH: i32 = 47550;
     const FISH_SHOT: i32 = 6535; // Corroded Fishing Shot
-
     let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (ROD, "Fishing Rod", false),
-            (BAIT, "Bait", true),
-            (FISH, "Ugly Fish", true),
-        ],
-    );
+    let _rx = shore_angler(&mut world);
     add_shot_item(
         &mut world,
         FISH_SHOT,
@@ -153,104 +66,34 @@ fn fishing_shots_double_the_win_chance() {
         ItemHandler::FishShots,
         ActionType::Other,
     );
-    install_tackle(&mut world, ROD, BAIT, FISH);
-
-    let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world.player_mut(3001).level = 20;
-    let inv = Inventory::from_rows(&[
-        item_row(0x4700_0021, ROD, 1, PaperdollSlot::RHand),
-        item_row(0x4700_0022, BAIT, 5, PaperdollSlot::LHand),
-    ]);
-    world.objects.add_components(&3001, inv);
-    give_item(&mut world, 3001, 0x4700_0023, FISH_SHOT, 10);
-    insert_zone(&mut world, ZoneKind::Fishing, 0, 160, 0, 1000);
-    insert_zone(&mut world, ZoneKind::Water, 160, 1000, 0, 1000);
+    give_item(&mut world, ANGLER, 0x4700_0023, FISH_SHOT, 10);
 
     // --- No shots: the 40% chance loses on a roll of 41. ---
     world.force_roll(41); // reel win roll: 41 > 40 → lose
-    fishing::request_auto_fish(&mut world, 3001, true);
+    fishing::request_auto_fish(&mut world, ANGLER, true);
     advance_ticks(&mut world, 12);
     assert_eq!(
-        item_count(&world, 3001, FISH),
+        item_count(&world, ANGLER, FISH),
         0,
         "bare 40%: 41 > 40 → lose"
     );
-    fishing::request_auto_fish(&mut world, 3001, false); // stop the auto-recast
+    fishing::request_auto_fish(&mut world, ANGLER, false); // stop the auto-recast
 
     // --- Fishing shots on: the chance doubles to 80%, so the same 41 wins. ---
-    world.player_mut(3001).auto_shots = vec![FISH_SHOT];
+    angler(&mut world).auto_shots = vec![FISH_SHOT];
     world.force_roll(41); // reel win roll: 41 ≤ 80 → win
     world.force_roll(0); // catch-table roll
-    fishing::request_auto_fish(&mut world, 3001, true);
+    fishing::request_auto_fish(&mut world, ANGLER, true);
     advance_ticks(&mut world, 12);
     assert_eq!(
-        item_count(&world, 3001, FISH),
+        item_count(&world, ANGLER, FISH),
         1,
         "shot-doubled 80%: 41 ≤ 80 → win"
     );
     assert!(
-        item_count(&world, 3001, FISH_SHOT) < 10,
+        item_count(&world, ANGLER, FISH_SHOT) < 10,
         "the fishing shot was spent"
     );
-}
-
-/// Fishing (G32) — entering a fishing zone (rod + bait ready) lights the client's
-/// auto-fish button (`ExAutoFishAvailable` YES); leaving dims it (NO).
-#[test]
-fn fishing_zone_toggles_auto_fish_available() {
-    use data::model::components::space::{Position, ZoneFlags};
-    use data::model::inventory::{Inventory, PaperdollSlot};
-    use data::zone_data::ZoneKind;
-
-    const ROD: i32 = 45492;
-    const BAIT: i32 = 47547;
-    const FISH: i32 = 47550;
-
-    let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[(ROD, "Fishing Rod", false), (BAIT, "Bait", true)],
-    );
-    install_tackle(&mut world, ROD, BAIT, FISH);
-
-    let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world.player_mut(3001).level = 20;
-    let inv = Inventory::from_rows(&[
-        item_row(0x4700_0031, ROD, 1, PaperdollSlot::RHand),
-        item_row(0x4700_0032, BAIT, 5, PaperdollSlot::LHand),
-    ]);
-    world.objects.add_components(&3001, inv);
-    world.objects.add_components(&3001, ZoneFlags::default());
-    // The fishing zone covers x 400..600 — the player starts outside it (100,200).
-    insert_zone(&mut world, ZoneKind::Fishing, 400, 600, 0, 1000);
-
-    let read_avail = last_auto_fish_available;
-
-    // Outside the zone: no availability packet (it was never lit).
-    zones::revalidate_zone(&mut world, 3001, true);
-    assert_eq!(read_avail(&mut rx), None, "no packet while outside");
-
-    // Move into the fishing zone → YES.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 500;
-    zones::revalidate_zone(&mut world, 3001, true);
-    assert_eq!(
-        read_avail(&mut rx),
-        Some(true),
-        "entering lights the button"
-    );
-
-    // Move back out → NO.
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 100;
-    zones::revalidate_zone(&mut world, 3001, true);
-    assert_eq!(read_avail(&mut rx), Some(false), "leaving dims it");
 }
 
 /// The latest `ExAutoFishAvailable` flag among the queued packets (drains).
@@ -364,10 +207,6 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
     assert!(!fishing::is_fishing(&world, ANGLER));
 }
 
-fn set_angler_x(world: &mut World, x: i32) {
-    world.position_mut(ANGLER).x = x;
-}
-
 fn angler(world: &mut World) -> &mut Player {
     world.player_mut(ANGLER)
 }
@@ -388,7 +227,9 @@ fn refused_with(
 }
 
 /// Every `castLine` refusal names its reason (the port used to end the
-/// session silently, and never said "you can't fish here" at all).
+/// session silently, and never said "you can't fish here" at all). The
+/// premium rules are asked only while the premium system is on: the whole of
+/// fishing, or a premium-only bait. A refused cast takes no bait.
 #[test]
 fn fishing_refusals_name_their_reason() {
     use data::model::inventory::{Inventory, PaperdollSlot};
@@ -409,6 +250,17 @@ fn fishing_refusals_name_their_reason() {
         &mut world,
         &mut rx,
         sm_ids::FISHING_IS_AVAILABLE_TO_PREMIUM_USERS_ONLY
+    ));
+    world.cfg.premium.only_fishing = false;
+    let premium_bait = bait_row(FISH, true);
+    world
+        .data
+        .fishing_data
+        .insert_bait_for_test(BAIT, premium_bait);
+    assert!(refused_with(
+        &mut world,
+        &mut rx,
+        sm_ids::FAILED_PLEASE_TRY_AGAIN_USING_THE_CORRECT_BAIT
     ));
     world.cfg.premium.enabled = false;
 
@@ -436,19 +288,21 @@ fn fishing_refusals_name_their_reason() {
     ));
     angler(&mut world).store_type = 0;
 
-    set_angler_x(&mut world, 50_000);
+    set_position(&mut world, ANGLER, (50_000, 200, 0));
     assert!(refused_with(
         &mut world,
         &mut rx,
         sm_ids::YOU_CAN_T_FISH_HERE_YOUR_CHARACTER_IS_NOT_FACING_WATER_OR_YOU_ARE_NOT_IN_A_FISHING_GROUND
     ));
-    set_angler_x(&mut world, 500);
+    set_position(&mut world, ANGLER, (500, 200, 0));
     assert!(refused_with(
         &mut world,
         &mut rx,
         sm_ids::YOU_CANNOT_FISH_WHILE_UNDER_WATER
     ));
-    set_angler_x(&mut world, 100);
+    set_position(&mut world, ANGLER, (100, 200, 0));
+
+    assert_eq!(item_count(&world, ANGLER, BAIT), 5, "no bait consumed");
 
     let bait_only = Inventory::from_rows(&[item_row(0x4700_0042, BAIT, 5, PaperdollSlot::LHand)]);
     world.objects.add_components(&ANGLER, bait_only);
@@ -614,36 +468,43 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
     );
 }
 
-/// `FishingZone`'s poll: the button lights for anyone in the zone who can fish
-/// (no rod needed: the cast names what is missing), not while seated, and
-/// lights on a later beat once the player stands.
+/// Entering a fishing zone lights the client's auto-fish button
+/// (`ExAutoFishAvailable` YES) for anyone who can fish (no rod needed: the
+/// cast names what is missing), leaving dims it (NO). It does not light while
+/// the player is seated; `FishingZone`'s poll lights it on a later beat once
+/// they stand.
 #[test]
-fn fishing_zone_poll_lights_the_button_once_the_player_can_fish() {
+fn the_auto_fish_button_follows_the_zone_and_who_can_fish() {
     use data::model::components::space::ZoneFlags;
+    const SHORE: (i32, i32, i32) = (100, 200, 0);
+    const AWAY: (i32, i32, i32) = (50_000, 200, 0);
+    let go = |world: &mut World, spot| {
+        set_position(world, ANGLER, spot);
+        zones::revalidate_zone(world, ANGLER, true);
+    };
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
     world
         .objects
         .add_components(&ANGLER, data::model::inventory::Inventory::from_rows(&[]));
     world.objects.add_components(&ANGLER, ZoneFlags::default());
-    set_angler_x(&mut world, 50_000);
-    zones::revalidate_zone(&mut world, ANGLER, true);
+
+    go(&mut world, AWAY);
+    let answer = last_auto_fish_available(&mut rx);
+    assert_eq!(answer, None, "no packet while outside");
+    go(&mut world, SHORE);
+    let answer = last_auto_fish_available(&mut rx);
+    assert_eq!(answer, Some(true), "entering lights the button");
+    go(&mut world, AWAY);
+    let answer = last_auto_fish_available(&mut rx);
+    assert_eq!(answer, Some(false), "leaving dims it");
+
     angler(&mut world).sitting = true;
-    drain(&mut rx);
-
-    set_angler_x(&mut world, 100);
-    zones::revalidate_zone(&mut world, ANGLER, true);
-    assert_eq!(
-        last_auto_fish_available(&mut rx),
-        None,
-        "seated: no answer yet"
-    );
-
+    go(&mut world, SHORE);
+    let answer = last_auto_fish_available(&mut rx);
+    assert_eq!(answer, None, "seated: no answer yet");
     angler(&mut world).sitting = false;
     advance_ticks(&mut world, 15);
-    assert_eq!(
-        last_auto_fish_available(&mut rx),
-        Some(true),
-        "the next beat lights it"
-    );
+    let answer = last_auto_fish_available(&mut rx);
+    assert_eq!(answer, Some(true), "the next beat lights it");
 }

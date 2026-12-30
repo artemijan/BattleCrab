@@ -5,164 +5,81 @@
 use super::*;
 
 /// A stun sets `BLOCK_ACTIONS`; a root sets only `ROOTED`. Both land as real
-/// buffs despite carrying no stat modifier — the guard that drops
-/// effect-less buffs must not eat them.
+/// buffs despite carrying no stat modifier — the guard that drops effect-less
+/// buffs must not eat them — and the mask, a fold over the live buffs, clears
+/// when the buff goes.
 #[test]
-fn cc_effects_land_and_set_their_flags() {
-    let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+fn a_stun_blocks_actions_and_a_root_only_movement_while_they_last() {
+    for (label, skill, blocks_actions) in [("stun", STUN_ID, true), ("root", ROOT_ID, false)] {
+        let (mut world, _db, _l) = cc_world();
+        let _rx = caster_and_victim(&mut world);
 
-    land(&mut world, STUN_ID, VICTIM);
-    assert!(
-        world
-            .objects
-            .get_component::<Buffs>(&VICTIM)
-            .is_some_and(|b| !b.0.is_empty()),
-        "a stun with no stat modifier still lands as a buff"
-    );
-    assert!(abnormal::is_blocked_from_actions(&world, VICTIM));
-    assert!(
-        abnormal::is_movement_disabled(&world, VICTIM),
-        "a stun also stops movement"
-    );
+        land(&mut world, CASTER, VICTIM, skill);
+        assert!(has_buff(&world, VICTIM, skill), "{label}: lands as a buff");
+        assert_eq!(
+            abnormal::is_blocked_from_actions(&world, VICTIM),
+            blocks_actions,
+            "{label}: actions"
+        );
+        assert!(
+            abnormal::is_movement_disabled(&world, VICTIM),
+            "{label}: movement stops"
+        );
 
-    // A root blocks movement but leaves actions alone.
-    let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-    land(&mut world, ROOT_ID, VICTIM);
-    assert!(
-        !abnormal::is_blocked_from_actions(&world, VICTIM),
-        "a root does not block actions"
-    );
-    assert!(
-        abnormal::is_movement_disabled(&world, VICTIM),
-        "but it does stop movement"
-    );
-}
-
-/// The mask clears when the buff goes, and the creature acts again.
-#[test]
-fn flags_clear_when_the_buff_ends() {
-    let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-
-    land(&mut world, STUN_ID, VICTIM);
-    assert!(abnormal::is_blocked_from_actions(&world, VICTIM));
-
-    effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
-    assert_eq!(
-        abnormal::flags_of(&world, VICTIM),
-        0,
-        "the mask is a fold over live buffs"
-    );
-    assert!(!abnormal::is_blocked_from_actions(&world, VICTIM));
+        effects::handle_buff_expire(&mut world, VICTIM, skill);
+        assert_eq!(abnormal::flags_of(&world, VICTIM), 0, "{label}: mask clear");
+        assert!(
+            !abnormal::is_blocked_from_actions(&world, VICTIM),
+            "{label}: free to act"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
 // The gates
 // ---------------------------------------------------------------------------
 
-/// A stunned player's move request is refused, while an unstunned one moves.
-/// `PlayerAI.onIntentionMoveTo`'s `isAllSkillsDisabled()` branch answers
-/// `ActionFailed` alone (no `StopMove`) and saves the move.
+/// A stun or a root landing on a walking player stops them where they stand
+/// (`stopMove(null)`), rather than letting the walk run out, and refuses the
+/// next move request. A stun's refusal, `PlayerAI.onIntentionMoveTo`'s
+/// `isAllSkillsDisabled()` branch, is `ActionFailed` alone, without `StopMove`.
 #[test]
-fn stun_blocks_movement_requests() {
-    let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+fn a_stun_and_a_root_stop_a_walk_and_refuse_the_next() {
+    for (label, skill) in [("stun", STUN_ID), ("root", ROOT_ID)] {
+        let (mut world, _db, _l) = cc_world();
+        let (_out, mut vout) = caster_and_victim(&mut world);
+        let walks = |world: &mut World, x: i32| {
+            handle_move_to_location(world, VICTIM_CID, &move_body((x, 0, 0), (50, 0, 0), 1));
+            world.objects.has_component::<Movement>(&VICTIM)
+        };
+        assert!(walks(&mut world, 500), "{label}: walks when unimpaired");
 
-    // Baseline: the move is accepted.
-    handle_move_to_location(
-        &mut world,
-        VICTIM_CID,
-        &move_body((500, 0, 0), (50, 0, 0), 1),
-    );
-    assert!(
-        world.objects.has_component::<Movement>(&VICTIM),
-        "moves normally when unimpaired"
-    );
-    world.objects.remove_component::<Movement>(&VICTIM);
-    drain(&mut vout);
+        land(&mut world, CASTER, VICTIM, skill);
+        assert!(
+            !world.objects.has_component::<Movement>(&VICTIM),
+            "{label}: halts the walk in flight"
+        );
+        drain(&mut vout);
 
-    land(&mut world, STUN_ID, VICTIM);
-    drain(&mut vout);
-    handle_move_to_location(
-        &mut world,
-        VICTIM_CID,
-        &move_body((900, 0, 0), (50, 0, 0), 1),
-    );
-    assert!(
-        !world.objects.has_component::<Movement>(&VICTIM),
-        "a stunned player cannot move"
-    );
-    let pkts = drain(&mut vout);
-    assert!(
-        !pkts
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::STOP_MOVE),
-        "no StopMove"
-    );
-    assert!(
-        pkts.iter().any(|p| p == &server_packets::action_failed()),
-        "the refusal is answered with ActionFailed"
-    );
-}
-
-/// A rooted player cannot move either — that is the whole of a root.
-#[test]
-fn root_blocks_movement_requests() {
-    let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-
-    land(&mut world, ROOT_ID, VICTIM);
-    handle_move_to_location(
-        &mut world,
-        VICTIM_CID,
-        &move_body((900, 0, 0), (50, 0, 0), 1),
-    );
-    assert!(
-        !world.objects.has_component::<Movement>(&VICTIM),
-        "a rooted player cannot move"
-    );
-}
-
-/// `Root.onStart` → `stopMove(null)`: a root landing on a walking player
-/// stops them where they stand, rather than letting the walk already in
-/// flight run out.
-#[test]
-fn a_root_stops_a_walk_in_flight() {
-    let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
-    handle_move_to_location(
-        &mut world,
-        VICTIM_CID,
-        &move_body((900, 0, 0), (50, 0, 0), 1),
-    );
-    assert!(world.objects.has_component::<Movement>(&VICTIM));
-
-    land(&mut world, ROOT_ID, VICTIM);
-    assert!(
-        !world.objects.has_component::<Movement>(&VICTIM),
-        "the root halts the walk"
-    );
+        assert!(!walks(&mut world, 900), "{label}: the request is refused");
+        if skill == STUN_ID {
+            let pkts = drain(&mut vout);
+            assert!(!has_opcode(&pkts, server_packets::opcodes::STOP_MOVE));
+            assert!(pkts.contains(&server_packets::action_failed()));
+        }
+    }
 }
 
 /// A stunned player cannot cast; a rooted one still can.
 #[test]
 fn stun_blocks_casting_but_root_does_not() {
     let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let (_out, mut vout) = caster_and_victim(&mut world);
     // Skill 91 is the self-cast in `cast_test_world` (`TargetType::Self_`), so
     // the victim can cast it without holding a target.
     drain(&mut vout);
 
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     use_magic(&mut world, VICTIM_CID, VICTIM, 91, false, false);
     assert!(
         !world.objects.has_component::<Casting>(&VICTIM),
@@ -171,7 +88,7 @@ fn stun_blocks_casting_but_root_does_not() {
 
     // Clear the stun, root instead: casting works again.
     effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
-    land(&mut world, ROOT_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, ROOT_ID);
     use_magic(&mut world, VICTIM_CID, VICTIM, 91, false, false);
     assert!(
         world.objects.has_component::<Casting>(&VICTIM),
@@ -185,8 +102,7 @@ fn stun_blocks_casting_but_root_does_not() {
 #[test]
 fn stun_interrupts_an_in_flight_cast_and_movement() {
     let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let (_out, mut vout) = caster_and_victim(&mut world);
     drain(&mut vout);
 
     // Victim starts casting and moving.
@@ -198,7 +114,7 @@ fn stun_interrupts_an_in_flight_cast_and_movement() {
     );
     assert!(world.objects.has_component::<Casting>(&VICTIM));
 
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(
         !world.objects.has_component::<Casting>(&VICTIM),
         "the in-flight cast is aborted"
@@ -229,13 +145,12 @@ fn a_stun_mid_swing_drops_the_hit_that_was_already_in_flight() {
     use network::server_packets::sm_ids;
 
     let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let (_out, mut vout) = caster_and_victim(&mut world);
 
     // The wiring: a swing arms the attacker's counter, and the stun bumps it.
     do_auto_attack(&mut world, VICTIM, CASTER);
     let queued = world.comp::<AttackState>(VICTIM).swing_seq;
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     let after_stun = world.comp::<AttackState>(VICTIM).swing_seq;
     assert_ne!(
         after_stun, queued,
@@ -269,11 +184,6 @@ fn a_stun_mid_swing_drops_the_hit_that_was_already_in_flight() {
     );
 }
 
-/// The object ids named by every `MagicSkillCanceled` in `packets`.
-fn canceled_ids(packets: &[Vec<u8>]) -> Vec<i32> {
-    subject_ids(packets, server_packets::opcodes::MAGIC_SKILL_CANCELED)
-}
-
 /// A stun/sleep landing mid-cast has to stop the cast *animation*, not just the
 /// server-side cast: Java's `BlockActions.onStart` → `abortAllSkillCasters()` →
 /// `stopCasting(true)`, and that `true` is the leg that broadcasts
@@ -282,9 +192,9 @@ fn canceled_ids(packets: &[Vec<u8>]) -> Vec<i32> {
 /// slept mob keeps visibly casting after the sleep landed.
 #[test]
 fn a_stun_broadcasts_magic_skill_canceled_to_stop_the_animation() {
+    use server_packets::opcodes::MAGIC_SKILL_CANCELED;
     let (mut world, _db, _l) = cc_world();
-    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    let (mut out, mut vout) = caster_and_victim(&mut world);
 
     // A player victim, mid-cast.
     use_magic(&mut world, VICTIM_CID, VICTIM, 91, false, false);
@@ -292,13 +202,13 @@ fn a_stun_broadcasts_magic_skill_canceled_to_stop_the_animation() {
     drain(&mut out);
     drain(&mut vout);
 
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(
-        canceled_ids(&drain(&mut vout)).contains(&VICTIM),
+        subject_ids(&drain(&mut vout), MAGIC_SKILL_CANCELED).contains(&VICTIM),
         "the victim's own client must be told to drop the cast animation"
     );
     assert!(
-        canceled_ids(&drain(&mut out)).contains(&VICTIM),
+        subject_ids(&drain(&mut out), MAGIC_SKILL_CANCELED).contains(&VICTIM),
         "and so must everyone watching (the broadcast includes self)"
     );
 
@@ -314,13 +224,13 @@ fn a_stun_broadcasts_magic_skill_canceled_to_stop_the_animation() {
     );
     drain(&mut out);
 
-    land(&mut world, STUN_ID, NPC_OID);
+    land(&mut world, CASTER, NPC_OID, STUN_ID);
     assert!(
         !world.objects.has_component::<Casting>(&NPC_OID),
         "the mob's cast is dropped"
     );
     assert!(
-        canceled_ids(&drain(&mut out)).contains(&NPC_OID),
+        subject_ids(&drain(&mut out), MAGIC_SKILL_CANCELED).contains(&NPC_OID),
         "and the observer is told to stop drawing it"
     );
 }
@@ -344,7 +254,7 @@ fn stunned_monster_stops_acting() {
     hit(&mut world, CASTER, NPC_OID);
     assert!(swings(&mut world) > 0, "baseline: it fights back");
 
-    land(&mut world, STUN_ID, NPC_OID);
+    land(&mut world, CASTER, NPC_OID, STUN_ID);
     assert_eq!(swings(&mut world), 0, "no swing while stunned");
     assert!(
         !world.objects.has_component::<Movement>(&NPC_OID),
@@ -375,10 +285,8 @@ fn aoe_stun_blocks_the_whole_cluster() {
     aoe.affect_object = AffectObject::NotFriend;
     aoe.affect_range = 300;
     aoe.target_type = TargetType::Self_;
-    world.data.skill_data.insert_for_test(aoe);
-
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world.comp_mut::<SkillBook>(CASTER).0.insert(9302, 1);
+    learn_skill(&mut world, CASTER, &aoe);
 
     let (a, b) = (NPC_OID, NPC_OID + 1);
     add_test_npc(&mut world, a, 20001, "Monster", 5, 100, 0, 0);
@@ -421,9 +329,8 @@ fn mute_blocks_magic_and_physical_mute_blocks_the_rest() {
     physical.target_type = TargetType::Self_;
     physical.effect_point = 100;
     physical.is_debuff = false;
-    world.data.skill_data.insert_for_test(physical);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world.comp_mut::<SkillBook>(CASTER).0.insert(PHYSICAL, 1);
+    learn_skill(&mut world, CASTER, &physical);
     // Whether the cast starts; it is dropped again for the next try.
     let casts = |world: &mut World, skill: i32| {
         use_magic(world, CID, CASTER, skill, false, false);
@@ -432,7 +339,7 @@ fn mute_blocks_magic_and_physical_mute_blocks_the_rest() {
         started
     };
 
-    land(&mut world, MUTE_ID, CASTER);
+    land(&mut world, CASTER, CASTER, MUTE_ID);
     assert!(
         !casts(&mut world, MAGIC),
         "a silenced caster can't cast magic"
@@ -444,7 +351,7 @@ fn mute_blocks_magic_and_physical_mute_blocks_the_rest() {
     effects::handle_buff_expire(&mut world, CASTER, MUTE_ID);
     assert!(casts(&mut world, MAGIC), "and can once the silence ends");
 
-    land(&mut world, PMUTE_ID, CASTER);
+    land(&mut world, CASTER, CASTER, PMUTE_ID);
     assert!(
         !casts(&mut world, PHYSICAL),
         "the physical mute refuses a physical skill"
@@ -460,37 +367,22 @@ fn mute_blocks_magic_and_physical_mute_blocks_the_rest() {
     );
 }
 
-/// Landing a mute aborts the cast already in flight.
+/// Landing a mute aborts the cast already in flight. `PhysicalMute.onStart`
+/// only notifies the AI: it leaves the cast running.
 #[test]
-fn mute_interrupts_an_in_flight_cast() {
+fn a_mute_interrupts_a_cast_in_flight_and_a_physical_mute_does_not() {
     let (mut world, _db, _l) = cc2_world();
-    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    drain(&mut out);
-
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     use_magic(&mut world, CID, CASTER, 91, false, false);
-    assert!(world.objects.has_component::<Casting>(&CASTER));
-    land(&mut world, MUTE_ID, CASTER);
-    assert!(
-        !world.objects.has_component::<Casting>(&CASTER),
-        "the in-flight cast is aborted"
-    );
-}
+    let casting = |world: &World| world.objects.has_component::<Casting>(&CASTER);
+    assert!(casting(&world));
 
-/// `PhysicalMute.onStart` only notifies the AI — unlike `Mute`, it leaves the
-/// cast in flight running.
-#[test]
-fn a_physical_mute_does_not_interrupt_a_cast() {
-    let (mut world, _db, _l) = cc2_world();
-    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    drain(&mut out);
+    land(&mut world, CASTER, CASTER, PMUTE_ID);
+    assert!(has_buff(&world, CASTER, PMUTE_ID));
+    assert!(casting(&world), "a physical mute: the cast keeps going");
 
-    use_magic(&mut world, CID, CASTER, 91, false, false);
-    assert!(world.objects.has_component::<Casting>(&CASTER));
-    land(&mut world, PMUTE_ID, CASTER);
-    assert!(
-        world.objects.has_component::<Casting>(&CASTER),
-        "the in-flight cast keeps going"
-    );
+    land(&mut world, CASTER, CASTER, MUTE_ID);
+    assert!(!casting(&world), "a mute aborts it");
 }
 
 /// **Raid bosses are immune to the mute interrupt** — Java's `isRaid()` bail,
@@ -513,7 +405,7 @@ fn raid_bosses_ignore_the_mute_interrupt() {
             world.objects.has_component::<Casting>(&oid),
             "{oid} is mid-cast"
         );
-        land(&mut world, MUTE_ID, oid);
+        land(&mut world, CASTER, oid, MUTE_ID);
         assert!(
             abnormal::flags_of(&world, oid) & effect_flag::MUTED != 0,
             "{oid} is muted"
@@ -591,7 +483,7 @@ fn raid_bosses_ignore_the_stun_interrupt() {
                 last_broadcast_tick: None,
             }),
         );
-        land(world, STUN_ID, oid);
+        land(world, CASTER, oid, STUN_ID);
         assert!(
             abnormal::flags_of(world, oid) & effect_flag::BLOCK_ACTIONS != 0,
             "the flag lands either way — only `onStart` is skipped"
@@ -627,7 +519,7 @@ fn physical_attack_mute_blocks_attacking_not_casting() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 5, 0, 0);
     handle_action(&mut world, CID, &action_body(NPC_OID, 0));
 
-    land(&mut world, ATKMUTE_ID, CASTER);
+    land(&mut world, CASTER, CASTER, ATKMUTE_ID);
     handle_attack_request(&mut world, CID, &attack_request_body(NPC_OID));
     assert!(
         !world.objects.has_component::<Intent>(&CASTER),
@@ -674,7 +566,7 @@ fn physical_attack_mute_aborts_the_swing_in_flight() {
         },
     );
 
-    land(&mut world, ATKMUTE_ID, CASTER);
+    land(&mut world, CASTER, CASTER, ATKMUTE_ID);
     assert_eq!(
         world
             .objects
@@ -686,175 +578,83 @@ fn physical_attack_mute_aborts_the_swing_in_flight() {
 }
 
 /// `Bluff` (Blinding Blow 321, Bluff 358) spins the target to face the
-/// **caster's** heading — which is what sets up a Backstab. Raid bosses are
-/// immune, and that exemption is the half a "just set the heading"
-/// implementation would drop.
+/// **caster's** heading — which is what sets up a Backstab. Raid bosses and
+/// the siege Headquarters (35062, whatever its template says) do not turn, the
+/// half a "just set the heading" implementation would drop.
 #[test]
-fn bluff_turns_the_target_but_not_a_raid_boss() {
+fn bluff_turns_the_target_but_not_a_raid_boss_or_the_headquarters() {
+    const BLUFF: i32 = 9402;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world.position_mut(CASTER).heading = 12_000;
     world.data.skill_data.insert_for_test(cc_skill(
-        9402,
+        BLUFF,
         SkillEffect::Bluff { chance: 100 },
         "NONE",
     ));
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 100, 0, 0);
-    let boss_oid = NPC_OID + 5;
-    // Same level and stats as the ordinary mob — the *only* difference is the
-    // raid template, so a heading that does not move can only be the exemption.
-    add_test_npc(&mut world, boss_oid, 29001, "RaidBoss", 20, 100, 0, 0);
-
-    let heading_of = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<Position>(&oid)
-            .map(|p| p.heading)
-            .unwrap_or(0)
-    };
-    // Give the caster a distinctive heading and the targets another.
-    for (oid, h) in [(CASTER, 12_000), (NPC_OID, 0), (boss_oid, 0)] {
-        if let Some(p) = world.objects.get_component_mut::<Position>(&oid) {
-            p.heading = h;
-        }
+    // Same level and stats: only the template tells them apart.
+    for (i, (label, npc_id, kind, heading)) in [
+        ("a mob", 20001, "Monster", 12_000),
+        ("a raid boss", 29001, "RaidBoss", 0),
+        ("the Headquarters", 35062, "Monster", 0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let oid = NPC_OID + i as i32;
+        add_test_npc(&mut world, oid, npc_id, kind, 20, 100, 0, 0);
+        world.position_mut(oid).heading = 0;
+        // Pin the land roll, or the chance gate makes this a coin flip.
+        world.clear_forced_rolls();
+        world.force_rolls([0; 8]);
+        land(&mut world, CASTER, oid, BLUFF);
+        assert_eq!(world.position(oid).heading, heading, "{label}");
     }
-
-    // Pin the land roll — otherwise the chance gate makes this a coin flip.
-    world.force_rolls([0; 8]);
-    land(&mut world, 9402, NPC_OID);
-    assert_eq!(
-        heading_of(&world, NPC_OID),
-        12_000,
-        "the mob is spun to face the caster's heading"
-    );
-
-    world.clear_forced_rolls();
-    world.force_rolls([0; 8]);
-    land(&mut world, 9402, boss_oid);
-    assert_eq!(
-        heading_of(&world, boss_oid),
-        0,
-        "a raid boss is immune — Java bails before the rotation"
-    );
-}
-
-/// `Bluff.instant` also names the siege Headquarters (35062): it must not
-/// rotate, whatever its template says.
-#[test]
-fn bluff_leaves_the_siege_headquarters_facing_its_way() {
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world.data.skill_data.insert_for_test(cc_skill(
-        9403,
-        SkillEffect::Bluff { chance: 100 },
-        "NONE",
-    ));
-    let hq = NPC_OID + 6;
-    add_test_npc(&mut world, hq, 35062, "Monster", 20, 100, 0, 0);
-    for (oid, h) in [(CASTER, 12_000), (hq, 0)] {
-        if let Some(p) = world.objects.get_component_mut::<Position>(&oid) {
-            p.heading = h;
-        }
-    }
-    world.force_rolls([0; 8]);
-    land(&mut world, 9403, hq);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Position>(&hq)
-            .map(|p| p.heading),
-        Some(0),
-        "the Headquarters does not turn"
-    );
 }
 
 /// The port had no stun break at all, so a stunned player stayed stunned for
 /// the full duration however hard they were hit. `BreakStun` ships **True**
 /// (Java's own default is `false`), which makes the omission live.
 ///
-/// The roll is pinned through `forced_rolls` rather than sampled: at 1-in-14 a
-/// statistical assertion is flaky about 7 % of the time, which is exactly the
-/// failure the first version of this test produced.
-#[test]
-fn a_hit_can_break_a_stun_but_only_on_the_one_in_fourteen_roll() {
-    use crate::game_loop::skills::effects::try_break_stun;
-    use data::model::skill::effect_flag;
-
-    let (mut world, _db, _l) = cc_world();
-    let _caster = ingame_caster(&mut world, CID, 3001, 0, 0);
-    let _victim = ingame_caster(&mut world, VICTIM_CID, 3002, 40, 0);
-
-    let stunned = |w: &World| abnormal::flags_of(w, 3002) & effect_flag::BLOCK_ACTIONS != 0;
-    let stun = |w: &mut World| {
-        let skill = w.data.skill_data.get(STUN_ID, 1).expect("stun").clone();
-        effects::apply_skill_effects(w, 3001, 3002, &skill);
-        assert!(stunned(w), "the victim is stunned to begin with");
-    };
-
-    // A losing roll (`Rnd.get(14) != 0`) leaves the stun in place.
-    stun(&mut world);
-    world.force_roll(1);
-    try_break_stun(&mut world, 3002);
-    assert!(stunned(&world), "a non-zero roll does not free the victim");
-
-    // The winning roll does.
-    world.force_roll(0);
-    try_break_stun(&mut world, 3002);
-    assert!(!stunned(&world), "`Rnd.get(14) == 0` shakes the stun off");
-
-    // With the key off, even the winning roll is never reached.
-    world.cfg.character.alt_game_stun_break = false;
-    stun(&mut world);
-    world.force_roll(0);
-    try_break_stun(&mut world, 3002);
-    assert!(stunned(&world), "BreakStun=False leaves the stun alone");
-    assert_eq!(
-        world.forced_rolls_len(),
-        1,
-        "…and does not even consume the roll, because the key is checked first"
-    );
-}
-
 /// Only `STUN` is shaken off. Sleep and paralyze carry the same
-/// `BLOCK_ACTIONS` flag and must survive — Java filters on the abnormal type,
-/// not the flag.
+/// `BLOCK_ACTIONS` flag and survive: Java filters on the abnormal type.
 #[test]
-fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
+fn a_stun_breaks_on_the_one_in_fourteen_roll_and_a_sleep_never() {
     use crate::game_loop::skills::effects::try_break_stun;
-    use data::model::skill::effect_flag;
-    use data::model::skill::effects::SkillEffect;
+    const SLEEP: i32 = 9302;
 
     let (mut world, _db, _l) = cc_world();
-    // A sleep: same mechanic, different abnormal type.
-    const SLEEP_ID: i32 = 9302;
     world.data.skill_data.insert_for_test(cc_skill(
-        SLEEP_ID,
+        SLEEP,
         SkillEffect::BlockActions {
             allowed_skills: vec![],
         },
         "SLEEP",
     ));
-    let _caster = ingame_caster(&mut world, CID, 3001, 0, 0);
-    let _victim = ingame_caster(&mut world, VICTIM_CID, 3002, 40, 0);
+    let _rx = caster_and_victim(&mut world);
+    let held = |world: &World| [STUN_ID, SLEEP].map(|id| has_buff(world, VICTIM, id));
+    land(&mut world, CASTER, VICTIM, SLEEP);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
+    assert_eq!(held(&world), [true, true]);
 
-    let skill = world
-        .data
-        .skill_data
-        .get(SLEEP_ID, 1)
-        .expect("sleep")
-        .clone();
-    effects::apply_skill_effects(&mut world, 3001, 3002, &skill);
-    assert!(abnormal::flags_of(&world, 3002) & effect_flag::BLOCK_ACTIONS != 0);
-
-    // Force the *winning* roll every time: even then the sleep must survive,
-    // because the filter is the abnormal type and not the flag.
-    for _ in 0..20 {
-        world.force_roll(0);
-        try_break_stun(&mut world, 3002);
+    for (roll, left, why) in [
+        (1, [true, true], "`Rnd.get(14) != 0` frees nobody"),
+        (0, [false, true], "0 shakes the stun off, not the sleep"),
+        (0, [false, true], "nor does it take a sleep on its own"),
+    ] {
+        world.force_roll(roll);
+        try_break_stun(&mut world, VICTIM);
+        assert_eq!(held(&world), left, "{why}");
+        assert_eq!(world.forced_rolls_len(), 0, "{why}: rolled");
     }
-    assert!(
-        abnormal::flags_of(&world, 3002) & effect_flag::BLOCK_ACTIONS != 0,
-        "a sleep is not a stun and must not be shaken off"
-    );
+
+    // With the key off, even the winning roll is never reached.
+    world.cfg.character.alt_game_stun_break = false;
+    land(&mut world, CASTER, VICTIM, STUN_ID);
+    world.force_roll(0);
+    try_break_stun(&mut world, VICTIM);
+    assert_eq!(held(&world), [true, true], "BreakStun=False");
+    assert_eq!(world.forced_rolls_len(), 1, "the key is checked first");
 }
 
 /// Issue #65: a player already in an attack loop stops swinging when a stun
@@ -874,19 +674,15 @@ fn a_stun_stops_a_running_attack_loop() {
     );
     advance_world(&mut world, 1);
     assert!(
-        drain(&mut vout)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        has_opcode(&drain(&mut vout), server_packets::opcodes::ATTACK),
         "baseline: the loop swings"
     );
 
-    land(&mut world, STUN_ID, VICTIM);
+    land(&mut world, CASTER, VICTIM, STUN_ID);
     drain(&mut vout);
     advance_world(&mut world, 30);
     assert!(
-        !drain(&mut vout)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        !has_opcode(&drain(&mut vout), server_packets::opcodes::ATTACK),
         "no swing while stunned"
     );
 
@@ -897,9 +693,7 @@ fn a_stun_stops_a_running_attack_loop() {
     );
     advance_world(&mut world, 30);
     assert!(
-        !drain(&mut vout)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        !has_opcode(&drain(&mut vout), server_packets::opcodes::ATTACK),
         "and the player does not swing on their own"
     );
 }
@@ -940,13 +734,13 @@ fn a_skill_castable_while_disabled_needs_the_stuns_whitelist() {
 
     assert!(!is_skill_disabled(&world, CASTER, &ordinary), "free to act");
 
-    land(&mut world, PLAIN_STUN, CASTER);
+    land(&mut world, CASTER, CASTER, PLAIN_STUN);
     assert!(abnormal::is_blocked_from_actions(&world, CASTER));
     assert!(is_skill_disabled(&world, CASTER, &ordinary));
     assert!(!is_skill_disabled(&world, CASTER, &crystal_form));
     assert!(!is_skill_disabled(&world, CASTER, &reborn));
 
-    land(&mut world, LISTED_STUN, CASTER);
+    land(&mut world, CASTER, CASTER, LISTED_STUN);
     assert!(is_skill_disabled(&world, CASTER, &ordinary));
     assert!(
         !is_skill_disabled(&world, CASTER, &crystal_form),

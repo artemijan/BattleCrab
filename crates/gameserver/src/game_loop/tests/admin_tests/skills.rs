@@ -79,48 +79,28 @@ fn gm_special_skills_are_granted_but_never_persisted() {
     );
 }
 
-/// `//add_skill <id> <lvl>` puts the skill in the target's book and refreshes
-/// their SkillList; `//remove_skill` takes it back out.
-#[test]
-fn admin_add_and_remove_skill() {
-    let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8001, 100);
-    drain(&mut gm_rx);
-    // Java needs a player target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8001, model::components::combat::TargetRef(Some(8001)));
-
-    gm(&mut world, 1, "add_skill 1177 1");
-    assert_eq!(
-        world.comp::<SkillBook>(8001).0.get(&1177),
-        Some(&1),
-        "skill added to the book"
-    );
-    assert!(
-        drain(&mut gm_rx).iter().any(|p| p[0] == 0x5F),
-        "SkillList refresh sent"
-    );
-
-    gm(&mut world, 1, "remove_skill 1177");
-    assert!(
-        !world.comp::<SkillBook>(8001).0.contains_key(&1177),
-        "skill removed"
-    );
+/// A master GM on client 1 who has itself targeted: Java's skill commands need
+/// a player target and `//buff` a creature.
+fn gm_on_itself(world: &mut World, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
+    let mut rx = ingame_player_access(world, 1, oid, 100);
+    world.objects.add_components(&oid, TargetRef(Some(oid)));
+    drain(&mut rx);
+    rx
 }
 
-/// `//add_skill` with an unknown id is refused ("Error: there is no such
-/// skill.", then the char-skills page).
+/// `//add_skill <id> <lvl>` puts the skill in the target's book and refreshes
+/// their SkillList; an unknown id is refused ("Error: there is no such skill.",
+/// then the char-skills page); `//remove_skill` takes it back out;
+/// `//setskill <id> <lvl>` grants it to the GM, whoever is targeted.
 #[test]
-fn admin_add_skill_rejects_unknown() {
+fn admin_add_remove_and_set_skill() {
     let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8002, 100);
-    drain(&mut gm_rx);
-    world
-        .objects
-        .add_components(&8002, model::components::combat::TargetRef(Some(8002)));
+    world.data.skill_data.insert_for_test(Skill {
+        id: 1177,
+        ..Default::default()
+    });
+    let mut gm_rx = gm_on_itself(&mut world, 8001);
+    let level = |world: &World| world.comp::<SkillBook>(8001).0.get(&1177).copied();
 
     gm(&mut world, 1, "add_skill 99999999 1");
     assert_eq!(
@@ -128,36 +108,31 @@ fn admin_add_skill_rejects_unknown() {
         1,
         "does-not-exist line"
     );
+
+    gm(&mut world, 1, "add_skill 1177 1");
+    assert_eq!(level(&world), Some(1), "skill added to the book");
+    assert!(
+        has_opcode(&drain(&mut gm_rx), 0x5F),
+        "SkillList refresh sent"
+    );
+
+    gm(&mut world, 1, "remove_skill 1177");
+    assert_eq!(level(&world), None, "skill removed");
+
+    world.comp_mut::<TargetRef>(8001).0 = None;
+    gm(&mut world, 1, "setskill 1177 1");
+    assert_eq!(level(&world), Some(1), "skill added to the GM");
 }
 
-/// `//buff <id>` applies the skill's effects (a buff) to the GM.
+/// `//buff <id>` applies the skill's effects to the target, and refuses a skill
+/// that does not exist; `//stopbuff <objectId> <skillId>` removes that one buff.
 #[test]
-fn admin_buff_applies_skill_to_self() {
+fn admin_buff_applies_a_known_skill_and_stopbuff_removes_it() {
     let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8201, 100);
-    drain(&mut gm_rx);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8201, model::components::combat::TargetRef(Some(8201)));
-
-    let before = pbuffs(&world, 8201);
-    gm(&mut world, 1, "buff 1068 1"); // Might
-    assert!(pbuffs(&world, 8201) > before, "//buff applied a buff");
-}
-
-/// `//buff` with an unknown skill is refused.
-#[test]
-fn admin_buff_rejects_unknown_skill() {
-    let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8202, 100);
-    drain(&mut gm_rx);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8202, model::components::combat::TargetRef(Some(8202)));
+    let mut gm_rx = gm_on_itself(&mut world, 8201);
+    for id in [9601, 9602] {
+        world.data.skill_data.insert_for_test(gm_buff(id));
+    }
 
     gm(&mut world, 1, "buff 99999999 1");
     assert_eq!(
@@ -165,6 +140,13 @@ fn admin_buff_rejects_unknown_skill() {
         1,
         "does-not-exist line"
     );
+    assert_eq!(all_buff_ids(&world, 8201), [0i32; 0]);
+
+    gm(&mut world, 1, "buff 9601 1");
+    gm(&mut world, 1, "buff 9602 1");
+    assert_eq!(all_buff_ids(&world, 8201), [9601, 9602], "//buff applied");
+    gm(&mut world, 1, "stopbuff 8201 9601");
+    assert_eq!(all_buff_ids(&world, 8201), [9602], "only the named one");
 }
 
 /// `//getbuffs` lists the target's active buffs (header + one line per buff).
@@ -173,18 +155,11 @@ fn admin_getbuffs_lists_active_buffs() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8401, 100);
-    drain(&mut gm_rx);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8401, model::components::combat::TargetRef(Some(8401)));
+    let mut gm_rx = gm_on_itself(&mut world, 8401);
 
     gm(&mut world, 1, "buff 1068 1"); // Might
     // With nothing selected Java answers THAT_IS_AN_INCORRECT_TARGET.
-    world
-        .objects
-        .add_components(&8401, model::components::combat::TargetRef(None));
+    world.objects.add_components(&8401, TargetRef(None));
     drain(&mut gm_rx);
     gm(&mut world, 1, "getbuffs");
     assert!(has_system_message(
@@ -195,10 +170,7 @@ fn admin_getbuffs_lists_active_buffs() {
     // an `X` cancel button and a link to its effects.
     let name = world.player(8401).name.clone();
     gm(&mut world, 1, &format!("getbuffs {name}"));
-    let html = drain(&mut gm_rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("getbuffs html");
+    let html = served_html(&mut gm_rx).expect("getbuffs html");
     assert!(
         !html.contains("My text is missing"),
         "getbuff_skills.htm found"
@@ -240,12 +212,7 @@ fn gm_buff(id: i32) -> Skill {
 fn admin_getbuffs_pages_at_seven() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8402, 100);
-    drain(&mut gm_rx);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8402, model::components::combat::TargetRef(Some(8402)));
+    let mut gm_rx = gm_on_itself(&mut world, 8402);
 
     // Eight buffs → two pages.
     for id in 9601..=9608 {
@@ -256,10 +223,7 @@ fn admin_getbuffs_pages_at_seven() {
 
     let page = |world: &mut World, rx: &mut _, arg: &str| -> String {
         gm(world, 1, arg);
-        drain(rx)
-            .iter()
-            .find_map(|p| decode_npc_html(p))
-            .expect("getbuffs html")
+        served_html(rx).expect("getbuffs html")
     };
 
     let first = page(&mut world, &mut gm_rx, "getbuffs P8402");
@@ -286,19 +250,12 @@ fn admin_viewskilleffects_lists_the_effects() {
         ..gm_buff(9609)
     });
     world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8403, 100);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8403, model::components::combat::TargetRef(Some(8403)));
+    let mut gm_rx = gm_on_itself(&mut world, 8403);
     gm(&mut world, 1, "buff 9609 1");
     drain(&mut gm_rx);
 
     gm(&mut world, 1, "viewskilleffects 8403 9609 1");
-    let html = drain(&mut gm_rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("effects html");
+    let html = served_html(&mut gm_rx).expect("effects html");
     assert!(
         !html.contains("My text is missing"),
         "getbuff_effects.htm found"
@@ -317,69 +274,46 @@ fn admin_viewskilleffects_lists_the_effects() {
     assert!(pkts.iter().all(|p| decode_npc_html(p).is_none()));
 }
 
-/// `//stopbuff <objectId> <skillId>` removes that one buff.
+/// `//stopallbuffs` prompts (`confirmDlg`) and clears every buff on confirm —
+/// but `Creature.stopAllEffects()` keeps passives, the single invariant that
+/// three call sites (`//stopallbuffs`, `//areacancel`, the olympiad's
+/// pre-match strip) share through `expire_active_buffs`. Passives carry grade
+/// penalties and the clan/residence pumps, which Java never clears here.
 #[test]
-fn admin_stopbuff_removes_one() {
+fn stopallbuffs_clears_timed_buffs_after_the_confirm_and_keeps_passives() {
     let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8501, 100);
-    drain(&mut gm_rx);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8501, model::components::combat::TargetRef(Some(8501)));
-
-    gm(&mut world, 1, "buff 1068 1");
-    let has = |w: &World| {
-        w.objects
-            .get_component::<Buffs>(&8501)
-            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 1068))
+    let _gm_rx = ingame_player_access(&mut world, 1, 7831, 100);
+    let entry = |skill_id: i32, passive: bool| model::skill::active_buff::ActiveBuff {
+        displayed: !passive,
+        skill_id,
+        abnormal_type: format!("T{skill_id}"),
+        abnormal_level: 1,
+        expires_at_tick: world.tick + 1000,
+        passive,
+        ..test_buff()
     };
-    assert!(has(&world), "Might applied");
-    gm(&mut world, 1, "stopbuff 8501 1068");
-    assert!(!has(&world), "Might removed by //stopbuff");
-}
-
-/// `//stopallbuffs` prompts (confirmDlg) and clears every buff on confirm.
-#[test]
-fn admin_stopallbuffs_clears_after_confirm() {
-    let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8502, 100);
-    drain(&mut gm_rx);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8502, model::components::combat::TargetRef(Some(8502)));
-
-    gm(&mut world, 1, "buff 1068 1");
-    assert!(pbuffs(&world, 8502) >= 1, "a buff is active");
-
-    // confirmDlg="true": prompts first, no clear yet.
-    gm(&mut world, 1, "stopallbuffs 8502");
-    assert!(pbuffs(&world, 8502) >= 1, "not cleared until confirmed");
-
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+    world.objects.add_components(
+        &7831,
+        Buffs(vec![
+            entry(1204, false), // Wind Walk — timed
+            entry(1078, false), // Concentration — timed
+            entry(313, true),   // a passive, must survive
+        ]),
     );
-    assert_eq!(pbuffs(&world, 8502), 0, "all buffs cleared after confirm");
-}
 
-/// `//setskill <id> <lvl>` grants the skill to the GM themselves.
-#[test]
-fn admin_setskill_adds_to_self() {
-    let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8902, 100);
-    drain(&mut gm_rx);
-    gm(&mut world, 1, "setskill 1177 1");
+    gm(&mut world, 1, "stopallbuffs 7831");
+    assert_eq!(pbuffs(&world, 7831), 3, "not cleared until confirmed");
+    gm_cmd_confirmed(&mut world, "stopallbuffs 7831");
+    let left: Vec<(i32, bool)> = world
+        .comp::<Buffs>(7831)
+        .0
+        .iter()
+        .map(|x| (x.skill_id, x.passive))
+        .collect();
     assert_eq!(
-        world.comp::<SkillBook>(8902).0.get(&1177),
-        Some(&1),
-        "skill added to the GM"
+        left,
+        vec![(313, true)],
+        "only the passive survives //stopallbuffs"
     );
 }
 
@@ -421,13 +355,7 @@ fn admin_sethero_toggles_status_skills_and_aura() {
 
     // //givehero (confirmDlg) → yes → cannot claim (no Olympiad hero list).
     drain(&mut rx);
-    gm(&mut world, 1, "givehero");
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "givehero");
     let msgs: Vec<String> = drain(&mut rx)
         .iter()
         .filter_map(|p| sysmsg_text(p))
@@ -445,8 +373,6 @@ fn admin_sethero_toggles_status_skills_and_aura() {
 #[test]
 fn admin_give_clan_skills_command_grants_targeted_clan() {
     use data::pledge_skill_tree::PledgeSkillLearn;
-    use model::clan::{Clan, ClanMember};
-    use model::components::combat::TargetRef;
 
     let (mut world, _tx, mut db_rx, _link) = admin_world();
     world
@@ -468,46 +394,15 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
 
     let mut rx = ingame_player_access(&mut world, 1, 6500, 100);
     let clan_id = 0x3000_0077;
-    world.clans.insert(
-        clan_id,
-        Clan {
-            id: clan_id,
-            name: "GmClan".into(),
-            leader_id: 6500,
-            level: 8,
-            reputation_score: 0,
-            castle_id: 0,
-            members: vec![ClanMember {
-                level: 80,
-                ..clan_member_p(6500)
-            }],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
-        },
-    );
+    let mut clan = test_clan(clan_id, 6500);
+    clan.members = vec![clan_leader(6500)];
+    world.clans.insert(clan_id, clan);
     world.player_mut(6500).clan_id = clan_id;
     world.objects.add_components(&6500, TargetRef(Some(6500)));
     drain(&mut rx);
     drain_db(&mut db_rx);
 
-    admin::use_admin_command(&mut world, 1, "admin_give_clan_skills", false);
+    gm(&mut world, 1, "give_clan_skills");
 
     assert_eq!(
         world.clans[&clan_id].skills.get(&370),
@@ -541,11 +436,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     t.type_name = "Monster".into();
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8410, 100);
-    // `//buff` needs a creature target; the GM targets itself.
-    world
-        .objects
-        .add_components(&8410, model::components::combat::TargetRef(Some(8410)));
+    let mut gm_rx = gm_on_itself(&mut world, 8410);
     // A buff on the GM (so a self-resolution would be visibly wrong) and one
     // on the mob.
     gm(&mut world, 1, "buff 1068 1"); // Might, on self
@@ -564,10 +455,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
 
     gm(&mut world, 1, "getbuffs");
 
-    let html = drain(&mut gm_rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("getbuffs html");
+    let html = served_html(&mut gm_rx).expect("getbuffs html");
     assert!(
         html.contains("Buffed Mob"),
         "the window names the NPC target, got: {html}"
@@ -584,10 +472,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     // `//getbuffs <playername>` wins over the target (Java's first branch).
     let gm_name = world.player(8410).name.clone();
     gm(&mut world, 1, &format!("getbuffs {gm_name}"));
-    let html = drain(&mut gm_rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("getbuffs by name");
+    let html = served_html(&mut gm_rx).expect("getbuffs by name");
     assert!(
         html.contains("admin_stopbuff 8410 1068"),
         "the named player's buffs, not the target's, got: {html}"
@@ -600,7 +485,6 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
 /// guard — the refusal paths had no cover before, so a swapped id was silent.
 #[test]
 fn give_clan_skills_refuses_with_javas_two_distinct_messages() {
-    use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7821, 100);
     let _clanless_rx = ingame_player_access(&mut world, 2, 7822, 0);
@@ -638,66 +522,12 @@ fn give_clan_skills_refuses_with_javas_two_distinct_messages() {
     );
 }
 
-/// `Creature.stopAllEffects()` keeps passives — the single invariant that three
-/// call sites (`//stopallbuffs`, `//areacancel`, the olympiad's pre-match
-/// strip) now share through `expire_active_buffs`.
-///
-/// Passives carry grade penalties and the clan/residence pumps, which Java
-/// never clears here. Dropping the filter passed the whole suite before this
-/// test existed, so it is pinned at the shared helper's most dangerous edge.
-#[test]
-fn stop_all_buffs_clears_timed_buffs_and_keeps_passives() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7831, 100);
-    let entry = |skill_id: i32, passive: bool| model::skill::active_buff::ActiveBuff {
-        displayed: !passive,
-        skill_id,
-        abnormal_type: format!("T{skill_id}"),
-        abnormal_level: 1,
-        expires_at_tick: world.tick + 1000,
-        passive,
-        ..test_buff()
-    };
-    world.objects.add_components(
-        &7831,
-        Buffs(vec![
-            entry(1204, false), // Wind Walk — timed
-            entry(1078, false), // Concentration — timed
-            entry(313, true),   // a passive, must survive
-        ]),
-    );
-    drain(&mut gm_rx);
-
-    // confirmDlg="true" in the datapack: the command only prompts, and the
-    // DlgAnswer is what actually runs it.
-    gm(&mut world, 1, "stopallbuffs 7831");
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
-
-    let left: Vec<(i32, bool)> = world
-        .objects
-        .get_component::<Buffs>(&7831)
-        .map(|b| b.0.iter().map(|x| (x.skill_id, x.passive)).collect())
-        .unwrap_or_default();
-    assert_eq!(
-        left,
-        vec![(313, true)],
-        "only the passive survives //stopallbuffs"
-    );
-}
-
 /// `//remove_skills` is a *generated* per-character page in Java, not a file:
 /// every row is a `bypass -h admin_remove_skill <id>` for a skill that
 /// character actually knows. The port used to serve the static `skills.htm`,
 /// from which a GM could not pick anything.
 #[test]
 fn admin_remove_skills_generates_the_targets_own_skill_list() {
-    use model::components::combat::TargetRef;
-    use model::components::skills::SkillBook;
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7130, 100);

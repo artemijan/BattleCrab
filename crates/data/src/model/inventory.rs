@@ -740,28 +740,21 @@ mod tests {
     use crate::item_data::kinds::ItemKind;
     use crate::item_data::template::ItemTemplate;
 
-    fn armor(id: i32, body_part: i64) -> ItemTemplate {
+    fn item(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
         ItemTemplate {
-            item_id: id,
-            name: format!("armor{id}"),
-            kind: ItemKind::Armor,
+            item_id,
+            kind,
             body_part,
-            is_stackable: false,
-            is_quest_item: false,
             ..ItemTemplate::for_test()
         }
     }
 
+    fn armor(id: i32, body_part: i64) -> ItemTemplate {
+        item(id, ItemKind::Armor, body_part)
+    }
+
     fn weapon(id: i32, body_part: i64) -> ItemTemplate {
-        ItemTemplate {
-            item_id: id,
-            name: format!("weapon{id}"),
-            kind: ItemKind::Weapon,
-            body_part,
-            is_stackable: false,
-            is_quest_item: false,
-            ..ItemTemplate::for_test()
-        }
+        item(id, ItemKind::Weapon, body_part)
     }
 
     /// The audit note states what actually left, not what was asked for: Java
@@ -1023,23 +1016,10 @@ mod tests {
     fn quest_items_are_excluded_from_the_ordinary_capacity_count() {
         let catalog = ItemData::from_templates(vec![
             ItemTemplate {
-                item_id: 1,
-                name: "quest_item".into(),
-                kind: ItemKind::Etc,
-                body_part: item_data::SLOT_NONE,
-                is_stackable: false,
                 is_quest_item: true,
-                ..ItemTemplate::for_test()
+                ..item(1, ItemKind::Etc, item_data::SLOT_NONE)
             },
-            ItemTemplate {
-                item_id: 2,
-                name: "ordinary_item".into(),
-                kind: ItemKind::Etc,
-                body_part: item_data::SLOT_NONE,
-                is_stackable: false,
-                is_quest_item: false,
-                ..ItemTemplate::for_test()
-            },
+            item(2, ItemKind::Etc, item_data::SLOT_NONE),
         ]);
         let mut inv = Inventory::new();
         inv.add_item(&catalog, 100, 1, 1);
@@ -1054,13 +1034,8 @@ mod tests {
     #[test]
     fn etc_items_are_never_equipped() {
         let catalog = ItemData::from_templates(vec![ItemTemplate {
-            item_id: 57,
-            name: "Adena".into(),
-            kind: ItemKind::Etc,
-            body_part: item_data::SLOT_NONE,
             is_stackable: true,
-            is_quest_item: false,
-            ..ItemTemplate::for_test()
+            ..item(57, ItemKind::Etc, item_data::SLOT_NONE)
         }]);
         let mut inv = Inventory::new();
         let oid = inv.add_item(&catalog, 1, 57, 100);

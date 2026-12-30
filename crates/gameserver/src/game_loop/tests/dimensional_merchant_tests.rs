@@ -23,7 +23,8 @@ fn merchant_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) 
     (world, db_rx, rx, NPC_OID)
 }
 
-fn event(world: &mut World, event: &str) {
+/// The merchant's own bypass, which names no NPC.
+fn ask_merchant(world: &mut World, event: &str) {
     bypass(world, 1, &format!("Script DimensionalMerchant {event}"));
 }
 
@@ -59,7 +60,7 @@ fn withdraw(world: &mut World, num: i32, char_id: i32, count: i64) {
 fn an_empty_mailbox_says_so() {
     let (mut world, _db, mut rx, _npc) = merchant_world();
     mailbox(&mut world, &[]);
-    event(&mut world, "getDimensonalItem");
+    ask_merchant(&mut world, "getDimensonalItem");
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THERE_ARE_NO_MORE_DIMENSIONAL_ITEMS_TO_BE_FOUND
@@ -70,7 +71,7 @@ fn an_empty_mailbox_says_so() {
 fn the_mailbox_lists_its_items() {
     let (mut world, _db, mut rx, _npc) = merchant_world();
     mailbox(&mut world, &[(1, 57, 500), (2, 1060, 3)]);
-    event(&mut world, "getDimensonalItem");
+    ask_merchant(&mut world, "getDimensonalItem");
     let out = drain(&mut rx);
     let list = out
         .iter()
@@ -80,14 +81,16 @@ fn the_mailbox_lists_its_items() {
     assert_eq!(i64::from_le_bytes(list[7..15].try_into().unwrap()), 1);
 }
 
+/// A part leaves the rest in the box, in the table too; the rest empties it.
 #[test]
-fn withdrawing_part_keeps_the_rest() {
+fn a_withdraw_takes_what_it_names() {
     let (mut world, mut db, mut rx, _npc) = merchant_world();
     mailbox(&mut world, &[(4, 1060, 5)]);
+    let list_shown = |out: &[Vec<u8>]| got(out, server_packets::opcodes::EX_GET_PREMIUM_ITEM_LIST);
+
     withdraw(&mut world, 4, PLAYER, 2);
     assert_eq!(count_of_item(&world, PLAYER, 1060), 2);
-    let left = world.comp::<PremiumItems>(PLAYER).0[&4].count;
-    assert_eq!(left, 3);
+    assert_eq!(world.comp::<PremiumItems>(PLAYER).0[&4].count, 3);
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdatePremiumItem {
@@ -98,17 +101,10 @@ fn withdrawing_part_keeps_the_rest() {
     )));
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S2_S1));
-    assert!(
-        out.iter()
-            .any(|p| is_ex(p, server_packets::opcodes::EX_GET_PREMIUM_ITEM_LIST))
-    );
-}
+    assert!(list_shown(&out));
 
-#[test]
-fn withdrawing_all_empties_the_mailbox() {
-    let (mut world, mut db, mut rx, _npc) = merchant_world();
-    mailbox(&mut world, &[(4, 1060, 5)]);
-    withdraw(&mut world, 4, PLAYER, 5);
+    withdraw(&mut world, 4, PLAYER, 3);
+    assert_eq!(count_of_item(&world, PLAYER, 1060), 5);
     assert!(world.comp::<PremiumItems>(PLAYER).0.is_empty());
     assert!(
         drain_db(&mut db)
@@ -122,21 +118,17 @@ fn withdrawing_all_empties_the_mailbox() {
 }
 
 #[test]
-fn a_coupon_buys_a_minion_necklace() {
+fn a_minion_necklace_costs_a_coupon() {
     let (mut world, _db, mut rx, _npc) = merchant_world();
+    ask_merchant(&mut world, "toyKnight");
+    assert_eq!(count_of_item(&world, PLAYER, 14061), 0);
+    assert!(any_html(&mut rx).contains("sufficient Minion Coupons"));
+
     inventory::add_inventory_item(&mut world, PLAYER, COUPON, 1).unwrap();
-    event(&mut world, "whiteWeasel");
+    ask_merchant(&mut world, "whiteWeasel");
     assert_eq!(count_of_item(&world, PLAYER, COUPON), 0);
     assert_eq!(count_of_item(&world, PLAYER, WEASEL), 1);
     assert!(any_html(&mut rx).contains("Thank you for your patronage"));
-}
-
-#[test]
-fn no_coupon_no_necklace() {
-    let (mut world, _db, mut rx, _npc) = merchant_world();
-    event(&mut world, "toyKnight");
-    assert_eq!(count_of_item(&world, PLAYER, 14061), 0);
-    assert!(any_html(&mut rx).contains("sufficient Minion Coupons"));
 }
 
 /// Nothing moves on a refused withdraw. A count the slot cannot pay is dropped

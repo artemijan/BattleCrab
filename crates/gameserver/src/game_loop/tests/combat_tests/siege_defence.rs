@@ -58,24 +58,31 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     assert!(!world.geo.doors.is_open(24190001), "and closed");
 }
 
+/// Castle 3's gate at (100, 0) with `hp` left, inside its siege zone; the siege
+/// runs or there is none.
+fn gate_in_the_siege_zone(siege_runs: bool, hp: i32) -> (World, i32) {
+    let (mut world, ..) = combat_test_world();
+    insert_siege_zone(&mut world, 3, 0, 2000, -1000, 1000);
+    if siege_runs {
+        let mut siege = model::siege::Siege::new(3);
+        siege.in_progress = true;
+        world.sieges.insert(3, siege);
+    }
+    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
+        &mut world,
+        test_door(24190001, data::door_data::DoorOpenMethod::None),
+    );
+    world.comp_mut::<model::door::Door>(gate).current_hp = hp;
+    (world, gate)
+}
+
 /// DoorAction end to end: click a siege door to target it, then attack it —
 /// the swing damages the gate and eventually breaks it. Makes
 /// siege::damage_door reachable in-game.
 #[test]
 fn siege_door_can_be_targeted_and_breached_by_attack() {
-    use data::door_data::DoorOpenMethod;
     use model::door::Door;
-    use model::siege::Siege;
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
-    let mut siege = Siege::new(3);
-    siege.in_progress = true;
-    world.sieges.insert(3, siege);
-    let door = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(24190001, DoorOpenMethod::None),
-    );
-    world.comp_mut::<Door>(door).current_hp = 50; // a few swings to breach
+    let (mut world, door) = gate_in_the_siege_zone(true, 50); // a few swings to breach
     let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0); // within melee reach of the gate
 
     // Click the door → it becomes the target.
@@ -118,20 +125,9 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
 /// "out of range", then the auto-repeat swing loop breaches it on arrival.
 #[test]
 fn siege_door_out_of_reach_chases_and_breaches() {
-    use data::door_data::DoorOpenMethod;
     use model::components::space::Movement;
     use model::door::Door;
-    use model::siege::Siege;
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    insert_siege_zone(&mut world, 3, 0, 2000, -1000, 1000); // covers the gate at (100, 0)
-    let mut siege = Siege::new(3);
-    siege.in_progress = true;
-    world.sieges.insert(3, siege);
-    let door = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(24190001, DoorOpenMethod::None),
-    );
-    world.comp_mut::<Door>(door).current_hp = 50;
+    let (mut world, door) = gate_in_the_siege_zone(true, 50);
     let mut rx = ingame_caster(&mut world, 1, 3001, 900, 0); // well out of reach of the gate
 
     // Ctrl-attack from out of reach → a chase begins, no out-of-range message.
@@ -178,78 +174,39 @@ fn siege_door_out_of_reach_chases_and_breaches() {
 
 /// A plain double-click engages a siege gate: the first `Action` selects it,
 /// the second (already targeted, non-shift) starts the swing — the
-/// `DoorAction` attack path, not just the Ctrl-forced `AttackRequest`.
+/// `DoorAction` attack path, not just the Ctrl-forced `AttackRequest`. Outside
+/// a siege the second click just re-selects it, never attacks.
 #[test]
-fn siege_door_second_action_click_starts_attack() {
-    use data::door_data::DoorOpenMethod;
+fn a_second_click_attacks_a_door_only_under_siege() {
     use model::door::Door;
-    use model::siege::Siege;
-    let (mut world, ..) = combat_test_world();
-    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
-    let mut siege = Siege::new(3);
-    siege.in_progress = true;
-    world.sieges.insert(3, siege);
-    let door = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(24190001, DoorOpenMethod::None),
-    );
-    world.comp_mut::<Door>(door).current_hp = 5000;
-    let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0); // within melee reach
+    for siege_runs in [true, false] {
+        let (mut world, door) = gate_in_the_siege_zone(siege_runs, 5000);
+        let hp = |world: &World| world.comp::<Door>(door).current_hp;
+        let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0); // within melee reach
 
-    // First click just selects — no damage.
-    handle_action(&mut world, 1, &action_body(door, 0));
-    assert_eq!(world.comp::<TargetRef>(3001).0, Some(door), "door targeted");
-    assert_eq!(
-        world.comp::<Door>(door).current_hp,
-        5000,
-        "selecting doesn't damage"
-    );
-    drain(&mut rx);
+        // First click just selects — no damage.
+        handle_action(&mut world, 1, &action_body(door, 0));
+        assert_eq!(world.comp::<TargetRef>(3001).0, Some(door), "door targeted");
+        assert_eq!(hp(&world), 5000, "selecting doesn't damage");
+        let swung = |pkts: &[Vec<u8>]| pkts.iter().any(|p| p[0] == server_packets::opcodes::ATTACK);
+        assert!(!swung(&drain(&mut rx)), "nor swings");
 
-    // Second click on the already-targeted gate engages it.
-    handle_action(&mut world, 1, &action_body(door, 0));
-    let pkts = drain(&mut rx);
-    assert!(
-        pkts.iter().any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "swing broadcast on the second click"
-    );
-    // The damage lands at `timeToHit`, not at swing start (Java `doAttack`
-    // schedules `onHitTimeNotDual`).
-    assert_eq!(
-        world.comp::<Door>(door).current_hp,
-        5000,
-        "nothing lands at swing start"
-    );
-    advance_ticks(&mut world, 20);
-    assert!(
-        world.comp::<Door>(door).current_hp < 5000,
-        "gate took damage at hit time"
-    );
-}
-
-/// A door is only engageable while its castle is under siege: outside a siege
-/// a repeated `Action` click just re-selects it, never attacks.
-#[test]
-fn door_click_does_not_attack_outside_siege() {
-    use data::door_data::DoorOpenMethod;
-    use model::door::Door;
-    let (mut world, ..) = combat_test_world();
-    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // zone present, but no active siege
-    let door = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(24190001, DoorOpenMethod::None),
-    );
-    world.comp_mut::<Door>(door).current_hp = 5000;
-    let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0);
-
-    handle_action(&mut world, 1, &action_body(door, 0));
-    handle_action(&mut world, 1, &action_body(door, 0));
-    let pkts = drain(&mut rx);
-    assert!(
-        !pkts.iter().any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "no swing without an active siege"
-    );
-    assert_eq!(world.comp::<Door>(door).current_hp, 5000, "gate untouched");
+        handle_action(&mut world, 1, &action_body(door, 0));
+        assert_eq!(
+            swung(&drain(&mut rx)),
+            siege_runs,
+            "a swing on the second click only with a siege on: {siege_runs}"
+        );
+        // The damage lands at `timeToHit`, not at swing start (Java `doAttack`
+        // schedules `onHitTimeNotDual`).
+        assert_eq!(hp(&world), 5000, "nothing lands at swing start");
+        advance_ticks(&mut world, 20);
+        assert_eq!(
+            hp(&world) < 5000,
+            siege_runs,
+            "damage at hit time only with a siege on: {siege_runs}"
+        );
+    }
 }
 
 /// Control towers are attackable during a siege; destroying one decrements the
@@ -305,7 +262,6 @@ fn siege_control_tower_destruction_decrements_the_count() {
 #[test]
 fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     use crate::game_loop::npc;
-    use model::clan::{Clan, ClanMember};
     use model::siege::{Siege, SiegeClanType};
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -320,35 +276,8 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     world.clans.insert(
         700,
         Clan {
-            id: 700,
-            name: "Attackers".into(),
-            leader_id: 3001,
-            level: 5,
-            reputation_score: 0,
-            castle_id: 0,
-            members: vec![ClanMember {
-                level: 40,
-                ..clan_member_p(3001)
-            }],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            members: vec![clan_leader(3001)],
+            ..test_clan(700, 3001)
         },
     );
     let mut siege = Siege::new(3);
@@ -395,9 +324,8 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     ));
 }
 
-/// Register a stationed siege guard (`Defender`, npc 35085) in a running siege
-/// for castle 3, plus an attacker clan (700, owns no castle) whose member is
-/// `player_oid`. Returns the guard oid.
+/// A running siege of castle 3, its roster empty, and one siege guard
+/// (`Defender`, npc 35085) at `(gx, gy)`.
 fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
     use model::siege::Siege;
     insert_siege_zone(world, 3, -2000, 2000, -2000, 2000);
@@ -415,40 +343,14 @@ fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
     add_test_npc(world, guard_oid, 35085, "Defender", 75, gx, gy, 0);
 }
 
+/// Clan 700 "Attackers", which owns no castle, led by `player_oid`.
 fn attacker_clan(world: &mut World, player_oid: i32) {
-    use model::clan::{Clan, ClanMember};
     world.clans.insert(
         700,
         Clan {
-            id: 700,
             name: "Attackers".into(),
-            leader_id: player_oid,
-            level: 5,
-            reputation_score: 0,
-            castle_id: 0,
-            members: vec![ClanMember {
-                level: 40,
-                ..clan_member(player_oid, "P")
-            }],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            members: vec![clan_leader(player_oid)],
+            ..test_clan(700, player_oid)
         },
     );
     world.player_mut(player_oid).clan_id = 700;
@@ -581,11 +483,15 @@ fn siege_guard_aggros_intruding_attacker() {
 /// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so upstream the advanced
 /// camp takes `value/2 + value` — 1.5x, making the noble-only skill *worse*
 /// than the basic one. The port halves: a Java bug fixed (plan F16).
+///
+/// The halving is inside the status, so `Creature.reduceCurrentHp` still
+/// reports the whole hit: `sendDamageMessage((int) amount)` reads the unhalved
+/// amount.
 #[test]
-fn an_advanced_headquarters_takes_half_damage() {
+fn an_advanced_headquarters_takes_half_damage_and_reports_it_whole() {
     use model::components::player::AdvancedHeadquarter;
 
-    let hp_after_hit = |advanced: bool| -> f64 {
+    for (advanced, hp_left) in [(false, 900.0), (true, 950.0)] {
         let (mut world, ..) = test_world();
         let flag = NPC_OID;
         add_test_npc(&mut world, flag, 35062, "Monster", 60, 100, 100, 0);
@@ -598,39 +504,15 @@ fn an_advanced_headquarters_takes_half_damage() {
             world.objects.add_components(&flag, AdvancedHeadquarter);
         }
         let _rx = ingame_player(&mut world, 1, 3001, 100, 100, 0);
-        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, combat::DamageHit::SKILL);
-        hp_of(&world, flag)
-    };
-
-    assert_eq!(hp_after_hit(false), 900.0, "a basic camp takes it all");
-    assert_eq!(
-        hp_after_hit(true),
-        950.0,
-        "an advanced camp takes half — not 1.5x, which is Java's missing-else bug"
-    );
-}
-
-/// `SiegeFlagStatus.reduceHp` halves inside the status, so
-/// `Creature.reduceCurrentHp` still reports the whole hit:
-/// `sendDamageMessage((int) amount)` reads the unhalved amount.
-#[test]
-fn an_advanced_headquarters_reports_the_whole_hit() {
-    use model::components::player::AdvancedHeadquarter;
-
-    let (mut world, ..) = test_world();
-    let flag = NPC_OID;
-    add_test_npc(&mut world, flag, 35062, "Monster", 60, 100, 100, 0);
-    {
-        let v = world.vitals_mut(flag);
-        v.max_hp = 1000;
-        v.cur_hp = 1000.0;
+        let reported =
+            combat::npc_receive_damage(&mut world, flag, 3001, 100.0, combat::DamageHit::SKILL);
+        assert_eq!(hp_of(&world, flag), hp_left, "advanced: {advanced}");
+        assert_eq!(
+            reported,
+            Some(100.0),
+            "the message reports the whole hit; advanced: {advanced}"
+        );
     }
-    world.objects.add_components(&flag, AdvancedHeadquarter);
-    let _rx = ingame_player(&mut world, 1, 3001, 100, 100, 0);
-    let reported =
-        combat::npc_receive_damage(&mut world, flag, 3001, 100.0, combat::DamageHit::SKILL);
-    assert_eq!(reported, Some(100.0), "the message reports the whole hit");
-    assert_eq!(hp_of(&world, flag), 950.0, "the camp loses half");
 }
 
 // ---------------------------------------------------------------------------

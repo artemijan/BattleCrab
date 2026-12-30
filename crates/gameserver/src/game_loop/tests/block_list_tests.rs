@@ -51,7 +51,7 @@ fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
     let (mut rx_a, mut rx_b) = two_players(&mut world);
     drain(&mut rx_a);
     drain(&mut rx_b);
-    while db_rx.try_recv().is_ok() {}
+    drain_db(&mut db_rx);
 
     block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2002")));
 
@@ -73,10 +73,7 @@ fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
         "the blocked player is told, if online"
     );
 
-    let mut cmds = Vec::new();
-    while let Ok(c) = db_rx.try_recv() {
-        cmds.push(c);
-    }
+    let cmds = drain_db(&mut db_rx);
     assert_eq!(
         cmds.iter()
             .filter(|c| matches!(
@@ -98,10 +95,7 @@ fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
         ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::S1_HAS_BEEN_REMOVED_FROM_YOUR_IGNORE_LIST]
     );
-    let mut cmds = Vec::new();
-    while let Ok(c) = db_rx.try_recv() {
-        cmds.push(c);
-    }
+    let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(
         c,
         DbCommand::DeleteBlock {
@@ -111,92 +105,99 @@ fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
     )));
 }
 
-/// Java's refusal set, each with its own answer.
+/// `RequestBlock` runs the same refusals for BLOCK and UNBLOCK before it reads
+/// the list, each with its own answer.
 #[test]
-fn the_block_refusals_each_have_their_own_answer() {
-    let (mut world, ..) = test_world();
-    let (mut rx_a, _rx_b) = two_players(&mut world);
+fn block_and_unblock_refuse_the_same_names() {
+    for kind in [BLOCK, UNBLOCK] {
+        let (mut world, ..) = test_world();
+        let (mut rx_a, _rx_b) = two_players(&mut world);
+        let mut answers = |world: &mut World, name: &str| {
+            drain(&mut rx_a);
+            block_list::handle_request_block(world, 1, &block_body(kind, Some(name)));
+            drain(&mut rx_a)
+        };
 
-    // Unknown name — deliberately indistinguishable from a hidden character.
-    drain(&mut rx_a);
-    block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("Nobody")));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST]
-    );
+        // Unknown name — deliberately indistinguishable from a hidden character.
+        assert_eq!(
+            ids_after_opcode(&answers(&mut world, "Nobody"), opcodes::SYSTEM_MESSAGE),
+            vec![sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST],
+            "kind {kind}"
+        );
 
-    // A GM cannot be blocked. `GameData::for_test` ships `AdminData::empty()`,
-    // where *no* access level is a GM — so the real table has to be loaded or
-    // this case silently exercises the ordinary-player path instead.
-    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world.player_mut(2002).access_level = world.data.admin.highest_level();
-    assert!(
-        world.player(2002).is_gm(&world.data),
-        "fixture check: the target really is a GM"
-    );
-    drain(&mut rx_a);
-    block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2002")));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM]
-    );
-    assert!(!block_list::is_blocked(&world, 2001, 2002));
-    world.player_mut(2002).access_level = 0;
+        // Naming yourself: Java returns with **no** message at all.
+        assert!(answers(&mut world, "P2001").is_empty(), "kind {kind}: self");
+        assert!(!block_list::is_blocked(&world, 2001, 2001));
 
-    // Blocking yourself: Java returns with **no** message at all.
-    drain(&mut rx_a);
-    block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2001")));
-    assert!(
-        drain(&mut rx_a).is_empty(),
-        "self-block is silently ignored"
-    );
-    assert!(!block_list::is_blocked(&world, 2001, 2001));
+        // A GM cannot be blocked. `GameData::for_test` ships `AdminData::empty()`,
+        // where *no* access level is a GM — so the real table has to be loaded or
+        // this case silently exercises the ordinary-player path instead.
+        world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+        world.player_mut(2002).access_level = world.data.admin.highest_level();
+        assert!(
+            world.player(2002).is_gm(&world.data),
+            "fixture check: the target really is a GM"
+        );
+        assert_eq!(
+            ids_after_opcode(&answers(&mut world, "P2002"), opcodes::SYSTEM_MESSAGE),
+            vec![sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM],
+            "kind {kind}"
+        );
+        assert!(!block_list::is_blocked(&world, 2001, 2002));
+        world.player_mut(2002).access_level = 0;
 
-    // Unblocking someone who is not blocked answers SM 144.
-    drain(&mut rx_a);
-    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2002")));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::THAT_IS_AN_INCORRECT_TARGET]
-    );
+        // Unblocking someone who is not blocked answers SM 144.
+        if kind == UNBLOCK {
+            assert_eq!(
+                ids_after_opcode(&answers(&mut world, "P2002"), opcodes::SYSTEM_MESSAGE),
+                vec![sm_ids::THAT_IS_AN_INCORRECT_TARGET]
+            );
+        }
+    }
 }
 
 /// `ALLBLOCK`/`ALLUNBLOCK` drive message-refusal mode — the `isBlockAll` half
-/// of `isBlocked`, which blocks everyone while the list itself stays empty.
-/// That combination is the reason `is_blocked` exists.
+/// of `isBlocked`, which blocks everyone while the stored list stays empty.
+/// For an owner who is online the static lookup is `isBlocked` too.
+/// `Player.setMessageRefusal` sends `EtcStatusUpdate` after the system
+/// message, with mask bit 1 (the chat-block icon) following the flag.
 #[test]
 fn all_block_blocks_everyone_without_touching_the_list() {
     let (mut world, ..) = test_world();
     let (mut rx_a, _rx_b) = two_players(&mut world);
     drain(&mut rx_a);
+    assert!(!block_list::is_in_block_list_by_id(&world, 2001, 2002));
 
-    block_list::handle_request_block(&mut world, 1, &block_body(ALLBLOCK, None));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::MESSAGE_REFUSAL_MODE]
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&2001)
-            .is_some_and(|f| f.message_refusal && !f.silence),
-        "ALLBLOCK sets message refusal, not the GM's silence mode"
-    );
-    assert!(
-        block_list::is_blocked(&world, 2001, 2002),
-        "refusal mode blocks a player who is not on the list"
-    );
-    assert!(
-        !block_list::is_in_block_list(&world, 2001, 2002),
-        "…and the persisted list is still empty"
-    );
+    for (kind, on, sm) in [
+        (ALLBLOCK, true, sm_ids::MESSAGE_REFUSAL_MODE),
+        (ALLUNBLOCK, false, sm_ids::MESSAGE_ACCEPTANCE_MODE),
+    ] {
+        block_list::handle_request_block(&mut world, 1, &block_body(kind, None));
 
-    block_list::handle_request_block(&mut world, 1, &block_body(ALLUNBLOCK, None));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::MESSAGE_ACCEPTANCE_MODE]
-    );
-    assert!(!block_list::is_blocked(&world, 2001, 2002));
+        let pkts = drain(&mut rx_a);
+        assert_eq!(ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE), vec![sm]);
+        let at = |opcode: u8| pkts.iter().position(|p| p[0] == opcode);
+        let sm_at = at(opcodes::SYSTEM_MESSAGE).expect("system message");
+        // 0xF9 = `EtcStatusUpdate`, the opcode `etc_status_mask` reads.
+        let etc_at = at(0xF9).expect("EtcStatusUpdate");
+        assert!(sm_at < etc_at, "message first, then the icon refresh");
+        let icon = etc_status_mask(&pkts).map(|m| m & 1);
+        assert_eq!(icon, Some(u8::from(on)), "the icon, on = {on}");
+
+        let flags = world.comp::<AdminFlags>(2001);
+        assert_eq!(flags.message_refusal, on);
+        assert!(!flags.silence, "not the GM's silence mode");
+        assert_eq!(
+            block_list::is_blocked(&world, 2001, 2002),
+            on,
+            "a player who is not on the list, on = {on}"
+        );
+        assert_eq!(block_list::is_in_block_list_by_id(&world, 2001, 2002), on);
+        assert!(
+            !block_list::is_in_block_list(&world, 2001, 2002),
+            "the stored list stays empty"
+        );
+    }
 }
 
 /// `BLOCKLIST` answers with the names, sorted so the window does not reshuffle.
@@ -335,73 +336,6 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     world.block_lists.insert(2002, [2003].into_iter().collect());
     on_packet(&mut world, 1, mail);
     assert_eq!(world.mail.inbox(2002).len(), 1);
-}
-
-/// For an owner who is online the static lookup is `isBlocked`: message-refusal
-/// mode answers for everyone while the stored list stays empty.
-#[test]
-fn the_static_lookup_reads_refusal_mode_for_an_online_owner() {
-    let (mut world, ..) = test_world();
-    let (_rx_a, _rx_b) = two_players(&mut world);
-    assert!(!block_list::is_in_block_list_by_id(&world, 2002, 2001));
-
-    block_list::handle_request_block(&mut world, 2, &block_body(ALLBLOCK, None));
-    assert!(
-        !block_list::is_in_block_list(&world, 2002, 2001),
-        "the stored list stays empty"
-    );
-    assert!(block_list::is_in_block_list_by_id(&world, 2002, 2001));
-}
-
-/// `Player.setMessageRefusal` sends `EtcStatusUpdate` after the system message,
-/// with mask bit 1 following the flag.
-#[test]
-fn the_block_all_toggle_refreshes_the_chat_block_icon() {
-    let (mut world, ..) = test_world();
-    let (mut rx_a, _rx_b) = two_players(&mut world);
-    drain(&mut rx_a);
-
-    for (kind, bit) in [(ALLBLOCK, 1), (ALLUNBLOCK, 0)] {
-        block_list::handle_request_block(&mut world, 1, &block_body(kind, None));
-        let pkts = drain(&mut rx_a);
-        let sm_at = pkts
-            .iter()
-            .position(|p| p[0] == opcodes::SYSTEM_MESSAGE)
-            .expect("system message");
-        // 0xF9 = `EtcStatusUpdate`, the opcode `etc_status_mask` reads.
-        let etc_at = pkts
-            .iter()
-            .position(|p| p[0] == 0xF9)
-            .expect("EtcStatusUpdate");
-        assert!(sm_at < etc_at, "message first, then the icon refresh");
-        assert_eq!(etc_status_mask(&pkts).map(|m| m & 1), Some(bit));
-    }
-}
-
-/// `RequestBlock` runs the same refusals for UNBLOCK as for BLOCK before it
-/// reads the list: unknown name, GM, self (silent).
-#[test]
-fn unblock_runs_the_same_refusals_as_block() {
-    let (mut world, ..) = test_world();
-    let (mut rx_a, _rx_b) = two_players(&mut world);
-
-    drain(&mut rx_a);
-    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("Nobody")));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST]
-    );
-
-    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2001")));
-    assert!(drain(&mut rx_a).is_empty(), "naming yourself is silent");
-
-    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world.player_mut(2002).access_level = world.data.admin.highest_level();
-    block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2002")));
-    assert_eq!(
-        ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::YOU_MAY_NOT_IMPOSE_A_BLOCK_ON_A_GM]
-    );
 }
 
 /// A blocked character who is offline is shown under the stored spelling of

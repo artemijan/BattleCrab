@@ -12,7 +12,6 @@ use crate::game_loop::siege::{handle_mercenary_confirm, use_mercenary_ticket};
 use data::castle_siege_guards::SiegeGuardHolder;
 use data::model::Player;
 use data::model::clan::Clan;
-use data::zone_data::{Zone, ZoneKind};
 
 const CASTLE: i32 = 3;
 const LORD: i32 = 9601;
@@ -21,28 +20,6 @@ const CLAN: i32 = 77;
 /// Gludio's "Greater Mercenary Posting Ticket (Sword/Stationary)" pair.
 const TICKET: i32 = 6038;
 const GUARD_NPC: i32 = 35030;
-
-fn siege_zone(castle_id: i32) -> Zone {
-    Zone {
-        id: 0,
-        name: format!("test_siege_{castle_id}"),
-        castle_id,
-        sayune_map_id: -1,
-        ..test_zone(
-            ZoneKind::Siege,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1: -2000,
-                    x2: 2000,
-                    y1: -2000,
-                    y2: 2000,
-                },
-                min_z: -2000,
-                max_z: 2000,
-            },
-        )
-    }
-}
 
 /// A castle owned by `CLAN`, its siege zone, one guard row, and a lord standing
 /// inside with a ticket and the `CS_MERCENARIES` privilege.
@@ -56,7 +33,7 @@ fn merc_world_db(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>
     let (mut world, _tx, db_rx, _link) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4600_0000..0x4600_0200;
-    world.data.zone_data.insert(siege_zone(CASTLE));
+    insert_siege_zone(&mut world, CASTLE, -2000, 2000, -2000, 2000);
     world
         .data
         .castle_siege_guards
@@ -70,37 +47,11 @@ fn merc_world_db(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>
     world.castles = vec![castle_row(CASTLE, "Giran")];
     // Ownership lives on the clan (`Clan.castle_id`), which is what the
     // handler's `owns` check reads.
-    world.clans.insert(
-        CLAN,
-        Clan {
-            id: CLAN,
-            name: "Owners".into(),
-            leader_id: LORD,
-            level: 5,
-            reputation_score: 0,
-            castle_id: CASTLE,
-            members: Vec::new(),
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
-        },
-    );
+    let clan = Clan {
+        castle_id: CASTLE,
+        ..test_clan(CLAN, LORD)
+    };
+    world.clans.insert(CLAN, clan);
 
     let rx = ingame_player(&mut world, CID, LORD, 0, 0, 0);
     if let Some(p) = world.objects.get_component_mut::<Player>(&LORD) {

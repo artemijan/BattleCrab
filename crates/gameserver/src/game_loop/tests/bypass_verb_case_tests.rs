@@ -138,10 +138,7 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
         1,
         &format!("npc_{NPC_OID}_Link fisherman/fishing_manual002.htm"),
     );
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the link page is sent");
+    let html = served_html(&mut rx).expect("the link page is sent");
     assert!(
         html.contains("Fishing Manual"),
         "served the requested page, got: {html}"
@@ -162,29 +159,13 @@ fn an_npc_scoped_link_refuses_a_page_outside_the_whitelist() {
         1,
         &format!("npc_{NPC_OID}_Link merchant/30097.htm"),
     );
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("a window is still sent");
+    let html = served_html(&mut rx).expect("a window is still sent");
     assert!(html.is_empty(), "off-whitelist page is not served: {html}");
 }
 
 // ---------------------------------------------------------------------------
 // `player_help` and `TerritoryStatus` (measured-gaps rows 7 and 8)
 // ---------------------------------------------------------------------------
-
-/// The text a `NpcHtmlMessage` carries: opcode, object id, then the string.
-fn html_body(pkt: &[u8]) -> String {
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    let _object_id = r.read_i32().unwrap();
-    r.read_string().unwrap()
-}
-
-fn html_packet(pkts: &[Vec<u8>]) -> Option<String> {
-    pkts.iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .map(|p| html_body(p))
-}
 
 /// `bypasshandlers/PlayerHelp` — the help book's pages link to each other
 /// through this bypass, and 92 files under `data/html/help/` use it. It was
@@ -197,7 +178,7 @@ fn player_help_opens_a_help_page() {
 
     bypass(&mut world, 1, "player_help 7100.htm");
 
-    let html = html_packet(&drain(&mut rx)).expect("the page opens");
+    let html = served_html(&mut rx).expect("the page opens");
     assert!(!html.is_empty(), "and carries the file's text");
 }
 
@@ -237,7 +218,7 @@ fn player_help_refuses_a_traversal_path() {
     bypass(&mut world, 1, "player_help ../../config/Server.ini");
 
     assert!(
-        html_packet(&drain(&mut rx)).is_none(),
+        served_html(&mut rx).is_none(),
         "nothing is served for a traversal attempt"
     );
 }
@@ -253,7 +234,7 @@ fn territory_status_answers_for_an_unowned_castle() {
 
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_TerritoryStatus"));
 
-    let html = html_packet(&drain(&mut rx)).expect("the page opens");
+    let html = served_html(&mut rx).expect("the page opens");
     // `territorynoclan.htm` — Java's other branch, and it words itself
     // differently from the owned page.
     assert!(
@@ -277,45 +258,22 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
     // The NPC sits at (0,0,0); `findNearestCastle` picks whichever that is.
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];
-    let mut clan = Clan {
-        id: 900,
+    let clan = Clan {
         name: "Holders".into(),
-        leader_id: 4242,
-        level: 5,
-        reputation_score: 0,
         castle_id,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
+        members: vec![model::clan::ClanMember {
+            level: 80,
+            power_grade: 1,
+            ..clan_member(4242, "Lordy")
+        }],
+        ..test_clan(900, 4242)
     };
-    clan.members.push(model::clan::ClanMember {
-        level: 80,
-        power_grade: 1,
-        ..clan_member(4242, "Lordy")
-    });
     world.clans.insert(900, clan);
     drain(&mut rx);
 
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_TerritoryStatus"));
 
-    let html = html_packet(&drain(&mut rx)).expect("the page opens");
+    let html = served_html(&mut rx).expect("the page opens");
     assert!(html.contains("Lordy"), "the lord is named: {html}");
     assert!(html.contains("Holders"), "and their clan: {html}");
     assert!(html.contains("Giran"), "and the castle: {html}");

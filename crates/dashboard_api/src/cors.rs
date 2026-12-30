@@ -140,90 +140,56 @@ mod tests {
     }
 
     #[test]
-    fn allows_the_apex_domain_and_subdomains() {
+    fn a_domain_rule_allows_the_domain_and_its_subdomains_over_https() {
         let p = policy();
-        assert!(p.allows("https://battlecrab.com"));
-        assert!(p.allows("https://www.battlecrab.com"));
-        assert!(p.allows("https://api.battlecrab.com"));
-        assert!(p.allows("https://static.battlecrab.com"));
-        assert!(p.allows("https://deep.nested.battlecrab.com"));
-    }
-
-    #[test]
-    fn rejects_lookalike_domains() {
-        let p = policy();
-        // The whole point: a plain ends_with() would accept these.
-        assert!(!p.allows("https://evilbattlecrab.com"));
-        assert!(!p.allows("https://notbattlecrab.com"));
-        assert!(!p.allows("https://xbattlecrab.com"));
-    }
-
-    #[test]
-    fn rejects_the_domain_as_a_prefix_of_someone_elses() {
-        let p = policy();
-        assert!(!p.allows("https://battlecrab.com.evil.example"));
-        assert!(!p.allows("https://battlecrab.company"));
-    }
-
-    #[test]
-    fn rejects_plain_http_for_the_domain_rule() {
-        let p = policy();
-        assert!(!p.allows("http://battlecrab.com"));
-        assert!(!p.allows("http://www.battlecrab.com"));
-    }
-
-    #[test]
-    fn rejects_other_schemes_and_junk() {
-        let p = policy();
-        assert!(!p.allows("null"));
-        assert!(!p.allows(""));
-        assert!(!p.allows("   "));
-        assert!(!p.allows("battlecrab.com"));
-        assert!(!p.allows("file://battlecrab.com"));
-        assert!(!p.allows("ftp://battlecrab.com"));
-        assert!(!p.allows("https://"));
-    }
-
-    #[test]
-    fn rejects_origins_carrying_more_than_scheme_host_port() {
-        let p = policy();
-        assert!(!p.allows("https://evil.example/https://battlecrab.com"));
-        assert!(!p.allows("https://battlecrab.com/path"));
-        assert!(!p.allows("https://battlecrab.com?x=1"));
-        assert!(!p.allows("https://battlecrab.com#f"));
-        assert!(!p.allows("https://user@battlecrab.com"));
-        assert!(!p.allows("https://evil.example@battlecrab.com"));
-    }
-
-    #[test]
-    fn rejects_empty_labels_and_trailing_dots() {
-        let p = policy();
-        assert!(!p.allows("https://.battlecrab.com"));
-        assert!(!p.allows("https://battlecrab.com."));
-        assert!(!p.allows("https://..battlecrab.com"));
-    }
-
-    #[test]
-    fn allows_an_explicit_port_on_the_domain() {
-        let p = policy();
-        assert!(p.allows("https://battlecrab.com:8443"));
-        assert!(p.allows("https://api.battlecrab.com:8443"));
-        // A colon that is not a port is malformed.
-        assert!(!p.allows("https://battlecrab.com:notaport"));
-        assert!(!p.allows("https://battlecrab.com:"));
-    }
-
-    #[test]
-    fn rejects_ipv6_literals() {
-        let p = policy();
-        assert!(!p.allows("https://[::1]"));
-        assert!(!p.allows("https://[::1]:8443"));
-    }
-
-    #[test]
-    fn matching_is_case_insensitive() {
-        let p = policy();
-        assert!(p.allows("HTTPS://API.BattleCrab.COM"));
+        for (origin, allowed, why) in [
+            ("https://battlecrab.com", true, "the domain"),
+            ("https://www.battlecrab.com", true, "a subdomain"),
+            ("https://api.battlecrab.com", true, "a subdomain"),
+            ("https://static.battlecrab.com", true, "a subdomain"),
+            (
+                "https://deep.nested.battlecrab.com",
+                true,
+                "a nested subdomain",
+            ),
+            ("HTTPS://API.BattleCrab.COM", true, "case does not matter"),
+            ("https://battlecrab.com:8443", true, "a port"),
+            ("https://api.battlecrab.com:8443", true, "a port"),
+            ("https://battlecrab.com:notaport", false, "not a port"),
+            ("https://battlecrab.com:", false, "not a port"),
+            // The whole point: a plain ends_with() would accept these.
+            ("https://evilbattlecrab.com", false, "a lookalike"),
+            ("https://notbattlecrab.com", false, "a lookalike"),
+            ("https://xbattlecrab.com", false, "a lookalike"),
+            ("https://battlecrab.com.evil.example", false, "a prefix"),
+            ("https://battlecrab.company", false, "a prefix"),
+            ("http://battlecrab.com", false, "plain http"),
+            ("http://www.battlecrab.com", false, "plain http"),
+            ("null", false, "junk"),
+            ("", false, "junk"),
+            ("   ", false, "junk"),
+            ("battlecrab.com", false, "no scheme"),
+            ("file://battlecrab.com", false, "another scheme"),
+            ("ftp://battlecrab.com", false, "another scheme"),
+            ("https://", false, "no host"),
+            (
+                "https://evil.example/https://battlecrab.com",
+                false,
+                "a path",
+            ),
+            ("https://battlecrab.com/path", false, "a path"),
+            ("https://battlecrab.com?x=1", false, "a query"),
+            ("https://battlecrab.com#f", false, "a fragment"),
+            ("https://user@battlecrab.com", false, "a user"),
+            ("https://evil.example@battlecrab.com", false, "a user"),
+            ("https://.battlecrab.com", false, "an empty label"),
+            ("https://..battlecrab.com", false, "an empty label"),
+            ("https://battlecrab.com.", false, "a trailing dot"),
+            ("https://[::1]", false, "IPv6"),
+            ("https://[::1]:8443", false, "IPv6"),
+        ] {
+            assert_eq!(p.allows(origin), allowed, "{origin:?}: {why}");
+        }
     }
 
     #[test]

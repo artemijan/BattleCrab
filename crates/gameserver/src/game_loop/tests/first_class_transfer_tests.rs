@@ -3,12 +3,13 @@
 
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, complete, npc_here, ti_world};
 use data::model::components::space::{InMovie, NpcFollow};
 use data::model::npc::NpcAi;
 use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
-const PLAYER: i32 = 7301;
 const Q10331: &str = "Q10331_StartOfFate";
+const Q10360: &str = "Q10360_CertificationOfFate";
 const BELIS: i32 = 178;
 
 const SEBION: i32 = 32978;
@@ -22,36 +23,11 @@ const NEMERTESS: i32 = 22984;
 const SARIL_NECKLACE: i32 = 17580;
 const BELIS_MARK: i32 = 17615;
 
-/// Where the instance's exit (and Sebion's spot) is.
-const OUTSIDE: (i32, i32, i32) = (-111782, 231892, -3178);
-
-fn fate_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    // `quest_test_world` gives the player an item id pool to grow from.
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, OUTSIDE.0, OUTSIDE.1, OUTSIDE.2);
-    set_level(&mut world, PLAYER, 20);
-    (world, rx)
-}
-
-fn talk(world: &mut World, npc: i32) {
-    bypass(world, 1, &format!("npc_{npc}_Script {Q10331}"));
-}
-
-fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, OUTSIDE.0 + 50, OUTSIDE.1, OUTSIDE.2, 0)
-        .expect("spawned")
-}
-
-fn script_value(world: &World, npc: i32) -> i32 {
-    world.comp::<data::model::npc::Npc>(npc).script_value
-}
-
 /// A started Q10331 and a fresh Labyrinth with the player beside the officer.
 fn in_labyrinth() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
-    let (mut world, rx) = fate_world();
-    let sebion = spawn_outside(&mut world, SEBION);
-    talk(&mut world, sebion);
+    let (mut world, rx) = ti_world(20);
+    let sebion = npc_here(&mut world, SEBION);
+    talk(&mut world, sebion, Q10331);
     event(&mut world, sebion, Q10331, "32978-03.htm");
     event(&mut world, sebion, "LabyrinthOfBelis", "enter_instance");
     let id = world
@@ -63,43 +39,80 @@ fn in_labyrinth() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     (world, rx, id, officer)
 }
 
-/// Login and the level-up to exactly 18 show mark 10331 while the quest is
-/// not taken; its click opens the race's popup.
+/// The question marks among the packets, by id.
+fn question_marks(pkts: &[Vec<u8>]) -> Vec<i32> {
+    pkts.iter()
+        .filter(|p| p[0] == TUTORIAL_SHOW_QUESTION_MARK)
+        .map(|p| i32::from_le_bytes(p[2..6].try_into().unwrap()))
+        .collect()
+}
+
+/// The three class transfers (10331, 10360 and Day of Destiny's shared 101):
+/// login from the quest's level on and the level-up onto exactly that level
+/// show its mark to the class it is for, and the mark's click opens the popup.
 #[test]
-fn the_class_mark_shows_from_level_18_and_opens_the_race_popup() {
-    let (mut world, mut rx) = fate_world();
-    set_level(&mut world, PLAYER, 17);
-    drain(&mut rx);
-    quests::notify_login(&mut world, 1, PLAYER);
-    assert!(!has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
+fn each_class_transfer_shows_its_mark_from_its_level() {
+    const FIGHTER: i32 = 0;
+    const WARRIOR: i32 = 1;
+    const GLADIATOR: i32 = 2;
+    // (mark, level, class, a class it is not for)
+    for (mark, level, class, other) in [
+        (10331, 18, FIGHTER, WARRIOR),
+        (10360, 38, WARRIOR, FIGHTER),
+        (101, 76, GLADIATOR, WARRIOR),
+    ] {
+        let (mut world, mut rx) = ti_world(level - 1);
+        // The earlier transfers are behind the player.
+        if mark != 10331 {
+            complete(&mut world, Q10331);
+        }
+        if mark == 101 {
+            complete(&mut world, Q10360);
+        }
+        let login = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
+            drain(rx);
+            quests::notify_login(world, 1, PLAYER);
+            question_marks(&drain(rx)).contains(&mark)
+        };
+        let level_up = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, to: i32| {
+            drain(rx);
+            quests::dispatch::notify_level_changed(world, PLAYER, to - 1, to);
+            question_marks(&drain(rx)).contains(&mark)
+        };
 
-    set_level(&mut world, PLAYER, 18);
-    quests::dispatch::notify_level_changed(&mut world, PLAYER, 17, 18);
-    assert!(has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
-    quests::dispatch::notify_level_changed(&mut world, PLAYER, 18, 19);
-    assert!(
-        !has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK),
-        "only the step onto 18"
-    );
-    quests::notify_login(&mut world, 1, PLAYER);
-    assert!(has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
+        set_level_class(&mut world, PLAYER, level - 1, class);
+        assert!(!login(&mut world, &mut rx), "{mark}: too low");
+        set_level_class(&mut world, PLAYER, level, other);
+        assert!(!login(&mut world, &mut rx), "{mark}: another class");
 
-    quests::notify_tutorial_mark(&mut world, 1, PLAYER, 10331);
-    assert!(has_opcode(&drain(&mut rx), TUTORIAL_SHOW_HTML));
+        set_level_class(&mut world, PLAYER, level, class);
+        assert!(level_up(&mut world, &mut rx, level), "{mark}: reached");
+        assert!(
+            !level_up(&mut world, &mut rx, level + 1),
+            "{mark}: only the step onto {level}"
+        );
+        assert!(login(&mut world, &mut rx), "{mark}: at login");
 
-    world.cfg.character.disable_tutorial = true;
-    quests::notify_login(&mut world, 1, PLAYER);
-    assert!(!has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
+        quests::notify_tutorial_mark(&mut world, 1, PLAYER, mark);
+        assert!(
+            has_opcode(&drain(&mut rx), TUTORIAL_SHOW_HTML),
+            "{mark}: its popup"
+        );
+
+        // Java's Q10360 does not ask `DisableTutorial`; the others do.
+        world.cfg.character.disable_tutorial = true;
+        assert_eq!(login(&mut world, &mut rx), mark == 10360, "{mark}: off");
+    }
 }
 
 /// Sebion starts the quest, and the bare `Script LabyrinthOfBelis
 /// enter_instance` link on his page puts the player in a fresh Labyrinth.
 #[test]
 fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
-    let (mut world, mut rx) = fate_world();
-    let sebion = spawn_outside(&mut world, SEBION);
+    let (mut world, mut rx) = ti_world(20);
+    let sebion = npc_here(&mut world, SEBION);
     drain(&mut rx);
-    talk(&mut world, sebion);
+    talk(&mut world, sebion, Q10331);
     assert_eq!(
         any_html(&mut rx),
         dist_page(
@@ -287,9 +300,9 @@ fn the_officers_death_fails_the_labyrinth() {
 /// context here is inert: the `Quest` link behaves as a direct talk.
 #[test]
 fn the_quest_window_probe_does_not_run_the_talk_twice() {
-    let (mut world, mut rx) = fate_world();
-    let sebion = spawn_outside(&mut world, SEBION);
-    talk(&mut world, sebion);
+    let (mut world, mut rx) = ti_world(20);
+    let sebion = npc_here(&mut world, SEBION);
+    talk(&mut world, sebion, Q10331);
     event(&mut world, sebion, Q10331, "32978-03.htm");
     if let Some(q) = world
         .objects
@@ -316,9 +329,9 @@ fn the_quest_window_probe_does_not_run_the_talk_twice() {
 /// and a class off the Fighter's tree is refused as a cheat.
 #[test]
 fn franco_changes_a_human_fighter_into_a_warrior() {
-    let (mut world, mut rx) = fate_world();
-    let sebion = spawn_outside(&mut world, SEBION);
-    talk(&mut world, sebion);
+    let (mut world, mut rx) = ti_world(20);
+    let sebion = npc_here(&mut world, SEBION);
+    talk(&mut world, sebion, Q10331);
     event(&mut world, sebion, Q10331, "32978-03.htm");
     if let Some(q) = world
         .objects
@@ -327,13 +340,13 @@ fn franco_changes_a_human_fighter_into_a_warrior() {
     {
         q.vars.insert("cond".into(), "2".into());
     }
-    talk(&mut world, sebion);
+    talk(&mut world, sebion, Q10331);
     assert_eq!(quest_cond(&world, PLAYER, Q10331), Some(3));
     assert_eq!(item_count(&world, PLAYER, SARIL_NECKLACE), 1);
 
-    let franco = spawn_outside(&mut world, FRANCO);
+    let franco = npc_here(&mut world, FRANCO);
     drain(&mut rx);
-    talk(&mut world, franco);
+    talk(&mut world, franco, Q10331);
     assert_eq!(
         any_html(&mut rx),
         dist_page(

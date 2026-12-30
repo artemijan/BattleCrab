@@ -20,17 +20,9 @@ fn world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn hit(world: &mut World, attacker: i32, target: i32, hit: combat::DamageHit) {
+/// `attacker` deals 10 damage of this kind, through the messages.
+fn hit_for_ten(world: &mut World, attacker: i32, target: i32, hit: combat::DamageHit) {
     combat::apply_physical_damage(world, attacker, target, 10.0, hit);
-}
-
-/// The system-message ids among `packets`, in order.
-fn sm_ids_of(packets: &[Vec<u8>]) -> Vec<i16> {
-    packets
-        .iter()
-        .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
-        .map(|p| sm_id(p))
-        .collect()
 }
 
 fn inflicted(attacker: SmParam, target: i32, name: String, popup_attacker: i32) -> Vec<u8> {
@@ -65,7 +57,7 @@ fn a_melee_crit_sends_the_crit_line_then_the_damage_line() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     drain(&mut rx);
 
-    hit(
+    hit_for_ten(
         &mut world,
         ATTACKER,
         NPC_OID,
@@ -110,7 +102,7 @@ fn a_skill_crit_adds_the_critical_popup() {
         (true, sm_ids::M_CRITICAL),
         (false, sm_ids::C1_LANDED_A_CRITICAL_HIT),
     ] {
-        hit(
+        hit_for_ten(
             &mut world,
             ATTACKER,
             NPC_OID,
@@ -146,20 +138,20 @@ fn the_blocked_line_follows_javas_npc_exemption() {
     hp_block(&mut world, NPC_OID);
     drain(&mut rx);
 
-    hit(&mut world, ATTACKER, VICTIM, combat::DamageHit::default());
+    hit_for_ten(&mut world, ATTACKER, VICTIM, combat::DamageHit::default());
     assert_eq!(
         sm_ids_of(&drain(&mut rx)),
         [sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED]
     );
 
-    hit(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
+    hit_for_ten(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
     assert_eq!(
         sm_ids_of(&drain(&mut rx)),
         [sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2]
     );
 
     helpers::update_admin_flags(&mut world, NPC_OID, |f: &mut AdminFlags| f.invul = true);
-    hit(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
+    hit_for_ten(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
     assert_eq!(
         sm_ids_of(&drain(&mut rx)),
         [sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED]
@@ -174,7 +166,7 @@ fn a_control_tower_gets_the_plain_damage_line() {
     add_test_npc(&mut world, NPC_OID, 13002, "ControlTower", 5, 100, 0, 0);
     drain(&mut rx);
 
-    hit(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
+    hit_for_ten(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
     let expected =
         server_packets::system_message_with(sm_ids::YOU_HIT_FOR_S1_DAMAGE, &[SmParam::Int(10)]);
     let out = drain(&mut rx);
@@ -261,7 +253,7 @@ fn a_summons_line_goes_to_its_owner() {
         own_summon(&mut world, ATTACKER, pet);
         drain(&mut rx);
 
-        hit(
+        hit_for_ten(
             &mut world,
             SUMMON,
             NPC_OID,
@@ -283,7 +275,7 @@ fn a_summons_line_goes_to_its_owner() {
             SUMMON,
         )));
 
-        hit(&mut world, SUMMON, ATTACKER, combat::DamageHit::default());
+        hit_for_ten(&mut world, SUMMON, ATTACKER, combat::DamageHit::default());
         assert!(
             !sm_ids_of(&drain(&mut rx)).contains(&sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2),
             "pet {pet}: no line for hitting the owner"
@@ -310,7 +302,7 @@ fn a_cubics_line_goes_to_its_owner_under_the_owners_name() {
     );
     drain(&mut rx);
 
-    hit(&mut world, cubic, NPC_OID, combat::DamageHit::SKILL);
+    hit_for_ten(&mut world, cubic, NPC_OID, combat::DamageHit::SKILL);
     let out = drain(&mut rx);
     assert!(out.contains(&inflicted(
         SmParam::Text(helpers::player_name_or_empty(&world, ATTACKER)),
@@ -367,7 +359,7 @@ fn the_overload_tells_the_owner_what_the_summon_took() {
         overload: true,
         ..Default::default()
     };
-    hit(&mut world, NPC_OID, SUMMON, overload);
+    hit_for_ten(&mut world, NPC_OID, SUMMON, overload);
     let line = server_packets::system_message_with(
         sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2,
         &[
@@ -383,13 +375,13 @@ fn the_overload_tells_the_owner_what_the_summon_took() {
     );
     assert!(drain(&mut rx).contains(&line));
 
-    hit(&mut world, NPC_OID, SUMMON, combat::DamageHit::default());
+    hit_for_ten(&mut world, NPC_OID, SUMMON, combat::DamageHit::default());
     assert!(
         !sm_ids_of(&drain(&mut rx)).contains(&sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2),
         "doAttack's hit is the five-argument call"
     );
 
     hp_block(&mut world, SUMMON);
-    hit(&mut world, NPC_OID, SUMMON, overload);
+    hit_for_ten(&mut world, NPC_OID, SUMMON, overload);
     assert!(!sm_ids_of(&drain(&mut rx)).contains(&sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2));
 }

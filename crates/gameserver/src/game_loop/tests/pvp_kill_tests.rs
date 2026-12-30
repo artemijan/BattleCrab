@@ -2,8 +2,8 @@
 
 use super::*;
 
+use crate::game_loop::combat::death::add_exp_and_sp;
 use crate::game_loop::combat::pvp;
-use data::model::Player;
 use data::model::components::combat::PvpState;
 use data::model::components::space::ZoneFlags;
 
@@ -12,28 +12,32 @@ const VICTIM: i32 = 2002;
 const KILLER_CID: u32 = 1;
 const VICTIM_CID: u32 = 2;
 
-fn rep(world: &World, oid: i32) -> i32 {
-    world.player(oid).reputation
-}
-fn pvp_kills(world: &World, oid: i32) -> i32 {
-    world.player(oid).pvp_kills
-}
-fn pk_kills(world: &World, oid: i32) -> i32 {
-    world.player(oid).pk_kills
-}
-
 fn two_players(world: &mut World) {
     let _k = ingame_caster(world, KILLER_CID, KILLER, 0, 0);
     let _v = ingame_caster(world, VICTIM_CID, VICTIM, 50, 0);
 }
 
+/// `(pvp kills, pk kills, reputation)` of `oid`.
+fn record(world: &World, oid: i32) -> (i32, i32, i32) {
+    let p = player(world, oid);
+    (p.pvp_kills, p.pk_kills, p.reputation)
+}
+
+fn stand_in_an_arena(world: &mut World, oid: i32) {
+    world.comp_mut::<ZoneFlags>(oid).mask = data::zone_data::ZoneKind::Pvp.bit();
+}
+
+fn flag(world: &mut World, oid: i32) {
+    let flagged = PvpState {
+        flag: 1,
+        ..Default::default()
+    };
+    world.objects.add_components(&oid, flagged);
+}
+
 fn kill(world: &mut World) {
     pvp::on_kill_update_pvp_reputation(world, KILLER, VICTIM);
 }
-
-// ---------------------------------------------------------------------------
-// The karma-gain curve
-// ---------------------------------------------------------------------------
 
 /// `Formulas.calculateKarmaGain`'s three brackets.
 #[test]
@@ -51,28 +55,34 @@ fn karma_gain_follows_the_pk_count_brackets() {
     assert!(pvp::calculate_karma_gain(50) > pvp::calculate_karma_gain(10));
 }
 
-// ---------------------------------------------------------------------------
-// The three kill outcomes
-// ---------------------------------------------------------------------------
-
-/// Killing a **flagged** player is lawful: a PvP kill, no karma.
+/// Killing a **flagged** player, a **PK** or a member of a clan whose castle is
+/// on the dark side (`checkIfPvP`'s `target.isOnDarkSide()`) is lawful: a PvP
+/// kill, no karma. A PK's killer earns `ReputationIncrease` instead.
 #[test]
-fn killing_a_flagged_player_is_a_pvp_kill() {
-    let (mut world, _db, _l) = cast_test_world();
-    two_players(&mut world);
-    world.objects.add_components(
-        &VICTIM,
-        PvpState {
-            flag: 1,
-            ..Default::default()
-        },
-    );
+fn a_lawful_kill_is_a_pvp_kill_without_karma() {
+    for victim in ["flagged", "a PK", "on the dark side"] {
+        let (mut world, _db, _l) = cast_test_world();
+        two_players(&mut world);
+        world.cfg.pvp.reputation_increase = 100;
+        world.cfg.pvp.max_reputation = 500;
+        match victim {
+            "flagged" => flag(&mut world, VICTIM),
+            "a PK" => world.player_mut(VICTIM).reputation = -5000,
+            _ => {
+                world.castles = vec![castle_row(8, "Rune")];
+                world.castles[0].side = data::model::castle::CastleSide::Dark;
+                let mut clan = test_clan(77, VICTIM);
+                clan.castle_id = 8;
+                world.clans.insert(77, clan);
+                world.player_mut(VICTIM).clan_id = 77;
+            }
+        }
 
-    kill(&mut world);
+        kill(&mut world);
 
-    assert_eq!(pvp_kills(&world, KILLER), 1, "counted as a PvP kill");
-    assert_eq!(pk_kills(&world, KILLER), 0, "not a PK");
-    assert_eq!(rep(&world, KILLER), 0, "no karma taken");
+        let earned = if victim == "a PK" { 100 } else { 0 };
+        assert_eq!(record(&world, KILLER), (1, 0, earned), "victim {victim}");
+    }
 }
 
 /// Killing a **clean** player with positive reputation and no prior PKs is the
@@ -85,16 +95,12 @@ fn first_offence_resets_positive_reputation() {
 
     kill(&mut world);
 
-    assert_eq!(
-        rep(&world, KILLER),
-        0,
-        "reputation reset, not driven negative"
-    );
-    assert_eq!(pk_kills(&world, KILLER), 1);
-    assert_eq!(pvp_kills(&world, KILLER), 0);
+    // Reset, not driven negative.
+    assert_eq!(record(&world, KILLER), (0, 1, 0));
 }
 
 /// Otherwise a clean kill is a **PK**: karma is taken and the counter rises.
+/// A second PK costs more, from the now-higher pk count.
 #[test]
 fn killing_a_clean_player_costs_karma() {
     let (mut world, _db, _l) = cast_test_world();
@@ -102,60 +108,13 @@ fn killing_a_clean_player_costs_karma() {
     // Reputation 0 → falls past the first-offence branch (which needs > 0).
 
     kill(&mut world);
-
-    assert_eq!(pk_kills(&world, KILLER), 1);
-    assert_eq!(pvp_kills(&world, KILLER), 0);
-    assert_eq!(
-        rep(&world, KILLER),
-        -pvp::calculate_karma_gain(0),
-        "karma for the first PK"
-    );
-
-    // A second PK costs more, from the now-higher pk count.
-    let after_first = rep(&world, KILLER);
-    kill(&mut world);
-    assert_eq!(pk_kills(&world, KILLER), 2);
-    assert_eq!(
-        rep(&world, KILLER),
-        after_first - pvp::calculate_karma_gain(1)
-    );
-}
-
-/// Killing a **PK** is lawful and counts as PvP.
-#[test]
-fn killing_a_pk_is_lawful() {
-    let (mut world, _db, _l) = cast_test_world();
-    two_players(&mut world);
-    world.player_mut(VICTIM).reputation = -5000;
+    let first = -pvp::calculate_karma_gain(0);
+    assert_eq!(record(&world, KILLER), (0, 1, first));
 
     kill(&mut world);
-
-    assert_eq!(pvp_kills(&world, KILLER), 1);
-    assert_eq!(pk_kills(&world, KILLER), 0);
-    assert!(rep(&world, KILLER) >= 0, "no karma for killing a PK");
+    let second = first - pvp::calculate_karma_gain(1);
+    assert_eq!(record(&world, KILLER), (0, 2, second));
 }
-
-/// `checkIfPvP`'s `target.isOnDarkSide()`: a member of a clan whose castle
-/// is on the dark side is fair game.
-#[test]
-fn killing_a_dark_side_player_is_lawful() {
-    let (mut world, _db, _l) = cast_test_world();
-    two_players(&mut world);
-    world.castles = vec![castle_row(8, "Rune")];
-    world.castles[0].side = data::model::castle::CastleSide::Dark;
-    world.clans.insert(77, test_clan(77, VICTIM));
-    world.clans.get_mut(&77).unwrap().castle_id = 8;
-    world.player_mut(VICTIM).clan_id = 77;
-
-    kill(&mut world);
-
-    assert_eq!(pvp_kills(&world, KILLER), 1);
-    assert_eq!(pk_kills(&world, KILLER), 0);
-}
-
-// ---------------------------------------------------------------------------
-// Exemptions
-// ---------------------------------------------------------------------------
 
 /// Inside a PVP zone nothing is counted at all — neither side takes karma or
 /// gains a kill ("Do nothing when in PVP zone").
@@ -164,14 +123,12 @@ fn pvp_zone_kills_count_for_nothing() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
     for oid in [KILLER, VICTIM] {
-        world.comp_mut::<ZoneFlags>(oid).mask = data::zone_data::ZoneKind::Pvp.bit();
+        stand_in_an_arena(&mut world, oid);
     }
 
     kill(&mut world);
 
-    assert_eq!(pvp_kills(&world, KILLER), 0, "arena kills are not counted");
-    assert_eq!(pk_kills(&world, KILLER), 0);
-    assert_eq!(rep(&world, KILLER), 0);
+    assert_eq!(record(&world, KILLER), (0, 0, 0));
 }
 
 /// A monster killer moves none of this (the block is player-on-player only).
@@ -183,8 +140,8 @@ fn monster_kills_move_no_counters() {
 
     pvp::on_kill_update_pvp_reputation(&mut world, NPC_OID, VICTIM);
 
-    assert_eq!(pk_kills(&world, VICTIM), 0);
-    assert_eq!(rep(&world, VICTIM), 0);
+    let p = player(&world, VICTIM);
+    assert_eq!((p.pk_kills, p.reputation), (0, 0));
 }
 
 /// `check_if_pvp` itself: flagged and PK targets are lawful, a clean one is
@@ -203,13 +160,7 @@ fn check_if_pvp_classifies_targets() {
         "self is never PvP"
     );
 
-    world.objects.add_components(
-        &VICTIM,
-        PvpState {
-            flag: 1,
-            ..Default::default()
-        },
-    );
+    flag(&mut world, VICTIM);
     assert!(
         pvp::check_if_pvp(&world, KILLER, VICTIM),
         "a flagged target is lawful"
@@ -265,11 +216,7 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
     );
 
     // A clean high-level attacker engages normally.
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER)
-        .unwrap()
-        .reputation = 0;
+    world.player_mut(KILLER).reputation = 0;
     combat::start_attack_intent(&mut world, KILLER_CID, KILLER, VICTIM);
     assert!(
         world.objects.has_component::<Intent>(&KILLER),
@@ -278,28 +225,14 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
     world.objects.remove_component::<Intent>(&KILLER);
 
     // Back to chaotic, but inside a PVP zone the protection is suspended.
-    world
-        .objects
-        .get_component_mut::<Player>(&KILLER)
-        .unwrap()
-        .reputation = -500;
-    let z = ZoneFlags {
-        mask: data::zone_data::ZoneKind::Pvp.bit(),
-        ..Default::default()
-    };
-    world.objects.add_components(&VICTIM, z);
+    world.player_mut(KILLER).reputation = -500;
+    stand_in_an_arena(&mut world, VICTIM);
     combat::start_attack_intent(&mut world, KILLER_CID, KILLER, VICTIM);
     assert!(
         world.objects.has_component::<Intent>(&KILLER),
         "a PVP zone suspends the blessing"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Karma decay — `PlayerStat.addExp`'s "Set new karma" block
-// ---------------------------------------------------------------------------
-
-use crate::game_loop::combat::death::add_exp_and_sp;
 
 /// Give the world a karma table and put `oid` at `level` with `reputation`.
 fn pk_at(world: &mut World, oid: i32, level: i32, reputation: i32) {
@@ -315,30 +248,30 @@ fn pk_at(world: &mut World, oid: i32, level: i32, reputation: i32) {
 
 /// **The mechanic this row was about.** A PK grinding experience works their
 /// reputation back toward 0; before this there was no path back at all short
-/// of dying.
+/// of dying. 30 · 2.0 · 6000 = 360 000 exp buys 6000 karma back at level 10.
+///
+/// - `Math.min(reputation + karmaLost, 0)`: redemption stops at clean.
+/// - `getReputation() < 0` is a gate: that same `min` would drag a player with
+///   *positive* reputation down to 0 rather than leave them alone.
+/// - `!player.isCursedWeaponEquipped()`: the bearer's karma belongs to the
+///   weapon and is cleared when it leaves, so hunting must not chip at it.
 #[test]
 fn hunting_works_a_pks_karma_off() {
-    let (mut world, ..) = test_world();
-    two_players(&mut world);
-    pk_at(&mut world, KILLER, 10, -50_000);
+    for (label, before, cursed_weapon, after) in [
+        ("a PK", -50_000, 0, -44_000),
+        ("a PK nearly clean", -100, 0, 0),
+        ("a good name", 500, 0, 500),
+        ("a cursed weapon's bearer", -50_000, 8190, -50_000),
+    ] {
+        let (mut world, ..) = test_world();
+        two_players(&mut world);
+        pk_at(&mut world, KILLER, 10, before);
+        world.player_mut(KILLER).cursed_weapon_equipped_id = cursed_weapon;
 
-    // 30 · 2.0 · 6000 = 360 000 exp buys 6000 karma back at level 10.
-    add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
+        add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
 
-    assert_eq!(rep(&world, KILLER), -44_000, "karma worked off by hunting");
-}
-
-/// `Math.min(reputation + karmaLost, 0)` — redemption stops at clean, it does
-/// not run past into positive reputation.
-#[test]
-fn karma_decay_stops_at_zero() {
-    let (mut world, ..) = test_world();
-    two_players(&mut world);
-    pk_at(&mut world, KILLER, 10, -100);
-
-    add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
-
-    assert_eq!(rep(&world, KILLER), 0, "clamped at clean");
+        assert_eq!(player(&world, KILLER).reputation, after, "{label}");
+    }
 }
 
 /// The per-level divisor is the whole point of `pcKarmaIncrease.xml`: the same
@@ -350,7 +283,7 @@ fn karma_decay_slows_down_with_level() {
         two_players(&mut world);
         pk_at(&mut world, KILLER, level, -1_000_000);
         add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
-        rep(&world, KILLER) + 1_000_000
+        player(&world, KILLER).reputation + 1_000_000
     };
     let (low, high) = (redeemed(10), redeemed(70));
     assert!(low > 0 && high > 0, "both redeem something ({low}, {high})");
@@ -359,21 +292,6 @@ fn karma_decay_slows_down_with_level() {
         100,
         "the level-70 divisor is 100x the level-10 one, so redemption is 100x slower"
     );
-}
-
-/// `getReputation() < 0` is a gate, not a no-op for everyone else. A player
-/// with *positive* reputation is the case that proves it: the block ends in
-/// `Math.min(reputation + karmaLost, 0)`, so letting them through would drag
-/// them down to 0 rather than leave them alone.
-#[test]
-fn a_player_with_positive_reputation_is_left_alone() {
-    let (mut world, ..) = test_world();
-    two_players(&mut world);
-    pk_at(&mut world, KILLER, 10, 500);
-
-    add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
-
-    assert_eq!(rep(&world, KILLER), 500, "untouched, not clamped to 0");
 }
 
 /// The arena exemption: an ordinary player grinding inside a PvP zone works
@@ -385,13 +303,7 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
         let (mut world, ..) = test_world();
         two_players(&mut world);
         pk_at(&mut world, KILLER, 10, -50_000);
-        world.objects.add_components(
-            &KILLER,
-            ZoneFlags {
-                mask: data::zone_data::ZoneKind::Pvp.bit(),
-                ..Default::default()
-            },
-        );
+        stand_in_an_arena(&mut world, KILLER);
         if gm {
             // `is_gm` resolves the access level through `AccessLevels.xml`,
             // which the fixture world ships empty — without the real table a
@@ -400,28 +312,10 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
             world.player_mut(KILLER).access_level = 100;
         }
         add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
-        rep(&world, KILLER) != -50_000
+        player(&world, KILLER).reputation != -50_000
     };
     assert!(!in_arena_redeems(false), "an arena grind buys nothing");
     assert!(in_arena_redeems(true), "a GM is exempt from the exemption");
-}
-
-/// `!player.isCursedWeaponEquipped()` — the bearer's karma belongs to the
-/// weapon and is cleared when it leaves, so hunting must not chip at it.
-#[test]
-fn a_cursed_weapon_bearer_works_nothing_off() {
-    let (mut world, ..) = test_world();
-    two_players(&mut world);
-    pk_at(&mut world, KILLER, 10, -50_000);
-    world.player_mut(KILLER).cursed_weapon_equipped_id = 8190;
-
-    add_exp_and_sp(&mut world, KILLER, 360_000.0, 0.0, false);
-
-    assert_eq!(
-        rep(&world, KILLER),
-        -50_000,
-        "the weapon's karma is untouched"
-    );
 }
 
 /// `RateKarmaLost` divides the experience *before* the per-level divisor, so a
@@ -436,7 +330,7 @@ fn the_xp_rate_does_not_make_redemption_cheaper() {
         pk_at(&mut world, KILLER, 10, -1_000_000);
         // The hunt yields `rate` times as much exp on a `rate`-times server.
         add_exp_and_sp(&mut world, KILLER, 360_000.0 * rate, 0.0, false);
-        rep(&world, KILLER) + 1_000_000
+        player(&world, KILLER).reputation + 1_000_000
     };
     assert!(redeemed(1.0) > 0, "the baseline actually redeems something");
     assert_eq!(
@@ -445,10 +339,6 @@ fn the_xp_rate_does_not_make_redemption_cheaper() {
         "ten times the exp at ten times the rate redeems the same karma"
     );
 }
-
-// ---------------------------------------------------------------------------
-// PVP.ini, wired (row 14)
-// ---------------------------------------------------------------------------
 
 /// **The flag timers come from `PvPVsNormalTime`/`PvPVsPvPTime`, not from
 /// constants.** Both were hardcoded to the shipped 120 s / 60 s; an operator
@@ -472,11 +362,7 @@ fn pvp_flag_durations_follow_the_config() {
     );
 
     // A flagged target shortens it to PvPVsPvPTime.
-    world
-        .objects
-        .get_component_mut::<PvpState>(&VICTIM)
-        .unwrap()
-        .flag = 1;
+    world.comp_mut::<PvpState>(VICTIM).flag = 1;
     world.tick = 2_000;
     pvp::update_pvp_status_target(&mut world, KILLER, VICTIM);
     assert_eq!(
@@ -498,16 +384,12 @@ fn reputation_is_clamped_to_the_configured_maximum() {
     world.cfg.pvp.max_reputation = 100;
     // A PK victim, a clean killer within ten levels: the lawful branch pays
     // `reputation_increase` — and the clamp caps it.
-    world
-        .objects
-        .get_component_mut::<Player>(&VICTIM)
-        .unwrap()
-        .reputation = -1;
+    world.player_mut(VICTIM).reputation = -1;
 
     kill(&mut world);
 
     assert_eq!(
-        rep(&world, KILLER),
+        player(&world, KILLER).reputation,
         100,
         "500 earned, clamped to MaxReputation"
     );

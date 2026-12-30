@@ -8,12 +8,13 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, ti_world,
+    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, ti_world, unhurt_world,
 };
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::HiddenNpc;
 use data::model::components::stats::Vitals;
+use data::zone_data::Zone;
 
 const Q128: &str = "Q00128_PailakaSongOfIceAndFire";
 const Q129: &str = "Q00129_PailakaDevilsLegacy";
@@ -25,16 +26,30 @@ const SPECIAL_CAMERA: u8 = 0xD6;
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
 fn hardy(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
+    let (mut world, rx) = unhurt_world(level);
     world.cfg.general.instance_finish_time_min = 5;
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
     // The sweep that boot starts; it goes on by itself.
     game_loop::quests::handle_creature_see_sweep(&mut world);
     (world, rx)
+}
+
+/// A point of the zone at `z` where the zones about are as `fits` wants them.
+fn spot_in(world: &World, zone: &Zone, z: i32, fits: impl Fn(&[&Zone]) -> bool) -> (i32, i32, i32) {
+    let (x1, x2, y1, y2) = zone.territory.bounds();
+    (0..900)
+        .map(|i| {
+            let (column, row) = (i % 30, i / 30);
+            (x1 + (x2 - x1) * column / 30, y1 + (y2 - y1) * row / 30, z)
+        })
+        .find(|&(x, y, z)| {
+            let about: Vec<&Zone> = world.data.zone_data.zones_at(x, y, z).collect();
+            fits(&about)
+        })
+        .expect("a point inside the zone")
+}
+
+fn middle_z(zone: &Zone) -> i32 {
+    (zone.territory.min_z + zone.territory.max_z) / 2
 }
 
 /// Through the button of `npc`, and arrived.
@@ -244,29 +259,9 @@ fn the_devils_isle() {
     assert_eq!(quest_cond(&world, PLAYER, Q129), Some(4));
     assert!(alive(&world, id, 18634).is_empty());
     let adventurer = alive(&world, id, 32511)[0];
-    let sea = world
-        .data
-        .zone_data
-        .zones
-        .iter()
-        .find(|z| z.id == 20109)
-        .unwrap()
-        .territory
-        .bounds();
-    let z = -3735;
-    let spot = (0..400)
-        .map(|i| {
-            let (w, h) = (sea.1 - sea.0, sea.3 - sea.2);
-            (sea.0 + w * (i % 20) / 20, sea.2 + h * (i / 20) / 20, z)
-        })
-        .find(|&(x, y, z)| {
-            world
-                .data
-                .zone_data
-                .zones_at(x, y, z)
-                .any(|z| z.id == 20109)
-        })
-        .unwrap();
+    let zones = &world.data.zone_data.zones;
+    let sea = zones.iter().find(|z| z.id == 20109).unwrap();
+    let spot = spot_in(&world, sea, -3735, |at| at.iter().any(|z| z.id == sea.id));
     pass(&mut world, 20);
     step(&mut world, PLAYER, spot);
     pass(&mut world, 2);
@@ -298,24 +293,11 @@ fn the_altar_of_the_ketra() {
     let way = |world: &World, name: &str| {
         let data = &world.data.zone_data;
         let zone = data.zones.iter().find(|z| z.name == name).unwrap();
-        let (x1, x2, y1, y2) = zone.territory.bounds();
-        let z = (zone.territory.min_z + zone.territory.max_z) / 2;
-        let spot = (0..900)
-            .map(|i| {
-                (
-                    x1 + (x2 - x1) * (i % 30) / 30,
-                    y1 + (y2 - y1) * (i / 30) / 30,
-                    z,
-                )
-            })
-            .find(|&(x, y, z)| {
-                let at: Vec<_> = data
-                    .zones_at(x, y, z)
-                    .filter(|z| z.teleport.is_some())
-                    .collect();
-                at.len() == 1 && at[0].name == name
-            });
-        (spot.unwrap(), zone.teleport.unwrap().to)
+        let spot = spot_in(world, zone, middle_z(zone), |at| {
+            let mut teleports = at.iter().filter(|z| z.teleport.is_some());
+            teleports.next().is_some_and(|z| z.name == name) && teleports.next().is_none()
+        });
+        (spot, zone.teleport.unwrap().to)
     };
     let (spot, back) = way(&world, "23_16_pailaka_telezone_01");
     step(&mut world, PLAYER, spot);
@@ -449,11 +431,7 @@ pub(super) fn lords() -> (World, Rx, i32) {
     let (mut world, rx) = hardy(95);
     let _mate = ingame_player(&mut world, 2, MATE, SPOT.0, SPOT.1, SPOT.2);
     set_level(&mut world, MATE, 95);
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&MATE, flags);
+    make_invul(&mut world, MATE);
     super::packet_gap_tests::with_clan(&mut world, 77, &[PLAYER, MATE]);
     for member in [PLAYER, MATE] {
         world.player_mut(member).clan_id = 77;
@@ -553,20 +531,12 @@ fn a_wave_unbeaten_for_eight_minutes() {
     let (id, _) = down(&mut world, &mut rx, warden);
     // One victim is sure to outlive the fight, to show the way out.
     let victim = alive(&world, id, 36562)[0];
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&victim, flags);
+    make_invul(&mut world, victim);
     pass(&mut world, 122);
     for _ in 0..2 {
         // Out of everyone's way, so that nobody kills them.
         for monster in monsters(&world, id) {
-            let flags = AdminFlags {
-                invul: true,
-                ..Default::default()
-            };
-            world.objects.add_components(&monster, flags);
+            make_invul(&mut world, monster);
         }
         pass(&mut world, 482);
     }
@@ -601,19 +571,9 @@ fn a_teleport_zone_of_the_open_world() {
         .find(|z| z.teleport.is_some_and(|t| t.template_id == 0))
         .unwrap();
     let to = zone.teleport.unwrap().to;
-    let (x1, x2, y1, y2) = zone.territory.bounds();
-    let z = (zone.territory.min_z + zone.territory.max_z) / 2;
-    let name = zone.name.clone();
-    let spot = (0..900)
-        .map(|i| {
-            (
-                x1 + (x2 - x1) * (i % 30) / 30,
-                y1 + (y2 - y1) * (i / 30) / 30,
-                z,
-            )
-        })
-        .find(|&(x, y, z)| data.zones_at(x, y, z).any(|z| z.name == name))
-        .unwrap();
+    let spot = spot_in(&world, zone, middle_z(zone), |at| {
+        at.iter().any(|z| z.name == zone.name)
+    });
     step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, to, 10.0));
     // One that names an instance does nothing out here.

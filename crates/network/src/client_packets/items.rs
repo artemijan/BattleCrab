@@ -226,31 +226,25 @@ mod tests {
         w.into_bytes()
     }
 
+    /// Pairs past `LIMIT` are ignored, as Java's `Math.min` does; a body that
+    /// holds fewer pairs than it claims is no packet.
     #[test]
-    fn save_inventory_order_reads_pairs() {
-        let pairs = [(1000, 0), (1001, 2), (1002, 1)];
-        let body = save_order_body(pairs.len() as i32, &pairs);
-        let pkt = RequestSaveInventoryOrder::read(&body).expect("parses");
-        assert_eq!(pkt.order, pairs);
-    }
-
-    #[test]
-    fn save_inventory_order_caps_at_limit() {
-        // A count above LIMIT reads exactly LIMIT pairs; trailing pairs the
-        // client sent past the cap are ignored (matches Java's `Math.min`).
-        let pairs: Vec<(i32, i32)> = (0..RequestSaveInventoryOrder::LIMIT as i32 + 10)
-            .map(|i| (2000 + i, i))
-            .collect();
-        let body = save_order_body(pairs.len() as i32, &pairs);
-        let pkt = RequestSaveInventoryOrder::read(&body).expect("parses");
-        assert_eq!(pkt.order.len(), RequestSaveInventoryOrder::LIMIT);
-        assert_eq!(pkt.order, pairs[..RequestSaveInventoryOrder::LIMIT]);
-    }
-
-    #[test]
-    fn save_inventory_order_rejects_truncated() {
-        // Claims two pairs but only supplies one.
-        let body = save_order_body(2, &[(1000, 0)]);
-        assert!(RequestSaveInventoryOrder::read(&body).is_none());
+    fn save_inventory_order_reads_the_claimed_pairs_up_to_the_limit() {
+        const LIMIT: usize = RequestSaveInventoryOrder::LIMIT;
+        let few = [(1000, 0), (1001, 2), (1002, 1)];
+        let many: Vec<_> = (0..LIMIT as i32 + 10).map(|i| (2000 + i, i)).collect();
+        for (case, claimed, sent, want) in [
+            ("three pairs", 3, &few[..], Some(&few[..])),
+            (
+                "over the limit",
+                many.len() as i32,
+                &many[..],
+                Some(&many[..LIMIT]),
+            ),
+            ("truncated", 2, &few[..1], None),
+        ] {
+            let read = RequestSaveInventoryOrder::read(&save_order_body(claimed, sent));
+            assert_eq!(read.map(|pkt| pkt.order), want.map(<[_]>::to_vec), "{case}");
+        }
     }
 }

@@ -14,7 +14,7 @@ use data::npc_data::AiType;
 use data::model::components::combat::AttackState;
 use data::model::components::space::{Movement, PathWait, Position};
 use data::model::components::stats::Vitals;
-use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::npc::{NpcAi, NpcIntention};
 use geo::worker::PathRequest;
 
 const MOB_ID: i32 = 46000;
@@ -32,28 +32,11 @@ fn aggressive_template(world: &mut World, aggro_range: i32) {
     world.data.npc_data.insert_for_test(t);
 }
 
-pub(crate) fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
-    world
-        .objects
-        .get_component::<AggroList>(&npc)
-        .and_then(|a| a.0.get(&target).map(|i| i.hate))
-        .unwrap_or(0.0)
-}
-
 /// Put a mob straight into the attack loop on `target`, as if it had been
 /// fighting (hate seeded, calm-after-spawn over, timeout far away).
 fn force_attack(world: &mut World, npc: i32, target: i32) {
-    world
-        .comp_mut::<AggroList>(npc)
-        .0
-        .entry(target)
-        .or_default()
-        .hate = 100.0;
-    let tick = world.tick;
-    let ai = world.comp_mut::<NpcAi>(npc);
-    ai.intention = NpcIntention::Attack;
-    ai.global_aggro = 0;
-    ai.attack_timeout_tick = tick + 10_000;
+    add_hate(world, npc, target, 100.0, 0.0);
+    ai_intention_test(world, npc, NpcIntention::Attack);
 }
 
 fn attack_packets(packets: &[Vec<u8>], attacker: i32) -> usize {
@@ -311,64 +294,47 @@ fn a_timed_out_idle_monster_with_company_stays_put() {
     );
     assert_eq!(intention(&world, NPC_OID), NpcIntention::Active);
 }
+
 fn test_ai_type(world: &mut World, ai_type: AiType) {
     let mut t = world.data.npc_data.get(MOB_ID).unwrap().clone();
     t.ai_type = ai_type;
     t.base_atk_range = 40;
     world.data.npc_data.insert_for_test(t);
 }
+
 /// `thinkAttack`'s archer range override: `if (npc.getAiType() == AIType.ARCHER)
 /// range = 850 + combinedCollision`.
 ///
 /// A bow mob engages from its flat bow range, not from the `<attack range>` on
 /// its template (40 on essentially all of them). Without the override all 220
 /// `ARCHER` templates on this dist walked into melee before loosing a shot,
-/// which is not how an archer mob fights.
+/// which is not how an archer mob fights. The same mob as a FIGHTER closes in.
 #[test]
 fn an_archer_mob_shoots_from_bow_range_instead_of_closing() {
-    let (mut world, _db, _l) = combat_test_world();
-    aggressive_template(&mut world, 300);
-    test_ai_type(&mut world, AiType::Archer);
-    // 400 units: far outside the 40-unit melee reach, well inside 850.
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 400, 0, 0);
-    add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
-    force_attack(&mut world, NPC_OID, PLAYER);
-    drain(&mut rx);
+    for (label, ai_type, shoots) in [
+        ("archer", AiType::Archer, true),
+        ("fighter", AiType::Fighter, false),
+    ] {
+        let (mut world, _db, _l) = combat_test_world();
+        aggressive_template(&mut world, 300);
+        test_ai_type(&mut world, ai_type);
+        // 400 units: far outside the 40-unit melee reach, well inside 850.
+        let mut rx = ingame_player(&mut world, CID, PLAYER, 400, 0, 0);
+        add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
+        force_attack(&mut world, NPC_OID, PLAYER);
+        drain(&mut rx);
 
-    advance_world(&mut world, 10); // one think
+        advance_world(&mut world, 10); // one think
 
-    let packets = drain(&mut rx);
-    assert!(
-        attack_packets(&packets, NPC_OID) > 0,
-        "the archer should shoot from where it stands"
-    );
-    assert!(
-        world.objects.get_component::<Movement>(&NPC_OID).is_none(),
-        "and not walk into melee first"
-    );
-}
-
-/// The control: the same mob as a FIGHTER closes the distance instead.
-#[test]
-fn a_melee_mob_at_the_same_distance_closes_first() {
-    let (mut world, _db, _l) = combat_test_world();
-    aggressive_template(&mut world, 300);
-    test_ai_type(&mut world, AiType::Fighter);
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 400, 0, 0);
-    add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
-    force_attack(&mut world, NPC_OID, PLAYER);
-    drain(&mut rx);
-
-    advance_world(&mut world, 10);
-
-    let packets = drain(&mut rx);
-    assert_eq!(
-        attack_packets(&packets, NPC_OID),
-        0,
-        "40-unit reach: nothing to swing at from 400 away"
-    );
-    assert!(
-        world.objects.get_component::<Movement>(&NPC_OID).is_some(),
-        "it walks in"
-    );
+        assert_eq!(
+            attack_packets(&drain(&mut rx), NPC_OID) > 0,
+            shoots,
+            "{label}: swings from where it stands"
+        );
+        assert_eq!(
+            world.objects.has_component::<Movement>(&NPC_OID),
+            !shoots,
+            "{label}: walks in"
+        );
+    }
 }

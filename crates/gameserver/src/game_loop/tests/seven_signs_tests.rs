@@ -8,12 +8,6 @@ use crate::game_loop::testutils::story::{
 };
 use data::model::ticks::ms_to_ticks;
 
-/// Where the player stands, x and y.
-fn at(world: &World) -> (i32, i32) {
-    let p = world.position(PLAYER);
-    (p.x, p.y)
-}
-
 fn disguise(world: &mut World, form: i32) {
     world.player_mut(PLAYER).transform_id = form;
 }
@@ -33,13 +27,13 @@ fn q192_series_of_doubt() {
     talk(&mut world, croop, Q192);
     event(&mut world, croop, Q192, "30676-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q192), Some(1));
-    let home = at(&world);
+    let home = pos(&world, PLAYER);
     event(&mut world, croop, Q192, "back");
-    assert_eq!(at(&world), home, "F203: no teleport by button");
+    assert_eq!(pos(&world, PLAYER), home, "F203: no teleport by button");
     event(&mut world, croop, Q192, "video");
     assert_eq!(quest_cond(&world, PLAYER, Q192), Some(2));
     advance_ticks(&mut world, ms_to_ticks(33_000u64));
-    assert_eq!(at(&world), (81654, 54851), "back after the movie");
+    assert_eq!(pos(&world, PLAYER), (81654, 54851), "back after the movie");
     stand_at(&mut world, croop);
     talk(&mut world, croop, Q192);
     assert_eq!(item_count(&world, PLAYER, 13813), 1);
@@ -170,7 +164,7 @@ fn q195_secret_ritual_of_the_priests() {
     assert_eq!(quest_cond(&world, PLAYER, Q195), Some(3));
     let device = npc_here(&mut world, 32577);
     talk(&mut world, device, Q195);
-    assert_eq!(at(&world), (-78240, 205858));
+    assert_eq!(pos(&world, PLAYER), (-78240, 205858));
     let shelf = npc_here(&mut world, 32580);
     stand_at(&mut world, shelf);
     talk(&mut world, shelf, Q195);

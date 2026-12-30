@@ -29,7 +29,7 @@ fn fortress() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, device)
 }
 
-fn status(world: &World) -> i32 {
+fn kelbim_status(world: &World) -> i32 {
     grand_boss::status(world, KELBIM).unwrap()
 }
 
@@ -42,9 +42,9 @@ fn within(world: &World) -> usize {
 fn to_kelbim(world: &mut World, device: i32) -> i32 {
     talk(world, device, "Kelbim");
     appear(world);
-    assert_eq!((within(world), status(world)), (RAID.len(), 1));
+    assert_eq!((within(world), kelbim_status(world)), (RAID.len(), 1));
     pass(world, 301);
-    assert_eq!(status(world), 2);
+    assert_eq!(kelbim_status(world), 2);
     assert!(living(world, KELBIM).is_empty());
     pass(world, 25);
     living(world, KELBIM)[0]
@@ -84,10 +84,10 @@ fn the_device_lets_a_raid_in() {
     let still = data::model::components::combat::CoreAiDisabled;
     world.objects.add_components(&kelbim, still);
     pass(&mut world, 880);
-    assert_eq!(status(&world), 2);
+    assert_eq!(kelbim_status(&world), 2);
     pass(&mut world, 31);
     appear(&mut world);
-    assert_eq!((within(&world), status(&world)), (0, 0));
+    assert_eq!((within(&world), kelbim_status(&world)), (0, 0));
     assert!(world.kelbim.is_none() && living(&world, GUARD).is_empty());
 }
 
@@ -118,7 +118,10 @@ fn kelbim_calls_his_guards_and_falls() {
     let at = pos_of(&world, kelbim).unwrap();
     set_position(&mut world, PLAYER, at);
     npc_do_die(&mut world, kelbim, PLAYER);
-    assert_eq!((status(&world), living(&world, GUARD).len()), (3, guards));
+    assert_eq!(
+        (kelbim_status(&world), living(&world, GUARD).len()),
+        (3, guards)
+    );
     assert_eq!(quest_cond(&world, PLAYER, Q10841), Some(2));
     assert!(!world.geo.doors.is_open(DOOR));
     assert!(world.grand_bosses[&KELBIM].respawn_time > commons::util::now_millis());
@@ -132,11 +135,11 @@ fn kelbim_calls_his_guards_and_falls() {
     appear(&mut world);
     assert_eq!((within(&world), living(&world, GUARD).len()), (0, 0));
     assert!(living(&world, EXIT).is_empty());
-    assert_eq!(status(&world), 3);
+    assert_eq!(kelbim_status(&world), 3);
 
     drain(&mut rx);
     grand_boss::handle_grand_boss_respawn(&mut world, KELBIM);
-    assert_eq!(status(&world), 0);
+    assert_eq!(kelbim_status(&world), 0);
     assert!(world.geo.doors.is_open(DOOR));
     let out = drain(&mut rx);
     assert!(out.iter().any(|p| p[0] == 0xD3), "the earth quakes");

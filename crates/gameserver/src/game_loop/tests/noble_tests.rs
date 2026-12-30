@@ -6,10 +6,6 @@ use super::*;
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 
-fn is_noble(world: &World) -> bool {
-    world.player(PLAYER).is_noble
-}
-
 /// Register a two-skill noble tree so the grant/remove is observable without
 /// depending on the datapack.
 fn noble_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
@@ -24,34 +20,17 @@ fn noble_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn setnoble_grants_the_noble_skill_tree() {
+fn setnoble_grants_the_noble_skill_tree_and_takes_it_back() {
     let (mut world, _db, _l) = noble_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, true);
-
-    assert!(is_noble(&world));
-    assert!(knows(&world, 1323, PLAYER), "Noblesse Blessing granted");
-    assert!(
-        knows(&world, 326, PLAYER),
-        "Build Advanced Headquarters granted"
-    );
-}
-
-#[test]
-fn removing_nobless_takes_the_skills_back() {
-    let (mut world, _db, _l) = noble_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, true);
-
-    crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, false);
-
-    assert!(!is_noble(&world));
-    assert!(
-        !knows(&world, 1323, PLAYER),
-        "the noble tree is removed again"
-    );
-    assert!(!knows(&world, 326, PLAYER));
+    for noble in [true, false] {
+        crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, noble);
+        assert_eq!(player(&world, PLAYER).is_noble, noble);
+        // Noblesse Blessing and Build Advanced Headquarters.
+        for skill in [1323, 326] {
+            assert_eq!(knows(&world, skill, PLAYER), noble, "{skill}");
+        }
+    }
 }
 
 #[test]
@@ -67,7 +46,7 @@ fn nobless_survives_a_class_that_is_not_the_base_class() {
 
     crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, true);
 
-    assert!(is_noble(&world));
+    assert!(player(&world, PLAYER).is_noble);
     assert!(
         knows(&world, 1323, PLAYER),
         "granted regardless of the active class"

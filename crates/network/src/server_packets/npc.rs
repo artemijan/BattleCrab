@@ -1252,36 +1252,67 @@ pub fn npc_info_abnormal_visual_effect(
 mod tests {
     use commons::network::PacketWriter;
 
-    /// `NpcInfo` byte layout, hand-computed against the Java constructor +
-    /// `writeImpl`, less the two always-zero components we leave out (no client capture available for NPCs yet, unlike the
-    /// UserInfo test — the mask math is shared with that byte-verified path).
-    #[test]
-    fn npc_info_layout() {
+    /// What one `NpcInfo` is built of.
+    struct Shown {
+        t: data::npc_data::NpcTemplate,
+        npc: data::model::npc::Npc,
+        pos: data::model::components::space::Position,
+        vitals: data::model::components::stats::Vitals,
+        speeds: data::model::components::stats::Speeds,
+        combat: Option<data::model::components::stats::CombatStats>,
+        in_combat: bool,
+    }
+
+    /// `NpcInfo` of the NPC [`npc_info_layout`] writes out, after `change`.
+    fn npc_info_of(change: impl FnOnce(&mut Shown)) -> Vec<u8> {
         let mut t = data::npc_data::default_template(30001);
         t.name = "Gina".into();
         t.server_side_name = true;
         t.level = 5;
         t.base_hp_max = 100.0;
         t.base_mp_max = 50.0;
-        // Defaults keep: p_atk_spd 300, m_atk_spd 333, run 120, rhand/lhand 0,
-        // targetable + show_name true (→ status mask 0x0C), type Folk.
         let (npc, (mut pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
             data::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
         pos.heading = 4000;
-        let v = data::model::npc::NpcView {
-            npc: &npc,
-            pos: &pos,
-            vitals: &vitals,
-            speeds: &speeds,
-            untargetable: false,
-            in_combat: false,
-            invisible: false,
-            in_water: false,
-            team: 0,
-            pacified: false,
+        let mut shown = Shown {
+            t,
+            npc,
+            pos,
+            vitals,
+            speeds,
             combat: None,
+            in_combat: false,
         };
+        change(&mut shown);
+        super::npc_info(
+            &data::model::npc::NpcView {
+                npc: &shown.npc,
+                pos: &shown.pos,
+                vitals: &shown.vitals,
+                speeds: &shown.speeds,
+                untargetable: false,
+                in_combat: shown.in_combat,
+                invisible: false,
+                in_water: false,
+                team: 0,
+                pacified: false,
+                combat: shown.combat.as_ref(),
+            },
+            &shown.t,
+            &data::config::NpcConfig::default(),
+            &data::config::ChampionConfig::default(),
+            &[],
+            None,
+        )
+    }
 
+    /// `NpcInfo` byte layout, hand-computed against the Java constructor +
+    /// `writeImpl`, less the two always-zero components we leave out (no client capture available for NPCs yet, unlike the
+    /// UserInfo test — the mask math is shared with that byte-verified path).
+    /// The template keeps p_atk_spd 300, m_atk_spd 333, run 120, no hands,
+    /// targetable and show_name (status 0x0C), type Folk.
+    #[test]
+    fn npc_info_layout() {
         let mut w = PacketWriter::new();
         w.write_u8(0x0C); // NPC_INFO
         w.write_i32(0x4000_0001);
@@ -1312,56 +1343,28 @@ mod tests {
         w.write_i32(50); // max mp
         w.write_string("Gina");
         w.write_u8(0x0C); // visual state: targetable | show name
-        let expected = w.into_bytes();
+        let mut expected = w.into_bytes();
+        assert_eq!(npc_info_of(|_| ()), expected);
 
-        assert_eq!(
-            super::npc_info(
-                &v,
-                &t,
-                &data::config::NpcConfig::default(),
-                &data::config::ChampionConfig::default(),
-                &[],
-                None
-            ),
-            expected
-        );
+        // `EnableRandomEnchantEffect`: a glowing weapon adds Java's `ENCHANT`
+        // (component 0x10: the high bit of mask byte 2) and writes the level
+        // between `MOVE_MODE` and the hit points.
+        expected[10] |= 0x80;
+        expected[15] += 4; // block 2 size
+        drop(expected.splice(55..55, 12i32.to_le_bytes()));
+        assert_eq!(npc_info_of(|s| s.npc.enchant_effect = 12), expected, "glow");
     }
 
     /// Whoever arrives late must see a corpse lying and a fighter fighting.
     #[test]
     fn npc_info_says_dead_and_in_combat() {
-        let t = data::npc_data::default_template(30001);
-        let (npc, (pos, _region, mut vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
-            data::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
-        let info = |vitals: &data::model::components::stats::Vitals, in_combat| {
-            super::npc_info(
-                &data::model::npc::NpcView {
-                    npc: &npc,
-                    pos: &pos,
-                    vitals,
-                    speeds: &speeds,
-                    untargetable: false,
-                    in_combat,
-                    invisible: false,
-                    in_water: false,
-                    team: 0,
-                    pacified: false,
-                    combat: None,
-                },
-                &t,
-                &data::config::NpcConfig::default(),
-                &data::config::ChampionConfig::default(),
-                &[],
-                None,
-            )
-        };
-        let alive = info(&vitals, false);
-        assert_eq!(*info(&vitals, true).last().unwrap(), 0x0D);
-        vitals.dead = true;
-        let dead = info(&vitals, false);
+        let alive = npc_info_of(|_| ());
+        let fighting = npc_info_of(|s| s.in_combat = true);
+        let dead = npc_info_of(|s| s.vitals.dead = true);
+        let status = |pkt: &[u8]| *pkt.last().unwrap();
         assert_eq!(
-            (*alive.last().unwrap(), *dead.last().unwrap()),
-            (0x0C, 0x0E)
+            (status(&alive), status(&fighting), status(&dead)),
+            (0x0C, 0x0D, 0x0E)
         );
         // The stop mode is the one other byte that says it.
         let differ = alive.iter().zip(&dead).filter(|(a, b)| a != b).count();
@@ -1373,113 +1376,13 @@ mod tests {
     /// byte 2, 0x40) and writes their 1 + 4 bytes; nothing else changes.
     #[test]
     fn npc_info_carries_the_flying_state() {
-        let mut t = data::npc_data::default_template(30001);
-        let (npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
-            data::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
-        let mut info = |flying| {
-            t.flying = flying;
-            super::npc_info(
-                &data::model::npc::NpcView {
-                    npc: &npc,
-                    pos: &pos,
-                    vitals: &vitals,
-                    speeds: &speeds,
-                    untargetable: false,
-                    in_combat: false,
-                    invisible: false,
-                    in_water: false,
-                    team: 0,
-                    pacified: false,
-                    combat: None,
-                },
-                &t,
-                &data::config::NpcConfig::default(),
-                &data::config::ChampionConfig::default(),
-                &[],
-                None,
-            )
-        };
-        let grounded = info(false);
-        let flying = info(true);
+        let grounded = npc_info_of(|_| ());
+        let flying = npc_info_of(|s| s.t.flying = true);
         assert_eq!(flying.len(), grounded.len() + 5);
         assert_eq!((grounded[9] & 0x02, grounded[10] & 0x40), (0, 0));
         assert_eq!(
             (flying[9], flying[10]),
             (grounded[9] | 0x02, grounded[10] | 0x40)
-        );
-    }
-
-    /// `EnableRandomEnchantEffect`: an NPC whose weapon glows adds Java's
-    /// `ENCHANT` block (component 0x10 → high bit of mask byte 2) and writes
-    /// the level between `MOVE_MODE` and the hit points. Same NPC as
-    /// [`npc_info_layout`], so the diff is only the glow.
-    #[test]
-    fn npc_info_carries_the_weapon_enchant_glow() {
-        let mut t = data::npc_data::default_template(30001);
-        t.name = "Gina".into();
-        t.server_side_name = true;
-        t.level = 5;
-        t.base_hp_max = 100.0;
-        t.base_mp_max = 50.0;
-        let (mut npc, (mut pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
-            data::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
-        pos.heading = 4000;
-        npc.enchant_effect = 12;
-        let v = data::model::npc::NpcView {
-            npc: &npc,
-            pos: &pos,
-            vitals: &vitals,
-            speeds: &speeds,
-            untargetable: false,
-            in_combat: false,
-            invisible: false,
-            in_water: false,
-            team: 0,
-            pacified: false,
-            combat: None,
-        };
-
-        let mut w = PacketWriter::new();
-        w.write_u8(0x0C); // NPC_INFO
-        w.write_i32(0x4000_0001);
-        w.write_u8(0);
-        w.write_i16(37);
-        // Byte 2 gains 0x80 over the no-glow layout: ENCHANT is component
-        // 0x10, i.e. bit 0 of byte 2, and the mask order is reversed.
-        w.write_bytes(&[0xDD, 0xBC, 0x8C, 0xF0, 0x04]);
-        w.write_u8(1);
-        w.write_u8(0);
-        w.write_i16(69); // block 2 size: 65 + the 4-byte ENCHANT block
-        w.write_i32(1_030_001);
-        w.write_i32(100);
-        w.write_i32(200);
-        w.write_i32(-300);
-        w.write_i32(4000);
-        w.write_i32(300);
-        w.write_i32(333);
-        w.write_f32(1.0);
-        w.write_f32(1.0);
-        w.write_u8(1); // stop mode
-        w.write_u8(0); // move mode
-        w.write_i32(12); // ENCHANT
-        w.write_i32(100);
-        w.write_i32(50);
-        w.write_i32(100);
-        w.write_i32(50);
-        w.write_string("Gina");
-        w.write_u8(0x0C);
-        let expected = w.into_bytes();
-
-        assert_eq!(
-            super::npc_info(
-                &v,
-                &t,
-                &data::config::NpcConfig::default(),
-                &data::config::ChampionConfig::default(),
-                &[],
-                None
-            ),
-            expected
         );
     }
 
@@ -1530,45 +1433,19 @@ mod tests {
     }
     /// `NpcInfo` reports the **live** attack/cast speeds (`getStat()`) and
     /// the two animation multipliers — a hasted mob swings at its real
-    /// cadence; the template base was sent before. Same NPC as
-    /// [`npc_info_layout`], whose offsets these are.
+    /// cadence; the template base was sent before. [`npc_info_layout`] has the
+    /// offsets.
     #[test]
     fn npc_info_reports_live_speeds_and_multipliers() {
-        let mut t = data::npc_data::default_template(30001);
-        t.name = "Gina".into();
-        t.server_side_name = true;
-        t.base_hp_max = 100.0;
-        t.base_mp_max = 50.0;
-        let (npc, (mut pos, _region, vitals, mut speeds, _collision, _attack, _ai, _aggro, _buffs)) =
-            data::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
-        pos.heading = 4000;
-        // Walking at 90 against a 60 base: legs at 1.5×.
-        speeds.walk_spd = 90.0;
-        let combat = data::model::components::stats::CombatStats {
-            p_atk_spd: 666,
-            m_atk_spd: 500,
-            ..Default::default()
-        };
-        let pkt = super::npc_info(
-            &data::model::npc::NpcView {
-                npc: &npc,
-                pos: &pos,
-                vitals: &vitals,
-                speeds: &speeds,
-                untargetable: false,
-                in_combat: false,
-                invisible: false,
-                in_water: false,
-                team: 0,
-                pacified: false,
-                combat: Some(&combat),
-            },
-            &t,
-            &data::config::NpcConfig::default(),
-            &data::config::ChampionConfig::default(),
-            &[],
-            None,
-        );
+        let pkt = npc_info_of(|s| {
+            // Walking at 90 against a 60 base: legs at 1.5×.
+            s.speeds.walk_spd = 90.0;
+            s.combat = Some(data::model::components::stats::CombatStats {
+                p_atk_spd: 666,
+                m_atk_spd: 500,
+                ..Default::default()
+            });
+        });
         let int = |at: usize| i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
         let float = |at: usize| f32::from_le_bytes(pkt[at..at + 4].try_into().unwrap());
         assert_eq!((int(37), int(41)), (666, 500), "p/m atk spd");
@@ -1585,50 +1462,20 @@ mod tests {
     /// name sizes block 2 exactly like a Latin one of the same length.
     #[test]
     fn npc_info_sizes_names_in_utf16_units() {
-        let mut t = data::npc_data::default_template(30001);
-        t.server_side_name = true;
-        let (npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
-            data::model::npc::Npc::for_test(0x4000_0001, 30001, 100, 200, -300, 100, 50);
-        let mut block2 = |name: &str| {
-            t.name = name.into();
-            let pkt = super::npc_info(
-                &data::model::npc::NpcView {
-                    npc: &npc,
-                    pos: &pos,
-                    vitals: &vitals,
-                    speeds: &speeds,
-                    untargetable: false,
-                    in_combat: false,
-                    invisible: false,
-                    in_water: false,
-                    team: 0,
-                    pacified: false,
-                    combat: None,
-                },
-                &t,
-                &data::config::NpcConfig::default(),
-                &data::config::ChampionConfig::default(),
-                &[],
-                None,
-            );
+        let block2 = |name: &str| {
+            let pkt = npc_info_of(|s| s.t.name = name.into());
             // Header 13 bytes, then block 1 (size byte + 1), then block 2's size.
             i16::from_le_bytes(pkt[15..17].try_into().unwrap())
         };
         assert_eq!(block2("Ги"), block2("Gi"));
     }
-    /// `SummonInfo` as one viewer sees it: attackability and relation in
-    /// block 1, then the owner's pvp flag, reputation and pledge, the
-    /// summon's own combat bit and its abnormal visuals at the tail —
-    /// Java's write order (PVP_FLAG, REPUTATION, CLAN, VISUAL_STATE,
-    /// ABNORMALS). The pledge is written ally id before ally crest, the order
-    /// Java's swapped fields meant.
-    #[test]
-    fn summon_info_carries_the_viewer_and_owner_state() {
+    /// `SummonInfo` of a plain summon, after `change`.
+    fn summon_info_of(change: impl FnOnce(&mut super::SummonInfoView)) -> Vec<u8> {
         let t = data::npc_data::default_template(30001);
         let (_npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
             data::model::npc::Npc::for_test(0x4000_0002, 30001, 100, 200, -300, 100, 50);
         let combat = data::model::components::stats::CombatStats::default();
-        let pkt = super::summon_info(&super::SummonInfoView {
+        let mut view = super::SummonInfoView {
             object_id: 0x4000_0002,
             t: &t,
             pos: &pos,
@@ -1637,21 +1484,43 @@ mod tests {
             combat: &combat,
             owner_name: "Owner",
             name: "Pet",
-            value: 1,
+            value: 0,
             show_summon_animation: false,
-            auto_attackable: true,
-            relation: 0x80,
-            in_combat: true,
+            auto_attackable: false,
+            relation: 0,
+            in_combat: false,
             in_water: false,
             transformation_display_id: 0,
-            pvp_flag: 1,
-            reputation: -720,
+            pvp_flag: 0,
+            reputation: 0,
             team: 0,
-            clan: Some([11, 12, 13, 14, 15]),
+            clan: None,
             weapon: 0,
             armor: 0,
-            abnormal_visuals: &[21],
+            abnormal_visuals: &[],
             pet: false,
+        };
+        change(&mut view);
+        super::summon_info(&view)
+    }
+
+    /// `SummonInfo` as one viewer sees it: attackability and relation in
+    /// block 1, then the owner's pvp flag, reputation and pledge, the
+    /// summon's own combat bit and its abnormal visuals at the tail —
+    /// Java's write order (PVP_FLAG, REPUTATION, CLAN, VISUAL_STATE,
+    /// ABNORMALS). The pledge is written ally id before ally crest, the order
+    /// Java's swapped fields meant.
+    #[test]
+    fn summon_info_carries_the_viewer_and_owner_state() {
+        let pkt = summon_info_of(|v| {
+            v.value = 1;
+            v.auto_attackable = true;
+            v.relation = 0x80;
+            v.in_combat = true;
+            v.pvp_flag = 1;
+            v.reputation = -720;
+            v.clan = Some([11, 12, 13, 14, 15]);
+            v.abnormal_visuals = &[21];
         });
         assert_eq!(pkt[0], super::opcodes::SUMMON_INFO);
         assert_eq!(pkt[5], 1, "value: a status update");
@@ -1675,45 +1544,15 @@ mod tests {
     /// / `getArmor`), after the speed multipliers.
     #[test]
     fn summon_info_shows_a_pets_equipment() {
-        let t = data::npc_data::default_template(30001);
-        let (_npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
-            data::model::npc::Npc::for_test(0x4000_0002, 30001, 100, 200, -300, 100, 50);
-        let combat = data::model::components::stats::CombatStats::default();
-        let view = |weapon, armor| super::SummonInfoView {
-            object_id: 0x4000_0002,
-            t: &t,
-            pos: &pos,
-            vitals: &vitals,
-            speeds: &speeds,
-            combat: &combat,
-            owner_name: "Owner",
-            name: "Pet",
-            value: 0,
-            show_summon_animation: false,
-            auto_attackable: false,
-            relation: 0,
-            in_combat: false,
-            in_water: false,
-            transformation_display_id: 0,
-            pvp_flag: 0,
-            reputation: 0,
-            team: 0,
-            clan: None,
-            weapon,
-            armor,
-            abnormal_visuals: &[],
-            pet: true,
-        };
-        let bare = super::summon_info(&view(0, 0));
-        let geared = super::summon_info(&view(6644, 6646));
+        let bare = summon_info_of(|v| v.pet = true);
+        let geared = summon_info_of(|v| {
+            v.pet = true;
+            (v.weapon, v.armor) = (6644, 6646);
+        });
         assert_eq!(geared.len(), bare.len() + 12, "the 3-int EQUIPPED block");
-        let mut eq = PacketWriter::new();
-        eq.write_i32(6644);
-        eq.write_i32(6646);
-        eq.write_i32(0);
-        let eq = eq.into_bytes();
+        let block = [6644, 6646, 0].map(i32::to_le_bytes).concat();
         assert!(
-            geared.windows(12).any(|w| w == eq.as_slice()),
+            geared.windows(12).any(|w| w == block.as_slice()),
             "weapon, armor, 0"
         );
     }

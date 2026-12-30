@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// Give `oid` a million HP, so that no hit under test meets the clamp.
+fn deep_pool(world: &mut World, oid: i32) {
+    let v = world.vitals_mut(oid);
+    v.max_hp = 1_000_000;
+    v.cur_hp = 1_000_000.0;
+}
+
 /// A lethal nuke kills (G9): HP hits 0, the victim is dead, and `Die` with
 /// the to-village flag reaches both sides.
 #[test]
@@ -153,14 +160,7 @@ fn nuke_kills_monster_and_rewards() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 11;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 100, 0, 0, 100, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 100, 0, 0);
 
     world.player_mut(3001).exp = 4000; // level 5 on the test table
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
@@ -189,118 +189,86 @@ fn nuke_kills_monster_and_rewards() {
     assert!(packets.iter().any(|p| p[0] == server_packets::opcodes::DIE));
 }
 
-/// A nuke against a far-higher-level monster is resisted down to 1 damage —
+/// A nuke against a far-higher-level monster is resisted down to 1 damage:
 /// `Formulas.calcMagicDam`'s `ALT_GAME_MAGICFAILURES` branch. `calcMagicSuccess`
 /// scales the failure term by `1.3^(targetLevel - skillMagicLevel)`, so at a
 /// ~55-level gap the rate is far below 0 and *both* rolls fail whatever they
 /// land on, floating the damage to 1. Until this was wired up, a level-5
 /// character's Wind Strike killed a level-60 mob at full damage.
+///
+/// At a 4-level gap the rate is 97 %, so the same nuke does its full MDAM
+/// figure (pinned by `magic_dam_matches_java_formula`) and kills.
 #[test]
-fn nuke_on_a_far_higher_level_monster_is_resisted_to_one_damage() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // A nuke now carries Java's ±10 % `randomMod`; this test compares two
-    // casts, so the spread is switched off rather than averaged out.
-    zero_random_damage(&mut world, 3001);
-    world.player_mut(3001).exp = 4000; // level 5
+fn a_nuke_is_resisted_only_by_a_far_higher_level_monster() {
+    for (level, npc_id, resisted) in [(60, 40099, true), (5, 40098, false)] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        zero_random_damage(&mut world, 3001);
+        world.player_mut(3001).exp = 4000; // level 5
 
-    let npc_oid = NPC_OID + 31;
-    add_test_npc(&mut world, npc_oid, 40099, "Monster", 60, 100, 0, 0);
-    let hp_before = nvit(&world, npc_oid).cur_hp;
+        let npc_oid = NPC_OID + 31;
+        add_test_npc(&mut world, npc_oid, npc_id, "Monster", level, 100, 0, 0);
+        let hp_before = nvit(&world, npc_oid).cur_hp;
+        let unresisted = formulas::magic::calc_magic_dam(
+            pcs(&world, 3001).m_atk,
+            pcs(&world, npc_oid).m_def, // `pcs` reads any object's CombatStats
+            12.0,
+            false,
+            2.0,
+            1.0,
+            formulas::magic::MagicFailure::None,
+            1.0,
+        );
+        if !resisted {
+            assert!(
+                unresisted > hp_before,
+                "sanity: an unresisted nuke overkills the mob ({unresisted})"
+            );
+        }
 
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut a_rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    // Only the crit roll needs pinning — a magic crit would double the floored
-    // damage to 2. The two success rolls fail on any value at this gap.
-    world.force_rolls([999]);
-    advance_world(&mut world, 45);
+        handle_action(&mut world, 1, &action_body(npc_oid, 0));
+        drain(&mut a_rx);
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+        // Crit misses (it would double the floored damage to 2). The success
+        // roll of 0 lands against 97 %; at the far gap both success rolls fail
+        // on any value.
+        world.force_rolls([999, 0]);
+        advance_world(&mut world, 45);
 
-    // The next regen tick is at 60, past the cast, so nothing heals the 1 back.
-    let dealt = hp_before - nvit(&world, npc_oid).cur_hp;
-    assert!(
-        (dealt - 1.0).abs() < 1e-9,
-        "a resisted nuke deals exactly 1 damage, dealt {dealt}"
-    );
-    assert!(
-        !nvit(&world, npc_oid).dead,
-        "1 damage can't kill a 100 HP mob"
-    );
-
-    let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::C1_HAS_RESISTED_YOUR_S2),
-        "the caster is told the target resisted"
-    );
-}
-
-/// The same nuke against a same-level monster is unaffected: the failure roll
-/// is a 97 % proposition at a 4-level gap, so the damage is the full MDAM
-/// figure. Guards the penalty against over-firing on normal-level content.
-#[test]
-fn nuke_on_a_same_level_monster_deals_full_damage() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.player_mut(3001).exp = 4000; // level 5
-
-    let npc_oid = NPC_OID + 32;
-    add_test_npc(&mut world, npc_oid, 40098, "Monster", 5, 100, 0, 0);
-    let m_atk = pcs(&world, 3001).m_atk;
-    let m_def = pcs(&world, npc_oid).m_def; // `pcs` reads any object's CombatStats
-    let unresisted = formulas::magic::calc_magic_dam(
-        m_atk,
-        m_def,
-        12.0,
-        false,
-        2.0,
-        1.0,
-        formulas::magic::MagicFailure::None,
-        1.0,
-    );
-    assert!(
-        unresisted > 100.0,
-        "sanity: an unresisted nuke overkills a 100 HP mob ({unresisted})"
-    );
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut a_rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    // Crit misses; the success roll of 0 lands against the 97 % rate.
-    world.force_rolls([999, 0]);
-    advance_world(&mut world, 45);
-
-    // Full damage overkills, so the mob dies — the exact figure is pinned by
-    // `magic_dam_matches_java_formula`; what matters here is that no level
-    // penalty bit at a 4-level gap (contrast the level-60 case above, which
-    // survives on 1 damage).
-    assert!(
-        nvit(&world, npc_oid).dead,
-        "an unpenalized nuke kills a same-level mob"
-    );
+        let v = nvit(&world, npc_oid);
+        assert_eq!(v.dead, !resisted, "level {level}: killed");
+        if resisted {
+            // The next regen tick is at 60, past the cast, so nothing heals
+            // the 1 back.
+            let dealt = hp_before - v.cur_hp;
+            assert!(
+                (dealt - 1.0).abs() < 1e-9,
+                "a resisted nuke deals exactly 1 damage, dealt {dealt}"
+            );
+        }
+        assert_eq!(
+            has_sm(
+                &drain(&mut a_rx),
+                server_packets::sm_ids::C1_HAS_RESISTED_YOUR_S2
+            ),
+            resisted,
+            "level {level}: the caster is told when the target resisted"
+        );
+    }
 }
 
 /// Dagger blows deal damage (Mortal Blow, a FatalBlow), and Backstab only
 /// lands from a flank: behind the mob it hits, from the front it silently fails.
 #[test]
 fn dagger_blows_deal_damage_and_backstab_requires_flank() {
-    use model::components::space::Position;
     use model::components::stats::CombatStats;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // caster at (0,0)
     let npc_oid = NPC_OID + 16;
     // NPC at (40,0). Heading 0 (faces +x, east) → caster to its west is BEHIND.
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
+    deep_pool(&mut world, npc_oid);
     // Deterministic land roll: crit rate > 0 so the blow can land, no random spread.
     {
         let c = world.comp_mut::<CombatStats>(3001);
@@ -343,11 +311,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
 
     // Turn the mob to face the caster (heading 0x8000 = west) → caster is now in
     // front → Backstab silently fails, dealing no damage.
-    world
-        .objects
-        .get_component_mut::<Position>(&npc_oid)
-        .unwrap()
-        .heading = 0x8000;
+    world.position_mut(npc_oid).heading = 0x8000;
     world.force_rolls([0, 999_999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);
     assert_eq!(
@@ -365,14 +329,8 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 15;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
+    deep_pool(&mut world, npc_oid);
     // Wound the caster (with ample headroom) so the lifesteal isn't
     // overheal-clamped away.
     {
@@ -534,15 +492,7 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
         cs.p_atk = 500.0;
     }
     // `VENGEANCE_SKILL_PHYSICAL_DAMAGE` at 100 — the counter always rolls.
-    {
-        let mut mods = world
-            .objects
-            .get_component::<model::components::stats::StatModifiers>(&5622)
-            .cloned()
-            .unwrap_or_default();
-        mods.add.insert(Stat::VengeanceSkillPhysicalDamage, 100.0);
-        world.objects.add_components(&5622, mods);
-    }
+    set_add_modifier(&mut world, 5622, Stat::VengeanceSkillPhysicalDamage, 100.0);
 
     handle_action(&mut world, 1, &action_body(5622, 0));
     drain(&mut a_rx);
@@ -587,14 +537,8 @@ fn lethal_spares_a_raid_boss() {
     world.vitals_mut(5611).cur_mp = 200.0;
 
     let npc_oid = NPC_OID + 10;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 3404, 30, 0, 0, 1_000_000, 100);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(3404).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    add_test_npc(&mut world, npc_oid, 3404, "Monster", 5, 30, 0, 0);
+    deep_pool(&mut world, npc_oid);
     assert!(
         world.data.npc_data.get(3404).unwrap().is_raid(),
         "sanity: 3404 really is a RaidBoss template"
@@ -620,124 +564,63 @@ fn lethal_spares_a_raid_boss() {
     );
 }
 
-/// G34 S4 sub-slice 2 — `PHYSICAL_SKILL_POWER` / `MAGICAL_SKILL_POWER`, the
+/// G34 S4 sub-slice 2: `PHYSICAL_SKILL_POWER` / `MAGICAL_SKILL_POWER`, the
 /// last multiplier a skill's damage passes through. Focus Skill Mastery (334)
 /// is the learnable physical source; the magical one is item-only here.
 ///
 /// Java applies the physical stat from each `PhysicalAttack`-family *effect
-/// handler* but the magical one from **inside `calcMagicDam`** — so every
+/// handler* but the magical one from **inside `calcMagicDam`**, so every
 /// caller of that function gets it, HpDrain included, even though HpDrain's own
 /// handler never mentions the stat. Both damage paths are asserted for that
 /// reason.
 ///
-/// **One world, four measurements.** An earlier version built a fresh dist-
-/// loaded world per case; four `GameData::load_from` calls made it the slowest
-/// test in the suite and it started timing out under parallel load. The mob's
-/// HP is reset between measurements instead, and its pool is far deeper than
-/// any hit under test — otherwise the clamp, not the multiplier, is what the
-/// assertion measures.
-#[test]
-fn the_skill_power_stats_scale_finished_skill_damage() {
-    use crate::game_loop;
-    use model::components::stats::StatModifiers;
-    use model::stats::Stat;
-
-    const POWER_STRIKE: i32 = 3;
-    const WIND_STRIKE: i32 = 1177;
-    const CASTER: i32 = 6401;
-    let npc = game_loop::npc::FIRST_NPC_OBJECT_ID + 7801;
-
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-    let _rx = ingame_player_access(&mut world, 1, CASTER, 0);
-    add_test_npc(&mut world, npc, 20001, "Monster", 20, 0, 0, 0);
-
-    let measure = |world: &mut World, skill_id: i32, stat: Option<(Stat, f64)>| -> f64 {
-        let mut mods = world
-            .objects
-            .get_component::<StatModifiers>(&CASTER)
-            .cloned()
-            .expect("modifiers");
-        mods.mul.remove(&Stat::PhysicalSkillPower);
-        mods.mul.remove(&Stat::MagicalSkillPower);
-        if let Some((s, v)) = stat {
-            mods.mul.insert(s, v);
-        }
-        world.objects.add_components(&CASTER, mods);
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&npc) {
-            v.max_hp = 1_000_000;
-            v.cur_hp = 1_000_000.0;
-        }
-        let skill = skill_by_id(world, skill_id, 1).expect("skill");
-        world.clear_forced_rolls();
-        world.force_rolls([50; 12]);
-        effects::apply_skill_effects(world, CASTER, npc, &skill);
-        1_000_000.0 - hp_of(world, npc)
-    };
-
-    let plain = measure(&mut world, POWER_STRIKE, None);
-    let boosted = measure(
-        &mut world,
-        POWER_STRIKE,
-        Some((Stat::PhysicalSkillPower, 2.0)),
-    );
-    assert!(plain > 0.0, "the skill deals damage at all: {plain}");
-    assert!(
-        (boosted - plain * 2.0).abs() < 1.0,
-        "PHYSICAL_SKILL_POWER ×2 doubles it ({plain} → {boosted})"
-    );
-
-    let plain_m = measure(&mut world, WIND_STRIKE, None);
-    let boosted_m = measure(
-        &mut world,
-        WIND_STRIKE,
-        Some((Stat::MagicalSkillPower, 2.0)),
-    );
-    assert!(plain_m > 0.0, "the nuke deals damage at all: {plain_m}");
-    assert!(
-        (boosted_m - plain_m * 2.0).abs() < 1.0,
-        "MAGICAL_SKILL_POWER ×2 doubles it ({plain_m} → {boosted_m})"
-    );
-}
-
 /// **`SKILL_POWER_ADD` is added to a skill's power before the formula runs.**
 /// A nuke's damage is proportional to its power, so adding the skill's own
 /// power doubles it exactly; a physical skill's is `k·(pAtk·levelMod + power)`,
 /// so each equal step of the add raises it by the same amount.
+///
+/// One world, because loading the dist for every measurement made this the
+/// slowest test of the suite; the mob's HP is refilled before each.
 #[test]
-fn skill_power_add_raises_a_skills_power() {
-    use crate::game_loop;
-    use model::components::stats::StatModifiers;
-    use model::stats::Stat;
-
+fn the_skill_power_stats_scale_a_skills_damage() {
     const POWER_STRIKE: i32 = 3;
     const WIND_STRIKE: i32 = 1177;
-    const CASTER: i32 = 6402;
-    let npc = game_loop::npc::FIRST_NPC_OBJECT_ID + 7802;
+    const CASTER: i32 = 6401;
+    let npc = NPC_OID + 7801;
 
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     let _rx = ingame_player_access(&mut world, 1, CASTER, 0);
     add_test_npc(&mut world, npc, 20001, "Monster", 20, 0, 0, 0);
 
-    let measure = |world: &mut World, skill_id: i32, add: f64| -> f64 {
-        let mut mods = world
-            .objects
-            .get_component::<StatModifiers>(&CASTER)
-            .cloned()
-            .expect("modifiers");
-        mods.add.insert(Stat::SkillPowerAdd, add);
-        world.objects.add_components(&CASTER, mods);
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&npc) {
-            v.max_hp = 1_000_000;
-            v.cur_hp = 1_000_000.0;
-        }
+    let measure = |world: &mut World, skill_id: i32| -> f64 {
+        deep_pool(world, npc);
         let skill = skill_by_id(world, skill_id, 1).expect("skill");
         world.clear_forced_rolls();
         world.force_rolls([50; 12]);
         effects::apply_skill_effects(world, CASTER, npc, &skill);
         1_000_000.0 - hp_of(world, npc)
     };
+
+    let mut plain = [0.0; 2];
+    for (i, (skill, stat)) in [
+        (POWER_STRIKE, Stat::PhysicalSkillPower),
+        (WIND_STRIKE, Stat::MagicalSkillPower),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        plain[i] = measure(&mut world, skill);
+        assert!(plain[i] > 0.0, "skill {skill} deals damage: {}", plain[i]);
+        set_mul_modifier(&mut world, CASTER, stat, 2.0);
+        let boosted = measure(&mut world, skill);
+        set_mul_modifier(&mut world, CASTER, stat, 1.0);
+        assert!(
+            (boosted - plain[i] * 2.0).abs() < 1.0,
+            "{stat:?} x2 doubles it ({} → {boosted})",
+            plain[i]
+        );
+    }
 
     let wind_power = skill_by_id(&world, WIND_STRIKE, 1)
         .expect("Wind Strike")
@@ -748,17 +631,19 @@ fn skill_power_add_raises_a_skills_power() {
             _ => None,
         })
         .expect("MagicalDamage");
-    let plain_m = measure(&mut world, WIND_STRIKE, 0.0);
-    let added_m = measure(&mut world, WIND_STRIKE, wind_power);
-    assert!(plain_m > 0.0, "the nuke deals damage at all: {plain_m}");
+    let added = |world: &mut World, skill: i32, add: f64| {
+        set_add_modifier(world, CASTER, Stat::SkillPowerAdd, add);
+        measure(world, skill)
+    };
+    let nuke = added(&mut world, WIND_STRIKE, wind_power);
     assert!(
-        (added_m - plain_m * 2.0).abs() < 1.0,
-        "SKILL_POWER_ADD = power doubles a nuke ({plain_m} → {added_m})"
+        (nuke - plain[1] * 2.0).abs() < 1.0,
+        "SKILL_POWER_ADD = power doubles a nuke ({} → {nuke})",
+        plain[1]
     );
-
-    let d0 = measure(&mut world, POWER_STRIKE, 0.0);
-    let d1 = measure(&mut world, POWER_STRIKE, 100.0);
-    let d2 = measure(&mut world, POWER_STRIKE, 200.0);
+    let d0 = plain[0];
+    let d1 = added(&mut world, POWER_STRIKE, 100.0);
+    let d2 = added(&mut world, POWER_STRIKE, 200.0);
     assert!(d1 > d0 + 1.0, "the add raises the skill ({d0} → {d1})");
     assert!(
         ((d2 - d1) - (d1 - d0)).abs() < 1.0,

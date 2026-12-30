@@ -2,10 +2,11 @@
 //! on the ported `LetterQuest` base), Pio's Windy Hill line (10756–10758)
 //! and Vorbos's line (10761–10764).
 
-use super::ertheia_newbie_tests::{ERTHEIA_FIGHTER, PLAYER, complete, ertheia_world, npc_here};
+use super::ertheia_newbie_tests::{ERTHEIA_FIGHTER, ertheia_world, kill_beside};
 use super::*;
 use crate::game_loop::quests::dispatch;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, beside, complete, stand_at};
 
 const Q10755: &str = "Q10755_LettersFromTheQueenWindyHill";
 const Q10756: &str = "Q10756_AnInterdimensionalDraft";
@@ -24,16 +25,11 @@ const VORBOS: i32 = 33966;
 const HUMAN_FIGHTER: i32 = 0;
 const HUMAN: i32 = 0;
 
-fn kill(world: &mut World, npc_id: i32) -> i32 {
-    let mob = npc_here(world, npc_id);
-    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
-    mob
-}
-
 fn has_question_mark(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
-    drain(rx)
-        .iter()
-        .any(|p| p[0] == server_packets::opcodes::TUTORIAL_SHOW_QUESTION_MARK)
+    has_opcode(
+        &drain(rx),
+        server_packets::opcodes::TUTORIAL_SHOW_QUESTION_MARK,
+    )
 }
 
 /// The letter's mark shows on level-up for an Ertheia in range and not for
@@ -73,8 +69,8 @@ fn q10755_letter_from_the_queen() {
     assert_eq!(item_count(&world, PLAYER, 39491), 0, "scroll used");
     assert_eq!(quest_cond(&world, PLAYER, Q10755), Some(2));
 
-    let levian = npc_here(&mut world, LEVIAN);
-    let pio = npc_here(&mut world, PIO);
+    let levian = beside(&mut world, LEVIAN);
+    let pio = beside(&mut world, PIO);
     event(&mut world, levian, Q10755, "30037-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10755), Some(3));
     assert_eq!(
@@ -93,12 +89,10 @@ fn q10755_letter_from_the_queen() {
         Some(1),
         "cannot be deleted"
     );
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::THIS_QUEST_CANNOT_BE_DELETED)
-    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THIS_QUEST_CANNOT_BE_DELETED
+    ));
     assert_eq!(item_count(&world, PLAYER, 39492), 0);
 
     // Any bypass moves cond 1 on, as in Java; then through to Pio.
@@ -120,8 +114,8 @@ fn q10760_letter_waits_for_level_30() {
     set_level(&mut world, PLAYER, 30);
     dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10760);
     assert_eq!(quest_cond(&world, PLAYER, Q10760), Some(1));
-    let levian = npc_here(&mut world, LEVIAN);
-    let piotur = npc_here(&mut world, PIOTUR);
+    let levian = beside(&mut world, LEVIAN);
+    let piotur = beside(&mut world, PIOTUR);
     dispatch::handle_tutorial_bypass(&mut world, 1, "tutorial_close", true);
     assert_eq!(
         item_count(&world, PLAYER, 39486),
@@ -147,8 +141,8 @@ fn a_letter_mark_starts_only_a_new_letter() {
         "one scroll while under way"
     );
 
-    let levian = npc_here(&mut world, LEVIAN);
-    let pio = npc_here(&mut world, PIO);
+    let levian = beside(&mut world, LEVIAN);
+    let pio = beside(&mut world, PIO);
     dispatch::handle_tutorial_bypass(&mut world, 1, "tutorial_close", true);
     event(&mut world, levian, Q10755, "30037-03.html");
     event(&mut world, pio, Q10755, "33963-03.html");
@@ -175,12 +169,12 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
             ..Default::default()
         };
         world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
-        let giver = npc_here(&mut world, giver);
+        let giver = beside(&mut world, giver);
         talk(&mut world, giver, quest);
         event(&mut world, giver, quest, start);
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
 
-        let mob = npc_here(&mut world, mob);
+        let mob = beside(&mut world, mob);
         world.comp_mut::<model::npc::Npc>(mob).champion = true;
         // Every roll of the kill hits, the quest's included.
         world.force_rolls([0; 1000]);
@@ -195,7 +189,7 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
 #[test]
 fn q10756_to_q10758_windy_hill() {
     let (mut world, mut rx) = ertheia_world(20, ERTHEIA_FIGHTER);
-    let pio = npc_here(&mut world, PIO);
+    let pio = beside(&mut world, PIO);
     drain(&mut rx);
     talk(&mut world, pio, Q10756);
     assert!(!any_html(&mut rx).is_empty());
@@ -206,7 +200,7 @@ fn q10756_to_q10758_windy_hill() {
         if quest_cond(&world, PLAYER, Q10756) == Some(2) {
             break;
         }
-        kill(&mut world, 20078);
+        kill_beside(&mut world, 20078);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10756), Some(2));
     event(&mut world, pio, Q10756, "33963-08.html");
@@ -216,14 +210,14 @@ fn q10756_to_q10758_windy_hill() {
     talk(&mut world, pio, Q10757);
     event(&mut world, pio, Q10757, "33963-05.htm");
     for _ in 0..6 {
-        kill(&mut world, 23417);
+        kill_beside(&mut world, 23417);
     }
     assert_eq!(
         quest_cond(&world, PLAYER, Q10757),
         Some(1),
         "no Windima yet"
     );
-    kill(&mut world, 23419);
+    kill_beside(&mut world, 23419);
     assert_eq!(quest_cond(&world, PLAYER, Q10757), Some(2));
     event(&mut world, pio, Q10757, "33963-08.html");
     assert!(quest_completed(&world, PLAYER, Q10757));
@@ -247,14 +241,14 @@ fn q10756_to_q10758_windy_hill() {
 #[test]
 fn q10761_to_q10764_vorbos() {
     let (mut world, _rx) = ertheia_world(30, ERTHEIA_FIGHTER);
-    let vorbos = npc_here(&mut world, VORBOS);
+    let vorbos = beside(&mut world, VORBOS);
     talk(&mut world, vorbos, Q10761);
     event(&mut world, vorbos, Q10761, "33966-05.htm");
     for _ in 0..29 {
-        kill(&mut world, 20494);
+        kill_beside(&mut world, 20494);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10761), Some(1));
-    kill(&mut world, 20546);
+    kill_beside(&mut world, 20546);
     assert_eq!(quest_cond(&world, PLAYER, Q10761), Some(2));
     event(&mut world, vorbos, Q10761, "33966-08.html");
     assert!(quest_completed(&world, PLAYER, Q10761));
@@ -266,7 +260,7 @@ fn q10761_to_q10764_vorbos() {
         if quest_cond(&world, PLAYER, Q10762) == Some(2) {
             break;
         }
-        kill(&mut world, 23418);
+        kill_beside(&mut world, 23418);
     }
     assert_eq!(item_count(&world, PLAYER, 39488), 1);
     event(&mut world, vorbos, Q10762, "33966-06.html");
@@ -276,7 +270,7 @@ fn q10761_to_q10764_vorbos() {
     set_level(&mut world, PLAYER, 34);
     talk(&mut world, vorbos, Q10763);
     event(&mut world, vorbos, Q10763, "33966-03.htm");
-    kill(&mut world, 23422);
+    kill_beside(&mut world, 23422);
     assert_eq!(quest_cond(&world, PLAYER, Q10763), Some(2));
     event(&mut world, vorbos, Q10763, "33966-06.html");
     assert!(quest_completed(&world, PLAYER, Q10763));
@@ -286,7 +280,7 @@ fn q10761_to_q10764_vorbos() {
     event(&mut world, vorbos, Q10764, "33966-03.htm");
     assert_eq!(item_count(&world, PLAYER, 39490), 10, "the key bundle");
     for i in 0..10 {
-        let spirit = npc_here(&mut world, if i % 2 == 0 { 33964 } else { 33965 });
+        let spirit = beside(&mut world, if i % 2 == 0 { 33964 } else { 33965 });
         talk(&mut world, spirit, Q10764);
         assert!(
             world
@@ -312,7 +306,7 @@ fn q10761_to_q10764_vorbos() {
     // Not for a human.
     let (mut human, mut hrx) = ertheia_world(40, ERTHEIA_FIGHTER);
     set_level_race_class(&mut human, PLAYER, 40, HUMAN, HUMAN_FIGHTER);
-    let v = npc_here(&mut human, VORBOS);
+    let v = beside(&mut human, VORBOS);
     drain(&mut hrx);
     talk(&mut human, v, Q10761);
     assert!(any_html(&mut hrx).contains("Vorbos"));
@@ -332,9 +326,9 @@ fn q10769_and_q10770_cruma_tower() {
     assert_eq!(item_count(&world, PLAYER, 39593), 1, "the Dion scroll");
     dispatch::handle_tutorial_bypass(&mut world, 1, "Q10769_teleport", true);
     assert_eq!(pos_of(&world, PLAYER).map(|p| p.0), Some(16014), "in Dion");
-    let sylvain = npc_here(&mut world, 30070);
-    let lorain = npc_here(&mut world, 30673);
-    let janssen = npc_here(&mut world, 30484);
+    let sylvain = beside(&mut world, 30070);
+    let lorain = beside(&mut world, 30673);
+    let janssen = beside(&mut world, 30484);
     event(&mut world, sylvain, Q10769, "30070-03.html");
     assert_eq!(item_count(&world, PLAYER, 39594), 1, "the Cruma scroll");
     event(&mut world, lorain, Q10769, "30673-03.html");
@@ -354,7 +348,7 @@ fn q10769_and_q10770_cruma_tower() {
         if quest_cond(&world, PLAYER, Q10770) == Some(2) {
             break;
         }
-        kill(&mut world, 20213);
+        kill_beside(&mut world, 20213);
     }
     assert_eq!(item_count(&world, PLAYER, 39711), 20);
     event(&mut world, janssen, Q10770, "30484-02.html");
@@ -369,14 +363,6 @@ const Q10775: &str = "Q10775_InSearchOfAnAncientGiant";
 const Q10776: &str = "Q10776_TheWrathOfTheGiants";
 const Q10777: &str = "Q10777_ReportsFromCrumaTowerPart2";
 
-/// Put the player at `oid`'s spot (the letters teleport them away, and the
-/// owls appear at fixed spots).
-fn stand_at(world: &mut World, oid: i32) {
-    let (x, y, z) = pos_of(world, oid).unwrap();
-    let me = world.position_mut(PLAYER);
-    (me.x, me.y, me.z) = (x, y, z);
-}
-
 fn live(world: &World, npc_id: i32) -> Vec<i32> {
     world.npcs_by_id.get(&npc_id).cloned().unwrap_or_default()
 }
@@ -388,12 +374,12 @@ fn live(world: &World, npc_id: i32) -> Vec<i32> {
 fn q10771_and_q10772_crushers_and_the_owl() {
     let (mut world, mut rx) = ertheia_world(45, ERTHEIA_FIGHTER);
     complete(&mut world, Q10770);
-    let janssen = npc_here(&mut world, 30484);
+    let janssen = beside(&mut world, 30484);
     talk(&mut world, janssen, Q10771);
     event(&mut world, janssen, Q10771, "30484-05.htm");
     assert_eq!(item_count(&world, PLAYER, 39713), 20);
 
-    let crusher = npc_here(&mut world, 33990);
+    let crusher = beside(&mut world, 33990);
     talk(&mut world, crusher, Q10771);
     let ground = item_count(&world, PLAYER, 39714);
     assert!((1..=3).contains(&ground), "{ground}");
@@ -410,7 +396,7 @@ fn q10771_and_q10772_crushers_and_the_owl() {
         "the crusher burns out"
     );
     while quest_cond(&world, PLAYER, Q10771) == Some(1) {
-        let c = npc_here(&mut world, 33990);
+        let c = beside(&mut world, 33990);
         talk(&mut world, c, Q10771);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10771), Some(3));
@@ -442,10 +428,10 @@ fn q10774_to_q10777_the_giants() {
     drain(&mut rx);
     dispatch::notify_tutorial_mark(&mut world, 1, PLAYER, 10774);
     dispatch::handle_tutorial_bypass(&mut world, 1, "Q10774_teleport", true);
-    let sylvain = npc_here(&mut world, 30070);
+    let sylvain = beside(&mut world, 30070);
     stand_at(&mut world, sylvain);
-    let rombel = npc_here(&mut world, 30487);
-    let belkadhi = npc_here(&mut world, 30485);
+    let rombel = beside(&mut world, 30487);
+    let belkadhi = beside(&mut world, 30485);
     event(&mut world, sylvain, Q10774, "30070-03.html");
     event(&mut world, rombel, Q10774, "30487-03.html");
     assert!(quest_completed(&world, PLAYER, Q10774));
@@ -454,7 +440,7 @@ fn q10774_to_q10777_the_giants() {
     talk(&mut world, rombel, Q10775);
     event(&mut world, rombel, Q10775, "30487-05.htm");
     for _ in 0..40 {
-        kill(&mut world, 20221);
+        kill_beside(&mut world, 20221);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10775), Some(2));
     event(&mut world, belkadhi, Q10775, "30485-04.html");
@@ -463,7 +449,7 @@ fn q10774_to_q10777_the_giants() {
     set_level(&mut world, PLAYER, 46);
     talk(&mut world, belkadhi, Q10776);
     event(&mut world, belkadhi, Q10776, "30485-03.htm");
-    let device = npc_here(&mut world, 32366);
+    let device = beside(&mut world, 32366);
     event(&mut world, device, Q10776, "spawn_narsides");
     assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(2));
     let narsides = live(&world, 33992);

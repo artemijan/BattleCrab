@@ -22,16 +22,6 @@ fn set_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, POINTS, points);
 }
 
-fn menu(world: &mut World, npc: i32, reply: i32) {
-    quests::dispatch::notify_menu_select(
-        world,
-        1,
-        PLAYER,
-        npc,
-        &format!("menu_select?ask=667&reply={reply}"),
-    );
-}
-
 /// The levels end at 200, 4000 … 64000 points for the Hunters Guild. A gain
 /// is announced, and so is a new level; the last points stop at the top.
 #[test]
@@ -279,32 +269,32 @@ fn q667_shilens_eyes() {
         set_points(&mut world, 201);
         drain(&mut rx);
         for reply in [1, 2] {
-            menu(&mut world, npc, reply);
+            menu(&mut world, PLAYER, npc, 667, reply);
             assert!(!any_html(&mut rx).is_empty(), "page for {reply}");
         }
         event(&mut world, npc, Q667, "quest_accept");
         assert_eq!(quest_cond(&world, PLAYER, Q667), Some(1));
-        menu(&mut world, npc, 1001);
+        menu(&mut world, PLAYER, npc, 667, 1001);
         assert_eq!(points(&world, PLAYER), 201, "not before the kill");
 
         mate_on(&mut world, Q667, 1, 1300);
         kill(&mut world, boss);
         assert_eq!(quest_cond(&world, PLAYER, Q667), Some(2));
         assert_eq!(quest_cond(&world, MATE, Q667), Some(1), "too far");
-        menu(&mut world, npc, 1002);
+        menu(&mut world, PLAYER, npc, 667, 1002);
         assert_eq!(quest_cond(&world, PLAYER, Q667), Some(2), "no token");
         assert_eq!(points(&world, PLAYER), 201);
         if npc_id == ARCTURUS {
             give_item(&mut world, PLAYER, 990_001, 48030, 2);
-            menu(&mut world, npc, 1002);
+            menu(&mut world, PLAYER, npc, 667, 1002);
             assert_eq!(item_count(&world, PLAYER, 48030), 1);
             assert_eq!(points(&world, PLAYER), 501);
         } else {
-            menu(&mut world, npc, 1001);
+            menu(&mut world, PLAYER, npc, 667, 1001);
             assert_eq!(points(&world, PLAYER), 351);
         }
         assert!(quest_completed(&world, PLAYER, Q667));
-        menu(&mut world, npc, 1001);
+        menu(&mut world, PLAYER, npc, 667, 1001);
         assert!(points(&world, PLAYER) <= 501, "paid once");
     }
 }

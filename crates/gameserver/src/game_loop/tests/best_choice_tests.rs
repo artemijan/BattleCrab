@@ -16,15 +16,6 @@ const Q10577: &str = "Q10577_TemperARustingBlade";
 const Q10578: &str = "Q10578_TheSoulOfASword";
 const Q10579: &str = "Q10579_ContainingTheAttributePower";
 
-fn oid_of(world: &World, item: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .and_then(|inv| inv.first_of_item(item))
-        .unwrap()
-        .object_id
-}
-
 /// A premium player of 95 with Best Choice begun, and the teacher of `npc`.
 fn begun(npc: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(95);
@@ -78,7 +69,7 @@ fn q10566_best_choice() {
 fn cast_until_caught(world: &mut World) {
     use data::zone_data::ZoneKind;
     for item in [46738, 46737] {
-        let oid = oid_of(world, item);
+        let oid = item_oid(world, PLAYER, item);
         items::handle_use_item(world, 1, &use_item_body(oid));
     }
     let stood = game_loop::space::position::pos_of(world, PLAYER).unwrap();
@@ -98,7 +89,7 @@ fn cast_until_caught(world: &mut World) {
     game_loop::activities::fishing::request_auto_fish(world, PLAYER, false);
     game_loop::space::position::set_position(world, PLAYER, stood);
     // The rod taken off takes the bait with it.
-    let rod = oid_of(world, 46738);
+    let rod = item_oid(world, PLAYER, 46738);
     items::handle_use_item(world, 1, &use_item_body(rod));
     let inv = world.bag(PLAYER);
     assert_eq!(
@@ -149,7 +140,10 @@ fn q10575_lets_go_fishing() {
 
 /// One practice scroll on the practice sword, as the window sends it.
 fn scroll(world: &mut World, lands: bool) {
-    let (sword, scroll) = (oid_of(world, 48170), oid_of(world, 48171));
+    let (sword, scroll) = (
+        item_oid(world, PLAYER, 48170),
+        item_oid(world, PLAYER, 48171),
+    );
     let tick = world.tick;
     world.objects.add_components(
         &PLAYER,
@@ -197,7 +191,7 @@ fn q10576_seven_scrolls_or_three() {
         if breaks {
             // The practice scroll's own bonus makes every one land, so take
             // the sword away as a failure would.
-            let sword = oid_of(&world, 48170);
+            let sword = item_oid(&world, PLAYER, 48170);
             inventory::remove_inventory_item_change(&mut world, PLAYER, sword, 1);
             event(&mut world, rupio, Q10576, "30471-08.html");
             assert_eq!(quest_cond(&world, PLAYER, Q10576), Some(3));
@@ -238,7 +232,7 @@ fn q10577_the_practice_weapon_augmented() {
     assert_eq!(quest_cond(&world, PLAYER, Q10577), Some(2), "F224");
     let mut body = Vec::new();
     for item in [36717, 36718, 36719] {
-        body.extend_from_slice(&oid_of(&world, item).to_le_bytes());
+        body.extend_from_slice(&item_oid(&world, PLAYER, item).to_le_bytes());
     }
     body.extend_from_slice(&20i64.to_le_bytes());
     augment::handle_refine(&mut world, 1, &body);
@@ -270,8 +264,8 @@ fn q10578_the_practice_soul_crystal() {
         ),
         (1, 10)
     );
-    let crystal = oid_of(&world, 46526);
-    let body = ensoul_body(oid_of(&world, 46629), &[(1, 1, crystal, 666)]);
+    let crystal = item_oid(&world, PLAYER, 46526);
+    let body = ensoul_body(item_oid(&world, PLAYER, 46629), &[(1, 1, crystal, 666)]);
     ensoul::handle_request_item_ensoul(&mut world, 1, &body);
     assert_eq!(quest_cond(&world, PLAYER, Q10578), Some(3));
     event(&mut world, vincenz, Q10578, "31316-06.html");
@@ -305,7 +299,7 @@ fn q10579_the_practice_stones() {
         (1, 3)
     );
     let stones = |world: &mut World, count: i64, roll: i32| {
-        let stone_oid = oid_of(world, 48169);
+        let stone_oid = item_oid(world, PLAYER, 48169);
         world.objects.add_components(
             &PLAYER,
             EnchantItemAttributeRequest {
@@ -313,7 +307,7 @@ fn q10579_the_practice_stones() {
                 processing: false,
             },
         );
-        let mut body = oid_of(world, 48168).to_le_bytes().to_vec();
+        let mut body = item_oid(world, PLAYER, 48168).to_le_bytes().to_vec();
         body.extend_from_slice(&count.to_le_bytes());
         world.force_rolls([roll; 4]);
         attributes::handle_enchant_item_attribute(world, 1, &body);

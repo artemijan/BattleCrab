@@ -3,11 +3,11 @@
 //! only by numbering.
 
 use super::super::*;
+use crate::game_loop::testutils::story::give_quest;
 
 /// Little Wing (420): the hatchling-pet quest, normal (plain Fairy Stone) path
 /// end to end — forge the stone, brew Monkshood Juice, take Exarion's scale,
-/// farm 20 eggs, hatch, and redeem a Dragonflute. Plus the Deluxe stone's
-/// `onAttack` shatter risk as a separate check.
+/// farm 20 eggs, hatch, and redeem a Dragonflute.
 #[test]
 fn quest_q00420_little_wing() {
     const COOPER: i32 = 30829;
@@ -25,14 +25,11 @@ fn quest_q00420_little_wing() {
     // Quest items
     const FAIRY_STONE_LIST: i32 = 3818;
     const FAIRY_STONE: i32 = 3816;
-    const DELUXE_FAIRY_STONE: i32 = 3817;
     const MONKSHOOD_JUICE: i32 = 3821;
     const EXARION_SCALE: i32 = 3822;
     const EXARION_EGG: i32 = 3823;
     const DRAGONFLUTE_OF_WIND: i32 = 3500;
-    // Monsters
     const LETO_WARRIOR: i32 = 20580;
-    const NYMPH_ROSE: i32 = 23566; // a Deluxe-stone breaker
 
     let (mut world, _db, _l) = quest_test_world();
     let ids = [
@@ -43,7 +40,6 @@ fn quest_q00420_little_wing() {
         TOAD_SKIN,
         FAIRY_STONE_LIST,
         FAIRY_STONE,
-        DELUXE_FAIRY_STONE,
         MONKSHOOD_JUICE,
         EXARION_SCALE,
         EXARION_EGG,
@@ -52,9 +48,7 @@ fn quest_q00420_little_wing() {
     let mut items: Vec<(i32, &str, bool)> = ids.iter().map(|&i| (i, "q", true)).collect();
     items.push((DRAGONFLUTE_OF_WIND, "flute", false));
     add_quest_items(&mut world, &items);
-    for id in [LETO_WARRIOR, NYMPH_ROSE] {
-        register_npc_hp(&mut world, id, "Monster", 40, 100.0);
-    }
+    register_npc_hp(&mut world, LETO_WARRIOR, "Monster", 40, 100.0);
     let cooper = NPC_OID;
     let cronos = NPC_OID + 1;
     let maria = NPC_OID + 2;
@@ -72,21 +66,15 @@ fn quest_q00420_little_wing() {
         add_test_npc(&mut world, oid, npc, "Folk", 40, 100, 200, 0);
     }
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world.player_mut(3001).level = 40;
+    set_level(&mut world, 3001, 40);
     let q = "Q00420_LittleWing";
-    let ev = |w: &mut World, npc: i32, e: &str| {
-        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
-    };
-    let talk = |w: &mut World, npc: i32| {
-        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
-    };
     let cond = |w: &World| quest_cond(w, 3001, q);
 
     // Accept → Cronos → pick the plain Fairy Stone (cond 2).
-    talk(&mut world, cooper);
-    ev(&mut world, cooper, "30829-02.htm");
+    talk(&mut world, cooper, q);
+    event(&mut world, cooper, q, "30829-02.htm");
     assert_eq!(cond(&world), Some(1));
-    ev(&mut world, cronos, "30610-05.html");
+    event(&mut world, cronos, q, "30610-05.html");
     assert_eq!(cond(&world), Some(2), "plain stone chosen");
     assert_eq!(
         item_count(&world, 3001, FAIRY_STONE_LIST),
@@ -100,7 +88,7 @@ fn quest_q00420_little_wing() {
     give_item(&mut world, 3001, 0x0420_3000, GEMSTONE_D, 1);
     give_item(&mut world, 3001, 0x0420_4000, COKES, 1);
     give_item(&mut world, 3001, 0x0420_5000, TOAD_SKIN, 10);
-    ev(&mut world, maria, "30608-03.html");
+    event(&mut world, maria, q, "30608-03.html");
     assert_eq!(cond(&world), Some(3));
     assert_eq!(
         item_count(&world, 3001, FAIRY_STONE),
@@ -114,16 +102,16 @@ fn quest_q00420_little_wing() {
     );
 
     // Byron → Mimyu accepts the stone (cond 5) and brews Monkshood Juice.
-    ev(&mut world, byron, "30711-03.html");
+    event(&mut world, byron, q, "30711-03.html");
     assert_eq!(cond(&world), Some(4));
-    ev(&mut world, mimyu, "30747-02.html");
+    event(&mut world, mimyu, q, "30747-02.html");
     assert_eq!(cond(&world), Some(5));
     assert_eq!(
         item_count(&world, 3001, FAIRY_STONE),
         0,
         "stone handed to Mimyu"
     );
-    ev(&mut world, mimyu, "30747-07.html");
+    event(&mut world, mimyu, q, "30747-07.html");
     assert_eq!(
         item_count(&world, 3001, MONKSHOOD_JUICE),
         1,
@@ -131,7 +119,7 @@ fn quest_q00420_little_wing() {
     );
 
     // Exarion trades the juice for its Scale and a hunt (cond 6).
-    ev(&mut world, exarion, "30748-02.html");
+    event(&mut world, exarion, q, "30748-02.html");
     assert_eq!(cond(&world), Some(6));
     assert_eq!(item_count(&world, 3001, EXARION_SCALE), 1, "Exarion Scale");
     assert_eq!(
@@ -149,14 +137,14 @@ fn quest_q00420_little_wing() {
     assert_eq!(item_count(&world, 3001, EXARION_EGG), 20, "20 eggs farmed");
 
     // Exarion hatches the egg (cond 7).
-    talk(&mut world, exarion);
+    talk(&mut world, exarion, q);
     assert_eq!(cond(&world), Some(7), "egg hatched → cond 7");
     assert_eq!(item_count(&world, 3001, EXARION_EGG), 1, "one hatched egg");
     assert_eq!(item_count(&world, 3001, EXARION_SCALE), 0, "scale consumed");
 
     // Mimyu redeems the egg for a Dragonflute (forced roll 0 → Wind), completing.
     world.force_roll(0); // give_reward roll(100) → Wind
-    ev(&mut world, mimyu, "30747-12.html");
+    event(&mut world, mimyu, q, "30747-12.html");
     assert_eq!(
         item_count(&world, 3001, DRAGONFLUTE_OF_WIND),
         1,
@@ -166,35 +154,36 @@ fn quest_q00420_little_wing() {
         cond(&world).is_none(),
         "Little Wing is repeatable: the reward exit forgets the quest"
     );
+}
 
-    // --- Separately: a Deluxe Fairy Stone shatters when striking the fae. ---
-    let (mut w2, _db2, _l2) = quest_test_world();
-    add_quest_items(&mut w2, &[(DELUXE_FAIRY_STONE, "q", true)]);
-    add_test_npc(&mut w2, NPC_OID, NYMPH_ROSE, "Monster", 40, 110, 200, 0);
-    let mut rx2 = ingame_player(&mut w2, 1, 3001, 100, 200, 0);
-    w2.player_mut(3001).level = 40;
-    {
-        let quests = w2.comp_mut::<model::components::social::Quests>(3001);
-        let qs = quests.0.entry(q.to_string()).or_default();
-        qs.state = model::quest::state::STARTED;
-        qs.vars.insert("cond".to_string(), "6".to_string());
-    }
-    give_item(&mut w2, 3001, 0x0420_9000, DELUXE_FAIRY_STONE, 1);
+/// A Deluxe Fairy Stone may shatter when its bearer strikes one of the fae.
+#[test]
+fn q00420_a_deluxe_stone_shatters_on_the_fae() {
+    const DELUXE_FAIRY_STONE: i32 = 3817;
+    const NYMPH_ROSE: i32 = 23566;
+    let (mut world, _db, _l) = quest_test_world();
+    add_quest_items(&mut world, &[(DELUXE_FAIRY_STONE, "q", true)]);
+    add_test_npc(&mut world, NPC_OID, NYMPH_ROSE, "Monster", 40, 110, 200, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
+    set_level(&mut world, 3001, 40);
+    give_quest(&mut world, 3001, "Q00420_LittleWing", "6");
+    give_item(&mut world, 3001, 0x0420_9000, DELUXE_FAIRY_STONE, 1);
     // The struck fae would think in the blow and draw from the queue ahead of
     // the script; with its core AI off only the two rolls below are taken.
-    w2.objects
+    world
+        .objects
         .add_components(&NPC_OID, model::components::combat::CoreAiDisabled);
     // `calcRealTargetBreak` (50, no break), then onAttack roll(100)==0 < 30 →
     // shatter.
-    w2.force_rolls([50, 0]);
-    combat::npc_receive_damage(&mut w2, NPC_OID, 3001, 1.0, combat::DamageHit::SKILL);
+    world.force_rolls([50, 0]);
+    combat::npc_receive_damage(&mut world, NPC_OID, 3001, 1.0, combat::DamageHit::SKILL);
     assert_eq!(
-        item_count(&w2, 3001, DELUXE_FAIRY_STONE),
+        item_count(&world, 3001, DELUXE_FAIRY_STONE),
         0,
         "the Deluxe Fairy Stone shatters on the fae"
     );
     assert!(
-        says(&drain(&mut rx2), 42_048),
+        says(&drain(&mut rx), 42_048),
         "the fae says THE_STONE_THE_ELVEN_STONE_BROKE (42048), not 1000308 (ADENA)"
     );
 }
@@ -215,10 +204,10 @@ fn little_wing_at(cond: i32, vars: &[(&str, &str)]) -> World {
     );
     add_test_npc(&mut world, NPC_OID, 30747, "Folk", 40, 100, 200, 0); // Mimyu
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
+    let q = "Q00420_LittleWing";
+    give_quest(&mut world, 3001, q, &cond.to_string());
     let quests = world.comp_mut::<model::components::social::Quests>(3001);
-    let qs = quests.0.entry("Q00420_LittleWing".to_string()).or_default();
-    qs.state = model::quest::state::STARTED;
-    qs.vars.insert("cond".to_string(), cond.to_string());
+    let qs = quests.0.get_mut(q).unwrap();
     for (k, v) in vars {
         qs.vars.insert(k.to_string(), v.to_string());
     }
@@ -232,11 +221,7 @@ fn q00420_fairy_dust_reward_is_one_flute() {
     give_item(&mut world, 3001, 0x0420_a000, 3499, 1);
     give_item(&mut world, 3001, 0x0420_a001, 3831, 1);
     world.force_roll(0);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Script Q00420_LittleWing 30747-13.html"),
-    );
+    event(&mut world, NPC_OID, "Q00420_LittleWing", "30747-13.html");
     let flutes: i64 = [3500, 3501, 3502]
         .iter()
         .map(|&f| item_count(&world, 3001, f))
@@ -306,7 +291,7 @@ fn quest_q00421_little_wings_big_adventure() {
         .collect();
 
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world.player_mut(3001).level = 45;
+    set_level(&mut world, 3001, 45);
     // One Dragonflute of Wind, enchant 60 (its enchant level is the hatchling's).
     give_item(&mut world, 3001, FLUTE_OID, FLUTE, 1);
 
@@ -322,12 +307,6 @@ fn quest_q00421_little_wings_big_adventure() {
             .unwrap()
             .vars
             .insert("hits".into(), n.to_string());
-    };
-    let event = |w: &mut World, npc: i32, e: &str| {
-        bypass(w, 1, &format!("npc_{npc}_Script {q} {e}"));
-    };
-    let talk = |w: &mut World, npc: i32| {
-        bypass(w, 1, &format!("npc_{npc}_Script {q}"));
     };
     let bind_pet = |w: &mut World, oid: i32, collar: i32| {
         add_test_npc(w, oid, HATCHLING, "Pet", 55, 130, 200, 0);
@@ -357,8 +336,8 @@ fn quest_q00421_little_wings_big_adventure() {
 
     // --- Enchant gate: an under-enchanted flute (hatchling < 55) can't start. ---
     set_enchant(&mut world, 40);
-    talk(&mut world, cronos); // creates the CREATED quest state (Java getQuestState(true))
-    event(&mut world, cronos, "30610-05.htm");
+    talk(&mut world, cronos, q); // creates the CREATED quest state (Java getQuestState(true))
+    event(&mut world, cronos, q, "30610-05.htm");
     assert!(
         !started(&world),
         "under-enchanted flute cannot start the rite"
@@ -366,7 +345,7 @@ fn quest_q00421_little_wings_big_adventure() {
     set_enchant(&mut world, 60);
 
     // --- Start: the rite binds to this flute's object id. ---
-    event(&mut world, cronos, "30610-05.htm");
+    event(&mut world, cronos, q, "30610-05.htm");
     assert!(
         started(&world),
         "the rite started with a level-60 hatchling"
@@ -382,11 +361,11 @@ fn quest_q00421_little_wings_big_adventure() {
     );
 
     // --- Mimyu intro (100 → 200). ---
-    talk(&mut world, mimyu);
+    talk(&mut world, mimyu, q);
     assert_eq!(memo(&world), 200, "Mimyu's intro advances memoState to 200");
 
     // Without the hatchling out, Mimyu withholds the Fairy Leaves.
-    event(&mut world, mimyu, "30747-05.html");
+    event(&mut world, mimyu, q, "30747-05.html");
     assert_eq!(
         item_count(&world, 3001, LEAF),
         0,
@@ -400,7 +379,7 @@ fn quest_q00421_little_wings_big_adventure() {
 
     // Summon the bound hatchling; now Mimyu hands over four leaves.
     bind_pet(&mut world, NPC_OID + 20, FLUTE_OID);
-    event(&mut world, mimyu, "30747-05.html");
+    event(&mut world, mimyu, q, "30747-05.html");
     assert_eq!(
         item_count(&world, 3001, LEAF),
         4,
@@ -448,10 +427,10 @@ fn quest_q00421_little_wings_big_adventure() {
     );
 
     // --- Redemption: Mimyu grows the hatchling into a strider. ---
-    talk(&mut world, mimyu); // memoState 15, pet present, no leaves → 16
+    talk(&mut world, mimyu, q); // memoState 15, pet present, no leaves → 16
     assert_eq!(memo(&world), 16, "Mimyu readies the transformation");
     world.comp_mut::<SummonRef>(3001).pet = None; // dismiss the hatchling
-    talk(&mut world, mimyu); // memoState 16, no summon, bound flute → the Bugle
+    talk(&mut world, mimyu, q); // memoState 16, no summon, bound flute → the Bugle
     assert_eq!(item_count(&world, 3001, BUGLE), 1, "Dragon Bugle awarded");
     assert_eq!(item_count(&world, 3001, FLUTE), 0, "the flute is consumed");
     assert!(
@@ -467,25 +446,15 @@ fn quest_q00421_little_wings_big_adventure() {
 /// 20-strong Guardian Ghost ambush that despawns after five minutes.
 #[test]
 fn quest_q00421_guardian_ambush_despawns() {
-    use data::model::components::social::Quests;
-
     const TREE: i32 = 27185; // Tree of Wind
     const GUARDIAN: i32 = 27189;
 
     let (mut world, _db, _l) = quest_test_world();
-    {
-        register_npc(&mut world, GUARDIAN, "Monster", 40);
-    }
+    register_npc(&mut world, GUARDIAN, "Monster", 40);
     let tree = NPC_OID;
     add_test_npc(&mut world, tree, TREE, "Monster", 60, 300, 300, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 300, 300, 0);
-    let q = "Q00421_LittleWingsBigAdventure";
-    {
-        let quests = world.comp_mut::<Quests>(3001);
-        let qs = quests.0.entry(q.to_string()).or_default();
-        qs.state = model::quest::state::STARTED;
-        qs.vars.insert("cond".to_string(), "2".to_string());
-    }
+    give_quest(&mut world, 3001, "Q00421_LittleWingsBigAdventure", "2");
 
     // Fell the tree — the ambush spawns. Since the G22 `ai/others` sweep the
     // standalone `FairyTrees` script swarms the same trees with 20 more (Java

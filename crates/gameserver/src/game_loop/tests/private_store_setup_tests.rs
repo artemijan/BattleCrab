@@ -45,27 +45,26 @@ fn sell_items(world: &World) -> usize {
         .map_or(0, |s| s.items.len())
 }
 
+/// The three ways in: the store action opens the sell window, the buy packet
+/// flags its own state, and the sell packet does nothing at all.
 #[test]
-fn the_store_action_opens_the_manage_window_in_sell_manage() {
-    let (mut world, mut rx) = shopkeeper();
-    private_store::handle_store_action(&mut world, 1, 1);
-    assert_eq!(store_type(&world), 2, "SELL_MANAGE");
-    assert_eq!(
-        drain(&mut rx)
-            .iter()
-            .filter(|p| p[0] == server_packets::opcodes::PRIVATE_STORE_MANAGE_LIST)
-            .count(),
-        2,
-        "both phases of the manage window"
-    );
-}
-
-#[test]
-fn the_manage_sell_packet_opens_nothing() {
+fn only_the_action_and_the_buy_packet_start_managing() {
     let (mut world, mut rx) = shopkeeper();
     on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_SELL]);
     assert_eq!(store_type(&world), 0);
     assert!(drain(&mut rx).is_empty());
+
+    private_store::handle_store_action(&mut world, 1, 1);
+    assert_eq!(store_type(&world), 2, "SELL_MANAGE");
+    assert_eq!(
+        drain_count(&mut rx, server_packets::opcodes::PRIVATE_STORE_MANAGE_LIST),
+        2,
+        "both phases of the manage window"
+    );
+
+    let (mut world, _rx) = shopkeeper();
+    on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
+    assert_eq!(store_type(&world), 4, "BUY_MANAGE");
 }
 
 #[test]
@@ -152,13 +151,6 @@ fn a_store_in_combat_is_refused_with_the_window_again() {
             .any(|p| p[0] == server_packets::opcodes::PRIVATE_STORE_MANAGE_LIST)
     );
     assert_eq!(store_type(&world), 0);
-}
-
-#[test]
-fn the_manage_buy_packet_flags_buy_manage() {
-    let (mut world, _rx) = shopkeeper();
-    on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
-    assert_eq!(store_type(&world), 4, "BUY_MANAGE");
 }
 
 #[test]

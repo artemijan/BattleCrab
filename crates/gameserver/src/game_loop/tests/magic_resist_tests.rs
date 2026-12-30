@@ -29,35 +29,14 @@ fn pvp_input(res_modifier: f64) -> MagicSuccess<'static> {
     }
 }
 
-/// Identity leaves the old behaviour exactly as it was — the guarantee that
-/// keeps the existing magic-success tests meaningful.
+/// The modifier scales the **failure** term (60 here), so raising it *lowers*
+/// the attacker's rate; backwards, a defensive passive would be an offensive
+/// one. Below 1 it helps the caster: the product is not clamped at either end
+/// (Java's own comment: the rate "may fall below 0, meaning always fails").
 #[test]
-fn an_identity_res_modifier_changes_nothing() {
-    assert_eq!(calc_magic_success_rate(&pvp_input(1.0)), 100 - 60);
-}
-
-/// The modifier scales the **failure** term, so raising it *lowers* the
-/// attacker's success rate. Getting the direction backwards would turn a
-/// defensive passive into an offensive one.
-#[test]
-fn a_higher_res_modifier_lowers_the_success_rate() {
-    let base = calc_magic_success_rate(&pvp_input(1.0));
-    let resisted = calc_magic_success_rate(&pvp_input(1.5));
-    assert!(
-        resisted < base,
-        "more resistance means less success: {base} -> {resisted}"
-    );
-    // 60 * 1.5 = 90, so the rate is 100 - 90 = 10.
-    assert_eq!(resisted, 10);
-}
-
-/// And a modifier below 1 makes the caster *more* likely to land — the mirror
-/// case, worth pinning so the multiplication isn't quietly clamped.
-///
-/// Note the rate is deliberately unclamped at both ends (Java's own comment:
-/// it "may fall below 0, meaning always fails"), so a large enough resist can
-/// drive it negative rather than to zero.
-#[test]
-fn a_lower_res_modifier_raises_the_success_rate() {
-    assert_eq!(calc_magic_success_rate(&pvp_input(0.5)), 100 - 30);
+fn the_res_modifier_scales_the_failure_term() {
+    for (modifier, rate) in [(1.0, 100 - 60), (1.5, 100 - 90), (0.5, 100 - 30)] {
+        let got = calc_magic_success_rate(&pvp_input(modifier));
+        assert_eq!(got, rate, "modifier {modifier}");
+    }
 }

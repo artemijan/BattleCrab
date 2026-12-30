@@ -32,9 +32,7 @@ fn a_collar_summons_its_pet() {
 fn a_pet_follows_like_a_servitor() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).unwrap();
+    let pet = plain_wolf(&mut world);
 
     assert!(world.comp::<ServitorOf>(pet).following);
     world.position_mut(OWNER).x = 900;
@@ -42,95 +40,84 @@ fn a_pet_follows_like_a_servitor() {
     assert!(world.objects.get_component::<Movement>(&pet).is_some());
 }
 
-/// The collar is **taken**, not copied — Java's `removeScript`. A second
-/// summon with nothing parked must not produce a second pet.
+/// What a collar needs to summon. The holder must be parked: reaching the
+/// effect without going through the item handler summons nothing (Java logs a
+/// warning and bails), and the summon **takes** it (`removeScript`). "You
+/// already have a pet.": a second collar does not stack. And Java re-checks
+/// the inventory, which stops a traded or dropped collar working.
 #[test]
-fn the_parked_collar_is_consumed_by_the_summon() {
+fn a_collar_summons_once_and_only_from_the_inventory() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).unwrap();
+    assert_eq!(summon_pet(&mut world, OWNER), None, "nothing parked");
 
+    park_collar(&mut world, collar);
+    let first = summon_pet(&mut world, OWNER).unwrap();
     assert!(
         world.player(OWNER).pending_pet_collar.is_none(),
         "the holder was taken"
     );
-    assert_eq!(
-        summon_pet(&mut world, OWNER),
-        None,
-        "nothing parked, nothing summoned"
-    );
-}
-
-/// Reaching the effect without going through the item handler summons nothing
-/// — Java logs a warning and bails.
-#[test]
-fn summoning_without_a_parked_collar_does_nothing() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    give_collar(&mut world);
-    assert_eq!(summon_pet(&mut world, OWNER), None);
-}
-
-/// "You already have a pet." — a second collar does not stack.
-#[test]
-fn a_second_pet_is_refused() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
-    let first = summon_pet(&mut world, OWNER).unwrap();
-
-    park_collar(&mut world, collar);
-    assert_eq!(summon_pet(&mut world, OWNER), None, "refused");
+    assert_eq!(summon_pet(&mut world, OWNER), None, "one pet at a time");
     assert_eq!(
         pet_of(&world, OWNER),
         Some(first),
         "the first one is untouched"
     );
-}
 
-/// A collar the owner no longer holds cannot summon — Java re-checks the
-/// inventory, which is what stops a traded/dropped collar working.
-#[test]
-fn a_collar_not_in_the_inventory_cannot_summon() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    unsummon(&mut world, first);
+    world.player_mut(OWNER).pending_pet_collar = None;
+    assert_eq!(
+        summon_pet(&mut world, OWNER),
+        None,
+        "nothing parked any more"
+    );
     park_collar(&mut world, collar);
     world.bag_mut(OWNER).remove_item(WOLF_COLLAR, 1);
-
     assert_eq!(summon_pet(&mut world, OWNER), None, "no collar, no pet");
 }
 
-/// A pet's `PetInfo` declares `summonType` **2**, where a servitor's is 1
-/// (Java `Pet.getSummonType()` / `Servitor.getSummonType()`) —
-/// that byte is how the client decides to offer the pet inventory and food bar.
+/// `Servitor.getSummonType()` is 1 and `Pet.getSummonType()` 2, in every
+/// packet that names a summon: `PetInfo` (how the client decides to offer the
+/// pet inventory and food bar), the party window's row, and `PetDelete`, which
+/// carries it as its first int.
 #[test]
-fn a_pet_declares_the_pet_summon_type() {
+fn every_packet_tells_a_pet_from_a_servitor() {
+    use server_packets::opcodes::{PET_DELETE, PET_INFO};
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let _ = drain(&mut rx);
-    summon_pet(&mut world, OWNER).unwrap();
+    let summons: [(fn(&mut World) -> i32, u8); 2] = [
+        (
+            |world| summon_servitor(world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap(),
+            1,
+        ),
+        (plain_wolf, 2),
+    ];
+    for (summon, summon_type) in summons {
+        drain(&mut rx);
+        let oid = summon(&mut world);
+        let sent = drain(&mut rx);
+        let info = sent
+            .iter()
+            .find(|p| p[0] == PET_INFO)
+            .expect("PetInfo sent");
+        assert_eq!(info[1], summon_type, "PetInfo");
 
-    let pkt = drain(&mut rx)
-        .into_iter()
-        .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
-        .expect("PetInfo sent");
-    assert_eq!(pkt[1], 2, "summonType 2 = pet");
+        let view = crate::game_loop::party::member_view(&world, OWNER).unwrap();
+        assert_eq!(view.summons.len(), 1);
+        assert_eq!(view.summons[0].summon_type, summon_type, "the party window");
 
-    // And the servitor path says 1.
-    let mut rx2 = ingame_caster(&mut world, 3, OWNER + 2, 0, 0);
-    let _ = drain(&mut rx2);
-    summon_servitor(&mut world, OWNER + 2, PANTHER, 283, 0, 0, 0).unwrap();
-    let s_pkt = drain(&mut rx2)
-        .into_iter()
-        .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
-        .expect("PetInfo sent");
-    assert_eq!(s_pkt[1], 1, "summonType 1 = servitor");
+        unsummon(&mut world, oid);
+        let sent = drain(&mut rx);
+        let delete = sent.iter().find(|p| p[0] == PET_DELETE).expect("PetDelete");
+        assert_eq!(
+            delete[1..5],
+            i32::from(summon_type).to_le_bytes(),
+            "PetDelete"
+        );
+        assert_eq!(delete[5..9], oid.to_le_bytes());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -151,20 +138,14 @@ fn the_collar_cannot_be_given_to_its_own_pet() {
     world.data.item_data.insert_for_test(tmpl);
     let collar = give_collar(&mut world);
     let spare = collar + 1;
-    {
-        let World { data, objects, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&OWNER)
-            .unwrap()
-            .add_item(&data.item_data, spare, WOLF_COLLAR, 1);
-    }
+    give_item(&mut world, OWNER, spare, WOLF_COLLAR, 1);
     park_collar(&mut world, collar);
     summon_pet(&mut world, OWNER).unwrap();
 
     let give = |world: &mut World, object_id: i32| {
         // Past the transaction flood window.
         world.tick += 100;
-        let body = [&object_id.to_le_bytes()[..], &1i64.to_le_bytes()[..]].concat();
+        let body = transfer_body(object_id, 1);
         crate::game_loop::servitor::handle_give_item_to_pet(world, CID, &body);
         let in_bag = world.comp::<PetInventory>(OWNER).0.count_of(WOLF_COLLAR);
         let still_held = world.bag(OWNER).by_object_id(object_id).is_some();
@@ -172,21 +153,6 @@ fn the_collar_cannot_be_given_to_its_own_pet() {
     };
     assert_eq!(give(&mut world, collar), (0, true), "the pet's own collar");
     assert_eq!(give(&mut world, spare), (1, false), "another one goes in");
-}
-
-/// A pet is reported with the pet discriminator, not the servitor one — the
-/// client uses it to decide what the party window row looks like.
-#[test]
-fn a_pet_reports_the_pet_summon_type_in_the_party_window() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).unwrap();
-
-    let view = crate::game_loop::party::member_view(&world, OWNER).unwrap();
-    assert_eq!(view.summons.len(), 1);
-    assert_eq!(view.summons[0].summon_type, 2, "2 = pet");
 }
 
 /// **A pet is not a servitor.** Java's handler returns `getAnyServitor()`,
@@ -244,13 +210,7 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
     // id, so the spare is added by hand — the point of this test is that the
     // guard compares object ids, which needs two of them.
     let spare = collar + 1;
-    {
-        let World { data, objects, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&OWNER)
-            .unwrap()
-            .add_item(&data.item_data, spare, WOLF_COLLAR, 1);
-    }
+    give_item(&mut world, OWNER, spare, WOLF_COLLAR, 1);
     assert_ne!(collar, spare, "two distinct collar instances");
     park_collar(&mut world, collar);
     summon_pet(&mut world, OWNER).expect("summoned");
@@ -326,9 +286,7 @@ fn unsummoning_releases_the_collar_for_sale() {
 fn the_pet_window_orders_reach_the_pet() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).expect("summoned");
+    let pet = plain_wolf(&mut world);
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
     world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
 
@@ -369,22 +327,18 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
     // In combat stance → refused, pet still out. `Summon.isInCombat()` is
     // its owner's.
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&OWNER)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(OWNER)
         .stance_until_tick = world.tick + 100;
     handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0, false, false);
     assert!(pet_of(&world, OWNER).is_some(), "refused mid-fight");
 
     // Out of combat → gone, and the fed value reached the owner's saved row.
     world
-        .objects
-        .get_component_mut::<model::components::combat::AttackState>(&OWNER)
-        .unwrap()
+        .comp_mut::<model::components::combat::AttackState>(OWNER)
         .stance_until_tick = 0;
     // Above the wolf's 55 % hunger limit — below it the *hungry* refusal fires
     // first, which is a different branch and a different message.
-    world.objects.get_component_mut::<PetOf>(&pet).unwrap().fed = 200;
+    world.comp_mut::<PetOf>(pet).fed = 200;
     handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0, false, false);
 
     assert!(pet_of(&world, OWNER).is_none(), "the pet is put away");

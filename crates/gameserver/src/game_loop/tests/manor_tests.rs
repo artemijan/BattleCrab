@@ -5,6 +5,8 @@
 
 use super::*;
 use crate::game_loop::character::inventory;
+use crate::game_loop::manor::advance_manor_mode;
+use crate::game_loop::siege::treasury::{add_to_treasury_no_tax, treasury};
 
 use data::item_data::ADENA_ID;
 use data::manor_data::Seed;
@@ -76,8 +78,7 @@ fn sow_then_harvest_yields_the_crop() {
         // sent solo here because this sower has no party.
         let pkts = drain(&mut rx);
         assert!(
-            ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-                .contains(&server_packets::sm_ids::THE_SEED_WAS_SUCCESSFULLY_SOWN),
+            has_sm(&pkts, sm_ids::THE_SEED_WAS_SUCCESSFULLY_SOWN),
             "the sower is told the seed took"
         );
         assert!(
@@ -146,8 +147,7 @@ fn harvest_refused_when_not_the_seeder() {
     apply_harvesting(&mut world, 999, NPC_OID);
     assert_eq!(inv_count(&world, 5073), 0, "a non-seeder harvests nothing");
     assert!(
-        ids_after_opcode(&drain(&mut rx2), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_HARVEST),
+        has_sm(&drain(&mut rx2), sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_HARVEST),
         "Java tells the interloper why nothing happened"
     );
     assert!(
@@ -174,253 +174,156 @@ fn add_stackable_item(world: &mut World, item_id: i32, price: i64) {
 }
 
 /// A player buys seeds at a Manor Manager: adena leaves, the seeds arrive, and
-/// the manor's current-period stock drops by the amount bought.
-#[test]
-fn buy_seed_trades_adena_for_seeds_and_decrements_stock() {
-    let (mut world, _rx, mut db) = chamberlain_world_db();
-    world.cfg.general.allow_manor = true;
-    // The sale needs a castle with an owner for the vault to exist.
-    add_gludio(&mut world);
-    own_castle(&mut world, 1);
-    // Gludio Manor Manager (35103), manor_id 1. Seed 5016 is a real item.
-    add_manor_manager(&mut world, 702, 35103, 1);
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    world.manor.set_seed_production(
-        1,
-        false,
-        vec![SeedProduction {
-            seed_id: 5016,
-            amount: 500,
-            price: 10,
-            start_amount: 500,
-        }],
-    );
-    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000);
-    drain_db(&mut db);
-
-    // Buy 5 of seed 5016 (price 10 → 50 adena).
-    let mut w = PacketWriter::new();
-    w.write_i32(1); // manor id
-    w.write_i32(1); // count
-    w.write_i32(5016);
-    w.write_i64(5);
-    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &w.into_bytes());
-
-    assert_eq!(inv_count(&world, 5016), 5, "the buyer received 5 seeds");
-    assert_eq!(inv_count(&world, ADENA_ID), 950, "50 adena was taken");
-    assert_eq!(
-        world.manor.seed_product(1, 5016, false).unwrap().amount,
-        495,
-        "the manor's stock dropped by 5"
-    );
-    assert_eq!(
-        crate::game_loop::siege::treasury::treasury(&world, 1),
-        50,
-        "and the sale went into the castle's vault (addToTreasuryNoTax)"
-    );
-    super::castle_treasury_tests::assert_payer_saved_first(&mut db, 950);
-}
-
+/// the manor's current-period stock drops by the amount bought. Audit 3.1: they
+/// come with "You have obtained" (`addItem(BUY, …, true)`), and the total with
+/// "S1 adena disappeared".
+///
 /// **Seed money paid at a castle nobody owns leaves the economy.** Java's
 /// `addToTreasuryNoTax` returns early on `_ownerId <= 0`, so the buyer is still
 /// charged and the stock still drops — the adena just goes nowhere.
 #[test]
-fn buy_seed_at_an_unowned_castle_banks_nothing() {
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    add_gludio(&mut world); // …but no owning clan
-    add_manor_manager(&mut world, 702, 35103, 1);
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    world.manor.set_seed_production(
-        1,
-        false,
-        vec![SeedProduction {
-            seed_id: 5016,
-            amount: 500,
-            price: 10,
-            start_amount: 500,
-        }],
-    );
-    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000);
+fn buy_seed_trades_adena_for_seeds_and_decrements_stock() {
+    for owned in [true, false] {
+        let (mut world, mut rx, mut db) = seed_shop_world();
+        if !owned {
+            world.clans.get_mut(&500).unwrap().castle_id = 0;
+        }
+        drain_db(&mut db);
 
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(1);
-    w.write_i32(5016);
-    w.write_i64(5);
-    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &w.into_bytes());
+        buy_seeds(&mut world, &[(5016, 5)]); // 10 each
 
-    assert_eq!(inv_count(&world, ADENA_ID), 950, "the buyer still paid");
-    assert_eq!(crate::game_loop::siege::treasury::treasury(&world, 1), 0);
+        assert_eq!(inv_count(&world, 5016), 5, "owned {owned}: the seeds");
+        assert_eq!(adena_of(&world, 100), 950, "owned {owned}: 50 was taken");
+        assert_eq!(
+            world.manor.seed_product(1, 5016, false).unwrap().amount,
+            495,
+            "owned {owned}: the manor's stock dropped by 5"
+        );
+        let out = drain(&mut rx);
+        assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S2_S1));
+        assert!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED));
+        assert_eq!(
+            treasury(&world, 1),
+            if owned { 50 } else { 0 },
+            "owned {owned}: the castle's vault (addToTreasuryNoTax)"
+        );
+        if owned {
+            super::castle_treasury_tests::assert_payer_saved_first(&mut db, 950);
+        }
+    }
 }
 
-/// The purchase is refused (no adena taken, no stock change) when the buyer
-/// can't afford it.
+/// A player sells 10 crops at a Manor Manager of castle 1: the reward item
+/// arrives, the crops leave the inventory and the procurement stock drops, each
+/// with its message (audit 3.6). A crop of a *different* castle's manor costs
+/// Java's 5 % adena fee of the price of 10,000,000; at its own manor it is free.
 #[test]
-fn buy_seed_refused_without_adena() {
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    add_manor_manager(&mut world, 702, 35103, 1);
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    world.manor.set_seed_production(
-        1,
-        false,
-        vec![SeedProduction {
-            seed_id: 5016,
-            amount: 500,
-            price: 10,
-            start_amount: 500,
-        }],
-    );
-    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 10); // far short of 50
+fn selling_crops_pays_the_reward_and_charges_only_other_manors() {
+    for (manor, fee) in [(1, 0), (2, 500_000)] {
+        let (mut world, mut rx, _db, crop_oid) = crop_sale_world(manor, 1_000_000);
 
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(1);
-    w.write_i32(5016);
-    w.write_i64(5);
-    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &w.into_bytes());
+        sell_crops(&mut world, &[(crop_oid, 5073, manor, 10)]);
 
-    assert_eq!(inv_count(&world, 5016), 0, "no seeds delivered");
-    assert_eq!(inv_count(&world, ADENA_ID), 10, "no adena taken");
-    assert_eq!(
-        world.manor.seed_product(1, 5016, false).unwrap().amount,
-        500,
-        "stock unchanged"
-    );
+        assert_eq!(inv_count(&world, 5073), 10, "manor {manor}: 10 were sold");
+        assert!(inv_count(&world, 1864) > 0, "manor {manor}: the reward");
+        assert_eq!(
+            adena_of(&world, 100),
+            1_000_000 - fee,
+            "manor {manor}: the fee"
+        );
+        assert_eq!(
+            world
+                .manor
+                .crop_procure_for(manor, 5073, false)
+                .unwrap()
+                .amount,
+            90,
+            "manor {manor}: its procurement dropped by 10"
+        );
+        let out = drain(&mut rx);
+        assert!(has_sm(&out, sm_ids::S2_S1_S_DISAPPEARED), "manor {manor}");
+        assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S2_S1));
+        assert_eq!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED), fee > 0);
+    }
 }
 
-/// Buying more than the manor stocks is refused outright (Java's
-/// `sp.getAmount() < count` guard).
+/// A refused crop sale leaves the crops, the procurement and the reward where
+/// they were.
 #[test]
-fn buy_seed_refused_when_overdrawing_stock() {
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    add_manor_manager(&mut world, 702, 35103, 1);
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    world.manor.set_seed_production(
-        1,
-        false,
-        vec![SeedProduction {
-            seed_id: 5016,
-            amount: 3,
-            price: 10,
-            start_amount: 500,
-        }],
-    );
-    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000);
+fn a_refused_crop_sale_changes_nothing() {
+    struct Case {
+        label: &'static str,
+        manor: i32,
+        reward_weight: i32,
+        /// `(object id, count)`; the object id 0 stands for the crops held.
+        lines: &'static [(i32, i64)],
+        /// The messages, in order.
+        told: &'static [i16],
+    }
+    let cases = [
+        // 19, then all 20: it used to be paid for 39 crops.
+        Case {
+            label: "one stack named twice",
+            manor: 1,
+            reward_weight: 0,
+            lines: &[(0, 19), (0, 20)],
+            told: &[],
+        },
+        // Java's item validation: `ActionFailed` and return.
+        Case {
+            label: "crops the seller does not hold",
+            manor: 1,
+            reward_weight: 0,
+            lines: &[(999_999, 10)],
+            told: &[],
+        },
+        // Audit 3.7.
+        Case {
+            label: "a reward too heavy to carry",
+            manor: 1,
+            reward_weight: 1_000_000,
+            lines: &[(0, 10)],
+            told: &[sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT],
+        },
+        // Audit 3.8: told the trade failed, then why.
+        Case {
+            label: "no adena for another manor's fee",
+            manor: 2,
+            reward_weight: 0,
+            lines: &[(0, 10)],
+            told: &[
+                sm_ids::FAILED_IN_TRADING_S2_OF_S1_CROPS,
+                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
+            ],
+        },
+    ];
+    for case in cases {
+        let (label, manor) = (case.label, case.manor);
+        let (mut world, mut rx, _db, crop_oid) = crop_sale_world(manor, 0);
+        let mut reward = world.data.item_data.get(1864).unwrap().clone();
+        reward.weight = case.reward_weight;
+        world.data.item_data.insert_for_test(reward);
+        let lines: Vec<_> = case
+            .lines
+            .iter()
+            .map(|&(oid, count)| (if oid == 0 { crop_oid } else { oid }, 5073, manor, count))
+            .collect();
 
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(1);
-    w.write_i32(5016);
-    w.write_i64(10); // only 3 in stock
-    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &w.into_bytes());
+        sell_crops(&mut world, &lines);
 
-    assert_eq!(inv_count(&world, 5016), 0, "no seeds delivered on overdraw");
-    assert_eq!(inv_count(&world, ADENA_ID), 1_000, "no adena taken");
-    assert_eq!(
-        world.manor.seed_product(1, 5016, false).unwrap().amount,
-        3,
-        "stock unchanged"
-    );
-}
-
-/// A player sells crops at the crop's own Manor Manager: the reward item
-/// arrives, the crops leave the inventory, the procurement stock drops, and
-/// **no** cross-manor fee is charged.
-#[test]
-fn sell_crop_same_manor_pays_reward_without_fee() {
-    // Manager's castle = manor 1, the crop's procure set at manor 1 too.
-    let (mut world, _rx, _db, crop_oid) = crop_sale_world(1, 10_000);
-
-    // Sell 10 crops registered at manor 1.
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 1, 10)]),
-    );
-
-    assert_eq!(inv_count(&world, 5073), 10, "10 crops were sold");
-    assert!(inv_count(&world, 1864) > 0, "the reward item was paid out");
-    assert_eq!(
-        inv_count(&world, ADENA_ID),
-        10_000,
-        "no fee at the crop's own manor"
-    );
-    assert_eq!(
-        world.manor.crop_procure_for(1, 5073, false).unwrap().amount,
-        90,
-        "procurement stock dropped by 10"
-    );
-}
-
-/// Selling a crop at a *different* castle's Manor Manager charges the Java 5 %
-/// adena fee.
-#[test]
-fn sell_crop_cross_manor_charges_five_percent_fee() {
-    // The crop's procurement is registered at manor 2, not the manager's 1.
-    let (mut world, _rx, _db, crop_oid) = crop_sale_world(2, 1_000_000);
-
-    // Sell 10 crops registered at manor 2 → price 10,000,000 → fee 500,000.
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 2, 10)]),
-    );
-
-    assert_eq!(inv_count(&world, 5073), 10, "10 crops were sold");
-    assert!(inv_count(&world, 1864) > 0, "the reward item was paid out");
-    assert_eq!(
-        inv_count(&world, ADENA_ID),
-        500_000,
-        "the 5% cross-manor fee (500,000) was taken"
-    );
-    assert_eq!(
-        world.manor.crop_procure_for(2, 5073, false).unwrap().amount,
-        90,
-        "manor 2's procurement dropped by 10"
-    );
-}
-
-/// One crop stack named on two lines (19, then all 20) is refused whole: it
-/// used to be paid for 39 crops.
-#[test]
-fn sell_crop_refuses_one_stack_named_twice() {
-    let (mut world, _rx, _db, crop_oid) = crop_sale_world(1, 0);
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 1, 19), (crop_oid, 5073, 1, 20)]),
-    );
-
-    assert_eq!(inv_count(&world, 1864), 0, "nothing was paid");
-    assert_eq!(inv_count(&world, 5073), 20, "the crops stay");
-    assert_eq!(
-        world.manor.crop_procure_for(1, 5073, false).unwrap().amount,
-        100,
-        "procurement stock unchanged"
-    );
-}
-
-/// A sell for crops the player doesn't hold is rejected outright (no stock
-/// change), matching Java's item-validation `ActionFailed` + return.
-#[test]
-fn sell_crop_rejected_when_item_missing() {
-    let (mut world, _rx, _db, _crop_oid) = crop_sale_world(1, 0);
-    // Object id 999999 is bogus: the player holds no such crop.
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(999_999, 5073, 1, 10)]),
-    );
-
-    assert_eq!(inv_count(&world, 1864), 0, "no reward paid on a bogus sell");
-    assert_eq!(
-        world.manor.crop_procure_for(1, 5073, false).unwrap().amount,
-        100,
-        "procurement stock unchanged"
-    );
+        assert_eq!(inv_count(&world, 5073), 20, "{label}: the crops stay");
+        assert_eq!(inv_count(&world, 1864), 0, "{label}: no reward");
+        assert_eq!(
+            world
+                .manor
+                .crop_procure_for(manor, 5073, false)
+                .unwrap()
+                .amount,
+            100,
+            "{label}: the procurement"
+        );
+        assert_eq!(sm_ids_of(&drain(&mut rx)), case.told, "{label}: told");
+    }
 }
 
 /// Gludio's Chamberlain of Light (35100) at the origin, plus an in-game player
@@ -439,51 +342,40 @@ fn chamberlain_world_db() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx)
     (world, rx, db)
 }
 
-/// **The chamberlain's manor button gates on castle ownership specifically.**
-/// A clan *leader* (who holds every privilege) who owns a *different* castle is
-/// still refused at Gludio's chamberlain — it's the ownership check, not the
-/// privilege check, doing the gating. The Gludio owner gets the console.
+/// **The chamberlain's manor button gates on castle ownership specifically, and
+/// on the `CS_MANOR_ADMIN` privilege.** A clan *leader* (who holds every
+/// privilege) who owns a *different* castle is still refused at Gludio's
+/// chamberlain; so is a member of the owning clan without the privilege. The
+/// Gludio owner gets the console.
 #[test]
-fn manor_button_gates_on_ownership() {
+fn manor_button_gates_on_ownership_and_privilege() {
     let (mut world, mut rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
+    let mut press = |world: &mut World| {
+        bypass(world, 1, "npc_701_Script CastleChamberlain manor");
+        served_html(&mut rx).expect("a page is served")
+    };
 
-    // Leader of a clan that owns Dion (castle 2), not Gludio (castle 1) → the
-    // privilege check passes (leader) but ownership does not → refusal page.
+    // Leader of a clan that owns Dion (castle 2), not Gludio (castle 1).
     own_castle(&mut world, 2);
-    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
-    let html = served_html(&mut rx).expect("a page is served to a non-owner");
+    let html = press(&mut world);
     assert!(
         html.contains("not authorized"),
-        "the wrong castle's owner sees chamberlain-21 (not authorized), got: {html}"
+        "the wrong castle's owner sees chamberlain-21, got: {html}"
     );
 
-    // Now that same clan owns Gludio (castle 1 — the chamberlain 35100's
-    // castle) → the console.
+    // The same clan owns Gludio, the chamberlain 35100's castle.
     world.clans.get_mut(&500).unwrap().castle_id = 1;
-    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
-    let html = served_html(&mut rx).expect("a page is served to the owner");
+    let html = press(&mut world);
     assert!(
         html.contains("manor_menu_select"),
         "the owner sees manor.html (its buttons send manor_menu_select), got: {html}"
     );
-}
 
-/// **The manor button also gates on the `CS_MANOR_ADMIN` privilege.** A clan
-/// member who owns the castle but lacks the manor-admin privilege is refused.
-#[test]
-fn manor_button_gates_on_privilege() {
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    own_castle(&mut world, 1);
-    // Demote player 100 from leader to a privilege-less member: ownership holds
-    // but `CS_MANOR_ADMIN` does not.
+    // Player 100 is no longer its leader, and holds no privilege.
     world.clans.get_mut(&500).unwrap().leader_id = 999;
-    let p = world.player_mut(100);
-    p.clan_privs = 0;
-
-    bypass(&mut world, 1, "npc_701_Script CastleChamberlain manor");
-    let html = served_html(&mut rx).expect("a page is served");
+    world.player_mut(100).clan_privs = 0;
+    let html = press(&mut world);
     assert!(
         html.contains("not authorized"),
         "an owner without CS_MANOR_ADMIN is refused, got: {html}"
@@ -515,12 +407,12 @@ fn manor_button_deactivated_when_disabled() {
 
 /// **The manor "Seeds/Crops status" button sends the reference table.** Request
 /// 5 (`manor_menu_select?ask=5`) → `ExShowManorDefaultInfo` with one line per
-/// distinct crop id (Java `CastleManorManager.getCrops`).
+/// distinct crop id (Java `CastleManorManager.getCrops`), and nothing when
+/// `AllowManor=False`.
 #[test]
 fn manor_menu_select_request5_sends_default_info() {
     let (mut world, mut rx) = chamberlain_world();
     own_castle(&mut world, 1); // Java's `isOwner` gate on the chamberlain's manor bypass
-    world.cfg.general.allow_manor = true;
     // Two distinct crops (5073, 5074) plus a duplicate of 5073 in another
     // castle — the reference table dedupes by crop id.
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
@@ -530,27 +422,17 @@ fn manor_menu_select_request5_sends_default_info() {
     // chamberlain the player just clicked).
     world.objects.add_components(&100, LastFolkNpc(701));
 
-    bypass(&mut world, 1, "manor_menu_select?ask=5&state=-1&time=0");
-    let pkt = default_info_packet(&mut rx).expect("ExShowManorDefaultInfo was sent");
+    // `ExShowManorDefaultInfo`.
+    let mut ask = |world: &mut World, allowed: bool| {
+        world.cfg.general.allow_manor = allowed;
+        bypass(world, 1, "manor_menu_select?ask=5&state=-1&time=0");
+        find_ex_opcode(&mut rx, 0x25)
+    };
+    assert!(ask(&mut world, false).is_none(), "the manor is disabled");
+    let pkt = ask(&mut world, true).expect("ExShowManorDefaultInfo was sent");
     // [0xFE][0x25 0x00][hideButtons][count i32 LE]…
     let count = i32::from_le_bytes(pkt[4..8].try_into().unwrap());
     assert_eq!(count, 2, "two distinct crops in the reference table");
-}
-
-/// **A disabled manor sends no reference table.** The `manor_menu_select`
-/// bypass no-ops when `AllowManor=False`.
-#[test]
-fn manor_menu_select_gated_when_disabled() {
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = false;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    world.objects.add_components(&100, LastFolkNpc(701));
-
-    bypass(&mut world, 1, "manor_menu_select?ask=5&state=-1&time=0");
-    assert!(
-        default_info_packet(&mut rx).is_none(),
-        "no manor packet when the manor is disabled"
-    );
 }
 
 /// **Requests 3/4 send the castle's live seed-production / crop-procure state.**
@@ -588,7 +470,7 @@ fn manor_menu_select_requests_3_and_4_send_live_state() {
 
     // Request 3 → ExShowSeedInfo (0x23), one seed line.
     bypass(&mut world, 1, "manor_menu_select?ask=3&state=-1&time=0");
-    let pkt = ex_packet(&mut rx, 0x23).expect("ExShowSeedInfo sent");
+    let pkt = find_ex_opcode(&mut rx, 0x23).expect("ExShowSeedInfo sent");
     // [0xFE][0x23 0x00][hide][manorId i32][unknown i32][count i32]…
     assert_eq!(i32::from_le_bytes(pkt[12..16].try_into().unwrap()), 1);
     assert_eq!(
@@ -599,7 +481,7 @@ fn manor_menu_select_requests_3_and_4_send_live_state() {
 
     // Request 4 → ExShowCropInfo (0x24), one crop line.
     bypass(&mut world, 1, "manor_menu_select?ask=4&state=-1&time=0");
-    let pkt = ex_packet(&mut rx, 0x24).expect("ExShowCropInfo sent");
+    let pkt = find_ex_opcode(&mut rx, 0x24).expect("ExShowCropInfo sent");
     assert_eq!(i32::from_le_bytes(pkt[12..16].try_into().unwrap()), 1);
     assert_eq!(
         i32::from_le_bytes(pkt[16..20].try_into().unwrap()),
@@ -690,15 +572,9 @@ fn mode_cycle_rolls_owned_castle_production() {
         .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
     own_castle(&mut world, 1); // clan 500 owns Gludio
     // Owner set up next-period seed production; current is empty.
-    world.manor.set_next_seed_production(
-        1,
-        vec![SeedProduction {
-            seed_id: 90001,
-            amount: 500,
-            price: 3,
-            start_amount: 500,
-        }],
-    );
+    world
+        .manor
+        .set_next_seed_production(1, vec![seed_line(90001, 500, 3)]);
     // Mode starts Approved (the settled daytime period).
     world.manor.set_mode(ManorMode::Approved);
     assert!(
@@ -707,16 +583,16 @@ fn mode_cycle_rolls_owned_castle_production() {
     );
 
     // APPROVED → MAINTENANCE: the next-period setup rolls into current.
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
     assert_eq!(world.manor.mode(), ManorMode::Maintenance);
     let cur = world.manor.seed_production(1, false);
     assert_eq!(cur.len(), 1, "the owner's setup is now the current period");
     assert_eq!(cur[0].seed_id, 90001);
 
     // The cycle continues.
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
     assert_eq!(world.manor.mode(), ManorMode::Modifiable);
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
     assert_eq!(world.manor.mode(), ManorMode::Approved);
 }
 
@@ -731,18 +607,12 @@ fn mode_cycle_skips_unowned_castle() {
         .manor
         .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
     // No clan owns castle 1.
-    world.manor.set_next_seed_production(
-        1,
-        vec![SeedProduction {
-            seed_id: 90001,
-            amount: 500,
-            price: 3,
-            start_amount: 500,
-        }],
-    );
+    world
+        .manor
+        .set_next_seed_production(1, vec![seed_line(90001, 500, 3)]);
     world.manor.set_mode(ManorMode::Approved);
 
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
     assert!(
         world.manor.seed_production(1, false).is_empty(),
         "an unowned castle's manor is not rolled"
@@ -761,6 +631,27 @@ fn mode_cycle_skips_unowned_castle() {
 
 fn seed(castle_id: i32, seed_id: i32, crop_id: i32, level: i32) -> Seed {
     seed_full(castle_id, seed_id, crop_id, level, 0, 0)
+}
+
+/// A period's seed line, all of `amount` still for sale.
+fn seed_line(seed_id: i32, amount: i64, price: i64) -> SeedProduction {
+    SeedProduction {
+        seed_id,
+        amount,
+        price,
+        start_amount: amount,
+    }
+}
+
+/// A period's crop line, all of `amount` still wanted, for the first reward.
+fn crop_line(crop_id: i32, amount: i64, price: i64) -> CropProcure {
+    CropProcure {
+        crop_id,
+        amount,
+        price,
+        start_amount: amount,
+        reward_type: 1,
+    }
 }
 
 fn seed_full(
@@ -803,14 +694,14 @@ fn manor_setup_views_gated_by_period() {
     // Approved (the default) → no setup window for request 7 or 8.
     bypass(&mut world, 1, "manor_menu_select?ask=7&state=-1&time=0");
     assert!(
-        ex_packet(&mut rx, 0x26).is_none(),
+        find_ex_opcode(&mut rx, 0x26).is_none(),
         "no seed setting during approved period"
     );
 
     // Modifiable → the seed setup (0x26) and crop setup (0x2B) are sent.
     world.manor.set_mode(ManorMode::Modifiable);
     bypass(&mut world, 1, "manor_menu_select?ask=7&state=-1&time=0");
-    let pkt = ex_packet(&mut rx, 0x26).expect("ExShowSeedSetting sent when modifiable");
+    let pkt = find_ex_opcode(&mut rx, 0x26).expect("ExShowSeedSetting sent when modifiable");
     // [0xFE][0x26 0x00][manorId i32][size i32]…
     assert_eq!(
         i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
@@ -820,27 +711,25 @@ fn manor_setup_views_gated_by_period() {
 
     bypass(&mut world, 1, "manor_menu_select?ask=8&state=-1&time=0");
     assert!(
-        ex_packet(&mut rx, 0x2B).is_some(),
+        find_ex_opcode(&mut rx, 0x2B).is_some(),
         "ExShowCropSetting sent when modifiable"
     );
 }
 
 /// **RequestSetSeed writes the owner's next-period seed setup, filtering bad
 /// lines.** A valid seed within its limit/price band is stored; an unknown
-/// seed and an over-limit sale are dropped.
+/// seed and an over-limit sale are dropped. **It is refused outside the
+/// modifiable period** (Java's `!isModifiablePeriod` → ActionFailed).
 #[test]
 fn request_set_seed_writes_next_period() {
     let (mut world, _rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
-    world.manor.set_mode(ManorMode::Modifiable);
     world
         .data
         .manor
         .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
     own_castle(&mut world, 1);
     world.objects.add_components(&100, LastFolkNpc(701));
-
-    // Three lines: a valid seed, an over-limit valid seed, and an unknown seed.
     let mut w = PacketWriter::new();
     w.write_i32(1); // manor id
     w.write_i32(3); // count
@@ -853,56 +742,23 @@ fn request_set_seed_writes_next_period() {
     w.write_i32(88888); // unknown seed → dropped
     w.write_i64(10);
     w.write_i64(3);
-    crate::game_loop::manor::handle_request_set_seed(&mut world, 1, &w.into_bytes());
+    let body = w.into_bytes();
 
+    world.manor.set_mode(ManorMode::Approved);
+    crate::game_loop::manor::handle_request_set_seed(&mut world, 1, &body);
+    assert!(
+        world.manor.seed_production(1, true).is_empty(),
+        "no write outside the modifiable period"
+    );
+
+    world.manor.set_mode(ManorMode::Modifiable);
+    crate::game_loop::manor::handle_request_set_seed(&mut world, 1, &body);
     let next = world.manor.seed_production(1, true);
     assert_eq!(next.len(), 1, "only the valid in-limit seed is stored");
     assert_eq!(next[0].seed_id, 90001);
     assert_eq!(next[0].start_amount, 500);
     assert_eq!(next[0].amount, 500);
     assert_eq!(next[0].price, 3);
-}
-
-/// **RequestSetSeed is refused outside the modifiable period.** In the settled
-/// period the write is dropped (Java's `!isModifiablePeriod` → ActionFailed).
-#[test]
-fn request_set_seed_refused_when_not_modifiable() {
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    // Mode stays Approved (the default).
-    world
-        .data
-        .manor
-        .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
-    own_castle(&mut world, 1);
-    world.objects.add_components(&100, LastFolkNpc(701));
-
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(1);
-    w.write_i32(90001);
-    w.write_i64(500);
-    w.write_i64(3);
-    crate::game_loop::manor::handle_request_set_seed(&mut world, 1, &w.into_bytes());
-
-    assert!(
-        world.manor.seed_production(1, true).is_empty(),
-        "no write outside the modifiable period"
-    );
-}
-
-/// Find the `ExShowManorDefaultInfo` packet (EX 0xFE, sub-op 0x25) among the
-/// drained output.
-fn default_info_packet(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<Vec<u8>> {
-    ex_packet(rx, 0x25)
-}
-
-/// Find an EX packet (0xFE) with the given single-byte sub-op among the drained
-/// output.
-fn ex_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, subop: u8) -> Option<Vec<u8>> {
-    drain(rx)
-        .into_iter()
-        .find(|p| p.len() >= 8 && is_ex(p, subop as i16))
 }
 
 /// **A seed may only be sown inside its own castle's territory.** Java's Seed
@@ -1016,49 +872,34 @@ fn clan_wh_count(world: &World, clan_id: i32, item_id: i32) -> i64 {
 /// **The closing period pays the owner and refunds the vault.** Crops players
 /// sold are paid into the clan warehouse as *mature* crops at 90 %, and the
 /// adena still reserved for crops nobody sold goes back to the treasury.
-#[test]
-fn rollover_pays_crops_to_the_warehouse_and_refunds_the_treasury() {
-    // 60 of 100 crops sold at 7 adena, 40 still reserved.
-    let (mut world, _rx) = settlement_world(60, 40, 7);
-
-    crate::game_loop::manor::advance_manor_mode(&mut world);
-
-    assert_eq!(
-        clan_wh_count(&world, 500, MATURE_ID),
-        54,
-        "60 sold × 0.9 matured crops reached the clan warehouse"
-    );
-    assert_eq!(
-        crate::game_loop::siege::treasury::treasury(&world, 1),
-        40 * 7,
-        "the unspent reservation went back to the vault"
-    );
-}
-
+///
 /// **A payout that rounds to nothing is Java's 90 % consolation item.** One crop
 /// sold gives `(1 × 0.9) = 0`, which becomes 1 when `Rnd.get(99) < 90` — and
-/// stays 0 on the other roll.
+/// stays 0 on the other roll. **A line that was never set up is skipped whole**
+/// (the `startAmount > 0` guard).
 #[test]
-fn a_rounded_down_payout_is_one_item_ninety_percent_of_the_time() {
-    let (mut world, _rx) = settlement_world(1, 0, 7);
-    world.force_roll(0); // < 90 → consolation item
-    crate::game_loop::manor::advance_manor_mode(&mut world);
-    assert_eq!(clan_wh_count(&world, 500, MATURE_ID), 1, "consolation item");
+fn rollover_pays_crops_to_the_warehouse_and_refunds_the_treasury() {
+    // Label, crops sold, crops left at 7 adena, the roll, paid, refunded.
+    let rows = [
+        ("60 of 100 sold", 60, 40, None, 54, 40 * 7),
+        ("one sold, roll 0", 1, 0, Some(0), 1, 0),
+        ("one sold, roll 95", 1, 0, Some(95), 0, 0),
+        // `startAmount` 0, whatever else the line says.
+        ("never set up", -40, 40, None, 0, 0),
+    ];
+    for (label, sold, left, roll, paid, refunded) in rows {
+        let (mut world, _rx) = settlement_world(sold, left, 7);
+        world.force_rolls(roll);
 
-    let (mut world, _rx) = settlement_world(1, 0, 7);
-    world.force_roll(95); // ≥ 90 → nothing at all
-    crate::game_loop::manor::advance_manor_mode(&mut world);
-    assert_eq!(clan_wh_count(&world, 500, MATURE_ID), 0, "no payout");
-}
+        advance_manor_mode(&mut world);
 
-/// **A line that was never set up is skipped whole** (Java's
-/// `startAmount > 0` guard) — no payout, no refund.
-#[test]
-fn an_unset_crop_line_settles_nothing() {
-    let (mut world, _rx) = settlement_world(0, 0, 7);
-    crate::game_loop::manor::advance_manor_mode(&mut world);
-    assert_eq!(clan_wh_count(&world, 500, MATURE_ID), 0);
-    assert_eq!(crate::game_loop::siege::treasury::treasury(&world, 1), 0);
+        assert_eq!(
+            clan_wh_count(&world, 500, MATURE_ID),
+            paid,
+            "{label}: matured crops in the clan warehouse"
+        );
+        assert_eq!(treasury(&world, 1), refunded, "{label}: the vault");
+    }
 }
 
 /// **The next period is wiped when the treasury can't cover the one just
@@ -1067,23 +908,15 @@ fn an_unset_crop_line_settles_nothing() {
 fn the_next_period_is_gated_on_the_treasury() {
     // A next-period crop setup worth 100 × 7 = 700 adena.
     let setup = |world: &mut World| {
-        world.manor.set_crop_procure(
-            1,
-            true,
-            vec![CropProcure {
-                crop_id: 91001,
-                amount: 100,
-                price: 7,
-                start_amount: 100,
-                reward_type: 1,
-            }],
-        );
+        world
+            .manor
+            .set_crop_procure(1, true, vec![crop_line(91001, 100, 7)]);
     };
 
     // Empty vault (the closing period refunds nothing): next is cleared.
     let (mut world, _rx) = settlement_world(0, 0, 7);
     setup(&mut world);
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
     assert!(
         world.manor.crop_procure(1, true).is_empty(),
         "a castle that can't afford the promoted period loses its next setup"
@@ -1092,8 +925,8 @@ fn the_next_period_is_gated_on_the_treasury() {
     // Same setup, but the vault covers the promoted period's 700 adena.
     let (mut world, _rx) = settlement_world(0, 0, 7);
     setup(&mut world);
-    crate::game_loop::siege::treasury::add_to_treasury_no_tax(&mut world, 1, 700);
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    add_to_treasury_no_tax(&mut world, 1, 700);
+    advance_manor_mode(&mut world);
     assert_eq!(
         world.manor.crop_procure(1, true).len(),
         1,
@@ -1116,21 +949,15 @@ fn the_rollover_persists_the_manor() {
         .data
         .manor
         .insert_for_test(seed_with_mature(1, 90001, 91001));
-    world.manor.set_next_seed_production(
-        1,
-        vec![SeedProduction {
-            seed_id: 90001,
-            amount: 500,
-            price: 3,
-            start_amount: 500,
-        }],
-    );
-    crate::game_loop::siege::treasury::add_to_treasury_no_tax(&mut world, 1, 10_000_000);
+    world
+        .manor
+        .set_next_seed_production(1, vec![seed_line(90001, 500, 3)]);
+    add_to_treasury_no_tax(&mut world, 1, 10_000_000);
     world.manor.set_mode(ManorMode::Approved);
     let mut db = _db;
     drain_db(&mut db);
 
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
 
     let stored = drain_db(&mut db).into_iter().find_map(|c| match c {
         db::DbCommand::StoreManor {
@@ -1156,102 +983,76 @@ fn maintenance_notifies_the_online_clan_leader() {
     world.manor.set_mode(ManorMode::Maintenance);
     drain(&mut rx);
 
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
 
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_MANOR_INFORMATION_HAS_BEEN_UPDATED),
+        has_sm(
+            &drain(&mut rx),
+            sm_ids::THE_MANOR_INFORMATION_HAS_BEEN_UPDATED
+        ),
         "the leader is told the manor information has been updated"
     );
 }
 
-/// **Approving the new period charges its cost to the treasury.**
+/// **Approving the new period charges its cost to the treasury**, here 700
+/// adena, if the vault can pay *and* the clan warehouse has room for the crops.
+/// Otherwise the setup is cleared, nothing is charged and the leader is warned.
+///
+/// Audit 1.4: Java's `&&` lets a castle with room but no money through; the
+/// debit is then refused, so the period would run free. A crop whose mature
+/// stack is already in the warehouse needs no slot.
 #[test]
-fn approving_charges_the_manor_cost() {
-    let (mut world, _rx) = settlement_world(0, 0, 7);
-    world.manor.set_crop_procure(
-        1,
-        true,
-        vec![CropProcure {
-            crop_id: 91001,
-            amount: 100,
-            price: 7,
-            start_amount: 100,
-            reward_type: 1,
-        }],
-    );
-    crate::game_loop::siege::treasury::add_to_treasury_no_tax(&mut world, 1, 1_000);
-    world.manor.set_mode(ManorMode::Modifiable);
-
-    crate::game_loop::manor::advance_manor_mode(&mut world);
-
-    assert_eq!(world.manor.mode(), ManorMode::Approved);
-    assert_eq!(
-        crate::game_loop::siege::treasury::treasury(&world, 1),
-        300,
-        "1000 − the period's 700 adena cost"
-    );
-    assert_eq!(
-        world.manor.crop_procure(1, true).len(),
-        1,
-        "the setup stands"
-    );
-}
-
-/// **A castle whose clan warehouse has no room for the crops loses the period
-/// and is warned, though its vault could pay.** A crop whose mature stack is
-/// already in the warehouse needs no slot.
-#[test]
-fn a_castle_with_a_full_clan_warehouse_loses_its_setup() {
-    // The warehouse has one slot, taken by an item; the vault holds 1,000 for
-    // a 700-adena period.
-    let approve = |stored_item: i32| {
+fn approving_needs_the_money_and_the_warehouse_room() {
+    // Label, the vault, the item in the warehouse's one slot, the vault after
+    // an approved period (`None`: refused).
+    let rows = [
+        ("a vault that covers it", 1_000, None, Some(300)),
+        ("a vault short of it", 500, None, None),
+        ("no slot left", 1_000, Some(ADENA_ID), None),
+        (
+            "the crop joins its stack",
+            1_000,
+            Some(MATURE_ID),
+            Some(300),
+        ),
+    ];
+    for (label, vault, stored_item, approved) in rows {
         let (mut world, mut rx) = settlement_world(0, 0, 7);
-        world.manor.set_crop_procure(
-            1,
-            true,
-            vec![CropProcure {
-                crop_id: 91001,
-                amount: 100,
-                price: 7,
-                start_amount: 100,
-                reward_type: 1,
-            }],
-        );
-        crate::game_loop::siege::treasury::add_to_treasury_no_tax(&mut world, 1, 1_000);
-        world.cfg.character.warehouse_slots_clan = 1;
-        let catalog = &world.data.item_data;
         world
-            .clans
-            .get_mut(&500)
-            .unwrap()
-            .warehouse
-            .0
-            .add_item(catalog, 990_001, stored_item, 1);
+            .manor
+            .set_crop_procure(1, true, vec![crop_line(91001, 100, 7)]);
+        add_to_treasury_no_tax(&mut world, 1, vault);
+        world.cfg.character.warehouse_slots_clan = 1;
+        if let Some(item_id) = stored_item {
+            let catalog = &world.data.item_data;
+            let clan = world.clans.get_mut(&500).unwrap();
+            clan.warehouse.0.add_item(catalog, 990_001, item_id, 1);
+        }
         world.manor.set_mode(ManorMode::Modifiable);
         drain(&mut rx);
 
-        crate::game_loop::manor::advance_manor_mode(&mut world);
+        advance_manor_mode(&mut world);
 
-        (
+        assert_eq!(world.manor.mode(), ManorMode::Approved, "{label}");
+        assert_eq!(
             world.manor.crop_procure(1, true).len(),
-            crate::game_loop::siege::treasury::treasury(&world, 1),
-            sm_ids_of(&drain(&mut rx)).contains(
-                &sm_ids::YOU_DO_NOT_HAVE_ENOUGH_FUNDS_IN_THE_CLAN_WAREHOUSE_FOR_THE_MANOR_TO_OPERATE,
+            usize::from(approved.is_some()),
+            "{label}: the setup"
+        );
+        assert_eq!(
+            treasury(&world, 1),
+            approved.unwrap_or(vault),
+            "{label}: the vault"
+        );
+        assert_eq!(
+            has_sm(
+                &drain(&mut rx),
+                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_FUNDS_IN_THE_CLAN_WAREHOUSE_FOR_THE_MANOR_TO_OPERATE
             ),
-        )
-    };
-
-    assert_eq!(
-        approve(ADENA_ID),
-        (0, 1_000, true),
-        "no slot left: setup cleared, nothing charged, leader warned"
-    );
-    assert_eq!(
-        approve(MATURE_ID),
-        (1, 300, false),
-        "the crop joins its stack: setup kept and charged"
-    );
+            approved.is_none(),
+            "{label}: the leader is warned"
+        );
+    }
 }
 
 /// **`//manor` shows the period state and each castle's bill.** Java's
@@ -1271,26 +1072,12 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
     // the cost is just the start amount — 30 now, 70 next period. The two must
     // not be read off the same list.
     world.data.manor.insert_for_test(seed(1, 90001, 91001, 10));
-    world.manor.set_seed_production(
-        1,
-        false,
-        vec![SeedProduction {
-            seed_id: 90001,
-            amount: 30,
-            start_amount: 30,
-            price: 1,
-        }],
-    );
-    world.manor.set_seed_production(
-        1,
-        true,
-        vec![SeedProduction {
-            seed_id: 90001,
-            amount: 70,
-            start_amount: 70,
-            price: 1,
-        }],
-    );
+    world
+        .manor
+        .set_seed_production(1, false, vec![seed_line(90001, 30, 1)]);
+    world
+        .manor
+        .set_seed_production(1, true, vec![seed_line(90001, 70, 1)]);
     world.manor.set_mode(ManorMode::Approved);
     drain(&mut gm_rx);
 
@@ -1320,56 +1107,68 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
     );
 }
 
-/// **An overweight buyer is refused before the adena check.** Java validates
-/// weight, then slots, then adena, and the order is visible: a player who is
-/// both overloaded and broke is told about the weight.
+/// A refused seed purchase takes no adena and no stock. Java validates weight,
+/// then slots, then adena, and the order is visible: a buyer who is both
+/// overloaded and broke is told about the weight.
 #[test]
-fn buy_seed_refused_when_it_would_exceed_the_weight_limit() {
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    add_manor_manager(&mut world, 702, 35103, 1);
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    world.manor.set_seed_production(
-        1,
-        false,
-        vec![SeedProduction {
-            seed_id: 5016,
-            amount: 500,
-            price: 1,
-            start_amount: 500,
-        }],
+fn a_refused_seed_purchase_changes_nothing() {
+    // Label, seed weight, what is asked for, the message (else `ActionFailed`).
+    type Case = (
+        &'static str,
+        i32,
+        fn(&World) -> Vec<(i32, i64)>,
+        Option<i16>,
     );
-    // Give the seed a real weight and the buyer plenty of adena, so weight is
-    // the only thing that can refuse the purchase.
-    {
-        let mut t = world.data.item_data.get(ADENA_ID).unwrap().clone();
-        t.item_id = 5016;
-        t.name = "Seed".into();
-        t.weight = 10_000;
-        t.is_stackable = true;
-        world.data.item_data.insert_for_test(t);
+    let cases: [Case; 4] = [
+        (
+            "1,010 adena for a buyer with 1,000",
+            0,
+            |_| vec![(5016, 101)],
+            Some(sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA),
+        ),
+        // Java's `sp.getAmount() < count` guard.
+        ("501 of the 500 in stock", 0, |_| vec![(5016, 501)], None),
+        (
+            "too heavy, and 5,000 adena",
+            10_000,
+            |_| vec![(5016, 500)],
+            Some(sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT),
+        ),
+        // Audit 3.5: a batch longer than `MAX_ITEM_IN_PACKET` is refused as
+        // malformed, before anything is looked at line by line.
+        (
+            "one line past the packet limit",
+            0,
+            |world| {
+                let limit = world.cfg.character.max_item_in_packet() as usize;
+                vec![(5016, 1); limit + 1]
+            },
+            None,
+        ),
+    ];
+    for (label, weight, lines, told) in cases {
+        let (mut world, mut rx, _db) = seed_shop_world();
+        let mut heavy = world.data.item_data.get(5016).unwrap().clone();
+        heavy.weight = weight;
+        world.data.item_data.insert_for_test(heavy);
+        let lines = lines(&world);
+
+        buy_seeds(&mut world, &lines);
+
+        assert_eq!(inv_count(&world, 5016), 0, "{label}: seeds delivered");
+        assert_eq!(adena_of(&world, 100), 1_000, "{label}: adena taken");
+        assert_eq!(
+            world.manor.seed_product(1, 5016, false).unwrap().amount,
+            500,
+            "{label}: the stock"
+        );
+        let out = drain(&mut rx);
+        assert_eq!(sm_ids_of(&out), Vec::from_iter(told), "{label}: told");
+        if told.is_none() {
+            let failed = server_packets::opcodes::ACTION_FAIL;
+            assert!(has_opcode(&out, failed), "{label}: ActionFailed");
+        }
     }
-    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000_000);
-    drain(&mut rx);
-
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(1);
-    w.write_i32(5016);
-    w.write_i64(500);
-    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &w.into_bytes());
-
-    assert_eq!(inv_count(&world, 5016), 0, "no seeds delivered");
-    assert_eq!(
-        world.manor.seed_product(1, 5016, false).unwrap().amount,
-        500,
-        "stock unchanged"
-    );
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT),
-        "the buyer is told it is the weight, not the money"
-    );
 }
 
 /// **The manor autosave writes every castle and re-arms itself**, which is how
@@ -1384,15 +1183,9 @@ fn the_manor_autosave_writes_every_castle_and_re_arms() {
     world.cfg.general.alt_manor_save_all_actions = false;
     world.cfg.general.alt_manor_save_period_rate = 2;
     world.castles = vec![castle_row(1, "Gludio"), castle_row(2, "Dion")];
-    world.manor.set_next_seed_production(
-        2,
-        vec![SeedProduction {
-            seed_id: 90001,
-            amount: 500,
-            price: 3,
-            start_amount: 500,
-        }],
-    );
+    world
+        .manor
+        .set_next_seed_production(2, vec![seed_line(90001, 500, 3)]);
     world
         .scheduler
         .schedule(world.tick + 1, ScheduledTask::ManorAutosave);
@@ -1462,11 +1255,6 @@ fn manor_autosave_is_armed_only_when_per_action_saving_is_off() {
     );
 }
 
-/// The packet whose first byte is `opcode` (a non-EX packet).
-fn plain_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> Option<Vec<u8>> {
-    drain(rx).into_iter().find(|p| p.first() == Some(&opcode))
-}
-
 fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
@@ -1477,12 +1265,7 @@ fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         1,
         false,
         vec![
-            SeedProduction {
-                seed_id: 5016,
-                amount: 500,
-                price: 10,
-                start_amount: 500,
-            },
+            seed_line(5016, 500, 10),
             // Sold out: not on the shelf.
             SeedProduction {
                 seed_id: 5017,
@@ -1501,7 +1284,10 @@ fn the_manor_manager_sells_its_castles_seeds() {
     let (mut world, mut rx) = manager_world();
     inventory::add_inventory_item(&mut world, 100, ADENA_ID, 777);
     bypass(&mut world, 1, "manor_menu_select?ask=1&state=-1&time=0");
-    let pkt = plain_packet(&mut rx, 0xE9).expect("BuyListSeed");
+    let pkt = drain(&mut rx)
+        .into_iter()
+        .find(|p| p[0] == 0xE9)
+        .expect("BuyListSeed");
     assert_eq!(i64::from_le_bytes(pkt[1..9].try_into().unwrap()), 777);
     assert_eq!(i32::from_le_bytes(pkt[13..17].try_into().unwrap()), 1);
     assert_eq!(
@@ -1526,20 +1312,12 @@ fn the_manor_manager_sells_only_its_own_seeds() {
 #[test]
 fn the_manor_manager_lists_the_players_crops() {
     let (mut world, mut rx) = manager_world();
-    world.manor.set_crop_procure(
-        1,
-        false,
-        vec![CropProcure {
-            crop_id: 5073,
-            amount: 100,
-            price: 30,
-            start_amount: 100,
-            reward_type: 1,
-        }],
-    );
+    world
+        .manor
+        .set_crop_procure(1, false, vec![crop_line(5073, 100, 30)]);
     inventory::add_inventory_item(&mut world, 100, 5073, 7);
     bypass(&mut world, 1, "manor_menu_select?ask=2&state=-1&time=0");
-    let pkt = ex_packet(&mut rx, 0x2C).expect("ExShowSellCropList");
+    let pkt = find_ex_opcode(&mut rx, 0x2C).expect("ExShowSellCropList");
     assert_eq!(
         i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
         1,
@@ -1614,6 +1392,11 @@ fn buy_seed_body(manor_id: i32, lines: &[(i32, i64)]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Buy `[(seed, count)]` at manor 1.
+fn buy_seeds(world: &mut World, lines: &[(i32, i64)]) {
+    crate::game_loop::manor::handle_request_buy_seed(world, 1, &buy_seed_body(1, lines));
+}
+
 /// A `RequestProcureCropList` body: `count, [objectId, cropId, manorId, count]*`.
 fn procure_body(lines: &[(i32, i32, i32, i64)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -1627,6 +1410,11 @@ fn procure_body(lines: &[(i32, i32, i32, i64)]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Sell `[(crop's object id, crop, the crop's manor, count)]`.
+fn sell_crops(world: &mut World, lines: &[(i32, i32, i32, i64)]) {
+    crate::game_loop::manor::handle_request_procure_crop_list(world, 1, &procure_body(lines));
+}
+
 /// Gludio's Manor Manager selling seed 5016 (price 10, 500 in stock) to player
 /// 100, who carries 1,000 adena.
 fn seed_shop_world() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
@@ -1637,16 +1425,14 @@ fn seed_shop_world() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
     add_manor_manager(&mut world, 702, 35103, 1);
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
     world.data.manor.insert_for_test(seed(1, 5017, 5068, 13));
+    for seed_id in [5016, 5017] {
+        add_stackable_item(&mut world, seed_id, 10);
+    }
     world.manor.set_seed_production(
         1,
         false,
         [5016, 5017]
-            .map(|seed_id| SeedProduction {
-                seed_id,
-                amount: 500,
-                price: 10,
-                start_amount: 500,
-            })
+            .map(|seed_id| seed_line(seed_id, 500, 10))
             .to_vec(),
     );
     inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000);
@@ -1670,28 +1456,15 @@ fn crop_sale_world(
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
     add_stackable_item(&mut world, 5073, 50);
     add_stackable_item(&mut world, 1864, 20);
-    world.manor.set_crop_procure(
-        procure_manor,
-        false,
-        vec![CropProcure {
-            crop_id: 5073,
-            amount: 100,
-            price: 1_000_000,
-            start_amount: 100,
-            reward_type: 1,
-        }],
-    );
+    world
+        .manor
+        .set_crop_procure(procure_manor, false, vec![crop_line(5073, 100, 1_000_000)]);
     let crop_oid = inventory::add_inventory_item(&mut world, 100, 5073, 20).unwrap()[0];
     if adena > 0 {
         inventory::add_inventory_item(&mut world, 100, ADENA_ID, adena);
     }
     drain(&mut rx);
     (world, rx, db, crop_oid)
-}
-
-/// The system message ids among `pkts`.
-fn sm_ids_of(pkts: &[Vec<u8>]) -> Vec<i16> {
-    ids_after_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
 }
 
 /// Audit 1.1/1.2: **a cutover already past today is tomorrow's**, for every
@@ -1733,53 +1506,13 @@ fn approving_writes_the_manor_when_every_action_is_saved() {
     world.manor.set_mode(ManorMode::Modifiable);
     drain_db(&mut db);
 
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+    advance_manor_mode(&mut world);
 
     assert!(
         drain_db(&mut db)
             .iter()
             .any(|c| matches!(c, db::DbCommand::StoreManor { castle_id: 1, .. })),
         "the owned castle's manor was stored"
-    );
-}
-
-/// Audit 1.4: **a castle whose vault can't pay loses its setup even with
-/// warehouse room.** Java's `&&` lets it through and the debit is then
-/// refused, so the period would run free.
-#[test]
-fn a_castle_that_cannot_pay_loses_its_setup_even_with_warehouse_room() {
-    let (mut world, mut rx) = settlement_world(0, 0, 7);
-    world.manor.set_crop_procure(
-        1,
-        true,
-        vec![CropProcure {
-            crop_id: 91001,
-            amount: 100,
-            price: 7,
-            start_amount: 100,
-            reward_type: 1,
-        }],
-    );
-    crate::game_loop::siege::treasury::add_to_treasury_no_tax(&mut world, 1, 500);
-    world.manor.set_mode(ManorMode::Modifiable);
-    drain(&mut rx);
-
-    crate::game_loop::manor::advance_manor_mode(&mut world);
-
-    assert!(
-        world.manor.crop_procure(1, true).is_empty(),
-        "the 700-adena setup a 500-adena vault can't cover is cleared"
-    );
-    assert_eq!(
-        crate::game_loop::siege::treasury::treasury(&world, 1),
-        500,
-        "nothing was charged"
-    );
-    assert!(
-        sm_ids_of(&drain(&mut rx)).contains(
-            &sm_ids::YOU_DO_NOT_HAVE_ENOUGH_FUNDS_IN_THE_CLAN_WAREHOUSE_FOR_THE_MANOR_TO_OPERATE
-        ),
-        "and the leader is warned"
     );
 }
 
@@ -1794,27 +1527,12 @@ fn taking_the_castle_resets_its_manor() {
     world.castles = vec![castle_row(1, "Gludio")];
     own_castle(&mut world, 1);
     for next in [false, true] {
-        world.manor.set_seed_production(
-            1,
-            next,
-            vec![SeedProduction {
-                seed_id: 5016,
-                amount: 10,
-                price: 3,
-                start_amount: 10,
-            }],
-        );
-        world.manor.set_crop_procure(
-            1,
-            next,
-            vec![CropProcure {
-                crop_id: 5073,
-                amount: 10,
-                price: 3,
-                start_amount: 10,
-                reward_type: 1,
-            }],
-        );
+        world
+            .manor
+            .set_seed_production(1, next, vec![seed_line(5016, 10, 3)]);
+        world
+            .manor
+            .set_crop_procure(1, next, vec![crop_line(5073, 10, 3)]);
     }
 
     gm(&mut world, 1, "castlemanage 1 takeCastle");
@@ -1849,24 +1567,6 @@ fn the_manor_admin_page_reports_a_disabled_manor() {
     );
 }
 
-/// Audit 3.1: **bought seeds come with "You have obtained"**
-/// (`addItem(BUY, …, true)`), and the total with "S1 adena disappeared".
-#[test]
-fn buying_seeds_says_what_was_obtained() {
-    let (mut world, mut rx, _db) = seed_shop_world();
-
-    crate::game_loop::manor::handle_request_buy_seed(
-        &mut world,
-        1,
-        &buy_seed_body(1, &[(5016, 5)]),
-    );
-
-    assert_eq!(inv_count(&world, 5016), 5);
-    let ids = sm_ids_of(&drain(&mut rx));
-    assert!(ids.contains(&sm_ids::YOU_HAVE_OBTAINED_S2_S1), "{ids:?}");
-    assert!(ids.contains(&sm_ids::S1_ADENA_DISAPPEARED), "{ids:?}");
-}
-
 /// Audit 3.2: **seed purchases go through the transaction flood protector**:
 /// a second buy in the same instant is refused.
 #[test]
@@ -1891,6 +1591,11 @@ fn buying_seeds_twice_at_once_is_refused() {
         world.manor.seed_product(1, 5016, false).unwrap().amount,
         495
     );
+
+    // The transaction interval, and not a longer one of another action.
+    advance_ticks(&mut world, 11);
+    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);
+    assert_eq!(inv_count(&world, 5016), 10, "a second later it is allowed");
 }
 
 /// Audit 3.3: **a purchase over the adena cap is punished and answered with
@@ -1901,11 +1606,7 @@ fn an_over_the_cap_seed_purchase_is_answered_with_action_failed() {
     // Each line alone fits (100 / 6 ≥ 10); together they pass 100.
     world.cfg.character.max_adena = 100;
 
-    crate::game_loop::manor::handle_request_buy_seed(
-        &mut world,
-        1,
-        &buy_seed_body(1, &[(5016, 6), (5017, 6)]),
-    );
+    buy_seeds(&mut world, &[(5016, 6), (5017, 6)]);
 
     assert!(has_opcode(
         &drain(&mut rx),
@@ -1944,114 +1645,18 @@ fn per_action_saving_writes_the_manor_a_trade_changed() {
     let (mut world, _rx, mut db) = seed_shop_world();
     world.cfg.general.alt_manor_save_all_actions = true;
     drain_db(&mut db);
-    crate::game_loop::manor::handle_request_buy_seed(
-        &mut world,
-        1,
-        &buy_seed_body(1, &[(5016, 5)]),
-    );
+    buy_seeds(&mut world, &[(5016, 5)]);
     assert_eq!(stored(&mut db), vec![1], "the seed shop's castle");
 
     let (mut world, _rx, mut db, crop_oid) = crop_sale_world(2, 1_000_000);
     world.cfg.general.alt_manor_save_all_actions = true;
     drain_db(&mut db);
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 2, 10)]),
-    );
+    sell_crops(&mut world, &[(crop_oid, 5073, 2, 10)]);
     assert_eq!(inv_count(&world, 5073), 10, "the crops were sold");
     assert_eq!(
         stored(&mut db),
         vec![2],
         "the crop's manor, not the manager's"
-    );
-}
-
-/// Audit 3.5: **a batch longer than `MAX_ITEM_IN_PACKET` is refused whole**
-/// before anything is looked at.
-#[test]
-fn a_seed_batch_past_the_packet_limit_is_refused() {
-    let (mut world, mut rx, _db) = seed_shop_world();
-    let cap = world.cfg.character.max_item_in_packet() as usize;
-    let lines: Vec<(i32, i64)> = vec![(5016, 1); cap + 1];
-
-    crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &buy_seed_body(1, &lines));
-
-    let out = drain(&mut rx);
-    assert_eq!(inv_count(&world, 5016), 0);
-    assert!(has_opcode(&out, server_packets::opcodes::ACTION_FAIL));
-    assert!(
-        !sm_ids_of(&out).contains(&sm_ids::YOUR_INVENTORY_IS_FULL),
-        "refused as malformed, not looked at line by line"
-    );
-}
-
-/// Audit 3.6: **selling crops says what happened**: the fee "S1 adena
-/// disappeared", the crops "S2 S1(s) disappeared", the reward "You have
-/// obtained S2 S1".
-#[test]
-fn selling_crops_reports_the_fee_the_crops_and_the_reward() {
-    let (mut world, mut rx, _db, crop_oid) = crop_sale_world(2, 1_000_000);
-
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 2, 10)]),
-    );
-
-    let ids = sm_ids_of(&drain(&mut rx));
-    assert!(ids.contains(&sm_ids::S1_ADENA_DISAPPEARED), "{ids:?}");
-    assert!(ids.contains(&sm_ids::S2_S1_S_DISAPPEARED), "{ids:?}");
-    assert!(ids.contains(&sm_ids::YOU_HAVE_OBTAINED_S2_S1), "{ids:?}");
-}
-
-/// Audit 3.7: **a crop sale whose rewards the seller can't carry is refused**
-/// with the weight message, and nothing changes hands.
-#[test]
-fn a_crop_sale_too_heavy_to_carry_is_refused() {
-    let (mut world, mut rx, _db, crop_oid) = crop_sale_world(1, 0);
-    let mut t = world.data.item_data.get(1864).cloned().unwrap();
-    t.weight = 1_000_000;
-    world.data.item_data.insert_for_test(t);
-
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 1, 10)]),
-    );
-
-    assert_eq!(inv_count(&world, 5073), 20, "the crops stay");
-    assert_eq!(inv_count(&world, 1864), 0, "no reward");
-    assert_eq!(
-        world.manor.crop_procure_for(1, 5073, false).unwrap().amount,
-        100
-    );
-    assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT));
-}
-
-/// Audit 3.8: **a seller short of the cross-manor fee is told the trade
-/// failed, then why.**
-#[test]
-fn a_seller_short_of_the_fee_is_told_the_trade_failed() {
-    let (mut world, mut rx, _db, crop_oid) = crop_sale_world(2, 0);
-
-    crate::game_loop::manor::handle_request_procure_crop_list(
-        &mut world,
-        1,
-        &procure_body(&[(crop_oid, 5073, 2, 10)]),
-    );
-
-    assert_eq!(inv_count(&world, 5073), 20, "the crops stay");
-    let ids = sm_ids_of(&drain(&mut rx));
-    let failed = ids
-        .iter()
-        .position(|&id| id == sm_ids::FAILED_IN_TRADING_S2_OF_S1_CROPS);
-    let no_adena = ids
-        .iter()
-        .position(|&id| id == sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
-    assert!(
-        failed.is_some() && failed < no_adena,
-        "the failed trade first, then the adena: {ids:?}"
     );
 }
 
@@ -2066,7 +1671,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
     on_packet(
         &mut world,
         1,
-        super::ex_packet(network::client_packets::ex_opcodes::REQUEST_MANOR_LIST, &[]),
+        ex_packet(network::client_packets::ex_opcodes::REQUEST_MANOR_LIST, &[]),
     );
 
     let out = drain(&mut rx);
@@ -2135,7 +1740,10 @@ fn a_raid_boss_is_unavailable_for_seeding() {
 
     items::handle_use_item(&mut world, 1, &use_item_body(seed_oid));
 
-    assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING
+    ));
     assert_eq!(
         world
             .objects
@@ -2209,16 +1817,16 @@ fn a_failed_harvest_says_why() {
     let (mut world, mut rx) = sown_corpse_world(10, false, 0);
     world.force_roll(0);
     apply_harvesting(&mut world, 100, NPC_OID);
-    assert!(
-        sm_ids_of(&drain(&mut rx))
-            .contains(&sm_ids::THE_HARVEST_FAILED_BECAUSE_THE_SEED_WAS_NOT_SOWN)
-    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THE_HARVEST_FAILED_BECAUSE_THE_SEED_WAS_NOT_SOWN
+    ));
 
     // Sixty levels apart: the 1 % floor, and roll 5 misses it.
     let (mut world, mut rx) = sown_corpse_world(70, true, 1);
     world.force_roll(5);
     apply_harvesting(&mut world, 100, NPC_OID);
-    assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_HARVEST_HAS_FAILED));
+    assert!(has_sm(&drain(&mut rx), sm_ids::THE_HARVEST_HAS_FAILED));
     assert_eq!(inv_count(&world, 5073), 0);
 }
 
@@ -2243,5 +1851,5 @@ fn the_party_hears_of_a_harvest() {
         !own.contains(&sm_ids::C1_HARVESTED_S3_S2_S),
         "not to the harvester"
     );
-    assert!(sm_ids_of(&drain(&mut mate_rx)).contains(&sm_ids::C1_HARVESTED_S3_S2_S));
+    assert!(has_sm(&drain(&mut mate_rx), sm_ids::C1_HARVESTED_S3_S2_S));
 }

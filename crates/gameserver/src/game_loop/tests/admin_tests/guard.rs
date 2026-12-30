@@ -11,15 +11,7 @@ fn admin_command_ignored_for_non_gm() {
     let mut user_rx = ingame_player_access(&mut world, 1, 5002, 0);
     drain(&mut user_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("serverinfo"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "serverinfo");
     assert!(
         drain(&mut user_rx).is_empty(),
         "non-GM gets no reply at all"
@@ -39,11 +31,7 @@ fn admin_command_access_denied_for_insufficient_level() {
     let mut rx = ingame_player_access(&mut world, 1, 5003, 70);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("heal")].concat(),
-    );
+    gm(&mut world, 1, "heal");
     let pkts = drain(&mut rx);
     // One system message: the "no access rights" refusal, nothing from heal.
     assert_eq!(
@@ -65,12 +53,12 @@ fn admin_unknown_and_known_commands_answer_differently() {
     drain(&mut master_rx);
     drain(&mut admin_rx);
 
-    on_packet(&mut world, 1, build_admin("totally_made_up"));
+    gm(&mut world, 1, "totally_made_up");
     assert_eq!(
         texts(&drain(&mut master_rx)),
         ["Admin command 'totally_made_up' is not implemented yet."]
     );
-    on_packet(&mut world, 2, build_admin("totally_made_up"));
+    gm(&mut world, 2, "totally_made_up");
     assert_eq!(
         texts(&drain(&mut admin_rx)),
         ["The command 'totally_made_up' does not exist!"]
@@ -80,7 +68,7 @@ fn admin_unknown_and_known_commands_answer_differently() {
     // answers its usage (Java throws in `substring(15)`; J, fixed). The
     // command has to be one without `confirmDlg`, or the reply is a
     // ConfirmDlg rather than a system message.
-    on_packet(&mut world, 1, build_admin("fakechat"));
+    gm(&mut world, 1, "fakechat");
     assert_eq!(
         texts(&drain(&mut master_rx)),
         ["Usage: //fakechat playername fpcname message"]
@@ -116,67 +104,35 @@ fn access_level_colors_applied() {
     assert_eq!(user.player.title_color, model::DEFAULT_TITLE_COLOR);
 }
 
-/// A `confirmDlg` command (admin_givehero) prompts with a ConfirmDlg and does
-/// NOT execute; the DlgAnswer "yes" re-runs it (reaching dispatch — here the
-/// not-implemented path), while "no" drops it silently.
+/// A `confirmDlg` command (`//givehero`) asks with a ConfirmDlg and does not
+/// run; "yes" runs it once, "no" drops it silently.
 #[test]
-fn admin_confirm_dialog_round_trip() {
-    const S1_3: i32 = server_packets::S1_3_MESSAGE_ID;
-
+fn a_confirm_dialog_command_runs_once_on_yes_and_never_on_no() {
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player_access(&mut world, 1, 5005, 100);
     drain(&mut rx);
+    let answer = |world: &mut World, answer: i32| {
+        let body = dlg_answer_body(server_packets::S1_3_MESSAGE_ID, answer, 0);
+        send(world, 1, cop::DLG_ANSWER, body);
+    };
 
-    // //givehero → a single ConfirmDlg (0xF3), no execution yet.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("givehero")].concat(),
-    );
+    gm(&mut world, 1, "givehero");
     let pkts = drain(&mut rx);
-    assert_eq!(pkts.len(), 1, "only the ConfirmDlg is sent");
-    assert_eq!(
-        pkts[0][0],
-        server_packets::opcodes::CONFIRM_DLG,
-        "it's a ConfirmDlg"
-    );
-    assert_eq!(
-        count_system_messages(&pkts),
-        0,
-        "command did not execute yet"
-    );
+    assert_eq!(pkts.len(), 1, "only the question, nothing ran yet");
+    assert_eq!(pkts[0][0], server_packets::opcodes::CONFIRM_DLG);
 
-    // Answer "yes" → the stored command re-runs and reaches dispatch (givehero
-    // has no body yet → the not-implemented reply proves re-execution).
-    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 1, 0));
-    assert_eq!(
-        count_system_messages(&drain(&mut rx)),
-        1,
-        "re-ran on confirm"
-    );
+    // Nobody is targeted, so the command itself answers one refusal.
+    answer(&mut world, 1);
+    assert_eq!(count_system_messages(&drain(&mut rx)), 1, "ran on yes");
+    answer(&mut world, 1);
+    assert!(drain(&mut rx).is_empty(), "a second yes has nothing to run");
 
-    // A second "yes" does nothing — the pending command was consumed.
-    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 1, 0));
-    assert!(drain(&mut rx).is_empty(), "no pending command to re-run");
-}
-
-/// Answering "no" to the confirm drops the command without executing it.
-#[test]
-fn admin_confirm_dialog_declined() {
-    const S1_3: i32 = server_packets::S1_3_MESSAGE_ID;
-
-    let (mut world, ..) = admin_world();
-    let mut rx = ingame_player_access(&mut world, 1, 5006, 100);
+    gm(&mut world, 1, "givehero");
     drain(&mut rx);
-
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("givehero")].concat(),
-    );
-    drain(&mut rx);
-    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 0, 0));
-    assert!(drain(&mut rx).is_empty(), "declined command does not run");
+    answer(&mut world, 0);
+    assert!(drain(&mut rx).is_empty(), "declined, not run");
+    answer(&mut world, 1);
+    assert!(drain(&mut rx).is_empty(), "and forgotten");
 }
 
 /// `//admin` opens the main menu page — the real `main_menu.htm` is served (not
@@ -189,11 +145,7 @@ fn admin_menu_serves_main_page() {
     let mut rx = ingame_player_access(&mut world, 1, 6431, 100);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("admin")].concat(),
-    );
+    gm(&mut world, 1, "admin");
     let pkts = drain(&mut rx);
     let html = pkts
         .iter()
@@ -255,11 +207,7 @@ fn admin_kill_slays_targeted_player() {
     drain(&mut victim_rx);
 
     world.objects.add_components(&7003, TargetRef(Some(7004)));
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("kill")].concat(),
-    );
+    gm(&mut world, 1, "kill");
 
     assert!(pvit(&world, 7004).dead, "victim is dead after //kill");
 }
@@ -322,11 +270,7 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     world
         .objects
         .add_components(&7103, TargetRef(Some(npc_oid)));
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("kill")].concat(),
-    );
+    gm(&mut world, 1, "kill");
 
     // Death consequences run on the tick after the blow.
     advance_world(&mut world, 2);
@@ -362,11 +306,7 @@ fn admin_kill_without_target_warns() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7005, 100);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("kill")].concat(),
-    );
+    gm(&mut world, 1, "kill");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
         1,
@@ -390,7 +330,7 @@ fn admin_add_exp_sp_to_character_opens_menu() {
     }
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("add_exp_sp_to_character"));
+    gm(&mut world, 1, "add_exp_sp_to_character");
     let pkts = drain(&mut gm_rx);
     let html = pkts
         .iter()
@@ -443,7 +383,7 @@ fn admin_gm_deactivates_own_access() {
     drain(&mut gm_rx);
     assert!(world.player(7403).is_gm(&world.data));
 
-    on_packet(&mut world, 1, build_admin("gm"));
+    gm(&mut world, 1, "gm");
     let p = world.player(7403);
     assert_eq!(p.access_level, 0, "demoted to user");
     assert!(!p.is_gm(&world.data), "no longer GM");
@@ -463,30 +403,17 @@ fn punishment_console_add_info_remove() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
 
-    on_packet(&mut world, 1, build_admin("punishment"));
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("punishment.htm served");
+    gm(&mut world, 1, "punishment");
+    let html = served_html(&mut gm_rx).expect("punishment.htm served");
     assert!(
         html.contains("CHAT_BAN") && html.contains("HWID"),
         "type/affect combos substituted, got: {html}"
     );
 
     let victim_name = world.player(7502).name.clone();
-    on_packet(
+    gm_cmd_confirmed(
         &mut world,
-        1,
-        build_admin(&format!(
-            "punishment_add {victim_name} CHARACTER JAIL 0 testing"
-        )),
-    );
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+        &format!("punishment_add {victim_name} CHARACTER JAIL 0 testing"),
     );
     assert!(
         world
@@ -495,30 +422,19 @@ fn punishment_console_add_info_remove() {
         "the jail punishment is registered under the char id"
     );
 
-    on_packet(
+    gm(
         &mut world,
         1,
-        build_admin(&format!("punishment info {victim_name} CHARACTER")),
+        &format!("punishment info {victim_name} CHARACTER"),
     );
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("punishment-info.htm served");
+    let html = served_html(&mut gm_rx).expect("punishment-info.htm served");
     assert!(html.contains("JAIL"), "the active jail is listed: {html}");
 
-    on_packet(
+    // A CHARACTER key is the name (`CharInfoTable.doesCharNameExist`),
+    // the same one the info page's Remove link carries.
+    gm_cmd_confirmed(
         &mut world,
-        1,
-        // A CHARACTER key is the name (`CharInfoTable.doesCharNameExist`),
-        // the same one the info page's Remove link carries.
-        build_admin(&format!("punishment_remove {victim_name} CHARACTER JAIL")),
-    );
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+        &format!("punishment_remove {victim_name} CHARACTER JAIL"),
     );
     assert!(
         !world.punishments.has_punishment(
@@ -542,18 +458,16 @@ fn setcharquest_and_menu_roundtrip() {
     drain(&mut p_rx);
 
     // The by-number page's "Create Quest": started at cond 1.
-    on_packet(
+    gm(
         &mut world,
         1,
-        build_admin(&format!("setcharquest {name} 903 state CREATE")),
+        &format!("setcharquest {name} 903 state CREATE"),
     );
     drain(&mut p_rx);
-    on_packet(
+    gm(
         &mut world,
         1,
-        build_admin(&format!(
-            "setcharquest {name} Q00903_TheCallOfAntharas cond 3"
-        )),
+        &format!("setcharquest {name} Q00903_TheCallOfAntharas cond 3"),
     );
     // Java closes setQuestVar with QuestList + ExShowQuestMark on the edited
     // player: the journal must move without a relog.
@@ -573,44 +487,28 @@ fn setcharquest_and_menu_roundtrip() {
     drain(&mut gm_rx);
     // Java's menu is three pages deep, and the bare command lands on the first:
     // buttons for CREATED/STARTED/COMPLETED/All, no quest list yet.
-    on_packet(&mut world, 1, build_admin(&format!("charquestmenu {name}")));
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("quest panel served");
+    gm(&mut world, 1, &format!("charquestmenu {name}"));
+    let html = served_html(&mut gm_rx).expect("quest panel served");
     assert!(
         html.contains("Quest Menu for") && html.contains("admin_charquestmenu"),
         "the landing menu, got: {html}"
     );
 
     // "All" (`3`) lists the quests, each linking to its own editor.
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("charquestmenu {name} 3")),
-    );
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("quest list served");
+    gm(&mut world, 1, &format!("charquestmenu {name} 3"));
+    let html = served_html(&mut gm_rx).expect("quest list served");
     assert!(
         html.contains("Full Quest List") && html.contains("Q00903_TheCallOfAntharas"),
         "the quest is listed, got: {html}"
     );
 
     // The quest's own page carries its state and every var with Set/Del.
-    on_packet(
+    gm(
         &mut world,
         1,
-        build_admin(&format!("charquestmenu {name} Q00903_TheCallOfAntharas")),
+        &format!("charquestmenu {name} Q00903_TheCallOfAntharas"),
     );
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("quest editor served");
+    let html = served_html(&mut gm_rx).expect("quest editor served");
     assert!(
         html.contains("State: <font color=\"LEVEL\">STARTED")
             && html.contains("<td>cond</td><td>3</td>")
@@ -619,12 +517,10 @@ fn setcharquest_and_menu_roundtrip() {
         "the editor shows state, vars and the action buttons, got: {html}"
     );
 
-    on_packet(
+    gm(
         &mut world,
         1,
-        build_admin(&format!(
-            "setcharquest {name} Q00903_TheCallOfAntharas state DELETE"
-        )),
+        &format!("setcharquest {name} Q00903_TheCallOfAntharas state DELETE"),
     );
     assert!(
         !world
@@ -644,7 +540,7 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7911, 100);
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7912, 100);
     let mut player_rx = ingame_player_access(&mut world, 3, 7913, 0);
-    on_packet(&mut world, 1, build_admin("hide on"));
+    gm(&mut world, 1, "hide on");
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
     drain(&mut player_rx);
@@ -683,7 +579,7 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     let mut mate_rx = ingame_player_access(&mut world, 3, 7923, 0);
     make_party(&mut world, &[7921, 7923], LootRule::FindersKeepers);
     world.player_mut(7921).title = String::new();
-    on_packet(&mut world, 1, build_admin("hide on"));
+    gm(&mut world, 1, "hide on");
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
     drain(&mut mate_rx);
@@ -749,7 +645,7 @@ fn a_hidden_gms_own_user_info_titles_them_invisible() {
         pkt.windows(marker.len()).any(|w| w == marker.as_slice())
     };
     assert!(!title(&world), "visible: the own title");
-    on_packet(&mut world, 1, build_admin("hide on"));
+    gm(&mut world, 1, "hide on");
     assert!(title(&world), "hidden: [Invisible]");
 }
 
@@ -766,23 +662,9 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
     let account = world.player(7404).account.clone();
     world.objects.add_components(&7403, TargetRef(Some(7404)));
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("premium_add1"),
-        ]
-        .concat(),
-    );
     // `admin_premium_add1` is `confirmDlg="true"` in AdminCommands.xml, so the
     // command is held until the GM answers the dialog.
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "premium_add1");
     assert!(
         crate::game_loop::admin::premium::has_premium_status(&world, 7404),
         "the targeted character's account ({account}) got the premium month"
@@ -801,13 +683,13 @@ fn granting_commands_ask_before_acting() {
         "setclass 1",
     ] {
         let (mut world, _db_tx, mut db_rx, _link) = admin_world();
-        let mut gm = ingame_player_access(&mut world, 1, 7451, 100);
+        let mut gm_rx = ingame_player_access(&mut world, 1, 7451, 100);
         let _pl = ingame_player_access(&mut world, 2, 7452, 0);
         world.objects.add_components(&7451, TargetRef(Some(7452)));
-        drain(&mut gm);
+        drain(&mut gm_rx);
         drain_db(&mut db_rx);
-        on_packet(&mut world, 1, build_admin(command));
-        let sent = drain(&mut gm);
+        gm(&mut world, 1, command);
+        let sent = drain(&mut gm_rx);
         assert_eq!(sent.len(), 1, "{command}: only the question");
         assert_eq!(
             sent[0][0],

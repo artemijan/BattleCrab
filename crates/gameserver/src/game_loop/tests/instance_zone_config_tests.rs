@@ -8,7 +8,6 @@
 use super::*;
 use crate::game_loop::space::instances;
 use data::instance_data::{ExitType, InstanceTemplate};
-use data::model::components::stats::Vitals;
 use data::zone_data::ZoneKind;
 
 const TEST_TEMPLATE: i32 = 920;
@@ -40,51 +39,30 @@ fn instance_world() -> (
     (world, tx, db_rx, link)
 }
 
-/// `PeaceZoneMode` is three modes, not a flag, and only mode 0 is the dist's.
+/// `PeaceZoneMode` is three modes, not a flag, and only mode 0 is the dist's:
+/// mode **2** switches peace zones off for everyone, mode **1** exempts a
+/// siege participant and nobody else.
 ///
-/// Mode **1** reads `getSiegeState() != 0`, which is **not** `isInSiege()`:
-/// Java sets it for any registered clan member for the whole siege, wherever
-/// they stand. Using the zone-scoped predicate instead would exempt nobody in
-/// a town — which is the only place the mode is interesting.
-#[test]
-fn peace_zone_mode_two_switches_peace_zones_off_entirely() {
-    let (mut world, ..) = test_world();
-    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-
-    for (mode, expect_peace) in [(0, true), (2, false)] {
-        world.cfg.general.peace_zone_mode = mode;
-        // Put the player in a peace zone by asserting the mask directly: the
-        // fixture has no zone geometry, so the config branch is what is under
-        // test, not the lookup.
-        let masked = crate::game_loop::space::zones::apply_zone_config_for_test(
-            &world,
-            100,
-            (0, 0, 0),
-            ZoneKind::Peace.bit(),
-        );
-        assert_eq!(
-            masked & ZoneKind::Peace.bit() != 0,
-            expect_peace,
-            "PeaceZoneMode = {mode}"
-        );
-    }
-}
-
-/// Mode **1** exempts a siege participant and nobody else: a clan registered
-/// for a siege that is running, wherever its member stands. A player of no
+/// Mode 1 reads `getSiegeState() != 0`, which is **not** `isInSiege()`: Java
+/// sets it for any registered clan member for the whole siege, wherever they
+/// stand. Using the zone-scoped predicate instead would exempt nobody in a
+/// town — which is the only place the mode is interesting. A player of no
 /// clan, or one whose siege has not begun, keeps the peace flag, or the mode
 /// would just be mode 2 with extra steps.
 #[test]
-fn peace_zone_mode_one_exempts_only_siege_participants() {
+fn peace_zone_mode_says_whom_a_peace_zone_protects() {
     const CLAN: i32 = 500;
-    for (clan, in_progress, expect_peace) in [
-        (0, true, true),
-        (CLAN + 1, true, true),
-        (CLAN, false, true),
-        (CLAN, true, false),
+    for (mode, clan, in_progress, expect_peace) in [
+        (0, 0, false, true),
+        (0, CLAN, true, true),
+        (1, 0, true, true),
+        (1, CLAN + 1, true, true),
+        (1, CLAN, false, true),
+        (1, CLAN, true, false),
+        (2, 0, false, false),
     ] {
         let (mut world, ..) = test_world();
-        world.cfg.general.peace_zone_mode = 1;
+        world.cfg.general.peace_zone_mode = mode;
         let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
         world.player_mut(100).clan_id = clan;
         let mut siege = siege_with_attacker(1);
@@ -92,6 +70,8 @@ fn peace_zone_mode_one_exempts_only_siege_participants() {
         siege.in_progress = in_progress;
         world.sieges.insert(1, siege);
 
+        // The mask says it is a peace zone: the fixture has no zone geometry,
+        // so the config branch is what is under test, not the lookup.
         let masked = crate::game_loop::space::zones::apply_zone_config_for_test(
             &world,
             100,
@@ -101,7 +81,7 @@ fn peace_zone_mode_one_exempts_only_siege_participants() {
         assert_eq!(
             masked & ZoneKind::Peace.bit() != 0,
             expect_peace,
-            "clan {clan}, siege in progress: {in_progress}"
+            "PeaceZoneMode = {mode}, clan {clan}, siege in progress: {in_progress}"
         );
     }
 }
@@ -154,9 +134,7 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     assert_eq!(instances::instance_of_for_test(&world, 100), iid);
 
     // Die inside.
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
-        v.dead = true;
-    }
+    mark_dead(&mut world, 100);
     instances::arm_eject_on_death(&mut world, 100);
     assert!(
         !world.scheduler.pending_ticks_for_test().is_empty(),
@@ -174,13 +152,9 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     // Now the resurrection case: re-enter, die, be raised, and the same task
     // finds a live player and does nothing.
     instances::enter(&mut world, 100, iid);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
-        v.dead = true;
-    }
+    mark_dead(&mut world, 100);
     instances::arm_eject_on_death(&mut world, 100);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
-        v.dead = false;
-    }
+    world.vitals_mut(100).dead = false;
     instances::handle_eject_dead(&mut world, 100);
     assert_eq!(
         instances::instance_of_for_test(&world, 100),
@@ -198,9 +172,7 @@ fn a_zero_eject_time_arms_nothing() {
     let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     instances::enter(&mut world, 100, iid);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
-        v.dead = true;
-    }
+    mark_dead(&mut world, 100);
     instances::arm_eject_on_death(&mut world, 100);
     assert!(world.scheduler.pending_ticks_for_test().is_empty());
 }

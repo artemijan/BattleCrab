@@ -2,9 +2,8 @@
 //! play loop: target acquisition, the mode filter, respectful hunting and loot.
 
 use super::*;
-use crate::game_loop::automation::use_items;
+use crate::game_loop::automation::{play, use_items};
 
-use data::model::components::combat::{Casting, TargetRef};
 use data::model::components::player::AutoPlaySettings;
 
 const PLAYER: i32 = 3001;
@@ -25,7 +24,7 @@ fn add_mob(world: &mut World, oid: i32, npc_id: i32, x: i32, y: i32) {
 }
 
 fn settings_of(world: &World) -> AutoPlaySettings {
-    crate::game_loop::automation::play::settings(world, PLAYER).unwrap()
+    play::settings(world, PLAYER).unwrap()
 }
 
 fn set(world: &mut World, f: impl FnOnce(&mut AutoPlaySettings)) {
@@ -38,48 +37,40 @@ fn set(world: &mut World, f: impl FnOnce(&mut AutoPlaySettings)) {
 #[test]
 fn the_panel_toggles_each_setting() {
     let (mut world, mut rx) = play_world();
-    let play = |world: &mut World, arg: &str| {
-        send(
-            world,
-            1,
-            cop::SAY2,
-            say2_body(&format!(".play {arg}"), 0, None),
-        );
-    };
 
     // `AutoPlaySettingsHolder`'s initial values.
     assert!(settings_of(&world).pickup, "loot starts on");
     assert_eq!(settings_of(&world).next_target_mode, 1, "monsters");
     assert_eq!(settings_of(&world).potion_percent, 50);
-    play(&mut world, "loot");
+    say(&mut world, ".play loot");
     assert!(!settings_of(&world).pickup, "and toggles off");
-    play(&mut world, "loot");
+    say(&mut world, ".play loot");
     assert!(settings_of(&world).pickup, "and back on");
 
     // Java's auto actions start empty, so the attack box starts unticked.
     assert!(!settings_of(&world).auto_attack, "attack starts off");
-    play(&mut world, "attack");
+    say(&mut world, ".play attack");
     assert!(settings_of(&world).auto_attack);
 
-    play(&mut world, "mode2");
+    say(&mut world, ".play mode2");
     assert_eq!(settings_of(&world).next_target_mode, 2);
     assert!(settings_of(&world).respectful_hunting, "respect starts on");
-    play(&mut world, "respect");
+    say(&mut world, ".play respect");
     assert!(!settings_of(&world).respectful_hunting);
-    play(&mut world, "range");
+    say(&mut world, ".play range");
     assert!(settings_of(&world).short_range);
 
-    play(&mut world, "percent 250");
+    say(&mut world, ".play percent 250");
     assert_eq!(settings_of(&world).potion_percent, 100, "clamped high");
     // `StringUtil.isNumeric` takes digits only, so a sign is not a number.
-    play(&mut world, "percent -5");
+    say(&mut world, ".play percent -5");
     assert_eq!(settings_of(&world).potion_percent, 100, "not numeric: kept");
-    play(&mut world, "percent 0");
+    say(&mut world, ".play percent 0");
     assert_eq!(settings_of(&world).potion_percent, 0);
 
-    play(&mut world, "start");
+    say(&mut world, ".play start");
     assert!(settings_of(&world).active);
-    play(&mut world, "stop");
+    say(&mut world, ".play stop");
     assert!(!settings_of(&world).active);
     drain(&mut rx);
 }
@@ -92,13 +83,10 @@ fn the_loop_targets_the_nearest_monster() {
     add_mob(&mut world, 4002, 20002, 200, 0);
     set(&mut world, |s| s.active = true);
 
-    crate::game_loop::automation::play::tick(&mut world);
+    play::tick(&mut world);
 
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
+        combat::target::current(&world, PLAYER),
         Some(4002),
         "the closer of the two"
     );
@@ -110,23 +98,14 @@ fn a_dead_target_is_released() {
     let (mut world, _rx) = play_world();
     add_mob(&mut world, 4001, 20001, 200, 0);
     set(&mut world, |s| s.active = true);
-    crate::game_loop::automation::play::tick(&mut world);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
-        Some(4001)
-    );
+    play::tick(&mut world);
+    assert_eq!(combat::target::current(&world, PLAYER), Some(4001));
 
     world.vitals_mut(4001).dead = true;
     add_mob(&mut world, 4002, 20002, 400, 0);
-    crate::game_loop::automation::play::tick(&mut world);
+    play::tick(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
+        combat::target::current(&world, PLAYER),
         Some(4002),
         "moved on to the live one"
     );
@@ -145,12 +124,9 @@ fn respectful_hunting_skips_a_busy_mob() {
         s.respectful_hunting = true;
     });
 
-    crate::game_loop::automation::play::tick(&mut world);
+    play::tick(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
+        combat::target::current(&world, PLAYER),
         Some(4002),
         "the busy one is left alone"
     );
@@ -163,14 +139,8 @@ fn respectful_hunting_skips_a_busy_mob() {
         s.active = true;
         s.respectful_hunting = false;
     });
-    crate::game_loop::automation::play::tick(&mut world);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
-        Some(4001)
-    );
+    play::tick(&mut world);
+    assert_eq!(combat::target::current(&world, PLAYER), Some(4001));
 }
 
 /// `isShortRange` halves the scan: a mob at 900 units is out of reach.
@@ -183,23 +153,16 @@ fn short_range_limits_the_scan() {
         s.short_range = true;
     });
 
-    crate::game_loop::automation::play::tick(&mut world);
+    play::tick(&mut world);
     assert!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0)
-            .is_none(),
+        combat::target::current(&world, PLAYER).is_none(),
         "900 > the 600-unit short range"
     );
 
     set(&mut world, |s| s.short_range = false);
-    crate::game_loop::automation::play::tick(&mut world);
+    play::tick(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
+        combat::target::current(&world, PLAYER),
         Some(4001),
         "and inside the 1400-unit long range"
     );
@@ -216,87 +179,36 @@ fn the_target_mode_filters_what_counts() {
         s.next_target_mode = 3;
     });
 
-    crate::game_loop::automation::play::tick(&mut world);
+    play::tick(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&PLAYER)
-            .and_then(|t| t.0),
+        combat::target::current(&world, PLAYER),
         Some(4002),
         "mode 3 takes the Folk, not the nearer monster"
     );
 }
 
-/// With `doPickup`, loot in reach is taken instead of a mob being chased.
+/// With `doPickup`, loot in reach is taken instead of a mob being chased; an
+/// item listed in `IgnoredAutoPickItems` is left where it lies.
 #[test]
-fn loot_in_reach_is_picked_up() {
-    use crate::game_loop::items::ground_items::DropSource;
-    use data::model::inventory::Inventory;
-
-    let (mut world, _rx) = play_world();
-    insert_adena_template(&mut world);
-    // Unowned loot 30 units away — inside the 70-unit reach.
-    crate::game_loop::items::ground_items::spawn_ground_item(
-        &mut world,
-        57,
-        100,
-        0,
-        30,
-        0,
-        0,
-        0,
-        DropSource::Npc,
-    );
-    set(&mut world, |s| {
-        s.active = true;
-        s.pickup = true;
-    });
-
-    crate::game_loop::automation::play::tick(&mut world);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(57)),
-        100,
-        "the loop looted it"
-    );
-}
-
-/// `IgnoredAutoPickItems`: a listed item is skipped by the pickup pass.
-#[test]
-fn ignored_loot_is_left_on_the_ground() {
-    use crate::game_loop::items::ground_items::DropSource;
-    use data::model::inventory::Inventory;
+fn loot_in_reach_is_picked_up_unless_ignored() {
+    use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
 
     let (mut world, _rx) = play_world();
     insert_adena_template(&mut world);
     world.cfg.auto_play.ignored_pickup_items.insert(57);
-    crate::game_loop::items::ground_items::spawn_ground_item(
-        &mut world,
-        57,
-        100,
-        0,
-        30,
-        0,
-        0,
-        0,
-        DropSource::Npc,
-    );
+    // Unowned loot 30 units away — inside the 70-unit reach.
+    spawn_ground_item(&mut world, 57, 100, 0, 30, 0, 0, 0, DropSource::Npc);
     set(&mut world, |s| {
         s.active = true;
         s.pickup = true;
     });
 
-    crate::game_loop::automation::play::tick(&mut world);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(57)),
-        0,
-        "an ignored item is never looted"
-    );
+    play::tick(&mut world);
+    assert_eq!(item_count(&world, PLAYER, 57), 0, "ignored: not looted");
+
+    world.cfg.auto_play.ignored_pickup_items.clear();
+    play::tick(&mut world);
+    assert_eq!(item_count(&world, PLAYER, 57), 100, "the loop looted it");
 }
 
 // ---------------------------------------------------------------------------
@@ -304,8 +216,6 @@ fn ignored_loot_is_left_on_the_ground() {
 // ---------------------------------------------------------------------------
 
 use data::model::components::player::AutoUseSettings;
-use data::model::components::skills::SkillBook;
-use data::model::inventory::Inventory;
 
 const SHOT: i32 = 1835;
 const POTION: i32 = 1540;
@@ -314,28 +224,11 @@ const ATTACK_SKILL: i32 = 3;
 
 fn use_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = play_world();
-    for (item_id, skill_id) in [(SHOT, 9201), (POTION, 9202)] {
-        let mut t = data::item_data::template::ItemTemplate::default();
-        t.item_id = item_id;
-        t.name = format!("Item {item_id}");
-        t.is_stackable = true;
-        t.handler = data::item_data::kinds::ItemHandler::ItemSkills;
-        t.item_skills = vec![(skill_id, 1)];
-        t.default_action = data::item_data::kinds::ActionType::SkillReduce;
-        t.immediate_effect = true;
-        world.data.item_data.insert_for_test(t);
-        world.data.skill_data.insert_for_test(Skill {
-            id: skill_id,
-            level: 1,
-            name: format!("Effect {skill_id}"),
-            ..Default::default()
-        });
-    }
-    {
-        let v = world.vitals_mut(PLAYER);
-        v.max_hp = 1000;
-        v.cur_hp = 1000.0;
-    }
+    insert_skill_item(&mut world, SHOT, 9201);
+    insert_skill_item(&mut world, POTION, 9202);
+    let v = world.vitals_mut(PLAYER);
+    v.max_hp = 1000;
+    v.cur_hp = 1000.0;
     (world, rx)
 }
 
@@ -359,21 +252,10 @@ fn supply_items_are_used_and_missing_ones_forgotten() {
     );
 
     use_items::tick(&mut world);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(SHOT)),
-        1,
-        "one was used"
-    );
+    assert_eq!(item_count(&world, PLAYER, SHOT), 1, "one was used");
 
     // Run the bag dry, then tick again: the id leaves the list.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER)
-        .unwrap()
-        .remove_item(SHOT, 1);
+    world.bag_mut(PLAYER).remove_item(SHOT, 1);
     use_items::tick(&mut world);
     assert!(
         auto_use(&world).supply_items.is_empty(),
@@ -401,21 +283,12 @@ fn the_potion_drinks_below_the_threshold() {
 
     // Full HP: nothing happens.
     use_items::tick(&mut world);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(POTION)),
-        1
-    );
+    assert_eq!(item_count(&world, PLAYER, POTION), 1);
 
     world.vitals_mut(PLAYER).cur_hp = 500.0;
     use_items::tick(&mut world);
     assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(POTION)),
+        item_count(&world, PLAYER, POTION),
         0,
         "drunk at 50 % of 1000"
     );
@@ -454,26 +327,20 @@ fn a_peace_zone_stops_items_and_buffs() {
         .comp_mut::<model::components::space::ZoneFlags>(PLAYER)
         .mask |= data::zone_data::ZoneKind::Peace.bit();
 
-    let shots = |world: &World| {
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(SHOT))
-    };
     let buffing = |world: &World| {
         world.objects.has_component::<Casting>(&PLAYER)
             || all_buff_ids(world, PLAYER).contains(&BUFF_SKILL)
     };
 
     use_items::tick(&mut world);
-    assert_eq!(shots(&world), 2, "no shots in town");
+    assert_eq!(item_count(&world, PLAYER, SHOT), 2, "no shots in town");
     assert!(!buffing(&world), "nor buffs");
 
     world
         .comp_mut::<model::components::space::ZoneFlags>(PLAYER)
         .mask &= !data::zone_data::ZoneKind::Peace.bit();
     use_items::tick(&mut world);
-    assert_eq!(shots(&world), 1, "a shot outside");
+    assert_eq!(item_count(&world, PLAYER, SHOT), 1, "a shot outside");
     // The buff is cast on this pass or, behind the shot, on one of the next.
     for _ in 0..20 {
         advance_ticks(&mut world, 5);
@@ -510,10 +377,6 @@ fn unknown_skills_are_forgotten() {
     assert_eq!(auto_use(&world).skills, [KNOWN_ATTACK]);
 }
 
-fn play(world: &mut World, text: &str) {
-    send(world, 1, cop::SAY2, say2_body(text, 0, None));
-}
-
 /// `.playskills <page> <id>` files a skill without a negative effect under buffs and
 /// one with (`effectPoint < 0`) under attack skills, and a second press
 /// removes it.
@@ -535,7 +398,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
         world.comp_mut::<SkillBook>(PLAYER).0.insert(id, 1);
     }
 
-    play(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
+    say(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
     assert_eq!(
         auto_use(&world).buffs,
         vec![BUFF_SKILL],
@@ -543,7 +406,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
     );
     assert!(auto_use(&world).skills.is_empty());
 
-    play(&mut world, &format!(".playskills 1 {ATTACK_SKILL}"));
+    say(&mut world, &format!(".playskills 1 {ATTACK_SKILL}"));
     assert_eq!(
         auto_use(&world).skills,
         vec![ATTACK_SKILL],
@@ -551,7 +414,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
     );
 
     // Pressing the same row again removes it.
-    play(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
+    say(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
     assert!(auto_use(&world).buffs.is_empty(), "toggled back off");
 }
 
@@ -575,17 +438,17 @@ fn the_potion_page_is_one_slot() {
     give_to_player(&mut world, POTION, 1, 0x4D00_0040, PLAYER);
     give_to_player(&mut world, SHOT, 1, 0x4D00_0041, PLAYER);
     give_to_player(&mut world, POTION_2, 1, 0x4D00_0042, PLAYER);
-    play(&mut world, &format!(".playpotion 1 {POTION}"));
+    say(&mut world, &format!(".playpotion 1 {POTION}"));
     assert_eq!(auto_use(&world).potion_item, POTION);
-    play(&mut world, &format!(".playpotion 1 {SHOT}"));
+    say(&mut world, &format!(".playpotion 1 {SHOT}"));
     assert_eq!(auto_use(&world).potion_item, POTION, "a shot is no potion");
-    play(&mut world, &format!(".playpotion 1 {POTION_2}"));
+    say(&mut world, &format!(".playpotion 1 {POTION_2}"));
     assert_eq!(
         auto_use(&world).potion_item,
         POTION_2,
         "replaced, not added"
     );
-    play(&mut world, &format!(".playpotion 1 {POTION_2}"));
+    say(&mut world, &format!(".playpotion 1 {POTION_2}"));
     assert_eq!(auto_use(&world).potion_item, 0, "same row clears it");
 }
 
@@ -597,19 +460,11 @@ fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
     use crate::game_loop::combat::spawn_protection;
 
     let (mut world, mut rx) = play_world();
-    let play = |world: &mut World, arg: &str| {
-        send(
-            world,
-            1,
-            cop::SAY2,
-            say2_body(&format!(".play {arg}"), 0, None),
-        );
-    };
     world.cfg.character.player_spawn_protection = 600;
     spawn_protection::arm(&mut world, PLAYER);
     assert!(spawn_protection::is_protected(&world, PLAYER));
 
-    play(&mut world, "start");
+    say(&mut world, ".play start");
     assert!(is_auto_playing(&world, PLAYER));
     assert!(!spawn_protection::is_protected(&world, PLAYER));
 

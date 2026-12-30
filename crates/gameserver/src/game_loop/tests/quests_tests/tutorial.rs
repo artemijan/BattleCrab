@@ -32,7 +32,8 @@ fn show_intro(world: &World) {
 }
 
 /// A character that has not finished the intro gets the window 26 s after
-/// logging in, with the client's tutorial step 5.
+/// logging in, with the client's tutorial step 5; `DisableTutorial` keeps the
+/// window away (F21).
 #[test]
 fn the_intro_window_opens_26_seconds_after_login() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -51,6 +52,11 @@ fn the_intro_window_opens_26_seconds_after_login() {
     let text: String = html[5..].chunks(2).map(|c| char::from(c[0])).collect();
     assert!(text.contains("bypass -h chat_window"), "{text}");
     assert_eq!(tutorial_show_id(&pkts), vec![5]);
+
+    world.cfg.character.disable_tutorial = true;
+    quests::notify_login(&mut world, 1, 3001);
+    advance_ticks(&mut world, INTRO_TICKS);
+    assert!(drain(&mut rx).is_empty(), "DisableTutorial");
 }
 
 /// The window's button (`bypass -h chat_window`, sent as a tutorial bypass
@@ -136,17 +142,4 @@ fn a_tutorial_link_click_is_not_a_bypass_event() {
             .any(|p| p[0] == server_packets::opcodes::TUTORIAL_CLOSE_HTML),
         "TutorialClose still runs"
     );
-}
-
-/// F21: `DisableTutorial` keeps the window away.
-#[test]
-fn disable_tutorial_skips_the_intro() {
-    let (mut world, _db_rx, _link_rx) = quest_test_world();
-    world.cfg.character.disable_tutorial = true;
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
-    quests::notify_login(&mut world, 1, 3001);
-    advance_ticks(&mut world, INTRO_TICKS);
-    assert!(drain(&mut rx).is_empty());
 }

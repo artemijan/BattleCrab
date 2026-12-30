@@ -115,20 +115,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn allows_up_to_the_limit_then_rejects() {
+    fn each_key_is_allowed_up_to_the_limit() {
         let rl = RateLimiter::new(3, 60);
         assert!(rl.check("a"));
         assert!(rl.check("a"));
         assert!(rl.check("a"));
         assert!(!rl.check("a"));
-    }
-
-    #[test]
-    fn keys_are_independent() {
-        let rl = RateLimiter::new(1, 60);
-        assert!(rl.check("a"));
-        assert!(!rl.check("a"));
-        assert!(rl.check("b"));
+        assert!(rl.check("b"), "another key has its own budget");
     }
 
     #[test]

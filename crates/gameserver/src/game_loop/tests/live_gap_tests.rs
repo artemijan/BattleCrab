@@ -9,7 +9,6 @@
 
 use super::*;
 use crate::game_loop;
-use crate::game_loop::space::position;
 use data::model::components::skills::{Buffs, SkillBook};
 use data::model::components::space::Position;
 use data::model::skill::Skill;
@@ -35,7 +34,7 @@ fn instant(id: i32, effect: SkillEffect) -> Skill {
     }
 }
 
-fn land(world: &mut World, skill: &Skill, caster: i32, target: i32) {
+fn apply(world: &mut World, skill: &Skill, caster: i32, target: i32) {
     effects::apply_skill_effects(world, caster, target, skill);
 }
 
@@ -43,113 +42,42 @@ fn land(world: &mut World, skill: &Skill, caster: i32, target: i32) {
 // Escape — the residence destinations
 // ---------------------------------------------------------------------------
 
-/// The bare minimum clan these tests read: an id and a castle.
-fn clan_owning(id: i32, castle_id: i32) -> Clan {
-    Clan {
-        id,
-        name: format!("C{id}"),
-        leader_id: 0,
-        level: 5,
-        reputation_score: 0,
-        castle_id,
-        blood_alliance_count: 0,
-        blood_oath_count: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-    }
-}
-
-fn pos_of(world: &World, oid: i32) -> (i32, i32) {
-    let (x, y, _) = position::pos_of(world, oid).expect("object has a position");
-    (x, y)
-}
-
-/// Scroll of Escape: Clan Hall (2040) sends the owner to the hall's
-/// `<ownerRestartPoint>` — the whole point of the scroll, and inert until S9
-/// because only `escapeType=TOWN` had an arm.
+/// The Scrolls of Escape to a residence. Clan Hall (2040) goes to the hall's
+/// `<ownerRestartPoint>` (inert until S9: only `escapeType=TOWN` had an arm),
+/// Castle (1830) to the castle's respawn, or its **chaotic** list once the
+/// reputation is negative. `getTeleToLocation` returns early only when it
+/// *resolves* a residence, so owning none is a town escape, not a refusal.
 #[test]
-fn clan_hall_escape_lands_at_the_owned_halls_restart_point() {
-    let (mut world, ..) = cast_test_world();
-    // Pin the landing: `teleToLocation(loc, true, null)` scatters too.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    with_town(&mut world);
-    let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    world.player_mut(CASTER).clan_id = 77;
-    world
-        .clan_halls
-        .insert(21, hall(21, 77, (-100, -200, -300)));
-
-    let skill = instant(
-        2040,
-        SkillEffect::Escape {
-            dest: EscapeDest::ClanHall,
-        },
-    );
-    land(&mut world, &skill, CASTER, CASTER);
-    assert_eq!(
-        pos_of(&world, CASTER),
-        (-100, -200),
-        "the hall's owner restart point, not the town"
-    );
-}
-
-/// `getTeleToLocation` only returns early when it *resolves* a residence, so a
-/// clanless player burning a Scroll of Escape: Clan Hall is not left standing
-/// there — they take the town escape. Getting this wrong would make the scroll
-/// look broken rather than merely unhelpful.
-#[test]
-fn clan_hall_escape_falls_through_to_town_without_a_hall() {
-    let (mut world, ..) = cast_test_world();
-    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    with_town(&mut world);
-    let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-
-    let skill = instant(
-        2040,
-        SkillEffect::Escape {
-            dest: EscapeDest::ClanHall,
-        },
-    );
-    land(&mut world, &skill, CASTER, CASTER);
-    assert_eq!(pos_of(&world, CASTER), (5000, 6000), "town fallback");
-}
-
-/// Scroll of Escape: Castle (1830) — the owning clan's castle respawn, and the
-/// **chaotic** list instead once the player's reputation goes negative.
-#[test]
-fn castle_escape_honours_ownership_and_reputation() {
-    for (reputation, expect) in [(0, (700, 800)), (-5, (900, 1000))] {
+fn a_residence_escape_lands_at_the_owned_one_or_in_town() {
+    const CLAN: i32 = 77;
+    use EscapeDest::{Castle, ClanHall};
+    for (label, dest, owner, reputation, landing) in [
+        ("hall owner", ClanHall, true, 0, (-100, -200)),
+        ("no hall", ClanHall, false, 0, (5000, 6000)),
+        ("castle owner", Castle, true, 0, (700, 800)),
+        ("chaotic castle owner", Castle, true, -5, (900, 1000)),
+        ("no castle", Castle, false, 0, (5000, 6000)),
+    ] {
         let (mut world, ..) = cast_test_world();
-        // Pin the landing: `teleToLocation(loc, true, null)` scatters too.
+        // Pin the landing: `teleToLocation(loc, true, null)` scatters.
         world.cfg.character.offset_on_teleport_enabled = false;
         world.cfg.character.max_offset_on_teleport = 0;
         with_town(&mut world);
         let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-        {
-            let p = world.player_mut(CASTER);
-            p.clan_id = 77;
-            p.reputation = reputation;
+        world.player_mut(CASTER).reputation = reputation;
+        if owner {
+            world.player_mut(CASTER).clan_id = CLAN;
+            if dest == ClanHall {
+                let hall = hall(21, CLAN, (-100, -200, -300));
+                world.clan_halls.insert(21, hall);
+            } else {
+                let clan = Clan {
+                    castle_id: 3,
+                    ..test_clan(CLAN, 0)
+                };
+                world.clans.insert(CLAN, clan);
+            }
         }
-        world.clans.insert(77, clan_owning(77, 3));
         world.data.residence_restart_points.insert(
             3,
             data::castle_zone_data::CastleRespawnPoints {
@@ -159,39 +87,10 @@ fn castle_escape_honours_ownership_and_reputation() {
             },
         );
 
-        let skill = instant(
-            2041,
-            SkillEffect::Escape {
-                dest: EscapeDest::Castle,
-            },
-        );
-        land(&mut world, &skill, CASTER, CASTER);
-        assert_eq!(
-            pos_of(&world, CASTER),
-            expect,
-            "reputation {reputation} picks the right list"
-        );
+        let skill = instant(2040, SkillEffect::Escape { dest });
+        apply(&mut world, &skill, CASTER, CASTER);
+        assert_eq!(pos(&world, CASTER), landing, "{label}");
     }
-}
-
-/// Owning no castle is a town escape, not a refusal.
-#[test]
-fn castle_escape_falls_through_to_town_without_a_castle() {
-    let (mut world, ..) = cast_test_world();
-    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    with_town(&mut world);
-    let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-
-    let skill = instant(
-        2041,
-        SkillEffect::Escape {
-            dest: EscapeDest::Castle,
-        },
-    );
-    land(&mut world, &skill, CASTER, CASTER);
-    assert_eq!(pos_of(&world, CASTER), (5000, 6000), "town fallback");
 }
 
 // ---------------------------------------------------------------------------
@@ -216,7 +115,7 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
         s.stay_after_death = stays;
         s.target_type = TargetType::Target;
         world.data.skill_data.insert_for_test(s.clone());
-        land(&mut world, &s, CASTER, CASTER);
+        apply(&mut world, &s, CASTER, CASTER);
     }
     let before = world
         .objects
@@ -225,7 +124,7 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
     assert_eq!(before, 2, "both buffs landed");
 
     let cancel = instant(4177, SkillEffect::DispelAll);
-    land(&mut world, &cancel, CASTER, CASTER);
+    apply(&mut world, &cancel, CASTER, CASTER);
 
     let left: Vec<i32> = live_buffs(&world, CASTER);
     assert_eq!(left, vec![9402], "only the irreplacable buff survives");
@@ -235,32 +134,19 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
 // GiveSp — SP Scrolls, Primeval Isle crystals
 // ---------------------------------------------------------------------------
 
+/// The scroll's flat grant. Java's guard is `effected.isAlikeDead()`: a corpse
+/// gets nothing, and the effector is not paid for casting at one.
 #[test]
-fn give_sp_credits_the_caster() {
+fn give_sp_credits_the_living_only() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    let before = world.player(CASTER).sp;
-
     let skill = instant(2167, SkillEffect::GiveSp { sp: 5_000 });
-    land(&mut world, &skill, CASTER, CASTER);
-
-    let after = world.player(CASTER).sp;
-    assert_eq!(after - before, 5_000, "the scroll's flat SP grant");
-}
-
-/// Java's guard is `effected.isAlikeDead()` — a corpse gets nothing, which
-/// also means the effector is not paid for casting at one.
-#[test]
-fn give_sp_pays_nothing_when_the_target_is_dead() {
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    world.vitals_mut(CASTER).dead = true;
-    let before = world.player(CASTER).sp;
-
-    let skill = instant(2167, SkillEffect::GiveSp { sp: 5_000 });
-    land(&mut world, &skill, CASTER, CASTER);
-
-    assert_eq!(world.player(CASTER).sp, before);
+    for (dead, gain) in [(false, 5_000), (true, 0)] {
+        world.vitals_mut(CASTER).dead = dead;
+        let before = world.player(CASTER).sp;
+        apply(&mut world, &skill, CASTER, CASTER);
+        assert_eq!(world.player(CASTER).sp - before, gain, "dead: {dead}");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -286,7 +172,7 @@ fn set_skill_grants_the_skill_and_never_downgrades_it() {
             skill_level: 3,
         },
     );
-    land(&mut world, &book3, CASTER, CASTER);
+    apply(&mut world, &book3, CASTER, CASTER);
     assert_eq!(
         world
             .objects
@@ -304,7 +190,7 @@ fn set_skill_grants_the_skill_and_never_downgrades_it() {
             skill_level: 1,
         },
     );
-    land(&mut world, &book1, CASTER, CASTER);
+    apply(&mut world, &book1, CASTER, CASTER);
     assert_eq!(
         world
             .objects
@@ -494,7 +380,7 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     might.target_type = TargetType::Target;
     world.data.skill_data.insert_for_test(might.clone());
 
-    land(&mut world, &might, MOB, MOB);
+    apply(&mut world, &might, MOB, MOB);
     let c = *world.comp::<Collision>(MOB);
     assert_eq!((c.radius, c.height), (14.5, 28.8), "grown while buffed");
 
@@ -524,12 +410,12 @@ fn teleport_to_target_puts_the_caster_behind_its_target() {
         .heading = 0;
 
     let skill = instant(4671, SkillEffect::TeleportToTarget);
-    land(&mut world, &skill, MOB, CASTER);
+    apply(&mut world, &skill, MOB, CASTER);
 
-    let (x, y) = pos_of(&world, MOB);
+    let (x, y) = pos(&world, MOB);
     assert_eq!((x, y), (-25, 0), "25 units behind a target facing +x");
     // And the target itself has not moved — this is a dash, not a swap.
-    assert_eq!(pos_of(&world, CASTER), (0, 0));
+    assert_eq!(pos(&world, CASTER), (0, 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -553,7 +439,7 @@ fn the_appearance_potions_change_the_head_and_say_so() {
         (AppearancePart::HairColor, 1, 2),
     ] {
         let skill = instant(2122, SkillEffect::ChangeAppearance { part, value });
-        land(&mut world, &skill, CASTER, CASTER);
+        apply(&mut world, &skill, CASTER, CASTER);
         let p = world.player(CASTER);
         let got = [p.face, p.hair_style, p.hair_color][read];
         assert_eq!(got, value, "{part:?} written");
@@ -573,7 +459,7 @@ fn a_clan_message_effect_reaches_every_online_member() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mut b_rx = ingame_caster(&mut world, CID + 1, CASTER + 1, 20, 0);
-    let mut clan = clan_owning(90, 0);
+    let mut clan = test_clan(90, 0);
     // `broadcastToOnlineMembers` walks the **roster**, so the two have to be
     // on it — being in-world with a matching `clan_id` is not enough.
     clan.members = [CASTER, CASTER + 1]
@@ -591,7 +477,7 @@ fn a_clan_message_effect_reaches_every_online_member() {
         3632,
         SkillEffect::SendSystemMessageToClan { message_id: 1524 },
     );
-    land(&mut world, &skill, CASTER, CASTER);
+    apply(&mut world, &skill, CASTER, CASTER);
 
     assert!(has_system_message(&drain(&mut a_rx), 1524), "the caster");
     assert!(has_system_message(&drain(&mut b_rx), 1524), "and the clan");

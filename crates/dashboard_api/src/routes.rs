@@ -260,82 +260,81 @@ mod tests {
     }
 
     #[test]
-    fn login_is_normalized_and_bounded() {
-        assert_eq!(validate_login(" Alice ", &config()).unwrap(), "alice");
-        assert!(validate_login("abc", &config()).is_err());
-        assert!(validate_login(&"a".repeat(46), &config()).is_err());
+    fn a_login_is_normalized_bounded_and_typeable_in_the_client() {
+        let long = "a".repeat(46);
+        for (login, taken_as) in [
+            (" Alice ", Some("alice")),
+            ("alice123", Some("alice123")),
+            ("abc", None),
+            (long.as_str(), None),
+            ("alice bob", None),
+            ("alice!", None),
+            ("алиса", None),
+        ] {
+            let result = validate_login(login, &config());
+            assert_eq!(result.ok().as_deref(), taken_as, "{login:?}");
+        }
     }
 
+    /// Trimmed before it is measured; ASCII, so it can be typed in the client.
     #[test]
-    fn login_rejects_characters_the_client_cannot_type() {
-        assert!(validate_login("alice bob", &config()).is_err());
-        assert!(validate_login("alice!", &config()).is_err());
-        assert!(validate_login("алиса", &config()).is_err());
-        assert!(validate_login("alice123", &config()).is_ok());
+    fn a_password_is_trimmed_bounded_and_ascii() {
+        let long = "a".repeat(46);
+        for (password, taken_as) in [
+            ("longenough", Some("longenough")),
+            ("\u{a0}longenough ", Some("longenough")),
+            ("short", None),
+            ("short        ", None),
+            (long.as_str(), None),
+            ("pässwörd1", None),
+        ] {
+            let result = validate_password(password, &config());
+            assert_eq!(result.ok(), taken_as, "{password:?}");
+        }
     }
 
+    /// The whole flow hangs on a verification mail arriving, so an address that
+    /// cannot receive one is rejected up front. Its shape is checked loosely.
     #[test]
-    fn password_length_is_enforced_both_ways() {
-        assert!(validate_password("short", &config()).is_err());
-        assert!(validate_password("longenough", &config()).is_ok());
-        assert!(validate_password(&"a".repeat(46), &config()).is_err());
-    }
-
-    #[test]
-    fn password_is_trimmed_before_it_is_measured() {
-        assert_eq!(
-            validate_password("\u{a0}longenough ", &config()).unwrap(),
-            "longenough"
-        );
-        assert!(validate_password("short        ", &config()).is_err());
-    }
-
-    #[test]
-    fn password_must_be_ascii_so_it_is_typeable_in_the_client() {
-        assert!(validate_password("pässwörd1", &config()).is_err());
-    }
-
-    #[test]
-    fn email_shape_is_checked_loosely() {
-        assert!(validate_email("a@b.c").is_ok());
-        assert_eq!(validate_email(" A@B.c ").unwrap(), "a@b.c");
-        assert!(validate_email("nope").is_err());
-        assert!(validate_email("a@@b").is_err());
-        assert!(validate_email("@b.c").is_err());
-        assert!(validate_email("a b@c.d").is_err());
+    fn an_email_needs_one_at_sign_and_a_deliverable_domain() {
+        for (email, taken_as) in [
+            ("a@b.c", Some("a@b.c")),
+            (" A@B.c ", Some("a@b.c")),
+            ("user@sub.example.com", Some("user@sub.example.com")),
+            ("nope", None),
+            ("a@@b", None),
+            ("@b.c", None),
+            ("a b@c.d", None),
+            ("user@localhost", None),
+            ("user@example.", None),
+            ("user@.com", None),
+        ] {
+            let result = validate_email(email);
+            assert_eq!(result.ok().as_deref(), taken_as, "{email:?}");
+        }
     }
 
     #[test]
     fn the_cf_header_is_honored_only_from_loopback() {
-        let mut headers = HeaderMap::new();
-        headers.insert("cf-connecting-ip", "203.0.113.7".parse().unwrap());
-
-        let loopback: std::net::SocketAddr = "127.0.0.1:8080".parse().unwrap();
-        let public: std::net::SocketAddr = "198.51.100.2:443".parse().unwrap();
-
-        // Behind the tunnel the header is the only truth.
-        assert_eq!(client_ip(&headers, &loopback), "203.0.113.7");
-        // Directly exposed, a spoofed header must not override the peer.
-        assert_eq!(client_ip(&headers, &public), "198.51.100.2");
-        // No header at all: the peer stands.
-        assert_eq!(client_ip(&HeaderMap::new(), &loopback), "127.0.0.1");
-    }
-
-    #[test]
-    fn a_garbage_cf_header_falls_back_to_the_peer() {
-        let mut headers = HeaderMap::new();
-        headers.insert("cf-connecting-ip", "not-an-ip".parse().unwrap());
-        let loopback: std::net::SocketAddr = "127.0.0.1:8080".parse().unwrap();
-        assert_eq!(client_ip(&headers, &loopback), "127.0.0.1");
-    }
-
-    #[test]
-    fn email_must_have_a_deliverable_domain() {
-        // The whole flow hangs on a verification mail arriving, so an address
-        // that cannot receive one is rejected up front.
-        assert!(validate_email("user@localhost").is_err());
-        assert!(validate_email("user@example.").is_err());
-        assert!(validate_email("user@.com").is_err());
-        assert!(validate_email("user@sub.example.com").is_ok());
+        const LOOPBACK: &str = "127.0.0.1:8080";
+        const PUBLIC: &str = "198.51.100.2:443";
+        for (why, header, peer, ip) in [
+            (
+                "behind the tunnel",
+                Some("203.0.113.7"),
+                LOOPBACK,
+                "203.0.113.7",
+            ),
+            ("spoofed", Some("203.0.113.7"), PUBLIC, "198.51.100.2"),
+            ("no header", None, LOOPBACK, "127.0.0.1"),
+            ("garbage", Some("not-an-ip"), LOOPBACK, "127.0.0.1"),
+        ] {
+            let mut headers = HeaderMap::new();
+            if let Some(header) = header {
+                headers.insert("cf-connecting-ip", header.parse().unwrap());
+            }
+            let peer: std::net::SocketAddr = peer.parse().unwrap();
+            assert_eq!(client_ip(&headers, &peer), ip, "{why}");
+        }
     }
 }

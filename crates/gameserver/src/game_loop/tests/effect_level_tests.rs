@@ -11,91 +11,15 @@
 //! Unlike most G19 slices this fixes *already-ported* effects behaving wrongly
 //! rather than adding new ones.
 
-use data::model::skill::effects::SkillEffect;
-use data::model::stats::Stat;
-
-/// An effect with no level attributes at all is unaffected — the overwhelming
-/// majority of the datapack, and the case that must not regress.
-#[test]
-fn an_ungated_effect_still_applies_at_every_level() {
-    let skills = super::dist::skills_owned();
-    // Death Whisper 1242: a plain `CriticalDamage`, no level attributes.
-    let max = (1..=15).filter(|l| skills.get(1242, *l).is_some()).count();
-    assert!(max > 1, "sanity: Death Whisper has several levels");
-    for level in 1..=max as i32 {
-        assert!(
-            skills
-                .get(1242, level)
-                .unwrap()
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::StatModifier(_))),
-            "Death Whisper level {level} keeps its ungated effect"
-        );
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Sub-levels (skill enchanting)
-// ---------------------------------------------------------------------------
-
-/// Sub-level ranges are the **enchant routes** (1001+/2001+). This port has no
-/// enchanted skills, so the sub-level always reads as 0 and an effect gated on
-/// such a range must never appear — exactly what Java does for an unenchanted
-/// skill.
-///
-/// Frenzy 176's `Heal` is `fromLevel="8" toLevel="9" fromSubLevel="2001"
-/// toSubLevel="2020"`: even at levels 8-9, where the *level* clause passes, the
-/// sub-level clause rejects it.
-#[test]
-fn enchant_only_effects_never_apply_to_an_unenchanted_skill() {
-    let skills = super::dist::skills_owned();
-    for level in 1..=9 {
-        let Some(skill) = skills.get(176, level) else {
-            continue;
-        };
-        assert!(
-            !skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::Heal { .. })),
-            "Frenzy level {level} must not carry its enchant-only Heal: {:?}",
-            skill.effects
-        );
-    }
-}
-
-/// Guts 139's `Heal` is gated the same way, and Guts is a skill the port
-/// already exercises elsewhere (`ResistAbnormalByCategory`) — so its ungated
-/// effect must survive while the enchant-only one is dropped.
-#[test]
-fn guts_keeps_its_ungated_effect_and_drops_the_enchant_only_one() {
-    let skills = super::dist::skills_owned();
-    let guts = skills.get(139, 1).expect("Guts loads");
-    assert!(
-        guts.effects.iter().any(
-            |e| matches!(e, SkillEffect::StatModifier(m) if m.stat == Stat::ResistAbnormalDebuff)
-        ),
-        "the real debuff-resist effect survives: {:?}",
-        guts.effects
-    );
-    assert!(
-        !guts
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Heal { .. })),
-        "the enchant-only Heal is gated out"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// The attributes, one by one
-// ---------------------------------------------------------------------------
-
 /// `forEachNamedParamInfoParam`'s gate over every attribute form: a
 /// `fromLevel`/`toLevel` range, `level` (both bounds at once), a range with
 /// one bound (matches nothing), and the sub-level pair, which only the
 /// enchanted instances meet. Each effect is a `Heal` whose power names it.
+///
+/// An effect without the attributes is the bulk of the datapack: it applies at
+/// every level, whatever is dropped beside it (Guts 139). Sub-level ranges are
+/// the enchant routes (1001+/2001+): Frenzy 176's `Heal` must not reach an
+/// unenchanted Frenzy, even at the levels where its level clause passes.
 #[test]
 fn each_level_attribute_gates_its_own_effect() {
     let skills = crate::game_loop::testutils::skills_from_xml(

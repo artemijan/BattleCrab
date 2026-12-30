@@ -12,7 +12,6 @@ use super::*;
 
 use data::model::components::skills::SkillBook;
 use data::model::components::stats::BaseStats;
-use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
@@ -48,11 +47,7 @@ fn armor_set_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
 /// Put `item_id` in the bag and equip it through the real item path.
 fn equip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id: i32) {
     let oid = oid_of(item_id);
-    {
-        let World { objects, data, .. } = world;
-        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
-        inv.add_item(&data.item_data, oid, item_id, 1);
-    }
+    give_item(world, PLAYER, oid, item_id, 1);
     drain(rx);
     items::handle_use_item(world, CID, &use_item_body(oid));
 }
@@ -63,11 +58,11 @@ fn unequip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id:
     items::handle_use_item(world, CID, &use_item_body(oid_of(item_id)));
 }
 
-fn has_skill(world: &World, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<SkillBook>(&PLAYER)
-        .is_some_and(|b| b.0.contains_key(&skill_id))
+/// Wear a piece taken off before.
+fn equip_again(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id: i32) {
+    unequip(world, rx, item_id);
+    let worn = world.bag(PLAYER).paperdoll_slot_of(oid_of(item_id));
+    assert!(worn.is_some(), "item {item_id} is worn again");
 }
 
 /// Set the enchant level of an already-owned instance.
@@ -81,73 +76,64 @@ fn set_enchant(world: &mut World, item_id: i32, level: i32) {
 
 /// **The headline.** A set's passives arrive only once `minimumPieces` are
 /// worn, and leave the moment the set breaks.
+///
+/// `optional="true"`: that skill needs one of the set's `<optionalItems>` (the
+/// shield) on top of the required pieces. Getting the two `<item>` lists
+/// confused would either grant it with no shield or count the shield toward
+/// `minimumPieces`.
 #[test]
-fn set_passives_arrive_on_the_last_piece_and_leave_with_the_first() {
+fn set_passives_follow_the_pieces_and_the_optional_one_the_shield() {
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let plain = |w: &World| [SKILL_PLAIN_A, SKILL_PLAIN_B].map(|id| knows(w, id, PLAYER));
+    let optional = |w: &World| knows(w, SKILL_OPTIONAL, PLAYER);
 
     equip(&mut world, &mut rx, HELMET);
     equip(&mut world, &mut rx, BREASTPLATE);
-    assert!(
-        !has_skill(&world, SKILL_PLAIN_A),
+    assert_eq!(
+        plain(&world),
+        [false; 2],
         "two of three pieces is not a set"
     );
 
     equip(&mut world, &mut rx, GAITERS);
-    assert!(
-        has_skill(&world, SKILL_PLAIN_A) && has_skill(&world, SKILL_PLAIN_B),
+    assert_eq!(
+        plain(&world),
+        [true; 2],
         "the third piece completes the set and grants both plain skills"
+    );
+    assert!(!optional(&world), "no shield, no optional skill");
+
+    equip(&mut world, &mut rx, HOPLON);
+    assert!(optional(&world), "the shield unlocks the optional skill");
+    unequip(&mut world, &mut rx, HOPLON);
+    assert!(!optional(&world), "and takes it away again");
+    assert_eq!(
+        plain(&world),
+        [true; 2],
+        "while the plain skills, which never needed it, stay"
     );
 
     unequip(&mut world, &mut rx, GAITERS);
-    assert!(
-        !has_skill(&world, SKILL_PLAIN_A) && !has_skill(&world, SKILL_PLAIN_B),
+    assert_eq!(
+        plain(&world),
+        [false; 2],
         "breaking the set takes the passives back"
     );
-}
-
-/// `optional="true"` — the skill needs one of the set's `<optionalItems>` (the
-/// shield) on top of the required pieces. Getting the two `<item>` lists
-/// confused would either grant this with no shield or count the shield toward
-/// `minimumPieces`.
-#[test]
-fn the_optional_shield_gates_its_own_skill() {
-    let (mut world, _db, _l) = armor_set_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-
-    for id in [HELMET, BREASTPLATE, GAITERS] {
-        equip(&mut world, &mut rx, id);
-    }
-    assert!(
-        has_skill(&world, SKILL_PLAIN_A),
-        "the set itself is complete"
-    );
-    assert!(
-        !has_skill(&world, SKILL_OPTIONAL),
-        "no shield, no optional skill"
-    );
-
-    equip(&mut world, &mut rx, HOPLON);
-    assert!(
-        has_skill(&world, SKILL_OPTIONAL),
-        "the shield unlocks the optional skill"
-    );
-
-    unequip(&mut world, &mut rx, HOPLON);
-    assert!(
-        !has_skill(&world, SKILL_OPTIONAL),
-        "and takes it away again"
-    );
-    assert!(
-        has_skill(&world, SKILL_PLAIN_A),
-        "while the plain skills, which never needed it, stay"
-    );
+    equip_again(&mut world, &mut rx, HOPLON);
+    assert_eq!(plain(&world), [false; 2], "the shield is no third piece");
 }
 
 /// **The gap that started this.** `minimumEnchant` is a floor on the set's
 /// *lowest* piece, not on any one of them — a +6/+6/+5 set does not qualify.
+///
+/// Java `Inventory.getArmorMinEnchant`, the byte `UserInfo`/`CharInfo` carry
+/// and what draws the +6 glow, is that same floor. It is 0 while the set is
+/// incomplete even if the worn pieces are enchanted, because
+/// `getLowestSetEnchant` bails on the piece count first.
 #[test]
-fn the_plus_six_skill_needs_every_piece_at_six() {
+fn the_lowest_piece_decides_the_sets_enchant() {
+    use crate::game_loop::items::armor_sets::{max_set_enchant, refresh_armor_sets};
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
 
@@ -155,57 +141,36 @@ fn the_plus_six_skill_needs_every_piece_at_six() {
         equip(&mut world, &mut rx, id);
     }
     assert!(
-        !has_skill(&world, SKILL_PLUS_SIX),
+        !knows(&world, SKILL_PLUS_SIX, PLAYER),
         "a +0 set grants only the unenchanted skills"
     );
 
-    // Two at +6, one at +5: the floor is 5, so still no.
-    for id in [HELMET, BREASTPLATE] {
-        set_enchant(&mut world, id, 6);
-    }
-    set_enchant(&mut world, GAITERS, 5);
-    // Re-run the listener the way an equip would.
-    crate::game_loop::items::armor_sets::refresh_armor_sets(&mut world, PLAYER);
-    assert!(
-        !has_skill(&world, SKILL_PLUS_SIX),
-        "the LOWEST piece decides — +6/+6/+5 is a +5 set"
-    );
-
-    set_enchant(&mut world, GAITERS, 6);
-    crate::game_loop::items::armor_sets::refresh_armor_sets(&mut world, PLAYER);
-    assert!(
-        has_skill(&world, SKILL_PLUS_SIX),
-        "every piece at +6 grants the set's enchant skill"
-    );
-}
-
-/// Java `Inventory.getArmorMinEnchant` — the byte `UserInfo`/`CharInfo` carry,
-/// and what draws the +6 glow. It is 0 while the set is incomplete even if the
-/// worn pieces are enchanted, because `getLowestSetEnchant` bails on the piece
-/// count first.
-#[test]
-fn the_armor_min_enchant_byte_follows_the_completed_set() {
-    let (mut world, _db, _l) = armor_set_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-
-    equip(&mut world, &mut rx, HELMET);
-    equip(&mut world, &mut rx, BREASTPLATE);
+    unequip(&mut world, &mut rx, GAITERS);
     for id in [HELMET, BREASTPLATE] {
         set_enchant(&mut world, id, 6);
     }
     assert_eq!(
-        crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
+        max_set_enchant(&world, PLAYER),
         0,
         "an incomplete set reports 0 however enchanted its pieces are"
     );
 
-    equip(&mut world, &mut rx, GAITERS);
-    set_enchant(&mut world, GAITERS, 4);
-    assert_eq!(
-        crate::game_loop::items::armor_sets::max_set_enchant(&world, PLAYER),
-        4,
-        "a complete set reports its lowest piece"
-    );
+    equip_again(&mut world, &mut rx, GAITERS);
+    for (gaiters, plus_six) in [(4, false), (5, false), (6, true)] {
+        set_enchant(&mut world, GAITERS, gaiters);
+        // Re-run the listener the way an equip would.
+        refresh_armor_sets(&mut world, PLAYER);
+        assert_eq!(
+            max_set_enchant(&world, PLAYER),
+            gaiters,
+            "a complete set reports its lowest piece"
+        );
+        assert_eq!(
+            knows(&world, SKILL_PLUS_SIX, PLAYER),
+            plus_six,
+            "+6/+6/+{gaiters}: the LOWEST piece decides"
+        );
+    }
 }
 
 /// `<stats>` — flat base-stat bonuses, folded into `BaseStats` the way a henna
@@ -264,7 +229,7 @@ fn set_skills_never_reach_the_persisted_skill_book() {
         equip(&mut world, &mut rx, id);
     }
     assert!(
-        has_skill(&world, SKILL_PLAIN_A),
+        knows(&world, SKILL_PLAIN_A, PLAYER),
         "the set is granting in-memory"
     );
     assert!(
@@ -340,11 +305,7 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     // Every cloak also asks for level 80.
-    world
-        .objects
-        .get_component_mut::<data::model::Player>(&PLAYER)
-        .unwrap()
-        .level = 80;
+    set_level(&mut world, PLAYER, 80);
     let cloak_worn = |w: &World| {
         w.bag(PLAYER)
             .equipped_items()
@@ -358,7 +319,7 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     for piece in DYNASTY {
         equip(&mut world, &mut rx, piece);
     }
-    assert!(has_skill(&world, 3412));
+    assert!(knows(&world, 3412, PLAYER));
     assert!(crate::game_loop::skills::effects::can_equip_cloak(
         &world, PLAYER
     ));
@@ -367,7 +328,7 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     assert!(cloak_worn(&world), "the full set opens the slot");
 
     unequip(&mut world, &mut rx, 9424);
-    assert!(!has_skill(&world, 3412));
+    assert!(!knows(&world, 3412, PLAYER));
     assert!(!cloak_worn(&world), "breaking the set takes the cloak off");
     assert!(has_sm(
         &drain(&mut rx),
@@ -396,11 +357,7 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
         .level();
     world.comp_mut::<SkillBook>(PLAYER).0.insert(239, r_grade);
     let cloak = oid_of(DIMENSIONAL_CLOAK);
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
-        inv.add_item(&data.item_data, cloak, DIMENSIONAL_CLOAK, 1);
-    }
+    give_item(&mut world, PLAYER, cloak, DIMENSIONAL_CLOAK, 1);
     let cloak_row = |world: &World, available: bool| {
         let inv = world.bag(PLAYER);
         let change =

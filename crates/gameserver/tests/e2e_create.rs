@@ -405,6 +405,28 @@ impl GameClient {
         self.crypt.decrypt(&mut d);
         d
     }
+    async fn create_character(&mut self, name: &str, race: i32, female: bool, class_id: i32) {
+        let mut w = PacketWriter::new();
+        w.write_u8(0x0C); // CharacterCreate
+        w.write_bytes(&u16str(name));
+        w.write_i32(race);
+        w.write_i32(i32::from(female));
+        w.write_i32(class_id);
+        for _ in 0..9 {
+            w.write_i32(0); // six stats, hair style, hair colour, face
+        }
+        self.send(&w.into_bytes()).await;
+    }
+    async fn select_character(&mut self, slot: i32) {
+        let mut w = PacketWriter::new();
+        w.write_u8(0x12); // CharacterSelect
+        w.write_i32(slot);
+        w.write_i16(0);
+        for _ in 0..3 {
+            w.write_i32(0);
+        }
+        self.send(&w.into_bytes()).await;
+    }
     /// Like `recv`, but skips unsolicited packets a live world can push at any
     /// time, so a reply-then-assert exchange isn't derailed by background world
     /// activity that happens to land on the wire first:
@@ -471,6 +493,17 @@ fn parse_userinfo_stats(ui: &[u8]) -> (i32, i32, i32) {
     let field =
         |i: usize| i32::from_le_bytes(ui[pos + 4 + i * 4..pos + 8 + i * 4].try_into().unwrap());
     (field(0), field(2), field(7)) // p_atk, p_def, m_atk_spd
+}
+
+/// The int at `at` of a packet.
+fn int_at(pkt: &[u8], at: usize) -> i32 {
+    i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap())
+}
+
+/// The sub-opcode of an extended packet.
+fn ex_opcode(pkt: &[u8]) -> i16 {
+    assert_eq!(pkt[0], 0xFE, "an extended packet");
+    i16::from_le_bytes([pkt[1], pkt[2]])
 }
 
 fn u16str(s: &str) -> Vec<u8> {
@@ -567,16 +600,7 @@ async fn create_and_enter(
 
     let mut g = enter_lobby(login_addr, game_addr, &account).await;
     assert_eq!(g.recv().await[0], 0x09, "CharSelectionInfo");
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0C); // CharacterCreate
-    w.write_bytes(&u16str(&name));
-    w.write_i32(race);
-    w.write_i32(i32::from(female));
-    w.write_i32(class_id);
-    for _ in 0..9 {
-        w.write_i32(0); // six stats, hair style, hair colour, face
-    }
-    g.send(&w.into_bytes()).await;
+    g.create_character(&name, race, female, class_id).await;
     let created = g.recv().await;
     assert_eq!(created[0], 0x0F, "class {class_id}: CharCreateOk");
     drop(g);
@@ -585,15 +609,8 @@ async fn create_and_enter(
     let mut g = enter_lobby(login_addr, game_addr, &account).await;
     let sel = g.recv().await;
     assert_eq!(sel[0], 0x09, "CharSelectionInfo on relogin");
-    assert_eq!(i32::from_le_bytes(sel[1..5].try_into().unwrap()), 1);
-    let mut w = PacketWriter::new();
-    w.write_u8(0x12); // CharacterSelect
-    w.write_i32(0);
-    w.write_i16(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    g.send(&w.into_bytes()).await;
+    assert_eq!(int_at(&sel, 1), 1);
+    g.select_character(0).await;
     assert_eq!(g.recv().await[0], 0x0B, "class {class_id}: CharSelected");
     g.send(&[0xD0, 0x21, 0x00]).await;
     assert_eq!(g.recv().await[0], 0xFE, "ExUISetting");
@@ -609,8 +626,10 @@ async fn create_and_enter(
     let p = basic + 4 + name_units * 2;
     assert_eq!(i32::from(ui[p + 1]), race, "class {class_id}: race");
     assert_eq!(ui[p + 2] != 0, female, "class {class_id}: sex");
-    let class = |o: usize| i32::from_le_bytes(ui[p + o..p + o + 4].try_into().unwrap());
-    assert_eq!((class(3), class(7)), (class_id, class_id));
+    assert_eq!(
+        (int_at(&ui, p + 3), int_at(&ui, p + 7)),
+        (class_id, class_id)
+    );
     assert_eq!(ui[p + 11], 1, "class {class_id}: level 1");
     let stats = basic + short(basic) as usize;
     let t = templates.get(class_id).unwrap();
@@ -684,39 +703,17 @@ async fn full_login_to_character_create() {
     .await;
 
     let account = format!("e2e{}", std::process::id() % 100000);
-    let (lo1, lo2, po1, po2) = do_login(login_addr, &account, "pw").await;
-
-    // Connect to the game server and authenticate.
-    let mut g = GameClient::connect(game_addr).await;
+    let mut g = enter_lobby(login_addr, game_addr, &account).await;
     let connected_at = tokio::time::Instant::now();
-    let mut w = PacketWriter::new();
-    w.write_u8(0x2B); // AuthLogin
-    w.write_bytes(&u16str(&account));
-    w.write_i32(po2);
-    w.write_i32(po1);
-    w.write_i32(lo1);
-    w.write_i32(lo2);
-    g.send(&w.into_bytes()).await;
-
-    // LoginFail.LOGIN_SUCCESS (opcode 0x0A), then CharSelectionInfo (0x09).
-    let ok = g.recv().await;
-    assert_eq!(ok[0], 0x0A, "expected LOGIN_SUCCESS");
     let sel = g.recv().await;
     assert_eq!(sel[0], 0x09, "expected CharSelectionInfo");
-    assert_eq!(
-        i32::from_le_bytes(sel[1..5].try_into().unwrap()),
-        0,
-        "no characters yet"
-    );
+    assert_eq!(int_at(&sel, 1), 0, "no characters yet");
 
     // NewCharacter → NewCharacterSuccess (0x0D).
     g.send(&[0x13]).await;
     let templates = g.recv().await;
     assert_eq!(templates[0], 0x0D, "expected NewCharacterSuccess");
-    assert!(
-        i32::from_le_bytes(templates[1..5].try_into().unwrap()) >= 9,
-        "creatable templates offered"
-    );
+    assert!(int_at(&templates, 1) >= 9, "creatable templates offered");
 
     // The client checks name availability first (extended 0xD0/0xA9 packet).
     let name = format!("Hero{}", std::process::id() % 10000);
@@ -726,34 +723,13 @@ async fn full_login_to_character_create() {
     w.write_bytes(&u16str(&name));
     g.send(&w.into_bytes()).await;
     let creatable = g.recv().await;
-    assert_eq!(creatable[0], 0xFE, "ExIsCharNameCreatable (EX opcode)");
-    assert_eq!(
-        i16::from_le_bytes([creatable[1], creatable[2]]),
-        0x10B,
-        "EX_IS_CHAR_NAME_CREATABLE"
-    );
-    assert_eq!(
-        i32::from_le_bytes(creatable[3..7].try_into().unwrap()),
-        -1,
-        "name should be creatable"
-    );
+    assert_eq!(ex_opcode(&creatable), 0x10B, "EX_IS_CHAR_NAME_CREATABLE");
+    assert_eq!(int_at(&creatable, 3), -1, "name should be creatable");
 
     // CharacterCreate: Human Mystic (class 10) — has 8 level-1 skills (the 5
     // from the class tree plus Lucky, Common Craft and Change Hair Accessory
     // from the common tree).
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0C);
-    w.write_bytes(&u16str(&name));
-    w.write_i32(1); // race (Human)
-    w.write_i32(0); // isFemale
-    w.write_i32(10); // classId Human Mystic
-    for _ in 0..6 {
-        w.write_i32(0);
-    }
-    w.write_i32(0); // hairStyle
-    w.write_i32(0); // hairColor
-    w.write_i32(0); // face
-    g.send(&w.into_bytes()).await;
+    g.create_character(&name, 1, false, 10).await;
 
     // CharCreateOk (0x0F, int 1). Java does NOT re-send CharSelectionInfo after
     // creation, so this is the only reply.
@@ -763,55 +739,29 @@ async fn full_login_to_character_create() {
         "expected CharCreateOk, got opcode 0x{:02x}",
         created[0]
     );
-    assert_eq!(i32::from_le_bytes(created[1..5].try_into().unwrap()), 1);
+    assert_eq!(int_at(&created, 1), 1);
 
     // Reconnecting (fresh session) shows the persisted character in the list.
     drop(g);
-    // `do_login` waits for the logout to reach the login server.
-    let (lo1, lo2, po1, po2) = do_login(login_addr, &account, "pw").await;
     // The listener refuses a second connection from one address within
     // `FastConnectionTime` of the first.
     let window = data::config::SecurityConfig::default().fast_connection_time;
     tokio::time::sleep_until(connected_at + Duration::from_millis(window as u64)).await;
-    let mut g2 = GameClient::connect(game_addr).await;
-    let mut w = PacketWriter::new();
-    w.write_u8(0x2B);
-    w.write_bytes(&u16str(&account));
-    w.write_i32(po2);
-    w.write_i32(po1);
-    w.write_i32(lo1);
-    w.write_i32(lo2);
-    g2.send(&w.into_bytes()).await;
-    assert_eq!(g2.recv().await[0], 0x0A, "LOGIN_SUCCESS on relogin");
+    // The login in it waits for the logout to reach the login server.
+    let mut g2 = enter_lobby(login_addr, game_addr, &account).await;
     let sel2 = g2.recv().await;
     assert_eq!(sel2[0], 0x09, "CharSelectionInfo on relogin");
-    assert_eq!(
-        i32::from_le_bytes(sel2[1..5].try_into().unwrap()),
-        1,
-        "the created character persisted"
-    );
+    assert_eq!(int_at(&sel2, 1), 1, "the created character persisted");
 
     // Select the character (slot 0) → CharSelected → enter the world → UserInfo.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x12); // CharacterSelect
-    w.write_i32(0); // slot
-    w.write_i16(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    g2.send(&w.into_bytes()).await;
+    g2.select_character(0).await;
     let selected = g2.recv().await;
     assert_eq!(selected[0], 0x0B, "CharSelected");
 
     // The client requests its key mapping while entering (0xD0 / 0x21) → ExUISetting.
     g2.send(&[0xD0, 0x21, 0x00]).await;
     let ui_setting = g2.recv().await;
-    assert_eq!(ui_setting[0], 0xFE, "ExUISetting EX opcode");
-    assert_eq!(
-        i16::from_le_bytes([ui_setting[1], ui_setting[2]]),
-        0x71,
-        "EX_UI_SETTING"
-    );
+    assert_eq!(ex_opcode(&ui_setting), 0x71, "EX_UI_SETTING");
 
     g2.send(&[0x11]).await; // EnterWorld
     let ui = g2.recv().await;
@@ -823,12 +773,7 @@ async fn full_login_to_character_create() {
     // In-game, the client requests the manor list (0xD0 / 0x01) → ExSendManorList.
     g2.send(&[0xD0, 0x01, 0x00]).await;
     let manor = g2.recv_skip_status_update().await;
-    assert_eq!(manor[0], 0xFE, "ExSendManorList EX opcode");
-    assert_eq!(
-        i16::from_le_bytes([manor[1], manor[2]]),
-        0x22,
-        "EX_SEND_MANOR_LIST"
-    );
+    assert_eq!(ex_opcode(&manor), 0x22, "EX_SEND_MANOR_LIST");
 
     // RequestUserBanInfo (0xD0 / 0x138) is consumed with no reply; RequestSkillCoolTime
     // (0xA6) → SkillCoolTime. Sending both proves the ban-info was swallowed cleanly
@@ -843,18 +788,10 @@ async fn full_login_to_character_create() {
     g2.send(&[0x57]).await;
     let restart = g2.recv_skip_status_update().await;
     assert_eq!(restart[0], 0x71, "RestartResponse");
-    assert_eq!(
-        i32::from_le_bytes(restart[1..5].try_into().unwrap()),
-        1,
-        "RestartResponse.TRUE"
-    );
+    assert_eq!(int_at(&restart, 1), 1, "RestartResponse.TRUE");
     let sel3 = g2.recv_skip_status_update().await;
     assert_eq!(sel3[0], 0x09, "CharSelectionInfo re-sent after restart");
-    assert_eq!(
-        i32::from_le_bytes(sel3[1..5].try_into().unwrap()),
-        1,
-        "character still listed"
-    );
+    assert_eq!(int_at(&sel3, 1), 1, "character still listed");
 
     // Relogin without reconnecting (the original bug): select → enter again.
     //
@@ -869,14 +806,7 @@ async fn full_login_to_character_create() {
     // out, which used to cost the suite 3.2 s of wall clock on its longest
     // test; the protector's own behaviour is covered by
     // `game_loop::tests::flood_tests`.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x12); // CharacterSelect
-    w.write_i32(0); // slot
-    w.write_i16(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    g2.send(&w.into_bytes()).await;
+    g2.select_character(0).await;
     assert_eq!(
         g2.recv_skip_status_update().await[0],
         0x0B,
@@ -906,20 +836,27 @@ async fn full_login_to_character_create() {
     g2.send(&[0x00]).await;
     assert_eq!(g2.recv_skip_status_update().await[0], 0x84, "LeaveWorld");
 
+    check_stored_character(&db_url, &name).await;
+
+    test_db.remove().await;
+}
+
+/// The rows the created Human Mystic has after its logout.
+async fn check_stored_character(db_url: &str, name: &str) {
     // The Mystic's 8 initial skills were written to character_skills: the class
     // tree's 5 level-1 autoGet skills plus the common tree's Lucky, Common Craft
     // and Change Hair Accessory (Java getCompleteClassSkillTree unions in
     // Commons.xml at creation).
     use entities::entity::{character_skills, characters};
     use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
-    let check = commons::db::connect(&db_url, 1).await.unwrap();
+    let check = commons::db::connect(db_url, 1).await.unwrap();
     // The store lands on the database thread after `LeaveWorld`: read the row
     // until it shows the logout, for up to 5 s.
     let mut stored;
     let mut waits = 0;
     loop {
         stored = characters::Entity::find()
-            .filter(characters::Column::CharName.eq(name.as_str()))
+            .filter(characters::Column::CharName.eq(name))
             .one(&check)
             .await
             .unwrap()
@@ -946,8 +883,6 @@ async fn full_login_to_character_create() {
     );
     assert!(stored.last_access > 0, "lastAccess written on logout");
     check.close().await.unwrap();
-
-    test_db.remove().await;
 }
 
 /// The enter-world `UserInfo`'s STATS and HP/MP blocks against the model,

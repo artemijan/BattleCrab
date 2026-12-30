@@ -39,7 +39,7 @@ fn eligible_player(world: &mut World, client_id: u32, oid: i32) {
 }
 
 /// The templates a full run needs, an open event, and `n` registered players.
-pub(super) fn started_with_players(n: i32) -> (World, Vec<i32>) {
+fn started_with_players(n: i32) -> (World, Vec<i32>) {
     let (mut world, _tx, _rx, _link) = test_world();
     // A live object-id pool so the winner reward's `add_inventory_item` can
     // allocate item stacks (see the cursed-weapons id-pool gotcha).
@@ -81,7 +81,7 @@ fn event_start_opens_registration_and_arms_close_timer() {
 }
 
 #[test]
-fn participate_registers_an_eligible_player() {
+fn a_player_registers_and_cancels() {
     let (mut world, _tx, _rx, _link) = test_world();
     register_manager_template(&mut world);
     tvt::event_start(&mut world);
@@ -91,20 +91,70 @@ fn participate_registers_an_eligible_player() {
     assert_eq!(html.as_deref(), Some("registration-success.html"));
     assert!(world.events.tvt.player_list.contains(&100));
     assert!(world.player(100).registered_on_event);
-}
-
-#[test]
-fn cancel_participation_removes_the_registrant() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    register_manager_template(&mut world);
-    tvt::event_start(&mut world);
-    eligible_player(&mut world, 1, 100);
-    tvt::on_manager_event(&mut world, 1, 100, "Participate");
 
     let html = tvt::on_manager_event(&mut world, 1, 100, "CancelParticipation");
     assert_eq!(html.as_deref(), Some("registration-canceled.html"));
     assert!(world.events.tvt.player_list.is_empty());
     assert!(!world.player(100).registered_on_event);
+}
+
+/// Salvation's floor is level 85.
+#[test]
+fn registration_takes_level_85() {
+    let (mut world, _) = started_with_players(0);
+    for (oid, level, page) in [
+        (300, 84, "registration-failed.html"),
+        (301, 85, "registration-success.html"),
+    ] {
+        ingame_player(&mut world, oid as u32, oid, 83425, 148585, -3406);
+        set_level(&mut world, oid, level);
+        let html = tvt::on_manager_event(&mut world, oid as u32, oid, "Participate");
+        assert_eq!(html.as_deref(), Some(page), "at {level}");
+    }
+}
+
+/// J, fixed: no signing up once the arena stands.
+#[test]
+fn no_registration_after_the_teleport() {
+    let (mut world, _) = fighting_arena(4);
+    eligible_player(&mut world, 9, 300);
+    assert_eq!(
+        tvt::on_manager_event(&mut world, 9, 300, "Participate"),
+        None
+    );
+    assert!(!world.events.tvt.player_list.contains(&300));
+}
+
+/// The registration's last minutes are announced, and a stopped event's
+/// warnings do not reach the next one.
+#[test]
+fn the_registrations_last_minutes_are_announced() {
+    let (mut world, _) = started_with_players(0);
+    let mut armed: Vec<(i32, u64)> = world
+        .scheduler
+        .pending_tasks_for_test()
+        .iter()
+        .filter_map(|t| match t {
+            ScheduledTask::TvtRegistrationWarn { minutes, seq } => Some((*minutes, *seq)),
+            _ => None,
+        })
+        .collect();
+    armed.sort_unstable();
+    let minutes: Vec<i32> = armed.iter().map(|w| w.0).collect();
+    assert_eq!(minutes, [1, 2, 3, 4, 5]);
+    let mut rx = ingame_player(&mut world, 9, 300, 0, 0, 0);
+    drain(&mut rx);
+    let seq = armed[0].1;
+    tvt::registration_warn(&mut world, 5, seq);
+    assert!(
+        !drain(&mut rx).is_empty(),
+        "the live event's warning is said"
+    );
+    tvt::event_stop(&mut world);
+    tvt::event_start(&mut world);
+    drain(&mut rx);
+    tvt::registration_warn(&mut world, 5, seq);
+    assert!(drain(&mut rx).is_empty(), "the old event's is not");
 }
 
 #[test]
@@ -195,36 +245,6 @@ fn start_fight_opens_the_window_and_arms_end() {
     );
 }
 
-#[test]
-fn end_fight_tears_the_arena_down_and_frees_players() {
-    let (mut world, oids) = started_with_players(4);
-    tvt::teleport_to_arena(&mut world);
-    let instance_id = world.events.tvt.world_id.unwrap();
-    tvt::start_fight(&mut world);
-
-    tvt::end_fight(&mut world);
-    // The arena stays up for the scoreboard until the teleport-out timer.
-    assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
-    tvt::teleport_out(&mut world); // the 7s teleport-out timer
-
-    // Event over, arena destroyed, nothing left behind.
-    assert_eq!(world.events.active, None);
-    assert_eq!(world.events.tvt.phase, TvtPhase::Inactive);
-    assert!(world.events.tvt.world_id.is_none());
-    assert!(!world.instances.contains(instance_id));
-    assert_eq!(world.instances.len(), 0);
-    assert!(world.events.tvt.player_list.is_empty());
-    assert!(world.events.tvt.blue_team.is_empty());
-    assert!(world.events.tvt.red_team.is_empty());
-    // Players ousted: no instance tag, team + event flags cleared.
-    for oid in &oids {
-        assert!(world.objects.get_component::<InstanceId>(oid).is_none());
-        let p = world.player(*oid);
-        assert_eq!(p.team, 0);
-        assert!(!p.on_event);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Slice 3 — scoring & respawn
 // ---------------------------------------------------------------------------
@@ -244,40 +264,33 @@ pub(super) fn fighting_arena(n: i32) -> (World, Vec<i32>) {
     (world, oids)
 }
 
+/// A kill scores for the killer and their side, unless the victim is of the
+/// same side; the victim gets up again either way.
 #[test]
-fn a_cross_team_kill_scores_and_queues_respawn() {
+fn a_kill_across_the_teams_scores() {
     let (mut world, _oids) = fighting_arena(4);
-    let killer = world.events.tvt.blue_team[0];
-    let victim = world.events.tvt.red_team[0];
-
-    tvt::on_player_death(&mut world, victim, killer);
-
-    assert_eq!(world.events.tvt.blue_score, 1);
-    assert_eq!(world.events.tvt.red_score, 0);
-    assert_eq!(world.events.tvt.scores.get(&killer), Some(&1));
-    // The victim is queued for a timed respawn.
-    assert!(
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .contains(&ScheduledTask::TvtResurrect { player: victim })
+    let (blue, red) = (
+        world.events.tvt.blue_team.clone(),
+        world.events.tvt.red_team.clone(),
     );
-}
-
-#[test]
-fn a_same_team_kill_does_not_score() {
-    let (mut world, _oids) = fighting_arena(4);
-    let killer = world.events.tvt.blue_team[0];
-    let victim = world.events.tvt.blue_team[1];
-
-    tvt::on_player_death(&mut world, victim, killer);
-
-    assert_eq!(world.events.tvt.blue_score, 0);
-    assert_eq!(world.events.tvt.red_score, 0);
-    assert_eq!(
-        world.events.tvt.scores.get(&killer).copied().unwrap_or(0),
-        0
-    );
+    // Killer, victim, then the score of the sides and of the killer.
+    for (case, killer, victim, sides, own) in [
+        ("blue on blue", blue[0], blue[1], (0, 0), 0),
+        ("blue on red", blue[0], red[0], (1, 0), 1),
+        ("red on blue", red[1], blue[0], (1, 1), 1),
+    ] {
+        tvt::on_player_death(&mut world, victim, killer);
+        let t = &world.events.tvt;
+        assert_eq!((t.blue_score, t.red_score), sides, "{case}");
+        assert_eq!(t.scores.get(&killer).copied().unwrap_or(0), own, "{case}");
+        assert!(
+            world
+                .scheduler
+                .pending_tasks_for_test()
+                .contains(&ScheduledTask::TvtResurrect { player: victim }),
+            "{case}: the respawn"
+        );
+    }
 }
 
 #[test]
@@ -326,13 +339,6 @@ fn player_do_die_drives_tvt_scoring() {
 // Slice 4 — EndFight rewards, teardown, forfeit, logout
 // ---------------------------------------------------------------------------
 
-pub(super) fn adena_count(world: &World, oid: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map_or(0, |inv| inv.count_of(57))
-}
-
 #[test]
 fn end_fight_rewards_the_winning_team_and_freezes_everyone() {
     let (mut world, _oids) = fighting_arena(4);
@@ -352,10 +358,10 @@ fn end_fight_rewards_the_winning_team_and_freezes_everyone() {
     assert!(pending.contains(&ScheduledTask::TvtTeleportOut));
     // Winners rewarded, losers not.
     for oid in &blue {
-        assert_eq!(adena_count(&world, *oid), 1_000_000);
+        assert_eq!(adena_of(&world, *oid), 1_000_000);
     }
     for oid in &red {
-        assert_eq!(adena_count(&world, *oid), 0);
+        assert_eq!(adena_of(&world, *oid), 0);
     }
     // Everyone is frozen (invulnerable).
     for oid in blue.iter().chain(red.iter()) {
@@ -381,25 +387,7 @@ fn a_tie_rewards_no_one() {
 
     assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
     for oid in &everyone {
-        assert_eq!(adena_count(&world, *oid), 0);
-    }
-}
-
-#[test]
-fn teleport_out_unfreezes_and_tears_down() {
-    let (mut world, oids) = fighting_arena(4);
-    let instance_id = world.events.tvt.world_id.unwrap();
-    tvt::end_fight(&mut world);
-
-    tvt::teleport_out(&mut world);
-
-    assert_eq!(world.events.active, None);
-    assert!(!world.instances.contains(instance_id));
-    for oid in &oids {
-        let flags = world.objects.get_component::<AdminFlags>(oid);
-        // Invul cleared (either the flag is gone or false).
-        assert!(flags.is_none_or(|f| !f.invul));
-        assert!(world.objects.get_component::<InstanceId>(oid).is_none());
+        assert_eq!(adena_of(&world, *oid), 0);
     }
 }
 
@@ -489,8 +477,6 @@ fn each_phase_arms_a_countdown_that_the_end_cancels() {
 #[test]
 fn the_arena_manager_buffs_and_heals() {
     use data::model::components::combat::AttackState;
-    use data::model::components::player::LastFolkNpc;
-    use data::model::components::stats::{PlayerVitals, Vitals};
 
     let (mut world, _oids) = fighting_arena(4);
     let player = world.events.tvt.blue_team[0];
@@ -525,13 +511,9 @@ fn the_arena_manager_buffs_and_heals() {
         });
     }
     // Hurt them.
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&player) {
-        v.cur_hp = 1.0;
-        v.cur_mp = 1.0;
-    }
-    if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&player) {
-        pv.cur_cp = 0.0;
-    }
+    let v = world.vitals_mut(player);
+    (v.cur_hp, v.cur_mp) = (1.0, 1.0);
+    world.comp_mut::<PlayerVitals>(player).cur_cp = 0.0;
 
     // In combat: refused, nothing changes.
     world.objects.add_components(
@@ -544,7 +526,8 @@ fn the_arena_manager_buffs_and_heals() {
             auto_attacking: true,
         },
     );
-    tvt::on_manager_event(&mut world, 1, player, "BuffHeal");
+    let page = tvt::on_manager_event(&mut world, 1, player, "BuffHeal");
+    assert_eq!(page.as_deref(), Some("manager-combat.html"));
     assert_eq!(
         world.vitals(player).cur_hp,
         1.0,
@@ -723,58 +706,45 @@ fn a_cron_schedule_starts_the_event_and_re_arms() {
     assert_eq!(armed(&world), 2, "…and the slot re-armed for tomorrow");
 }
 
-/// `AntiFeedManager.tryAddPlayer` — `DualboxCheckMaxL2EventParticipantsPerIP`
-/// is **1** on this dist, so a second character from the same address is turned
-/// away with its own page and never joins the roster.
+/// `AntiFeedManager.tryAddPlayer` — `DualboxCheckMaxL2EventParticipantsPerIP`:
+/// at 1 a second character from the same address is turned away with its own
+/// page and never joins the roster. `0` means unlimited: Java skips the check
+/// rather than treating it as a cap of zero.
 #[test]
-fn a_second_entrant_from_one_ip_is_refused() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    register_manager_template(&mut world);
-    world.cfg.dualbox.max_event_participants_per_ip = 1;
-    tvt::event_start(&mut world);
-    // Both test sessions come from 127.0.0.1.
-    eligible_player(&mut world, 1, 100);
-    eligible_player(&mut world, 2, 101);
+fn the_cap_of_entrants_from_one_ip() {
+    let participate = |world: &mut World, client: u32, oid: i32| {
+        tvt::on_manager_event(world, client, oid, "Participate").unwrap()
+    };
+    for (cap, page, roster) in [
+        (1, "registration-ip.html", vec![100]),
+        (0, "registration-success.html", vec![100, 101]),
+    ] {
+        let (mut world, _tx, _rx, _link) = test_world();
+        register_manager_template(&mut world);
+        world.cfg.dualbox.max_event_participants_per_ip = cap;
+        tvt::event_start(&mut world);
+        // Both test sessions come from 127.0.0.1.
+        eligible_player(&mut world, 1, 100);
+        eligible_player(&mut world, 2, 101);
 
-    assert_eq!(
-        tvt::on_manager_event(&mut world, 1, 100, "Participate").as_deref(),
-        Some("registration-success.html")
-    );
-    assert_eq!(
-        tvt::on_manager_event(&mut world, 2, 101, "Participate").as_deref(),
-        Some("registration-ip.html"),
-        "the dualbox cap has its own refusal page"
-    );
-    assert_eq!(world.events.tvt.player_list, vec![100], "roster unchanged");
-    assert!(
-        !world.player(101).registered_on_event,
-        "the refused player is not flagged"
-    );
-
-    // Cancelling frees the slot again (Java `removePlayer` decrements; the port
-    // derives the count from the roster, so the removal is enough).
-    tvt::on_manager_event(&mut world, 1, 100, "CancelParticipation");
-    assert_eq!(
-        tvt::on_manager_event(&mut world, 2, 101, "Participate").as_deref(),
-        Some("registration-success.html"),
-        "the freed slot is reusable"
-    );
-}
-
-/// `0` means unlimited — Java skips the check rather than treating it as a cap
-/// of zero, so nobody could register if the port got this backwards.
-#[test]
-fn a_zero_cap_means_unlimited() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    register_manager_template(&mut world);
-    world.cfg.dualbox.max_event_participants_per_ip = 0;
-    tvt::event_start(&mut world);
-    eligible_player(&mut world, 1, 100);
-    eligible_player(&mut world, 2, 101);
-
-    tvt::on_manager_event(&mut world, 1, 100, "Participate");
-    tvt::on_manager_event(&mut world, 2, 101, "Participate");
-    assert_eq!(world.events.tvt.player_list, vec![100, 101]);
+        let first = participate(&mut world, 1, 100);
+        assert_eq!(first, "registration-success.html", "cap {cap}");
+        assert_eq!(participate(&mut world, 2, 101), page, "cap {cap}");
+        assert_eq!(world.events.tvt.player_list, roster, "cap {cap}");
+        assert_eq!(
+            world.player(101).registered_on_event,
+            roster.contains(&101),
+            "cap {cap}: the flag"
+        );
+        if cap == 0 {
+            continue;
+        }
+        // Cancelling frees the slot again (Java `removePlayer` decrements; the
+        // port derives the count from the roster).
+        tvt::on_manager_event(&mut world, 1, 100, "CancelParticipation");
+        let freed = participate(&mut world, 2, 101);
+        assert_eq!(freed, "registration-success.html", "the freed slot");
+    }
 }
 
 /// The `canRegister` gates that only became expressible once their subsystems
@@ -843,17 +813,13 @@ fn can_register_honours_every_ported_busy_gate() {
 
 /// `EndFight`'s "Disable players" block: invulnerable, **immobilised** and
 /// **skill-locked** — not invul alone — and the same for servitors, so nobody
-/// gets a free shot while the scoreboard is up. `teleport_out` thaws all of it.
-///
-/// Salvation's thaw block unfreezes the servitor as well as the owner.
+/// gets a free shot while the scoreboard is up. The arena stays until the
+/// teleport-out timer, which thaws them all (Salvation's thaw block takes the
+/// servitor too), breaks up the event's parties and leaves nothing behind.
 #[test]
-fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
-    use data::model::components::combat::{Immobilized, SkillsDisabled};
-    use data::model::components::player::AdminFlags;
-
-    let (mut world, oids) = started_with_players(4);
-    tvt::teleport_to_arena(&mut world);
-    tvt::start_fight(&mut world);
+fn end_fight_freezes_everyone_and_teleport_out_clears_the_arena() {
+    let (mut world, oids) = fighting_arena(4);
+    let instance_id = world.events.tvt.world_id.unwrap();
 
     // Give one participant a servitor to carry through the freeze.
     const PANTHER: i32 = 14799;
@@ -862,19 +828,18 @@ fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
     let pet =
         crate::game_loop::servitor::summon_servitor(&mut world, owner, PANTHER, 283, 1200, 0, 0)
             .expect("servitor summoned");
-
-    let frozen = |w: &World, oid: i32| {
-        w.objects.has_component::<Immobilized>(&oid)
-            && w.objects.has_component::<SkillsDisabled>(&oid)
-            && w.objects
-                .get_component::<AdminFlags>(&oid)
-                .is_some_and(|f| f.invul)
-    };
-    assert!(!frozen(&world, owner), "not frozen mid-fight");
+    let everyone: Vec<i32> = oids.iter().copied().chain([pet]).collect();
+    for &oid in &everyone {
+        assert_eq!(frozen(&world, oid), [false; 3], "{oid} mid-fight");
+    }
+    assert!(world.objects.has_component::<PartyRef>(&owner));
 
     tvt::end_fight(&mut world);
-    assert!(frozen(&world, owner), "the participant is frozen");
-    assert!(frozen(&world, pet), "and so is their servitor");
+    assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
+    assert!(world.instances.contains(instance_id), "for the scoreboard");
+    for &oid in &everyone {
+        assert_eq!(frozen(&world, oid), [true; 3], "{oid} at the end");
+    }
     // Skill-locked means *casting* only — Java's `disableAllSkills` does not
     // touch movement, which `setImmobilized` handles separately.
     assert!(
@@ -883,8 +848,65 @@ fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
     );
 
     tvt::teleport_out(&mut world);
-    assert!(!frozen(&world, owner), "the participant is thawed");
-    assert!(!frozen(&world, pet), "and so is the servitor");
+    for &oid in &everyone {
+        assert_eq!(frozen(&world, oid), [false; 3], "{oid} thawed");
+    }
+    assert_eq!(world.events.active, None);
+    let t = &world.events.tvt;
+    assert_eq!(t.phase, TvtPhase::Inactive);
+    assert!(t.world_id.is_none());
+    assert!(t.player_list.is_empty() && t.blue_team.is_empty() && t.red_team.is_empty());
+    assert!(!world.instances.contains(instance_id));
+    assert_eq!(world.instances.len(), 0);
+    for oid in &oids {
+        assert!(!world.objects.has_component::<InstanceId>(oid), "ousted");
+        assert!(!world.objects.has_component::<PartyRef>(oid), "no party");
+        let p = world.player(*oid);
+        assert_eq!((p.team, p.on_event), (0, false), "{oid}");
+    }
+}
+
+/// Immobilised, skill-locked, invulnerable.
+fn frozen(world: &World, oid: i32) -> [bool; 3] {
+    use data::model::components::combat::{Immobilized, SkillsDisabled};
+    [
+        world.objects.has_component::<Immobilized>(&oid),
+        world.objects.has_component::<SkillsDisabled>(&oid),
+        world
+            .objects
+            .get_component::<AdminFlags>(&oid)
+            .is_some_and(|f| f.invul),
+    ]
+}
+
+/// A stop thaws whoever the end froze.
+#[test]
+fn a_stop_after_the_end_thaws_everyone() {
+    let (mut world, oids) = fighting_arena(4);
+    tvt::end_fight(&mut world);
+    assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
+    tvt::event_stop(&mut world);
+    for oid in oids {
+        assert_eq!(frozen(&world, oid), [false; 3], "{oid}");
+    }
+}
+
+/// A forfeit goes to the team left, whatever the score.
+#[test]
+fn a_forfeit_goes_to_the_team_left() {
+    let (mut world, _) = fighting_arena(4);
+    insert_adena_template(&mut world);
+    world.events.tvt.blue_score = 3;
+    for blue in world.events.tvt.blue_team.clone() {
+        tvt::on_player_logout(&mut world, blue);
+    }
+    assert!(world.events.tvt.team_forfeit);
+    let reds = world.events.tvt.red_team.clone();
+    assert_eq!(reds.len(), 2);
+    tvt::end_fight(&mut world);
+    for red in reds {
+        assert_eq!(adena_of(&world, red), 1_000_000);
+    }
 }
 
 /// The arena stand-up regroups each side like Java's `StartFight`: old
@@ -892,8 +914,6 @@ fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
 /// team bigger than one party gets a command channel holding every party.
 #[test]
 fn teleport_to_arena_groups_teams_into_parties_and_ccs() {
-    use data::model::components::social::PartyRef;
-
     // 18 players → 9 per team → parties of 7+2 → a CC per team.
     let (mut world, oids) = started_with_players(18);
 

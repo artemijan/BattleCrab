@@ -169,26 +169,19 @@ fn three_players() -> (World, db::CmdRx, Disk, Vec<UnboundedReceiver<bytes::Byte
     (world, db_rx, disk, rxs)
 }
 
-fn one_int(op: u8, v: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(op);
-    w.write_i32(v);
-    w.into_bytes()
-}
-
 /// A gives B 4 crystals through the trade window.
 fn trade(world: &mut World) {
     let crystal = item_oid(world, A, CRYSTAL);
-    on_packet(world, 1, one_int(cop::TRADE_REQUEST, B));
-    on_packet(world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
+    send(world, 1, cop::TRADE_REQUEST, int_body(B));
+    send(world, 2, cop::ANSWER_TRADE_REQUEST, int_body(1));
     let mut w = PacketWriter::new();
     w.write_u8(cop::ADD_TRADE_ITEM);
     w.write_i32(0);
     w.write_i32(crystal);
     w.write_i64(4);
     on_packet(world, 1, w.into_bytes());
-    on_packet(world, 1, one_int(cop::TRADE_DONE, 1));
-    on_packet(world, 2, one_int(cop::TRADE_DONE, 1));
+    send(world, 1, cop::TRADE_DONE, int_body(1));
+    send(world, 2, cop::TRADE_DONE, int_body(1));
     assert_eq!(item_count(world, B, CRYSTAL), 4, "traded");
 }
 
@@ -208,9 +201,9 @@ fn drop_crystals(world: &mut World) -> i32 {
     .unwrap()
 }
 
-/// How many characters the queue's only save command writes.
-fn saved_together(cmds: &[DbCommand]) -> usize {
-    let sizes: Vec<usize> = cmds
+/// How many characters each save command of the queue writes, smallest first.
+fn save_sizes(cmds: &[DbCommand]) -> Vec<usize> {
+    let mut sizes: Vec<usize> = cmds
         .iter()
         .filter_map(|c| match c {
             DbCommand::StorePlayer { .. } => Some(1),
@@ -218,8 +211,8 @@ fn saved_together(cmds: &[DbCommand]) -> usize {
             _ => None,
         })
         .collect();
-    assert_eq!(sizes.len(), 1, "one save");
-    sizes[0]
+    sizes.sort_unstable();
+    sizes
 }
 
 #[test]
@@ -228,12 +221,12 @@ fn traders_are_saved_together_once() {
     trade(&mut world);
     store_player_now(&mut world, B);
     let cmds = disk.survive(&mut db_rx);
-    assert_eq!(saved_together(&cmds), 2);
+    assert_eq!(save_sizes(&cmds), [2]);
     assert_eq!((disk.held_by(A, CRYSTAL), disk.held_by(B, CRYSTAL)), (6, 4));
 
     // Nothing moved since: each is on their own again.
     store_player_now(&mut world, A);
-    assert_eq!(saved_together(&disk.survive(&mut db_rx)), 1);
+    assert_eq!(save_sizes(&disk.survive(&mut db_rx)), [1]);
 }
 
 /// The receiver logs out: their final save takes the giver along.
@@ -271,16 +264,7 @@ fn a_shutdown_saves_traders_together() {
     trade(&mut world);
     save_all_players(&mut world);
     let cmds = disk.survive(&mut db_rx);
-    let mut sizes: Vec<usize> = cmds
-        .iter()
-        .filter_map(|c| match c {
-            DbCommand::StorePlayer { .. } => Some(1),
-            DbCommand::StorePlayers { saves } => Some(saves.len()),
-            _ => None,
-        })
-        .collect();
-    sizes.sort_unstable();
-    assert_eq!(sizes, [1, 2], "C alone, A and B together");
+    assert_eq!(save_sizes(&cmds), [1, 2], "C alone, A and B together");
 }
 
 #[test]
@@ -329,7 +313,7 @@ fn a_pickup_is_saved_with_the_drop() {
     ground_items::pickup_ground_item(&mut world, 2, B, ground);
     assert_eq!(item_count(&world, B, CRYSTAL), 10);
     store_player_now(&mut world, B);
-    assert_eq!(saved_together(&disk.survive(&mut db_rx)), 2);
+    assert_eq!(save_sizes(&disk.survive(&mut db_rx)), [2]);
     assert_eq!(disk.held_by(B, CRYSTAL), 10);
 
     // Dropped, and the dropper saved before the pickup: nothing to tie.
@@ -340,7 +324,7 @@ fn a_pickup_is_saved_with_the_drop() {
     assert_eq!(disk.count(CRYSTAL), 0, "only on the ground");
     ground_items::pickup_ground_item(&mut world, 2, B, ground);
     store_player_now(&mut world, B);
-    assert_eq!(saved_together(&drain_db(&mut db_rx)), 1);
+    assert_eq!(save_sizes(&drain_db(&mut db_rx)), [1]);
 }
 
 /// A party shares picked up adena out: every member is tied to the dropper.

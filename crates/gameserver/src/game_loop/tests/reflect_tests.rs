@@ -18,9 +18,10 @@ const CID: u32 = 1;
 
 /// `setImmobilized(true)` — the creature can no longer move. This is the
 /// `_isImmobilized` term Java's `isMovementDisabled()` ORs and the port had no
-/// source for.
+/// source for. Unlike a stun, it leaves the creature free to **act** — that is
+/// the whole point of Ultimate Defense and Snipe. Only the movement gate closes.
 #[test]
-fn block_move_disables_movement() {
+fn block_move_stops_movement_and_nothing_else() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     assert!(
@@ -33,17 +34,6 @@ fn block_move_disables_movement() {
         abnormal::is_movement_disabled(&world, PLAYER),
         "BlockMove pins them in place"
     );
-}
-
-/// Unlike a stun, an immobilised creature can still **act** — that is the whole
-/// point of Ultimate Defense and Snipe. Only the movement gate closes.
-#[test]
-fn an_immobilised_creature_can_still_act() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    give_flag_buff(&mut world, PLAYER, 110, effect_flag::IMMOBILIZED);
-
-    assert!(abnormal::is_movement_disabled(&world, PLAYER));
     assert!(
         !abnormal::is_blocked_from_actions(&world, PLAYER),
         "immobilise is not a stun — attacking and casting stay available"

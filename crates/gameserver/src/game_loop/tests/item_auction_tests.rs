@@ -180,8 +180,6 @@ fn a_started_auction_at_boot_becomes_current() {
 
 // --- Bidding + cancel/refund (slice 3) ---
 
-use data::model::inventory::Inventory;
-
 /// An enabled world with one instance, a live STARTED auction (id 1), and an
 /// in-game bidder (oid `player`) holding `adena`.
 fn bidding_world(player: i32, adena: i64) -> World {
@@ -218,27 +216,29 @@ fn bidding_world_rx(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes:
     (world, rx)
 }
 
-fn ia_adena(world: &World, oid: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map_or(0, |i| i.adena())
-}
-
+/// The bid is held in escrow and leads. Java `reduceItemCount` →
+/// `Player.reduceAdena(…, true)`: it says how much adena went.
 #[test]
 fn a_bid_escrows_adena_and_becomes_highest() {
-    let mut world = bidding_world(100, 500_000);
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    drain(&mut rx);
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    assert_eq!(ia_adena(&world, 100), 350_000); // 500k - 150k escrowed
+    assert_eq!(adena_of(&world, 100), 350_000); // 500k - 150k escrowed
     let a = &world.item_auctions.auctions[&1];
     assert_eq!(a.highest_bid().unwrap().last_bid, 150_000);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED));
+    assert!(has_sm(
+        &out,
+        sm_ids::YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1
+    ));
 }
 
 #[test]
 fn a_bid_below_the_init_bid_is_rejected() {
     let mut world = bidding_world(100, 500_000);
     item_auction::register_bid(&mut world, 31113, 1, 100, 50_000); // < 100000 init
-    assert_eq!(ia_adena(&world, 100), 500_000); // untouched
+    assert_eq!(adena_of(&world, 100), 500_000); // untouched
     assert!(world.item_auctions.auctions[&1].highest_bid().is_none());
 }
 
@@ -247,7 +247,7 @@ fn raising_your_own_bid_charges_only_the_delta() {
     let mut world = bidding_world(100, 500_000);
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     item_auction::register_bid(&mut world, 31113, 1, 100, 200_000);
-    assert_eq!(ia_adena(&world, 100), 300_000); // 500k - 150k - 50k delta
+    assert_eq!(adena_of(&world, 100), 300_000); // 500k - 150k - 50k delta
     assert_eq!(
         world.item_auctions.auctions[&1]
             .highest_bid()
@@ -257,24 +257,29 @@ fn raising_your_own_bid_charges_only_the_delta() {
     );
 }
 
+/// Java `increaseItemCount` → `Player.addAdena(…, true)`: the refund shows
+/// and is announced.
 #[test]
 fn canceling_a_losing_bid_refunds_the_adena() {
-    let mut world = bidding_world(100, 500_000);
-    ingame_player(&mut world, 2, 200, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 200, 57, 500_000);
+    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
+    let _rx2 = second_bidder(&mut world, 200, 500_000);
     // 100 bids 150k, then 200 outbids with 200k → 100 is a loser.
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    item_auction::register_bid(&mut world, 31113, 1, 200, 200_000);
-    assert_eq!(ia_adena(&world, 100), 350_000);
+    item_auction::register_bid(&mut world, 31113, 2, 200, 200_000);
+    assert_eq!(adena_of(&world, 100), 350_000);
+    drain(&mut rx);
 
     assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
-    assert_eq!(ia_adena(&world, 100), 500_000); // fully refunded
+    assert_eq!(adena_of(&world, 100), 500_000); // fully refunded
     assert!(
         world.item_auctions.auctions[&1]
             .bid_of(100)
             .unwrap()
             .is_canceled()
     );
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_EARNED_S1_ADENA));
+    assert!(has_sm(&out, sm_ids::YOU_HAVE_CANCELED_YOUR_BID));
 }
 
 #[test]
@@ -283,7 +288,7 @@ fn the_highest_bidder_cannot_cancel() {
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     // Returns true (Java's reserve-not-met branch) but does not refund.
     assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
-    assert_eq!(ia_adena(&world, 100), 350_000); // still escrowed
+    assert_eq!(adena_of(&world, 100), 350_000); // still escrowed
     assert!(
         !world.item_auctions.auctions[&1]
             .bid_of(100)
@@ -335,11 +340,8 @@ fn a_finished_auction_with_no_bids_just_closes() {
 #[test]
 fn canceled_bids_are_cleared_when_the_auction_finishes() {
     let mut world = bidding_world(100, 500_000);
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = 9901;
-    world.data.item_data.insert_for_test(t);
-    ingame_player(&mut world, 2, 200, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 200, 57, 500_000);
+    register_reward_template(&mut world);
+    let _rx2 = second_bidder(&mut world, 200, 500_000);
     // 100 bids, 200 outbids, 100 cancels (a canceled losing bid remains as a row).
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     item_auction::register_bid(&mut world, 31113, 1, 200, 200_000);
@@ -392,33 +394,11 @@ fn auction_infos(out: &[Vec<u8>]) -> usize {
         .count()
 }
 
-fn instance_body(instance_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(instance_id);
-    w.into_bytes()
-}
-
 fn bid_body(instance_id: i32, bid: i64) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(instance_id);
     w.write_i64(bid);
     w.into_bytes()
-}
-
-/// Java `reduceItemCount` → `Player.reduceAdena(…, true)`: the escrow shows
-/// in the inventory and says how much adena went.
-#[test]
-fn a_bid_shows_the_adena_it_takes() {
-    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
-    drain(&mut rx);
-    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    let out = drain(&mut rx);
-    assert!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED));
-    assert_eq!(ia_adena(&world, 100), 350_000);
-    assert!(has_sm(
-        &out,
-        sm_ids::YOU_HAVE_SUBMITTED_A_BID_FOR_THE_AUCTION_OF_S1
-    ));
 }
 
 /// Short of adena: Java's "not enough adena", then the bid refusal (which
@@ -435,23 +415,7 @@ fn a_bid_without_the_adena_is_refused_once() {
         .filter(|p| sysmsg_id(p) == Some(sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA_FOR_THIS_BID))
         .count();
     assert_eq!(refusals, 1);
-    assert_eq!(ia_adena(&world, 100), 120_000);
-}
-
-/// Java `increaseItemCount` → `Player.addAdena(…, true)`: the refund shows
-/// and is announced.
-#[test]
-fn a_canceled_bid_refund_is_announced() {
-    let (mut world, mut rx) = bidding_world_rx(100, 500_000);
-    let _rx2 = second_bidder(&mut world, 200, 500_000);
-    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    item_auction::register_bid(&mut world, 31113, 2, 200, 200_000);
-    drain(&mut rx);
-    assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
-    let out = drain(&mut rx);
-    assert!(has_sm(&out, sm_ids::YOU_HAVE_EARNED_S1_ADENA));
-    assert!(has_sm(&out, sm_ids::YOU_HAVE_CANCELED_YOUR_BID));
-    assert_eq!(ia_adena(&world, 100), 500_000);
+    assert_eq!(adena_of(&world, 100), 120_000);
 }
 
 /// Java `onPlayerBid`: a bid equal to the highest is taken but does not lead;
@@ -463,7 +427,7 @@ fn an_equal_bid_leaves_the_earlier_bidder_in_front() {
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     drain(&mut rx);
     item_auction::register_bid(&mut world, 31113, 2, 200, 150_000);
-    assert_eq!(ia_adena(&world, 200), 350_000, "the equal bid is escrowed");
+    assert_eq!(adena_of(&world, 200), 350_000, "the equal bid is escrowed");
     let a = &world.item_auctions.auctions[&1];
     assert_eq!(a.highest_bid().unwrap().player_obj_id, 100);
     assert!(!has_sm(
@@ -562,7 +526,7 @@ fn the_show_link_waits_while_the_window_polls() {
     add_test_npc(&mut world, NPC_OID, 31113, "Folk", 70, 0, 0, 0);
     drain(&mut rx);
 
-    item_auction::on_request_info(&mut world, 1, &instance_body(31113));
+    item_auction::on_request_info(&mut world, 1, &int_body(31113));
     assert_eq!(auction_infos(&drain(&mut rx)), 1);
     item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction show");
     assert_eq!(auction_infos(&drain(&mut rx)), 0, "refused while polling");
@@ -590,12 +554,7 @@ fn a_bid_past_the_bid_cap_is_told_so() {
 #[test]
 fn bidding_too_fast_is_told() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
-    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
-        &commons::config::PropertiesParser::from_content(
-            "FloodProtector.ini",
-            "FloodProtectorTransactionInterval = 10\n",
-        ),
-    );
+    set_flood_config(&mut world, "FloodProtectorTransactionInterval = 10\n");
     drain(&mut rx);
     send_ex(
         &mut world,

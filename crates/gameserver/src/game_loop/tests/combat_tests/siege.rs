@@ -35,7 +35,6 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
 /// to their nearest town (Java teleportPlayer(NotOwner, TOWN)).
 #[test]
 fn siege_start_evicts_non_owners_to_town() {
-    use model::clan::{Clan, ClanMember};
     const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = test_world();
     world.data.map_region = data::MapRegionData::load_from(ROOT).into();
@@ -46,35 +45,9 @@ fn siege_start_evicts_non_owners_to_town() {
     world.clans.insert(
         500,
         Clan {
-            id: 500,
-            name: "Owners".into(),
-            leader_id: 9002,
-            level: 5,
-            reputation_score: 0,
             castle_id: 3,
-            members: vec![ClanMember {
-                level: 40,
-                ..clan_member_p(9002)
-            }],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            members: vec![clan_leader(9002)],
+            ..test_clan(500, 9002)
         },
     );
     let _o = ingame_player(&mut world, 1, 9002, 500, 500, 0); // owner-clan member in the zone
@@ -157,7 +130,6 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
 /// resurrection, unported).
 #[test]
 fn siege_defender_respawns_at_castle_on_to_castle() {
-    use model::clan::{Clan, ClanMember};
     use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     // Town fallback: one region covering the death spot, respawn at (1000, 1000).
@@ -175,35 +147,9 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.clans.insert(
         700,
         Clan {
-            id: 700,
-            name: "Defenders".into(),
-            leader_id: 3001,
-            level: 5,
-            reputation_score: 0,
             castle_id: 3,
-            members: vec![ClanMember {
-                level: 40,
-                ..clan_member_p(3001)
-            }],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            members: vec![clan_leader(3001)],
+            ..test_clan(700, 3001)
         },
     );
     let mut siege = Siege::new(3);
@@ -237,7 +183,6 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
 
 /// Put two clanned players on castle 3's active battlefield, registered with
 /// the given siege roles. Returns the world ready for an attackability check.
-#[cfg(test)]
 fn siege_sides_world(
     a_kind: model::siege::SiegeClanType,
     b_kind: model::siege::SiegeClanType,
@@ -254,7 +199,6 @@ fn siege_sides_world_rx(
     UnboundedReceiver<bytes::Bytes>,
     UnboundedReceiver<bytes::Bytes>,
 ) {
-    use model::clan::Clan;
     use model::siege::Siege;
 
     let (mut world, ..) = test_world();
@@ -267,32 +211,8 @@ fn siege_sides_world_rx(
     world.sieges.insert(3, siege);
     for (id, leader) in [(500, 4001), (700, 4002)] {
         let clan = Clan {
-            id,
-            name: format!("Clan{id}"),
-            leader_id: leader,
-            level: 5,
-            reputation_score: 0,
-            castle_id: 0,
             members: vec![clan_leader(leader)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(id, leader)
         };
         world.clans.insert(id, clan);
     }
@@ -651,21 +571,6 @@ fn both_sides_hear_the_end_of_siege_countdown() {
     assert!(!world.sieges[&3].in_progress, "and then it is over");
 }
 
-/// Audit 1.8: neither the bell nor the end plays a sound — the pinned Java
-/// sends no `PlaySound` there.
-#[test]
-fn the_siege_bells_are_silent() {
-    let (mut world, mut rx, _attacker_rx) = owned_castle_before_the_bell();
-    crate::game_loop::siege::start_siege(&mut world, 3, 0);
-    crate::game_loop::siege::end_siege(&mut world, 3);
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::PLAY_SOUND),
-        "no PlaySound"
-    );
-}
-
 /// Audit 1.9: `teleportPlayer(NotOwner, …)` leaves a jailed player and one in
 /// observer mode where they are.
 #[test]
@@ -694,22 +599,28 @@ fn the_bell_leaves_the_jailed_and_observers_alone() {
     assert_ne!(at(&world, 4002), (510, 510), "the attacker is sent out");
 }
 
-/// Audit 1.10: the owning clan, still in the castle when the siege ends, leaves
-/// a *deactivated* combat zone: told so, but not PvP-flagged.
+/// What the owning clan, in the castle all along, gets of a whole siege: no
+/// sound at either bell — the pinned Java sends no `PlaySound` there (audit
+/// 1.8) — and at the end it leaves a *deactivated* combat zone: told so, but
+/// not PvP-flagged (audit 1.10).
 #[test]
-fn the_owners_are_not_flagged_when_the_siege_ends() {
+fn the_siege_bells_are_silent_and_the_end_flags_no_owner() {
     use data::model::components::combat::PvpState;
     let (mut world, mut rx, _attacker_rx) = owned_castle_before_the_bell();
-    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    let rang = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .any(|p| p[0] == server_packets::opcodes::PLAY_SOUND)
+    };
     drain(&mut rx);
 
-    crate::game_loop::siege::end_siege(&mut world, 3);
+    crate::game_loop::siege::start_siege(&mut world, 3, 0);
+    assert!(!rang(&drain(&mut rx)), "no PlaySound at the start");
 
+    crate::game_loop::siege::end_siege(&mut world, 3);
+    let pkts = drain(&mut rx);
+    assert!(!rang(&pkts), "none at the end");
     assert!(
-        has_system_message(
-            &drain(&mut rx),
-            server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE
-        ),
+        has_system_message(&pkts, server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE),
         "the owner hears the zone close"
     );
     assert_eq!(

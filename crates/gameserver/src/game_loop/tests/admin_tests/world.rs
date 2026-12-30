@@ -12,15 +12,7 @@ fn admin_serverinfo_runs_for_gm() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("serverinfo"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "serverinfo");
     let pkts = drain(&mut gm_rx);
     // Java's `serverinfo.htm`, tokens filled — no plain-text lines.
     let html = last_admin_html(&pkts).expect("serverinfo.htm");
@@ -32,7 +24,7 @@ fn admin_serverinfo_runs_for_gm() {
 /// instances of that template, each carrying teleport/destroy bypasses.
 #[test]
 fn admin_instance_detail_lists_live_instances() {
-    use data::instance_data::{ExitType, InstanceTemplate};
+    use data::instance_data::InstanceTemplate;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
 
@@ -42,11 +34,6 @@ fn admin_instance_detail_lists_live_instances() {
         .instance_templates
         .insert_for_test(InstanceTemplate {
             name: Some("Test Arena".into()),
-            duration_min: 30,
-            empty_destroy_min: 5,
-            enter_type: data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(100, 200, 300, 0)],
-            exit: ExitType::Origin,
             ..test_instance(900)
         });
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900)
@@ -54,24 +41,9 @@ fn admin_instance_detail_lists_live_instances() {
 
     let mut rx = ingame_player_access(&mut world, 1, 6440, 100);
     drain(&mut rx);
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("instancelist id=900"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "instancelist id=900");
 
-    let pkts = drain(&mut rx);
-    let html = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .expect("NpcHtmlMessage");
-    let mut r = commons::network::PacketReader::new(&html[1..]);
-    r.read_i32().unwrap();
-    let content = r.read_string().unwrap();
+    let content = served_html(&mut rx).expect("NpcHtmlMessage");
     assert!(
         !content.contains("My text is missing"),
         "the real detail htm was served"
@@ -93,7 +65,7 @@ fn admin_instance_detail_lists_live_instances() {
 /// `//instancecreate <t>` builds the instance and moves the GM into it (Alone).
 #[test]
 fn admin_instancecreate_enters_the_gm() {
-    use data::instance_data::{ExitType, InstanceTemplate};
+    use data::instance_data::InstanceTemplate;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     world
@@ -101,23 +73,12 @@ fn admin_instancecreate_enters_the_gm() {
         .instance_templates
         .insert_for_test(InstanceTemplate {
             name: Some("Solo".into()),
-            enter_type: data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(1000, 2000, 300, 0)],
-            exit: ExitType::Origin,
             ..test_instance(901)
         });
     let mut rx = ingame_player_access(&mut world, 1, 6441, 100);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("instancecreate 901"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "instancecreate 901");
 
     let iid = crate::game_loop::helpers::instance_of(&world, 6441);
     assert!(iid >= 1, "the GM entered a freshly-created instance");
@@ -140,7 +101,7 @@ fn admin_gmchat_broadcasts_to_gms_only() {
     drain(&mut gm2);
     drain(&mut user);
 
-    on_packet(&mut world, 1, build_admin("gmchat hello gms"));
+    gm(&mut world, 1, "gmchat hello gms");
     let say = server_packets::opcodes::SAY2;
     assert!(
         drain(&mut gm1).iter().any(|p| p[0] == say),
@@ -167,20 +128,23 @@ fn admin_announce_reaches_all_players() {
     drain(&mut u1);
     drain(&mut u2);
 
-    on_packet(&mut world, 1, build_admin("announce server restart soon"));
+    gm(&mut world, 1, "announce server restart soon");
     for rx in [&mut u1, &mut u2] {
         assert_eq!(
-            said(&drain(rx)),
+            chat_lines(&drain(rx)),
             vec![(10, "server restart soon".to_string())],
             "an ANNOUNCEMENT line"
         );
     }
-    on_packet(&mut world, 1, build_admin("announce_crit red alert"));
-    assert_eq!(said(&drain(&mut u1)), vec![(18, "red alert".to_string())]);
+    gm(&mut world, 1, "announce_crit red alert");
+    assert_eq!(
+        chat_lines(&drain(&mut u1)),
+        vec![(18, "red alert".to_string())]
+    );
 }
 
 /// The chat type and text of each `CreatureSay` in a batch.
-fn said(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
+fn chat_lines(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
     pkts.iter()
         .filter(|p| p[0] == server_packets::opcodes::SAY2)
         .filter_map(|p| {
@@ -201,64 +165,59 @@ fn said(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
 fn stored_announcements_greet_and_repeat() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    let mut gm = ingame_player_access(&mut world, 1, 7701, 100);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
     let mut user = ingame_player_access(&mut world, 2, 7702, 0);
-    drain(&mut gm);
-    on_packet(
+    drain(&mut gm_rx);
+    gm(&mut world, 1, "announces add NORMAL 0 0 0 Welcome home");
+    gm(
         &mut world,
         1,
-        build_admin("announces add NORMAL 0 0 0 Welcome home"),
+        "announces add AUTO_CRITICAL 5 10 2 Vote for us",
     );
-    on_packet(
-        &mut world,
-        1,
-        build_admin("announces add AUTO_CRITICAL 5 10 2 Vote for us"),
-    );
-    on_packet(
-        &mut world,
-        1,
-        build_admin("announces add AUTO_NORMAL 5 3 2 Too fast"),
-    );
+    gm(&mut world, 1, "announces add AUTO_NORMAL 5 3 2 Too fast");
     let ids: Vec<_> = world.announcements.by_id.keys().copied().collect();
     assert_eq!(ids, vec![1, 2], "the one under ten seconds is refused");
     drain(&mut user);
 
     crate::game_loop::upkeep::announcements::show(&world, 2, 7702);
     assert_eq!(
-        said(&drain(&mut user)),
+        chat_lines(&drain(&mut user)),
         vec![(10, "Welcome home".to_string())]
     );
 
     let mut heard = 0;
     for _ in 0..400 {
         advance_world(&mut world, 1);
-        heard += said(&drain(&mut user))
+        heard += chat_lines(&drain(&mut user))
             .iter()
             .filter(|s| *s == &(18, "Vote for us".to_string()))
             .count();
     }
     assert_eq!(heard, 2, "twice, then no more");
 
-    on_packet(
+    gm(
         &mut world,
         1,
-        build_admin("announces edit 2 AUTO_NORMAL 0 10 1 Vote now"),
+        "announces edit 2 AUTO_NORMAL 0 10 1 Vote now",
     );
-    on_packet(&mut world, 1, build_admin("announces restart 2"));
+    gm(&mut world, 1, "announces restart 2");
     advance_world(&mut world, 2);
-    assert_eq!(said(&drain(&mut user)), vec![(10, "Vote now".to_string())]);
+    assert_eq!(
+        chat_lines(&drain(&mut user)),
+        vec![(10, "Vote now".to_string())]
+    );
 
-    drain(&mut gm);
-    on_packet(&mut world, 1, build_admin("announces list"));
+    drain(&mut gm_rx);
+    gm(&mut world, 1, "announces list");
     assert!(
-        drain(&mut gm)
+        drain(&mut gm_rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
     );
-    on_packet(&mut world, 1, build_admin("announces remove 1"));
+    gm(&mut world, 1, "announces remove 1");
     assert!(!world.announcements.by_id.contains_key(&1));
     crate::game_loop::upkeep::announcements::show(&world, 2, 7702);
-    assert!(said(&drain(&mut user)).is_empty());
+    assert!(chat_lines(&drain(&mut user)).is_empty());
 }
 
 /// `//geo_pos` with no geodata loaded answers the "no geodata" line (does not
@@ -268,7 +227,7 @@ fn admin_geo_pos_no_geodata() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8910, 100);
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("geo_pos"));
+    gm(&mut world, 1, "geo_pos");
     assert_eq!(
         texts(&drain(&mut gm_rx)),
         ["There is no geodata at this position."]
@@ -284,30 +243,14 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
     let mut rx = ingame_player_access(&mut world, 1, 6495, 100);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("event_trigger 21170110 true"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "event_trigger 21170110 true");
     let got = drain(&mut rx);
     assert!(
         got.iter().any(|p| is_for(p, 0xCF, 21170110) && p[5] == 1),
         "OnEventTrigger 0xCF with the id and enabled byte"
     );
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("playmovie 101"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "playmovie 101");
     let got = drain(&mut rx);
     assert!(
         got.iter().any(|p| p.first() == Some(&0xFE)
@@ -327,9 +270,9 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
 #[test]
 fn admin_announce_screen_broadcasts_a_banner() {
     let (mut world, ..) = admin_world();
-    let mut gm = ingame_player_access(&mut world, 1, 7601, 100);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
     let mut user = ingame_player_access(&mut world, 2, 7602, 0);
-    drain(&mut gm);
+    drain(&mut gm_rx);
     drain(&mut user);
 
     /// Decode `ExShowScreenMessage`: the 11-int field block, then the text.
@@ -351,7 +294,7 @@ fn admin_announce_screen_broadcasts_a_banner() {
         Some((msg_type, position, npc_string, r.read_string()?))
     }
 
-    on_packet(&mut world, 1, build_admin("announce_screen hello world"));
+    gm(&mut world, 1, "announce_screen hello world");
     let (msg_type, position, npc_string, text) = drain(&mut user)
         .iter()
         .find_map(|p| decode_screen(p))
@@ -363,7 +306,7 @@ fn admin_announce_screen_broadcasts_a_banner() {
 
     // //announce_crit is a chat line, not a screen banner.
     drain(&mut user);
-    on_packet(&mut world, 1, build_admin("announce_crit red alert"));
+    gm(&mut world, 1, "announce_crit red alert");
     assert!(
         drain(&mut user).iter().all(|p| decode_screen(p).is_none()),
         "crit does not put a banner on screen"
@@ -407,12 +350,8 @@ fn debug_menu_renders_and_packet_toggle_works() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7141, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("debug"));
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("the Debug panel is served");
+    gm(&mut world, 1, "debug");
+    let html = served_html(&mut gm_rx).expect("the Debug panel is served");
     assert!(html.contains("Debug Menu"), "debug.htm served, got: {html}");
     assert!(
         !html.contains('%'),
@@ -423,19 +362,15 @@ fn debug_menu_renders_and_packet_toggle_works() {
         "packets button offers enabling"
     );
 
-    on_packet(&mut world, 1, build_admin("debug packets on menu"));
+    gm(&mut world, 1, "debug packets on menu");
     assert!(world.debug_packets, "packet debugging enabled");
-    let html = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("panel re-rendered");
+    let html = served_html(&mut gm_rx).expect("panel re-rendered");
     assert!(
         html.contains("admin_debug packets off menu"),
         "packets button now offers disabling"
     );
 
-    on_packet(&mut world, 1, build_admin("debug packets off"));
+    gm(&mut world, 1, "debug packets off");
     assert!(!world.debug_packets, "packet debugging disabled again");
 }
 
@@ -455,13 +390,7 @@ fn server_shutdown_countdown_and_abort() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("server_shutdown 30"));
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "server_shutdown 30");
     assert!(world.pending_shutdown.is_some(), "countdown armed");
     assert!(
         count_system_messages(&drain(&mut gm_rx)) >= 1,
@@ -481,14 +410,8 @@ fn server_shutdown_countdown_and_abort() {
 
     let stop = crate::game_loop::Shutdown::new();
     world.shutdown_signal = Some(stop.clone());
-    on_packet(&mut world, 1, build_admin("server_shutdown 60"));
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
-    on_packet(&mut world, 1, build_admin("server_abort"));
+    gm_cmd_confirmed(&mut world, "server_shutdown 60");
+    gm(&mut world, 1, "server_abort");
     assert!(
         world.pending_shutdown.is_none(),
         "abort clears the countdown"
@@ -511,7 +434,7 @@ fn server_gm_only_sends_server_status() {
         ("server_gm_only", status::STATUS_GM_ONLY),
         ("server_all", status::STATUS_AUTO),
     ] {
-        on_packet(&mut world, 1, build_admin(command));
+        gm(&mut world, 1, command);
         let mut sent = Vec::new();
         while let Ok(cmd) = link_rx.try_recv() {
             if let LoginLinkCommand::ServerStatus { attrs } = cmd {
@@ -538,7 +461,7 @@ fn tradeoff_refuses_trade_requests() {
     drain(&mut gm_rx);
     drain(&mut other_rx);
 
-    on_packet(&mut world, 1, build_admin("tradeoff on"));
+    gm(&mut world, 1, "tradeoff on");
     assert!(world.player(7901).trade_refusal);
 
     // 7902 asks 7901 to trade — refused, no pending request lands.
@@ -569,13 +492,7 @@ fn reload_config_rereads_ini() {
     let in_the_ini =
         data::config::FeatureConfig::load_from(data::DIST_GAME).allow_ride_wyvern_always;
     world.cfg.feature.allow_ride_wyvern_always = !in_the_ini; // drift from the ini
-    on_packet(&mut world, 1, build_admin("reload config"));
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
+    gm_cmd_confirmed(&mut world, "reload config");
     assert_eq!(
         world.cfg.feature.allow_ride_wyvern_always, in_the_ini,
         "the ini value is restored by the reload"
@@ -596,7 +513,7 @@ fn debug_panel_geodata_toggle_draws_grid() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7951, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("debug geodata on menu"));
+    gm(&mut world, 1, "debug geodata on menu");
     let pkts = drain(&mut gm_rx);
     let prim_count = pkts.iter().filter(|p| is_ex(p, 0x11)).count();
     assert!(
@@ -620,7 +537,7 @@ fn debug_panel_geodata_toggle_draws_grid() {
         "grid redrawn after moving"
     );
 
-    on_packet(&mut world, 1, build_admin("debug geodata off"));
+    gm(&mut world, 1, "debug geodata off");
     assert!(
         !admin::debug_draw::flags(&world, 7951).1,
         "geo flag cleared"
@@ -645,16 +562,12 @@ fn admin_geogrid_draws_and_erases_grid() {
 
     let prims = |pkts: &[Vec<u8>]| -> Vec<usize> {
         pkts.iter()
-            .filter(|p| {
-                p[0] == 0xFE
-                    && p.len() > 2
-                    && i16::from_le_bytes(p[1..3].try_into().unwrap()) == 0x11
-            })
+            .filter(|p| is_ex(p, 0x11))
             .map(|p| p.len())
             .collect()
     };
 
-    on_packet(&mut world, 1, build_admin("geogrid"));
+    gm(&mut world, 1, "geogrid");
     let drawn = prims(&drain(&mut gm_rx));
     assert!(
         drawn.len() >= 42,
@@ -671,18 +584,14 @@ fn admin_geogrid_draws_and_erases_grid() {
     );
 
     // No redraw loop: moving and letting the geo beat (15 ticks) pass is quiet.
-    world
-        .objects
-        .get_component_mut::<Position>(&7955)
-        .unwrap()
-        .x += 500;
+    world.position_mut(7955).x += 500;
     advance_ticks(&mut world, 20);
     assert!(
         prims(&drain(&mut gm_rx)).is_empty(),
         "//geogrid arms no redraw task (Java's is one-shot)"
     );
 
-    on_packet(&mut world, 1, build_admin("geogrid off"));
+    gm(&mut world, 1, "geogrid off");
     let erased = prims(&drain(&mut gm_rx));
     assert!(
         erased.len() >= 42,
@@ -742,11 +651,9 @@ fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
     add_test_npc(&mut world, 7002, 90502, "Monster", 20, 120, 0, 0);
     // A non-talkable Folk: nothing to open.
     add_test_npc(&mut world, 7003, 90503, "Folk", 20, 140, 0, 0);
-    if let Some(t) = world.data.npc_data.get(90503).cloned() {
-        let mut t = t;
-        t.talkable = false;
-        world.data.npc_data.insert_for_test(t);
-    }
+    let mut mute = world.data.npc_data.get(90503).unwrap().clone();
+    mute.talkable = false;
+    world.data.npc_data.insert_for_test(mute);
 
     // A talkable Folk whose window a script supplies.
     add_test_npc(&mut world, 7004, 90504, "Folk", 20, 160, 0, 0);
@@ -809,15 +716,7 @@ fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
     drain(&mut gm_rx);
 
     // opcode 0x2F, one dword operand: the GM's own object id.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("forge_send sc 0x2F d $oid"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "forge_send sc 0x2F d $oid");
 
     let pkts = drain(&mut gm_rx);
     let forged = pkts
@@ -840,15 +739,7 @@ fn forge_send_cs_refuses_like_java() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("forge_send cs 0x2F"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "forge_send cs 0x2F");
 
     let pkts = drain(&mut gm_rx);
     assert!(
@@ -876,15 +767,7 @@ fn playmovie_movie_holder_bookkeeping() {
     drain(&mut rx);
 
     let play = |world: &mut World, id: &str| {
-        on_packet(
-            world,
-            1,
-            [
-                vec![cop::SEND_BYPASS_BUILD_CMD],
-                build_cmd_body(&format!("playmovie {id}")),
-            ]
-            .concat(),
-        );
+        gm(world, 1, &format!("playmovie {id}"));
     };
     let in_movie = |world: &World| {
         world
@@ -944,7 +827,7 @@ fn playmovie_movie_holder_bookkeeping() {
 /// Master" screen banner before the teleport-out, like Java's AdminInstance.
 #[test]
 fn admin_instancedestroy_warns_the_players_inside() {
-    use data::instance_data::{ExitType, InstanceTemplate};
+    use data::instance_data::InstanceTemplate;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     world
@@ -952,33 +835,16 @@ fn admin_instancedestroy_warns_the_players_inside() {
         .instance_templates
         .insert_for_test(InstanceTemplate {
             name: Some("Doomed Arena".into()),
-            duration_min: 60,
-            empty_destroy_min: 5,
-            enter_type: data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(100, 200, 300, 0)],
-            exit: ExitType::Origin,
             ..test_instance(902)
         });
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902)
         .expect("template");
-    let mut gm = ingame_player_access(&mut world, 1, 6441, 100);
+    let _gm_rx = ingame_player_access(&mut world, 1, 6441, 100);
     let mut inhabitant = ingame_player_access(&mut world, 2, 6442, 0);
     crate::game_loop::space::instances::enter(&mut world, 6442, iid);
-    drain(&mut gm);
     drain(&mut inhabitant);
 
-    // `admin_instancedestroy` carries `confirmDlg="true"` — answer it.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body(&format!("instancedestroy {iid}")),
-        ]
-        .concat(),
-    );
-    const S1_3: i32 = server_packets::S1_3_MESSAGE_ID;
-    send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(S1_3, 1, 0));
+    gm_cmd_confirmed(&mut world, &format!("instancedestroy {iid}"));
 
     let pkts = drain(&mut inhabitant);
     let warned = pkts
@@ -1087,7 +953,7 @@ fn admin_setconfig_edits_the_three_live_rates() {
     world.cfg.rates.spoil_drop_chance_multiplier = 1.0;
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("config_server"));
+    gm(&mut world, 1, "config_server");
     let page = last_admin_html(&drain(&mut rx)).expect("config page");
     assert!(page.contains("Config Server Panel"));
     assert!(page.contains("Rate EXP</font> = 1"), "the value in force");
@@ -1096,7 +962,7 @@ fn admin_setconfig_edits_the_three_live_rates() {
         "each row posts back through //setconfig"
     );
 
-    on_packet(&mut world, 1, build_admin("setconfig RateXp 3"));
+    gm(&mut world, 1, "setconfig RateXp 3");
     assert_eq!(world.cfg.rates.rate_xp, 3.0, "the live rate moved");
     let after = drain(&mut rx);
     assert!(
@@ -1106,17 +972,17 @@ fn admin_setconfig_edits_the_three_live_rates() {
         "Java's `finally` re-shows the panel with the new value"
     );
 
-    on_packet(&mut world, 1, build_admin("setconfig RateSp 2.5"));
-    on_packet(&mut world, 1, build_admin("setconfig RateDropSpoil 4"));
+    gm(&mut world, 1, "setconfig RateSp 2.5");
+    gm(&mut world, 1, "setconfig RateDropSpoil 4");
     assert_eq!(world.cfg.rates.rate_sp, 2.5);
     assert_eq!(world.cfg.rates.spoil_drop_chance_multiplier, 4.0);
 
     // A parameter Java has no case for is announced and does nothing; a
     // non-numeric value is the usage line.
     drain(&mut rx);
-    on_packet(&mut world, 1, build_admin("setconfig RateDropItems 9"));
+    gm(&mut world, 1, "setconfig RateDropItems 9");
     assert_eq!(world.cfg.rates.rate_xp, 3.0, "nothing else moved");
-    on_packet(&mut world, 1, build_admin("setconfig RateXp lots"));
+    gm(&mut world, 1, "setconfig RateXp lots");
     assert_eq!(world.cfg.rates.rate_xp, 3.0, "not a number, not applied");
 }
 
@@ -1134,7 +1000,7 @@ fn admin_server_login_draws_the_management_page() {
     world.cfg.server.server_list_type = 0x01 | 0x40; // Normal+Free
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("server_login"));
+    gm(&mut world, 1, "server_login");
     let page = last_admin_html(&drain(&mut rx)).expect("login page");
     assert!(page.contains("Server Management Menu"));
     assert!(page.contains("Bartz"), "registered-as name");
@@ -1144,11 +1010,11 @@ fn admin_server_login_draws_the_management_page() {
 
     // The status commands remember what they pushed and redraw the page with
     // it — Java's `showMainPage` at the end of every branch.
-    on_packet(&mut world, 1, build_admin("server_gm_only"));
+    gm(&mut world, 1, "server_gm_only");
     let page = last_admin_html(&drain(&mut rx)).expect("page redrawn");
     assert!(page.contains("Gm Only"), "the pushed status is shown back");
 
-    on_packet(&mut world, 1, build_admin("server_max_player 42"));
+    gm(&mut world, 1, "server_max_player 42");
     assert_eq!(world.login.max_players, 42);
     assert!(
         last_admin_html(&drain(&mut rx))
@@ -1170,15 +1036,7 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
     let _second = ingame_player_access(&mut world, 2, 7703, 0);
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("find_dualbox"),
-        ]
-        .concat(),
-    );
+    gm(&mut world, 1, "find_dualbox");
 
     let packets = drain(&mut gm_rx);
     let html = last_admin_html(&packets).expect("the dualbox panel is sent as html");

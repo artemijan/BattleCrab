@@ -32,78 +32,57 @@ fn admin_ride_and_unride() {
 
 /// Java `AdminRide`'s `isMounted() || hasSummon()` gate runs before *every*
 /// `//ride_*` branch — including the transform-based `//ride_horse` — and
-/// `AdminTransform` refuses a mounted target with SM 2063: a strider rider
-/// can't stack a horse or a polymorph on top of the mount.
+/// `AdminTransform` refuses a mounted target with SM 2063 and one **in water**
+/// (`player.isInWater()`) with SM 2060: neither a horse nor a polymorph goes on
+/// top of a strider. The water gate had no reader until the water/swim work
+/// landed; the marker outlived its own blocker.
 #[test]
-fn admin_mounted_blocks_horse_and_transform() {
+fn a_rider_and_a_swimmer_cannot_transform() {
+    use server_packets::sm_ids::{
+        YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER,
+        YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET,
+    };
+    const GM: i32 = 8925;
     let (mut world, ..) = admin_world();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8925, 100);
-    drain(&mut gm_rx);
+    let mut rx = ingame_player_access(&mut world, 1, GM, 100);
+    // `//transform` needs a player target: the GM targets itself.
+    world.objects.add_components(&GM, TargetRef(Some(GM)));
+    let mut refused_with = |world: &mut World, command: &str, why: Option<i16>| {
+        drain(&mut rx);
+        gm(world, 1, command);
+        assert_eq!(world.player(GM).transform_id, 0, "{command} refused");
+        if let Some(why) = why {
+            assert!(has_sm(&drain(&mut rx), why), "{command}: says why");
+        }
+    };
 
     gm(&mut world, 1, "ride_strider");
-    assert_eq!(world.player(8925).mount_type, 1, "on the strider");
+    assert_eq!(world.player(GM).mount_type, 1, "on the strider");
+    refused_with(&mut world, "ride_horse", None);
+    refused_with(
+        &mut world,
+        "transform 106",
+        Some(YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET),
+    );
+    assert_eq!(world.player(GM).mount_type, 1, "mount untouched");
+    gm(&mut world, 1, "unride");
 
-    gm(&mut world, 1, "ride_horse");
-    {
-        let p = world.player(8925);
-        assert_eq!(p.transform_id, 0, "horse refused while mounted");
-        assert_eq!(p.mount_type, 1, "still on the strider");
-    }
-
-    // `//transform` needs a player target: the GM targets itself.
-    world.objects.add_components(&8925, TargetRef(Some(8925)));
-    gm(&mut world, 1, "transform 106");
-    let p = world.player(8925);
-    assert_eq!(p.transform_id, 0, "//transform refused while mounted");
-    assert_eq!(p.mount_type, 1, "mount untouched");
-}
-
-/// `//transform` refuses **in water** (Java `player.isInWater()` → SM 2060).
-///
-/// The gate had no reader until `position::move_to::is_in_water` landed with the
-/// water/swim work; the marker outlived its own blocker.
-#[test]
-fn admin_transform_refused_in_water() {
-    let (mut world, ..) = admin_world();
-    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
-    let mut rx = ingame_player_access(&mut world, 1, 8925, 100);
-    drain(&mut rx);
-
-    world.cfg.general.allow_water = true;
     // A water zone over the GM, then the revalidation Java runs on movement —
     // `checkWaterState` is what starts the drowning task, and that task (not
     // the zone) is what `Player.isInWater()` reports.
-    insert_zone(
-        &mut world,
-        data::zone_data::ZoneKind::Water,
-        -1000,
-        1000,
-        -1000,
-        1000,
-    );
-    // Go through `revalidate_zone`, not `check_water_state` directly: since
-    // the hot-paths work the latter reads the cached `ZoneFlags` mask that
-    // revalidation writes, rather than walking the zone grid itself.
-    zones::revalidate_zone(&mut world, 8925, true);
+    world.cfg.general.allow_water = true;
+    let water = data::zone_data::ZoneKind::Water;
+    insert_zone(&mut world, water, -1000, 1000, -1000, 1000);
+    zones::revalidate_zone(&mut world, GM, true);
     assert!(
-        crate::game_loop::space::water::is_drowning_task_active(&world, 8925),
+        crate::game_loop::space::water::is_drowning_task_active(&world, GM),
         "fixture must actually be drowning for this to mean anything"
     );
-    drain(&mut rx);
-
-    // `//transform` needs a player target: the GM targets itself.
-    world.objects.add_components(&8925, TargetRef(Some(8925)));
-    gm(&mut world, 1, "transform 106");
-    assert_eq!(
-        world.player(8925).transform_id,
-        0,
-        "//transform refused in water"
-    );
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER),
-        "and says why"
+    refused_with(
+        &mut world,
+        "transform 106",
+        Some(YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER),
     );
 }
 

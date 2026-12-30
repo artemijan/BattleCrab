@@ -61,36 +61,33 @@ fn restart_stores_player_and_returns_to_lobby() {
     );
 }
 
-/// Logout: the player is stored + removed and the client gets `LeaveWorld`;
-/// dropping the session is what closes the socket.
+/// Either way out stores the player, removes it and drops the session. Logout
+/// answers with `LeaveWorld`; dropping the session is what closes the socket.
+/// An unexpected disconnect is Java's `GameClient.onDisconnection` →
+/// `Disconnection.storeMe().deleteMe()`.
 #[test]
-fn logout_stores_player_and_sends_leave_world() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
+fn logout_and_disconnect_store_and_remove_the_player() {
+    for logout in [true, false] {
+        let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+        let mut rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
+        if logout {
+            handle_logout(&mut world, 1);
+        } else {
+            on_disconnect(&mut world, 1);
+        }
 
-    handle_logout(&mut world, 1);
-
-    assert_eq!(expect_store_player(&mut db_rx).base.object_id, 5002);
-    assert_eq!(world.objects.count::<Player>(), 0);
-    assert!(world.clients.is_empty(), "session dropped → socket closes");
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::LOG_OUT_OK
-    );
-}
-
-/// An unexpected disconnect while in game persists the player too (Java
-/// `GameClient.onDisconnection` → `Disconnection.storeMe().deleteMe()`).
-#[test]
-fn disconnect_stores_ingame_player() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let _out_rx = ingame_player(&mut world, 1, 5003, 100, 200, 0);
-
-    on_disconnect(&mut world, 1);
-
-    assert_eq!(expect_store_player(&mut db_rx).base.object_id, 5003);
-    assert_eq!(world.objects.count::<Player>(), 0);
-    assert!(world.clients.is_empty());
+        let label = if logout { "logout" } else { "disconnect" };
+        let save = expect_store_player(&mut db_rx);
+        assert_eq!(save.base.object_id, 5002, "{label}");
+        assert_eq!(world.objects.count::<Player>(), 0, "{label}");
+        assert!(world.clients.is_empty(), "{label}: session dropped");
+        if logout {
+            assert_eq!(
+                rx.try_recv().unwrap()[0],
+                server_packets::opcodes::LOG_OUT_OK
+            );
+        }
+    }
 }
 
 /// `Disconnection.onDisconnection`: a client that drops while its player may

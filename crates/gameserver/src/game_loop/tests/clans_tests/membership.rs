@@ -26,37 +26,36 @@ fn clan_create_guards_and_success() {
     // Level < 10.
     create(&mut world, 1, "Myclan");
     let pkts = drain(&mut a_rx);
-    assert!(
-        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
-        )
-    );
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::YOU_DO_NOT_MEET_THE_CRITERIA_IN_ORDER_TO_CREATE_A_CLAN
+    ));
 
     world.player_mut(3001).level = 10;
 
     // Name with a space arrives as two tokens → invalid.
     create(&mut world, 1, "My clan");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_NAME_IS_INVALID)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::CLAN_NAME_IS_INVALID
+    ));
     // Non-alphanumeric.
     create(&mut world, 1, "Cl@n");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_NAME_IS_INVALID)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::CLAN_NAME_IS_INVALID
+    ));
     // Too short / too long.
     create(&mut world, 1, "C");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_NAME_IS_INVALID)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::CLAN_NAME_IS_INVALID
+    ));
     create(&mut world, 1, "Averyveryverylongclanname");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_NAME_S_LENGTH_IS_INCORRECT)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::CLAN_NAME_S_LENGTH_IS_INCORRECT
+    ));
     // Recreate cooldown.
     world
         .objects
@@ -64,10 +63,10 @@ fn clan_create_guards_and_success() {
         .unwrap()
         .clan_create_expiry_time = i64::MAX;
     create(&mut world, 1, "Myclan");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_MUST_WAIT_10_DAYS_BEFORE_CREATING_A_NEW_CLAN)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_MUST_WAIT_10_DAYS_BEFORE_CREATING_A_NEW_CLAN
+    ));
     world.player_mut(3001).clan_create_expiry_time = 0;
 
     // Success.
@@ -97,10 +96,10 @@ fn clan_create_guards_and_success() {
         pkts.iter()
             .any(|p| p[0] == server_packets::opcodes::PLEDGE_SHOW_MEMBER_LIST_UPDATE)
     );
-    assert!(
-        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOUR_CLAN_HAS_BEEN_CREATED)
-    );
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::YOUR_CLAN_HAS_BEEN_CREATED
+    ));
     assert!(
         pkts.iter().any(|p| p[0] == 0x32),
         "fresh UserInfo with the clan id"
@@ -116,19 +115,19 @@ fn clan_create_guards_and_success() {
 
     // Already in a clan.
     create(&mut world, 1, "Another");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_FAILED_TO_CREATE_A_CLAN)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_FAILED_TO_CREATE_A_CLAN
+    ));
 
     // Second player: the name is taken (case-insensitive).
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     world.player_mut(3002).level = 10;
     create(&mut world, 2, "MYCLAN");
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_ALREADY_EXISTS)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::S1_ALREADY_EXISTS
+    ));
 }
 
 /// ClanMaster dialog navigation: `Quest ClanMaster <page>` events render
@@ -265,32 +264,8 @@ fn clan_roster_notifications_and_chat() {
     world.clans.insert(
         clan_id,
         Clan {
-            id: clan_id,
-            name: "Testers".into(),
-            leader_id: 3001,
-            level: 0,
-            reputation_score: 0,
-            castle_id: 0,
             members: vec![clan_member_p(3001), clan_member_p(3002)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
+            ..test_clan(clan_id, 3001)
         },
     );
     for oid in [3001, 3002] {
@@ -358,10 +333,10 @@ fn clan_roster_notifications_and_chat() {
         3,
         &say2_body("hail", data::enums::ChatType::Clan.client_id(), None),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_ARE_NOT_IN_A_CLAN)
-    );
+    assert!(has_sm(
+        &drain(&mut c_rx),
+        server_packets::sm_ids::YOU_ARE_NOT_IN_A_CLAN
+    ));
 
     // B leaves the world: offline ping to A.
     store_and_remove_player(&mut world, 3002);
@@ -386,136 +361,134 @@ fn clan_roster_notifications_and_chat() {
     );
 }
 
-fn oust_body(name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.into_bytes()
+/// A (3001) leads clan 5000, B (3002) has no clan, C (3003) is a plain member
+/// of clan 5001. Their queues are empty.
+fn inviting() -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 3]) {
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let mut rxs = [1, 2, 3].map(|n| ingame_player(&mut world, n, 3000 + n as i32, 0, 0, 0));
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3004, 3003]);
+    drain_db(&mut db_rx);
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    (world, db_rx, rxs)
 }
 
-/// Invite guards (Java `checkClanJoinCondition` order), decline, and the full
-/// accept burst: JoinPledge + roster + info/count broadcasts + SMs + persistence.
+/// The refusals of an invite (Java `checkClanJoinCondition` order).
 #[test]
-fn clan_invite_guards_decline_and_accept() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    drain_db(&mut db_rx);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-
-    // Wrong target: the object id is not an online player.
-    clans::handle_request_join_pledge(&mut world, 1, &invite_body(9999, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
-    );
-
-    // Self-invite.
-    clans::handle_request_join_pledge(&mut world, 1, &invite_body(3001, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN)
-    );
-
-    // No CL_JOIN_CLAN privilege: a plain member inviting.
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    install_clan(&mut world, 5001, &[3004, 3003]); // 3003 is a plain member of another clan
-    clans::handle_request_join_pledge(&mut world, 3, &invite_body(3002, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT)
-    );
-
-    // Target already clanned.
-    clans::handle_request_join_pledge(&mut world, 1, &invite_body(3003, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_IS_ALREADY_A_MEMBER_OF_ANOTHER_CLAN)
-    );
-
-    // Target under the rejoin penalty.
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_join_expiry_time = i64::MAX;
-    clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN
-        )
-    );
-    world.player_mut(3002).clan_join_expiry_time = 0;
-
-    // Clan under the post-oust penalty.
-    world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = i64::MAX;
-    clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER
-        )
-    );
-    world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = 0;
-
-    // Clan full (level 1 main pledge caps at 15).
-    for i in 0..14 {
-        let cm = clan_member(8000 + i, &format!("F{i}"));
-        world.clans.get_mut(&5000).unwrap().members.push(cm);
+fn clan_invite_guards() {
+    use server_packets::sm_ids as sm;
+    type SetUp = fn(&mut World);
+    let nothing: SetUp = |_| {};
+    let cases: [(&str, u32, i32, SetUp, i16); 7] = [
+        (
+            "not an online player",
+            1,
+            9999,
+            nothing,
+            sm::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+        ),
+        (
+            "oneself",
+            1,
+            3001,
+            nothing,
+            sm::YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN,
+        ),
+        (
+            "no CL_JOIN_CLAN privilege",
+            3,
+            3002,
+            nothing,
+            sm::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+        ),
+        (
+            "already in a clan",
+            1,
+            3003,
+            nothing,
+            sm::S1_IS_ALREADY_A_MEMBER_OF_ANOTHER_CLAN,
+        ),
+        (
+            "the target's rejoin penalty",
+            1,
+            3002,
+            |world| world.player_mut(3002).clan_join_expiry_time = i64::MAX,
+            sm::C1_CANNOT_JOIN_THE_CLAN_BECAUSE_ONE_DAY_HAS_NOT_YET_PASSED_SINCE_THEY_LEFT_ANOTHER_CLAN,
+        ),
+        (
+            "the clan's penalty after an oust",
+            1,
+            3002,
+            |world| world.clans.get_mut(&5000).unwrap().char_penalty_expiry_time = i64::MAX,
+            sm::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
+        ),
+        (
+            "a full clan: 15 in the main pledge at level 1",
+            1,
+            3002,
+            |world| pad_clan(world, 5000, 15),
+            sm::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
+        ),
+    ];
+    for (label, client, target, set_up, expected) in cases {
+        let (mut world, _db_rx, mut rxs) = inviting();
+        set_up(&mut world);
+        clans::handle_request_join_pledge(&mut world, client, &invite_body(target, 0));
+        let pkts = drain(&mut rxs[client as usize - 1]);
+        assert!(has_sm(&pkts, expected), "{label}");
+        assert!(
+            crate::game_loop::party::partner_request(&world, 3000 + client as i32).is_none(),
+            "{label}: nobody was asked"
+        );
     }
-    clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME
-        )
-    );
-    world
-        .clans
-        .get_mut(&5000)
-        .unwrap()
-        .members
-        .retain(|m| m.char_id < 8000);
+}
 
-    // Valid invite → AskJoinPledge on B, the request slot armed on both sides.
+/// An invite asks the target and holds both sides busy; a "no" tells both and
+/// frees them.
+#[test]
+fn a_declined_clan_invite_frees_both_sides() {
+    use crate::game_loop::party::partner_request;
+    let (mut world, _db_rx, [mut a_rx, mut b_rx, _c_rx]) = inviting();
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
-    let pkts = drain(&mut b_rx);
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::ASK_JOIN_PLEDGE)
-    );
-    assert!(crate::game_loop::party::partner_request(&world, 3001).is_some());
-    assert!(crate::game_loop::party::partner_request(&world, 3002).is_some());
+    assert!(has_opcode(
+        &drain(&mut b_rx),
+        server_packets::opcodes::ASK_JOIN_PLEDGE
+    ));
+    assert!(partner_request(&world, 3001).is_some());
+    assert!(partner_request(&world, 3002).is_some());
 
     // A second invite while the slot is busy → "on another task".
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER)
-    );
-
-    // Decline: both sides notified, slots freed.
-    clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(0));
-    assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-        &server_packets::sm_ids::YOU_DIDN_T_RESPOND_TO_S1_S_INVITATION_JOINING_HAS_BEEN_CANCELLED
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER
     ));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::S1_DID_NOT_RESPOND_INVITATION_TO_THE_CLAN_HAS_BEEN_CANCELLED
-        )
-    );
-    assert!(crate::game_loop::party::partner_request(&world, 3001).is_none());
-    assert!(crate::game_loop::party::partner_request(&world, 3002).is_none());
 
-    // Accept: the join burst.
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_join_expiry_time = 0;
+    clans::handle_request_answer_join_pledge(&mut world, 2, &int_body(0));
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOU_DIDN_T_RESPOND_TO_S1_S_INVITATION_JOINING_HAS_BEEN_CANCELLED
+    ));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::S1_DID_NOT_RESPOND_INVITATION_TO_THE_CLAN_HAS_BEEN_CANCELLED
+    ));
+    assert!(partner_request(&world, 3001).is_none());
+    assert!(partner_request(&world, 3002).is_none());
+}
+
+/// The accept burst: JoinPledge + roster + info/count broadcasts + SMs +
+/// persistence.
+#[test]
+fn an_accepted_clan_invite_joins_and_tells_both_sides() {
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx, _c_rx]) = inviting();
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
+    drain(&mut a_rx);
     drain(&mut b_rx);
     drain_db(&mut db_rx);
-    clans::handle_request_answer_join_pledge(&mut world, 2, &answer_body(1));
+    clans::handle_request_answer_join_pledge(&mut world, 2, &int_body(1));
 
     let b = world.player(3002);
     assert_eq!((b.clan_id, b.clan_privs, b.clan_leader), (5000, 0, false));
@@ -545,10 +518,10 @@ fn clan_invite_guards_decline_and_accept() {
             .iter()
             .any(|p| p[0] == server_packets::opcodes::PLEDGE_SHOW_INFO_UPDATE)
     );
-    assert!(
-        ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_JOINED_THE_CLAN)
-    );
+    assert!(has_sm(
+        &a_pkts,
+        server_packets::sm_ids::S1_HAS_JOINED_THE_CLAN
+    ));
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(
         c,
@@ -580,39 +553,38 @@ fn clan_withdraw_and_oust() {
     // Clanless player withdrawing.
     let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
     clans::handle_request_withdrawal_pledge(&mut world, 3);
-    assert!(
-        ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION
-        )
-    );
+    assert!(has_sm(
+        &drain(&mut c_rx),
+        server_packets::sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION
+    ));
 
     // The leader cannot withdraw.
     clans::handle_request_withdrawal_pledge(&mut world, 1);
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::A_CLAN_LEADER_CANNOT_WITHDRAW_FROM_THEIR_OWN_CLAN)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::A_CLAN_LEADER_CANNOT_WITHDRAW_FROM_THEIR_OWN_CLAN
+    ));
 
     // A member in combat cannot withdraw / be dismissed.
     combat::refresh_attack_stance(&mut world, 3002);
     clans::handle_request_withdrawal_pledge(&mut world, 2);
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CANNOT_LEAVE_A_CLAN_WHILE_ENGAGED_IN_COMBAT)
-    );
-    clans::handle_request_oust_pledge_member(&mut world, 1, &oust_body("P3002"));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::A_CLAN_MEMBER_MAY_NOT_BE_DISMISSED_DURING_COMBAT)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOU_CANNOT_LEAVE_A_CLAN_WHILE_ENGAGED_IN_COMBAT
+    ));
+    clans::handle_request_oust_pledge_member(&mut world, 1, &name_body("P3002"));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::A_CLAN_MEMBER_MAY_NOT_BE_DISMISSED_DURING_COMBAT
+    ));
     world.tick += 10_000; // combat stance expires
 
     // Self-oust.
-    clans::handle_request_oust_pledge_member(&mut world, 1, &oust_body("P3001"));
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CANNOT_DISMISS_YOURSELF)
-    );
+    clans::handle_request_oust_pledge_member(&mut world, 1, &name_body("P3001"));
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_CANNOT_DISMISS_YOURSELF
+    ));
 
     // Withdraw: penalty stamped, roster shrinks, both sides messaged.
     clans::handle_request_withdrawal_pledge(&mut world, 2);
@@ -632,10 +604,10 @@ fn clan_withdraw_and_oust() {
         &server_packets::sm_ids::AFTER_LEAVING_OR_HAVING_BEEN_DISMISSED_FROM_A_CLAN_YOU_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_JOINING_ANOTHER_CLAN
     ));
     let a_pkts = drain(&mut a_rx);
-    assert!(
-        ids_after_opcode(&a_pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_HAS_WITHDRAWN_FROM_THE_CLAN)
-    );
+    assert!(has_sm(
+        &a_pkts,
+        server_packets::sm_ids::S1_HAS_WITHDRAWN_FROM_THE_CLAN
+    ));
     assert!(
         a_pkts
             .iter()
@@ -655,7 +627,7 @@ fn clan_withdraw_and_oust() {
         .unwrap()
         .members
         .push(clan_member_p(3005));
-    clans::handle_request_oust_pledge_member(&mut world, 1, &oust_body("P3005"));
+    clans::handle_request_oust_pledge_member(&mut world, 1, &name_body("P3005"));
     assert!(world.clans[&5000].member(3005).is_none());
     assert!(
         world.clans[&5000].char_penalty_expiry_time > 0,
@@ -699,10 +671,10 @@ fn clan_dissolve_and_recover() {
 
     // A non-leader asking for dissolution.
     bypass(&mut world, 2, "dissolve_clan");
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
+    ));
 
     // The leader: stamp + persistence + the scheduled removal armed.
     bypass(&mut world, 1, "dissolve_clan");
@@ -714,11 +686,10 @@ fn clan_dissolve_and_recover() {
 
     // Asking again while pending.
     bypass(&mut world, 1, "dissolve_clan");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN
-        )
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN
+    ));
 
     // Recover: the stamp is zeroed and a firing task no-ops.
     bypass(&mut world, 1, "recover_clan");
@@ -737,10 +708,10 @@ fn clan_dissolve_and_recover() {
     assert!(!world.clans.contains_key(&5000));
     assert_eq!(world.player(3001).clan_id, 0);
     assert_eq!(world.player(3002).clan_id, 0);
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::CLAN_HAS_DISPERSED)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::CLAN_HAS_DISPERSED
+    ));
     assert!(
         drain(&mut b_rx)
             .iter()
@@ -778,19 +749,27 @@ fn delegated_leader_transfer() {
         );
     };
 
+    // No name: asked for one, before even the leader check.
+    drain(&mut b_rx);
+    clans::handle_change_clan_leader(&mut world, 2, 3002, 0, "");
+    assert_eq!(
+        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        [server_packets::sm_ids::PLEASE_CREATE_YOUR_CLAN_NAME]
+    );
+
     // Non-leader.
     bypass(&mut world, 2, "change_clan_leader P3001");
-    assert!(
-        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT)
-    );
+    assert!(has_sm(
+        &drain(&mut b_rx),
+        server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
+    ));
 
     // Unknown member.
     bypass(&mut world, 1, "change_clan_leader Nobody");
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::S1_DOES_NOT_EXIST)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::S1_DOES_NOT_EXIST
+    ));
 
     // Success: stamp + persist + html.
     bypass(&mut world, 1, "change_clan_leader P3002");
@@ -874,131 +853,47 @@ const GLUDIO_CIRCLET: i32 = 6838;
 
 /// **Leaving a castle-owning clan costs you the circlet** (Java
 /// `Clan.removeClanMember` → `removeCirclet(exMember, getCastleId())`, gated on
-/// `RemoveCastleCirclets`).
+/// `RemoveCastleCirclets`). A clan without a castle has id 0, which maps to no
+/// circlet: the leaver keeps one from elsewhere.
 #[test]
 fn leaving_a_castle_owning_clan_takes_the_circlet() {
-    use crate::game_loop::siege::treasury::circlet_of;
+    for (label, remove, castle_id, left) in [
+        ("leaves with the clan", true, 1, 0),
+        ("kept with the config off", false, 1, 1),
+        ("no castle, nothing taken", true, 0, 1),
+    ] {
+        let (mut world, ..) = quest_test_world();
+        world.cfg.character.remove_castle_circlets = remove;
+        let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+        add_quest_items(&mut world, &[(GLUDIO_CIRCLET, "Circlet of Gludio", false)]);
+        inventory::add_inventory_item(&mut world, 3001, GLUDIO_CIRCLET, 1);
+        let clan = Clan {
+            castle_id,
+            members: vec![clan_member_p(3001)],
+            ..test_clan(700, 3001)
+        };
+        world.clans.insert(700, clan);
+        assert_eq!(item_count(&world, 3001, GLUDIO_CIRCLET), 1, "{label}");
 
-    let (mut world, ..) = quest_test_world();
-    world.cfg.character.remove_castle_circlets = true;
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    add_quest_items(&mut world, &[(GLUDIO_CIRCLET, "Circlet of Gludio", false)]);
-    inventory::add_inventory_item(&mut world, 3001, GLUDIO_CIRCLET, 1);
-
-    // A clan that owns Gludio, with 3001 on the roster.
-    let mut clan = castle_owning_clan(700);
-    clan.castle_id = 1;
-    clan.members.push(model::clan::ClanMember {
-        level: 20,
-        ..clan_member_p(3001)
-    });
-    world.clans.insert(700, clan);
-
-    assert_eq!(circlet_of(1), GLUDIO_CIRCLET, "Gludio's circlet id");
-    assert_eq!(
-        item_count(&world, 3001, GLUDIO_CIRCLET),
-        1,
-        "worn before leaving"
-    );
-
-    clans::remove_clan_member(&mut world, 700, 3001, 0);
-    assert_eq!(
-        item_count(&world, 3001, GLUDIO_CIRCLET),
-        0,
-        "the circlet leaves with the clan"
-    );
+        clans::remove_clan_member(&mut world, 700, 3001, 0);
+        assert!(world.clans[&700].member(3001).is_none(), "{label}: left");
+        assert_eq!(item_count(&world, 3001, GLUDIO_CIRCLET), left, "{label}");
+    }
 }
 
-/// **With `RemoveCastleCirclets` off, the circlet stays** — Java gates both
-/// call sites on that flag, so an operator can let members keep them.
+/// `_castleCirclets`: one circlet for each of the nine castles, none for id 0
+/// or past the end, as Java's bounds check has it.
 #[test]
-fn the_circlet_survives_when_the_config_says_so() {
-    let (mut world, ..) = quest_test_world();
-    world.cfg.character.remove_castle_circlets = false;
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    add_quest_items(&mut world, &[(GLUDIO_CIRCLET, "Circlet of Gludio", false)]);
-    inventory::add_inventory_item(&mut world, 3001, GLUDIO_CIRCLET, 1);
-
-    let mut clan = castle_owning_clan(701);
-    clan.castle_id = 1;
-    clan.members.push(model::clan::ClanMember {
-        level: 20,
-        ..clan_member_p(3001)
-    });
-    world.clans.insert(701, clan);
-
-    clans::remove_clan_member(&mut world, 701, 3001, 0);
-    assert_eq!(
-        item_count(&world, 3001, GLUDIO_CIRCLET),
-        1,
-        "config off: the circlet is kept"
-    );
-}
-
-/// A clan with **no** castle has id 0, which maps to "no circlet" — so an
-/// ordinary clan leaver keeps whatever headgear they own.
-#[test]
-fn a_castleless_clan_takes_nothing() {
+fn every_castle_has_a_circlet_of_its_own() {
     use crate::game_loop::siege::treasury::circlet_of;
     assert_eq!(circlet_of(0), 0, "no castle, no circlet");
-    assert_eq!(circlet_of(10), 0, "out of range, as Java's bounds check is");
-    // The nine real castles all map to a distinct item.
-    let ids: Vec<i32> = (1..=9).map(circlet_of).collect();
+    assert_eq!(circlet_of(1), GLUDIO_CIRCLET);
+    assert_eq!(circlet_of(10), 0, "out of range");
+    let mut ids: Vec<i32> = (1..=9).map(circlet_of).collect();
     assert!(ids.iter().all(|&i| i != 0), "every castle has one: {ids:?}");
-    let mut sorted = ids.clone();
-    sorted.sort_unstable();
-    sorted.dedup();
-    assert_eq!(sorted.len(), 9, "and they are distinct: {ids:?}");
-
-    let (mut world, ..) = quest_test_world();
-    world.cfg.character.remove_castle_circlets = true;
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    add_quest_items(&mut world, &[(GLUDIO_CIRCLET, "Circlet of Gludio", false)]);
-    inventory::add_inventory_item(&mut world, 3001, GLUDIO_CIRCLET, 1);
-    let mut clan = castle_owning_clan(702);
-    clan.castle_id = 0;
-    clan.members.push(clan_member_p(3001));
-    world.clans.insert(702, clan);
-
-    clans::remove_clan_member(&mut world, 702, 3001, 0);
-    assert!(world.clans[&702].member(3001).is_none(), "they did leave");
-    assert_eq!(
-        item_count(&world, 3001, GLUDIO_CIRCLET),
-        1,
-        "a circlet from elsewhere is kept"
-    );
-}
-
-/// A minimal clan for the circlet tests.
-fn castle_owning_clan(id: i32) -> Clan {
-    Clan {
-        id,
-        name: format!("Clan{id}"),
-        leader_id: 3001,
-        level: 5,
-        reputation_score: 0,
-        castle_id: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
-        ally_id: 0,
-        ally_name: String::new(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
-    }
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 9, "and they are distinct: {ids:?}");
 }
 
 /// **The pledge windows carry the clan's castle, hall and war state** (Java
@@ -1067,10 +962,10 @@ fn clan_invite_by_name() {
         network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
         &ask_by_name_body("Nobody", 0),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET)
-    );
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET
+    ));
 
     send_ex(
         &mut world,
@@ -1082,4 +977,53 @@ fn clan_invite_by_name() {
         &drain(&mut b_rx),
         server_packets::opcodes::ASK_JOIN_PLEDGE
     ));
+}
+
+/// `Clan.setNewLeader`: the new leader holds `enableAll()` (the 24-bit
+/// complete mask, not every bit), the clan window is reset, and the message
+/// names the successor from the roster even when he is offline.
+#[test]
+fn a_leader_handover_resets_the_clan_window_and_names_the_successor() {
+    let (mut world, _db, _l) = quest_test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3002, 3009]);
+    drain(&mut rx);
+
+    assert!(clans::force_new_leader(&mut world, 5000, 3002));
+    assert_eq!(
+        world.player(3002).clan_privs,
+        model::clan::ALL_CLAN_PRIVILEGES
+    );
+    let pkts = drain(&mut rx);
+    assert!(
+        pkts.contains(&server_packets::pledge_show_member_list_delete_all()),
+        "broadcastClanStatus"
+    );
+
+    drain(&mut rx);
+    assert!(clans::force_new_leader(&mut world, 5000, 3009));
+    let named = drain(&mut rx).into_iter().any(|p| {
+        p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+            && i16::from_le_bytes([p[1], p[2]])
+                == server_packets::sm_ids::CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1
+            && contains_utf16(&p, "P3009")
+    });
+    assert!(named, "the offline successor is named");
+}
+
+/// `AltClanLeaderInstantActivation`: the village master hands the clan over
+/// at once instead of stamping a nominee.
+#[test]
+fn instant_activation_hands_the_clan_over_at_once() {
+    let (mut world, _db, _l) = quest_test_world();
+    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3002]);
+    world.cfg.character.alt_clan_leader_instant_activation = true;
+    clans::handle_change_clan_leader(&mut world, 1, 3001, 0, "P3002");
+    let clan = &world.clans[&5000];
+    assert_eq!(clan.leader_id, 3002);
+    assert_eq!(clan.new_leader_id, 0);
+    assert!(world.player(3002).clan_leader);
 }

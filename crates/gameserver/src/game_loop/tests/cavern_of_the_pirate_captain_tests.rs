@@ -1,7 +1,7 @@
 //! The Cavern of the Pirate Captain: the candles, Zaken and his jewels.
 
 use super::*;
-use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{PLAYER, RAID, appear, npc_here, open_chat, raid};
@@ -13,13 +13,8 @@ const ELAPSED_TIME: i32 = 1911119;
 const DAY: [i32; 5] = [29176, 29023, 29024, 29027, 29026];
 const DIFFICULT: [i32; 5] = [29181, 29182, 29183, 29185, 29184];
 
-fn living(world: &World, npc: i32) -> usize {
-    let all = world.npcs_with_id(npc);
-    all.iter().filter(|&&o| !is_dead(world, o)).count()
-}
-
 fn crew(world: &World, ids: &[i32; 5]) -> [usize; 5] {
-    ids.map(|id| living(world, id))
+    ids.map(|id| living(world, id).len())
 }
 
 /// The raid is in, and Zaken hides in `room` of the fifteen.
@@ -31,7 +26,7 @@ fn inside(button: &str, room: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i
     let id = instance_of(&world, PLAYER);
     assert_ne!(id, 0);
     world.instances.set_var(id, "zakenRoom", i64::from(room));
-    assert_eq!(living(&world, 32705), 36);
+    assert_eq!(living(&world, 32705).len(), 36);
     (world, rx, id)
 }
 
@@ -52,7 +47,7 @@ fn glow(world: &World, candle: i32) -> i32 {
     world.comp::<model::npc::Npc>(candle).display_effect
 }
 
-fn has_line(rx: &mut UnboundedReceiver<bytes::Bytes>, line: i32) -> usize {
+fn count_line(rx: &mut UnboundedReceiver<bytes::Bytes>, line: i32) -> usize {
     let line = line.to_le_bytes();
     drain(rx)
         .iter()
@@ -72,7 +67,7 @@ const CORNERS: [(i32, i32, i32); 4] = [
 fn the_candles_lead_to_zaken() {
     for (button, ids, speaks) in [("enter60", DAY, 0), ("enter83", DIFFICULT, 1)] {
         let (mut world, mut rx, id) = inside(button, 7);
-        assert_eq!(has_line(&mut rx, ELAPSED_TIME), 1, "the clock");
+        assert_eq!(count_line(&mut rx, ELAPSED_TIME), 1, "the clock");
         // The same corner two floors lower is no corner of his.
         let red = light(&mut world, (54325, 219095, -3498));
         open_chat(&mut world, red);
@@ -92,14 +87,14 @@ fn the_candles_lead_to_zaken() {
             pass(&mut world, 1);
         }
         pass(&mut world, 10);
-        assert_eq!(living(&world, ids[0]), 0, "three are not enough");
+        assert_eq!(living(&world, ids[0]).len(), 0, "three are not enough");
         drain(&mut rx);
         let blue = light(&mut world, CORNERS[3]);
         pass(&mut world, 5);
         assert_eq!(glow(&world, blue), 3);
         pass(&mut world, 2);
         assert_eq!(crew(&world, &ids), [1, 2, 1, 2, 2]);
-        assert_eq!(has_line(&mut rx, 1800867), speaks, "F234");
+        assert_eq!(count_line(&mut rx, 1800867), speaks, "F234");
         let zaken = world.npcs_with_id(ids[0])[0];
         // He goes for the player at once.
         let (x, y, z) = pos_of(&world, zaken).unwrap();
@@ -161,6 +156,6 @@ fn his_jewels_go_to_the_quick() {
         pass(&mut world, 301);
         assert!(world.instances.get(id).is_none());
         assert_eq!(instance_of(&world, PLAYER), 0);
-        assert_eq!(has_line(&mut rx, ELAPSED_TIME), 1, "the clock goes");
+        assert_eq!(count_line(&mut rx, ELAPSED_TIME), 1, "the clock goes");
     }
 }

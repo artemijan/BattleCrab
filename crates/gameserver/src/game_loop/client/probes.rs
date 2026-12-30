@@ -237,65 +237,78 @@ impl ProbeLog {
 mod tests {
     use super::*;
 
-    /// **The second sighting is silent.** The whole reason this type exists: a
-    /// socket looping on one unknown opcode must cost one log line, not one per
-    /// packet.
-    /// A refusal is one line per **kind** for the connection: the detail is
-    /// the client's to vary, so it cannot be part of the key.
+    fn refused<'a>(kind: &'static str, detail: &'a str) -> Probe<'a> {
+        Probe::Refused { kind, detail }
+    }
+
+    /// **The second sighting is silent**: a socket looping on one unknown
+    /// opcode must cost one log line, not one per packet. A *different*
+    /// unknown input is still news, which keeps the porting-gap signal alive.
+    /// Each case is a fresh connection, and says which of its probes get a
+    /// line.
     #[test]
-    fn a_refusal_is_logged_once_per_kind() {
-        let mut log = ProbeLog::default();
-        let refused = |detail| Probe::Refused {
-            kind: "ensoul",
-            detail,
-        };
-        assert!(log.report(1, refused("item 1")));
-        assert!(!log.report(1, refused("item 2")));
-        assert!(log.report(
-            1,
-            Probe::Refused {
-                kind: "trade",
-                detail: "item 2"
+    fn a_probe_is_logged_once_per_distinct_input() {
+        use Probe::{Bypass, ExOpcode, Opcode};
+        let cases: [(&str, &[(Probe<'_>, bool)]); 6] = [
+            (
+                "a repeated opcode",
+                &[
+                    (Opcode(0xff, &[]), true),
+                    (Opcode(0xff, &[]), false),
+                    (Opcode(0xff, &[]), false),
+                ],
+            ),
+            (
+                "different inputs",
+                &[
+                    (Opcode(0xff, &[]), true),
+                    (Opcode(0xfe, &[]), true),
+                    (ExOpcode(0x0032, &[]), true),
+                ],
+            ),
+            // Opcode 0x32 is `AttackRequest`, ex-opcode 0x0032 is unassigned:
+            // the keys are tagged so one cannot mask the other.
+            (
+                "an opcode and an ex-opcode of one number",
+                &[(Opcode(0x32, &[]), true), (ExOpcode(0x0032, &[]), true)],
+            ),
+            // The body is logged but is no part of the key, or a client could
+            // spend the whole cap on one opcode.
+            (
+                "one opcode with different bodies",
+                &[
+                    (Opcode(0xff, &[0x01]), true),
+                    (Opcode(0xff, &[0x02]), false),
+                    (Opcode(0xff, &[0x03, 0x04]), false),
+                ],
+            ),
+            // On the verb, so `Foo 1`, `Foo 2`, … cannot spend the cap one
+            // argument at a time.
+            (
+                "a bypass by its verb",
+                &[
+                    (Bypass("item_auction_withdraw"), true),
+                    (Bypass("item_auction_withdraw"), false),
+                    (Bypass("something_else 1"), true),
+                    (Bypass("something_else 2"), false),
+                ],
+            ),
+            // The detail is the client's to vary, so it is no part of the key.
+            (
+                "a refusal by its kind",
+                &[
+                    (refused("ensoul", "item 1"), true),
+                    (refused("ensoul", "item 2"), false),
+                    (refused("trade", "item 2"), true),
+                ],
+            ),
+        ];
+        for (case, probes) in cases {
+            let mut log = ProbeLog::default();
+            for (i, &(probe, logged)) in probes.iter().enumerate() {
+                assert_eq!(log.report(1, probe), logged, "{case}: probe {i}");
             }
-        ));
-    }
-
-    #[test]
-    fn a_repeated_probe_is_logged_once() {
-        let mut log = ProbeLog::default();
-        assert!(log.report(1, Probe::Opcode(0xff, &[])));
-        assert!(!log.report(1, Probe::Opcode(0xff, &[])));
-        assert!(!log.report(1, Probe::Opcode(0xff, &[])));
-    }
-
-    /// A *different* unknown input is still news — that is what keeps the
-    /// porting-gap signal alive.
-    #[test]
-    fn distinct_probes_each_get_a_line() {
-        let mut log = ProbeLog::default();
-        assert!(log.report(1, Probe::Opcode(0xff, &[])));
-        assert!(log.report(1, Probe::Opcode(0xfe, &[])));
-        assert!(log.report(1, Probe::ExOpcode(0x0032, &[])));
-    }
-
-    /// Opcode `0x32` is `AttackRequest`; ex-opcode `0x0032` is unassigned in
-    /// this chronicle. The keys are tagged so one cannot mask the other.
-    #[test]
-    fn an_opcode_and_an_ex_opcode_with_the_same_number_are_different_probes() {
-        let mut log = ProbeLog::default();
-        assert!(log.report(1, Probe::Opcode(0x32, &[])));
-        assert!(log.report(1, Probe::ExOpcode(0x0032, &[])));
-    }
-
-    /// Bypasses dedupe on the verb, so a dialog looping `Foo 1`, `Foo 2`, …
-    /// cannot spend the cap one argument at a time.
-    #[test]
-    fn a_bypass_dedupes_on_its_verb() {
-        let mut log = ProbeLog::default();
-        assert!(log.report(1, Probe::Bypass("item_auction_withdraw")));
-        assert!(!log.report(1, Probe::Bypass("item_auction_withdraw")));
-        assert!(log.report(1, Probe::Bypass("something_else 1")));
-        assert!(!log.report(1, Probe::Bypass("something_else 2")));
+        }
     }
 
     /// Past the cap the connection goes quiet — after exactly one line saying
@@ -317,66 +330,44 @@ mod tests {
         assert!(!log.report(1, Probe::Opcode(0xff, &[])));
     }
 
-    /// **The whole point of the payload preview.** An opcode with no arm says
-    /// only that the client sent something unknown; the bytes say *what*. This
-    /// is the shape an extended packet would have if one ever arrived under a
-    /// prefix we do not treat as one.
+    /// The length, then the bytes, which say *what* an unknown opcode was. An
+    /// empty body is named: a bare opcode is itself the diagnosis. The preview
+    /// is bounded, and the length survives the truncation.
     #[test]
-    fn the_payload_is_rendered_with_its_length_and_bytes() {
-        assert_eq!(payload(&[0x03, 0x00, 0x5c]), "3 B [03 00 5c]");
+    fn a_payload_shows_its_length_and_its_first_bytes() {
+        let full = ["ab"; MAX_PAYLOAD_PREVIEW].join(" ");
+        let cases: [(&str, Vec<u8>, String); 4] = [
+            ("empty", vec![], "empty".into()),
+            ("short", vec![0x03, 0x00, 0x5c], "3 B [03 00 5c]".into()),
+            (
+                "exactly at the limit",
+                vec![0xab; MAX_PAYLOAD_PREVIEW],
+                format!("{MAX_PAYLOAD_PREVIEW} B [{full}]"),
+            ),
+            ("long", vec![0xab; 300], format!("300 B [{full} …]")),
+        ];
+        for (case, body, shown) in cases {
+            assert_eq!(payload(&body), shown, "{case}");
+        }
     }
 
-    /// An empty body is named rather than rendered as an empty bracket pair —
-    /// "the client sent a bare opcode" is itself the diagnosis.
+    /// The echoed command is client-controlled and reaches a plain-text sink:
+    /// a newline must not forge a log line, and a long one must not flood it.
     #[test]
-    fn an_empty_payload_says_so() {
-        assert_eq!(payload(&[]), "empty");
-    }
-
-    /// The preview is bounded like every other client-chosen string here, and
-    /// the *length* survives the truncation — that is what says how much was
-    /// cut.
-    #[test]
-    fn a_long_payload_is_truncated_but_still_reports_its_full_length() {
-        let body = vec![0xabu8; 300];
-        let shown = payload(&body);
-        assert!(shown.starts_with("300 B ["), "{shown}");
-        assert!(shown.ends_with(" …]"), "{shown}");
-        assert_eq!(shown.matches("ab").count(), MAX_PAYLOAD_PREVIEW);
-        // A body exactly at the limit is not marked as truncated.
-        assert!(!payload(&[0xabu8; MAX_PAYLOAD_PREVIEW]).contains('…'));
-    }
-
-    /// **The preview must not become a cap-spending lever.** A socket looping
-    /// one unknown opcode with a different body each time is still one line —
-    /// the body is logged, but it is not part of the dedupe key.
-    #[test]
-    fn the_payload_does_not_widen_the_dedupe_key() {
-        let mut log = ProbeLog::default();
-        assert!(log.report(1, Probe::Opcode(0xff, &[0x01])));
-        assert!(!log.report(1, Probe::Opcode(0xff, &[0x02])));
-        assert!(!log.report(1, Probe::Opcode(0xff, &[0x03, 0x04])));
-    }
-
-    /// The echoed command is client-controlled and reaches a plain-text sink,
-    /// so a newline in it must not be able to forge a log line.
-    #[test]
-    fn a_newline_in_a_bypass_cannot_forge_a_log_line() {
-        let forged = "x\nERROR fake line";
-        assert_eq!(echo(forged), "x\\nERROR fake line");
-        assert!(!echo(forged).contains('\n'));
-        assert!(!echo("bell\u{7}").contains('\u{7}'));
-    }
-
-    /// …and a long one must not be able to flood it.
-    #[test]
-    fn a_long_bypass_is_truncated() {
-        let long = "a".repeat(4096);
-        let shown = echo(&long);
-        assert!(shown.starts_with(&"a".repeat(MAX_ECHO)));
-        assert!(shown.ends_with('…'));
-        assert_eq!(shown.chars().count(), MAX_ECHO + 1);
-        // A command exactly at the limit is not marked as truncated.
-        assert!(!echo(&"a".repeat(MAX_ECHO)).ends_with('…'));
+    fn an_echoed_bypass_is_escaped_and_bounded() {
+        let limit = "a".repeat(MAX_ECHO);
+        let cases: [(&str, String, String); 4] = [
+            (
+                "a newline",
+                "x\nERROR fake line".into(),
+                "x\\nERROR fake line".into(),
+            ),
+            ("a bell", "bell\u{7}".into(), "bell\u{fffd}".into()),
+            ("exactly at the limit", limit.clone(), limit.clone()),
+            ("too long", "a".repeat(4096), format!("{limit}…")),
+        ];
+        for (case, sent, shown) in cases {
+            assert_eq!(echo(&sent), shown, "{case}");
+        }
     }
 }

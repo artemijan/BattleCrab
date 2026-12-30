@@ -3,14 +3,13 @@
 
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
-use crate::game_loop::npc::{death::despawn_npc_by_oid, death::npc_do_die};
+use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, ti_world,
+    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, unhurt_world,
 };
 use data::model::components::combat::TargetRef;
-use data::model::components::player::AdminFlags;
 use data::model::components::space::InMovie;
 
 const Q195: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
@@ -22,13 +21,8 @@ type Rx = UnboundedReceiver<bytes::Bytes>;
 
 /// A player nothing can hurt, in a world whose NPCs look about them.
 fn hardy(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
+    let (mut world, rx) = unhurt_world(level);
     world.cfg.general.instance_finish_time_min = 5;
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
     quests::handle_creature_see_sweep(&mut world);
     (world, rx)
 }
@@ -43,7 +37,8 @@ fn arrive(world: &mut World) -> i32 {
     instance_of(world, PLAYER)
 }
 
-fn at(world: &World, spot: (i32, i32, i32)) -> bool {
+/// Whether the player is within 30 of `spot`.
+fn stands_near(world: &World, spot: (i32, i32, i32)) -> bool {
     let p = pos_of(world, PLAYER).unwrap();
     f64::from(p.0 - spot.0).hypot(f64::from(p.1 - spot.1)) <= 30.0
 }
@@ -177,7 +172,7 @@ fn the_red_thread_of_fate() {
     step(&mut world, PLAYER, altar_at);
     open_chat(&mut world, altar);
     let messenger = messengers(&world)[0];
-    npc_do_die(&mut world, messenger, PLAYER);
+    slay(&mut world, PLAYER, messenger);
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(17));
     step(&mut world, PLAYER, SPOT);
     let cave = npc_here(&mut world, 33789);
@@ -211,7 +206,7 @@ fn the_red_thread_of_fate() {
     step(&mut world, PLAYER, edge);
     pass(&mut world, 2);
     arrive(&mut world);
-    assert!(at(&world, (210_799, 13_426, -3720)));
+    assert!(stands_near(&world, (210_799, 13_426, -3720)));
     button(&mut world, 30031, "30031-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(21));
     assert!(alive(&world, id, 33751).is_empty());
@@ -286,7 +281,7 @@ fn encroaching_shadows() {
     assert!(!marks(&mut rx), "under way");
     for _ in 0..300 {
         let mob = npc_here(&mut world, 23174);
-        npc_do_die(&mut world, mob, PLAYER);
+        slay(&mut world, PLAYER, mob);
     }
     assert_eq!(
         (
@@ -389,14 +384,14 @@ fn the_sanctum_of_dawn() {
         step_to(&mut world, guard);
         pass(&mut world, 4);
         arrive(&mut world);
-        assert!(at(&world, back), "F246: {round}");
+        assert!(stands_near(&world, back), "F246: {round}");
     }
     // Not one who is out of sight.
     let ambush = world.data.skill_data.get(963, 1).cloned().unwrap();
     game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &ambush);
     step_to(&mut world, guard);
     pass(&mut world, 4);
-    assert!(!at(&world, back));
+    assert!(!stands_near(&world, back));
 
     step_to(&mut world, device[1]);
     talk(&mut world, device[1], SCRIPT);
@@ -475,7 +470,7 @@ fn the_disciples_necropolis() {
         (40, 17240110),
     ];
     for (i, &npc) in lilim.iter().enumerate() {
-        npc_do_die(&mut world, npc, PLAYER);
+        slay(&mut world, PLAYER, npc);
         for (count, door) in doors {
             assert_eq!(door_open(&world, id, door), i + 1 >= count, "{i} {door}");
         }
@@ -526,7 +521,7 @@ fn the_disciples_necropolis() {
     assert_eq!(movie(&mut world), Some(13));
     pass(&mut world, 28);
     arrive(&mut world);
-    assert!(at(&world, (-89_554, 216_078, -7488)));
+    assert!(stands_near(&world, (-89_554, 216_078, -7488)));
     step_to(&mut world, emperor);
     event(&mut world, emperor, Q196, "32586-14.html");
     assert_eq!(quest_cond(&world, PLAYER, Q196), Some(5));
@@ -536,7 +531,7 @@ fn the_disciples_necropolis() {
     assert_eq!(arrive(&mut world), 0);
 }
 
-fn var(world: &World, npc: i32, key: &str) -> i32 {
+fn npc_var(world: &World, npc: i32, key: &str) -> i32 {
     world
         .objects
         .get_component::<model::npc::Npc>(&npc)
@@ -567,7 +562,7 @@ fn the_nursery() {
     open_chat(&mut world, tie);
     assert!(any_html(&mut rx).contains("startGame"));
     event(&mut world, tie, SCRIPT, "calculatePoints");
-    assert_eq!(var(&world, tie, "GAME_STAGE"), 0);
+    assert_eq!(npc_var(&world, tie, "GAME_STAGE"), 0);
     event(&mut world, tie, SCRIPT, "startGame");
     event(&mut world, tie, SCRIPT, "startGame");
     assert_eq!(monsters(&world).len(), 50);
@@ -583,22 +578,22 @@ fn the_nursery() {
             pass(&mut world, 61);
             continue;
         };
-        npc_do_die(&mut world, prey, PLAYER);
+        slay(&mut world, PLAYER, prey);
         if energy(&world) != [false; 3] {
-            let points = var(&world, tie, "GAME_POINTS");
+            let points = npc_var(&world, tie, "GAME_POINTS");
             step_to(&mut world, tie);
             open_chat(&mut world, tie);
-            let more = var(&world, tie, "GAME_POINTS") - points;
+            let more = npc_var(&world, tie, "GAME_POINTS") - points;
             assert!([40, 60, 80].contains(&more), "{more}");
             assert_eq!(energy(&world), [false; 3]);
             lit += 1;
         }
         maguens = alive(&world, id, 19037);
-        if lit > 0 && !maguens.is_empty() && var(&world, tie, "GAME_POINTS") > 100 {
+        if lit > 0 && !maguens.is_empty() && npc_var(&world, tie, "GAME_POINTS") > 100 {
             break;
         }
     }
-    let points = var(&world, tie, "GAME_POINTS");
+    let points = npc_var(&world, tie, "GAME_POINTS");
     assert!(
         lit > 0 && points > 100,
         "{lit} {points} {} {}",
@@ -612,9 +607,9 @@ fn the_nursery() {
     // theft goes by the pile then: 21 to 100 of more than a hundred, else
     // any part of it.
     let stolen = (0..30).find_map(|_| {
-        let pile = var(&world, tie, "GAME_POINTS");
+        let pile = npc_var(&world, tie, "GAME_POINTS");
         pass(&mut world, 1);
-        let count = var(&world, maguen, "MAGUEN_STOLEN_COUNT");
+        let count = npc_var(&world, maguen, "MAGUEN_STOLEN_COUNT");
         (count > 0).then_some((count, pile))
     });
     let (stolen, pile) = stolen.expect("the theft");
@@ -626,7 +621,7 @@ fn the_nursery() {
 
     // Time up: the monsters go, Tie counts the residue and pays.
     give_item(&mut world, PLAYER, 990_017, 17610, 4100);
-    let left = 1500 - var(&world, tie, "GAME_TIME");
+    let left = 1500 - npc_var(&world, tie, "GAME_TIME");
     let clear = |world: &mut World| {
         for npc in monsters(world) {
             despawn_npc_by_oid(world, npc);
@@ -636,7 +631,7 @@ fn the_nursery() {
     world.vitals_mut(PLAYER).dead = false;
     pass(&mut world, left as u64 + 1);
     assert!(monsters(&world).is_empty());
-    assert_eq!(var(&world, tie, "GAME_STAGE"), 2);
+    assert_eq!(npc_var(&world, tie, "GAME_STAGE"), 2);
     assert_eq!(item_count(&world, PLAYER, 17610), 0);
     step_to(&mut world, tie);
     drain(&mut rx);
@@ -667,7 +662,7 @@ fn a_maguen_caught_with_its_loot_gives_half_back() {
     let (prey, prey_id) = (23033..=23037)
         .find_map(|n| Some((*alive(&world, id, n).first()?, n)))
         .expect("the game's monsters");
-    let points = |world: &World| var(world, tie, "GAME_POINTS");
+    let points = |world: &World| npc_var(world, tie, "GAME_POINTS");
     // A kill's rolls: energy, a Maguen, whether it counts, and for how much.
     let kill = |world: &mut World, rolls: [i32; 4]| {
         world.force_rolls(rolls);

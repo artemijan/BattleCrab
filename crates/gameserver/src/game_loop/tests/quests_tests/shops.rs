@@ -110,48 +110,32 @@ fn sell_window_of(pkts: &[Vec<u8>]) -> Vec<u8> {
         .clone()
 }
 
+/// `count` of a new item the shop tests sell, in 3001's bag.
+fn own_goods(world: &mut World, item_id: i32, price: Option<i64>, count: i64) -> i32 {
+    world
+        .data
+        .item_data
+        .insert_for_test(data::item_data::template::ItemTemplate {
+            item_id,
+            name: format!("Goods {item_id}"),
+            kind: data::item_data::kinds::ItemKind::Etc,
+            is_stackable: count > 1,
+            is_sellable: price.is_some(),
+            price: price.unwrap_or(0),
+            ..Default::default()
+        });
+    inventory::add_inventory_item(world, 3001, item_id, count);
+    item_oid(world, 3001, item_id)
+}
+
 /// A non-sellable item (`is_sellable=false`, e.g. the event Agathion
-/// bracelets) is hidden from the sell tab and refused by `RequestSellItem`;
-/// sellable items sell for reference-price/2, land in the refund tab, and
-/// `RequestRefundItem` buys them back for the same price (Java
-/// `Config.ALLOW_REFUND=True` on this dist).
+/// bracelets) is hidden from the sell tab and refused by `RequestSellItem`.
 #[test]
-fn sell_list_hides_unsellable_and_refund_round_trips() {
+fn an_unsellable_item_is_hidden_and_not_bought() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    for (item_id, name, sellable, stackable, price) in [
-        (9001, "Agathion - Shiny (Event)", false, false, 0i64),
-        (9002, "Sword of Test", true, false, 200),
-        (9003, "Test Potion", true, true, 60),
-    ] {
-        world
-            .data
-            .item_data
-            .insert_for_test(data::item_data::template::ItemTemplate {
-                item_id,
-                name: name.into(),
-                kind: data::item_data::kinds::ItemKind::Etc,
-                is_stackable: stackable,
-                is_infinite: false,
-                is_sellable: sellable,
-                is_freightable: false,
-                price,
-                ..Default::default()
-            });
-    }
-    inventory::add_inventory_item(&mut world, 3001, 9001, 1);
-    inventory::add_inventory_item(&mut world, 3001, 9002, 1);
-    inventory::add_inventory_item(&mut world, 3001, 9003, 10);
-    let obj_of = |world: &World, item_id: i32| {
-        world
-            .bag(3001)
-            .items()
-            .iter()
-            .find(|i| i.item_id == item_id)
-            .unwrap()
-            .object_id
-    };
-    let sword_oid = obj_of(&world, 9002);
-    world.bag_mut(3001).set_item_enchant(sword_oid, 5);
+    let bracelet = own_goods(&mut world, 9001, None, 1);
+    own_goods(&mut world, 9002, Some(200), 1);
+    own_goods(&mut world, 9003, Some(60), 10);
     drain(&mut rx);
 
     // The bracelet is invisible in the sell tab; the sellables are priced /2.
@@ -164,25 +148,35 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
 
     // Selling the non-sellable bracelet skips the line silently; Java still
     // ends on the sell-window refresh and "The trade was successful.".
-    let bracelet_oid = obj_of(&world, 9001);
     world.tick += 20; // past the Transaction flood protector
-    shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(bracelet_oid, 9001, 1)]));
+    shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(bracelet, 9001, 1)]));
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter()
             .any(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST)),
         "the sell window is redrawn"
     );
-    assert!(
-        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::THE_TRADE_WAS_SUCCESSFUL)
-    );
+    assert!(has_sm(
+        &pkts,
+        server_packets::sm_ids::THE_TRADE_WAS_SUCCESSFUL
+    ));
     assert_eq!(count_of_item(&world, 3001, 9001), 1);
     assert_eq!(adena_of(&world, 3001), 1000);
+}
+
+/// Sellable items sell for reference-price/2, land in the refund tab, and
+/// `RequestRefundItem` buys them back for the same price (Java
+/// `Config.ALLOW_REFUND=True` on this dist).
+#[test]
+fn a_sale_is_refunded_for_the_same_price() {
+    let (mut world, _db_rx, mut rx) = shop_world();
+    let sword_oid = own_goods(&mut world, 9002, Some(200), 1);
+    let potion_oid = own_goods(&mut world, 9003, Some(60), 10);
+    world.bag_mut(3001).set_item_enchant(sword_oid, 5);
+    drain(&mut rx);
 
     // Sell the +5 sword and 4 potions: 100 + 4*30 = 220 adena, both chunks
     // appear in the refund tab (the partial stack under a fresh object id).
-    let potion_oid = obj_of(&world, 9003);
     world.tick += 20; // past the Transaction flood protector
     let sale = sell_body(3, &[(sword_oid, 9002, 1), (potion_oid, 9003, 4)]);
     send(&mut world, 1, cop::REQUEST_SELL_ITEM, sale);
@@ -209,28 +203,34 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
     assert_eq!(refund, vec![(9002, 1, 0, 100)], "sword re-indexed at 0");
 
+    // Buy the sword back: same object id, enchant intact, refund tab empty.
+    world.tick += 20; // past the Transaction flood protector
+    shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
+    assert_eq!(adena_of(&world, 3001), 1000);
+    assert_eq!(count_of_item(&world, 3001, 9002), 1);
+    let sword = inv_item(&world, 3001, 9002).expect("sword restored");
+    assert_eq!(sword.object_id, sword_oid);
+    assert_eq!(sword.enchant_level, 5);
+    let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
+    assert!(refund.is_empty());
+}
+
+/// `RequestRefundItem` refuses a slot that is not there, and a buyer with no
+/// merchant targeted.
+#[test]
+fn a_refund_wants_a_slot_and_a_merchant() {
+    let (mut world, _db_rx, mut rx) = shop_world();
+    let sword = own_goods(&mut world, 9002, Some(200), 1);
+    world.tick += 20; // past the Transaction flood protector
+    shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(sword, 9002, 1)]));
+    assert_eq!(adena_of(&world, 3001), 1100);
+
     // A bad slot refuses the whole request with an illegal-action punish.
     world.tick += 20; // past the Transaction flood protector
     shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[5]));
     drain(&mut rx);
     assert_eq!(adena_of(&world, 3001), 1100);
     assert_eq!(shop::refund_items_of(&world, 3001).len(), 1);
-
-    // Buy the sword back: same object id, enchant intact, refund tab empty.
-    world.tick += 20; // past the Transaction flood protector
-    shop::handle_request_refund_item(&mut world, 1, &refund_body(3, &[0]));
-    assert_eq!(adena_of(&world, 3001), 1000);
-    assert_eq!(count_of_item(&world, 3001, 9002), 1);
-    let inv = world.bag(3001);
-    let sword = inv
-        .items()
-        .iter()
-        .find(|i| i.item_id == 9002)
-        .expect("sword restored");
-    assert_eq!(sword.object_id, sword_oid);
-    assert_eq!(sword.enchant_level, 5);
-    let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
-    assert!(refund.is_empty());
 
     // No merchant targeted: refund refused.
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
@@ -242,6 +242,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
     );
+    assert_eq!(adena_of(&world, 3001), 1100);
 }
 
 /// A stackable sold again and again is one refund entry: `transferItem`
@@ -249,28 +250,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
 #[test]
 fn refund_stacks_merge() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    world
-        .data
-        .item_data
-        .insert_for_test(data::item_data::template::ItemTemplate {
-            item_id: 9003,
-            name: "Test Potion".into(),
-            kind: data::item_data::kinds::ItemKind::Etc,
-            is_stackable: true,
-            is_infinite: false,
-            is_sellable: true,
-            is_freightable: false,
-            price: 60,
-            ..Default::default()
-        });
-    inventory::add_inventory_item(&mut world, 3001, 9003, 20);
-    let potion_oid = world
-        .bag(3001)
-        .items()
-        .iter()
-        .find(|i| i.item_id == 9003)
-        .unwrap()
-        .object_id;
+    let potion_oid = own_goods(&mut world, 9003, Some(60), 20);
     for _ in 0..13 {
         world.tick += 20; // past the Transaction flood protector
         shop::handle_request_sell_item(&mut world, 1, &sell_body(3, &[(potion_oid, 9003, 1)]));

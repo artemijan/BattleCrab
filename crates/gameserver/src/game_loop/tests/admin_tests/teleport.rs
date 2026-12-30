@@ -252,11 +252,7 @@ fn debug_panel_movement_toggle_draws_walk_line() {
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     // The test world doesn't interpolate movement — walk the position
     // forward by hand so the beat sees >15 units from its anchor.
-    world
-        .objects
-        .get_component_mut::<Position>(&7961)
-        .unwrap()
-        .x += 100;
+    world.position_mut(7961).x += 100;
     advance_ticks(&mut world, 3);
     assert!(
         drain(&mut gm_rx).iter().any(|p| is_ex(p, 0x11)),

@@ -57,36 +57,27 @@ fn a_couple_social_asks_the_partner() {
 }
 
 #[test]
-fn too_far_or_too_close_is_refused() {
-    for distance in [10, 200] {
-        let (mut world, mut a_rx, mut b_rx) = two_players(distance);
+fn a_couple_social_is_refused() {
+    let place = sm_ids::THE_REQUEST_CANNOT_BE_COMPLETED_BECAUSE_THE_TARGET_DOES_NOT_MEET_LOCATION_REQUIREMENTS;
+    let busy = sm_ids::C1_IS_ALREADY_PARTICIPATING_IN_A_COUPLE_ACTION_AND_CANNOT_BE_REQUESTED_FOR_ANOTHER_COUPLE_ACTION;
+    // (the case, how far off, the partner in another couple action, why not)
+    for (label, distance, taken, message) in [
+        ("too close", 10, false, place),
+        ("too far", 200, false, place),
+        ("a busy partner", 50, true, busy),
+    ] {
+        let (mut world, mut a_rx, _b_rx) = two_players(distance);
+        if taken {
+            let (action, target) = (18, C);
+            world
+                .objects
+                .add_components(&B, MultiSocial { action, target });
+        }
         drain(&mut a_rx);
-        drain(&mut b_rx);
         couple(&mut world, 17);
-        assert!(has_sm(
-            &drain(&mut a_rx),
-            sm_ids::THE_REQUEST_CANNOT_BE_COMPLETED_BECAUSE_THE_TARGET_DOES_NOT_MEET_LOCATION_REQUIREMENTS
-        ));
-        assert!(!world.objects.has_component::<MultiSocial>(&A));
+        assert!(has_sm(&drain(&mut a_rx), message), "{label}");
+        assert!(!world.objects.has_component::<MultiSocial>(&A), "{label}");
     }
-}
-
-#[test]
-fn a_busy_partner_is_named() {
-    let (mut world, mut a_rx, _b_rx) = two_players(50);
-    world.objects.add_components(
-        &B,
-        MultiSocial {
-            action: 18,
-            target: C,
-        },
-    );
-    drain(&mut a_rx);
-    couple(&mut world, 16);
-    assert!(has_sm(
-        &drain(&mut a_rx),
-        sm_ids::C1_IS_ALREADY_PARTICIPATING_IN_A_COUPLE_ACTION_AND_CANNOT_BE_REQUESTED_FOR_ANOTHER_COUPLE_ACTION
-    ));
 }
 
 #[test]
@@ -224,25 +215,27 @@ fn the_leader_splits_adena_evenly() {
 }
 
 #[test]
-fn only_the_leader_may_start() {
+fn only_a_party_leader_may_start() {
     let (mut world, mut rxs) = party_of_three();
-    send_ex(&mut world, 2, exop::REQUEST_DIVIDE_ADENA_START, &[]);
-    assert!(has_sm(
-        &drain(&mut rxs[1]),
-        sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_A_PARTY_LEADER
-    ));
-}
-
-#[test]
-fn no_party_no_split() {
-    let (mut world, ..) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, A, 0, 0, 0);
-    drain(&mut rx);
-    send_ex(&mut world, 1, exop::REQUEST_DIVIDE_ADENA_START, &[]);
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_IN_AN_ALLIANCE_OR_PARTY
-    ));
+    let mut alone = ingame_player(&mut world, 4, C + 1, 0, 0, 0);
+    drain(&mut alone);
+    // (who asks, what they are told)
+    for (client, rx, message) in [
+        (
+            2,
+            &mut rxs[1],
+            sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_A_PARTY_LEADER,
+        ),
+        (
+            4,
+            &mut alone,
+            sm_ids::YOU_CANNOT_PROCEED_AS_YOU_ARE_NOT_IN_AN_ALLIANCE_OR_PARTY,
+        ),
+    ] {
+        send_ex(&mut world, client, exop::REQUEST_DIVIDE_ADENA_START, &[]);
+        assert!(has_sm(&drain(rx), message), "client {client}");
+    }
+    assert!(!world.objects.has_component::<AdenaDistribution>(&A));
 }
 
 #[test]

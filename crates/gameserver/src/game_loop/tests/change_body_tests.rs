@@ -41,14 +41,8 @@ fn transform_id(world: &World) -> i32 {
     world.player(CASTER).transform_id
 }
 
-fn knows(world: &World, id: i32) -> bool {
-    world
-        .objects
-        .get_component::<SkillBook>(&CASTER)
-        .is_some_and(|b| b.0.contains_key(&id))
-}
-
-fn land(world: &mut World, roll: i32) {
+/// The curse lands on the caster, every roll of it `roll`.
+fn curse_with_roll(world: &mut World, roll: i32) {
     let skill = skill_by_id(world, CURSE, 1).unwrap();
     world.clear_forced_rolls();
     world.force_rolls([roll; 8]);
@@ -59,12 +53,12 @@ fn land(world: &mut World, roll: i32) {
 #[test]
 fn the_roll_picks_the_template() {
     let mut world = world();
-    land(&mut world, 19);
+    curse_with_roll(&mut world, 19);
     assert_eq!(transform_id(&world), 500);
     handle_buff_expire(&mut world, CASTER, CURSE);
     assert_eq!(transform_id(&world), 0);
 
-    land(&mut world, 20);
+    curse_with_roll(&mut world, 20);
     assert_eq!(transform_id(&world), 501);
 }
 
@@ -73,19 +67,19 @@ fn the_roll_picks_the_template() {
 #[test]
 fn the_transform_skills_are_withheld() {
     let mut world = world();
-    land(&mut world, 0);
+    curse_with_roll(&mut world, 0);
     assert_eq!(transform_id(&world), 500);
-    assert!(!knows(&world, DISPEL_TRANSFORM));
+    assert!(!knows(&world, DISPEL_TRANSFORM, CASTER));
 
     handle_buff_expire(&mut world, CASTER, CURSE);
     world
         .comp_mut::<SkillBook>(CASTER)
         .0
         .insert(DISPEL_TRANSFORM, 1);
-    land(&mut world, 0);
+    curse_with_roll(&mut world, 0);
     handle_buff_expire(&mut world, CASTER, CURSE);
     assert_eq!(transform_id(&world), 0);
-    assert!(knows(&world, DISPEL_TRANSFORM));
+    assert!(knows(&world, DISPEL_TRANSFORM, CASTER));
 }
 
 /// `ChangeBody.onStart` runs only for a curse that landed: resisted, it

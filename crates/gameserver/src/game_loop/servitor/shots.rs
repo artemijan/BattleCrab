@@ -1,8 +1,6 @@
 //! Summon shots: Beast Soulshot/Spiritshot charging and spending.
 
-use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::world::World;
-use network::server_packets;
 /// Which Beast shot a recharge is after. Java has one
 /// `Summon.rechargeShots(physical, magic, blessed)` covering both; the two
 /// differ only in the four values gathered here.
@@ -21,37 +19,6 @@ impl SummonShot {
             SummonShot::Spiritshot => ActionType::SummonSpiritshot,
         }
     }
-
-    /// `ExAutoSoulShot`'s type field, for the toggle-off echo.
-    fn shot_type(self) -> i32 {
-        match self {
-            SummonShot::Soulshot => data::model::ShotType::Soulshots as i32,
-            SummonShot::Spiritshot => data::model::ShotType::Spiritshots as i32,
-        }
-    }
-}
-
-/// Java `Player.disableAutoShot` — take an item off the auto-use list and tell
-/// the client, so the lit toggle in the shot bar actually goes dark.
-///
-/// The echo is the point: the server is turning this off on the player's
-/// behalf, and without `ExAutoSoulShot` the client keeps showing auto-use
-/// armed for a shot that will never fire again.
-fn disable_auto_shot(world: &mut World, owner: i32, item_id: i32, shot_type: i32) {
-    if !crate::game_loop::items::remove_auto_shot(world, owner, item_id) {
-        return;
-    }
-    send_to_player(
-        world,
-        owner,
-        server_packets::ex_auto_soul_shot(item_id, false, shot_type),
-    );
-    send_sm_to_player(
-        world,
-        owner,
-        server_packets::sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED,
-        &[server_packets::SmParam::ItemName(item_id)],
-    );
 }
 
 /// Java `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()` — how many
@@ -149,7 +116,7 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
             .map(|inv| inv.count_of(item_id))
             .unwrap_or(0);
         if have == 0 {
-            disable_auto_shot(world, owner, item_id, kind.shot_type());
+            crate::game_loop::items::disable_auto_shot(world, owner, item_id);
             continue;
         }
         crate::game_loop::items::use_beast_shot(world, owner, item_id, handler);
@@ -193,7 +160,7 @@ pub(super) fn disable_beast_auto_shots(world: &mut World, owner: i32) {
                 ItemHandler::BeastSoulShot | ItemHandler::BeastSpiritShot
             )
         }) {
-            disable_auto_shot(world, owner, item_id, 0);
+            crate::game_loop::items::disable_auto_shot(world, owner, item_id);
         }
     }
 }

@@ -8,7 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::space::zones;
-use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, strike, ti_world};
+use crate::game_loop::testutils::story::{PLAYER, SPOT, appear, give_quest, strike, ti_world};
 use data::model::components::player::{AdminFlags, AdminVisuals};
 
 const Q833: &str = "Q00833_DevilsTreasureTauti";
@@ -22,20 +22,6 @@ const CRYSTAL: (i32, i32, i32) = (-50017, -148_596, -14120);
 const BY_THE_CRYSTAL: (i32, i32, i32) = (-50060, -148_640, -14152);
 
 pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
-
-fn unhurt(world: &mut World, player: i32) {
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&player, flags);
-}
-
-fn appear(world: &mut World) {
-    for client in 1..=5 {
-        game_loop::death::handle_appearing(world, client);
-    }
-}
 
 fn party() -> Vec<i32> {
     let mut ids = vec![PLAYER];
@@ -55,7 +41,7 @@ fn tavern() -> (World, Vec<Rx>, i32) {
             set_level(&mut world, id, 100);
         }
         stand(&mut world, id, (x, y, z));
-        unhurt(&mut world, id);
+        make_invul(&mut world, id);
         give_quest(&mut world, id, Q10297, "1");
         done(&mut world, id, Q10297);
     }
@@ -378,7 +364,7 @@ fn memory() -> (World, Rx, i32) {
     let (mut world, mut rx) = ti_world(84);
     world.cfg.character.disable_tutorial = false;
     set_level_class(&mut world, PLAYER, 85, 88);
-    unhurt(&mut world, PLAYER);
+    make_invul(&mut world, PLAYER);
     drain(&mut rx);
     quests::dispatch::handle_request_call_to_change_class(&mut world, 1);
     game_loop::death::handle_appearing(&mut world, 1);

@@ -11,9 +11,13 @@ const GM: i32 = 3001;
 const OTHER: i32 = 3002;
 
 fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    world_with_access(70)
+}
+
+fn world_with_access(access_level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    let rx = ingame_player_access(&mut world, 1, GM, 70);
+    let rx = ingame_player_access(&mut world, 1, GM, access_level);
     (world, rx)
 }
 
@@ -43,18 +47,31 @@ fn leftover_tokens(html: &str) -> Vec<&str> {
 }
 
 /// `DoorShiftClick`: target the door, send `StaticObjectInfo(door, true)` —
-/// targetable even though the template is not — and fill `doorinfo.htm`.
+/// targetable even though the template is not — and fill `doorinfo.htm`. A
+/// player's shift-click is `onAction(player, false)`: select only.
 #[test]
-fn gm_shift_click_on_a_door_opens_the_door_info_window() {
-    let (mut world, mut rx) = gm_world();
-    let door = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9001, DoorOpenMethod::None),
+fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
+    let click_as = |access_level| {
+        let (mut world, mut rx) = world_with_access(access_level);
+        let door = crate::game_loop::npc::doors::spawn_door_for_test(
+            &mut world,
+            test_door(9001, DoorOpenMethod::None),
+        );
+        let out = shift_click(&mut world, &mut rx, door);
+        assert_eq!(
+            target_of(&world, GM),
+            Some(door),
+            "access {access_level}: the door is targeted"
+        );
+        out
+    };
+
+    assert!(
+        click_as(0).iter().all(|p| decode_npc_html(p).is_none()),
+        "no admin window for a player"
     );
 
-    let out = shift_click(&mut world, &mut rx, door);
-
-    assert_eq!(target_of(&world, GM), Some(door), "the door is targeted");
+    let out = click_as(70);
     let info = out
         .iter()
         .find(|p| p[0] == server_packets::opcodes::STATIC_OBJECT)
@@ -82,26 +99,6 @@ fn gm_shift_click_on_a_door_opens_the_door_info_window() {
         leftover_tokens(&html).is_empty(),
         "unsubstituted: {:?}",
         leftover_tokens(&html)
-    );
-}
-
-/// A player's shift-click on a door is `onAction(player, false)`: select only.
-#[test]
-fn a_players_shift_click_on_a_door_only_selects_it() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, GM, 0);
-    let door = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9001, DoorOpenMethod::None),
-    );
-
-    let out = shift_click(&mut world, &mut rx, door);
-
-    assert_eq!(target_of(&world, GM), Some(door));
-    assert!(
-        out.iter().all(|p| decode_npc_html(p).is_none()),
-        "no admin window for a player"
     );
 }
 

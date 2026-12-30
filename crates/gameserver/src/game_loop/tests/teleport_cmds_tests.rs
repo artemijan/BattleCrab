@@ -1,5 +1,4 @@
 use super::*;
-use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands;
 
 /// `showTeleports` builds the button list: the fee suffix shows only above
@@ -11,11 +10,7 @@ fn teleporter_list_shows_fee_only_above_free_level() {
     let (mut world, mut rx) = teleporter_world(10_000);
 
     // Level 45 > 40: fee shown.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 45;
+    world.player_mut(3001).level = 45;
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_showTeleports"));
     let pkts = drain(&mut rx);
     let html = pkts
@@ -37,11 +32,7 @@ fn teleporter_list_shows_fee_only_above_free_level() {
     );
 
     // Level 30 ≤ 40: free — no fee suffix.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 30;
+    world.player_mut(3001).level = 30;
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_showTeleports"));
     let pkts = drain(&mut rx);
     let html = pkts
@@ -59,52 +50,38 @@ fn teleporter_list_shows_fee_only_above_free_level() {
 }
 
 /// `teleport NORMAL 0`: above the free level the adena fee is charged and
-/// the player lands on the destination; below it the teleport is free; on a
-/// shortfall SM 279 fires and nothing moves.
+/// the player lands on the destination; below it the teleport is free, but not
+/// on a subclass (Java's `shouldPayFee`/`calculateFee` both add
+/// `isSubClassActive()`); on a shortfall SM 279 fires and nothing moves.
 #[test]
 fn teleporter_charges_fee_and_teleports() {
-    // Paid: level 45, 10 000 adena → 600 left, position moved.
-    let (mut world, mut rx) = teleporter_world(10_000);
-    world.player_mut(3001).level = 45;
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-    let pkts = drain(&mut rx);
-    assert_eq!(adena_of(&world, 3001), 600, "9400 adena fee charged");
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION)
-    );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y, pos.z), (1000, 2000, -25));
-
-    // Free: level 1 ≤ 40 → no charge.
-    let (mut world, mut rx) = teleporter_world(10_000);
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-    drain(&mut rx);
-    assert_eq!(
-        adena_of(&world, 3001),
-        10_000,
-        "free below MaxFreeTeleportLevel"
-    );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y, pos.z), (1000, 2000, -25));
-
-    // Shortfall: SM 279, no movement, adena untouched.
-    let (mut world, mut rx) = teleporter_world(100);
-    world.player_mut(3001).level = 45;
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-    let pkts = drain(&mut rx);
-    assert!(
-        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA)
-    );
-    assert!(
-        !pkts
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION)
-    );
-    assert_eq!(adena_of(&world, 3001), 100);
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y), (0, 0), "shortfall must not teleport");
+    // (what, level, class, adena, adena after, goes); the base class is 0.
+    for (what, level, class, adena, after, goes) in [
+        ("level 45 pays", 45, 0, 10_000, 600, true),
+        ("level 1 is free", 1, 0, 10_000, 10_000, true),
+        ("level 20 is free", 20, 0, 20_000, 20_000, true),
+        ("a level 20 subclass pays", 20, 88, 20_000, 10_600, true),
+        ("a shortfall", 45, 0, 100, 100, false),
+    ] {
+        let (mut world, mut rx) = teleporter_world(adena);
+        set_level_class(&mut world, 3001, level, 0);
+        world.player_mut(3001).class_id = class;
+        bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
+        let pkts = drain(&mut rx);
+        assert_eq!(adena_of(&world, 3001), after, "{what}");
+        assert_eq!(
+            has_opcode(&pkts, server_packets::opcodes::TELEPORT_TO_LOCATION),
+            goes,
+            "{what}"
+        );
+        let spot = if goes { (1000, 2000, -25) } else { (0, 0, 0) };
+        assert_eq!(at(&world, 3001), spot, "{what}");
+        assert_eq!(
+            has_sm(&pkts, server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA),
+            !goes,
+            "{what}"
+        );
+    }
 }
 
 /// Malformed teleport bypasses (bad index, unknown list, wrong token count)
@@ -193,11 +170,7 @@ fn unstuck_casts_escape_and_teleports_to_town() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     // The bare test template spawns at 0 HP; the finish phase's HP re-check
     // (`cur_hp <= hp_consume`) needs a live caster.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&3001)
-        .unwrap()
-        .cur_hp = 100.0;
+    world.vitals_mut(3001).cur_hp = 100.0;
 
     user_commands::handle_bypass_user_cmd(&mut world, 1, &user_cmd_body(52));
     let pkts = drain(&mut rx);
@@ -350,35 +323,6 @@ fn loc_user_command_reports_region() {
 
 // --- Row 9: the gatekeeper tails ------------------------------------------
 
-/// **A subclass pays even below the free-teleport level.** Java's
-/// `shouldPayFee`/`calculateFee` both add `isSubClassActive()`, so a level-20
-/// character on a subclass is charged the full fare a base-class one rides free.
-#[test]
-fn a_subclass_pays_the_teleport_fee() {
-    let (mut world, mut rx) = teleporter_world(20_000);
-    set_level_class(&mut world, 3001, 20, 0); // below MaxFreeTeleportLevel (40)
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-    drain(&mut rx);
-    assert_eq!(adena_of(&world, 3001), 20_000, "a base class rides free");
-
-    // Same level, but playing a subclass: the fare is charged. (The free ride
-    // moved the player, so put them back in front of the gatekeeper first.)
-    {
-        let pos = world.position_mut(3001);
-        pos.x = 0;
-        pos.y = 0;
-        pos.z = 0;
-    }
-    world.player_mut(3001).class_id = 88;
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-    drain(&mut rx);
-    assert_eq!(
-        adena_of(&world, 3001),
-        20_000 - 9_400,
-        "a subclass pays the full fee"
-    );
-}
-
 /// **Monday/Tuesday from 20:00 is half price** (Java's `Calendar` branch,
 /// evaluated in UTC here). Epoch day 0 was a Thursday, so day 4 is a Monday.
 #[test]
@@ -428,68 +372,57 @@ fn the_monday_tuesday_evening_window_halves_the_fee() {
     );
 }
 
-/// **A destination whose castle is under siege is refused** — the dist ships
-/// `TeleportWhileSiegeInProgress = False`.
+/// What a gatekeeper refuses, charging nothing: a destination whose castle is
+/// under siege (the dist ships `TeleportWhileSiegeInProgress = False`), and a
+/// player who carries a siege ward (Java `isCombatFlagEquipped`). With neither
+/// left the same click goes through.
 #[test]
-fn a_besieged_destination_is_refused() {
+fn a_besieged_destination_and_a_ward_carrier_are_refused() {
     let (mut world, mut rx) = teleporter_world(20_000);
     world.cfg.character.teleport_while_siege_in_progress = false;
     world.player_mut(3001).level = 80;
+    let mut click = |world: &mut World| {
+        bypass(world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+    };
     // Tie the destination to castle 1 and start its siege.
-    world.data.teleporters.insert_for_test(
-        30001,
-        data::teleporter_data::TeleportHolder {
-            name: "NORMAL".into(),
-            teleport_type: data::teleporter_data::TeleportType::Normal,
-            locations: vec![data::teleporter_data::TeleportLocation {
-                x: 1000,
-                y: 2000,
-                z: -30,
-                name: None,
-                npc_string_id: 1010004,
-                fee_id: 57,
-                fee_count: 9400,
-                castle_ids: vec![1],
-            }],
-        },
-    );
+    let mut holder = world
+        .data
+        .teleporters
+        .holder(30001, "NORMAL")
+        .expect("the fixture list")
+        .clone();
+    holder.locations[0].castle_ids = vec![1];
+    world.data.teleporters.insert_for_test(30001, holder);
     let mut siege = model::siege::Siege::new(1);
     siege.in_progress = true;
     world.sieges.insert(1, siege);
 
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+        click(&mut world)
             .contains(&server_packets::sm_ids::YOU_CANNOT_TELEPORT_TO_A_VILLAGE_THAT_IS_IN_A_SIEGE)
     );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y), (0, 0), "and nobody moved");
+    assert_eq!(pos(&world, 3001), (0, 0), "besieged: nobody moved");
     assert_eq!(adena_of(&world, 3001), 20_000, "nothing was charged");
-}
 
-/// **Carrying a siege ward blocks the gatekeeper** (Java
-/// `isCombatFlagEquipped`).
-#[test]
-fn a_ward_carrier_cannot_teleport() {
-    let (mut world, mut rx) = teleporter_world(20_000);
-    world.player_mut(3001).level = 80;
-    // The combat flag (9819) in the bag.
+    // The siege over, but the combat flag (9819) in the bag.
+    world.sieges.get_mut(&1).unwrap().in_progress = false;
     let mut flag = world.data.item_data.get(57).cloned().unwrap();
     flag.item_id = 9819;
     flag.name = "Combat Flag".into();
     world.data.item_data.insert_for_test(flag);
-    inventory::add_inventory_item(&mut world, 3001, 9819, 1);
-    drain(&mut rx);
-
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
+    let flag = inventory::add_inventory_item(&mut world, 3001, 9819, 1).unwrap()[0];
 
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+        click(&mut world)
             .contains(&server_packets::sm_ids::YOU_CANNOT_TELEPORT_WHILE_IN_POSSESSION_OF_A_WARD)
     );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y), (0, 0));
+    assert_eq!(pos(&world, 3001), (0, 0), "a ward: nobody moved");
+    assert_eq!(adena_of(&world, 3001), 20_000, "nothing was charged");
+
+    world.bag_mut(3001).remove_by_object_id(flag, 1);
+    click(&mut world);
+    assert_eq!(pos(&world, 3001), (1000, 2000), "nothing in the way");
 }
 
 /// **`showNoblesSelect` serves the noble page only to nobles.**
@@ -499,10 +432,7 @@ fn the_noble_list_page_gates_on_nobless() {
     world.data.root = data::DIST_GAME.to_string();
 
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_showNoblesSelect"));
-    let page = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the refusal page");
+    let page = served_html(&mut rx).expect("the refusal page");
     assert!(
         page.contains("Only a Noblesse can use") && !page.contains("showTeleports"),
         "a non-noble gets the refusal page: {page}"
@@ -510,10 +440,7 @@ fn the_noble_list_page_gates_on_nobless() {
 
     world.player_mut(3001).is_noble = true;
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_showNoblesSelect"));
-    let page = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the noble page");
+    let page = served_html(&mut rx).expect("the noble page");
     assert!(
         page.contains("showTeleports"),
         "a noble gets the destination menu: {page}"
@@ -571,10 +498,7 @@ fn town_gatekeeper_is_not_on_castle_ground() {
     );
 
     show_chat_window(&mut world, 1, roxxy, 0);
-    let page = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("Roxxy's landing page");
+    let page = served_html(&mut rx).expect("Roxxy's landing page");
     assert!(
         !page.contains("How dare you talk to me"),
         "no castle refusal for a town gatekeeper: {page}"
@@ -630,7 +554,7 @@ fn a_criminal_is_refused_by_merchants_that_have_a_pk_page() {
     let page = |w: &mut World, rx: &mut _, npc: i32| {
         drain(rx);
         show_chat_window(w, 1, npc, 0);
-        drain(rx).iter().find_map(|p| decode_npc_html(p))
+        served_html(rx)
     };
 
     // Clean reputation: the ordinary dialog, not the refusal.
@@ -641,11 +565,7 @@ fn a_criminal_is_refused_by_merchants_that_have_a_pk_page() {
     );
 
     // Karma: the refusal page.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .reputation = -500;
+    world.player_mut(3001).reputation = -500;
     let refused = page(&mut world, &mut rx, lector).expect("a page");
     assert!(
         refused.contains("scoundrel"),

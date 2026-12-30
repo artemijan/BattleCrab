@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, beside, complete, created, inner, inside, kill, ti_world, warp_to_npc,
+    PLAYER, beside, complete, created, inner, inside, kill, strike, ti_world, warp_to_npc,
 };
 use data::model::components::space::InMovie;
 use game_loop::space::instances;
@@ -160,7 +160,7 @@ fn q10284_acquisition_of_divine_sword() {
     seconds(&mut world, 4);
     assert!(says(&drain(&mut rx), 1801099), "Kegor's thanks");
     warp_to_npc(&mut world, kegor);
-    game_loop::quests::dispatch::notify_first_talk(&mut world, 1, PLAYER, kegor, 18846);
+    first_talk(&mut world, PLAYER, kegor);
     assert!(quest_completed(&world, PLAYER, Q10284));
     assert_eq!(item_count(&world, PLAYER, ADENA), 296_425);
     assert_eq!(inside(&world), 0, "out of the mine");
@@ -348,9 +348,9 @@ fn q10289_darkness_then_splendor() {
     assert_eq!(item_count(&world, PLAYER, 15527), 1);
 }
 
-fn first_page(world: &mut World, rx: &mut Outbox, npc: i32, npc_id: i32) -> String {
+fn first_page(world: &mut World, rx: &mut Outbox, npc: i32) -> String {
     drain(rx);
-    game_loop::quests::dispatch::notify_first_talk(world, 1, PLAYER, npc, npc_id);
+    first_talk(world, PLAYER, npc);
     any_html(rx)
 }
 
@@ -464,19 +464,6 @@ fn fight_on(world: &mut World, s: u64) {
     }
 }
 
-/// `PLAYER` takes `npc` down to `share` of its health.
-fn hit_to(world: &mut World, npc: i32, share: f64) {
-    let v = world.vitals_mut(npc);
-    v.cur_hp = f64::from(v.max_hp) * share + 1.0;
-    game_loop::combat::npc_receive_damage(
-        world,
-        npc,
-        PLAYER,
-        1.0,
-        game_loop::combat::DamageHit::default(),
-    );
-}
-
 /// In through the door, to stage 1.
 fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     event(world, gate, BATTLE, enter);
@@ -511,8 +498,8 @@ fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     fight_on(world, 30);
     let (_, y, _) = at(world, throne);
     assert!(y > -115500, "a knight's fall brings her down, {y}");
-    hit_to(world, throne, 0.5);
-    hit_to(world, throne, 0.01);
+    strike(world, throne, 0.5);
+    strike(world, throne, 0.01);
     assert!(inner(world, 29177).is_empty(), "she withdraws");
     assert!(inner(world, knight).is_empty(), "and her knights fall");
     fight_on(world, 24);
@@ -599,7 +586,7 @@ fn the_fight_with_freya() {
     to_stage_3(&mut world, 18855, 25699, 29179);
 
     let freya = inner(&world, 29179)[0];
-    hit_to(&mut world, freya, 0.15);
+    strike(&mut world, freya, 0.15);
     // The flag alone: these players never report the end of their teleport.
     let invul = |world: &World, oid: i32| {
         world
@@ -622,7 +609,7 @@ fn the_fight_with_freya() {
         "Kegor is after her"
     );
     warp_to_npc(&mut world, kegor);
-    assert!(first_page(&mut world, &mut rx, kegor, 18851).is_empty());
+    assert!(first_page(&mut world, &mut rx, kegor).is_empty());
     event(&mut world, kegor, BATTLE, "killFreya");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(6), "F208: alive");
 
@@ -630,7 +617,7 @@ fn the_fight_with_freya() {
     fight_on(&mut world, 1);
     let kegor = inner(&world, 18851)[0];
     warp_to_npc(&mut world, kegor);
-    assert!(first_page(&mut world, &mut rx, kegor, 18851).contains("killFreya"));
+    assert!(first_page(&mut world, &mut rx, kegor).contains("killFreya"));
     assert!(
         instances::instance_time(&mut world, PLAYER, 139).is_some(),
         "not again before the reset"
@@ -705,7 +692,7 @@ fn hard_mode() {
     fight_on(&mut world, 310);
     assert_ne!(inside(&world), 0, "Glakias fell in time");
     let freya = inner(&world, 29180)[0];
-    hit_to(&mut world, freya, 0.7);
+    strike(&mut world, freya, 0.7);
     let mut burnt = false;
     for _ in 0..60 {
         for _ in 0..10 {
@@ -729,7 +716,7 @@ fn hard_mode_runs_out() {
     let (gate, _rxs) = raid_at_the_gate(&mut world, 14);
     to_stage_1(&mut world, gate, "enterHardcore");
     let throne = inner(&world, 29177)[0];
-    hit_to(&mut world, throne, 0.01);
+    strike(&mut world, throne, 0.01);
     fight_on(&mut world, 24 + 60 + 355);
     assert_ne!(inside(&world), 0);
     fight_on(&mut world, 30);

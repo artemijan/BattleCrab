@@ -515,19 +515,18 @@ mod tests {
     #[test]
     fn active_id_is_the_first_most_recently_accessed() {
         let now = commons::util::now_millis();
-        // A character marked for deletion is still eligible, as in Java.
-        let chars = [chr(100, 0), chr(300, now), chr(300, 0)];
-        assert_eq!(lobby_active_id(&chars), 1);
-    }
-
-    #[test]
-    fn active_id_is_none_when_nobody_has_logged_in() {
-        assert_eq!(lobby_active_id(&[chr(0, 0), chr(0, 0)]), -1);
-    }
-
-    #[test]
-    fn active_id_is_none_for_empty_list() {
-        assert_eq!(lobby_active_id(&[]), -1);
+        for (case, chars, active) in [
+            // One marked for deletion is still eligible, as in Java.
+            (
+                "the first of equals",
+                vec![chr(100, 0), chr(300, now), chr(300, 0)],
+                1,
+            ),
+            ("nobody has logged in", vec![chr(0, 0), chr(0, 0)], -1),
+            ("no characters", vec![], -1),
+        ] {
+            assert_eq!(lobby_active_id(&chars), active, "{case}");
+        }
     }
 
     /// The protocol-140 layout: two header bytes after the region flag, five

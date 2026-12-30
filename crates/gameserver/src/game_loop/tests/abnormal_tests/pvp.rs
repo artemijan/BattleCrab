@@ -10,30 +10,55 @@ use super::*;
 /// The shape to get right is that it is a **difference of multipliers**, not a
 /// product: `1 + (attackMul − defenceMul)`, so a +50 % attacker facing a +50 %
 /// defender comes out at exactly 1.0. A port that multiplied them would give
-/// 2.25.
+/// 2.25. And the pair is picked by *how* the damage is delivered: an
+/// auto-attack (Java's `skill == null`) reads `PHYSICAL_ATTACK`, a physical
+/// skill `PHYSICAL_SKILL` and a magic skill `MAGICAL_SKILL`. Granting one must
+/// not move the others.
 #[test]
-fn pvp_damage_bonus_is_a_difference_of_multipliers_not_a_product() {
-    use data::model::stats::Stat;
+fn the_pvp_bonus_is_a_difference_of_the_deliverys_own_stat_pair() {
+    let mut physical = cc_skill(9410, SkillEffect::Root, "NONE");
+    physical.magic_type = 0;
+    let magical = cc_skill(9411, SkillEffect::Root, "NONE");
+    for (label, attack, defence, own) in [
+        (
+            "auto-attack",
+            Stat::PvpPhysicalAttackDamage,
+            Stat::PvpPhysicalAttackDefence,
+            0,
+        ),
+        (
+            "physical skill",
+            Stat::PvpPhysicalSkillDamage,
+            Stat::PvpPhysicalSkillDefence,
+            1,
+        ),
+        (
+            "magic skill",
+            Stat::PvpMagicalSkillDamage,
+            Stat::PvpMagicalSkillDefence,
+            2,
+        ),
+    ] {
+        let (mut world, _db, _l) = cc2_world();
+        let _rx = caster_and_victim(&mut world);
+        let bonuses = |world: &World| {
+            [None, Some(&physical), Some(&magical)]
+                .map(|skill| effects::pvp_pve_bonus_for_test(world, CASTER, VICTIM, skill))
+        };
+        assert_eq!(bonuses(&world), [1.0; 3], "{label}: no stats granted");
 
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let victim = CASTER + 1;
-    let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
+        set_mul_modifier(&mut world, CASTER, attack, 1.5);
+        let mut raised = [1.0; 3];
+        raised[own] = 1.5;
+        assert_eq!(bonuses(&world), raised, "{label}: 1 + (1.5 - 1)");
 
-    let bonus = |world: &World| effects::pvp_pve_bonus_for_test(world, CASTER, victim, None);
-    assert_eq!(bonus(&world), 1.0, "no stats granted: no change");
-
-    // Attacker +50 % PvP auto-attack damage.
-    stack_mul_modifier(&mut world, CASTER, Stat::PvpPhysicalAttackDamage, 1.5);
-    assert_eq!(bonus(&world), 1.5, "attacker alone: 1 + (1.5 - 1)");
-
-    // Victim +50 % PvP auto-attack *defence* — the two cancel exactly.
-    stack_mul_modifier(&mut world, victim, Stat::PvpPhysicalAttackDefence, 1.5);
-    assert_eq!(
-        bonus(&world),
-        1.0,
-        "+50 % against +50 % cancels — a *product* would read 2.25 here"
-    );
+        set_mul_modifier(&mut world, VICTIM, defence, 1.5);
+        assert_eq!(
+            bonuses(&world),
+            [1.0; 3],
+            "{label}: +50 % against +50 % cancels, a product reads 2.25"
+        );
+    }
 }
 
 /// Salvation's PvP arm multiplies the whole bonus by the target's
@@ -79,42 +104,6 @@ fn a_dragon_weapon_reads_the_targets_dragon_defence() {
         0.75,
         "dragon weapon: 0.5 · (1 + (1.5 − 1))"
     );
-}
-
-/// The branch is picked by *how* the damage is delivered, not just by who is
-/// fighting: an auto-attack (Java's `skill == null`) reads the
-/// `PHYSICAL_ATTACK` pair, a physical skill the `PHYSICAL_SKILL` pair and a
-/// magic skill the `MAGICAL_SKILL` pair. Granting one must not move the others.
-#[test]
-fn the_pvp_bonus_reads_a_different_stat_pair_per_delivery() {
-    use data::model::stats::Stat;
-
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let victim = CASTER + 1;
-    let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
-    let mut physical = cc_skill(9410, SkillEffect::Root, "NONE");
-    physical.magic_type = 0;
-    let mut magical = cc_skill(9411, SkillEffect::Root, "NONE");
-    magical.magic_type = 1;
-
-    // Only the *magical skill* stat is granted.
-    stack_mul_modifier(&mut world, CASTER, Stat::PvpMagicalSkillDamage, 1.5);
-
-    let bonus = |world: &World, skill: Option<&Skill>| {
-        effects::pvp_pve_bonus_for_test(world, CASTER, victim, skill)
-    };
-    assert_eq!(
-        bonus(&world, Some(&magical)),
-        1.5,
-        "the magic skill reads it"
-    );
-    assert_eq!(
-        bonus(&world, Some(&physical)),
-        1.0,
-        "a physical skill does not"
-    );
-    assert_eq!(bonus(&world, None), 1.0, "and neither does an auto-attack");
 }
 
 /// The **PvE** branch carries a level-difference penalty the port never had:
@@ -184,14 +173,10 @@ fn the_pvp_bonus_actually_reaches_a_nukes_damage() {
     world.data.skill_data.insert_for_test(nuke);
 
     let cast_once = |world: &mut World| -> f64 {
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&victim) {
-            v.max_hp = 1_000_000;
-            v.cur_hp = 1_000_000.0;
-            v.dead = false;
-        }
+        set_hp_pool(world, victim, 1_000_000.0, 1_000_000);
         world.clear_forced_rolls();
         world.force_rolls([50; 12]);
-        land(world, 9412, victim);
+        land(world, CASTER, victim, 9412);
         1_000_000.0 - hp_of(world, victim)
     };
 

@@ -22,7 +22,8 @@ fn hp_cp(world: &World, oid: i32) -> f64 {
             .unwrap_or(0.0)
 }
 
-fn add_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
+/// On top of what `stat` already has, where `set_add_modifier` replaces it.
+fn raise_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
     if !world.objects.has_component::<StatModifiers>(&oid) {
         world.objects.add_components(&oid, StatModifiers::default());
     }
@@ -30,7 +31,7 @@ fn add_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
     *mods.add.entry(stat).or_insert(0.0) += amount;
 }
 
-fn hit(world: &mut World, attacker: i32, target: i32, damage: f64) {
+fn hit_for(world: &mut World, attacker: i32, target: i32, damage: f64) {
     combat::apply_physical_damage(
         world,
         attacker,
@@ -54,20 +55,20 @@ fn players() -> World {
 fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
     let mut world = players();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    add_stat(&mut world, NPC_OID, Stat::DamageLimit, 30.0);
-    add_stat(&mut world, VICTIM, Stat::DamageLimit, 30.0);
+    raise_stat(&mut world, NPC_OID, Stat::DamageLimit, 30.0);
+    raise_stat(&mut world, VICTIM, Stat::DamageLimit, 30.0);
 
     let before = hp(&world, NPC_OID);
-    hit(&mut world, ATTACKER, NPC_OID, 40.0);
+    hit_for(&mut world, ATTACKER, NPC_OID, 40.0);
     assert_eq!(before - hp(&world, NPC_OID), 30.0, "capped on the mob");
     let before = hp_cp(&world, VICTIM);
-    hit(&mut world, ATTACKER, VICTIM, 40.0);
+    hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 30.0, "capped on the player");
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.player_mut(ATTACKER).access_level = 70;
     let before = hp(&world, NPC_OID);
-    hit(&mut world, ATTACKER, NPC_OID, 40.0);
+    hit_for(&mut world, ATTACKER, NPC_OID, 40.0);
     assert_eq!(before - hp(&world, NPC_OID), 40.0, "a GM is not capped");
 }
 
@@ -75,20 +76,20 @@ fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
 #[test]
 fn pvp_damage_taken_scales_a_player_hit_down_to_a_floor() {
     let mut world = players();
-    add_stat(&mut world, VICTIM, Stat::PvpDamageTaken, -50.0);
+    raise_stat(&mut world, VICTIM, Stat::PvpDamageTaken, -50.0);
     let before = hp_cp(&world, VICTIM);
-    hit(&mut world, ATTACKER, VICTIM, 40.0);
+    hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 20.0);
 
-    add_stat(&mut world, VICTIM, Stat::PvpDamageTaken, -50.0);
+    raise_stat(&mut world, VICTIM, Stat::PvpDamageTaken, -50.0);
     let before = hp_cp(&world, VICTIM);
-    hit(&mut world, ATTACKER, VICTIM, 40.0);
+    hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 8.0, "-100 reads as -80");
 
     // The PvE stat is not consulted for a playable attacker.
-    add_stat(&mut world, VICTIM, Stat::PveDamageTaken, 100.0);
+    raise_stat(&mut world, VICTIM, Stat::PveDamageTaken, 100.0);
     let before = hp_cp(&world, VICTIM);
-    hit(&mut world, ATTACKER, VICTIM, 40.0);
+    hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 8.0);
 }
 
@@ -99,17 +100,17 @@ fn pve_damage_taken_stacks_with_the_monster_or_raid_stat() {
     let mut world = players();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     add_test_npc(&mut world, NPC_OID + 1, 20002, "RaidBoss", 5, 100, 0, 0);
-    add_stat(&mut world, VICTIM, Stat::PveDamageTaken, -50.0);
-    add_stat(&mut world, VICTIM, Stat::PveDamageTakenMonster, -50.0);
-    add_stat(&mut world, VICTIM, Stat::PveDamageTakenRaid, 100.0);
-    add_stat(&mut world, VICTIM, Stat::PvpDamageTaken, -80.0);
+    raise_stat(&mut world, VICTIM, Stat::PveDamageTaken, -50.0);
+    raise_stat(&mut world, VICTIM, Stat::PveDamageTakenMonster, -50.0);
+    raise_stat(&mut world, VICTIM, Stat::PveDamageTakenRaid, 100.0);
+    raise_stat(&mut world, VICTIM, Stat::PvpDamageTaken, -80.0);
 
     let before = hp(&world, VICTIM);
-    hit(&mut world, NPC_OID, VICTIM, 40.0);
+    hit_for(&mut world, NPC_OID, VICTIM, 40.0);
     assert_eq!(before - hp(&world, VICTIM), 10.0, "40 × 0.5 × 0.5");
 
     let before = hp(&world, VICTIM);
-    hit(&mut world, NPC_OID + 1, VICTIM, 40.0);
+    hit_for(&mut world, NPC_OID + 1, VICTIM, 40.0);
     assert_eq!(before - hp(&world, VICTIM), 40.0, "40 × 0.5 × 2");
 }
 
@@ -131,10 +132,10 @@ fn a_gm_without_give_damage_deals_none() {
     world.player_mut(ATTACKER).access_level = 80;
 
     let before = hp(&world, NPC_OID);
-    hit(&mut world, ATTACKER, NPC_OID, 40.0);
+    hit_for(&mut world, ATTACKER, NPC_OID, 40.0);
     assert_eq!(hp(&world, NPC_OID), before);
     let before = hp_cp(&world, VICTIM);
-    hit(&mut world, ATTACKER, VICTIM, 40.0);
+    hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(hp_cp(&world, VICTIM), before);
 }
 
@@ -144,7 +145,7 @@ fn the_damage_line_reports_the_capped_amount() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    add_stat(&mut world, NPC_OID, Stat::DamageLimit, 30.0);
+    raise_stat(&mut world, NPC_OID, Stat::DamageLimit, 30.0);
     drain(&mut rx);
 
     effects::apply_skill_damage(

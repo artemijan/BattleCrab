@@ -44,7 +44,7 @@ fn convert(
     w.write_i16(0);
     w.write_i32(WINDY);
     w.write_i32(level);
-    send_ex(world, exop::REQUEST_ALCHEMY_CONVERSION, &w.into_bytes());
+    send_ex(world, 1, exop::REQUEST_ALCHEMY_CONVERSION, &w.into_bytes());
     let out = drain(rx);
     let p = out
         .iter()
@@ -52,12 +52,6 @@ fn convert(
         .expect("an answer");
     let int = |at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
     (p[3], int(4), int(8), out.clone())
-}
-
-fn send_ex(world: &mut World, opcode: u16, body: &[u8]) {
-    let mut packet = opcode.to_le_bytes().to_vec();
-    packet.extend_from_slice(body);
-    game_loop::client::dispatch::on_ex_packet(world, 1, &packet);
 }
 
 #[test]
@@ -130,7 +124,12 @@ fn mix(
         w.write_i32(oid);
         w.write_i64(count);
     }
-    send_ex(world, exop::REQUEST_ALCHEMY_TRY_MIX_CUBE, &w.into_bytes());
+    send_ex(
+        world,
+        1,
+        exop::REQUEST_ALCHEMY_TRY_MIX_CUBE,
+        &w.into_bytes(),
+    );
     let out = drain(rx);
     let p = out
         .iter()

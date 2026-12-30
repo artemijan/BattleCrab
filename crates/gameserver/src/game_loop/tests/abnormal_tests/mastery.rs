@@ -3,36 +3,48 @@
 
 use super::*;
 
-/// G34 S4 sub-slice 6 — `SkillMastery` (330 STR / 331 INT) + `SkillMasteryRate`
-/// (Focus Skill Mastery 334): a chance for a cast's cooldown to collapse to
-/// 100 ms, announced with "A skill is ready to be used again".
+/// `SkillMastery` (330 STR / 331 INT) + `SkillMasteryRate` (Focus Skill
+/// Mastery 334): a chance for a cast's cooldown to collapse to 100 ms,
+/// announced with "A skill is ready to be used again".
+///
+/// The chance is `BaseStat` bonus × rate against `Rnd.nextDouble() * 100`, a
+/// **continuous** draw: `roll(100) < chance`, the shape the port used, rounds
+/// every fractional chance up, and off a per-point curve nearly all are.
 ///
 /// The stat stores the **`BaseStat` ordinal**, not a magnitude, and Java's enum
 /// order (`STR, INT, DEX, …`) differs from this port's (`Str, Dex, Con, Int, …`)
 /// — copying Java's number across would make Skill Mastery 331 read DEX instead
 /// of INT. Asserted by driving both stats.
 #[test]
-fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
+fn skill_mastery_rolls_a_continuous_chance_off_the_stat_it_names() {
     use data::model::components::stats::{BaseStats, StatModifiers};
-    use data::model::stats::{BaseStat, Stat};
+    use data::model::stats::BaseStat;
     let (mut world, _db, _l) = cc2_world();
-    // The **real** `statBonus` table: `GameData::for_test`'s stub returns 1.0
-    // for every stat, which makes "which BaseStat was selected" unobservable —
-    // exactly the property under test. One dist load, reused for all four
-    // measurements below.
-    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    // `calcSkillMastery` draws `roll_f64() * 100`, and `roll_f64` quantizes a
+    // forced value by 1e-6: a percentage is forced as itself × 10,000.
+    let fires = |world: &mut World, stat: BaseStat, rate: f64, percent: f64| {
+        set_add_modifier(world, CASTER, Stat::SkillMastery, stat as i32 as f64);
+        set_mul_modifier(world, CASTER, Stat::SkillMasteryRate, rate);
+        world.clear_forced_rolls();
+        world.force_roll((percent * 10_000.0) as i32);
+        effects::rolls::calc_skill_mastery(world, CASTER)
+    };
 
-    // A lopsided stat spread, so "which BaseStat" is observable: huge INT,
-    // minimal DEX.
-    if let Some(b) = world.objects.get_component_mut::<BaseStats>(&CASTER) {
-        b.int_ = 99;
-        b.dex = 1;
+    // The stub table answers 1.0 for every stat, so the rate *is* the chance.
+    for (percent, expected) in [(30.4, true), (30.6, false)] {
+        assert_eq!(
+            fires(&mut world, BaseStat::Int, 30.5, percent),
+            expected,
+            "{percent} % against 30.5 %: an integer roll cannot tell these apart"
+        );
     }
 
-    // Derive the discriminating roll from the real bonus table rather than
-    // guessing a threshold: pick one strictly between the two chances, so the
-    // assertion can only pass if the *stat selection* is right.
+    // The **real** `statBonus` table and a lopsided spread make "which
+    // BaseStat" observable, with a roll halfway between the two chances.
+    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
+    let base = world.comp_mut::<BaseStats>(CASTER);
+    (base.int_, base.dex) = (99, 1);
     const RATE: f64 = 10.0;
     let int_chance = world.data.stat_bonus.bonus(BaseStat::Int, 99) * RATE;
     let dex_chance = world.data.stat_bonus.bonus(BaseStat::Dex, 1) * RATE;
@@ -40,44 +52,16 @@ fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
         int_chance > dex_chance + 2.0,
         "the fixture has to separate the two stats: INT {int_chance}, DEX {dex_chance}"
     );
-    // `calcSkillMastery` draws `Rnd.nextDouble() * 100`, which the port spells
-    // `roll_f64() * 100` — and `roll_f64` quantizes a forced value as
-    // `v / 1_000_000`, so a forced `v` reads as the percentage `v / 10_000`.
-    // Forcing the *midpoint* of the two chances therefore needs that scale, and
-    // gets to keep the fraction the old `as i32` was throwing away.
-    let roll = (((int_chance + dex_chance) / 2.0) * 10_000.0) as i32;
-
-    let mastery_fires = |world: &mut World, stat: BaseStat| {
-        let mut mods = world
-            .objects
-            .get_component::<StatModifiers>(&CASTER)
-            .cloned()
-            .unwrap_or_default();
-        mods.add.insert(Stat::SkillMastery, stat as i32 as f64);
-        mods.mul.insert(Stat::SkillMasteryRate, RATE);
-        world.objects.add_components(&CASTER, mods);
-        world.clear_forced_rolls();
-        world.force_roll(roll);
-        effects::rolls::calc_skill_mastery(world, CASTER)
-    };
-
+    let between = (int_chance + dex_chance) / 2.0;
+    assert!(fires(&mut world, BaseStat::Int, RATE, between), "INT 99");
     assert!(
-        mastery_fires(&mut world, BaseStat::Int),
-        "INT 99 clears a roll of {roll}"
-    );
-    assert!(
-        !mastery_fires(&mut world, BaseStat::Dex),
+        !fires(&mut world, BaseStat::Dex, RATE, between),
         "DEX 1 does not — so the ordinal really selects the stat"
     );
 
     // With no `SKILL_MASTERY` at all there is no proc, whatever the rate.
-    let mut mods = world
-        .objects
-        .get_component::<StatModifiers>(&CASTER)
-        .cloned()
-        .unwrap();
+    let mods = world.comp_mut::<StatModifiers>(CASTER);
     mods.add.remove(&Stat::SkillMastery);
-    world.objects.add_components(&CASTER, mods);
     world.clear_forced_rolls();
     world.force_roll(0);
     assert!(
@@ -190,16 +174,9 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
             p.class_id = class_id;
             p.charge_shot(data::model::ShotType::Spiritshots);
         }
-        if let Some(v) = world.objects.get_component_mut::<Vitals>(&CASTER) {
-            v.max_hp = 100_000;
-            v.cur_hp = 1.0;
-        }
-        land(world, 9393, CASTER);
-        world
-            .objects
-            .get_component::<Vitals>(&CASTER)
-            .map(|v| v.cur_hp - 1.0)
-            .unwrap_or(0.0)
+        set_hp_pool(world, CASTER, 1.0, 100_000);
+        land(world, CASTER, CASTER, 9393);
+        hp(world, CASTER) - 1.0
     };
 
     let mage = healed_as(&mut world, CLERIC);
@@ -212,56 +189,6 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
         "the mage's spiritshot is worth exactly the skill's mpConsume more \
          ({mage} vs {fighter})"
     );
-}
-
-/// `calcSkillMastery` draws a **continuous** value, not a 0-99 integer:
-///
-/// ```java
-/// final double chance = BaseStat.values()[val].calcBonus(actor) * actor.getStat().getMul(Stat.SKILL_MASTERY_RATE, 1);
-/// return ((Rnd.nextDouble() * 100.) < (chance * Config.SKILL_MASTERY_CHANCE_MULTIPLIERS[…]));
-/// ```
-///
-/// `roll(100) < chance` — the shape the port used — rounds every fractional
-/// chance **up**, because there is no integer strictly between 30 and 31 to
-/// lose on a 30.5. And fractions are the normal case here: the chance is a
-/// base-stat *bonus* off a per-point curve, times a rate multiplier.
-///
-/// The fixture picks 30.5 % and rolls 30.4, the one draw the two shapes
-/// disagree about.
-#[test]
-fn skill_mastery_draws_a_continuous_chance_not_a_whole_percent() {
-    use data::model::components::stats::StatModifiers;
-    use data::model::stats::{BaseStat, Stat};
-
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    // `cc2_world`'s stat-bonus table answers 1.0 for everything, so the rate
-    // *is* the chance — 30.5 %.
-    let mut mods = world
-        .objects
-        .get_component::<StatModifiers>(&CASTER)
-        .cloned()
-        .unwrap_or_default();
-    mods.add
-        .insert(Stat::SkillMastery, BaseStat::Int as i32 as f64);
-    mods.mul.insert(Stat::SkillMasteryRate, 30.5);
-    world.objects.add_components(&CASTER, mods);
-
-    // A forced roll reads as `v / 10_000` percent (`roll_f64` quantizes by
-    // 1e-6, and the formula scales by 100).
-    for (forced, expected, why) in [
-        (304_000, true, "30.4 % is below the 30.5 % chance"),
-        (306_000, false, "30.6 % is above it"),
-    ] {
-        world.clear_forced_rolls();
-        world.force_roll(forced);
-        assert_eq!(
-            effects::rolls::calc_skill_mastery(&mut world, CASTER),
-            expected,
-            "{why} — an integer roll could not tell these apart"
-        );
-    }
 }
 
 /// `Formulas.calcEffectAbnormalTime` — a **Skill Mastery proc doubles a buff's
@@ -282,7 +209,6 @@ fn skill_mastery_draws_a_continuous_chance_not_a_whole_percent() {
 /// on each buff they land and sometimes gets twice the duration.
 #[test]
 fn skill_mastery_doubles_a_buffs_duration() {
-    use data::model::components::stats::StatModifiers;
     use data::model::skill::effects::StatModifierEffect;
     use data::model::stats::{BaseStat, Stat, StatModifierType};
 
@@ -330,15 +256,13 @@ fn skill_mastery_doubles_a_buffs_duration() {
 
     // Give the caster mastery off INT, with a rate that makes the proc certain
     // for a roll of 0 and impossible for a roll of 99.
-    let mut mods = world
-        .objects
-        .get_component::<StatModifiers>(&CASTER)
-        .cloned()
-        .unwrap_or_default();
-    mods.add
-        .insert(Stat::SkillMastery, BaseStat::Int as i32 as f64);
-    mods.mul.insert(Stat::SkillMasteryRate, 50.0);
-    world.objects.add_components(&CASTER, mods);
+    set_add_modifier(
+        &mut world,
+        CASTER,
+        Stat::SkillMastery,
+        BaseStat::Int as i32 as f64,
+    );
+    set_mul_modifier(&mut world, CASTER, Stat::SkillMasteryRate, 50.0);
 
     // Forced rolls read as `v / 10_000` percent (see `calcSkillMastery`), so
     // 90 % loses against the fixture's 50 % chance and 0 % wins.
@@ -385,19 +309,16 @@ fn skill_mastery_doubles_a_buffs_duration() {
 /// arms is the one `MagicSkillUse` is handed.
 #[test]
 fn an_item_consuming_skill_is_mastered_too() {
-    use data::model::components::stats::StatModifiers;
-    use data::model::stats::{BaseStat, Stat};
+    use data::model::stats::BaseStat;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut mods = world
-        .objects
-        .get_component::<StatModifiers>(&CASTER)
-        .cloned()
-        .unwrap_or_default();
-    mods.add
-        .insert(Stat::SkillMastery, BaseStat::Int as i32 as f64);
-    mods.mul.insert(Stat::SkillMasteryRate, 1000.0);
-    world.objects.add_components(&CASTER, mods);
+    set_add_modifier(
+        &mut world,
+        CASTER,
+        Stat::SkillMastery,
+        BaseStat::Int as i32 as f64,
+    );
+    set_mul_modifier(&mut world, CASTER, Stat::SkillMasteryRate, 1000.0);
 
     let mut reagent = cc_skill(9460, SkillEffect::Root, "NONE");
     reagent.reuse_delay = 5000;

@@ -29,6 +29,8 @@ fn hunt(world: &mut World, npc_id: i32, item_id: i32, count: i64) {
 }
 
 /// 137 waits for 134 and 135; thirty fragments, then the two badges pay.
+/// Round 5: Sylvain's talk buttons set the step only at cond 1, and his pay
+/// waits for the fragments to be handed in.
 #[test]
 fn q137_temple_champion_part1() {
     let (mut world, _rx) = ti_world(35);
@@ -47,44 +49,30 @@ fn q137_temple_champion_part1() {
         kill(&mut world, 20055);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q137), Some(3));
-    talk(&mut world, sylvain, Q137);
-    assert_eq!(item_count(&world, PLAYER, 10340), 0, "fragments handed in");
-    event(&mut world, sylvain, Q137, "30070-16.html");
-    assert!(!quest_completed(&world, PLAYER, Q137), "no badges yet");
-    give_item(&mut world, PLAYER, 990_301, 10334, 1);
-    give_item(&mut world, PLAYER, 990_302, 10339, 1);
-    event(&mut world, sylvain, Q137, "30070-16.html");
-    assert!(quest_completed(&world, PLAYER, Q137));
-    assert_eq!(item_count(&world, PLAYER, 10334), 0);
-}
-
-/// Round 5: Sylvain's talk buttons set the step only at cond 1, and his pay
-/// waits for the fragments to be handed in.
-#[test]
-fn q137_pay_waits_for_the_fragments() {
-    let (mut world, _rx) = ti_world(35);
-    complete(&mut world, "Q00134_TempleMissionary");
-    complete(&mut world, "Q00135_TempleExecutor");
-    let sylvain = npc_here(&mut world, SYLVAIN);
-    talk(&mut world, sylvain, Q137);
-    event(&mut world, sylvain, Q137, "30070-02.htm");
-    event(&mut world, sylvain, Q137, "30070-08.html");
-    for _ in 0..30 {
-        kill(&mut world, 20055);
+    let badges = [(990_301, 10334), (990_302, 10339)];
+    for (oid, badge) in badges {
+        give_item(&mut world, PLAYER, oid, badge, 1);
     }
-    assert_eq!(quest_cond(&world, PLAYER, Q137), Some(3));
-    give_item(&mut world, PLAYER, 990_303, 10334, 1);
-    give_item(&mut world, PLAYER, 990_304, 10339, 1);
     event(&mut world, sylvain, Q137, "30070-05.html");
     event(&mut world, sylvain, Q137, "30070-16.html");
     assert!(
         !quest_completed(&world, PLAYER, Q137),
         "fragments not handed in"
     );
+    for (oid, _) in badges {
+        world.bag_mut(PLAYER).remove_by_object_id(oid, 1);
+    }
+
     talk(&mut world, sylvain, Q137);
-    assert_eq!(item_count(&world, PLAYER, 10340), 0, "handed in now");
+    assert_eq!(item_count(&world, PLAYER, 10340), 0, "fragments handed in");
+    event(&mut world, sylvain, Q137, "30070-16.html");
+    assert!(!quest_completed(&world, PLAYER, Q137), "no badges yet");
+    for (oid, badge) in badges {
+        give_item(&mut world, PLAYER, oid, badge, 1);
+    }
     event(&mut world, sylvain, Q137, "30070-16.html");
     assert!(quest_completed(&world, PLAYER, Q137));
+    assert_eq!(item_count(&world, PLAYER, 10334), 0);
 }
 
 /// Round 5: once the message is taken, the angel has no more to say about

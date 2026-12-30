@@ -8,38 +8,12 @@ use crate::game_loop::client::user_commands;
 use data::model::clan::Clan;
 use data::model::party::LootRule;
 
-fn cmd(world: &mut World, client_id: u32, id: i32) {
-    user_commands::handle_bypass_user_cmd(world, client_id, &user_cmd_body(id));
-}
-
-fn mk_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
+fn named_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
     Clan {
-        id,
         name: name.into(),
-        leader_id: 0,
-        level: 5,
-        reputation_score: 0,
-        castle_id: 0,
-        members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
-        char_penalty_expiry_time: 0,
-        dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
-        new_leader_id: 0,
-        sub_pledges: Default::default(),
         ally_id,
         ally_name: ally_name.into(),
-        ally_penalty_expiry_time: 0,
-        ally_penalty_type: 0,
-        blood_oath_count: 0,
-        crest_id: 0,
-        crest_large_id: 0,
-        ally_crest_id: 0,
-        variables: Default::default(),
-        mastery_skill_tasks: Vec::new(),
-        blood_alliance_count: 0,
+        ..test_clan(id, 0)
     }
 }
 
@@ -52,7 +26,7 @@ fn time_reports_the_game_clock() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    cmd(&mut world, 1, 77);
+    user_cmd(&mut world, 1, 77);
 
     let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert_eq!(ids.len(), 1, "one message");
@@ -85,7 +59,7 @@ fn party_info_reports_the_loot_rule() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    cmd(&mut world, 1, 81);
+    user_cmd(&mut world, 1, 81);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![
@@ -102,7 +76,7 @@ fn party_info_reports_the_loot_rule() {
         model::party::Party::new(3001, LootRule::Random, 0),
     );
     world.objects.add_components(&3001, PartyRef(party_id));
-    cmd(&mut world, 1, 81);
+    user_cmd(&mut world, 1, 81);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![
@@ -125,22 +99,24 @@ fn clan_war_lists_exclude_mutual_wars() {
     drain(&mut rx);
 
     // No clan → "not joined in any clan".
-    cmd(&mut world, 1, 88);
+    user_cmd(&mut world, 1, 88);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::NOT_JOINED_IN_ANY_CLAN]
     );
 
-    world.clans.insert(10, mk_clan(10, "Mine", 0, ""));
-    world.clans.insert(11, mk_clan(11, "Victim", 0, ""));
-    world.clans.insert(12, mk_clan(12, "Mutual", 3, "TheAlly"));
+    world.clans.insert(10, named_clan(10, "Mine", 0, ""));
+    world.clans.insert(11, named_clan(11, "Victim", 0, ""));
+    world
+        .clans
+        .insert(12, named_clan(12, "Mutual", 3, "TheAlly"));
     world.player_mut(3001).clan_id = 10;
     let war = |a: i32, b: i32| ClanWar::new(a, b, ClanWarState::Declaration, 0);
     world.clan_wars.push(war(10, 11)); // one-directional
     world.clan_wars.push(war(10, 12)); // …and declared back below
     world.clan_wars.push(war(12, 10));
 
-    cmd(&mut world, 1, 88);
+    user_cmd(&mut world, 1, 88);
     let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert_eq!(
         ids,
@@ -160,7 +136,7 @@ fn clan_penalty_lists_active_penalties() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    cmd(&mut world, 1, 100);
+    user_cmd(&mut world, 1, 100);
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -170,7 +146,7 @@ fn clan_penalty_lists_active_penalties() {
     // A live re-join penalty shows with its expiry date.
     let expiry = commons::util::now_millis() + 86_400_000;
     world.player_mut(3001).clan_join_expiry_time = expiry;
-    cmd(&mut world, 1, 100);
+    user_cmd(&mut world, 1, 100);
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -190,7 +166,7 @@ fn my_birthday_reports_the_creation_date() {
     world.player_mut(3001).create_date = "2026-07-05".to_string();
     drain(&mut rx);
 
-    cmd(&mut world, 1, 126);
+    user_cmd(&mut world, 1, 126);
 
     let text = |s: &str| server_packets::SmParam::Text(s.into());
     let mut messages = drain(&mut rx);
@@ -218,7 +194,7 @@ fn olympiad_stat_needs_a_noble_target() {
     drain(&mut rx);
 
     // No target at all.
-    cmd(&mut world, 1, 109);
+    user_cmd(&mut world, 1, 109);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
@@ -227,14 +203,14 @@ fn olympiad_stat_needs_a_noble_target() {
     // A player who is not a noble is no better than no target.
     let _rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     world.objects.add_components(&3001, TargetRef(Some(3002)));
-    cmd(&mut world, 1, 109);
+    user_cmd(&mut world, 1, 109);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
     );
 
     world.player_mut(3002).is_noble = true;
-    cmd(&mut world, 1, 109);
+    user_cmd(&mut world, 1, 109);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![
@@ -252,7 +228,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    cmd(&mut world, 1, 99);
+    user_cmd(&mut world, 1, 99);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
@@ -260,7 +236,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     );
 
     // Give the clan a running siege it is attacking.
-    world.clans.insert(10, mk_clan(10, "Mine", 0, ""));
+    world.clans.insert(10, named_clan(10, "Mine", 0, ""));
     world.data.root = data::DIST_GAME.to_string();
     let mut siege = model::siege::Siege::new(1);
     siege.in_progress = true;
@@ -275,7 +251,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     }
 
     // In the clan, in the siege — but not a noble leader: still refused.
-    cmd(&mut world, 1, 99);
+    user_cmd(&mut world, 1, 99);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
@@ -291,7 +267,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     // The counters are the clan's own (Java `Clan.getSiegeKills()` /
     // `getSiegeDeaths()`), wherever they were earned.
     world.siege_kill_counts.insert(10, (7, 4));
-    cmd(&mut world, 1, 99);
+    user_cmd(&mut world, 1, 99);
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))

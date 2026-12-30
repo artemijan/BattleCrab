@@ -8,8 +8,6 @@
 //! own code defaults (on, 1500 / 3000), so the numbers below are the 1500 one.
 
 use super::*;
-use crate::game_loop::space::position;
-
 use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
 
 const PLAYER: i32 = 3001;
@@ -54,10 +52,6 @@ fn engage(world: &mut World, oid: i32) {
     ai.attack_timeout_tick = tick + 10_000;
 }
 
-fn pos_of(world: &World, oid: i32) -> (i32, i32, i32) {
-    position::pos_of(world, oid).expect("spawned mob has a position")
-}
-
 /// The leash fired on `oid`: it holds a MOVE_TO intention and is moving to
 /// `home` (the test world has no geodata, so the leg ends on the point).
 fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
@@ -93,7 +87,7 @@ fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(pos_of(&world, MOB), (2000, 0, 0), "no teleport");
+    assert_eq!(at(&world, MOB), (2000, 0, 0), "no teleport");
     assert!(walking_home(&world, MOB, (0, 0)), "MOVE_TO the spawn");
     let v = world.vitals(MOB);
     assert_eq!(v.cur_hp, v.max_hp as f64, "healed to full HP");
@@ -101,83 +95,50 @@ fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
     assert_eq!(hate_count(&world, MOB), 0, "forgot every attacker");
 }
 
-/// The zero case: inside the leash radius the mob keeps its target, its wounds
-/// and its position.
+/// Where the leash does not fire: the mob keeps its target, its wounds and its
+/// place. A spawn line's `chaseRange` widens the leash (Silent Valley, Tower
+/// of Insolence), but Java takes `max(MAX_DRIFT_RANGE, chaseRange)`: under the
+/// 300 of the random walk it must not fire on a mob that merely wandered.
+/// Grand bosses reset by their own scripts, and a route walker's home is
+/// wherever its route has it (`!npc.isWalker()`).
 #[test]
-fn a_mob_inside_the_leash_keeps_chasing() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 1000, 0);
-    // 1000 from home — under the 1500 leash.
-    place_dragged_mob(&mut world, "Monster", (1000, 0), (0, 0, 0), 0);
-    drain(&mut rx);
+fn the_leash_spares_the_near_the_exempt_and_the_disabled() {
+    const WALKER: crate::game_loop::walkers::WalkState = crate::game_loop::walkers::WalkState {
+        route_idx: 0,
+        node: 0,
+        forward: true,
+        travelling: false,
+        resume_at: 0,
+        fought: false,
+    };
+    for (label, kind, out, chase_range, enabled, walker) in [
+        ("inside the 1500", "Monster", 1000, 0, true, false),
+        ("chaseRange 5000", "Monster", 4000, 5000, true, false),
+        ("the drift floor", "Monster", 250, 100, true, false),
+        ("grand boss", "GrandBoss", 8000, 0, true, false),
+        ("route walker", "Monster", 2000, 0, true, true),
+        ("switched off", "Monster", 2000, 0, false, false),
+    ] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        world.cfg.npc.aggro_distance_check_enabled = enabled;
+        let _rx = ingame_caster(&mut world, 1, PLAYER, out, 0);
+        place_dragged_mob(&mut world, kind, (out, 0), (0, 0, 0), chase_range);
+        if walker {
+            world.objects.add_components(&MOB, WALKER);
+        }
 
-    ai::npc_ai_tick(&mut world);
+        ai::npc_ai_tick(&mut world);
 
-    assert_ne!(pos_of(&world, MOB), (0, 0, 0), "not sent home");
-    assert_eq!(hate_count(&world, MOB), 1, "still hates the player");
-    let v = world.vitals(MOB);
-    assert_eq!(v.cur_hp, 10.0, "not healed");
-}
-
-/// `spawn.getChaseRange()` — a spawn line that says `chaseRange="5000"` lets
-/// its mobs follow that far before the leash bites. Silent Valley and Tower of
-/// Insolence use this on the dist.
-#[test]
-fn a_spawn_line_chase_range_widens_the_leash() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 4000, 0);
-    // 4000 out: past the global 1500, well inside this line's 5000.
-    place_dragged_mob(&mut world, "Monster", (4000, 0), (0, 0, 0), 5000);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    assert_ne!(
-        pos_of(&world, MOB),
-        (0, 0, 0),
-        "chaseRange overrode the leash"
-    );
-    assert_eq!(hate_count(&world, MOB), 1, "still hates the player");
-}
-
-/// Java takes `max(MAX_DRIFT_RANGE, chaseRange)`, so a chase range *below* the
-/// mob's own random-walk radius can never shrink the leash under it.
-#[test]
-fn a_chase_range_under_the_drift_radius_is_floored_at_it() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 250, 0);
-    // chaseRange 100 < MaxDriftRange 300, and the mob is 250 out: inside the
-    // floor, so the leash must not fire on a mob that merely wandered.
-    place_dragged_mob(&mut world, "Monster", (250, 0), (0, 0, 0), 100);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    assert_ne!(
-        pos_of(&world, MOB),
-        (0, 0, 0),
-        "still floored at MaxDriftRange"
-    );
-    assert_eq!(hate_count(&world, MOB), 1, "still hates the player");
+        assert!(!walking_home(&world, MOB, (0, 0)), "{label}: sent home");
+        assert_ne!(at(&world, MOB), (0, 0, 0), "{label}: moved home");
+        assert_eq!(hate_count(&world, MOB), 1, "{label}: hates the player");
+        assert_eq!(world.vitals(MOB).cur_hp, 10.0, "{label}: not healed");
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Exemptions.
 // ---------------------------------------------------------------------------
-
-/// Grand bosses are never leashed — their own scripts own their reset rules.
-#[test]
-fn a_grand_boss_is_never_leashed() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 8000, 0);
-    place_dragged_mob(&mut world, "GrandBoss", (8000, 0), (0, 0, 0), 0);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    assert_ne!(pos_of(&world, MOB), (0, 0, 0), "grand boss exempt");
-    assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
-}
 
 /// A raid boss only leashes under `AggroDistanceCheckRaids` — off in the
 /// fixture config (Java's code default), on in this dist's `NPC.ini`.
@@ -204,32 +165,6 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     );
 }
 
-/// A route walker's home is wherever its route has it, so `!npc.isWalker()`
-/// keeps the leash off it.
-#[test]
-fn a_route_walker_is_never_leashed() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
-    place_dragged_mob(&mut world, "Monster", (2000, 0), (0, 0, 0), 0);
-    world.objects.add_components(
-        &MOB,
-        crate::game_loop::walkers::WalkState {
-            route_idx: 0,
-            node: 0,
-            forward: true,
-            travelling: false,
-            resume_at: 0,
-            fought: false,
-        },
-    );
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    assert!(!walking_home(&world, MOB, (0, 0)), "walker exempt");
-    assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
-}
-
 /// `AggroDistanceCheckRestoreLife = False` sends the mob home still wounded.
 #[test]
 fn restore_life_off_sends_the_mob_home_hurt() {
@@ -243,21 +178,6 @@ fn restore_life_off_sends_the_mob_home_hurt() {
 
     assert!(walking_home(&world, MOB, (0, 0)), "still goes home");
     assert_eq!(world.vitals(MOB).cur_hp, 10.0, "but keeps its wounds");
-}
-
-/// `AggroDistanceCheckEnabled = False` turns the whole block off.
-#[test]
-fn the_leash_can_be_switched_off() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    world.cfg.npc.aggro_distance_check_enabled = false;
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
-    place_dragged_mob(&mut world, "Monster", (2000, 0), (0, 0, 0), 0);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-
-    assert_ne!(pos_of(&world, MOB), (0, 0, 0), "leash disabled");
-    assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
 }
 
 /// The walk home is a plain move: no `decayMe`, so a player holding the mob
@@ -392,7 +312,7 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
     ai::npc_ai_tick(&mut world);
 
     assert_eq!(
-        pos_of(&world, MOB),
+        at(&world, MOB),
         (0, 0, 5),
         "teleported onto its spawn (teleToLocation's z + 5)"
     );

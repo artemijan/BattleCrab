@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::game_loop::npc::bosses::core_boss::CORE;
+use crate::game_loop::npc::bosses::core_boss::{self, CORE};
 use crate::game_loop::npc::bosses::grand_boss::{ALIVE, DEAD};
 
 const DEATH_KNIGHT: i32 = 29007;
@@ -32,10 +32,7 @@ fn core_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 }
 
 fn total_minions(world: &mut World) -> usize {
-    npc_oids_where(world, |n| {
-        crate::game_loop::npc::bosses::core_boss::is_core_minion(n.npc_id)
-    })
-    .len()
+    npc_oids_where(world, |n| core_boss::is_core_minion(n.npc_id)).len()
 }
 
 /// **Core spawns all nineteen minions.** Salvation's `MINION_SPAWN_POINTS` is a
@@ -44,7 +41,7 @@ fn total_minions(world: &mut World) -> usize {
 #[test]
 fn core_spawns_all_nineteen_minions() {
     let (mut world, _db, _l) = core_world();
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
 
     assert_eq!(total_minions(&mut world), 19);
     for (id, n) in [(29007, 10), (29008, 5), (29011, 4)] {
@@ -58,7 +55,7 @@ fn core_spawns_all_nineteen_minions() {
 fn core_is_immobilized_but_can_still_act() {
     let (mut world, _db, _l) = core_world();
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
 
     assert!(
         abnormal::is_movement_disabled(&world, CORE_OID),
@@ -75,11 +72,11 @@ fn core_is_immobilized_but_can_still_act() {
 #[test]
 fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     let (mut world, _db, _l) = core_world();
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
     let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
     crate::game_loop::space::position::set_position(&mut world, knight, (17500, 109900, -6600));
 
-    crate::game_loop::npc::bosses::core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
+    core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, knight);
     assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 9);
     advance_ticks(&mut world, 600);
@@ -104,17 +101,13 @@ fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
 #[test]
 fn minions_do_not_respawn_once_core_is_dead() {
     let (mut world, _db, _l) = core_world();
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
     let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
     world.grand_bosses.get_mut(&CORE).unwrap().status = DEAD;
 
     let before = npc_count(&mut world, DEATH_KNIGHT);
-    crate::game_loop::npc::bosses::core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
-    crate::game_loop::npc::bosses::core_boss::handle_minion_respawn(
-        &mut world,
-        DEATH_KNIGHT,
-        (0, 0, 0),
-    );
+    core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
+    core_boss::handle_minion_respawn(&mut world, DEATH_KNIGHT, (0, 0, 0));
 
     assert_eq!(
         npc_count(&mut world, DEATH_KNIGHT),
@@ -123,31 +116,21 @@ fn minions_do_not_respawn_once_core_is_dead() {
     );
 }
 
-/// Core dying clears its minions — otherwise the adds outlive the boss.
+/// Core dying clears its minions, otherwise the adds outlive the boss, but
+/// **not at once**: Java gives them 20 s, so they linger briefly after the kill
+/// rather than vanishing mid-animation.
 #[test]
-fn core_dying_despawns_its_minions() {
+fn core_dying_despawns_its_minions_after_twenty_seconds() {
     let (mut world, _db, _l) = core_world();
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
-    assert_eq!(total_minions(&mut world), 19);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
 
-    crate::game_loop::npc::bosses::core_boss::handle_despawn_minions(&mut world);
-    assert_eq!(total_minions(&mut world), 0, "the lair is cleared");
-}
-
-/// The despawn is **delayed**, not immediate: Java gives it 20 s, so the adds
-/// linger briefly after the kill rather than vanishing mid-animation.
-#[test]
-fn the_despawn_is_scheduled_rather_than_immediate() {
-    let (mut world, _db, _l) = core_world();
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
-
-    crate::game_loop::npc::bosses::core_boss::on_core_killed(&mut world);
+    crate::game_loop::npc::death::npc_do_die(&mut world, CORE_OID, 0);
     advance_ticks(&mut world, 199);
     assert_eq!(total_minions(&mut world), 19, "standing for 20 s yet");
 
     advance_ticks(&mut world, 1);
-    assert_eq!(total_minions(&mut world), 0, "then gone");
+    assert_eq!(total_minions(&mut world), 0, "then the lair is cleared");
 }
 
 /// Only Core's own minions come back a minute after their death; another
@@ -156,7 +139,7 @@ fn the_despawn_is_scheduled_rather_than_immediate() {
 fn an_unrelated_npc_is_not_a_core_minion() {
     const GREMLIN: i32 = 40001;
     let (mut world, _db, _l) = core_world();
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
     let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
     let gremlin = CORE_OID + 1;
     add_test_npc(
@@ -178,65 +161,33 @@ fn an_unrelated_npc_is_not_a_core_minion() {
 // Barks (slice 9)
 // ---------------------------------------------------------------------------
 
-/// `NpcSay` is opcode 0x30 — the packet Core's lines ride on.
-fn count_npc_say(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
-    drain_count(rx, 0x30)
-}
-
-/// The **first** hit of a life plays both intro lines; later hits do not
-/// replay them.
+/// The **first** hit of a life plays both intro lines and later hits do not
+/// replay them: from there on it is a 1-in-100 taunt, forced both ways. Dying
+/// resets the intro, so the next Core greets its killers afresh rather than
+/// staying quiet forever after the first pull of the server's life.
 #[test]
-fn core_says_its_intro_once_per_life() {
+fn core_says_its_intro_once_per_life_and_taunts_rarely() {
     let (mut world, _db, _l) = core_world();
     let mut rx = ingame_caster(&mut world, 1, 9980, 0, 0);
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 20, 0, 0);
-    while rx.try_recv().is_ok() {}
+    drain(&mut rx);
 
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    assert_eq!(
-        count_npc_say(&mut rx),
-        2,
-        "both intro lines on the first hit"
-    );
+    let mut lines_when_hit = |world: &mut World| {
+        core_boss::on_core_attacked(world, CORE_OID);
+        drain_count(&mut rx, server_packets::opcodes::NPC_SAY)
+    };
+    assert_eq!(lines_when_hit(&mut world), 2, "both lines on the first hit");
+    for (roll, lines, why) in [
+        (7, 0, "the intro does not replay"),
+        (0, 1, "the 1-in-100 taunt"),
+        (50, 0, "silent"),
+    ] {
+        world.force_roll(roll);
+        assert_eq!(lines_when_hit(&mut world), lines, "roll {roll}: {why}");
+    }
 
-    // A later hit: force the taunt roll to fail so only the intro could speak.
-    world.force_roll(7);
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    assert_eq!(count_npc_say(&mut rx), 0, "the intro does not replay");
-}
-
-/// The taunt is 1-in-100, not every swing — forced both ways so the mechanic
-/// rather than the RNG is under test.
-#[test]
-fn the_taunt_is_rare() {
-    let (mut world, _db, _l) = core_world();
-    let mut rx = ingame_caster(&mut world, 1, 9980, 0, 0);
-    add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 20, 0, 0);
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID); // consume the intro
-    while rx.try_recv().is_ok() {}
-
-    world.force_roll(0); // the 1-in-100 hit
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    assert_eq!(count_npc_say(&mut rx), 1, "taunted");
-
-    world.force_roll(50); // a miss
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    assert_eq!(count_npc_say(&mut rx), 0, "silent");
-}
-
-/// Dying resets the intro, so the next Core greets its killers afresh rather
-/// than staying quiet forever after the first pull of the server's life.
-#[test]
-fn dying_resets_the_intro() {
-    let (mut world, _db, _l) = core_world();
-    let mut rx = ingame_caster(&mut world, 1, 9980, 0, 0);
-    add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 20, 0, 0);
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    while rx.try_recv().is_ok() {}
-
-    crate::game_loop::npc::bosses::core_boss::on_core_killed(&mut world);
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    assert_eq!(count_npc_say(&mut rx), 2, "the intro plays again next life");
+    core_boss::on_core_killed(&mut world);
+    assert_eq!(lines_when_hit(&mut world), 2, "the intro plays next life");
 }
 
 /// Core's death lines are said as it dies, in order: both of them and the
@@ -251,7 +202,7 @@ fn core_says_its_death_lines() {
     crate::game_loop::npc::death::npc_do_die(&mut world, CORE_OID, 9980);
 
     let mut said = drain(&mut rx);
-    said.retain(|p| p[0] == 0x30);
+    said.retain(|p| p[0] == server_packets::opcodes::NPC_SAY);
     assert_eq!(said.len(), 3);
     for (pkt, line) in said.iter().zip([1_000_004, 1_000_005, 18_568]) {
         assert!(says(std::slice::from_ref(pkt), line), "NpcString {line}");
@@ -264,40 +215,19 @@ fn core_says_its_death_lines() {
 #[test]
 fn core_leaves_two_exit_cubes_that_lead_out() {
     let (mut world, _db, _l) = core_world();
-    register_npc_kind(
-        &mut world,
-        crate::game_loop::npc::bosses::core_boss::TELEPORT_CUBE,
-        "Teleporter",
-    );
-    crate::game_loop::npc::bosses::core_boss::on_core_killed(&mut world);
-    assert_eq!(
-        npc_count(
-            &mut world,
-            crate::game_loop::npc::bosses::core_boss::TELEPORT_CUBE
-        ),
-        2
-    );
+    register_npc_kind(&mut world, core_boss::TELEPORT_CUBE, "Teleporter");
+    core_boss::on_core_killed(&mut world);
+    assert_eq!(npc_count(&mut world, core_boss::TELEPORT_CUBE), 2);
 
     let _rx = ingame_caster(&mut world, 1, 9980, 0, 0);
-    assert!(crate::game_loop::npc::bosses::core_boss::cube_teleport(
-        &mut world,
-        9980,
-        Some(1)
-    ));
+    assert!(core_boss::cube_teleport(&mut world, 9980, Some(1)));
     let p = crate::game_loop::space::position::pos_of(&world, 9980).unwrap();
     assert_eq!((p.0, p.1), (17253, 114232), "above ground");
-    assert!(!crate::game_loop::npc::bosses::core_boss::cube_teleport(
-        &mut world,
-        9980,
-        Some(2)
-    ));
+    assert!(!core_boss::cube_teleport(&mut world, 9980, Some(2)));
 
     advance_ticks(&mut world, 9000);
     assert_eq!(
-        npc_count(
-            &mut world,
-            crate::game_loop::npc::bosses::core_boss::TELEPORT_CUBE
-        ),
+        npc_count(&mut world, core_boss::TELEPORT_CUBE),
         0,
         "gone after fifteen minutes"
     );
@@ -310,30 +240,31 @@ fn core_leaves_two_exit_cubes_that_lead_out() {
 use crate::game_loop::upkeep::global_vars;
 
 /// The first hit stamps `Core_Attacked`, and the value is written through to
-/// the DB rather than kept only in memory.
+/// the DB rather than kept only in memory. Dying clears it: the intro plays
+/// again next life, and the *stored* value has to follow or the next Core
+/// would spawn permanently silent.
 #[test]
-fn the_first_attack_persists_core_attacked() {
+fn the_first_attack_stores_core_attacked_and_death_clears_it() {
     let (mut world, mut db_rx, _l) = core_world();
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
     drain_db(&mut db_rx);
+    let stored = |world: &World| global_vars::get_bool(world, core_boss::CORE_ATTACKED_VAR, false);
 
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-
-    assert!(
-        global_vars::get_bool(
-            &world,
-            crate::game_loop::npc::bosses::core_boss::CORE_ATTACKED_VAR,
-            false
-        ),
-        "the flag is set in memory"
-    );
+    core_boss::on_core_attacked(&mut world, CORE_OID);
+    assert!(stored(&world), "the flag is set in memory");
     assert!(
         drain_db(&mut db_rx).iter().any(|c| matches!(
             c,
             db::DbCommand::SaveGlobalVariable { var, value }
-                if var == crate::game_loop::npc::bosses::core_boss::CORE_ATTACKED_VAR && value == "true"
+                if var == core_boss::CORE_ATTACKED_VAR && value == "true"
         )),
         "and written through to global_variables"
+    );
+
+    core_boss::on_core_killed(&mut world);
+    assert!(
+        !stored(&world),
+        "the stored flag is cleared, not just the in-memory one"
     );
 }
 
@@ -343,45 +274,16 @@ fn the_first_attack_persists_core_attacked() {
 #[test]
 fn spawning_restores_core_attacked_from_the_stored_variable() {
     let (mut world, _db, _l) = core_world();
-    global_vars::set(
-        &mut world,
-        crate::game_loop::npc::bosses::core_boss::CORE_ATTACKED_VAR,
-        true,
-    );
+    global_vars::set(&mut world, core_boss::CORE_ATTACKED_VAR, true);
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
 
-    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    core_boss::on_core_spawned(&mut world, CORE_OID);
 
     assert!(
         world
             .objects
-            .get_component::<crate::game_loop::npc::bosses::core_boss::CoreState>(&CORE_OID)
+            .get_component::<core_boss::CoreState>(&CORE_OID)
             .is_some_and(|s| s.first_attacked),
         "a Core that was already provoked stays provoked across a restart"
-    );
-}
-
-/// Dying clears it — the intro plays again next life, and the *stored* value
-/// has to follow or the next Core would spawn permanently silent.
-#[test]
-fn dying_clears_the_stored_flag() {
-    let (mut world, _db, _l) = core_world();
-    add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
-    crate::game_loop::npc::bosses::core_boss::on_core_attacked(&mut world, CORE_OID);
-    assert!(global_vars::get_bool(
-        &world,
-        crate::game_loop::npc::bosses::core_boss::CORE_ATTACKED_VAR,
-        false
-    ));
-
-    crate::game_loop::npc::bosses::core_boss::on_core_killed(&mut world);
-
-    assert!(
-        !global_vars::get_bool(
-            &world,
-            crate::game_loop::npc::bosses::core_boss::CORE_ATTACKED_VAR,
-            false
-        ),
-        "the stored flag is cleared, not just the in-memory one"
     );
 }

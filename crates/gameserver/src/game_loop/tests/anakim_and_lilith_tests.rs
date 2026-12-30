@@ -13,6 +13,8 @@ use crate::scripts::ai::bosses::anakim_and_lilith::returns_in;
 use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
+/// The spell that carries a remnant away.
+const FLIGHT: i32 = 23303;
 const Q667: &str = "Q00667_HowToCoverShilensEyes";
 const HOUR: i64 = 3_600_000;
 
@@ -64,7 +66,7 @@ pub(super) fn at_the_gate(case: &Case) -> (World, UnboundedReceiver<bytes::Bytes
     (world, rx, gate)
 }
 
-fn status(world: &World, case: &Case) -> i32 {
+fn raid_status(world: &World, case: &Case) -> i32 {
     grand_boss::status(world, case.boss).unwrap()
 }
 
@@ -87,7 +89,7 @@ fn brought(world: &World, case: &Case) -> usize {
 pub(super) fn to_the_boss(world: &mut World, case: &Case, gate: i32) -> i32 {
     talk(world, gate, case.name);
     appear(world);
-    assert_eq!(status(world, case), 1);
+    assert_eq!(raid_status(world, case), 1);
     assert_eq!(brought(world, case), case.guards);
     let remnants = living(world, REMNANT);
     assert_eq!(remnants.len(), 2);
@@ -99,7 +101,7 @@ pub(super) fn to_the_boss(world: &mut World, case: &Case, gate: i32) -> i32 {
     gather(world, at);
     talk(world, way_on, case.name);
     appear(world);
-    assert_eq!(status(world, case), 2);
+    assert_eq!(raid_status(world, case), 2);
     let (x, y) = case.chamber;
     gather(world, (x + 100, y, -5520));
     living(world, case.boss)[0]
@@ -140,36 +142,52 @@ fn the_gatekeepers_ask_for_a_raid() {
     }
 }
 
+/// F233: the chamber's floor lies below its zone, and one on it is inside.
+/// Outside of it a raider dies, and the boss is put back in his place.
 #[test]
-fn the_two_raids() {
+fn the_boss_and_the_raid_keep_to_the_chamber() {
     for case in &CASES {
+        let name = case.name;
         let (mut world, _rx, gate) = at_the_gate(case);
-        give_quest(&mut world, RAID[13], Q667, "1");
         let boss = to_the_boss(&mut world, case, gate);
         for &(npc, count) in case.escort {
-            assert_eq!(living(&world, npc).len(), count);
+            assert_eq!(living(&world, npc).len(), count, "{name}: escort {npc}");
         }
-        // On the floor, which lies below the zone, one is inside.
         strike(&mut world, boss, 0.9);
-        assert!(!is_dead(&world, PLAYER), "F233");
+        assert!(!is_dead(&world, PLAYER), "{name}: inside, on the floor");
         set_position(&mut world, boss, SPOT);
         strike(&mut world, boss, 0.8);
-        let (x, y, _) = pos_of(&world, boss).unwrap();
-        assert_eq!((x, y), case.chamber);
-        // Outside of it one is not.
-        let here = pos_of(&world, PLAYER).unwrap();
+        let (x, y, _) = at(&world, boss);
+        assert_eq!((x, y), case.chamber, "{name}: the boss is put back");
+
+        let here = at(&world, PLAYER);
         update_admin_flags(&mut world, PLAYER, |f| f.invul = false);
         set_position(&mut world, PLAYER, (here.0 - 3000, here.1, here.2));
         strike(&mut world, boss, 0.7);
-        assert!(is_dead(&world, PLAYER));
+        assert!(is_dead(&world, PLAYER), "{name}: outside");
+    }
+}
+
+/// The boss's death pays the quest (F233: to the far member of the raid too),
+/// opens the way out, and quarter of an hour later sends everyone home.
+#[test]
+fn a_boss_killed_ends_the_raid_until_his_day() {
+    for case in &CASES {
+        let name = case.name;
+        let (mut world, _rx, gate) = at_the_gate(case);
+        give_quest(&mut world, RAID[13], Q667, "1");
+        let boss = to_the_boss(&mut world, case, gate);
 
         npc_do_die(&mut world, boss, RAID[1]);
-        assert_eq!(status(&world, case), 3);
-        assert!(living(&world, case.escort[0].0).is_empty());
-        assert_eq!(quest_cond(&world, RAID[13], Q667), Some(2), "F233");
+        assert_eq!(raid_status(&world, case), 3, "{name}: killed");
+        assert!(living(&world, case.escort[0].0).is_empty(), "{name}");
+        assert_eq!(quest_cond(&world, RAID[13], Q667), Some(2), "{name}: F233");
         let now = commons::util::now_millis();
         let back = world.grand_bosses[&case.boss].respawn_time - now;
-        assert!(back > 0 && back <= 7 * 24 * HOUR);
+        assert!(
+            back > 0 && back <= 7 * 24 * HOUR,
+            "{name}: back in {back} ms"
+        );
         // His day may be minutes away by the wall clock; it comes below.
         let pending = world.scheduler.pending_for_test();
         world.scheduler = Default::default();
@@ -181,22 +199,30 @@ fn the_two_raids() {
                 world.scheduler.schedule(tick, task);
             }
         }
-        assert_eq!(living(&world, case.cubics[1]).len(), 1);
+        assert_eq!(living(&world, case.cubics[1]).len(), 1, "{name}: way out");
+
         pass(&mut world, 880);
-        assert!(world.necropolis[case.index].is_some());
+        assert!(world.necropolis[case.index].is_some(), "{name}: not yet");
         pass(&mut world, 40);
         appear(&mut world);
-        assert!(world.necropolis[case.index].is_none());
+        assert!(world.necropolis[case.index].is_none(), "{name}: over");
         let (x, y) = case.chamber;
-        for member in &RAID[1..] {
-            let at = pos_of(&world, *member).unwrap();
-            assert!((at.0 - x).abs() + (at.1 - y).abs() > 5000, "F233");
+        for &member in &RAID {
+            let to = at(&world, member);
+            assert!(
+                (to.0 - x).abs() + (to.1 - y).abs() > 5000,
+                "{name}: F233, {member} is still inside"
+            );
         }
-        assert!(living(&world, case.cubics[1]).is_empty() && brought(&world, case) == 0);
-        assert_eq!(status(&world, case), 3);
+        assert!(living(&world, case.cubics[1]).is_empty(), "{name}: way out");
+        assert_eq!(brought(&world, case), 0, "{name}: the guards");
+        assert_eq!(raid_status(&world, case), 3, "{name}: until his day");
         grand_boss::handle_grand_boss_respawn(&mut world, case.boss);
-        assert_eq!(status(&world, case), 0);
-        assert!(living(&world, case.boss).is_empty(), "he waits for a raid");
+        assert_eq!(raid_status(&world, case), 0, "{name}: his day");
+        assert!(
+            living(&world, case.boss).is_empty(),
+            "{name}: he waits for a raid"
+        );
     }
 }
 
@@ -207,7 +233,7 @@ fn a_raid_called_off_leaves_nothing() {
     to_the_boss(&mut world, case, gate);
     gather(&mut world, SPOT);
     pass(&mut world, 920);
-    assert_eq!(status(&world, case), 0);
+    assert_eq!(raid_status(&world, case), 0);
     assert!(living(&world, case.boss).is_empty());
     assert!(living(&world, case.escort[0].0).is_empty());
     assert!(living(&world, case.cubics[2]).is_empty(), "F233");
@@ -216,7 +242,7 @@ fn a_raid_called_off_leaves_nothing() {
     grand_boss::set_status(&mut world, ANAKIM, 3);
     grand_boss::handle_grand_boss_respawn(&mut world, ANAKIM);
     appear(&mut world);
-    assert_eq!(status(&world, case), 0);
+    assert_eq!(raid_status(&world, case), 0);
     assert!(world.necropolis[0].is_none() && living(&world, ANAKIM).is_empty());
     let way_out = npc_here(&mut world, case.cubics[1]);
     set_position(&mut world, PLAYER, SPOT);
@@ -225,6 +251,7 @@ fn a_raid_called_off_leaves_nothing() {
     assert_ne!(pos_of(&world, PLAYER).unwrap(), SPOT);
 }
 
+/// Below 30% HP, on a roll above 95.
 #[test]
 fn a_hurt_remnant_flees() {
     let case = &CASES[0];
@@ -232,22 +259,25 @@ fn a_hurt_remnant_flees() {
     talk(&mut world, gate, case.name);
     appear(&mut world);
     let remnant = living(&world, REMNANT)[0];
-    let at = pos_of(&world, remnant).unwrap();
-    gather(&mut world, at);
-    let mut flees = false;
-    for _ in 0..2000 {
+    let from = at(&world, remnant);
+    gather(&mut world, from);
+    let flees = |world: &World| {
+        world
+            .objects
+            .get_component::<Casting>(&remnant)
+            .is_some_and(|c| c.0.skill_id == FLIGHT)
+    };
+    for (roll, flight) in [(95, false), (96, true)] {
+        world.force_rolls([roll; 200]);
         strike(&mut world, remnant, 0.2);
-        flees = world.objects.has_component::<Casting>(&remnant);
-        if flees {
-            break;
-        }
+        world.clear_forced_rolls();
+        assert_eq!(flees(&world), flight, "a roll of {roll}");
     }
-    assert!(flees);
     for _ in 0..6 {
         pass(&mut world, 1);
     }
-    let now = pos_of(&world, remnant).unwrap();
-    assert!((now.0 - at.0).abs() + (now.1 - at.1).abs() > 50);
+    let now = at(&world, remnant);
+    assert!((now.0 - from.0).abs() + (now.1 - from.1).abs() > 50);
 }
 
 /// From Tuesday 21:00 and Saturday 16:00, or Thursday 21:00 and Saturday

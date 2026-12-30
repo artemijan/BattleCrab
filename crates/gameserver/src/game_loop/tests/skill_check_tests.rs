@@ -40,72 +40,53 @@ fn book_of(bundle: &data::model::PlayerData) -> Vec<(i32, i32)> {
     v
 }
 
-/// The default path on this dist: check on, remove on. The illegal row is
-/// dropped from the book **and** recorded; the legitimate one is untouched.
-///
-/// Both halves matter — a check that removed everything would satisfy the first
-/// assertion on its own, which is why the class skill is in the same fixture.
+/// `SkillCheckEnable` finds the illegal row, and `SkillCheckRemove` is a
+/// **separate** key that drops it: with it off the check is a pure audit, the
+/// way an operator sees what a check *would* do before letting it delete
+/// anything. The class skill beside it always stays.
 #[test]
-fn an_illegal_row_is_removed_and_recorded_while_a_class_skill_survives() {
-    let world = world_with_one_class_skill(SkillCheckSettings {
-        enable: true,
-        remove: true,
-        gm: true,
-    });
-    let chr = char_with_skills(4101, &[(3, 1, 0), (ILLEGAL_SKILL, 1, 0)]);
-    let bundle = data::model::Player::from_char(&world.data, &chr);
+fn enable_finds_an_illegal_row_and_remove_drops_it() {
+    let row = (ILLEGAL_SKILL, 1);
+    for (label, settings, kept, found) in [
+        (
+            "off by default",
+            SkillCheckSettings::default(),
+            true,
+            vec![],
+        ),
+        (
+            "check and remove",
+            SkillCheckSettings {
+                enable: true,
+                remove: true,
+                gm: true,
+            },
+            false,
+            vec![row],
+        ),
+        (
+            "check only",
+            SkillCheckSettings {
+                enable: true,
+                remove: false,
+                gm: true,
+            },
+            true,
+            vec![row],
+        ),
+    ] {
+        let world = world_with_one_class_skill(settings);
+        let chr = char_with_skills(4101, &[(3, 1, 0), (ILLEGAL_SKILL, 1, 0)]);
+        let bundle = data::model::Player::from_char(&world.data, &chr);
 
-    assert_eq!(
-        book_of(&bundle),
-        vec![(3, 1)],
-        "only the class skill is kept"
-    );
-    assert_eq!(
-        bundle.illegal_skills,
-        vec![(ILLEGAL_SKILL, 1)],
-        "and the removal is reported"
-    );
-}
-
-/// `SkillCheckRemove` is a **separate** key from `SkillCheckEnable`, and with
-/// it off the check is a pure audit: the finding is still made, the skill still
-/// kept.
-///
-/// This is the configuration an operator uses to see what a check *would* do
-/// before letting it delete anything, so collapsing the two keys into one —
-/// the obvious simplification — destroys the only safe way to turn the feature
-/// on.
-#[test]
-fn removal_is_a_separate_key_from_the_check_itself() {
-    let world = world_with_one_class_skill(SkillCheckSettings {
-        enable: true,
-        remove: false,
-        gm: true,
-    });
-    let chr = char_with_skills(4102, &[(3, 1, 0), (ILLEGAL_SKILL, 1, 0)]);
-    let bundle = data::model::Player::from_char(&world.data, &chr);
-
-    assert_eq!(
-        book_of(&bundle),
-        vec![(3, 1), (ILLEGAL_SKILL, 1)],
-        "nothing is removed"
-    );
-    assert_eq!(
-        bundle.illegal_skills,
-        vec![(ILLEGAL_SKILL, 1)],
-        "but the audit still reports it"
-    );
-}
-
-/// `SkillCheckEnable = False` — nothing runs at all, not even the audit.
-#[test]
-fn the_check_is_off_by_default() {
-    let world = world_with_one_class_skill(SkillCheckSettings::default());
-    let chr = char_with_skills(4103, &[(ILLEGAL_SKILL, 1, 0)]);
-    let bundle = data::model::Player::from_char(&world.data, &chr);
-
-    assert_eq!(book_of(&bundle), vec![(ILLEGAL_SKILL, 1)]);
-    assert!(bundle.illegal_skills.is_empty());
+        let book = if kept {
+            vec![(3, 1), row]
+        } else {
+            vec![(3, 1)]
+        };
+        assert_eq!(book_of(&bundle), book, "{label}: the book");
+        assert_eq!(bundle.illegal_skills, found, "{label}: the finding");
+    }
 }
 
 /// **`SkillCheckGM` reads backwards, and this is the test that says so.**

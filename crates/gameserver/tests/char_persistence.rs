@@ -6,7 +6,9 @@
 
 use std::time::Duration;
 
+use data::model::char_data::{CharData, ItemRow};
 use db::{CreateResult, DbCommand, DbEvent, NewCharacter};
+use gameserver::game_loop::channel::GameEvent;
 
 fn new_char(name: &str) -> NewCharacter {
     NewCharacter {
@@ -38,7 +40,7 @@ fn new_char(name: &str) -> NewCharacter {
 /// game thread's `build_save_data` gathers — the memory-first flush unit. Tests
 /// mutate the child vecs, then send one `StorePlayer` to exercise the DB
 /// thread's transactional reconcile (adds, in-place updates, and deletions).
-fn save_from(c: &data::model::char_data::CharData) -> db::PlayerSaveData {
+fn save_from(c: &CharData) -> db::PlayerSaveData {
     db::PlayerSaveData {
         store_items: true,
         base: db::PlayerSnapshot {
@@ -108,273 +110,279 @@ fn save_from(c: &data::model::char_data::CharData) -> db::PlayerSaveData {
     }
 }
 
-fn recv(rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>) -> DbEvent {
-    loop {
-        let gameserver::game_loop::channel::GameEvent::Db(event) =
-            rx.recv_timeout(Duration::from_secs(5)).expect("db event")
+/// The DB thread on a scratch database with the real schema, driven the way the
+/// game thread drives it.
+struct TestDb {
+    scratch: commons::db::testing::TestDb,
+    cmds: tokio::sync::mpsc::UnboundedSender<DbCommand>,
+    events: std::sync::mpsc::Receiver<GameEvent>,
+    thread: std::thread::JoinHandle<()>,
+    /// The start of the first id block, which the DB thread hands the game
+    /// thread unprompted at boot.
+    first_id: i64,
+}
+
+impl TestDb {
+    async fn boot(tag: &str) -> Self {
+        let scratch = migration::testing::migrated_db(tag).await;
+        let url = scratch.url.clone();
+        Self::boot_at(scratch, url)
+    }
+
+    /// The DB thread connects to `url`, which names the `scratch` database.
+    fn boot_at(scratch: commons::db::testing::TestDb, url: String) -> Self {
+        let (cmds, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (event_tx, events) = std::sync::mpsc::channel();
+        let thread = db::spawn(
+            url,
+            1,
+            7,
+            db::IdManagerBoot::dist(false),
+            db::GroundItemBootConfig {
+                save_dropped_item: false,
+                clear_dropped_item_table: false,
+                empty_dropped_item_table_after_load: false,
+            },
+            cmd_rx,
+            gameserver::game_loop::channel::db_event_tx(event_tx),
+        );
+        let mut booted = Self {
+            scratch,
+            cmds,
+            events,
+            thread,
+            first_id: 0,
+        };
+        booted.first_id = booted.wait_for(|event| match event {
+            DbEvent::IdBlock { start, .. } => Some(start),
+            _ => None,
+        });
+        booted
+    }
+
+    /// Ends the DB thread once it has done all it was sent.
+    async fn stop(self) -> commons::db::testing::TestDb {
+        self.send(DbCommand::Shutdown);
+        tokio::task::spawn_blocking(move || self.thread.join())
+            .await
+            .unwrap()
+            .unwrap();
+        self.scratch
+    }
+
+    /// The server's next start, on the same database.
+    async fn restart(self) -> Self {
+        let scratch = self.stop().await;
+        let url = scratch.url.clone();
+        Self::boot_at(scratch, url)
+    }
+
+    async fn shutdown(self) {
+        self.stop().await.remove().await;
+    }
+
+    /// A connection of the test's own, past the DB thread.
+    async fn connect(&self) -> entities::sea_orm::DatabaseConnection {
+        commons::db::connect(&self.scratch.url, 1).await.unwrap()
+    }
+
+    fn send(&self, command: DbCommand) {
+        self.cmds.send(command).unwrap();
+    }
+
+    fn next_event(&self) -> DbEvent {
+        let GameEvent::Db(event) = self
+            .events
+            .recv_timeout(Duration::from_secs(5))
+            .expect("db event")
         else {
             unreachable!("the DB thread only sends DB events");
         };
-        match event {
-            // Boot-time pushes (id reservation, premium/grand-boss/cursed-weapon/
-            // clan tables), not part of any exchange.
-            DbEvent::IdBlock { .. }
-            | DbEvent::GlobalVariablesLoaded { .. }
-            | DbEvent::AnnouncementsLoaded { .. }
-            | DbEvent::UndergroundColiseumLoaded { .. }
-            | DbEvent::ClansLoaded { .. }
-            | DbEvent::PremiumLoaded { .. }
-            | DbEvent::MdtLoaded { .. }
-            | DbEvent::ItemAuctionsLoaded { .. }
-            | DbEvent::PunishmentsLoaded { .. }
-            | DbEvent::BotReportsLoaded { .. }
-            | DbEvent::PartyMatchingHistoryLoaded { .. }
-            | DbEvent::MenteesLoaded { .. }
-            | DbEvent::CommissionItemsLoaded { .. }
-            | DbEvent::BufferSchemesLoaded { .. }
-            | DbEvent::FavoritesLoaded { .. }
-            | DbEvent::AirShipLicensesLoaded { .. }
-            | DbEvent::GrandBossesLoaded { .. }
-            | DbEvent::CursedWeaponsLoaded { .. }
-            | DbEvent::CastlesLoaded { .. }
-            | DbEvent::FortsLoaded { .. }
-            | DbEvent::SiegesLoaded { .. }
-            | DbEvent::ManorLoaded { .. }
-            | DbEvent::MailLoaded { .. }
-            | DbEvent::ClanHallsLoaded { .. }
-            | DbEvent::ClanHallBiddersLoaded { .. }
-            | DbEvent::ResidenceFunctionsLoaded { .. }
-            | DbEvent::SiegeGuardsLoaded { .. }
-            | DbEvent::MercenariesLoaded { .. }
-            | DbEvent::BuyListStockLoaded { .. }
-            | DbEvent::OlympiadLoaded { .. }
-            | DbEvent::HeroesLoaded { .. }
-            | DbEvent::NpcRespawnsLoaded { .. }
-            | DbEvent::InstanceTimesLoaded { .. }
-            | DbEvent::OfflineTradersLoaded { .. } => continue,
-            other => return other,
+        event
+    }
+
+    /// Reads events until `pick` takes one, the boot's included.
+    fn wait_for<T>(&self, mut pick: impl FnMut(DbEvent) -> Option<T>) -> T {
+        loop {
+            if let Some(picked) = pick(self.next_event()) {
+                return picked;
+            }
         }
     }
-}
 
-/// Stamps `char_id`'s deletion as long expired, straight into the table: the
-/// next load or count purges the character.
-async fn expire_deletion(url: &str, char_id: i32) {
-    use entities::entity::characters::{Column, Entity};
-    use entities::sea_orm::sea_query::Expr;
-    use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-    let db = commons::db::connect(url, 1).await.unwrap();
-    Entity::update_many()
-        .col_expr(Column::Deletetime, Expr::value(1_i64))
-        .filter(Column::CharId.eq(char_id))
-        .exec(&db)
-        .await
-        .unwrap();
-    db.close().await.unwrap();
-}
+    /// The next event that answers a command.
+    fn recv(&self) -> DbEvent {
+        loop {
+            match self.next_event() {
+                // Boot-time pushes (id reservation, premium/grand-boss/cursed-weapon/
+                // clan tables), not part of any exchange.
+                DbEvent::IdBlock { .. }
+                | DbEvent::GlobalVariablesLoaded { .. }
+                | DbEvent::AnnouncementsLoaded { .. }
+                | DbEvent::UndergroundColiseumLoaded { .. }
+                | DbEvent::ClansLoaded { .. }
+                | DbEvent::PremiumLoaded { .. }
+                | DbEvent::MdtLoaded { .. }
+                | DbEvent::ItemAuctionsLoaded { .. }
+                | DbEvent::PunishmentsLoaded { .. }
+                | DbEvent::BotReportsLoaded { .. }
+                | DbEvent::PartyMatchingHistoryLoaded { .. }
+                | DbEvent::MenteesLoaded { .. }
+                | DbEvent::CommissionItemsLoaded { .. }
+                | DbEvent::BufferSchemesLoaded { .. }
+                | DbEvent::FavoritesLoaded { .. }
+                | DbEvent::AirShipLicensesLoaded { .. }
+                | DbEvent::GrandBossesLoaded { .. }
+                | DbEvent::CursedWeaponsLoaded { .. }
+                | DbEvent::CastlesLoaded { .. }
+                | DbEvent::FortsLoaded { .. }
+                | DbEvent::SiegesLoaded { .. }
+                | DbEvent::ManorLoaded { .. }
+                | DbEvent::MailLoaded { .. }
+                | DbEvent::ClanHallsLoaded { .. }
+                | DbEvent::ClanHallBiddersLoaded { .. }
+                | DbEvent::ResidenceFunctionsLoaded { .. }
+                | DbEvent::SiegeGuardsLoaded { .. }
+                | DbEvent::MercenariesLoaded { .. }
+                | DbEvent::BuyListStockLoaded { .. }
+                | DbEvent::OlympiadLoaded { .. }
+                | DbEvent::HeroesLoaded { .. }
+                | DbEvent::NpcRespawnsLoaded { .. }
+                | DbEvent::InstanceTimesLoaded { .. }
+                | DbEvent::OfflineTradersLoaded { .. } => continue,
+                other => return other,
+            }
+        }
+    }
 
-/// Stores `save`, if any, and returns the account's characters as they are
-/// read back.
-fn store_and_load(
-    cmd_tx: &tokio::sync::mpsc::UnboundedSender<DbCommand>,
-    event_rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
-    save: Option<db::PlayerSaveData>,
-) -> Vec<data::model::char_data::CharData> {
-    if let Some(save) = save {
-        cmd_tx
-            .send(DbCommand::StorePlayer {
-                save: Box::new(save),
+    /// The character list, which has to be the next answer.
+    fn recv_characters(&self) -> Vec<CharData> {
+        match self.recv() {
+            DbEvent::CharactersLoaded { chars, .. } => chars,
+            _ => panic!("expected CharactersLoaded"),
+        }
+    }
+
+    /// Creates a character and returns it as its account's list has it. The
+    /// list is cached before `CharCreateOk` goes out (b8458176f).
+    fn create(&self, data: NewCharacter) -> CharData {
+        let name = data.name.clone();
+        self.send(DbCommand::CreateCharacter { client_id: 1, data });
+        let chars = self.recv_characters();
+        match self.recv() {
+            DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
+            _ => panic!("expected CharacterCreated"),
+        }
+        chars
+            .into_iter()
+            .find(|c| c.name == name)
+            .expect("the new character is listed")
+    }
+
+    /// Creates a character that carries one stack of each `(item id, count)`.
+    fn create_with_items(&self, name: &str, items: &[(i32, i64)]) -> CharData {
+        let mut data = new_char(name);
+        data.items = items
+            .iter()
+            .map(|&(item_id, count)| db::NewItem {
+                item_id,
+                count,
+                paperdoll_index: None,
             })
-            .unwrap();
+            .collect();
+        self.create(data)
     }
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    loop {
-        if let DbEvent::CharactersLoaded { chars, .. } = recv(event_rx) {
-            return chars;
-        }
-    }
-}
 
-/// Creates a character that carries one stack of each `(item id, count)`.
-fn create_with_items(
-    cmd_tx: &tokio::sync::mpsc::UnboundedSender<DbCommand>,
-    event_rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
-    name: &str,
-    items: &[(i32, i64)],
-) -> data::model::char_data::CharData {
-    let mut data = new_char(name);
-    data.items = items
-        .iter()
-        .map(|&(item_id, count)| db::NewItem {
-            item_id,
-            count,
-            paperdoll_index: None,
-        })
-        .collect();
-    cmd_tx
-        .send(DbCommand::CreateCharacter { client_id: 1, data })
-        .unwrap();
-    loop {
-        if let DbEvent::CharacterCreated { result, .. } = recv(event_rx) {
-            assert_eq!(result, CreateResult::Ok);
-            break;
-        }
+    /// The characters of `account` as they are read back.
+    fn load(&self, account: &str) -> Vec<CharData> {
+        self.send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: account.into(),
+        });
+        self.recv_characters()
     }
-    store_and_load(cmd_tx, event_rx, None)
-        .into_iter()
-        .find(|c| c.name == name)
-        .expect("the new character is listed")
+
+    /// [`Self::load`] of the account [`new_char`] creates on.
+    fn reload(&self) -> Vec<CharData> {
+        self.load("acc")
+    }
+
+    /// Stores `save`, then reads the account's characters back.
+    fn store(&self, save: db::PlayerSaveData) -> Vec<CharData> {
+        self.send(DbCommand::StorePlayer {
+            save: Box::new(save),
+        });
+        self.reload()
+    }
+
+    /// Stamps `char_id`'s deletion as long expired, straight into the table:
+    /// the next load or count purges the character.
+    async fn expire_deletion(&self, char_id: i32) {
+        use entities::entity::characters::{Column, Entity};
+        use entities::sea_orm::sea_query::Expr;
+        use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        let db = self.connect().await;
+        Entity::update_many()
+            .col_expr(Column::Deletetime, Expr::value(1_i64))
+            .filter(Column::CharId.eq(char_id))
+            .exec(&db)
+            .await
+            .unwrap();
+        db.close().await.unwrap();
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_persist_delete_restore() {
-    // Temp database with the migrated schema.
-    let test_db = migration::testing::migrated_db("g3").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("g3").await;
 
-    // Run the DB thread against it.
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    // Create a character.
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Hero"),
-        })
-        .unwrap();
-    let char_id = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars.len(), 1);
-            assert_eq!(chars[0].name, "Hero");
-            assert_eq!(chars[0].x, -71338);
-            assert_eq!(chars[0].max_hp, 80);
-            assert!(chars[0].object_id >= 0x10000000);
-            chars[0].object_id
-        }
-        _ => panic!("expected CharactersLoaded"),
-    };
-    match recv(&event_rx) {
-        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
-        _ => panic!("expected CharacterCreated"),
-    }
+    // Create a character: the only one of its account.
+    let hero = test_db.create(new_char("Hero"));
+    assert_eq!((hero.x, hero.max_hp), (-71338, 80));
+    assert!(hero.object_id >= 0x10000000);
+    let char_id = hero.object_id;
 
     // Duplicate name is rejected.
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Hero"),
-        })
-        .unwrap();
-    match recv(&event_rx) {
+    test_db.send(DbCommand::CreateCharacter {
+        client_id: 1,
+        data: new_char("Hero"),
+    });
+    match test_db.recv() {
         DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::NameExists),
         _ => panic!("expected CharacterCreated(NameExists)"),
     }
 
     // It persists: a fresh load still finds it.
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert_eq!(chars.len(), 1),
-        _ => panic!("expected CharactersLoaded"),
-    }
-
-    // A select's read runs behind the saves queued before it, and echoes its
-    // request; a character that is not there answers `None`.
-    let ask = |request, char_id| {
-        cmd_tx
-            .send(DbCommand::LoadSelectedCharacter {
-                client_id: 1,
-                request,
-                char_id,
-            })
-            .unwrap();
-    };
-    let selected = || match recv(&event_rx) {
-        DbEvent::SelectedCharacterLoaded { request, chr, .. } => (request, chr),
-        _ => panic!("expected SelectedCharacterLoaded"),
-    };
-    ask(7, char_id);
-    let (request, before) = selected();
-    let before = before.expect("the character is there");
-    assert_eq!((request, before.object_id), (7, char_id));
-    let mut save = save_from(&before);
-    save.base.sp = before.sp + 5;
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    ask(8, char_id);
-    let (request, after) = selected();
-    assert_eq!((request, after.unwrap().sp), (8, before.sp + 5));
-    ask(9, 1);
-    let (request, missing) = selected();
-    assert!(request == 9 && missing.is_none());
+    let chars = test_db.reload();
+    assert_eq!(chars.len(), 1);
 
     // Mark for deletion (3-day timer) → still listed, now with a delete time.
     let delete_time = commons::util::now_millis() + 3 * 86_400_000;
-    cmd_tx
-        .send(DbCommand::MarkDelete {
-            client_id: 1,
-            account: "acc".into(),
-            char_id,
-            delete_time,
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars.len(), 1);
-            assert_eq!(chars[0].delete_time, delete_time);
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    test_db.send(DbCommand::MarkDelete {
+        client_id: 1,
+        account: "acc".into(),
+        char_id,
+        delete_time,
+    });
+    let chars = test_db.recv_characters();
+    assert_eq!(chars.len(), 1);
+    assert_eq!(chars[0].delete_time, delete_time);
 
     // Restore → delete time cleared.
-    cmd_tx
-        .send(DbCommand::RestoreCharacter {
-            client_id: 1,
-            account: "acc".into(),
-            char_id,
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars.len(), 1);
-            assert_eq!(chars[0].delete_time, 0);
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    test_db.send(DbCommand::RestoreCharacter {
+        client_id: 1,
+        account: "acc".into(),
+        char_id,
+    });
+    let chars = test_db.recv_characters();
+    assert_eq!(chars.len(), 1);
+    assert_eq!(chars[0].delete_time, 0);
 
     // Char count for the login server's ReplyCharacters.
-    cmd_tx
-        .send(DbCommand::CountCharacters {
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
+    test_db.send(DbCommand::CountCharacters {
+        account: "acc".into(),
+    });
+    match test_db.recv() {
         DbEvent::CharCount {
             count, del_times, ..
         } => {
@@ -384,12 +392,43 @@ async fn create_persist_delete_restore() {
         _ => panic!("expected CharCount"),
     }
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
+}
+
+/// A select's read runs behind the saves queued before it, and echoes its
+/// request; a character that is not there answers `None`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_selected_character_is_read_after_the_saves_before_it() {
+    let test_db = TestDb::boot("selected").await;
+    let char_id = test_db.create(new_char("Hero")).object_id;
+    let ask = |request, char_id| {
+        test_db.send(DbCommand::LoadSelectedCharacter {
+            client_id: 1,
+            request,
+            char_id,
+        });
+    };
+    let selected = || match test_db.recv() {
+        DbEvent::SelectedCharacterLoaded { request, chr, .. } => (request, chr),
+        _ => panic!("expected SelectedCharacterLoaded"),
+    };
+    ask(7, char_id);
+    let (request, before) = selected();
+    let before = before.expect("the character is there");
+    assert_eq!((request, before.object_id), (7, char_id));
+    let mut save = save_from(&before);
+    save.base.sp = before.sp + 5;
+    test_db.send(DbCommand::StorePlayer {
+        save: Box::new(save),
+    });
+    ask(8, char_id);
+    let (request, after) = selected();
+    assert_eq!((request, after.unwrap().sp), (8, before.sp + 5));
+    ask(9, 1);
+    let (request, missing) = selected();
+    assert!(request == 9 && missing.is_none());
+
+    test_db.shutdown().await;
 }
 
 /// One child table that cannot be read refuses the character, in the select
@@ -398,17 +437,15 @@ async fn create_persist_delete_restore() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unreadable_item_variations_refuse_the_character() {
     use entities::sea_orm::ConnectionTrait;
-    let test_db = migration::testing::migrated_db("unreadable").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let hero = create_with_items(&cmd_tx, &event_rx, "Hero", &[(80, 1)]);
+    let test_db = TestDb::boot("unreadable").await;
+    let hero = test_db.create_with_items("Hero", &[(80, 1)]);
     let mut save = save_from(&hero);
     save.items[0].augment_mineral = 8723;
     save.items[0].augment_option1 = 14_561;
     save.items[0].augment_option2 = 16_340;
-    store_and_load(&cmd_tx, &event_rx, Some(save));
+    test_db.store(save);
 
-    let db = commons::db::connect(&url, 1).await.unwrap();
+    let db = test_db.connect().await;
     for (from, to, there) in [
         ("item_variations", "item_variations_away", false),
         ("item_variations_away", "item_variations", true),
@@ -416,18 +453,16 @@ async fn unreadable_item_variations_refuse_the_character() {
         db.execute_unprepared(&format!("ALTER TABLE {from} RENAME TO {to}"))
             .await
             .unwrap();
-        cmd_tx
-            .send(DbCommand::LoadSelectedCharacter {
-                client_id: 1,
-                request: 10,
-                char_id: hero.object_id,
-            })
-            .unwrap();
-        let selected = match recv(&event_rx) {
+        test_db.send(DbCommand::LoadSelectedCharacter {
+            client_id: 1,
+            request: 10,
+            char_id: hero.object_id,
+        });
+        let selected = match test_db.recv() {
             DbEvent::SelectedCharacterLoaded { chr, .. } => chr,
             _ => panic!("expected SelectedCharacterLoaded"),
         };
-        let augments = |items: &[data::model::char_data::ItemRow]| {
+        let augments = |items: &[ItemRow]| {
             items
                 .iter()
                 .map(|i| (i.augment_mineral, i.augment_option1, i.augment_option2))
@@ -439,7 +474,7 @@ async fn unreadable_item_variations_refuse_the_character() {
             whole,
             "selected after {from} -> {to}"
         );
-        let listed = store_and_load(&cmd_tx, &event_rx, None);
+        let listed = test_db.reload();
         assert_eq!(
             listed.first().map(|c| augments(&c.items)),
             whole,
@@ -448,12 +483,7 @@ async fn unreadable_item_variations_refuse_the_character() {
     }
     db.close().await.unwrap();
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// `UpdateItemsOnCharStore = False` (`store_items: false`): the save writes the
@@ -461,9 +491,8 @@ async fn unreadable_item_variations_refuse_the_character() {
 /// memory holds. The same save with `true` replaces them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_save_without_items_leaves_the_stored_ones() {
-    let test_db = migration::testing::migrated_db("storeitems").await;
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&test_db.url);
-    let held = |c: &data::model::char_data::CharData| {
+    let test_db = TestDb::boot("storeitems").await;
+    let held = |c: &CharData| {
         let mut rows: Vec<_> = c
             .items
             .iter()
@@ -472,7 +501,7 @@ async fn a_save_without_items_leaves_the_stored_ones() {
         rows.sort_unstable();
         rows
     };
-    let loaded = create_with_items(&cmd_tx, &event_rx, "Keeper", &[(57, 100), (80, 1)]);
+    let loaded = test_db.create_with_items("Keeper", &[(57, 100), (80, 1)]);
     let stored = held(&loaded);
     assert_eq!(stored.len(), 2);
 
@@ -490,17 +519,12 @@ async fn a_save_without_items_leaves_the_stored_ones() {
         let mut save = save_from(&changed);
         save.store_items = store_items;
         save.base.sp = sp;
-        let after = store_and_load(&cmd_tx, &event_rx, Some(save));
+        let after = test_db.store(save);
         assert_eq!(after[0].sp, sp, "the character itself is stored");
         assert_eq!(held(&after[0]), expected, "store_items: {store_items}");
     }
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// `deleteCharByObjId`: a purged character's items go with it, and so do the
@@ -510,14 +534,12 @@ async fn a_save_without_items_leaves_the_stored_ones() {
 async fn a_purge_takes_the_items_augments_and_pets_along() {
     use entities::entity::{item_variations, items, pets};
     use entities::sea_orm::EntityTrait;
-    let test_db = migration::testing::migrated_db("purgeitems").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let test_db = TestDb::boot("purgeitems").await;
 
     // Each holds a wolf collar with its pet, and an augmented sword.
     let mut owners = Vec::new();
     for name in ["Doomed", "Keeper"] {
-        let c = create_with_items(&cmd_tx, &event_rx, name, &[(2375, 1), (80, 1)]);
+        let c = test_db.create_with_items(name, &[(2375, 1), (80, 1)]);
         let object_id = |item_id| {
             c.items
                 .iter()
@@ -542,13 +564,13 @@ async fn a_purge_takes_the_items_augments_and_pets_along() {
             fed: 100,
             restore: false,
         }];
-        store_and_load(&cmd_tx, &event_rx, Some(save));
+        test_db.store(save);
         owners.push((c.object_id, collar, sword));
     }
     let (doomed, keeper) = (owners[0], owners[1]);
 
     // The object ids each table holds: items, item_variations, pets.
-    let db = commons::db::connect(&url, 1).await.unwrap();
+    let db = test_db.connect().await;
     let rows = async || {
         let mut held = [
             items::Entity::find()
@@ -589,19 +611,14 @@ async fn a_purge_takes_the_items_augments_and_pets_along() {
     };
     assert_eq!(rows().await, expected(&[doomed, keeper]));
 
-    expire_deletion(&url, doomed.0).await;
-    let left = store_and_load(&cmd_tx, &event_rx, None);
+    test_db.expire_deletion(doomed.0).await;
+    let left = test_db.reload();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].object_id, keeper.0);
     assert_eq!(rows().await, expected(&[keeper]));
     db.close().await.unwrap();
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// The login server-select char count (`CountCharacters` → `ReplyCharacters`)
@@ -611,69 +628,32 @@ async fn a_purge_takes_the_items_augments_and_pets_along() {
 /// an expired-deletion row lingered (no GS load had purged it yet).
 #[tokio::test]
 async fn login_char_count_excludes_expired_deletions() {
-    let test_db = migration::testing::migrated_db("charcount").await;
-    let url = test_db.url.clone();
-
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
+    let test_db = TestDb::boot("charcount").await;
 
     // Three characters on the account.
     for name in ["Alive", "Pending", "Doomed"] {
-        cmd_tx
-            .send(DbCommand::CreateCharacter {
-                client_id: 1,
-                data: new_char(name),
-            })
-            .unwrap();
-        recv(&event_rx); // CharacterCreated
-        recv(&event_rx); // CharactersLoaded
+        test_db.create(new_char(name));
     }
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    let chars = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars,
-        _ => panic!("expected CharactersLoaded"),
-    };
+    let chars = test_db.reload();
     let id_of = |n: &str| chars.iter().find(|c| c.name == n).unwrap().object_id;
     let now = commons::util::now_millis();
 
     // "Pending" is counting down (future); "Doomed" already expired — stamped
     // directly so no `LoadCharacters` purge intervenes before the count.
-    cmd_tx
-        .send(DbCommand::MarkDelete {
-            client_id: 1,
-            account: "acc".into(),
-            char_id: id_of("Pending"),
-            delete_time: now + 3 * 86_400_000,
-        })
-        .unwrap();
-    recv(&event_rx); // CharactersLoaded (Pending kept — still counting down)
-    expire_deletion(&url, id_of("Doomed")).await;
+    test_db.send(DbCommand::MarkDelete {
+        client_id: 1,
+        account: "acc".into(),
+        char_id: id_of("Pending"),
+        delete_time: now + 3 * 86_400_000,
+    });
+    test_db.recv_characters(); // Pending kept — still counting down
+    test_db.expire_deletion(id_of("Doomed")).await;
 
     // The login count: 3 rows → 2 (Doomed purged), 1 pending-deletion timestamp.
-    cmd_tx
-        .send(DbCommand::CountCharacters {
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
+    test_db.send(DbCommand::CountCharacters {
+        account: "acc".into(),
+    });
+    match test_db.recv() {
         DbEvent::CharCount {
             count, del_times, ..
         } => {
@@ -688,29 +668,14 @@ async fn login_char_count_excludes_expired_deletions() {
     }
 
     // …and the expired row is actually purged, so the char-select list agrees.
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars.len(), 2, "two characters remain");
-            assert!(
-                !chars.iter().any(|c| c.name == "Doomed"),
-                "expired char purged"
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.reload();
+    assert_eq!(chars.len(), 2, "two characters remain");
+    assert!(
+        !chars.iter().any(|c| c.name == "Doomed"),
+        "expired char purged"
+    );
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// G9.6: initial shortcuts/macros persist at creation (ITEM entries resolved
@@ -721,24 +686,7 @@ async fn login_char_count_excludes_expired_deletions() {
 async fn shortcuts_and_macros_persist() {
     use data::model::shortcut::{Macro, MacroCmd, MacroType, ShortcutType};
 
-    let test_db = migration::testing::migrated_db("g96").await;
-    let url = test_db.url.clone();
-
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
+    let test_db = TestDb::boot("g96").await;
 
     let sc = |slot: i32, kind: ShortcutType, id: i32, level: i32| db::NewShortcut {
         slot,
@@ -785,47 +733,31 @@ async fn shortcuts_and_macros_persist() {
     ];
     data.macros = vec![preset.clone()];
 
-    cmd_tx
-        .send(DbCommand::CreateCharacter { client_id: 1, data })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let c = &chars[0];
-            assert_eq!(c.items.len(), 1);
-            let item_oid = c.items[0].object_id;
-            assert_eq!(c.shortcuts.len(), 4, "missing-item shortcut dropped");
-            let item_sc = c
-                .shortcuts
-                .iter()
-                .find(|s| s.kind == ShortcutType::Item)
-                .unwrap();
-            assert_eq!(
-                item_sc.id, item_oid,
-                "ITEM shortcut resolved to the created object id"
-            );
-            assert!(
-                c.shortcuts
-                    .iter()
-                    .any(|s| s.kind == ShortcutType::Skill && s.id == 1177 && s.level == 1)
-            );
-            assert!(
-                c.shortcuts
-                    .iter()
-                    .any(|s| s.kind == ShortcutType::Macro && s.id == 10000)
-            );
-            assert_eq!(c.macros.len(), 1);
-            assert_eq!(
-                c.macros[0].commands, preset.commands,
-                "commands column round-trips"
-            );
-            c.clone()
-        }
-        _ => panic!("expected CharactersLoaded"),
+    let loaded = test_db.create(data);
+    assert_eq!(loaded.items.len(), 1);
+    assert_eq!(loaded.shortcuts.len(), 4, "missing-item shortcut dropped");
+    let has = |kind, id| {
+        loaded
+            .shortcuts
+            .iter()
+            .any(|s| s.kind == kind && s.id == id)
     };
-    match recv(&event_rx) {
-        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
-        _ => panic!("expected CharacterCreated"),
-    }
+    assert!(
+        has(ShortcutType::Item, loaded.items[0].object_id),
+        "ITEM shortcut resolved to the created object id"
+    );
+    assert!(
+        loaded
+            .shortcuts
+            .iter()
+            .any(|s| s.kind == ShortcutType::Skill && s.id == 1177 && s.level == 1)
+    );
+    assert!(has(ShortcutType::Macro, 10000));
+    assert_eq!(loaded.macros.len(), 1);
+    assert_eq!(
+        loaded.macros[0].commands, preset.commands,
+        "commands column round-trips"
+    );
 
     // Memory-first flush: the game thread mutates its in-memory copy (overwrite
     // slot 0, delete slot 3, replace the preset macro with a user macro) and
@@ -833,22 +765,6 @@ async fn shortcuts_and_macros_persist() {
     // child table in a transaction — in-place updates, deletions, and untouched
     // rows (the item + skill + surviving shortcuts) all in one write.
     let mut save = save_from(&loaded);
-    // A base `characters` column (pccafe_points) round-trips through the flush.
-    save.base.pccafe_points = 4200;
-    save.base.fame = 1500;
-    // Raid points ride the same `characters` row (G23).
-    save.base.raidboss_points = 137;
-    // My Teleports: the slot column and the `character_tpbookmark` rows.
-    save.base.bookmark_slot = 6;
-    save.bookmarks = vec![data::model::TeleportBookmark {
-        id: 2,
-        x: 10,
-        y: -20,
-        z: 30,
-        icon: 4,
-        tag: "T".into(),
-        name: "Home".into(),
-    }];
     for sc in save
         .shortcuts
         .iter_mut()
@@ -867,59 +783,33 @@ async fn shortcuts_and_macros_persist() {
         acronym: String::new(),
         commands: vec![],
     }];
-    let save_bookmarks = save.bookmarks.clone();
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
+    let chars = test_db.store(save);
+    let c = &chars[0];
+    assert_eq!(c.shortcuts.len(), 3);
+    let slot0 = c
+        .shortcuts
+        .iter()
+        .find(|s| s.slot == 0 && s.page == 0)
         .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let c = &chars[0];
-            assert_eq!(c.shortcuts.len(), 3);
-            let slot0 = c
-                .shortcuts
-                .iter()
-                .find(|s| s.slot == 0 && s.page == 0)
-                .unwrap();
-            assert_eq!(
-                (slot0.kind, slot0.id, slot0.level),
-                (ShortcutType::Skill, 1177, 2),
-                "slot overwritten in place"
-            );
-            assert!(
-                !c.shortcuts.iter().any(|s| s.slot == 3),
-                "deleted slot gone"
-            );
-            assert_eq!(c.macros.len(), 1);
-            assert_eq!(c.macros[0].id, 1000, "preset deleted, user macro kept");
-            // Untouched child rows survive the reconcile.
-            assert_eq!(c.items.len(), 1, "item preserved");
-            assert!(
-                c.skills.iter().any(|&(id, lvl, _)| id == 1177 && lvl == 1),
-                "skill preserved"
-            );
-            assert_eq!(c.pccafe_points, 4200, "pccafe points persisted");
-            assert_eq!(c.fame, 1500, "fame persisted");
-            assert_eq!(c.raidboss_points, 137, "raid points persisted");
-            assert_eq!(c.bookmark_slot, 6, "bookmark slots persisted");
-            assert_eq!(c.bookmarks, save_bookmarks, "bookmarks persisted");
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    assert_eq!(
+        (slot0.kind, slot0.id, slot0.level),
+        (ShortcutType::Skill, 1177, 2),
+        "slot overwritten in place"
+    );
+    assert!(
+        !c.shortcuts.iter().any(|s| s.slot == 3),
+        "deleted slot gone"
+    );
+    assert_eq!(c.macros.len(), 1);
+    assert_eq!(c.macros[0].id, 1000, "preset deleted, user macro kept");
+    // Untouched child rows survive the reconcile.
+    assert_eq!(c.items.len(), 1, "item preserved");
+    assert!(
+        c.skills.iter().any(|&(id, lvl, _)| id == 1177 && lvl == 1),
+        "skill preserved"
+    );
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// G10: friendship rows round-trip — the pair insert writes both directions,
@@ -927,104 +817,30 @@ async fn shortcuts_and_macros_persist() {
 /// removes both rows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn friendships_persist() {
-    let test_db = migration::testing::migrated_db("g10").await;
-    let url = test_db.url.clone();
-
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
+    let test_db = TestDb::boot("g10").await;
 
     // Two characters on separate accounts.
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Aria"),
-        })
-        .unwrap();
-    let aria = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
-        _ => panic!("expected CharactersLoaded"),
-    };
-    recv(&event_rx); // CharacterCreated
+    let aria = test_db.create(new_char("Aria")).object_id;
     let mut second = new_char("Boro");
     second.account = "acc2".into();
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 2,
-            data: second,
-        })
-        .unwrap();
-    let boro = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
-        _ => panic!("expected CharactersLoaded"),
-    };
-    recv(&event_rx);
+    let boro = test_db.create(second).object_id;
 
     // Befriend + reload: both sides see each other with joined columns.
-    cmd_tx
-        .send(DbCommand::InsertFriendPair { a: aria, b: boro })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars[0].friends.len(), 1);
-            let f = &chars[0].friends[0];
-            assert_eq!((f.char_id, f.name.as_str(), f.level), (boro, "Boro", 1));
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 2,
-            account: "acc2".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars[0].friends.len(), 1);
-            assert_eq!(chars[0].friends[0].char_id, aria);
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    test_db.send(DbCommand::InsertFriendPair { a: aria, b: boro });
+    let chars = test_db.reload();
+    assert_eq!(chars[0].friends.len(), 1);
+    let f = &chars[0].friends[0];
+    assert_eq!((f.char_id, f.name.as_str(), f.level), (boro, "Boro", 1));
+    let chars = test_db.load("acc2");
+    assert_eq!(chars[0].friends.len(), 1);
+    assert_eq!(chars[0].friends[0].char_id, aria);
 
     // Unfriend removes both rows.
-    cmd_tx
-        .send(DbCommand::DeleteFriendPair { a: boro, b: aria })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].friends.is_empty()),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    test_db.send(DbCommand::DeleteFriendPair { a: boro, b: aria });
+    let chars = test_db.reload();
+    assert!(chars[0].friends.is_empty());
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// G11: quest-state rows persist and reload through the real DB thread —
@@ -1034,42 +850,15 @@ async fn friendships_persist() {
 async fn quest_states_persist() {
     use data::model::quest::{QuestState, state};
 
-    let test_db = migration::testing::migrated_db("g11").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("g11").await;
 
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Ques"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    recv(&event_rx); // CharacterCreated
+    let loaded = test_db.create(new_char("Ques"));
 
     let quest = "Q00623_TheFinestFood";
     // Flush the quest STARTED at cond 2 as one memory-first `StorePlayer`. The DB
     // thread writes one `<state>` row + a `cond` row inside the reconcile
     // transaction; the load path rebuilds the `QuestState`.
-    {
+    let chars = {
         let mut save = save_from(&loaded);
         let mut qs = QuestState {
             state: state::STARTED,
@@ -1077,35 +866,20 @@ async fn quest_states_persist() {
         };
         qs.vars.insert("cond".into(), "2".into());
         save.quests.insert(quest.into(), qs);
-        cmd_tx
-            .send(DbCommand::StorePlayer {
-                save: Box::new(save),
-            })
-            .unwrap();
-    }
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let quests = &chars[0].quests;
-            assert_eq!(quests.len(), 1);
-            let qs = &quests[quest];
-            assert_eq!(qs.state, state::STARTED);
-            assert_eq!(qs.cond(), 2);
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+        test_db.store(save)
+    };
+    let quests = &chars[0].quests;
+    assert_eq!(quests.len(), 1);
+    let qs = &quests[quest];
+    assert_eq!(qs.state, state::STARTED);
+    assert_eq!(qs.cond(), 2);
 
     // A variable of a quest that has no `<state>` row is an orphan: not loaded,
     // while the quest beside it still is.
     {
         use entities::entity::character_quests::{ActiveModel, Entity};
         use entities::sea_orm::{ActiveValue::Set, EntityTrait};
-        let db = commons::db::connect(&url, 1).await.unwrap();
+        let db = test_db.connect().await;
         Entity::insert(ActiveModel {
             char_id: Set(loaded.object_id),
             name: Set("Q00999_Orphan".into()),
@@ -1117,7 +891,7 @@ async fn quest_states_persist() {
         .unwrap();
         db.close().await.unwrap();
     }
-    let chars = store_and_load(&cmd_tx, &event_rx, None);
+    let chars = test_db.reload();
     assert_eq!(chars[0].quests.keys().collect::<Vec<_>>(), [quest]);
     assert_eq!(chars[0].quests[quest].cond(), 2);
 
@@ -1125,7 +899,7 @@ async fn quest_states_persist() {
     // empty var set makes the reconcile drop the old `cond` row and keep only
     // the `<state>` row — Java's `keep_state` delete, now a consequence of the
     // full-state rewrite.
-    {
+    let chars = {
         let mut save = save_from(&loaded);
         save.quests.insert(
             quest.into(),
@@ -1134,158 +908,18 @@ async fn quest_states_persist() {
                 ..Default::default()
             },
         );
-        cmd_tx
-            .send(DbCommand::StorePlayer {
-                save: Box::new(save),
-            })
-            .unwrap();
-    }
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let qs = &chars[0].quests[quest];
-            assert_eq!(qs.state, state::COMPLETED);
-            assert!(qs.vars.is_empty(), "COMPLETED keeps only <state>");
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+        test_db.store(save)
+    };
+    let qs = &chars[0].quests[quest];
+    assert_eq!(qs.state, state::COMPLETED);
+    assert!(qs.vars.is_empty(), "COMPLETED keeps only <state>");
 
     // Repeatable exit (quest forgotten): flushing with no quest at all makes the
     // reconcile delete every row for it.
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save_from(&loaded)),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].quests.is_empty()),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save_from(&loaded));
+    assert!(chars[0].quests.is_empty());
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
-}
-
-/// Recommendations round-trip through `character_reco_bonus` (Java
-/// `Player.create` seed → `loadRecommendations` → `storeRecommendations`): a new
-/// character loads with rec_left=20/rec_have=0, and a flush persists updated
-/// counts.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recommendations_persist() {
-    let test_db = migration::testing::migrated_db("reco").await;
-    let url = test_db.url.clone();
-
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    // Create → the seed row grants 20 recommendations to give.
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Recruit"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                (chars[0].rec_have, chars[0].rec_left),
-                (0, 20),
-                "new character seed"
-            );
-            chars[0].clone()
-        }
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
-
-    // Flush updated counts (recommended a few players, received one).
-    let mut save = save_from(&loaded);
-    save.base.rec_have = 7;
-    save.base.rec_left = 13;
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-
-    // Reload → the flushed counts survive.
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                (chars[0].rec_have, chars[0].rec_left),
-                (7, 13),
-                "flushed counts persist"
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-
-    // The daily reset command zeroes rec_left and decays rec_have for the
-    // offline row (rec_have 7 <= 20 → 0).
-    cmd_tx.send(DbCommand::ResetRecommends).unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                (chars[0].rec_have, chars[0].rec_left),
-                (0, 0),
-                "daily reset"
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// G13.9: skill reuse cooldowns round-trip through `character_skills_save`
@@ -1294,36 +928,9 @@ async fn recommendations_persist() {
 /// filtered out; and a flush with no cooldowns clears the table.
 #[tokio::test]
 async fn skill_reuse_cooldowns_persist() {
-    let test_db = migration::testing::migrated_db("g139").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("g139").await;
 
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Cooldown"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    recv(&event_rx); // CharacterCreated
+    let loaded = test_db.create(new_char("Cooldown"));
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1341,60 +948,27 @@ async fn skill_reuse_cooldowns_persist() {
             systime_ms: now - 5_000,
         },
     ];
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let r = &chars[0].skill_reuses;
-            assert_eq!(
-                r.len(),
-                1,
-                "the already-elapsed cooldown is filtered on load"
-            );
-            assert_eq!(
-                (r[0].reuse_key, r[0].skill_level, r[0].reuse_delay),
-                (1177, 3, 300_000)
-            );
-            assert!(
-                r[0].systime_ms >= now + 120_000 - 5_000,
-                "future systime preserved"
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save);
+    let r = &chars[0].skill_reuses;
+    assert_eq!(
+        r.len(),
+        1,
+        "the already-elapsed cooldown is filtered on load"
+    );
+    assert_eq!(
+        (r[0].reuse_key, r[0].skill_level, r[0].reuse_delay),
+        (1177, 3, 300_000)
+    );
+    assert!(
+        r[0].systime_ms >= now + 120_000 - 5_000,
+        "future systime preserved"
+    );
 
     // A flush with no live cooldowns clears the table (the reconcile always deletes).
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save_from(&loaded)),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].skill_reuses.is_empty()),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save_from(&loaded));
+    assert!(chars[0].skill_reuses.is_empty());
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// Item reuse stamps round-trip through `character_item_reuse_save` (Java
@@ -1402,36 +976,9 @@ async fn skill_reuse_cooldowns_persist() {
 /// (expiry is judged on restore), and a flush with no stamps clears them.
 #[tokio::test]
 async fn item_reuse_stamps_persist() {
-    let test_db = migration::testing::migrated_db("r12f").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("r12f").await;
 
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Potions"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    recv(&event_rx); // CharacterCreated
+    let loaded = test_db.create(new_char("Potions"));
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1441,54 +988,21 @@ async fn item_reuse_stamps_persist() {
         reuse_delay: 300_000,
         systime_ms: now + 120_000,
     }];
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                chars[0].item_reuses,
-                vec![data::model::rows::ItemReuseRow {
-                    item_id: 10166,
-                    item_object_id: 7_000_001,
-                    reuse_delay: 300_000,
-                    systime_ms: now + 120_000,
-                }]
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save);
+    assert_eq!(
+        chars[0].item_reuses,
+        vec![data::model::rows::ItemReuseRow {
+            item_id: 10166,
+            item_object_id: 7_000_001,
+            reuse_delay: 300_000,
+            systime_ms: now + 120_000,
+        }]
+    );
 
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save_from(&loaded)),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].item_reuses.is_empty()),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save_from(&loaded));
+    assert!(chars[0].item_reuses.is_empty());
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// Active buffs round-trip through `character_skills_save` (Java
@@ -1500,36 +1014,9 @@ async fn item_reuse_stamps_persist() {
 /// kind bleeding into the other's load.
 #[tokio::test]
 async fn active_buffs_persist_with_frozen_countdown() {
-    let test_db = migration::testing::migrated_db("buffsave").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("buffsave").await;
 
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Buffed"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    recv(&event_rx); // CharacterCreated
+    let loaded = test_db.create(new_char("Buffed"));
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1577,74 +1064,41 @@ async fn active_buffs_persist_with_frozen_countdown() {
             systime_ms: now + 60_000,
         },
     ];
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let b = &chars[0].skill_buffs;
-            assert_eq!(b.len(), 3, "the zero-remaining buff is filtered on load");
-            // `buff_index` order is preserved, so the bar comes back as stored.
-            assert_eq!(
-                (b[0].skill_id, b[0].skill_level, b[0].remaining_time_secs),
-                (1204, 2, 1200)
-            );
-            assert_eq!(
-                (b[1].skill_id, b[1].skill_level, b[1].remaining_time_secs),
-                (1068, 3, 5)
-            );
-            let off: Vec<_> = b.iter().map(|b| (b.skill_id, b.suppressed_secs)).collect();
-            assert_eq!(
-                off,
-                [(1204, 0), (1068, 17), (1040, 12)],
-                "a cancel's countdown is stored too, even past the buff's end"
-            );
-            let mut r: Vec<_> = chars[0]
-                .skill_reuses
-                .iter()
-                .map(|r| (r.reuse_key, r.reuse_delay, r.systime_ms))
-                .collect();
-            r.sort_unstable();
-            assert_eq!(
-                r,
-                [(1177, 300_000, now + 120_000), (1204, 90_000, now + 60_000)],
-                "a cooldown loads as one, alone or beside its buff"
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save);
+    let b = &chars[0].skill_buffs;
+    assert_eq!(b.len(), 3, "the zero-remaining buff is filtered on load");
+    // `buff_index` order is preserved, so the bar comes back as stored.
+    assert_eq!(
+        (b[0].skill_id, b[0].skill_level, b[0].remaining_time_secs),
+        (1204, 2, 1200)
+    );
+    assert_eq!(
+        (b[1].skill_id, b[1].skill_level, b[1].remaining_time_secs),
+        (1068, 3, 5)
+    );
+    let off: Vec<_> = b.iter().map(|b| (b.skill_id, b.suppressed_secs)).collect();
+    assert_eq!(
+        off,
+        [(1204, 0), (1068, 17), (1040, 12)],
+        "a cancel's countdown is stored too, even past the buff's end"
+    );
+    let mut r: Vec<_> = chars[0]
+        .skill_reuses
+        .iter()
+        .map(|r| (r.reuse_key, r.reuse_delay, r.systime_ms))
+        .collect();
+    r.sort_unstable();
+    assert_eq!(
+        r,
+        [(1177, 300_000, now + 120_000), (1204, 90_000, now + 60_000)],
+        "a cooldown loads as one, alone or beside its buff"
+    );
 
     // A flush with no live buffs clears them (the reconcile always deletes).
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save_from(&loaded)),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars[0].skill_buffs.is_empty()),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    let chars = test_db.store(save_from(&loaded));
+    assert!(chars[0].skill_buffs.is_empty());
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// G29: a pet row round-trips through the real `pets` table — written by the
@@ -1655,46 +1109,11 @@ async fn active_buffs_persist_with_frozen_countdown() {
 /// name or bind-order mistake shows up here rather than in production.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pets_persist() {
-    let test_db = migration::testing::migrated_db("g29pets").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("g29pets").await;
 
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    let mut data = new_char("Beastmaster");
     // The Wolf Collar this pet is bound to.
-    data.items = vec![db::NewItem {
-        item_id: 2375,
-        count: 1,
-        paperdoll_index: None,
-    }];
-    cmd_tx
-        .send(DbCommand::CreateCharacter { client_id: 1, data })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert!(chars[0].pets.is_empty(), "a new character owns no pets");
-            chars[0].clone()
-        }
-        _ => panic!("expected CharactersLoaded"),
-    };
-    match recv(&event_rx) {
-        DbEvent::CharacterCreated { result, .. } => assert_eq!(result, CreateResult::Ok),
-        _ => panic!("expected CharacterCreated"),
-    }
+    let loaded = test_db.create_with_items("Beastmaster", &[(2375, 1)]);
+    assert!(loaded.pets.is_empty(), "a new character owns no pets");
     let collar_oid = loaded.items[0].object_id;
 
     // Summon + wound the pet, then flush the character.
@@ -1738,18 +1157,14 @@ async fn pets_persist() {
     save.summon_effects
         .pets
         .insert(collar_oid, vec![buff(1068, 600), buff(1040, 200)]);
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    let reloaded = match recv(&event_rx) {
+    test_db.send(DbCommand::StorePlayer {
+        save: Box::new(save),
+    });
+    test_db.send(DbCommand::LoadCharacters {
+        client_id: 1,
+        account: "acc".into(),
+    });
+    let reloaded = match test_db.recv() {
         DbEvent::CharactersLoaded { chars, .. } => {
             let c = &chars[0];
             assert_eq!(c.pets.len(), 1, "the pet row came back");
@@ -1805,122 +1220,17 @@ async fn pets_persist() {
     save.pets[0].fed = 30;
     save.pets[0].level = 6;
     save.pets[0].restore = false;
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                chars[0].pets.len(),
-                1,
-                "re-saving updates in place, no duplicate row"
-            );
-            assert_eq!(chars[0].pets[0].fed, 30);
-            assert_eq!(chars[0].pets[0].level, 6);
-            assert!(!chars[0].pets[0].restore, "and it can be cleared again");
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
-}
-
-/// Current CP round-trips through `characters.curCp` (Java `storeCharBase`
-/// writes it, `Player.restore` reads it back). The loader used to drop the
-/// column entirely, so a flushed CP value was written and then ignored on the
-/// next login.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn current_cp_persists() {
-    let test_db = migration::testing::migrated_db("cp").await;
-    let url = test_db.url.clone();
-
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
+    let chars = test_db.store(save);
+    assert_eq!(
+        chars[0].pets.len(),
         1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
+        "re-saving updates in place, no duplicate row"
     );
+    assert_eq!(chars[0].pets[0].fed, 30);
+    assert_eq!(chars[0].pets[0].level, 6);
+    assert!(!chars[0].pets[0].restore, "and it can be cleared again");
 
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Cepe"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            // Java stores a fresh character's `curCp` as the status default, 0.
-            assert_eq!(chars[0].cur_cp, 0.0, "new character starts at 0 CP");
-            chars[0].clone()
-        }
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
-
-    // Log out with a partly-drained CP bar.
-    let mut save = save_from(&loaded);
-    save.base.max_cp = 210;
-    save.base.cur_cp = 137.5;
-    // …and a new name (a Name Change Ticket): `UPDATE_CHARACTER` writes it.
-    save.base.name = "Renamed".into();
-    // …and the Exalted rank, kept as `nobless` 2.
-    save.base.noble = true;
-    save.base.exalted = true;
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars[0].cur_cp, 137.5, "flushed CP survives the reload");
-            assert_eq!(chars[0].name, "Renamed", "so does a new name");
-            assert!(chars[0].noble && chars[0].exalted, "and the rank");
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// **An item's appearance survives the relog.** Java keeps it in three
@@ -1929,46 +1239,9 @@ async fn current_cp_persists() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn item_appearance_persists() {
     use data::model::inventory::ItemAppearance;
-    let test_db = migration::testing::migrated_db("appearance").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("appearance").await;
 
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    let mut data = new_char("Looks");
-    data.items = vec![db::NewItem {
-        item_id: 80,
-        count: 1,
-        paperdoll_index: None,
-    }];
-    cmd_tx
-        .send(DbCommand::CreateCharacter { client_id: 1, data })
-        .unwrap();
-    // The list is cached before `CharCreateOk` goes out (b8458176f).
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
+    let loaded = test_db.create_with_items("Looks", &[(80, 1)]);
     assert_eq!(loaded.items[0].appearance, ItemAppearance::default());
 
     let look = ItemAppearance {
@@ -1976,165 +1249,17 @@ async fn item_appearance_persists() {
         stone_id: 23494,
         life_time: 1_900_000_000_000,
     };
-    let reload = |save: db::PlayerSaveData| {
-        cmd_tx
-            .send(DbCommand::StorePlayer {
-                save: Box::new(save),
-            })
-            .unwrap();
-        cmd_tx
-            .send(DbCommand::LoadCharacters {
-                client_id: 1,
-                account: "acc".into(),
-            })
-            .unwrap();
-        match recv(&event_rx) {
-            DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-            _ => panic!("expected CharactersLoaded"),
-        }
-    };
     let mut save = save_from(&loaded);
     save.items[0].appearance = look;
-    let restyled = reload(save);
-    assert_eq!(restyled.items[0].appearance, look);
+    let restyled = test_db.store(save);
+    assert_eq!(restyled[0].items[0].appearance, look);
 
-    let mut save = save_from(&restyled);
+    let mut save = save_from(&restyled[0]);
     save.items[0].appearance = ItemAppearance::default();
-    let plain = reload(save);
-    assert_eq!(plain.items[0].appearance, ItemAppearance::default());
+    let plain = test_db.store(save);
+    assert_eq!(plain[0].items[0].appearance, ItemAppearance::default());
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
-}
-
-/// **`characters.expBeforeDeath` survives the relog.** Java writes it in
-/// `UPDATE_CHARACTER` and reads it in `restore`, which is what lets a player
-/// die, log out, come back and *then* be resurrected with a share of the exp
-/// the death took. The port kept the value on the live `Player` only, so the
-/// logout threw it away and the resurrection restored nothing.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn restorable_exp_survives_a_relog() {
-    let test_db = migration::testing::migrated_db("rexp").await;
-    let url = test_db.url.clone();
-
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Cepe"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                chars[0].lost_exp_on_death, 0,
-                "a fresh character has nothing to restore"
-            );
-            chars[0].clone()
-        }
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
-
-    // Die (the penalty already applied), then log out: the column holds the
-    // **pre-death** total, which is what Java's `restoreExp` subtracts from.
-    let mut save = save_from(&loaded);
-    save.base.exp = 1_000_000;
-    save.base.exp_before_death = 1_240_000;
-    save.base.online_time = 7_260;
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                chars[0].lost_exp_on_death, 240_000,
-                "the resurrection still has 240k of lost exp to hand back"
-            );
-            assert_eq!(chars[0].online_time, 7_260, "and the time played");
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
-}
-
-/// Starts a DB thread on `url` and returns it with its first id block — the
-/// one it hands the game thread unprompted at boot.
-fn boot_db_thread(
-    url: &str,
-) -> (
-    tokio::sync::mpsc::UnboundedSender<DbCommand>,
-    std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
-    std::thread::JoinHandle<()>,
-    i64,
-) {
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.to_string(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-    let start = loop {
-        let gameserver::game_loop::channel::GameEvent::Db(event) = event_rx
-            .recv_timeout(Duration::from_secs(5))
-            .expect("db event")
-        else {
-            unreachable!("the DB thread only sends DB events");
-        };
-        if let DbEvent::IdBlock { start, .. } = event {
-            break start;
-        }
-    };
-    (cmd_tx, event_rx, handle, start)
+    test_db.shutdown().await;
 }
 
 /// `CharacterCreate`'s order: a full account is refused as such
@@ -2142,33 +1267,23 @@ fn boot_db_thread(
 /// name on a full account reads "too many", as in Java.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_full_account_is_refused_before_the_name_check() {
-    let test_db = migration::testing::migrated_db("toomany").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let test_db = TestDb::boot("toomany").await;
     let create = |name: &str| {
-        cmd_tx
-            .send(DbCommand::CreateCharacter {
-                client_id: 1,
-                data: new_char(name),
-            })
-            .unwrap();
-        loop {
-            if let DbEvent::CharacterCreated { result, .. } = recv(&event_rx) {
-                return result;
-            }
-        }
+        test_db.send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char(name),
+        });
+        test_db.wait_for(|event| match event {
+            DbEvent::CharacterCreated { result, .. } => Some(result),
+            _ => None,
+        })
     };
-    // `boot_db_thread` allows seven characters an account.
+    // `TestDb` allows seven characters an account.
     for name in ["Ana", "Bea", "Cid", "Dot", "Eve", "Fay", "Gus"] {
         assert_eq!(create(name), CreateResult::Ok);
     }
     assert_eq!(create("Ana"), CreateResult::TooMany);
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// After a restart, object ids must resume above every id already stored.
@@ -2177,49 +1292,15 @@ async fn a_full_account_is_refused_before_the_name_check() {
 /// and ids restarted from the bottom — onto existing characters and items.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ids_resume_above_the_stored_ones_after_a_restart() {
-    let test_db = migration::testing::migrated_db("nextid").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let mut hero = new_char("Hero");
-    hero.items = vec![db::NewItem {
-        item_id: 57,
-        count: 100,
-        paperdoll_index: None,
-    }];
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: hero,
-        })
-        .unwrap();
-    let char_id = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-
-    let (cmd_tx, _event_rx, handle, start) = boot_db_thread(&url);
+    let test_db = TestDb::boot("nextid").await;
+    let char_id = test_db.create_with_items("Hero", &[(57, 100)]).object_id;
+    let test_db = test_db.restart().await;
+    let start = test_db.first_id;
     assert!(
         start > i64::from(char_id) + 1,
         "ids restart at {start}, but character {char_id} and its item already hold ids"
     );
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// `character_daily_rewards`: `StoreDailyMission` upserts (Java `REPLACE
@@ -2227,90 +1308,34 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
 /// expired deletion) clears its rows here and in Java's other tables (F15).
 #[tokio::test]
 async fn daily_missions_persist_and_purge_with_the_character() {
-    let test_db = migration::testing::migrated_db("dailymissions").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Missioner"),
-        })
-        .unwrap();
-    // The list is cached before `CharacterCreated` goes out (b8458176f).
-    let chars = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars,
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
-    let id = chars[0].object_id;
+    let test_db = TestDb::boot("dailymissions").await;
+    let id = test_db.create(new_char("Missioner")).object_id;
 
     for (status, last) in [(1, 0_i64), (3, 1234)] {
-        cmd_tx
-            .send(DbCommand::StoreDailyMission {
-                char_id: id,
-                reward_id: 3001,
-                status,
-                progress: 0,
-                last_completed: last,
-            })
-            .unwrap();
-    }
-    cmd_tx
-        .send(DbCommand::StoreCharVar {
+        test_db.send(DbCommand::StoreDailyMission {
             char_id: id,
-            var: "DAILY_MISSION_ONE_TIME".into(),
-            value: "3001".into(),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(chars[0].daily_missions, vec![(3001, 3, 0, 1234)]);
-        }
-        _ => panic!("expected CharactersLoaded"),
+            reward_id: 3001,
+            status,
+            progress: 0,
+            last_completed: last,
+        });
     }
+    test_db.send(DbCommand::StoreCharVar {
+        char_id: id,
+        var: "DAILY_MISSION_ONE_TIME".into(),
+        value: "3001".into(),
+    });
+    let chars = test_db.reload();
+    assert_eq!(chars[0].daily_missions, vec![(3001, 3, 0, 1234)]);
 
     // Expire the deletion so the next load purges the character.
-    expire_deletion(&url, id).await;
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert!(chars.is_empty()),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    test_db.expire_deletion(id).await;
+    let chars = test_db.reload();
+    assert!(chars.is_empty());
     {
         use entities::entity::{character_daily_rewards, character_skills, character_variables};
         use entities::sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
-        let db = commons::db::connect(&url, 1).await.unwrap();
+        let db = test_db.connect().await;
         let left = character_daily_rewards::Entity::find()
             .filter(character_daily_rewards::Column::CharId.eq(id))
             .count(&db)
@@ -2330,12 +1355,7 @@ async fn daily_missions_persist_and_purge_with_the_character() {
         db.close().await.unwrap();
     }
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// Instance re-entry penalties: `INSERT IGNORE` keeps the first time, a
@@ -2343,113 +1363,76 @@ async fn daily_missions_persist_and_purge_with_the_character() {
 /// rest (Java `restoreInstanceTimes`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn instance_reenter_times_persist() {
-    let test_db = migration::testing::migrated_db("instancetime").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Penalized"),
-        })
-        .unwrap();
-    let char_id = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
-        _ => panic!("expected CharactersLoaded"),
-    };
+    let test_db = TestDb::boot("instancetime").await;
+    let char_id = test_db.create(new_char("Penalized")).object_id;
     // Future times: a boot's `cleanTimestamps` deletes every row already due.
     const T: i64 = 4_000_000_000_000;
     for (instance_id, time) in [(253, T + 1_000), (253, T + 2_000), (194, T + 3_000)] {
-        cmd_tx
-            .send(DbCommand::InsertInstanceTime {
-                char_id,
-                instance_id,
-                time,
-            })
-            .unwrap();
-    }
-    cmd_tx
-        .send(DbCommand::DeleteInstanceTime {
+        test_db.send(DbCommand::InsertInstanceTime {
             char_id,
-            instance_id: 194,
-        })
-        .unwrap();
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let rows = loop {
-        let gameserver::game_loop::channel::GameEvent::Db(event) = event_rx
-            .recv_timeout(Duration::from_secs(5))
-            .expect("db event")
-        else {
-            unreachable!("the DB thread only sends DB events");
-        };
-        if let DbEvent::InstanceTimesLoaded { rows } = event {
-            break rows;
-        }
-    };
+            instance_id,
+            time,
+        });
+    }
+    test_db.send(DbCommand::DeleteInstanceTime {
+        char_id,
+        instance_id: 194,
+    });
+    let test_db = test_db.restart().await;
+    let rows = test_db.wait_for(|event| match event {
+        DbEvent::InstanceTimesLoaded { rows } => Some(rows),
+        _ => None,
+    });
     assert_eq!(
         rows,
         vec![(char_id, 253, T + 1_000)],
         "the first time kept, 194 gone"
     );
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
+    test_db.shutdown().await;
 }
 
-/// **A subclass slot's progress and its dual flag survive the relog.** Java's
-/// `storeCharSub` updates every `character_subclasses` row on each store,
-/// `restoreSubClassData` reads `vitality_points` and `dual_class` back.
+/// **The character's own row and the small tables beside it survive the relog**
+/// (Java `storeCharBase`/`UPDATE_CHARACTER` and `Player.restore`), each field
+/// from its default to what one save holds:
+/// - current CP (`curCp`): the loader used to drop the column, so a flushed
+///   value was written and then ignored on the next login;
+/// - `expBeforeDeath`, which lets a player die, log out, come back and *then*
+///   be resurrected with a share of the exp the death took: the port kept it on
+///   the live `Player` only, and the resurrection restored nothing;
+/// - recommendations, in `character_reco_bonus` (Java `Player.create` seed →
+///   `loadRecommendations` → `storeRecommendations`);
+/// - a subclass slot's progress and its dual flag: `storeCharSub` updates every
+///   `character_subclasses` row on each store, `restoreSubClassData` reads
+///   `vitality_points` and `dual_class` back;
+/// - a new name, the rank, the time played, PC cafe points, fame, raid points
+///   and My Teleports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn subclass_slots_persist() {
-    let test_db = migration::testing::migrated_db("subclass_slots").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
+async fn char_row_roundtrip() {
+    let test_db = TestDb::boot("char_row").await;
+    let loaded = test_db.create(new_char("Cepe"));
+    assert_eq!(
+        (loaded.rec_have, loaded.rec_left),
+        (0, 20),
+        "a new character has 20 recommendations to give"
     );
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Subby"),
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    let _ = recv(&event_rx);
+    // Java stores a fresh character's `curCp` as the status default, 0.
+    assert_eq!(loaded.cur_cp, 0.0, "new character starts at 0 CP");
+    assert_eq!(
+        loaded.lost_exp_on_death, 0,
+        "a fresh character has nothing to restore"
+    );
 
-    // `addSubClass`'s insert, then a store with the slot moved on.
-    cmd_tx
-        .send(DbCommand::StoreSubClass {
-            char_id: loaded.object_id,
-            class_id: 88,
-            class_index: 1,
-            level: 85,
-            exp: 1,
-            sp: 0,
-            vitality_points: 140_000,
-            dual: true,
-        })
-        .unwrap();
+    // `addSubClass`'s insert; the save below has the slot moved on.
+    test_db.send(DbCommand::StoreSubClass {
+        char_id: loaded.object_id,
+        class_id: 88,
+        class_index: 1,
+        level: 85,
+        exp: 1,
+        sp: 0,
+        vitality_points: 140_000,
+        dual: true,
+    });
     let mut save = save_from(&loaded);
     save.subclasses = vec![data::model::SubClass {
         class_id: 88,
@@ -2460,60 +1443,91 @@ async fn subclass_slots_persist() {
         vitality_points: 1234,
         dual: true,
     }];
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let s = chars[0].subclasses[0];
-            assert_eq!(
-                (s.class_id, s.level, s.exp, s.sp, s.vitality_points, s.dual),
-                (88, 91, 999_999, 42, 1234, true)
-            );
-            assert_eq!(chars[0].level, loaded.level, "the base row is untouched");
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
+    save.base.rec_have = 7;
+    save.base.rec_left = 13;
+    // Log out with a partly-drained CP bar.
+    save.base.max_cp = 210;
+    save.base.cur_cp = 137.5;
+    // A Name Change Ticket: `UPDATE_CHARACTER` writes the name.
+    save.base.name = "Renamed".into();
+    // The Exalted rank, kept as `nobless` 2.
+    save.base.noble = true;
+    save.base.exalted = true;
+    // Dead, the penalty already applied: the column holds the **pre-death**
+    // total, which is what Java's `restoreExp` subtracts from.
+    save.base.exp = 1_000_000;
+    save.base.exp_before_death = 1_240_000;
+    save.base.online_time = 7_260;
+    save.base.pccafe_points = 4200;
+    save.base.fame = 1500;
+    save.base.raidboss_points = 137;
+    // My Teleports: the slot column and the `character_tpbookmark` rows.
+    save.base.bookmark_slot = 6;
+    save.bookmarks = vec![data::model::TeleportBookmark {
+        id: 2,
+        x: 10,
+        y: -20,
+        z: 30,
+        icon: 4,
+        tag: "T".into(),
+        name: "Home".into(),
+    }];
+    let bookmarks = save.bookmarks.clone();
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    let chars = test_db.store(save);
+    let c = &chars[0];
+    assert_eq!((c.rec_have, c.rec_left), (7, 13), "recommendations");
+    assert_eq!(c.cur_cp, 137.5, "flushed CP survives the reload");
+    assert_eq!(c.name, "Renamed");
+    assert!(c.noble && c.exalted, "the rank");
+    assert_eq!(
+        c.lost_exp_on_death, 240_000,
+        "the resurrection still has 240k of lost exp to hand back"
+    );
+    assert_eq!(c.online_time, 7_260, "the time played");
+    assert_eq!(c.pccafe_points, 4200, "PC cafe points");
+    assert_eq!(c.fame, 1500, "fame");
+    assert_eq!(c.raidboss_points, 137, "raid points");
+    assert_eq!(c.bookmark_slot, 6, "bookmark slots");
+    assert_eq!(c.bookmarks, bookmarks);
+    let s = c.subclasses[0];
+    assert_eq!(
+        (s.class_id, s.level, s.exp, s.sp, s.vitality_points, s.dual),
+        (88, 91, 999_999, 42, 1234, true)
+    );
+    assert_eq!(
+        c.level, loaded.level,
+        "the subclass leaves the base row alone"
+    );
+
+    // The daily reset zeroes rec_left and decays rec_have for the offline row
+    // (rec_have 7 <= 20 → 0).
+    test_db.send(DbCommand::ResetRecommends);
+    let chars = test_db.reload();
+    assert_eq!(
+        (chars[0].rec_have, chars[0].rec_left),
+        (0, 0),
+        "daily reset"
+    );
+
+    test_db.shutdown().await;
 }
 
 /// The next boot's `MailLoaded` and `CommissionItemsLoaded`, in that order.
 #[allow(clippy::type_complexity)]
 fn boot_mail_and_listings(
-    rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
-) -> (
-    Vec<(i32, Vec<data::model::char_data::ItemRow>)>,
-    Vec<db::CommissionItemRow>,
-) {
-    let mut mail = None;
-    loop {
-        let gameserver::game_loop::channel::GameEvent::Db(event) =
-            rx.recv_timeout(Duration::from_secs(5)).expect("db event")
-        else {
-            unreachable!("the DB thread only sends DB events");
-        };
-        match event {
-            DbEvent::MailLoaded { attachments, .. } => mail = Some(attachments),
-            DbEvent::CommissionItemsLoaded { rows } => {
-                return (mail.expect("mail loads first"), rows);
-            }
-            _ => {}
-        }
-    }
+    test_db: &TestDb,
+) -> (Vec<(i32, Vec<ItemRow>)>, Vec<db::CommissionItemRow>) {
+    let mail = test_db.wait_for(|event| match event {
+        DbEvent::MailLoaded { attachments, .. } => Some(attachments),
+        DbEvent::CommissionItemsLoaded { .. } => panic!("mail loads first"),
+        _ => None,
+    });
+    let listings = test_db.wait_for(|event| match event {
+        DbEvent::CommissionItemsLoaded { rows } => Some(rows),
+        _ => None,
+    });
+    (mail, listings)
 }
 
 /// R9: an auction house listing and a sent letter's attachment are `items`
@@ -2523,39 +1537,8 @@ fn boot_mail_and_listings(
 /// object id when it moves, so its old `INVENTORY` row is overwritten.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn listings_and_sent_attachments_outlive_the_owners_save() {
-    let test_db = migration::testing::migrated_db("commission").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let mut seller = new_char("Seller");
-    seller.items = vec![
-        db::NewItem {
-            item_id: 1876,
-            count: 10,
-            paperdoll_index: None,
-        },
-        db::NewItem {
-            item_id: 57,
-            count: 500,
-            paperdoll_index: None,
-        },
-    ];
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: seller,
-        })
-        .unwrap();
-    let loaded = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(
-        recv(&event_rx),
-        DbEvent::CharacterCreated {
-            result: CreateResult::Ok,
-            ..
-        }
-    ));
+    let test_db = TestDb::boot("commission").await;
+    let loaded = test_db.create_with_items("Seller", &[(1876, 10), (57, 500)]);
     let char_id = loaded.object_id;
     let by_item = |id: i32| {
         loaded
@@ -2570,78 +1553,51 @@ async fn listings_and_sent_attachments_outlive_the_owners_save() {
     // The ore goes up for sale whole, the adena into a letter.
     let mut listed = ore.clone();
     listed.loc = "COMMISSION".into();
-    cmd_tx
-        .send(DbCommand::InsertCommissionItem {
-            row: db::CommissionItemRow {
-                commission_id: 1,
-                owner_id: char_id,
-                item: listed,
-                price_per_unit: 2000,
-                start_millis: 1_765_000_000_000,
-                duration_days: 3,
-                discount_percent: 30,
-            },
-        })
-        .unwrap();
-    let message_id = 0x7000_0001;
-    cmd_tx
-        .send(DbCommand::StoreMail {
-            message: db::MailRow {
-                message_id,
-                sender_id: char_id,
-                receiver_id: char_id + 1,
-                subject: "s".into(),
-                content: "c".into(),
-                expiration: i64::MAX / 2,
-                req_adena: 0,
-                has_attachments: true,
-                unread: true,
-                deleted_by_sender: false,
-                deleted_by_receiver: false,
-                send_by_system: 0,
-                returned: false,
-                item_id: 0,
-                enchant_lvl: 0,
-                elementals: [0; 6],
-            },
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::StoreMailItems {
-            message_id,
+    test_db.send(DbCommand::InsertCommissionItem {
+        row: db::CommissionItemRow {
+            commission_id: 1,
             owner_id: char_id,
-            items: vec![adena.clone()],
-        })
-        .unwrap();
+            item: listed,
+            price_per_unit: 2000,
+            start_millis: 1_765_000_000_000,
+            duration_days: 3,
+            discount_percent: 30,
+        },
+    });
+    let message_id = 0x7000_0001;
+    test_db.send(DbCommand::StoreMail {
+        message: db::MailRow {
+            message_id,
+            sender_id: char_id,
+            receiver_id: char_id + 1,
+            subject: "s".into(),
+            content: "c".into(),
+            expiration: i64::MAX / 2,
+            req_adena: 0,
+            has_attachments: true,
+            unread: true,
+            deleted_by_sender: false,
+            deleted_by_receiver: false,
+            send_by_system: 0,
+            returned: false,
+            item_id: 0,
+            enchant_lvl: 0,
+            elementals: [0; 6],
+        },
+    });
+    test_db.send(DbCommand::StoreMailItems {
+        message_id,
+        owner_id: char_id,
+        items: vec![adena.clone()],
+    });
 
     // The seller's next save holds neither.
     let mut save = save_from(&loaded);
     save.items.clear();
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert!(chars[0].items.is_empty(), "{:?}", chars[0].items);
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let (attachments, rows) = boot_mail_and_listings(&event_rx);
+    let chars = test_db.store(save);
+    assert!(chars[0].items.is_empty(), "{:?}", chars[0].items);
+    let test_db = test_db.restart().await;
+    let (attachments, rows) = boot_mail_and_listings(&test_db);
     let letter = attachments
         .iter()
         .find(|(id, _)| *id == message_id)
@@ -2673,26 +1629,19 @@ async fn listings_and_sent_attachments_outlive_the_owners_save() {
     );
 
     // Taken down: neither row is left.
-    cmd_tx
-        .send(DbCommand::DeleteCommissionItem {
-            commission_id: 1,
-            object_id: ore.object_id,
-        })
-        .unwrap();
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let (_, rows) = boot_mail_and_listings(&event_rx);
+    test_db.send(DbCommand::DeleteCommissionItem {
+        commission_id: 1,
+        object_id: ore.object_id,
+    });
+    let test_db = test_db.restart().await;
+    let (_, rows) = boot_mail_and_listings(&test_db);
     assert!(rows.is_empty());
     // The listing joins the two tables, so each is looked at by itself. The
     // letter's adena stays.
     {
         use entities::entity::{commission_items, items};
         use entities::sea_orm::{EntityTrait, PaginatorTrait};
-        let db = commons::db::connect(&url, 1).await.unwrap();
+        let db = test_db.connect().await;
         let listings = commission_items::Entity::find().count(&db).await.unwrap();
         assert_eq!(listings, 0);
         let left = items::Entity::find().all(&db).await.unwrap();
@@ -2700,174 +1649,76 @@ async fn listings_and_sent_attachments_outlive_the_owners_save() {
         assert_eq!(left, [adena.object_id], "the ore's row went with it");
         db.close().await.unwrap();
     }
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// The account's `account_gsdata` rows come back on every character it lists;
 /// a removed one and one wiped for all accounts are gone.
 #[tokio::test]
 async fn account_variables_load_with_the_characters() {
-    let test_db = migration::testing::migrated_db("accountvars").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Trainee"),
-        })
-        .unwrap();
-    assert!(matches!(recv(&event_rx), DbEvent::CharactersLoaded { .. }));
-    assert!(matches!(recv(&event_rx), DbEvent::CharacterCreated { .. }));
+    let test_db = TestDb::boot("accountvars").await;
+    test_db.create(new_char("Trainee"));
 
     for (var, value) in [
         ("TRAINING_CAMP", "1;0;40;100;-1"),
         ("TRAINING_CAMP_DURATION", "600"),
         ("GONE", "x"),
     ] {
-        cmd_tx
-            .send(DbCommand::StoreAccountVar {
-                account_name: "acc".into(),
-                var: var.into(),
-                value: value.into(),
-            })
-            .unwrap();
-    }
-    cmd_tx
-        .send(DbCommand::DeleteAccountVar {
+        test_db.send(DbCommand::StoreAccountVar {
             account_name: "acc".into(),
-            var: "GONE".into(),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            let mut vars = chars[0].account_vars.clone();
-            vars.sort();
-            assert_eq!(
-                vars,
-                vec![
-                    ("TRAINING_CAMP".into(), "1;0;40;100;-1".into()),
-                    ("TRAINING_CAMP_DURATION".into(), "600".into()),
-                ]
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
+            var: var.into(),
+            value: value.into(),
+        });
     }
+    test_db.send(DbCommand::DeleteAccountVar {
+        account_name: "acc".into(),
+        var: "GONE".into(),
+    });
+    let chars = test_db.reload();
+    let mut vars = chars[0].account_vars.clone();
+    vars.sort();
+    assert_eq!(
+        vars,
+        vec![
+            ("TRAINING_CAMP".into(), "1;0;40;100;-1".into()),
+            ("TRAINING_CAMP_DURATION".into(), "600".into()),
+        ]
+    );
 
-    cmd_tx
-        .send(DbCommand::DeleteAccountVarForAll {
-            var: "TRAINING_CAMP_DURATION".into(),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => {
-            assert_eq!(
-                chars[0].account_vars,
-                vec![("TRAINING_CAMP".into(), "1;0;40;100;-1".into())]
-            );
-        }
-        _ => panic!("expected CharactersLoaded"),
-    }
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.send(DbCommand::DeleteAccountVarForAll {
+        var: "TRAINING_CAMP_DURATION".into(),
+    });
+    let chars = test_db.reload();
+    assert_eq!(
+        chars[0].account_vars,
+        vec![("TRAINING_CAMP".into(), "1;0;40;100;-1".into())]
+    );
+    test_db.shutdown().await;
 }
 
 /// A bout is written to `olympiad_fights` and read back from either side, the
 /// opponent by name.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn olympiad_fights_persist() {
-    let test_db = migration::testing::migrated_db("oly_fights").await;
-    let url = test_db.url.clone();
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
-    let handle = db::spawn(
-        url.clone(),
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-    let mut ids = Vec::new();
-    for name in ["Achilles", "Hector"] {
-        cmd_tx
-            .send(DbCommand::CreateCharacter {
-                client_id: 1,
-                data: new_char(name),
-            })
-            .unwrap();
-        while ids.iter().all(|(_, n)| n != name) {
-            if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
-                ids = chars
-                    .iter()
-                    .map(|c| (c.object_id, c.name.clone()))
-                    .collect();
-            }
-        }
-    }
-    let id_of = |name: &str| ids.iter().find(|(_, n)| n == name).unwrap().0;
-    let (one, two) = (id_of("Achilles"), id_of("Hector"));
+    let test_db = TestDb::boot("oly_fights").await;
+    let [one, two] = ["Achilles", "Hector"].map(|name| test_db.create(new_char(name)).object_id);
     for (winner, start) in [(1, 1000), (0, 2000)] {
-        cmd_tx
-            .send(DbCommand::SaveOlympiadFight {
-                char_ids: [one, two],
-                classes: [88, 89],
-                winner,
-                start,
-                time: 300,
-                classed: false,
-            })
-            .unwrap();
+        test_db.send(DbCommand::SaveOlympiadFight {
+            char_ids: [one, two],
+            classes: [88, 89],
+            winner,
+            start,
+            time: 300,
+            classed: false,
+        });
     }
-    cmd_tx
-        .send(DbCommand::LoadHeroFights {
-            char_ids: vec![two],
-        })
-        .unwrap();
-    let fights = loop {
-        if let DbEvent::HeroFightsLoaded { fights } = recv(&event_rx) {
-            break fights;
-        }
-    };
+    test_db.send(DbCommand::LoadHeroFights {
+        char_ids: vec![two],
+    });
+    let fights = test_db.wait_for(|event| match event {
+        DbEvent::HeroFightsLoaded { fights } => Some(fights),
+        _ => None,
+    });
     assert_eq!(fights.len(), 2);
     assert!(fights.iter().all(|(own, f)| *own == two
         && f.opponent == "Achilles"
@@ -2875,54 +1726,34 @@ async fn olympiad_fights_persist() {
         && f.time == 300));
     assert_eq!(fights[0].1.won, Some(false));
     assert_eq!(fights[1].1.won, None, "a draw");
-    drop(cmd_tx);
-    let _ = tokio::task::spawn_blocking(move || handle.join()).await;
+    test_db.shutdown().await;
 }
 
 /// `UndergroundColiseumManager.saveBestTeam`: a better team takes the arena's
 /// row over, and the next boot reads it.
 #[tokio::test]
 async fn the_coliseums_best_teams_persist() {
-    let test_db = migration::testing::migrated_db("coliseum").await;
-    let url = test_db.url.clone();
+    let test_db = TestDb::boot("coliseum").await;
     let save = |arena_id, leader: &str, wins| DbCommand::SaveUndergroundColiseum {
         arena_id,
         leader: leader.to_string(),
         wins,
     };
 
-    let (cmd_tx, _event_rx, handle, _) = boot_db_thread(&url);
-    cmd_tx.send(save(1, "First", 2)).unwrap();
-    cmd_tx.send(save(3, "Other", 4)).unwrap();
-    cmd_tx.send(save(1, "Second", 5)).unwrap();
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
-    let mut teams = loop {
-        let gameserver::game_loop::channel::GameEvent::Db(event) =
-            event_rx.recv_timeout(Duration::from_secs(5)).unwrap()
-        else {
-            continue;
-        };
-        if let DbEvent::UndergroundColiseumLoaded { best_teams } = event {
-            break best_teams;
-        }
-    };
+    test_db.send(save(1, "First", 2));
+    test_db.send(save(3, "Other", 4));
+    test_db.send(save(1, "Second", 5));
+    let test_db = test_db.restart().await;
+    let mut teams = test_db.wait_for(|event| match event {
+        DbEvent::UndergroundColiseumLoaded { best_teams } => Some(best_teams),
+        _ => None,
+    });
     teams.sort();
     assert_eq!(
         teams,
         [(1, "Second".to_string(), 5), (3, "Other".to_string(), 4)]
     );
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// A save that meets a locked database waits for it, and what was sent after
@@ -2930,13 +1761,11 @@ async fn the_coliseums_best_teams_persist() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_save_waits_for_a_database_that_takes_no_writes() {
     use entities::sea_orm::ConnectionTrait;
-    let test_db = migration::testing::migrated_db("saveretry").await;
-    let url = test_db.url.clone();
+    let scratch = migration::testing::migrated_db("saveretry").await;
+    let url = scratch.url.clone();
     if !url.contains("sqlite") {
         return; // The lock below is SQLite's.
     }
-    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (event_tx, event_rx) = std::sync::mpsc::channel();
     // No busy timeout: the lock is reported at once, not after seconds.
     let impatient = if url.contains("busy_timeout=") {
         url.replace("busy_timeout=5000", "busy_timeout=0")
@@ -2946,47 +1775,21 @@ async fn a_save_waits_for_a_database_that_takes_no_writes() {
             if url.contains('?') { '&' } else { '?' }
         )
     };
-    let handle = db::spawn(
-        impatient,
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        cmd_rx,
-        gameserver::game_loop::channel::db_event_tx(event_tx),
-    );
-    cmd_tx
-        .send(DbCommand::CreateCharacter {
-            client_id: 1,
-            data: new_char("Hero"),
-        })
-        .unwrap();
-    let mut save = match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => save_from(&chars[0]),
-        _ => panic!("expected CharactersLoaded"),
-    };
-    assert!(matches!(recv(&event_rx), DbEvent::CharacterCreated { .. }));
+    let test_db = TestDb::boot_at(scratch, impatient);
+    let mut save = save_from(&test_db.create(new_char("Hero")));
 
     let retries = commons::metrics::counter("player_save_retries");
     let before = retries.get();
-    let other = commons::db::connect(&url, 1).await.unwrap();
+    let other = test_db.connect().await;
     other.execute_unprepared("BEGIN IMMEDIATE").await.unwrap();
     save.base.fame = 1500;
-    cmd_tx
-        .send(DbCommand::StorePlayer {
-            save: Box::new(save),
-        })
-        .unwrap();
-    cmd_tx
-        .send(DbCommand::LoadCharacters {
-            client_id: 1,
-            account: "acc".into(),
-        })
-        .unwrap();
+    test_db.send(DbCommand::StorePlayer {
+        save: Box::new(save),
+    });
+    test_db.send(DbCommand::LoadCharacters {
+        client_id: 1,
+        account: "acc".into(),
+    });
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while retries.get() == before {
         assert!(
@@ -2996,18 +1799,10 @@ async fn a_save_waits_for_a_database_that_takes_no_writes() {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     other.execute_unprepared("COMMIT").await.unwrap();
-    match recv(&event_rx) {
-        DbEvent::CharactersLoaded { chars, .. } => assert_eq!(chars[0].fame, 1500),
-        _ => panic!("expected CharactersLoaded"),
-    }
+    assert_eq!(test_db.recv_characters()[0].fame, 1500);
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
     other.close().await.unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }
 
 /// **An item that changed hands is stored with both players or with neither.**
@@ -3016,40 +1811,12 @@ async fn a_save_waits_for_a_database_that_takes_no_writes() {
 /// rows cannot be written the other's are rolled back as well.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn characters_that_traded_are_stored_together() {
-    let test_db = migration::testing::migrated_db("traded").await;
-    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&test_db.url);
-    let load = || {
-        cmd_tx
-            .send(DbCommand::LoadCharacters {
-                client_id: 1,
-                account: "acc".into(),
-            })
-            .unwrap();
-        loop {
-            if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
-                return chars;
-            }
-        }
-    };
+    let test_db = TestDb::boot("traded").await;
     for name in ["Giver", "Taker"] {
-        let mut data = new_char(name);
-        data.items = vec![db::NewItem {
-            item_id: 80,
-            count: 1,
-            paperdoll_index: None,
-        }];
-        cmd_tx
-            .send(DbCommand::CreateCharacter { client_id: 1, data })
-            .unwrap();
-        loop {
-            if let DbEvent::CharacterCreated { result, .. } = recv(&event_rx) {
-                assert_eq!(result, CreateResult::Ok);
-                break;
-            }
-        }
+        test_db.create_with_items(name, &[(80, 1)]);
     }
     let saves = || {
-        let chars = load();
+        let chars = test_db.reload();
         let of = |name: &str| save_from(chars.iter().find(|c| c.name == name).unwrap());
         (of("Giver"), of("Taker"))
     };
@@ -3062,11 +1829,9 @@ async fn characters_that_traded_are_stored_together() {
     // The taker's half is written first, while the giver's old row is there.
     let (mut giver, mut taker) = saves();
     taker.items.append(&mut giver.items);
-    cmd_tx
-        .send(DbCommand::StorePlayers {
-            saves: vec![taker, giver],
-        })
-        .unwrap();
+    test_db.send(DbCommand::StorePlayers {
+        saves: vec![taker, giver],
+    });
     assert_eq!(held(), (0, 2), "the item moved");
 
     // Back again, but the taker's rows name one object id twice and are
@@ -3074,17 +1839,10 @@ async fn characters_that_traded_are_stored_together() {
     let (mut giver, mut taker) = saves();
     giver.items.extend(taker.items.pop());
     taker.items.push(taker.items[0].clone());
-    cmd_tx
-        .send(DbCommand::StorePlayers {
-            saves: vec![giver, taker],
-        })
-        .unwrap();
+    test_db.send(DbCommand::StorePlayers {
+        saves: vec![giver, taker],
+    });
     assert_eq!(held(), (0, 2), "neither half was stored");
 
-    cmd_tx.send(DbCommand::Shutdown).unwrap();
-    tokio::task::spawn_blocking(move || handle.join())
-        .await
-        .unwrap()
-        .unwrap();
-    test_db.remove().await;
+    test_db.shutdown().await;
 }

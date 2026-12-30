@@ -64,10 +64,6 @@ fn sms_in(out: &[Vec<u8>], range: std::ops::RangeInclusive<i16>) -> Vec<i16> {
         .collect()
 }
 
-fn player(world: &World) -> &Player {
-    world.player(PLAYER)
-}
-
 /// `useEquippableItem`: "You have equipped your $s1." on, "$s1 has been
 /// unequipped." off. The port sent neither.
 #[test]
@@ -200,15 +196,21 @@ fn remove_exp_and_sp_keeps_the_level_under_delevel_minimum() {
     }
     drain(&mut rx);
     crate::game_loop::death::remove_exp_and_sp(&mut world, PLAYER, 2000, 100, true);
-    assert_eq!((player(&world).exp, player(&world).level), (lvl5, 5));
-    assert_eq!(player(&world).sp, 200);
+    assert_eq!(
+        (player(&world, PLAYER).exp, player(&world, PLAYER).level),
+        (lvl5, 5)
+    );
+    assert_eq!(player(&world, PLAYER).sp, 200);
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::YOUR_XP_HAS_DECREASED_BY_S1));
     assert!(has_sm(&out, sm_ids::YOUR_SP_HAS_DECREASED_BY_S1));
 
     world.cfg.character.delevel_minimum = 1;
     crate::game_loop::death::remove_exp_and_sp(&mut world, PLAYER, lvl5 - lvl3, 0, false);
-    assert_eq!((player(&world).exp, player(&world).level), (lvl3, 3));
+    assert_eq!(
+        (player(&world, PLAYER).exp, player(&world, PLAYER).level),
+        (lvl3, 3)
+    );
     let out = drain(&mut rx);
     assert!(!has_sm(&out, sm_ids::YOUR_XP_HAS_DECREASED_BY_S1), "quiet");
 }
@@ -224,7 +226,7 @@ fn karma_worked_off_by_exp_is_announced() {
     drain(&mut rx);
     drain(&mut viewer_rx);
     crate::game_loop::death::add_exp_and_sp(&mut world, PLAYER, 360_000.0, 0.0, false);
-    assert!(player(&world).reputation > -1_000_000);
+    assert!(player(&world, PLAYER).reputation > -1_000_000);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1

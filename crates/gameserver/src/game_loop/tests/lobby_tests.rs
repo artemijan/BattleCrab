@@ -50,19 +50,9 @@ fn auth_then_load_reaches_lobby_with_char_list() {
 #[test]
 fn character_delete_marks_slot() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let mut out_rx = connect(&mut world, 1);
-    // Fast-forward to InLobby with one character.
-    let ClientSession::Connecting(s) = world.clients.remove(&1).unwrap() else {
-        unreachable!()
-    };
-    let s = s
-        .into_authenticated("bob".into(), SessionKey::new(1, 2, 3, 4))
-        .into_lobby(vec![dummy_char(555, "Hero")]);
-    world.clients.insert(1, ClientSession::InLobby(s));
+    let mut out_rx = at_lobby(&mut world, 1, vec![dummy_char(555, "Hero")]);
 
-    let mut body = PacketWriter::new();
-    body.write_i32(0); // slot 0
-    handle_character_delete(&mut world, 1, &body.into_bytes());
+    handle_character_delete(&mut world, 1, &int_body(0));
 
     assert_eq!(
         out_rx.try_recv().unwrap(),
@@ -123,23 +113,14 @@ fn character_delete_refuses_bonds_mail_and_clans() {
     ];
     for (reason, setup) in cases {
         let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-        let mut out_rx = connect(&mut world, 1);
-        let ClientSession::Connecting(s) = world.clients.remove(&1).unwrap() else {
-            unreachable!()
-        };
         let mut chr = dummy_char(555, "Hero");
         if reason <= 3 {
             chr.clan_id = 42;
         }
-        let s = s
-            .into_authenticated("bob".into(), SessionKey::new(1, 2, 3, 4))
-            .into_lobby(vec![chr]);
-        world.clients.insert(1, ClientSession::InLobby(s));
+        let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
         setup(&mut world);
 
-        let mut body = PacketWriter::new();
-        body.write_i32(0);
-        handle_character_delete(&mut world, 1, &body.into_bytes());
+        handle_character_delete(&mut world, 1, &int_body(0));
         assert_eq!(
             out_rx.try_recv().unwrap(),
             server_packets::char_delete_fail(reason)
@@ -294,66 +275,50 @@ fn restart_then_reenter_world() {
     ));
 }
 
-/// `Player.canLogout` refuses a restart while the player is in combat stance:
-/// the client gets `RestartResponse.FALSE` + `ActionFailed`, the player stays
-/// in the world, the session stays `InGame`, and nothing is persisted.
+/// `Player.canLogout` refuses a restart and a logout while in combat stance:
+/// the client gets `RestartResponse.FALSE` + `ActionFailed` for the first and
+/// `ActionFailed` alone, no `LeaveWorld`, for the second. The player stays in
+/// the world, the session stays `InGame`, and nothing is persisted.
 #[test]
-fn restart_blocked_while_in_combat_stance() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    // In stance until 15 s from now (AttackStanceTaskManager.addAttackStanceTask).
-    world
-        .comp_mut::<model::components::combat::AttackState>(5001)
-        .stance_until_tick = world.tick + 1;
+fn nobody_leaves_while_in_combat_stance() {
+    use server_packets::opcodes::{ACTION_FAIL, RESTART_RESPONSE};
+    // The way out, and the opcodes of the refusal.
+    type Case = (&'static str, fn(&mut World, u32), &'static [u8]);
+    let cases: [Case; 2] = [
+        (
+            "restart",
+            handle_request_restart,
+            &[RESTART_RESPONSE, ACTION_FAIL],
+        ),
+        ("logout", handle_logout, &[ACTION_FAIL]),
+    ];
+    for (way, leave, refusal) in cases {
+        let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
+        let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+        // The last tick of the 15 s of `AttackStanceTaskManager`.
+        world
+            .comp_mut::<model::components::combat::AttackState>(5001)
+            .stance_until_tick = world.tick + 1;
 
-    handle_request_restart(&mut world, 1);
+        leave(&mut world, 1);
 
-    assert_eq!(
-        world.objects.count::<Player>(),
-        1,
-        "player stays in the world"
-    );
-    assert!(
-        matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
-        "still in game"
-    );
-    assert!(db_rx.try_recv().is_err(), "no store/reload while refused");
-    let pkt = out_rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::RESTART_RESPONSE);
-    assert_eq!(pkt[1], 0, "RestartResponse.FALSE");
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-}
-
-/// `Player.canLogout` refuses a logout while in combat stance: `ActionFailed`
-/// only, no `LeaveWorld`, and the player stays in the world.
-#[test]
-fn logout_blocked_while_in_combat_stance() {
-    let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
-    world
-        .comp_mut::<model::components::combat::AttackState>(5002)
-        .stance_until_tick = world.tick + 1;
-
-    handle_logout(&mut world, 1);
-
-    assert_eq!(
-        world.objects.count::<Player>(),
-        1,
-        "player stays in the world"
-    );
-    assert!(
-        matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
-        "still in game"
-    );
-    assert!(db_rx.try_recv().is_err(), "no store while refused");
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(out_rx.try_recv().is_err(), "no LeaveWorld");
+        assert_eq!(
+            world.objects.count::<Player>(),
+            1,
+            "the player stays in the world: {way}"
+        );
+        assert!(
+            matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
+            "still in game: {way}"
+        );
+        assert!(db_rx.try_recv().is_err(), "nothing stored or read: {way}");
+        let out = drain(&mut out_rx);
+        let opcodes: Vec<u8> = out.iter().map(|p| p[0]).collect();
+        assert_eq!(opcodes, refusal, "{way}");
+        if way == "restart" {
+            assert_eq!(out[0][1], 0, "RestartResponse.FALSE");
+        }
+    }
 }
 
 /// `characters.online` and `onlinetime`, which the dashboard reads: a live
@@ -565,12 +530,6 @@ pub(super) fn at_lobby(
     out_rx
 }
 
-pub(super) fn slot_body(slot: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(slot);
-    w.into_bytes()
-}
-
 /// `CharacterDelete` and `CharacterRestore` end with `CharSelectionInfo(…, 0)`
 /// whatever happened — an empty slot included — so the list comes back with
 /// the first slot highlighted, not the last one played.
@@ -587,7 +546,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     };
 
     // No character in slot 5: UNKNOWN, and the list again.
-    handle_character_delete(&mut world, 1, &slot_body(5));
+    handle_character_delete(&mut world, 1, &int_body(5));
     assert_eq!(
         out_rx.try_recv().unwrap(),
         server_packets::char_delete_fail(1)
@@ -622,7 +581,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     assert_eq!(active_of(&world), -1, "a later list is the usual one again");
 
     // Restore of an empty slot: no restore, the list all the same.
-    handle_character_restore(&mut world, 1, &slot_body(5));
+    handle_character_restore(&mut world, 1, &int_body(5));
     assert!(matches!(
         db_rx.try_recv().unwrap(),
         db::DbCommand::LoadCharacters { client_id: 1, .. }
@@ -630,7 +589,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     assert_eq!(active_of(&world), 0);
     // A real restore asks for the list with the first slot highlighted too.
     on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
-    handle_character_restore(&mut world, 1, &slot_body(1));
+    handle_character_restore(&mut world, 1, &int_body(1));
     assert!(matches!(
         db_rx.try_recv().unwrap(),
         db::DbCommand::RestoreCharacter { char_id: 556, .. }
@@ -681,7 +640,7 @@ fn selecting_a_character_still_in_the_world_takes_it_over() {
     while db_rx.try_recv().is_ok() {}
 
     let mut out_rx = at_lobby(&mut world, 2, vec![dummy_char(5001, "P5001")]);
-    handle_character_select(&mut world, 2, &slot_body(0));
+    handle_character_select(&mut world, 2, &int_body(0));
 
     let cmds = drain_db(&mut db_rx);
     let stored = cmds

@@ -143,8 +143,9 @@ fn sales_close_posts_the_odds() {
 
 #[test]
 fn race_end_records_the_winner_clears_bets_and_advances() {
-    let mut world = race_world();
+    let (mut world, mut db_rx) = race_world_db();
     monster_race::tick(&mut world); // countdown 0: spawn + roll + history row
+    drain_db(&mut db_rx);
     let (winner, runner) = (world.monster_race.first.0, world.monster_race.second.0);
     world.monster_race.bets.insert(1, 50);
     world.monster_race.countdown = 1115;
@@ -157,6 +158,15 @@ fn race_end_records_the_winner_clears_bets_and_advances() {
     assert_eq!(h.second, runner);
     assert_eq!(world.monster_race.race_number, 2);
     assert!(world.monster_race.bets.values().all(|&v| v == 0));
+    let cmds = drain_db(&mut db_rx);
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, db::DbCommand::SaveMdtHistory { race_id: 1, .. }))
+    );
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, db::DbCommand::ClearMdtBets))
+    );
 }
 
 #[test]
@@ -169,7 +179,6 @@ fn a_disabled_race_is_inert() {
 
 // --- Betting + payout + persistence (slice 4) ---
 
-use data::model::inventory::Inventory;
 use data::model::monster_race::HistoryInfo;
 
 fn race_world_db() -> (World, db::CmdRx) {
@@ -179,13 +188,6 @@ fn race_world_db() -> (World, db::CmdRx) {
     world.id_pool = 0x8000_0000..0x8000_0100;
     insert_adena_template(&mut world);
     (world, db_rx)
-}
-
-fn race_adena(world: &World, oid: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map_or(0, |i| i.adena())
 }
 
 #[test]
@@ -242,14 +244,14 @@ fn buying_a_ticket_charges_adena_pools_the_bet_and_mints_it() {
     assert_eq!(ticket.custom_type1, 3); // lane
     assert_eq!(ticket.enchant_level, 1); // race number
     assert_eq!(ticket.custom_type2, 5); // 500 / 100
-    assert_eq!(race_adena(&world, 100), 9_500); // 10000 - 500
+    assert_eq!(adena_of(&world, 100), 9_500); // 10000 - 500
     assert_eq!(world.monster_race.bets.get(&3), Some(&500));
 
     // A second ticket on the lane (tier 1, 100 adena) adds to its pool.
     for step in ["BuyTicket 3", "BuyTicket 11", "BuyTicket 21"] {
         monster_race::race_bypass(&mut world, 1, 100, 600, step);
     }
-    assert_eq!(race_adena(&world, 100), 9_400);
+    assert_eq!(adena_of(&world, 100), 9_400);
     assert_eq!(world.monster_race.bets.get(&3), Some(&600));
 }
 
@@ -273,25 +275,5 @@ fn cashing_a_winning_ticket_pays_out_and_consumes_it() {
     monster_race::race_bypass(&mut world, 1, 100, 600, &format!("CalculateWin {oid}"));
 
     assert!(world.bag(100).items().iter().all(|i| i.object_id != oid));
-    assert_eq!(race_adena(&world, 100), 1_000); // 500 * 2.0
-}
-
-#[test]
-fn finish_race_persists_history_and_clears_bets() {
-    let (mut world, mut db_rx) = race_world_db();
-    monster_race::tick(&mut world); // countdown 0: open race 1
-    drain_db(&mut db_rx);
-    world.monster_race.countdown = 1115;
-
-    monster_race::tick(&mut world);
-
-    let cmds = drain_db(&mut db_rx);
-    assert!(
-        cmds.iter()
-            .any(|c| matches!(c, db::DbCommand::SaveMdtHistory { race_id: 1, .. }))
-    );
-    assert!(
-        cmds.iter()
-            .any(|c| matches!(c, db::DbCommand::ClearMdtBets))
-    );
+    assert_eq!(adena_of(&world, 100), 1_000); // 500 * 2.0
 }

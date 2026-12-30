@@ -4,11 +4,6 @@
 //! weapon away again ([`crate::game_loop::items::item_mana`]).
 
 use super::*;
-use crate::game_loop::character::inventory;
-use data::model::inventory::Inventory;
-use data::multisell_data::MultisellData;
-
-const DIST: &str = data::DIST_GAME;
 
 /// Shadow Item Exchange Coupon (D-Grade) / (C-Grade).
 const COUPON_D: i32 = 8869;
@@ -27,9 +22,7 @@ const PLAYER_OID: i32 = 3001;
 /// restored lists resolve.)
 fn shadow_test_world() -> (World, db::CmdRx) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.multisells =
-        MultisellData::load_from(DIST, &world.data.item_data, true, true).into();
+    load_real_multisell_data(&mut world, data::DIST_GAME);
     world.id_pool = 0x7000_0000..0x7000_1000;
     add_test_npc(&mut world, NPC_OID, MASTER_NPC_ID, "Rains", 70, 100, 0, 0);
     (world, db_rx)
@@ -69,10 +62,7 @@ fn the_desk_offers_the_page_matching_the_coupons_held() {
         drain(&mut rx);
 
         talk_shadow_desk(&mut world);
-        let html = drain(&mut rx)
-            .iter()
-            .find_map(|p| decode_npc_html(p))
-            .unwrap_or_else(|| panic!("no html for ({d} D, {c} C)"));
+        let html = served_html(&mut rx).unwrap_or_else(|| panic!("no html for ({d} D, {c} C)"));
 
         match expect_list {
             Some(list) => assert!(
@@ -195,26 +185,42 @@ fn a_worn_shadow_weapon_burns_one_mana_per_minute() {
     );
 }
 
-/// A weapon that is *not* worn never starts a beat at all — mana only burns
-/// while equipped, which is what makes the 90 minutes usage time rather than
-/// wall-clock time.
+/// Mana burns only while the weapon is worn, which makes the 90 minutes usage
+/// time and not wall-clock time; and beside the clock only an equip spends a
+/// point. Java `Player.useEquipableItem` calls `decreaseMana(false)` inside its
+/// `if (item.isEquipped())` half, so taking the weapon off is free.
+/// `finish_equip_change` is also the tail of an enchant, an augment and
+/// `//mount`, none of which touch mana in Java.
 #[test]
-fn an_unworn_shadow_weapon_does_not_burn_mana() {
+fn only_an_equip_and_wear_spend_mana() {
     let (mut world, _db_rx) = shadow_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD, 1);
-    drain(&mut rx);
+    let _rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
+    let mana = |world: &World| mana_of(world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD);
+    let item_oid =
+        inventory::add_inventory_item(&mut world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD, 1)
+            .expect("granted")[0];
 
     advance_world(
         &mut world,
         crate::game_loop::items::item_mana::MANA_CONSUMPTION_TICKS * 5,
     );
-    assert_eq!(
-        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
-        Some(90),
-        "untouched in the bag"
-    );
+    assert_eq!(mana(&world), Some(90), "untouched in the bag");
     assert!(world.item_mana_consuming.is_empty(), "no beat was armed");
+
+    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
+    assert_eq!(mana(&world), Some(89), "the first equip spent one point");
+
+    // Exactly what `enchant::apply_success` does to a worn item.
+    for _ in 0..3 {
+        items::finish_equip_change(&mut world, 1, PLAYER_OID, &[item_oid]);
+    }
+    assert_eq!(mana(&world), Some(89), "a refresh is not an equip");
+
+    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
+    assert_eq!(mana(&world), Some(89), "taking it off is free");
+
+    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
+    assert_eq!(mana(&world), Some(88), "back on: one more, not two");
 }
 
 /// At zero the item unequips itself, is destroyed, and the player is told —
@@ -226,11 +232,7 @@ fn at_zero_mana_the_shadow_weapon_unequips_and_disappears() {
     drain(&mut rx);
     let item_oid = equip_shadow_weapon(&mut world, &mut rx);
     // Fast-forward to the last point.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&PLAYER_OID)
-        .unwrap()
-        .set_mana_left(item_oid, 1);
+    world.bag_mut(PLAYER_OID).set_mana_left(item_oid, 1);
     drain(&mut rx);
 
     advance_world(
@@ -343,42 +345,6 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     );
 }
 
-/// Java `Player.useEquipableItem` spends one point **per equip** and none at
-/// all when the item comes off — `decreaseMana(false)` sits inside the
-/// `if (item.isEquipped())` half of the branch. Toggling a shadow weapon
-/// therefore does cost mana on the way on, and that is upstream behaviour, but
-/// it must cost exactly one point and only in that direction.
-#[test]
-fn each_equip_spends_one_point_and_taking_it_off_spends_none() {
-    let (mut world, _db_rx) = shadow_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
-    drain(&mut rx);
-    let item_oid = equip_shadow_weapon(&mut world, &mut rx);
-    assert_eq!(
-        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
-        Some(89),
-        "the first equip spent one point"
-    );
-
-    // Off again — Java's unequip branch never reaches `decreaseMana`.
-    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
-    drain(&mut rx);
-    assert_eq!(
-        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
-        Some(89),
-        "taking it off is free"
-    );
-
-    // …and back on: one more point, not two.
-    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
-    drain(&mut rx);
-    assert_eq!(
-        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
-        Some(88),
-        "the second equip spent exactly one more"
-    );
-}
-
 /// Round 12, J, fixed: Java's beat calls `decreaseMana(item.isEquipped())`,
 /// so a weapon taken off inside the 60 s window keeps `_consumingMana` set for
 /// good, and once worn again it never drains on the clock. The beat now clears
@@ -419,31 +385,6 @@ fn a_shadow_weapon_taken_off_inside_the_beat_window_drains_again_once_worn() {
         mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
         Some(86),
         "the clock runs again while it is worn"
-    );
-}
-
-/// `finish_equip_change` is the shared tail of far more than the equip click —
-/// an enchant refreshing a worn item's glow, an augment re-applying its
-/// options, `//mount` stripping a weapon all end there. Java charges mana in
-/// `useEquipableItem` alone, so none of those may cost the wearer a point.
-#[test]
-fn refreshing_a_worn_shadow_weapon_spends_no_mana() {
-    let (mut world, _db_rx) = shadow_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
-    drain(&mut rx);
-    let item_oid = equip_shadow_weapon(&mut world, &mut rx);
-    let after_equip = mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD);
-
-    // Exactly what `enchant::apply_success` does to a worn item.
-    for _ in 0..3 {
-        items::finish_equip_change(&mut world, 1, PLAYER_OID, &[item_oid]);
-    }
-    drain(&mut rx);
-
-    assert_eq!(
-        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
-        after_equip,
-        "a paperdoll refresh is not an equip"
     );
 }
 
@@ -529,13 +470,7 @@ fn a_time_limited_item_expires() {
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     let before = commons::util::now_millis();
     let item_oid = 0x7100_0001;
-    {
-        let World { objects, data, .. } = &mut world;
-        objects
-            .get_component_mut::<Inventory>(&PLAYER_OID)
-            .unwrap()
-            .add_item(&data.item_data, item_oid, item_id, 1);
-    }
+    give_item(&mut world, PLAYER_OID, item_oid, item_id, 1);
     let stamp = world.bag(PLAYER_OID).by_object_id(item_oid).unwrap().time;
     assert!(
         stamp >= before + minutes * 60_000,
@@ -545,20 +480,13 @@ fn a_time_limited_item_expires() {
     // Still good a second before the stamp.
     world.forced_now_millis = Some(stamp - 1000);
     life_time::on_enter_world(&mut world, PLAYER_OID);
-    assert_eq!(
-        crate::game_loop::character::inventory::count_of(&world, PLAYER_OID, item_id),
-        1
-    );
+    assert_eq!(item_count(&world, PLAYER_OID, item_id), 1);
     drain(&mut rx);
 
     // The armed check finds it expired.
     world.forced_now_millis = Some(stamp);
     advance_ticks(&mut world, 10);
-    assert_eq!(
-        crate::game_loop::character::inventory::count_of(&world, PLAYER_OID, item_id),
-        0,
-        "destroyed"
-    );
+    assert_eq!(item_count(&world, PLAYER_OID, item_id), 0, "destroyed");
     let packets = drain(&mut rx);
     assert!(
         packets

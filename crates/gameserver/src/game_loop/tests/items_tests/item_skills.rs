@@ -6,17 +6,26 @@ use data::item_data::kinds::{ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::model::skill::effects::SkillEffect;
 
+/// A stackable item spent on use, whose `ItemSkills` handler casts `skill_id`.
+fn skill_item(item_id: i32, name: &str, skill_id: i32) -> ItemTemplate {
+    ItemTemplate {
+        item_id,
+        name: name.into(),
+        kind: ItemKind::Etc,
+        is_stackable: true,
+        handler: ItemHandler::ItemSkills,
+        default_action: data::item_data::kinds::ActionType::SkillReduce,
+        item_skills: vec![(skill_id, 1)],
+        ..ItemTemplate::for_test()
+    }
+}
+
 /// `ItemSkills` (the `handlers/itemhandlers/ItemSkillsTemplate` port): a
 /// self-targeted potion heals immediately (no cast bar) and consumes one
 /// unit from the stack; a second use inside the skill's reuse window is
 /// blocked and doesn't consume another.
 #[test]
 fn item_skill_potion_heals_and_enforces_reuse() {
-    use data::item_data::kinds::{ItemHandler, ItemKind};
-    use data::item_data::template::ItemTemplate;
-    use data::model::inventory::Inventory;
-    use data::model::skill::effects::SkillEffect;
-
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
@@ -30,85 +39,18 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
         immediate_effect: true,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::SkillReduce,
-        item_id: 9910,
-        name: "Lesser Healing Potion".into(),
-        kind: ItemKind::Etc,
-        body_part: 0,
-        weight: 0,
-        is_stackable: true,
-        is_infinite: false,
-        type1: 4,
-        type2: 5,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::ItemSkills,
-        crystal_type: data::item_data::kinds::CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: vec![(2031, 1)],
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
+        ..skill_item(9910, "Lesser Healing Potion", 2031)
     });
-    if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
-        vitals.max_hp = 100;
-        vitals.cur_hp = 10.0;
-    }
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9001, 9910, 2);
-    }
+    let vitals = world.vitals_mut(3001);
+    vitals.max_hp = 100;
+    vitals.cur_hp = 10.0;
+    give_item(&mut world, 3001, 9001, 9910, 2);
 
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
+    use_item(&mut world, 9001);
 
     assert_eq!(pvit(&world, 3001).cur_hp, 40.0, "10 + Heal(30)");
-    {
-        let inv = world.bag(3001);
-        let potion = inv
-            .items()
-            .iter()
-            .find(|i| i.item_id == 9910)
-            .expect("one potion left");
-        assert_eq!(potion.count, 1, "one unit consumed");
-    }
+    assert_eq!(count_of_item(&world, 3001, 9910), 1, "one unit consumed");
     let packets = drain(&mut rx);
     assert!(
         packets
@@ -120,19 +62,17 @@ fn item_skill_potion_heals_and_enforces_reuse() {
     // Inventory component (asserted below) and persists on the next flush.
 
     // Second use, same tick: reuse still active, no extra heal or consume.
-    items::handle_use_item(&mut world, 1, &use_item_body(9001));
+    use_item(&mut world, 9001);
     assert_eq!(
         pvit(&world, 3001).cur_hp,
         40.0,
         "reuse blocks a second heal"
     );
-    let inv = world.bag(3001);
-    let potion = inv
-        .items()
-        .iter()
-        .find(|i| i.item_id == 9910)
-        .expect("still one potion left");
-    assert_eq!(potion.count, 1, "reuse blocks a second consume");
+    assert_eq!(
+        count_of_item(&world, 3001, 9910),
+        1,
+        "reuse blocks a second consume"
+    );
 }
 
 /// `ItemSkillsTemplate` only fires an item's skills instantly on the
@@ -145,11 +85,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
 /// `SKILL_REDUCE` item whose skill declares an `itemConsumeId`.
 #[test]
 fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
-    use data::item_data::kinds::{ItemHandler, ItemKind};
-    use data::item_data::template::ItemTemplate;
     use data::model::components::combat::Casting;
-    use data::model::inventory::Inventory;
-    use data::model::skill::effects::SkillEffect;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -171,74 +107,12 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         }],
         ..Default::default()
     });
-    world.data.item_data.insert_for_test(ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::SkillReduce,
-        item_id: 9909,
-        name: "Scroll of Escape".into(),
-        kind: ItemKind::Etc,
-        body_part: 0,
-        weight: 0,
-        is_stackable: true,
-        is_infinite: false,
-        type1: 4,
-        type2: 5,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::ItemSkills,
-        crystal_type: data::item_data::kinds::CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: vec![(2013, 1)],
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
-    });
-    if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
-        vitals.cur_hp = 100.0;
-    }
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9002, 9909, 2);
-    }
+    let scroll = skill_item(9909, "Scroll of Escape", 2013);
+    world.data.item_data.insert_for_test(scroll);
+    world.vitals_mut(3001).cur_hp = 100.0;
+    give_item(&mut world, 3001, 9002, 9909, 2);
 
-    items::handle_use_item(&mut world, 1, &use_item_body(9002));
+    use_item(&mut world, 9002);
 
     // The cast started — it did NOT resolve inline.
     assert!(
@@ -260,13 +134,8 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (0, 0), "still at the origin mid-cast");
     // Spent at cast start, like Java's `successfulUse` -> `checkConsume`.
-    let inv = world.bag(3001);
     assert_eq!(
-        inv.items()
-            .iter()
-            .find(|i| i.item_id == 9909)
-            .expect("scroll")
-            .count,
+        count_of_item(&world, 3001, 9909),
         1,
         "one consumed up front"
     );
@@ -288,11 +157,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
 /// (Lockup Research Report / Key of Enigma → skill 2260).
 #[test]
 fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
-    use data::item_data::kinds::{ItemHandler, ItemKind};
-    use data::item_data::template::ItemTemplate;
     use data::model::components::combat::Casting;
-    use data::model::inventory::Inventory;
-    use data::model::skill::Skill;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4600_0000..0x4600_0100;
@@ -309,77 +174,17 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         ..Default::default()
     });
     world.data.item_data.insert_for_test(ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
         default_action: data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess,
-        item_id: 8058,
-        name: "Lockup Research Report".into(),
-        kind: ItemKind::Etc,
-        body_part: 0,
-        weight: 0,
-        is_stackable: true,
-        is_infinite: false,
-        type1: 4,
-        type2: 5,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::ItemSkills,
-        crystal_type: data::item_data::kinds::CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: vec![(2260, 1)],
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: data::item_data::kinds::EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
+        ..skill_item(8058, "Lockup Research Report", 2260)
     });
     // The finish phase re-checks HP (`cur_hp <= hp_consume` aborts), and the
     // bare fixture player starts at 0.
-    if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
-        vitals.cur_hp = 100.0;
-    }
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9100, 8058, 2);
-    }
+    world.vitals_mut(3001).cur_hp = 100.0;
+    give_item(&mut world, 3001, 9100, 8058, 2);
     drain(&mut rx);
 
     // --- Interrupted cast: the item survives. ---
-    items::handle_use_item(&mut world, 1, &use_item_body(9100));
+    use_item(&mut world, 9100);
     assert!(world.objects.has_component::<Casting>(&3001), "casting");
     assert_eq!(
         count_of_item(&world, 3001, 8058),
@@ -396,7 +201,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
 
     // --- Completed cast: exactly one is spent. ---
     drain(&mut rx);
-    items::handle_use_item(&mut world, 1, &use_item_body(9100));
+    use_item(&mut world, 9100);
     assert!(
         world.objects.has_component::<Casting>(&3001),
         "casting again"
@@ -412,10 +217,6 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         "one spent when the cast landed"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Row 11 — the augment window's confirm steps (ex 0x26 / 0x28 / 0x3F)
-// ---------------------------------------------------------------------------
 
 /// `handlers/itemhandlers/Book` — a readable book opens
 /// `data/html/help/<itemId>.htm` and is **not** consumed. 31 of the 50 book
@@ -493,10 +294,6 @@ fn rolling_a_die_broadcasts_the_result() {
         "bystanders see it land"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Enchanted armour's max-HP bonus (measured-gaps row 11)
-// ---------------------------------------------------------------------------
 
 /// A player's potion for the handler tests below: one item skill, spent on
 /// use.
@@ -616,4 +413,111 @@ fn a_static_item_skill_on_reuse_tells_the_seconds_left() {
     );
     let left = world.bag(3001).count_of(7311);
     assert_eq!(left, 1, "the second use spends nothing");
+}
+
+/// J, fixed: `ItemSkills` items with no `default_action` whose skill consumes
+/// the item itself get `SKILL_REDUCE` (escape scrolls, elixirs, buff items),
+/// so a cast no longer takes a second one as a reagent; and a scroll with no
+/// handler either gets both when its skill teleports. Nothing else is touched.
+#[test]
+fn self_consuming_item_skills_get_skill_reduce() {
+    use data::item_data::kinds::{ActionType as A, ItemHandler as H};
+    const REAGENT: i32 = 9_299;
+    let teleport = || vec![SkillEffect::Teleport { x: 1, y: 2, z: 3 }];
+    // Each item's one skill has the item's id: what it consumes, its effects.
+    let rows = [
+        (
+            "its skill consumes it",
+            (ItemKind::Etc, H::ItemSkills, A::None),
+            (9_201, vec![]),
+            (H::ItemSkills, A::SkillReduce),
+        ),
+        (
+            "its skill consumes another item",
+            (ItemKind::Etc, H::ItemSkills, A::None),
+            (REAGENT, teleport()),
+            (H::ItemSkills, A::None),
+        ),
+        (
+            "no handler, and its skill teleports",
+            (ItemKind::Etc, H::None, A::None),
+            (0, teleport()),
+            (H::ItemSkills, A::SkillReduce),
+        ),
+        (
+            "no handler, and an inert skill",
+            (ItemKind::Etc, H::None, A::None),
+            (9_204, vec![]),
+            (H::None, A::None),
+        ),
+        (
+            "an action of its own",
+            (ItemKind::Etc, H::ItemSkills, A::Other),
+            (9_205, vec![]),
+            (H::ItemSkills, A::Other),
+        ),
+        (
+            "not an EtcItem",
+            (ItemKind::Weapon, H::ItemSkills, A::None),
+            (9_206, vec![]),
+            (H::ItemSkills, A::None),
+        ),
+    ];
+    let mut items = data::ItemData::empty();
+    let mut skills = data::SkillData::empty();
+    let mut expected = Vec::new();
+    for (item_id, row) in (9_201..).zip(rows) {
+        let (name, (kind, handler, default_action), (item_consume_id, effects), after) = row;
+        items.insert_for_test(ItemTemplate {
+            item_id,
+            kind,
+            handler,
+            default_action,
+            item_skills: vec![(item_id, 1)],
+            ..ItemTemplate::for_test()
+        });
+        skills.insert_for_test(Skill {
+            id: item_id,
+            level: 1,
+            item_consume_id,
+            item_consume_count: 1,
+            effects,
+            ..Default::default()
+        });
+        expected.push((item_id, name, after));
+    }
+
+    items.fix_item_skill_actions(&skills);
+
+    for (item_id, name, after) in expected {
+        let t = items.get(item_id).unwrap();
+        assert_eq!((t.handler, t.default_action), after, "{name}");
+    }
+}
+
+/// Scroll of Escape: Alligator Island (37025 → skill 9967) spends one scroll
+/// per use, where Java spent two.
+#[test]
+fn an_escape_scroll_spends_one_per_use() {
+    const PLAYER: i32 = 9240;
+    const SCROLL: i32 = 37025;
+    const SCROLL_OID: i32 = 990_401;
+    let (mut world, ..) = quest_test_world();
+    world.data = dist::game_data_owned();
+    world.cfg.character.offset_on_teleport_enabled = false;
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 147491, -56633, -2776);
+    give_item(&mut world, PLAYER, SCROLL_OID, SCROLL, 2);
+    drain(&mut rx);
+
+    use_item(&mut world, SCROLL_OID);
+    assert!(
+        world
+            .objects
+            .has_component::<data::model::components::combat::Casting>(&PLAYER),
+        "the scroll casts its skill"
+    );
+    assert_eq!(item_count(&world, PLAYER, SCROLL), 1, "one scroll spent");
+    advance_ticks(&mut world, 40);
+    assert_ne!(pos(&world, PLAYER).0, 147491, "teleported");
+    assert_eq!(item_count(&world, PLAYER, SCROLL), 1, "and no second one");
 }

@@ -14,51 +14,49 @@ fn item_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn count(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .map_or(0, |i| i.count_of(item_id))
-}
-
 fn use_box(world: &mut World, item_id: i32) {
     give_item(world, PLAYER, BOX_OID, item_id, 1);
     items::handle_use_item(world, 1, &use_item_body(BOX_OID));
 }
 
-/// A Warrior opens the D box into the heavy armor box and the sword.
+/// Paulina's boxes open into the class's armor box and weapon, one of each.
 #[test]
-fn paulinas_d_box_fits_the_class() {
-    let (mut world, _rx) = item_world();
-    set_level_race_class(&mut world, PLAYER, 20, 0, 1);
-    use_box(&mut world, 46849);
-    assert_eq!(count(&world, 46849), 0, "box spent");
-    assert_eq!(count(&world, 46837), 1, "heavy armor box");
-    assert_eq!(count(&world, 46791), 1, "sword");
-}
+fn paulinas_box_fits_the_class() {
+    const D_BOX: i32 = 46849;
+    const C_BOX: i32 = 46850;
+    let rows: [(&str, i32, i32, i32, i32, &[i32]); 3] = [
+        // The heavy armor box and the sword.
+        ("a Warrior's D box", D_BOX, 20, 0, 1, &[46837, 46791]),
+        // F156: the robe box and the staff, as from D, A and S; Java's C box
+        // gave the light armor box, 46841.
+        ("an Orc Mystic's C box", C_BOX, 40, 3, 51, &[46842, 46808]),
+        // F155: a base class no branch names keeps the box (Java ate it).
+        ("a Fighter's D box", D_BOX, 20, 0, 0, &[]),
+    ];
+    for (label, box_id, level, race, class_id, inside) in rows {
+        let (mut world, mut rx) = item_world();
+        set_level_race_class(&mut world, PLAYER, level, race, class_id);
+        use_box(&mut world, box_id);
 
-/// F155: a base class no branch names keeps the box (Java ate it).
-#[test]
-fn paulinas_box_refuses_a_class_it_has_nothing_for() {
-    let (mut world, mut rx) = item_world();
-    set_level_race_class(&mut world, PLAYER, 20, 0, 0);
-    use_box(&mut world, 46849);
-    assert_eq!(count(&world, 46849), 1, "box kept");
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS
-    ));
-}
-
-/// F156: an Orc mystic gets the robe from the C box, as from D, A and S.
-#[test]
-fn paulinas_c_box_gives_an_orc_mystic_the_robe() {
-    let (mut world, _rx) = item_world();
-    set_level_race_class(&mut world, PLAYER, 40, 3, 51);
-    use_box(&mut world, 46850);
-    assert_eq!(count(&world, 46842), 1, "robe box");
-    assert_eq!(count(&world, 46841), 0, "no light armor box");
-    assert_eq!(count(&world, 46808), 1, "staff");
+        let refused = inside.is_empty();
+        let mut expected: Vec<(i32, i64)> = inside.iter().map(|&id| (id, 1)).collect();
+        if refused {
+            expected.push((box_id, 1));
+        }
+        expected.sort_unstable();
+        let held = world.bag(PLAYER).items().iter();
+        let mut held: Vec<_> = held.map(|i| (i.item_id, i.count)).collect();
+        held.sort_unstable();
+        assert_eq!(held, expected, "{label}");
+        assert_eq!(
+            has_sm(
+                &drain(&mut rx),
+                sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS
+            ),
+            refused,
+            "{label}: told"
+        );
+    }
 }
 
 /// The Fated box: closed below level 40 and to first-transfer classes, a
@@ -68,21 +66,25 @@ fn fated_box_level_window() {
     let (mut world, _rx) = item_world();
     set_level_race_class(&mut world, PLAYER, 39, 0, 2);
     use_box(&mut world, 37314);
-    assert_eq!(count(&world, 37314), 1, "too low");
+    assert_eq!(item_count(&world, PLAYER, 37314), 1, "too low");
 
     set_level_race_class(&mut world, PLAYER, 50, 0, 1);
     items::handle_use_item(&mut world, 1, &use_item_body(BOX_OID));
-    assert_eq!(count(&world, 37314), 1, "first transfer only");
+    assert_eq!(item_count(&world, PLAYER, 37314), 1, "first transfer only");
 
     set_level_race_class(&mut world, PLAYER, 50, 0, 2);
     items::handle_use_item(&mut world, 1, &use_item_body(BOX_OID));
-    assert_eq!(count(&world, 37314), 0, "opened");
-    assert_eq!(count(&world, 37317), 1, "a Gladiator gets the Warrior box");
+    assert_eq!(item_count(&world, PLAYER, 37314), 0, "opened");
+    assert_eq!(
+        item_count(&world, PLAYER, 37317),
+        1,
+        "a Gladiator gets the Warrior box"
+    );
 
     set_level_race_class(&mut world, PLAYER, 85, 0, 2);
     use_box(&mut world, 37314);
-    assert_eq!(count(&world, 37314), 0, "removed");
-    assert_eq!(count(&world, 37317), 1, "nothing more");
+    assert_eq!(item_count(&world, PLAYER, 37314), 0, "removed");
+    assert_eq!(item_count(&world, PLAYER, 37317), 1, "nothing more");
 }
 
 fn charmed(world: &World) -> bool {
@@ -99,13 +101,13 @@ fn charm_of_courage_grade_band_and_death() {
     set_level_class(&mut world, PLAYER, 30, 1);
     use_box(&mut world, 8515);
     assert!(!charmed(&world));
-    assert_eq!(count(&world, 8515), 1, "kept");
+    assert_eq!(item_count(&world, PLAYER, 8515), 1, "kept");
 
     set_level_class(&mut world, PLAYER, 15, 0);
     drain(&mut rx);
     items::handle_use_item(&mut world, 1, &use_item_body(BOX_OID));
     assert!(charmed(&world));
-    assert_eq!(count(&world, 8515), 0, "spent");
+    assert_eq!(item_count(&world, PLAYER, 8515), 0, "spent");
     let etc = drain(&mut rx)
         .into_iter()
         .find(|p| p[0] == 0xF9)
@@ -176,7 +178,7 @@ fn harvester_needs_a_dead_monster() {
     let out = drain(&mut rx);
     assert!(!has_sm(&out, sm_ids::INVALID_TARGET));
     assert!(has_sm(&out, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_HARVEST));
-    assert_eq!(count(&world, 5125), 1, "the tool is kept");
+    assert_eq!(item_count(&world, PLAYER, 5125), 1, "the tool is kept");
 }
 
 const CARDINAL: i32 = 97;
@@ -188,13 +190,17 @@ fn a_new_cardinal_gets_seven_pomanders_once() {
     let (mut world, _rx) = item_world();
     set_level_class(&mut world, PLAYER, 78, 16);
     crate::game_loop::character::subclass::set_class_id(&mut world, PLAYER, CARDINAL);
-    assert_eq!(count(&world, CARDINAL_POMANDER), 7);
+    assert_eq!(item_count(&world, PLAYER, CARDINAL_POMANDER), 7);
     crate::game_loop::character::subclass::set_class_id(&mut world, PLAYER, CARDINAL);
-    assert_eq!(count(&world, CARDINAL_POMANDER), 7, "only once");
+    assert_eq!(
+        item_count(&world, PLAYER, CARDINAL_POMANDER),
+        7,
+        "only once"
+    );
 
     // F157: cancelling the class takes its own pomanders and flag.
     crate::game_loop::character::skill_transfer::on_profession_cancel(&mut world, PLAYER, CARDINAL);
-    assert_eq!(count(&world, CARDINAL_POMANDER), 0);
+    assert_eq!(item_count(&world, PLAYER, CARDINAL_POMANDER), 0);
     assert_eq!(
         game_loop::helpers::player_var(&world, PLAYER, "HOLY_POMANDER_97"),
         None
@@ -224,7 +230,7 @@ fn the_login_check_tops_the_pomanders_up() {
             .insert(*id, 1);
     }
     crate::game_loop::character::skill_transfer::on_enter_world(&mut world, PLAYER);
-    assert_eq!(count(&world, CARDINAL_POMANDER), 5);
+    assert_eq!(item_count(&world, PLAYER, CARDINAL_POMANDER), 5);
 }
 
 /// `.expoff` stops exp (SP still comes, with the SP-only line) until

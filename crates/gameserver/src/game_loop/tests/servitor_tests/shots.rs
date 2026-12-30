@@ -20,69 +20,34 @@ fn a_servitor_without_upkeep_is_never_charged() {
 }
 
 /// A pet charges from its **owner's** Beast shots, spending the count its
-/// level demands.
+/// level demands: a levelled pet is dearer to keep shotted. Already charged,
+/// there is no second charge and no second cost, and one swing spends it.
 #[test]
 fn a_pet_charges_shots_from_its_owner() {
+    use crate::game_loop::servitor::{recharge_shots, uncharge_soulshot};
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     let pet_oid = summoned_pet(&mut world);
-    give_owner_shots(&mut world, 10);
+    give_owner_shots(&mut world, BEAST_SOULSHOT, 20);
+    let left = |world: &World| item_count(world, OWNER, BEAST_SOULSHOT);
+
+    assert!(recharge_shots(&mut world, pet_oid, true), "charged");
+    assert_eq!(left(&world), 18, "the level-1 row costs 2 shots per hit");
+    assert!(soulshot_charged(&world, pet_oid));
+    recharge_shots(&mut world, pet_oid, true);
+    assert_eq!(left(&world), 18, "no double spend while charged");
 
     assert!(
-        crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true),
-        "charged"
+        uncharge_soulshot(&mut world, pet_oid),
+        "first swing is shotted"
     );
-    assert_eq!(
-        owner_shot_count(&world),
-        8,
-        "the level-1 row costs 2 shots per hit"
-    );
-    assert!(
-        world
-            .comp::<model::components::combat::ChargedShots>(pet_oid)
-            .soulshot
-    );
-}
-
-/// The cost follows the pet's level, so a levelled pet is more expensive to
-/// keep shotted — the mechanic, not an incidental detail.
-#[test]
-fn the_shot_cost_follows_the_pets_level() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    give_owner_shots(&mut world, 20);
+    assert!(!uncharge_soulshot(&mut world, pet_oid), "the second is not");
 
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     assert_eq!(world.comp::<PetOf>(pet_oid).level, 2);
-
-    crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true);
-    assert_eq!(
-        owner_shot_count(&world),
-        17,
-        "level 2 costs 3 per hit, not 2"
-    );
-}
-
-/// Already charged, no second charge — and no second cost.
-#[test]
-fn a_charged_pet_does_not_recharge() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    give_owner_shots(&mut world, 10);
-
-    crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true);
-    let after_first = owner_shot_count(&world);
-    crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true);
-    assert_eq!(
-        owner_shot_count(&world),
-        after_first,
-        "no double spend while charged"
-    );
+    recharge_shots(&mut world, pet_oid, true);
+    assert_eq!(left(&world), 15, "level 2 costs 3 per hit, not 2");
 }
 
 /// Whether `item_id` is still armed for auto-use on the owner.
@@ -113,73 +78,69 @@ fn auto_shot_echoes(packets: &[Vec<u8>]) -> Vec<(i32, i32, i32)> {
         .collect()
 }
 
-/// **A stack too thin for one swing retires the toggle.** Java's Beast handler
-/// fails `destroyItemWithoutTrace` and falls into `disableAutoShot`; without it
-/// the shot bar stays lit over a pet that silently stopped using shots, and
-/// every swing re-walks a list it can never satisfy.
+/// **A stack too thin for one charge, or empty, retires the toggle**, for
+/// either kind. Java's Beast handler fails `destroyItemWithoutTrace` and falls
+/// into `disableAutoShot`, and `Summon.rechargeShots` prunes an entry whose
+/// item is gone; without it the shot bar stays lit over a summon that silently
+/// stopped using shots. It happens once: the next swing says nothing.
 #[test]
-fn a_partial_soulshot_stack_retires_the_toggle() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    give_owner_shots(&mut world, 1); // level 1 costs 2
-    drain(&mut rx);
+fn a_stack_short_of_one_charge_retires_the_toggle_once() {
+    // The level-1 pet's charge costs 2 of either kind.
+    for (item_id, left) in [
+        (BEAST_SOULSHOT, 1),
+        (BEAST_SOULSHOT, 0),
+        (BEAST_SPIRITSHOT, 1),
+        (BEAST_SPIRITSHOT, 0),
+    ] {
+        let case = format!("{left} of {item_id}");
+        let (mut world, _db, _l) = servitor_world();
+        let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+        register_beast_shot(&mut world, item_id);
+        let pet_oid = summoned_pet(&mut world);
+        give_owner_shots(&mut world, item_id, 10);
+        world.bag_mut(OWNER).remove_item(item_id, 10 - left);
+        drain(&mut rx);
+        let recharge = |world: &mut World| {
+            if item_id == BEAST_SOULSHOT {
+                crate::game_loop::servitor::recharge_shots(world, pet_oid, true)
+            } else {
+                crate::game_loop::servitor::recharge_spiritshots(world, pet_oid)
+            }
+        };
 
-    assert!(!crate::game_loop::servitor::recharge_shots(
-        &mut world, pet_oid, true
-    ));
-    assert_eq!(owner_shot_count(&world), 1, "the odd shot is not consumed");
-    assert!(
-        !toggle_is_on(&world, BEAST_SOULSHOT),
-        "auto-use is switched off"
-    );
+        assert!(!recharge(&mut world), "{case}");
+        assert_eq!(
+            item_count(&world, OWNER, item_id),
+            left,
+            "{case}: the odd shot is not consumed"
+        );
+        assert!(
+            !toggle_is_on(&world, item_id),
+            "{case}: auto-use is switched off"
+        );
+        let packets = drain(&mut rx);
+        let echoes = auto_shot_echoes(&packets);
+        assert_eq!(echoes.len(), 1, "{case}: told once");
+        assert_eq!((echoes[0].0, echoes[0].1), (item_id, 0), "{case}");
+        if left > 0 {
+            // `disableAutoShot`: `new ExAutoSoulShot(itemId, false, 0)`. The
+            // echo for an empty stack is the port's own.
+            assert_eq!(echoes[0].2, 0, "{case}: the shot type");
+        }
+        assert!(
+            has_sm(
+                &packets,
+                server_packets::sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED
+            ),
+            "{case}: and why"
+        );
 
-    let packets = drain(&mut rx);
-    assert_eq!(
-        auto_shot_echoes(&packets),
-        vec![(BEAST_SOULSHOT, 0, model::ShotType::Soulshots as i32)],
-        "the client is told the toggle went dark"
-    );
-    assert!(
-        has_sm(
-            &packets,
-            server_packets::sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED
-        ),
-        "and why"
-    );
-}
-
-/// The stack running out entirely is the same retirement, and it happens once:
-/// a second swing over an already-cleared list says nothing.
-#[test]
-fn an_exhausted_soulshot_stack_retires_the_toggle_once() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    // Toggled on, bag empty — the state a player lands in after the last swing.
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .auto_shots
-        .push(BEAST_SOULSHOT);
-    drain(&mut rx);
-
-    assert!(!crate::game_loop::servitor::recharge_shots(
-        &mut world, pet_oid, true
-    ));
-    assert!(!toggle_is_on(&world, BEAST_SOULSHOT));
-    assert_eq!(auto_shot_echoes(&drain(&mut rx)).len(), 1, "told once");
-
-    assert!(!crate::game_loop::servitor::recharge_shots(
-        &mut world, pet_oid, true
-    ));
-    assert!(
-        auto_shot_echoes(&drain(&mut rx)).is_empty(),
-        "and not again on the next swing"
-    );
+        assert!(!recharge(&mut world), "{case}");
+        assert!(
+            auto_shot_echoes(&drain(&mut rx)).is_empty(),
+            "{case}: not again on the next swing"
+        );
+    }
 }
 
 /// Give a registered NPC template its `<shots soul= spirit=>` costs.
@@ -203,21 +164,30 @@ fn soulshot_charged(world: &World, summon_oid: i32) -> bool {
 fn a_servitor_charges_its_templates_shots_per_hit() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     set_template_shots(&mut world, PANTHER, 3, 4);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    give_owner_shots(&mut world, 10);
+    give_owner_shots(&mut world, BEAST_SOULSHOT, 10);
 
     assert!(crate::game_loop::servitor::recharge_shots(
         &mut world, oid, true
     ));
-    assert_eq!(owner_shot_count(&world), 7, "soul=\"3\" per hit");
+    assert_eq!(
+        item_count(&world, OWNER, BEAST_SOULSHOT),
+        7,
+        "soul=\"3\" per hit"
+    );
 
-    register_beast_spiritshot(&mut world); // arms the toggle and gives 10
+    register_beast_shot(&mut world, BEAST_SPIRITSHOT);
+    give_owner_shots(&mut world, BEAST_SPIRITSHOT, 10);
     assert!(crate::game_loop::servitor::recharge_spiritshots(
         &mut world, oid
     ));
-    assert_eq!(owner_spiritshots(&world), 6, "spirit=\"4\" per cast");
+    assert_eq!(
+        item_count(&world, OWNER, BEAST_SPIRITSHOT),
+        6,
+        "spirit=\"4\" per cast"
+    );
 }
 
 /// A template with no shot cost set charges one (`getSoulShot() > 0` else 1).
@@ -225,14 +195,14 @@ fn a_servitor_charges_its_templates_shots_per_hit() {
 fn a_servitor_without_a_template_cost_charges_one() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    give_owner_shots(&mut world, 10);
+    give_owner_shots(&mut world, BEAST_SOULSHOT, 10);
 
     assert!(crate::game_loop::servitor::recharge_shots(
         &mut world, oid, true
     ));
-    assert_eq!(owner_shot_count(&world), 9);
+    assert_eq!(item_count(&world, OWNER, BEAST_SOULSHOT), 9);
 }
 
 /// The Beast handler charges every living summon not charged yet in one use,
@@ -241,19 +211,23 @@ fn a_servitor_without_a_template_cost_charges_one() {
 fn one_recharge_charges_every_servitor_for_the_sum() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     set_template_shots(&mut world, PANTHER, 3, 1);
     set_template_shots(&mut world, PANTHER + 1, 2, 1);
     let first = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     let second =
         crate::game_loop::servitor::summon_multi(&mut world, OWNER, PANTHER + 1, 283, 0, (0, 0), 0)
             .unwrap();
-    give_owner_shots(&mut world, 10);
+    give_owner_shots(&mut world, BEAST_SOULSHOT, 10);
 
     assert!(crate::game_loop::servitor::recharge_shots(
         &mut world, first, true
     ));
-    assert_eq!(owner_shot_count(&world), 5, "3 + 2 in one spend");
+    assert_eq!(
+        item_count(&world, OWNER, BEAST_SOULSHOT),
+        5,
+        "3 + 2 in one spend"
+    );
     assert!(soulshot_charged(&world, first));
     assert!(soulshot_charged(&world, second));
 }
@@ -265,20 +239,24 @@ fn one_recharge_charges_every_servitor_for_the_sum() {
 fn a_stack_short_of_the_sum_charges_no_servitor() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     set_template_shots(&mut world, PANTHER, 3, 1);
     set_template_shots(&mut world, PANTHER + 1, 2, 1);
     let first = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
     let second =
         crate::game_loop::servitor::summon_multi(&mut world, OWNER, PANTHER + 1, 283, 0, (0, 0), 0)
             .unwrap();
-    give_owner_shots(&mut world, 4); // enough for either, not for both
+    give_owner_shots(&mut world, BEAST_SOULSHOT, 4); // enough for either, not for both
     drain(&mut rx);
 
     assert!(!crate::game_loop::servitor::recharge_shots(
         &mut world, first, true
     ));
-    assert_eq!(owner_shot_count(&world), 4, "nothing is spent");
+    assert_eq!(
+        item_count(&world, OWNER, BEAST_SOULSHOT),
+        4,
+        "nothing is spent"
+    );
     assert!(!soulshot_charged(&world, first));
     assert!(!soulshot_charged(&world, second));
     assert!(!toggle_is_on(&world, BEAST_SOULSHOT));
@@ -295,80 +273,26 @@ fn a_stack_short_of_the_sum_charges_no_servitor() {
     ));
 }
 
-/// Spending the charge is a one-shot: the second swing is unshotted.
-#[test]
-fn the_charge_is_spent_once() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    give_owner_shots(&mut world, 10);
-    crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true);
-
-    assert!(
-        crate::game_loop::servitor::uncharge_soulshot(&mut world, pet_oid),
-        "first swing is shotted"
-    );
-    assert!(
-        !crate::game_loop::servitor::uncharge_soulshot(&mut world, pet_oid),
-        "the second is not"
-    );
-}
-
 /// A pet with no owner shots toggled on charges nothing — the auto-use switch
 /// is what arms it.
 #[test]
 fn without_the_toggle_a_pet_charges_nothing() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     let pet_oid = summoned_pet(&mut world);
     // Shots in the bag, but never toggled on.
-    let World { data, objects, .. } = &mut world;
-    objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .add_item(&data.item_data, 7_500_002, BEAST_SOULSHOT, 10);
+    give_item(&mut world, OWNER, 7_500_002, BEAST_SOULSHOT, 10);
 
     assert!(!crate::game_loop::servitor::recharge_shots(
         &mut world, pet_oid, true
     ));
-    assert_eq!(owner_shot_count(&world), 10, "untouched");
+    assert_eq!(item_count(&world, OWNER, BEAST_SOULSHOT), 10, "untouched");
 }
 
 // ---------------------------------------------------------------------------
 // SUMMON target type (slice 19)
 // ---------------------------------------------------------------------------
-
-const BEAST_SPIRITSHOT: i32 = 6646;
-
-fn register_beast_spiritshot(world: &mut World) {
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = BEAST_SPIRITSHOT;
-    t.name = "Beast Spiritshot".into();
-    t.is_stackable = true;
-    t.handler = data::item_data::kinds::ItemHandler::BeastSpiritShot;
-    t.default_action = data::item_data::kinds::ActionType::SummonSpiritshot;
-    world.data.item_data.insert_for_test(t);
-    let World { data, objects, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .add_item(&data.item_data, 7_700_001, BEAST_SPIRITSHOT, 10);
-    objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .auto_shots
-        .push(BEAST_SPIRITSHOT);
-}
-
-fn owner_spiritshots(world: &World) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .map(|inv| inv.count_of(BEAST_SPIRITSHOT))
-        .unwrap_or(0)
-}
 
 /// A summon charges its Beast Spiritshot from the owner, at the pet level's
 /// `spiritshot_count`.
@@ -377,12 +301,17 @@ fn a_pet_charges_spiritshots_from_its_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    register_beast_spiritshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SPIRITSHOT);
+    give_owner_shots(&mut world, BEAST_SPIRITSHOT, 10);
 
     assert!(crate::game_loop::servitor::recharge_spiritshots(
         &mut world, pet_oid
     ));
-    assert_eq!(owner_spiritshots(&world), 8, "level 1 costs 2 per cast");
+    assert_eq!(
+        item_count(&world, OWNER, BEAST_SPIRITSHOT),
+        8,
+        "level 1 costs 2 per cast"
+    );
     assert!(
         world
             .comp::<model::components::combat::ChargedShots>(pet_oid)
@@ -449,7 +378,8 @@ fn charge_left_after_a_cast(magic_type: i32) -> bool {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    register_beast_spiritshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SPIRITSHOT);
+    give_owner_shots(&mut world, BEAST_SPIRITSHOT, 10);
     add_test_npc(&mut world, FOE, 99_410, "Monster", 1, 60, 0, 0);
     world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
     let skill = Skill {
@@ -482,7 +412,11 @@ fn charge_left_after_a_cast(magic_type: i32) -> bool {
         !world.objects.has_component::<Casting>(&pet_oid),
         "the cast is over"
     );
-    assert_eq!(owner_spiritshots(&world), 8, "charged once, two shots");
+    assert_eq!(
+        item_count(&world, OWNER, BEAST_SPIRITSHOT),
+        8,
+        "charged once, two shots"
+    );
     world
         .comp::<model::components::combat::ChargedShots>(pet_oid)
         .spiritshot
@@ -500,79 +434,18 @@ fn a_physical_skill_does_not_spend_a_spiritshot() {
     assert!(charge_left_after_a_cast(0));
 }
 
-/// **The spiritshot path retires the toggle exactly like the soulshot one.**
-/// It used to do neither prune, so a summoner who ran dry kept a lit Beast
-/// Spiritshot toggle over a servitor that had quietly stopped using shots —
-/// forever, since nothing else on the summon path ever cleared it.
-#[test]
-fn a_partial_spiritshot_stack_retires_the_toggle() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    register_beast_spiritshot(&mut world); // arms the toggle and gives 10
-    // Down to one, and a level-1 cast costs two.
-    world
-        .objects
-        .get_component_mut::<Inventory>(&OWNER)
-        .unwrap()
-        .remove_item(BEAST_SPIRITSHOT, 9);
-    drain(&mut rx);
-
-    assert!(!crate::game_loop::servitor::recharge_spiritshots(
-        &mut world, pet_oid
-    ));
-    assert_eq!(owner_spiritshots(&world), 1, "the odd shot is not consumed");
-    assert!(
-        !toggle_is_on(&world, BEAST_SPIRITSHOT),
-        "auto-use is switched off"
-    );
-
-    let packets = drain(&mut rx);
-    assert_eq!(
-        auto_shot_echoes(&packets),
-        vec![(BEAST_SPIRITSHOT, 0, 0)],
-        "`Player.disableAutoShot`: `new ExAutoSoulShot(itemId, false, 0)`"
-    );
-    assert!(has_sm(
-        &packets,
-        server_packets::sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED
-    ));
-}
-
-/// An empty bag retires the spiritshot toggle too — Java's
-/// `Summon.rechargeShots` prunes any auto-shot entry whose item is gone.
-#[test]
-fn an_exhausted_spiritshot_stack_retires_the_toggle() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    register_beast_spiritshot(&mut world);
-    world.bag_mut(OWNER).remove_item(BEAST_SPIRITSHOT, 10);
-    drain(&mut rx);
-
-    assert!(!crate::game_loop::servitor::recharge_spiritshots(
-        &mut world, pet_oid
-    ));
-    assert!(!toggle_is_on(&world, BEAST_SPIRITSHOT));
-    assert_eq!(auto_shot_echoes(&drain(&mut rx)).len(), 1);
-}
-
 /// Charging one kind leaves the other kind's toggle alone: a swing that finds
 /// no soulshots must not switch off a perfectly stocked spiritshot entry.
 #[test]
 fn retiring_one_shot_kind_leaves_the_other_armed() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
+    register_beast_shot(&mut world, BEAST_SOULSHOT);
     let pet_oid = summoned_pet(&mut world);
-    register_beast_spiritshot(&mut world); // 10 spiritshots, armed
+    register_beast_shot(&mut world, BEAST_SPIRITSHOT);
+    give_owner_shots(&mut world, BEAST_SPIRITSHOT, 10);
     // Soulshots armed but the bag is empty.
-    world
-        .objects
-        .get_component_mut::<Player>(&OWNER)
-        .unwrap()
-        .auto_shots
-        .push(BEAST_SOULSHOT);
+    world.player_mut(OWNER).auto_shots.push(BEAST_SOULSHOT);
     drain(&mut rx);
 
     assert!(!crate::game_loop::servitor::recharge_shots(

@@ -2,7 +2,7 @@
 
 use super::*;
 
-use data::item_data::kinds::{CrystalType, EtcItemType, ItemKind, WeaponType};
+use data::item_data::kinds::{ItemKind, WeaponType};
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::Inventory;
 use data::model::stats::Stat;
@@ -13,64 +13,11 @@ const DUAL_ID: i32 = 8200;
 const POLE_ID: i32 = 8201;
 pub(super) const SWORD_ID: i32 = 8202;
 
-fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTemplate {
+fn weapon_template(item_id: i32, radius: i32, angle: i32) -> ItemTemplate {
     ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: data::item_data::kinds::ActionType::Other,
-        item_id,
-        name: name.into(),
-        kind: ItemKind::Weapon,
-        crystal_type: CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
         attack_radius: radius,
         attack_angle: angle,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        body_part: data::item_data::SLOT_LR_HAND,
-        weight: 0,
-        is_stackable: false,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: data::item_data::kinds::ItemHandler::None,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
+        ..gear(item_id, ItemKind::Weapon, data::item_data::SLOT_LR_HAND)
     }
 }
 
@@ -80,7 +27,7 @@ pub(super) fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCom
     world
         .data
         .item_data
-        .insert_for_test(weapon_template(DUAL_ID, "Test Duals", 40, 120));
+        .insert_for_test(weapon_template(DUAL_ID, 40, 120));
     world
         .data
         .item_data
@@ -88,7 +35,7 @@ pub(super) fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCom
     world
         .data
         .item_data
-        .insert_for_test(weapon_template(POLE_ID, "Test Polearm", 66, 120));
+        .insert_for_test(weapon_template(POLE_ID, 66, 120));
     world
         .data
         .item_data
@@ -96,7 +43,7 @@ pub(super) fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCom
     world
         .data
         .item_data
-        .insert_for_test(weapon_template(SWORD_ID, "Test Sword", 40, 120));
+        .insert_for_test(weapon_template(SWORD_ID, 40, 120));
     world
         .data
         .item_data
@@ -202,55 +149,47 @@ fn single_weapon_strikes_once() {
     assert_eq!(attack_hits(&drain(&mut out)).len(), 1);
 }
 
-/// Without Polearm Mastery a polearm hits only its target — the sweep is gated
-/// on `ATTACK_COUNT_MAX`, not on the weapon type.
+/// The polearm sweep: gated on `ATTACK_COUNT_MAX` (Polearm Mastery), not on
+/// the weapon type, capped by it, and held to the weapon's radius (66) and arc
+/// (120°). **Focus Attack (317)** trades it away: until G34 S4 the toggle was
+/// a pure bonus, the sweep it gives up still happening.
 #[test]
-fn polearm_without_mastery_hits_one_target() {
-    let (mut world, _db, _l) = melee_world();
-    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
-    equip(&mut world, POLE_ID);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 50, 0, 0);
-    drain(&mut out);
-
-    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+fn a_polearm_sweeps_its_arc_with_mastery_only() {
+    // The mobs hit, as indexes into `at` (their x); the attacker faces +x and
+    // swings at the first.
+    let swing = |extra: f64, focus: f64, at: &[i32]| -> Vec<i32> {
+        let (mut world, _db, _l) = melee_world();
+        let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+        equip(&mut world, POLE_ID);
+        grant_hit_number(&mut world, extra);
+        set_add_modifier(
+            &mut world,
+            ATTACKER,
+            Stat::PhysicalPolearmTargetSingle,
+            focus,
+        );
+        for (oid, &x) in (NPC_OID..).zip(at) {
+            add_test_npc(&mut world, oid, 20001, "Monster", 5, x, 0, 0);
+        }
+        world.position_mut(ATTACKER).heading = 0;
+        drain(&mut out);
+        combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+        attack_hits(&drain(&mut out))
+            .iter()
+            .map(|(target, _)| target - NPC_OID)
+            .collect()
+    };
+    // Skill 216 is `HitNumber` amount 5: 4 extra targets beyond the base 1.
     assert_eq!(
-        attack_hits(&drain(&mut out)).len(),
-        1,
-        "no mastery, no sweep"
+        swing(4.0, 0.0, &[40, 55, 900]),
+        [0, 1],
+        "not the distant one"
     );
-}
-
-/// **With** mastery the polearm sweeps neighbours inside its radius and arc —
-/// the G20 gate line "a polearm hits a line".
-#[test]
-fn polearm_with_mastery_sweeps_neighbours() {
-    let (mut world, _db, _l) = melee_world();
-    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
-    equip(&mut world, POLE_ID);
-    grant_hit_number(&mut world, 4.0); // 1 base + 4 extra = 5, like skill 216
-
-    // Two mobs straight ahead inside the 66 radius, one far outside it.
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 55, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 2, 20001, "Monster", 5, 900, 0, 0);
-    // Face them (heading 0 = +x).
-    world.position_mut(ATTACKER).heading = 0;
-    drain(&mut out);
-
-    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
-    let hits = attack_hits(&drain(&mut out));
-    let targets: Vec<i32> = hits.iter().map(|(t, _)| *t).collect();
-
-    assert!(targets.contains(&NPC_OID), "the main target is hit");
-    assert!(
-        targets.contains(&(NPC_OID + 1)),
-        "the neighbour in the arc is swept: {targets:?}"
-    );
-    assert!(
-        !targets.contains(&(NPC_OID + 2)),
-        "the distant mob is not: {targets:?}"
-    );
+    assert_eq!(swing(0.0, 0.0, &[40, 50]), [0], "no mastery, no sweep");
+    assert_eq!(swing(4.0, 0.0, &[40, -40]), [0], "180° behind");
+    assert_eq!(swing(4.0, 1.0, &[40, 55]), [0], "Focus Attack");
+    let capped = swing(1.0, 0.0, &[30, 35, 40, 45]);
+    assert_eq!((capped.len(), capped[0]), (2, 0), "the base and one extra");
 }
 
 /// Each swept target gets a `generateHit` of its own: the main target's hit
@@ -277,93 +216,6 @@ fn each_swept_target_rolls_its_own_hit() {
     assert_eq!(hits[0].0, NPC_OID);
     assert!(hits[0].1 > 0, "the main hit lands: {hits:?}");
     assert_eq!(hits[1], (NPC_OID + 1, 0), "the neighbour's own roll missed");
-}
-
-/// The sweep is capped by `ATTACK_COUNT_MAX` — one extra target means two hits
-/// total, however many neighbours are in reach.
-#[test]
-fn sweep_is_capped_by_attack_count() {
-    let (mut world, _db, _l) = melee_world();
-    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
-    equip(&mut world, POLE_ID);
-    grant_hit_number(&mut world, 1.0); // 1 base + 1 extra = 2
-
-    for i in 0..4 {
-        add_test_npc(
-            &mut world,
-            NPC_OID + i,
-            20001,
-            "Monster",
-            5,
-            30 + i * 5,
-            0,
-            0,
-        );
-    }
-    world.position_mut(ATTACKER).heading = 0;
-    drain(&mut out);
-
-    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
-    assert_eq!(
-        attack_hits(&drain(&mut out)).len(),
-        2,
-        "capped at the base + one extra"
-    );
-}
-
-/// A creature behind the attacker is outside the arc and is not swept up.
-#[test]
-fn sweep_respects_the_attack_angle() {
-    let (mut world, _db, _l) = melee_world();
-    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
-    equip(&mut world, POLE_ID);
-    grant_hit_number(&mut world, 4.0);
-
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0); // ahead (+x)
-    add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, -40, 0, 0); // directly behind
-    world.position_mut(ATTACKER).heading = 0; // facing +x
-    drain(&mut out);
-
-    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
-    let targets: Vec<i32> = attack_hits(&drain(&mut out))
-        .iter()
-        .map(|(t, _)| *t)
-        .collect();
-    assert!(
-        !targets.contains(&(NPC_OID + 1)),
-        "a mob 180° behind is outside the 120° arc: {targets:?}"
-    );
-}
-
-/// **Focus Attack (317)** is a *trade*: accuracy and crit damage in exchange
-/// for giving up the sweep. Its two stat halves landed through the effect
-/// registry long before the sweep gate did, so until G34 S4 the toggle was a
-/// pure bonus with no cost at all — the thing it exists to trade away was
-/// still happening.
-#[test]
-fn focus_attack_gives_up_the_polearm_sweep() {
-    let (mut world, _db, _l) = melee_world();
-    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
-    equip(&mut world, POLE_ID);
-    grant_hit_number(&mut world, 4.0);
-
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 1, 20001, "Monster", 5, 55, 0, 0);
-    world.position_mut(ATTACKER).heading = 0;
-
-    // Focus Attack up: `PHYSICAL_POLEARM_TARGET_SINGLE` above 0.
-    set_add_modifier(&mut world, ATTACKER, Stat::PhysicalPolearmTargetSingle, 1.0);
-    drain(&mut out);
-
-    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
-    let hits = attack_hits(&drain(&mut out));
-    let targets: Vec<i32> = hits.iter().map(|(t, _)| *t).collect();
-
-    assert!(targets.contains(&NPC_OID), "the main target is still hit");
-    assert!(
-        !targets.contains(&(NPC_OID + 1)),
-        "but the neighbour is not swept — that is the whole cost: {targets:?}"
-    );
 }
 
 /// Java `doAutoAttack`: `!isPlayable() && isAttackDisabled()` refuses an NPC
@@ -460,7 +312,7 @@ fn a_weapon_skills_only_weapon_refuses_other_skills() {
     assert!(casting(&world), "a weapon without skills gates nothing");
     crate::game_loop::skills::cast::stop_casting(&mut world, ATTACKER);
 
-    let mut flagged = weapon_template(SWORD_ID, "Test Sword", 40, 120);
+    let mut flagged = weapon_template(SWORD_ID, 40, 120);
     flagged.item_skills = vec![(3000, 1)];
     world.data.item_data.insert_for_test(flagged);
     drain(&mut out);

@@ -42,16 +42,11 @@ fn camp_world(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>,
     (world, db_rx, rx, npc)
 }
 
-fn event(world: &mut World, npc: i32, event: &str) {
+fn camp_event(world: &mut World, npc: i32, event: &str) {
     bypass(world, 1, &format!("npc_{npc}_Script TrainingCamp {event}"));
 }
 
 /// Where the character stands, `(x, y)`: a teleport settles z on the ground.
-fn pos(world: &World) -> (i32, i32) {
-    let p = world.position(PLAYER);
-    (p.x, p.y)
-}
-
 const AT_SPOT: (i32, i32) = (SPOT.0, SPOT.1);
 const AT_CAMP: (i32, i32) = (TRAINING_LOCATION.0, TRAINING_LOCATION.1);
 
@@ -89,44 +84,73 @@ fn the_recruiter_shows_the_camp_page() {
     assert!(any_html(&mut rx).contains("Welcome to the Royal Training Camp!"));
 }
 
-/// Level 18 is not above the minimum: every event answers "Lv. 18 or
-/// above" and nothing else.
+/// Who is turned away at the door, with what answer and no training begun:
+/// level 18 is not above the minimum, a party member, the day's allowance
+/// spent, another character of the account in training (only one may), and with
+/// the camp premium only a character without premium.
 #[test]
-fn a_level_18_character_is_turned_away() {
-    let (mut world, _db, mut rx, npc) = camp_world(18);
-    event(&mut world, npc, "enter");
-    let pkts = drain(&mut rx);
-    assert!(has_sm(&pkts, sm_ids::LV_S1_OR_ABOVE));
-    assert!(holder(&world).is_none());
-    assert_eq!(pos(&world), AT_SPOT);
-}
+fn whom_the_camp_turns_away() {
+    fn join_party(world: &mut World) {
+        let _o = ingame_player(world, 2, OTHER, SPOT.0, SPOT.1, SPOT.2);
+        make_party(world, &[PLAYER, OTHER], LootRule::FindersKeepers);
+    }
+    fn spend_the_day(world: &mut World) {
+        camp::set_duration(world, PLAYER, 18_000);
+    }
+    fn another_trains(world: &mut World) {
+        let h = TrainingHolder {
+            object_id: OTHER,
+            class_index: 0,
+            level: 40,
+            start_time: 0,
+            end_time: -1,
+        };
+        camp::set_holder(world, PLAYER, &h);
+    }
+    fn nothing(_: &mut World) {}
 
-/// With the camp premium only, a character without premium gets the
-/// subscription page.
-#[test]
-fn without_premium_the_camp_stays_shut() {
+    let cases: [(&str, i32, fn(&mut World), i16); 4] = [
+        ("level 18", 18, nothing, sm_ids::LV_S1_OR_ABOVE),
+        (
+            "in a party",
+            40,
+            join_party,
+            sm_ids::YOU_CANNOT_ENTER_THE_TRAINING_CAMP_WHILE_IN_A_PARTY_OR_USING_THE_AUTOMATIC_REPLACEMENT_SYSTEM,
+        ),
+        (
+            "the day's training done",
+            40,
+            spend_the_day,
+            sm_ids::YOU_HAVE_COMPLETED_THE_DAY_S_TRAINING,
+        ),
+        (
+            "another of the account",
+            40,
+            another_trains,
+            sm_ids::ONLY_ONE_CHARACTER_PER_ACCOUNT_MAY_ENTER_AT_ANY_TIME,
+        ),
+    ];
+    for (what, level, set_up, answer) in cases {
+        let (mut world, _db, mut rx, npc) = camp_world(level);
+        set_up(&mut world);
+        drain(&mut rx);
+        camp_event(&mut world, npc, "enter");
+        assert!(has_sm(&drain(&mut rx), answer), "{what}");
+        assert!(
+            holder(&world).is_none_or(|h| h.object_id != PLAYER),
+            "{what}: no training stored"
+        );
+        assert_eq!(pos(&world, PLAYER), AT_SPOT, "{what}");
+    }
+
     let (mut world, _db, mut rx, npc) = camp_world(40);
     world.cfg.training_camp.premium_only = true;
-    event(&mut world, npc, "enter");
+    camp_event(&mut world, npc, "enter");
     assert!(any_html(&mut rx).contains("premium subscription"));
-    event(&mut world, npc, "info");
+    camp_event(&mut world, npc, "info");
     assert!(any_html(&mut rx).contains("hasten to inform you"));
     assert!(holder(&world).is_none());
-}
-
-/// A party member can't enter.
-#[test]
-fn a_party_member_cannot_enter() {
-    let (mut world, _db, mut rx, npc) = camp_world(40);
-    let _o = ingame_player(&mut world, 2, OTHER, SPOT.0, SPOT.1, SPOT.2);
-    make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
-    drain(&mut rx);
-    event(&mut world, npc, "enter");
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOU_CANNOT_ENTER_THE_TRAINING_CAMP_WHILE_IN_A_PARTY_OR_USING_THE_AUTOMATIC_REPLACEMENT_SYSTEM
-    ));
-    assert!(holder(&world).is_none());
+    assert_eq!(pos(&world, PLAYER), AT_SPOT);
 }
 
 /// Entering: auto shots go dark, the character is held at the camp, the
@@ -135,8 +159,8 @@ fn a_party_member_cannot_enter() {
 fn entering_holds_the_character_at_the_camp() {
     let (mut world, mut db_rx, mut rx, npc) = camp_world(40);
     world.player_mut(PLAYER).auto_shots.push(1835);
-    event(&mut world, npc, "enter");
-    assert_eq!(pos(&world), AT_CAMP);
+    camp_event(&mut world, npc, "enter");
+    assert_eq!(pos(&world, PLAYER), AT_CAMP);
     assert!(is_held(&world));
     let h = holder(&world).unwrap();
     assert!(h.is_training());
@@ -164,10 +188,10 @@ fn entering_holds_the_character_at_the_camp() {
 #[test]
 fn the_leave_button_sends_the_character_back() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
-    event(&mut world, npc, "enter");
+    camp_event(&mut world, npc, "enter");
     drain(&mut rx);
     send_ex(&mut world, 1, exop::NOTIFY_TRAINING_ROOM_END, &[]);
-    assert_eq!(pos(&world), AT_SPOT);
+    assert_eq!(pos(&world, PLAYER), AT_SPOT);
     assert!(!world.objects.has_component::<InTrainingCamp>(&PLAYER));
     assert!(!world.objects.has_component::<Immobilized>(&PLAYER));
     assert!(!world.objects.has_component::<SkillsDisabled>(&PLAYER));
@@ -188,11 +212,11 @@ fn the_leave_button_sends_the_character_back() {
 fn the_time_running_out_ends_it_whatever_the_checks_say() {
     let (mut world, _db, _rx, npc) = camp_world(40);
     world.cfg.training_camp.max_duration = 60;
-    event(&mut world, npc, "enter");
+    camp_event(&mut world, npc, "enter");
     let _o = ingame_player(&mut world, 2, OTHER, SPOT.0, SPOT.1, SPOT.2);
     make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
     advance_ticks(&mut world, data::model::ticks::ms_to_ticks(61_000u64));
-    assert_eq!(pos(&world), AT_SPOT);
+    assert_eq!(pos(&world, PLAYER), AT_SPOT);
     assert!(!holder(&world).unwrap().is_training());
 }
 
@@ -212,7 +236,7 @@ fn ninety_minutes_pay_out_once() {
     let sp = camp::sp_gained(&world, exp);
     assert_eq!(sp, exp / 250);
 
-    event(&mut world, npc, "4378-04.htm");
+    camp_event(&mut world, npc, "4378-04.htm");
     let html = any_html(&mut rx);
     assert!(
         html.contains(&format!("{exp}")) && html.contains("90&nbsp;min."),
@@ -220,7 +244,7 @@ fn ninety_minutes_pay_out_once() {
     );
 
     let exp_before = world.player(PLAYER).exp;
-    event(&mut world, npc, "calculate");
+    camp_event(&mut world, npc, "calculate");
     let p = world.player(PLAYER);
     assert_eq!(p.exp - exp_before, exp);
     let pkts = drain(&mut rx);
@@ -231,7 +255,7 @@ fn ninety_minutes_pay_out_once() {
     assert!(holder(&world).is_none());
     assert_eq!(camp::duration(&world, PLAYER), 90 * 60 + 30);
 
-    event(&mut world, npc, "calculate");
+    camp_event(&mut world, npc, "calculate");
     let p = world.player(PLAYER);
     assert_eq!(p.exp - exp_before, exp, "nothing more to pay");
 }
@@ -241,42 +265,10 @@ fn ninety_minutes_pay_out_once() {
 fn under_a_minute_pays_nothing() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
     set_holder(&mut world, 50_000, Some(0));
-    event(&mut world, npc, "4378-04.htm");
+    camp_event(&mut world, npc, "4378-04.htm");
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_RECEIVE_REWARDS_FOR_TRAINING_IF_YOU_HAVE_TRAINED_FOR_LESS_THAN_1_MIN
-    ));
-}
-
-/// The day's allowance spent, entering is refused.
-#[test]
-fn the_days_training_done_entering_is_refused() {
-    let (mut world, _db, mut rx, npc) = camp_world(40);
-    camp::set_duration(&mut world, PLAYER, 18_000);
-    event(&mut world, npc, "enter");
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOU_HAVE_COMPLETED_THE_DAY_S_TRAINING
-    ));
-    assert!(holder(&world).is_none());
-}
-
-/// Another character on the account is training: only one may.
-#[test]
-fn one_character_per_account() {
-    let (mut world, _db, mut rx, npc) = camp_world(40);
-    let h = TrainingHolder {
-        object_id: OTHER,
-        class_index: 0,
-        level: 40,
-        start_time: 0,
-        end_time: -1,
-    };
-    camp::set_holder(&mut world, PLAYER, &h);
-    event(&mut world, npc, "enter");
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::ONLY_ONE_CHARACTER_PER_ACCOUNT_MAY_ENTER_AT_ANY_TIME
     ));
 }
 
@@ -289,7 +281,7 @@ fn a_login_resumes_or_closes_the_training() {
     set_holder(&mut world, 10 * MINUTE, None);
     drain(&mut rx);
     quests::notify_login(&mut world, 1, PLAYER);
-    assert_eq!(pos(&world), AT_CAMP);
+    assert_eq!(pos(&world, PLAYER), AT_CAMP);
     assert!(is_held(&world));
     let adm = drain(&mut rx)
         .into_iter()
@@ -302,7 +294,7 @@ fn a_login_resumes_or_closes_the_training() {
     set_holder(&mut world, 20 * MINUTE, None);
     drain(&mut rx);
     quests::notify_login(&mut world, 1, PLAYER);
-    assert_eq!(pos(&world), AT_SPOT);
+    assert_eq!(pos(&world, PLAYER), AT_SPOT);
     let h = holder(&world).unwrap();
     assert_eq!(h.end_time, h.start_time + 1_000_000);
     assert!(has_sm(

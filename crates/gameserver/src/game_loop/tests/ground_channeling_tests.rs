@@ -444,74 +444,33 @@ fn start_stance(world: &mut World, client: u32, caster: i32, target: i32) {
     handle_request_magic_skill_use(world, client, &magic_skill_use_body(STANCE, false));
 }
 
-/// One channeler lands the channeled skill at **level 1**.
+/// The registry's size *is* the level the ally gets (`min(channelizers,
+/// maxLevel)`), which is the whole mechanic: one channeler lands level 1, two
+/// stack it to 2, and a fourth cannot push Battle Force past its 3 levels.
 ///
 /// The stance carries no `<channelingEffects>`, which is precisely the shape
 /// that used to return early from the tick — so before this it channeled its MP
 /// upkeep and applied nothing at all.
 #[test]
-fn a_single_channeler_applies_the_channeled_skill_at_level_one() {
-    let (mut world, _db, _l) = stance_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _ally = ingame_caster(&mut world, 2, ALLY, 50, 0);
-    let stance = stance_skill();
-    learn_skill(&mut world, CASTER, &stance);
-
-    start_stance(&mut world, CID, CASTER, ALLY);
-    advance_ticks(&mut world, 10);
-
-    assert_eq!(
-        maybe_buff_level(&world, ALLY, CHANNELED),
-        Some(1),
-        "one channeler → level 1"
-    );
-}
-
-/// **Two channelers stack it to level 2.** The registry's size *is* the level
-/// (`min(channelizers, maxLevel)`), which is the whole mechanic — a port that
-/// applied a fixed level 1 would pass the test above and fail this one.
-#[test]
-fn two_channelers_stack_the_channeled_skill_to_level_two() {
-    let (mut world, _db, _l) = stance_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _out2 = ingame_caster(&mut world, 3, ALLY2, 10, 0);
-    let _ally = ingame_caster(&mut world, 2, ALLY, 50, 0);
-    let stance = stance_skill();
-    learn_skill(&mut world, CASTER, &stance);
-    learn_skill(&mut world, ALLY2, &stance);
-
-    start_stance(&mut world, CID, CASTER, ALLY);
-    start_stance(&mut world, 3, ALLY2, ALLY);
-    advance_ticks(&mut world, 10);
-
-    assert_eq!(
-        maybe_buff_level(&world, ALLY, CHANNELED),
-        Some(2),
-        "two channelers → level 2"
-    );
-}
-
-/// The level is capped at the channeled skill's max level, so a fourth
-/// channeler cannot push Battle Force past 3.
-#[test]
-fn the_channeled_level_is_capped_at_the_skills_max() {
-    let (mut world, _db, _l) = stance_world();
-    let _ally = ingame_caster(&mut world, 9, ALLY, 50, 0);
-    // Four channelers on one ally.
+fn the_channeled_level_is_the_number_of_channelers_up_to_its_max() {
     let casters = [(CID, CASTER), (3, ALLY2), (4, 2004), (5, 2005)];
-    let stance = stance_skill();
-    for (cid, oid) in casters {
-        let _o = ingame_caster(&mut world, cid, oid, 10, 0);
-        learn_skill(&mut world, oid, &stance);
-        start_stance(&mut world, cid, oid, ALLY);
-    }
-    advance_ticks(&mut world, 10);
+    for (channelers, level) in [(1, 1), (2, 2), (4, 3)] {
+        let (mut world, _db, _l) = stance_world();
+        let _ally = ingame_caster(&mut world, 9, ALLY, 50, 0);
+        let stance = stance_skill();
+        for (cid, oid) in casters.into_iter().take(channelers) {
+            let _o = ingame_caster(&mut world, cid, oid, 10, 0);
+            learn_skill(&mut world, oid, &stance);
+            start_stance(&mut world, cid, oid, ALLY);
+        }
+        advance_ticks(&mut world, 10);
 
-    assert_eq!(
-        maybe_buff_level(&world, ALLY, CHANNELED),
-        Some(3),
-        "four channelers, but the skill only has three levels"
-    );
+        assert_eq!(
+            maybe_buff_level(&world, ALLY, CHANNELED),
+            Some(level),
+            "{channelers} channelers"
+        );
+    }
 }
 
 /// A channeler that stops is dropped from the registry, so the stack it was

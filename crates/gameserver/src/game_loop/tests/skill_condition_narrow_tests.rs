@@ -2,7 +2,6 @@
 //! owner-ordered cast. The handlers are small, so each is checked directly through
 //! `conditions::check_for_test`; the summon half goes through `npc::cast`.
 
-use super::servitor_tests::servitor::kill;
 use super::*;
 use crate::game_loop::npc::cast::cast_checked;
 use crate::game_loop::skills::conditions::check_for_test;
@@ -25,10 +24,6 @@ fn world() -> World {
     let _ = ingame_caster(&mut world, 2, OTHER, 100, 0);
     add_test_npc(&mut world, MOB, 20001, "Monster", 5, 300, 0, 0);
     world
-}
-
-fn player_mut(world: &mut World, oid: i32) -> &mut Player {
-    world.player_mut(oid)
 }
 
 fn passes(world: &World, target: i32, cond: C) -> bool {
@@ -54,6 +49,11 @@ fn constants_and_caster_kind() {
     assert!(
         !check_for_test(&world, MOB, 0, &[C::NotOnAirShip]),
         "Java's `caster.isPlayer() &&` leg"
+    );
+    let not_transformed = C::CannotUseInTransform { transform_id: -1 };
+    assert!(
+        check_for_test(&world, MOB, 0, &[not_transformed]),
+        "only a player transforms"
     );
 }
 
@@ -88,8 +88,8 @@ fn check_abnormal_reads_type_and_level() {
 #[test]
 fn class_and_skill_checks() {
     let mut world = world();
-    player_mut(&mut world, CASTER).class_id = 52;
-    player_mut(&mut world, OTHER).class_id = 10;
+    world.player_mut(CASTER).class_id = 52;
+    world.player_mut(OTHER).class_id = 10;
 
     let class = |id: i32, is_within: bool| C::CheckClass {
         class_id: Some(id),
@@ -129,6 +129,14 @@ fn class_and_skill_checks() {
     };
     assert!(passes(&world, 0, knows(vec![1, 9100])));
     assert!(!passes(&world, 0, knows(vec![1, 2])));
+
+    // `OpSkillAcquire` asks about a target.
+    let not_learned = C::SkillAcquire {
+        skill_id: 1013,
+        has_learned: false,
+    };
+    assert!(!passes(&world, 0, not_learned.clone()), "no target");
+    assert!(passes(&world, OTHER, not_learned));
 }
 
 #[test]
@@ -144,6 +152,11 @@ fn player_state_checks() {
             affect: AffectType::Caster
         }
     ));
+    let both_lawful = C::Alignment {
+        affect: AffectType::Both,
+        chaotic: false,
+    };
+    assert!(!passes(&world, OTHER, both_lawful), "`BOTH` never passes");
     assert!(!passes(&world, 0, C::HaveSummon));
     assert!(passes(&world, 0, C::VitalityRoom { amount: 1000 }));
     assert!(!passes(
@@ -160,7 +173,7 @@ fn player_state_checks() {
     );
 
     {
-        let p = player_mut(&mut world, CASTER);
+        let p = world.player_mut(CASTER);
         p.cursed_weapon_equipped_id = 8190;
         p.class_index = 1;
         p.pk_kills = 3;
@@ -189,8 +202,8 @@ fn target_and_place_checks() {
 
     // Clan.
     assert!(!passes(&world, OTHER, C::TargetMyPledge), "no clan at all");
-    player_mut(&mut world, CASTER).clan_id = 88;
-    player_mut(&mut world, OTHER).clan_id = 88;
+    world.player_mut(CASTER).clan_id = 88;
+    world.player_mut(OTHER).clan_id = 88;
     assert!(passes(&world, OTHER, C::TargetMyPledge));
     assert!(!passes(&world, MOB, C::TargetMyPledge));
 
@@ -198,7 +211,7 @@ fn target_and_place_checks() {
     assert!(passes(&world, OTHER, C::TargetNoPrivateStore));
     assert!(passes(&world, MOB, C::TargetNoPrivateStore));
     assert!(passes(&world, 0, C::TargetNoPrivateStore));
-    player_mut(&mut world, OTHER).store_type = 1;
+    world.player_mut(OTHER).store_type = 1;
     assert!(!passes(&world, OTHER, C::TargetNoPrivateStore));
 
     // Minimum distance: 100 away is not 200 away.
@@ -313,10 +326,6 @@ fn not_affected_by_skill_refuses_while_the_buff_is_on() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Parity round 10
-// ---------------------------------------------------------------------------
-
 /// The message a condition sends on its own behalf, through the real
 /// `Skill.checkCondition` entry point: `None` = it passed, `Some(None)` = a
 /// silent refusal, `Some(Some(id))` = refused with that system message.
@@ -377,7 +386,7 @@ fn call_pc_follows_javas_ladder() {
     let mut world = world();
     assert_eq!(refusal_sm(&world, OTHER, C::CallPc), None);
 
-    kill(&mut world, OTHER);
+    mark_dead(&mut world, OTHER);
     assert_eq!(
         refusal_sm(&world, OTHER, C::CallPc),
         Some(Some(
@@ -386,23 +395,23 @@ fn call_pc_follows_javas_ladder() {
     );
     assert_eq!(refusal_sm(&world, CASTER, C::CallPc), None);
 
-    player_mut(&mut world, CASTER).on_event = true;
+    world.player_mut(CASTER).on_event = true;
     assert_eq!(
         refusal_sm(&world, CASTER, C::CallPc),
         Some(Some(
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
         ))
     );
-    player_mut(&mut world, CASTER).on_event = false;
+    world.player_mut(CASTER).on_event = false;
 
-    player_mut(&mut world, CASTER).transform_flying = true;
+    world.player_mut(CASTER).transform_flying = true;
     assert_eq!(
         refusal_sm(&world, CASTER, C::CallPc),
         Some(Some(
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
         ))
     );
-    player_mut(&mut world, CASTER).transform_flying = false;
+    world.player_mut(CASTER).transform_flying = false;
 
     world.objects.add_components(
         &CASTER,
@@ -459,7 +468,7 @@ fn summons_count_as_their_owners_party_and_as_corpses() {
     assert!(passes(&world, own, C::TargetMyParty { include_me: true }));
 
     assert!(!passes(&world, SUMMON, C::ConsumeBody));
-    kill(&mut world, SUMMON);
+    mark_dead(&mut world, SUMMON);
     assert!(passes(&world, SUMMON, C::ConsumeBody));
 }
 
@@ -478,7 +487,7 @@ fn siege_golem_refusals_name_the_target() {
     let mut siege = Siege::new(3);
     siege.add_clan(700, SiegeClanType::Attacker);
     world.sieges.insert(3, siege);
-    player_mut(&mut world, CASTER).clan_id = 701;
+    world.player_mut(CASTER).clan_id = 701;
 
     assert_eq!(
         refusal_sm(&world, 0, C::CanSummonSiegeGolem),
@@ -491,63 +500,35 @@ fn siege_golem_refusals_name_the_target() {
         Some(Some(sm_ids::INVALID_TARGET)),
         "not an attacker"
     );
-    player_mut(&mut world, CASTER).clan_id = 700;
+    world.player_mut(CASTER).clan_id = 700;
     assert_eq!(refusal_sm(&world, 0, C::CanSummonSiegeGolem), None);
 }
 
-/// The small legs: `OpSkillAcquire` with no target, `OpAlignment` `BOTH`,
-/// `CannotUseInTransform` on a non-player, `OpResurrection` on a dead NPC and
-/// on a pet whose owner has a proposal of their own pending.
+/// `OpResurrection` passes a dead NPC (Java's fall-through) and a dead summon,
+/// unless the summon's owner has a proposal for that pet pending; one for the
+/// owner's own body does not count.
 #[test]
-fn round10_small_legs() {
+fn resurrection_takes_a_corpse_with_no_proposal_pending() {
     const SUMMON: i32 = NPC_OID + 42;
     let mut world = world();
-    assert!(!passes(
-        &world,
-        0,
-        C::SkillAcquire {
-            skill_id: 1013,
-            has_learned: false
-        }
-    ));
-    assert!(passes(
-        &world,
-        OTHER,
-        C::SkillAcquire {
-            skill_id: 1013,
-            has_learned: false
-        }
-    ));
-    assert!(!passes(
-        &world,
-        OTHER,
-        C::Alignment {
-            affect: AffectType::Both,
-            chaotic: false
-        }
-    ));
-    assert!(check_for_test(
-        &world,
-        MOB,
-        0,
-        &[C::CannotUseInTransform { transform_id: -1 }]
-    ));
-
-    kill(&mut world, MOB);
-    assert!(passes(&world, MOB, C::Resurrection), "Java's fall-through");
+    mark_dead(&mut world, MOB);
+    assert!(passes(&world, MOB, C::Resurrection), "a dead NPC");
 
     add_servitor(&mut world, SUMMON, OTHER);
-    kill(&mut world, SUMMON);
-    let request = |is_pet: bool| data::model::ReviveRequest {
-        reviver: CASTER,
-        restore_percent: 0.0,
-        hp_percent: 0,
-        mp_percent: 0,
-        cp_percent: 0,
-        is_pet,
-    };
-    player_mut(&mut world, OTHER).revive_request = Some(request(false));
-    assert!(passes(&world, SUMMON, C::Resurrection));
-    player_mut(&mut world, OTHER).revive_request = Some(request(true));
-    assert!(!passes(&world, SUMMON, C::Resurrection));
+    mark_dead(&mut world, SUMMON);
+    for (is_pet, passes_it) in [(false, true), (true, false)] {
+        world.player_mut(OTHER).revive_request = Some(data::model::ReviveRequest {
+            reviver: CASTER,
+            restore_percent: 0.0,
+            hp_percent: 0,
+            mp_percent: 0,
+            cp_percent: 0,
+            is_pet,
+        });
+        assert_eq!(
+            passes(&world, SUMMON, C::Resurrection),
+            passes_it,
+            "a proposal for the pet: {is_pet}"
+        );
+    }
 }

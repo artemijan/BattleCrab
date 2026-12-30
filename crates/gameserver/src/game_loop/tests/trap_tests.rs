@@ -68,16 +68,9 @@ fn lay(world: &mut World, skill_id: i32) -> i32 {
     trap::trap_of(world, OWNER).expect("a trap")
 }
 
+/// Whether the NPC was shown to the player.
 fn saw(rx: &mut UnboundedReceiver<bytes::Bytes>, oid: i32) -> bool {
-    drain(rx).iter().any(|p| {
-        p.first() == Some(&opcodes::NPC_INFO) && p.get(1..5) == Some(&oid.to_le_bytes()[..])
-    })
-}
-
-fn has_sm(rx: &mut UnboundedReceiver<bytes::Bytes>, id: i16) -> bool {
-    drain(rx)
-        .iter()
-        .any(|p| p.first() == Some(&0x62) && sm_id(p) == id)
+    drain(rx).iter().any(|p| is_for(p, opcodes::NPC_INFO, oid))
 }
 
 /// A laid trap is shown to its owner and their party, not to a stranger; it
@@ -155,15 +148,10 @@ fn fire_trap_waits_for_a_victim() {
     advance_ticks(&mut world, 40);
     assert!(world.vitals(MOB).cur_hp < hp);
     assert!(has_sm(
-        &mut rx.owner,
+        &drain(&mut rx.owner),
         sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
     ));
-    let hate = world
-        .objects
-        .get_component::<AggroList>(&MOB)
-        .and_then(|a| a.0.get(&oid).map(|e| e.hate))
-        .unwrap_or(0.0);
-    assert_eq!(hate, 0.0);
+    assert_eq!(hate_on(&world, MOB, oid), 0.0);
 }
 
 /// Unprovoked, a trap lives 30 s, dances for its last 15 to those who can see
@@ -225,13 +213,13 @@ fn defuse_needs_to_see_the_trap() {
     let defuse = dist::skills().get(624, 1).unwrap().clone();
     drain(&mut rx.stranger);
     effects::apply_skill_effects(&mut world, STRANGER, oid, &defuse);
-    assert!(has_sm(&mut rx.stranger, sm_ids::INVALID_TARGET));
+    assert!(has_sm(&drain(&mut rx.stranger), sm_ids::INVALID_TARGET));
     assert!(world.objects.has_component::<Trap>(&oid));
 
     drain(&mut rx.mate);
     effects::apply_skill_effects(&mut world, MATE, oid, &defuse);
     assert!(has_sm(
-        &mut rx.mate,
+        &drain(&mut rx.mate),
         sm_ids::THE_TRAP_DEVICE_HAS_BEEN_STOPPED
     ));
     assert!(!world.objects.has_component::<Trap>(&oid));

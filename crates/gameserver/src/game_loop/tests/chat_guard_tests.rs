@@ -41,6 +41,8 @@ fn two_players(
 /// refused somewhere would pass just as well if the gate covered every channel,
 /// which is the plausible way to get this wrong — so the open channel is
 /// asserted too.
+///
+/// `JailDisableChat` ships `True`; with it off a prisoner chats freely.
 #[test]
 fn jail_silences_four_channels_and_leaves_the_rest_open() {
     let (mut world, ..) = test_world();
@@ -79,25 +81,22 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
             .any(|p| p[0] == opcodes::SAY2),
         "ordinary chat stays open in jail"
     );
-}
 
-/// The jail gate is gated on `JailDisableChat`, which ships `True` — with it
-/// off a prisoner chats freely on all four channels.
-#[test]
-fn the_jail_gate_honours_its_config_flag() {
-    let (mut world, ..) = test_world();
-    let (mut rx, mut listener_rx) = two_players(&mut world);
-    world.player_mut(2001).jailed = true;
     world.cfg.general.jail_disable_chat = false;
-
+    for ty in [ChatType::Whisper, ChatType::Shout, ChatType::Trade] {
+        drain(&mut listener_rx);
+        chat::handle_say2(&mut world, 1, &line(ty, "hi"));
+        assert!(
+            has_opcode(&drain(&mut listener_rx), opcodes::SAY2),
+            "JailDisableChat = False opens {ty:?}"
+        );
+    }
+    // The speaker is no hero, so the handler refuses; the jail gate does not.
     drain(&mut rx);
-    drain(&mut listener_rx);
-    chat::handle_say2(&mut world, 1, &line(ChatType::Shout, "hi"));
-    assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
-        "JailDisableChat = False lets a prisoner shout"
+    chat::handle_say2(&mut world, 1, &line(ChatType::HeroVoice, "hi"));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+        vec![sm_ids::ONLY_HEROES_CAN_ENTER_THE_HERO_CHANNEL]
     );
 }
 

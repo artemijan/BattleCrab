@@ -27,15 +27,11 @@ fn proc_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn skill(world: &World, id: i32, level: i32) -> data::model::skill::Skill {
-    world.data.skill_data.get(id, level).cloned().unwrap()
-}
-
 #[test]
 fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
     let (mut world, mut rx) = proc_world();
-    let good = skill(&world, BLESSED_BODY, 1);
-    let bad = skill(&world, WIND_STRIKE, 1);
+    let good = skill_by_id(&world, BLESSED_BODY, 1).unwrap();
+    let bad = skill_by_id(&world, WIND_STRIKE, 1).unwrap();
 
     // 20 %: a 20 misses.
     world.force_rolls([20]);
@@ -94,7 +90,7 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
     world.data.item_data.insert_for_test(staff);
 
     // The magic procs are gone with the retype.
-    let good = skill(&world, BLESSED_BODY, 1);
+    let good = skill_by_id(&world, BLESSED_BODY, 1).unwrap();
     world.force_rolls([0]);
     apply_conditional_skills(
         &mut world,
@@ -127,7 +123,7 @@ fn no_weapon_no_proc() {
         .unwrap()
         .object_id;
     world.bag_mut(PLAYER).unequip_item(staff);
-    let good = skill(&world, BLESSED_BODY, 1);
+    let good = skill_by_id(&world, BLESSED_BODY, 1).unwrap();
     world.force_rolls([0]);
     apply_conditional_skills(
         &mut world,
@@ -149,7 +145,7 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
     let (mut world, _rx) = proc_world();
     let sword = grant_and_equip(&mut world, PLAYER, 1, SHORT_SWORD);
     let gaiters = grant_and_equip(&mut world, PLAYER, 1, WOODEN_GAITERS);
-    let toggle = skill(&world, SOUL_BERSERKER, 1);
+    let toggle = skill_by_id(&world, SOUL_BERSERKER, 1).unwrap();
     world
         .comp_mut::<data::model::components::skills::SkillBook>(PLAYER)
         .0
@@ -262,7 +258,7 @@ fn shadow_snare_does_not_root_its_caster() {
     let (mut world, mut rx) = proc_world();
     set_level(&mut world, PLAYER, 99);
     grant_and_equip(&mut world, PLAYER, 1, CURSED_STAFF_MAGIC_HOLD);
-    let snare = skill(&world, SHADOW_SNARE, 1);
+    let snare = skill_by_id(&world, SHADOW_SNARE, 1).unwrap();
     learn_skill(&mut world, PLAYER, &snare);
     world.vitals_mut(PLAYER).cur_mp = 10_000.0;
     drain(&mut rx);

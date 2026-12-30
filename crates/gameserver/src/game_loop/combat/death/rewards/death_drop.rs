@@ -241,7 +241,8 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             .objects
             .get_component_mut::<data::model::inventory::Inventory>(&victim_oid)
         {
-            inv.remove_item(item_id, count);
+            // This instance: another copy of the item may be enchanted or shadow.
+            inv.remove_by_object_id(obj_id, count);
         }
         // `dropItem(ItemProcessType.DEATH, itemDrop, killer, true)`: scattered
         // around the corpse, and the victim is told what went.

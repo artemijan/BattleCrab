@@ -15,11 +15,7 @@ fn gm_startup_applies_invul_and_invisible() {
     drain(&mut rx);
     admin::apply_gm_startup(&mut world, 1, 6411);
 
-    let f = world
-        .objects
-        .get_component::<AdminFlags>(&6411)
-        .copied()
-        .unwrap_or_default();
+    let f = *world.comp::<AdminFlags>(6411);
     assert!(f.invul, "GMStartupInvulnerable applied");
     assert!(f.hidden, "GMStartupInvisible applied");
     assert!(!f.silence && !f.diet, "unset startup flags stay off");
@@ -41,11 +37,7 @@ fn gm_startup_builder_hide_short_circuits() {
     drain(&mut rx);
     admin::apply_gm_startup(&mut world, 1, 6421);
 
-    let f = world
-        .objects
-        .get_component::<AdminFlags>(&6421)
-        .copied()
-        .unwrap_or_default();
+    let f = *world.comp::<AdminFlags>(6421);
     assert!(f.hidden, "builder hide set");
     // `setHiding(true)` sets invul itself; the short circuit shows in the diet
     // mode and in the notices (no "invulnerable mode" line).
@@ -99,33 +91,6 @@ fn admin_silence_toggles_refusal_mode() {
         etc_status_mask(&pkts).map(|m| m & 1),
         Some(0),
         "EtcStatusUpdate refusal bit cleared"
-    );
-}
-
-/// `//hide` sends the GM's own client an `ExUserInfoAbnormalVisualEffect` with
-/// the STEALTH effect present (so the invisible state renders), and clears it
-/// on unhide.
-#[test]
-fn admin_hide_sends_stealth_visual() {
-    let (mut world, ..) = admin_world();
-    let mut rx = ingame_player_access(&mut world, 1, 6491, 100);
-    drain(&mut rx);
-    world
-        .objects
-        .add_components(&6491, model::components::combat::TargetRef(Some(6491)));
-
-    gm(&mut world, 1, "hide on");
-    assert_eq!(
-        ave_effect_count(&drain(&mut rx)),
-        Some(1),
-        "STEALTH present when hidden"
-    );
-
-    gm(&mut world, 1, "hide off");
-    assert_eq!(
-        ave_effect_count(&drain(&mut rx)),
-        Some(0),
-        "no effects when visible again"
     );
 }
 
@@ -206,33 +171,38 @@ fn admin_gmspeed_rejects_out_of_range() {
     }
 }
 
-/// `//hide` removes the GM from nearby players' view (DeleteObject) and toggling
-/// it off re-introduces them (CharInfo).
+/// `//hide` removes the GM from nearby players' view (DeleteObject) and sends
+/// the GM's own client an `ExUserInfoAbnormalVisualEffect` with the STEALTH
+/// effect present, so the invisible state renders; toggling it off
+/// re-introduces them (CharInfo) and clears the effect.
 #[test]
-fn admin_hide_toggles_visibility() {
+fn admin_hide_shows_the_gm_stealth_and_others_nobody() {
+    use server_packets::opcodes::{CHAR_INFO, DELETE_OBJECT};
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7901, 100);
     let mut obs_rx = ingame_player_access(&mut world, 2, 7902, 0);
-    drain(&mut gm_rx);
-    drain(&mut obs_rx);
-
-    gm(&mut world, 1, "hide on");
-    assert!(world.comp::<AdminFlags>(7901).hidden);
-    assert!(
-        drain(&mut obs_rx)
-            .iter()
-            .any(|p| is_for(p, server_packets::opcodes::DELETE_OBJECT, 7901)),
-        "observer got DeleteObject for the hidden GM"
-    );
-
-    gm(&mut world, 1, "hide off");
-    assert!(!world.comp::<AdminFlags>(7901).hidden);
-    assert!(
-        drain(&mut obs_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
-        "observer got CharInfo when the GM reappeared"
-    );
+    for (command, hidden) in [("hide on", true), ("hide off", false)] {
+        drain(&mut gm_rx);
+        drain(&mut obs_rx);
+        gm(&mut world, 1, command);
+        assert_eq!(world.comp::<AdminFlags>(7901).hidden, hidden, "{command}");
+        assert_eq!(
+            ave_effect_count(&drain(&mut gm_rx)),
+            Some(hidden as i32),
+            "{command}: STEALTH is there only while hidden"
+        );
+        let seen = drain(&mut obs_rx);
+        assert_eq!(
+            seen.iter().any(|p| is_for(p, DELETE_OBJECT, 7901)),
+            hidden,
+            "{command}: DeleteObject to the observer"
+        );
+        assert_eq!(
+            has_opcode(&seen, CHAR_INFO),
+            !hidden,
+            "{command}: CharInfo to the observer"
+        );
+    }
 }
 
 /// `//superhaste` applies and **persists**: Super Haste (7029) is a toggle with
@@ -262,8 +232,7 @@ fn admin_superhaste_applies_and_persists() {
         .comp::<Buffs>(8202)
         .0
         .iter()
-        .find(|b| b.skill_id == 7029)
-        .cloned();
+        .find(|b| b.skill_id == 7029);
     let buff = buff.expect("super-haste buff applied");
     assert_eq!(buff.expires_at_tick, u64::MAX, "toggle buff is permanent");
     assert!(
@@ -275,22 +244,14 @@ fn admin_superhaste_applies_and_persists() {
     world.tick += 100;
     apply_due_tasks(&mut world);
     assert!(
-        world
-            .comp::<Buffs>(8202)
-            .0
-            .iter()
-            .any(|b| b.skill_id == 7029),
+        abnormal::has_buff(&world, 8202, 7029),
         "still active after ticks"
     );
 
     // //superhaste 0 clears it.
     gm(&mut world, 1, "superhaste 0");
     assert!(
-        !world
-            .comp::<Buffs>(8202)
-            .0
-            .iter()
-            .any(|b| b.skill_id == 7029),
+        !abnormal::has_buff(&world, 8202, 7029),
         "cleared by level 0"
     );
 }
@@ -352,72 +313,40 @@ fn client_atk_speed_multiplier_tracks_haste() {
     assert!((c.client_atk_speed_multiplier() - 1200.0 / 333.0).abs() < 1e-9);
 }
 
-/// `//social <id>` broadcasts a `SocialAction` on the GM (self, no target).
+/// `//social <id>` broadcasts a `SocialAction` on the GM (self, no target), a
+/// player-invalid id (< 2) is answered with `NOTHING_HAPPENED` alone, and
+/// `//social <id> <radius>` gestures for the other creatures in the radius.
 #[test]
-fn admin_social_broadcasts_gesture() {
+fn admin_social_gestures_for_the_gm_or_those_in_the_radius() {
+    const GM: i32 = 8803;
+    const NEARBY: i32 = 8804;
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8801, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "social 3");
-    let pkts = drain(&mut gm_rx);
-    let social = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SOCIAL_ACTION)
-        .expect("a SocialAction was broadcast");
-    assert_eq!(
-        i32::from_le_bytes(social[1..5].try_into().unwrap()),
-        8801,
-        "on the GM"
-    );
-    assert_eq!(
-        i32::from_le_bytes(social[5..9].try_into().unwrap()),
-        3,
-        "action id 3"
-    );
-}
-
-/// A player-invalid social id (< 2) is rejected with `NOTHING_HAPPENED` and no
-/// gesture is sent.
-#[test]
-fn admin_social_rejects_out_of_range_action() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8802, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "social 1");
-    let pkts = drain(&mut gm_rx);
-    assert!(
-        !pkts
+    let mut gm_rx = ingame_player_access(&mut world, 1, GM, 100);
+    let mut other_rx = ingame_player_access(&mut world, 2, NEARBY, 0);
+    let spot = at(&world, GM);
+    stand(&mut world, NEARBY, spot);
+    // Who gestures, and which action, in what `rx` got.
+    let mut gestures = |command: &str, rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx);
+        gm(&mut world, 1, command);
+        let pkts = drain(rx);
+        let int = |p: &[u8], o: usize| i32::from_le_bytes(p[o..o + 4].try_into().unwrap());
+        let seen: Vec<(i32, i32)> = pkts
             .iter()
-            .any(|p| p[0] == server_packets::opcodes::SOCIAL_ACTION),
-        "no gesture for an out-of-range action"
-    );
-    assert!(count_system_messages(&pkts) >= 1, "NOTHING_HAPPENED sent");
-}
+            .filter(|p| p[0] == server_packets::opcodes::SOCIAL_ACTION)
+            .map(|p| (int(p, 1), int(p, 5)))
+            .collect();
+        (seen, count_system_messages(&pkts))
+    };
 
-/// `//social <id> <radius>` affects other creatures within the radius.
-#[test]
-fn admin_social_radius_affects_nearby_player() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8803, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 8804, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
-    // Place both at the same spot so the other is in range and region-adjacent.
-    let pos = *world.position(8803);
-    if let Some(p) = world.objects.get_component_mut::<Position>(&8804) {
-        *p = pos;
-    }
-
-    gm(&mut world, 1, "social 3 500");
+    assert_eq!(gestures("social 3", &mut gm_rx).0, [(GM, 3)]);
+    let (seen, messages) = gestures("social 1", &mut gm_rx);
+    assert!(seen.is_empty(), "no gesture for an out-of-range action");
+    assert!(messages >= 1, "NOTHING_HAPPENED sent");
+    let (seen, _) = gestures("social 3 500", &mut other_rx);
     assert!(
-        drain(&mut other_rx).iter().any(|p| is_for(
-            p,
-            server_packets::opcodes::SOCIAL_ACTION,
-            8804
-        )),
-        "the nearby player got the gesture"
+        seen.contains(&(NEARBY, 3)),
+        "the nearby player got the gesture: {seen:?}"
     );
 }
 
@@ -450,9 +379,7 @@ fn admin_atmosphere_broadcasts_to_all() {
 
     gm(&mut world, 1, "atmosphere sky day 0");
     assert!(
-        drain(&mut other_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SUN_RISE),
+        has_opcode(&drain(&mut other_rx), server_packets::opcodes::SUN_RISE),
         "SunRise reached an unrelated online player"
     );
 }
@@ -467,32 +394,55 @@ fn admin_play_sound_plays() {
     gm(&mut world, 1, "play_sound ItemSound.quest_middle");
     let pkts = drain(&mut gm_rx);
     assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::PLAY_SOUND),
+        has_opcode(&pkts, server_packets::opcodes::PLAY_SOUND),
         "PlaySound sent"
     );
     assert!(count_system_messages(&pkts) >= 1, "confirmation line");
 }
 
 /// `//effect <skill>` broadcasts a cosmetic `MagicSkillUse` (self animation).
+/// Java's branch is `command.startsWith("admin_effect")`, so `//effect_menu
+/// <skill>` — the Effects panel's "Effect" button — runs the same
+/// `MagicSkillUse` and only then re-serves the panel; an empty QuickBox is the
+/// `catch` arm: the usage line, and the panel still returns. The port
+/// dispatched `admin_effect_menu` to a page-only handler, so the button redrew
+/// the panel with no animation: issue #21.
 #[test]
-fn admin_effect_broadcasts_msu() {
+fn admin_effect_and_its_menu_button_broadcast_the_msu() {
+    const GM: i32 = 8809;
+    const USAGE: &str = "Usage: //effect skill [level | level hittime]";
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8809, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "effect 1177 1 1");
-    let pkts = drain(&mut gm_rx);
-    let msu = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
-        .expect("MagicSkillUse broadcast");
-    // caster object id is at [5..9] (after the leading casting-bar int at [1..5]).
-    assert_eq!(
-        i32::from_le_bytes(msu[5..9].try_into().unwrap()),
-        8809,
-        "GM is the animation source"
-    );
+    world.data.root = data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, GM, 100);
+    for (command, casts, panel) in [
+        ("effect 1177 1 1", true, false),
+        ("effect_menu 1177 1 1", true, true),
+        ("effect_menu", false, true),
+    ] {
+        drain(&mut gm_rx);
+        gm(&mut world, 1, command);
+        let pkts = drain(&mut gm_rx);
+        // caster object id is at [5..9] (after the leading casting-bar int at [1..5]).
+        let casters: Vec<i32> = pkts
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+            .map(|p| i32::from_le_bytes(p[5..9].try_into().unwrap()))
+            .collect();
+        let expected = Vec::from_iter(casts.then_some(GM));
+        assert_eq!(casters, expected, "{command}: the GM is the source");
+        assert_eq!(
+            pkts.iter()
+                .filter_map(|p| sysmsg_text(p))
+                .any(|t| t == USAGE),
+            !casts,
+            "{command}: the usage line"
+        );
+        assert_eq!(
+            last_admin_html(&pkts).is_some_and(|h| h.contains("Effects Menu")),
+            panel,
+            "{command}: the panel comes back so the GM can keep clicking"
+        );
+    }
 }
 
 /// `//ave_abnormal <NAME>` toggles a GM-pinned abnormal visual on the target
@@ -562,54 +512,64 @@ fn admin_setteam_sets_the_aura_color() {
 
 /// `//para` freezes the target — the block-actions and movement gates both
 /// hold, and the PARALYZE visual (11) is pinned — and `//unpara` releases.
+///
+/// It has to be **visible** (GitHub #10): Java's `startAbnormalVisualEffect`
+/// ends in `updateAbnormalVisualEffects()`, which sends the owner their own
+/// `ExUserInfoAbnormalVisualEffect` alongside the `CharInfo` broadcast. The
+/// port set the flag and broadcast `UserInfo` only.
 #[test]
-fn admin_para_blocks_actions_until_unpara() {
+fn admin_para_blocks_and_shows_until_unpara() {
     use crate::game_loop::skills::abnormal::{
         is_blocked_from_actions, is_movement_disabled, visual_effects,
     };
-
+    const VICTIM: i32 = 7602;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6492, 100);
-    drain(&mut rx);
+    let _gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
+    let mut victim_rx = ingame_player_access(&mut world, 2, VICTIM, 0);
     // Java's `//para` needs a creature target.
-    world
-        .objects
-        .add_components(&6492, model::components::combat::TargetRef(Some(6492)));
+    world.objects.add_components(&7601, TargetRef(Some(VICTIM)));
+    assert!(!is_blocked_from_actions(&world, VICTIM));
 
-    assert!(!is_blocked_from_actions(&world, 6492));
-    gm(&mut world, 1, "para");
-    assert!(
-        is_blocked_from_actions(&world, 6492),
-        "GM paralysis blocks actions"
-    );
-    // `startParalyze`'s `stopMove(null)` broadcasts StopMove.
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p.first() == Some(&network::server_packets::opcodes::STOP_MOVE)),
-        "the walk is stopped"
-    );
-    assert!(is_movement_disabled(&world, 6492), "and movement");
-    assert!(
-        visual_effects(&world, 6492).contains(&11),
-        "PARALYZE visual pinned"
-    );
+    // The panel's buttons do the same as the bare commands.
+    for (para, unpara) in [("para", "unpara"), ("para_menu", "unpara_menu")] {
+        drain(&mut victim_rx);
+        gm(&mut world, 1, para);
+        assert!(is_blocked_from_actions(&world, VICTIM), "{para}: actions");
+        assert!(is_movement_disabled(&world, VICTIM), "{para}: and movement");
+        assert!(
+            visual_effects(&world, VICTIM).contains(&11),
+            "{para}: PARALYZE visual pinned"
+        );
+        let pkts = drain(&mut victim_rx);
+        assert!(
+            has_opcode(&pkts, server_packets::opcodes::STOP_MOVE),
+            "{para}: `startParalyze`'s `stopMove(null)` broadcasts StopMove"
+        );
+        assert_eq!(
+            ave_effect_count(&pkts),
+            Some(1),
+            "{para}: the player is told about the one visual effect on them"
+        );
 
-    gm(&mut world, 1, "unpara");
-    assert!(!is_blocked_from_actions(&world, 6492), "released");
-    assert!(
-        !visual_effects(&world, 6492).contains(&11),
-        "visual unpinned"
-    );
+        gm(&mut world, 1, unpara);
+        assert!(!is_blocked_from_actions(&world, VICTIM), "{unpara}");
+        assert!(
+            !visual_effects(&world, VICTIM).contains(&11),
+            "{unpara}: visual unpinned"
+        );
+        assert_eq!(
+            ave_effect_count(&drain(&mut victim_rx)),
+            Some(0),
+            "{unpara}: and about it going away"
+        );
+    }
 }
 
 /// `//settargetable` makes the GM unselectable: another player's click no
 /// longer sets their target; toggling back restores it.
 #[test]
 fn admin_settargetable_blocks_selection() {
-    use model::components::combat::TargetRef;
-
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6493, 100);
@@ -617,53 +577,19 @@ fn admin_settargetable_blocks_selection() {
     drain(&mut rx);
     drain(&mut rx2);
 
-    let click_gm = {
-        let mut w = PacketWriter::new();
-        w.write_i32(6493);
-        w.write_i32(0);
-        w.write_i32(0);
-        w.write_i32(0);
-        w.write_u8(0);
-        w.into_bytes()
-    };
+    let click_gm = action_body(6493, 0);
+    let selected = |world: &World| world.comp::<TargetRef>(6494).0;
     handle_action(&mut world, 2, &click_gm);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&6494)
-            .copied()
-            .unwrap_or_default()
-            .0,
-        Some(6493),
-        "targetable by default"
-    );
+    assert_eq!(selected(&world), Some(6493), "targetable by default");
     set_target(&mut world, 2, 6494, None);
 
     gm(&mut world, 1, "settargetable");
     handle_action(&mut world, 2, &click_gm);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&6494)
-            .copied()
-            .unwrap_or_default()
-            .0,
-        None,
-        "untargetable GM can't be selected"
-    );
+    assert_eq!(selected(&world), None, "untargetable GM can't be selected");
 
     gm(&mut world, 1, "settargetable");
     handle_action(&mut world, 2, &click_gm);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&6494)
-            .copied()
-            .unwrap_or_default()
-            .0,
-        Some(6493),
-        "toggled back"
-    );
+    assert_eq!(selected(&world), Some(6493), "toggled back");
 }
 
 /// **The gm_menu "Invis" button works end-to-end.** `admin_invis_menu` was
@@ -674,8 +600,6 @@ fn admin_settargetable_blocks_selection() {
 /// re-describe the GM on the second press.
 #[test]
 fn admin_invis_menu_hides_and_reserves_panel() {
-    use model::components::combat::TargetRef;
-    use model::components::player::AdminFlags;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7101, 100);
@@ -694,13 +618,11 @@ fn admin_invis_menu_hides_and_reserves_panel() {
     );
     let obs = drain(&mut obs_rx);
     assert!(
-        obs.iter()
-            .any(|p| p[0] == server_packets::opcodes::TARGET_UNSELECTED),
+        has_opcode(&obs, server_packets::opcodes::TARGET_UNSELECTED),
         "observer's selection dropped"
     );
     assert!(
-        obs.iter()
-            .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT),
+        has_opcode(&obs, server_packets::opcodes::DELETE_OBJECT),
         "GM removed from the observer's client"
     );
     assert!(
@@ -714,9 +636,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
     // While hidden, a UserInfo broadcast must not leak CharInfo to others.
     crate::game_loop::character::player_info::broadcast_user_info(&mut world, 7101);
     assert!(
-        !drain(&mut obs_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
+        !has_opcode(&drain(&mut obs_rx), server_packets::opcodes::CHAR_INFO),
         "no CharInfo leak to the observer while hidden"
     );
 
@@ -726,9 +646,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
         "second press unhides"
     );
     assert!(
-        drain(&mut obs_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
+        has_opcode(&drain(&mut obs_rx), server_packets::opcodes::CHAR_INFO),
         "CharInfo re-sent to the observer on unhide"
     );
 }
@@ -738,7 +656,6 @@ fn admin_invis_menu_hides_and_reserves_panel() {
 /// `//invis` is likewise an idempotent set.
 #[test]
 fn vis_and_invis_are_sets_not_toggles() {
-    use model::components::player::AdminFlags;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7111, 100);
     drain(&mut gm_rx);
@@ -765,8 +682,6 @@ fn vis_and_invis_are_sets_not_toggles() {
 /// GM themself. A second one shows the target again.
 #[test]
 fn setinvis_toggles_the_targeted_player() {
-    use model::components::combat::TargetRef;
-    use model::components::player::AdminFlags;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7121, 100);
     let mut victim_rx = ingame_player_access(&mut world, 2, 7122, 0);
@@ -808,20 +723,23 @@ fn setinvis_toggles_the_targeted_player() {
 /// `data/html/admin/ave_abnormal.htm`; only a non-numeric token toggles an
 /// effect. The port only printed a usage line, so the Game panel's "Abnormal
 /// Visual Effects" button opened nothing.
+///
+/// The pager is `PageBuilder`'s default (`DefaultPageHandler` + `ButtonsStyle`):
+/// a numbered strip whose current page is plain text and whose others are
+/// buttons, not `NextPrevPageHandler`'s `First | Prev | Page: x/y | Next | Last`
+/// strip the port had rendered.
 #[test]
-fn ave_abnormal_without_args_serves_the_paged_effect_list() {
-    const ROOT: &str = data::DIST_GAME;
+fn ave_abnormal_without_args_serves_the_numbered_effect_pages() {
     let (mut world, ..) = admin_world();
-    world.data.root = ROOT.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 7501, 100);
     drain(&mut rx);
+    let mut page = |command: &str| {
+        gm(&mut world, 1, command);
+        served_html(&mut rx).expect("the menu html is served")
+    };
 
-    gm(&mut world, 1, "ave_abnormal");
-    let page0 = drain(&mut rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("the menu html is served");
+    let page0 = page("ave_abnormal");
     assert!(
         page0.contains("Abnormal Visual Effects"),
         "ave_abnormal.htm was loaded"
@@ -834,19 +752,37 @@ fn ave_abnormal_without_args_serves_the_paged_effect_list() {
         !page0.contains("bypass admin_ave_abnormal YOGI\""),
         "YOGI sits at enum index 100, so it opens page 2 (100 per page)"
     );
-
-    // The pager's links carry a bare page number (Java's DefaultFormatter),
-    // which the command parses as a page rather than an effect name.
+    // 206 effects at 100 per page = 3 pages, all three linked from page one
+    // (`DefaultPageHandler`'s window is the current page ± 2). The links carry
+    // a bare page number, which the command parses as a page rather than a name.
     assert!(
-        page0.contains("bypass -h admin_ave_abnormal 1"),
-        "next-page link is `<bypass> <page>`"
+        page0.contains("<td>1</td>"),
+        "the current page is plain text, not a button: {page0}"
     );
-    gm(&mut world, 1, "ave_abnormal 1");
-    let page1 = drain(&mut rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("page 2 html");
+    for (index, shown) in [(1, 2), (2, 3)] {
+        assert!(
+            page0.contains(&format!(
+                "<button action=\"bypass -h admin_ave_abnormal {index}\" value=\"{shown}\" "
+            )),
+            "page {shown} is a numbered button"
+        );
+    }
+    assert!(
+        !page0.contains("admin_ave_abnormal 3"),
+        "no link past the last page (index 2)"
+    );
+    assert!(
+        !page0.contains("Page: 1/") && !page0.contains("value=\"Last\""),
+        "not the next/prev strip"
+    );
+    // The fullest page must stay under the ~17k the client chokes on.
+    assert!(
+        page0.len() < 17_000,
+        "page html is {} chars — over the client's limit",
+        page0.len()
+    );
+
+    let page1 = page("ave_abnormal 1");
     assert!(
         page1.contains("bypass admin_ave_abnormal YOGI\""),
         "page 2 holds the next 100 effects"
@@ -854,6 +790,15 @@ fn ave_abnormal_without_args_serves_the_paged_effect_list() {
     assert!(
         !page1.contains("bypass admin_ave_abnormal STUN"),
         "and not the first page's"
+    );
+    let last = page("ave_abnormal 2");
+    assert!(
+        last.contains("bypass admin_ave_abnormal BR_Y_3_ACCESSORY_NECKRACE"),
+        "the last page holds the tail of the enum"
+    );
+    assert!(
+        last.contains("<td>3</td>") && last.contains("admin_ave_abnormal 0"),
+        "and pages back to the first"
     );
 
     // A name still toggles, so the buttons work.
@@ -884,11 +829,7 @@ fn effects_panel_menu_commands_reserve_their_pages() {
     let click =
         |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, cmd: &str| -> String {
             gm(world, 1, cmd);
-            drain(rx)
-                .iter()
-                .filter_map(|p| decode_npc_html(p))
-                .next_back()
-                .unwrap_or_default()
+            last_admin_html(&drain(rx)).unwrap_or_default()
         };
 
     assert!(
@@ -930,77 +871,10 @@ fn effects_panel_menu_commands_reserve_their_pages() {
     );
 }
 
-/// **The pager is `PageBuilder`'s default, numbered one.** `AdminEffects` never
-/// calls `pageHandler()`, so `//ave_abnormal` gets `DefaultPageHandler` +
-/// `ButtonsStyle`: a numbered strip whose current page is plain text and whose
-/// others are buttons. The port had rendered `NextPrevPageHandler`'s
-/// `First | Prev | Page: x/y | Next | Last` strip, which this page never uses.
-#[test]
-fn ave_menu_pager_is_the_numbered_default_handler() {
-    const ROOT: &str = data::DIST_GAME;
-    let (mut world, ..) = admin_world();
-    world.data.root = ROOT.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 7511, 100);
-    drain(&mut rx);
-
-    gm(&mut world, 1, "ave_abnormal");
-    let page0 = drain(&mut rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("menu html");
-    // 206 effects at 100 per page = 3 pages, all three linked from page one
-    // (`DefaultPageHandler`'s window is the current page ± 2).
-    assert!(
-        page0.contains("<td>1</td>"),
-        "the current page is plain text, not a button: {page0}"
-    );
-    for page in ["1", "2"] {
-        assert!(
-            page0.contains(&format!(
-                "<button action=\"bypass -h admin_ave_abnormal {page}\" value=\"{}\" ",
-                page.parse::<i32>().unwrap() + 1
-            )),
-            "page {page} is a numbered button"
-        );
-    }
-    assert!(
-        !page0.contains("admin_ave_abnormal 3"),
-        "no link past the last page (index 2)"
-    );
-    assert!(
-        !page0.contains("Page: 1/") && !page0.contains("value=\"Last\""),
-        "not the next/prev strip"
-    );
-    // The fullest page must stay under the ~17k the client chokes on.
-    assert!(
-        page0.len() < 17_000,
-        "page html is {} chars — over the client's limit",
-        page0.len()
-    );
-
-    // The final page is reachable and populated.
-    gm(&mut world, 1, "ave_abnormal 2");
-    let last = drain(&mut rx)
-        .iter()
-        .filter_map(|p| decode_npc_html(p))
-        .next()
-        .expect("last page html");
-    assert!(
-        last.contains("bypass admin_ave_abnormal BR_Y_3_ACCESSORY_NECKRACE"),
-        "the last page holds the tail of the enum"
-    );
-    assert!(
-        last.contains("<td>3</td>") && last.contains("admin_ave_abnormal 0"),
-        "and pages back to the first"
-    );
-}
-
 /// Java's `//gmspeed` target is any **Creature**, not just a player — an NPC
 /// can be sped up too, and it gets `broadcastInfo()` rather than `UserInfo`.
 #[test]
 fn admin_gmspeed_scales_a_targeted_npc() {
-    use model::components::combat::TargetRef;
     use model::components::stats::Speeds;
     let (mut world, ..) = admin_world();
     with_running_template(&mut world);
@@ -1031,101 +905,4 @@ fn admin_gmspeed_scales_a_targeted_npc() {
         "its run speed fixed at template base × 5"
     );
     assert_eq!(gm_run(&world), gm_before, "and the GM is left alone");
-}
-
-/// **`//para` has to be visible** (GitHub #10). Java's
-/// `startAbnormalVisualEffect` ends in `updateAbnormalVisualEffects()`, which
-/// sends the owner their own `ExUserInfoAbnormalVisualEffect` alongside the
-/// `CharInfo` broadcast. The port set the flag and broadcast `UserInfo` only —
-/// so the target was paralysed with nothing to show for it.
-#[test]
-fn para_sends_the_abnormal_visual_to_the_target() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7602, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-    world.objects.add_components(&7601, TargetRef(Some(7602)));
-
-    gm(&mut world, 1, "para_menu");
-
-    let effects = ave_effect_count(&drain(&mut victim_rx));
-    assert_eq!(
-        effects,
-        Some(1),
-        "the paralysed player is told about the one visual effect on them"
-    );
-
-    // …and lifting it tells them again, with the set back to empty.
-    gm(&mut world, 1, "unpara_menu");
-    let effects = ave_effect_count(&drain(&mut victim_rx));
-    assert_eq!(effects, Some(0), "and about it going away");
-}
-
-/// **The Effects panel's "Effect" button actually casts.** Java's branch is
-/// `command.startsWith("admin_effect")`, so `//effect_menu <skill>` — what
-/// `effects_menu.htm`'s "Effect" button fires with the QuickBox contents —
-/// runs the same `MagicSkillUse` as `//effect` and only then re-serves the
-/// panel. The port dispatched `admin_effect_menu` to a page-only handler, so
-/// the button printed the html path (GMDebugHtmlPaths) and redrew the panel
-/// with no animation: issue #21.
-#[test]
-fn effect_menu_button_broadcasts_the_msu_and_reserves_the_panel() {
-    const ROOT: &str = data::DIST_GAME;
-    let (mut world, ..) = admin_world();
-    world.data.root = ROOT.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 8811, 100);
-    drain(&mut rx);
-
-    gm(&mut world, 1, "effect_menu 1177 1 1");
-    let pkts = drain(&mut rx);
-    let msu = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
-        .expect("the button casts, not just redraws");
-    assert_eq!(
-        i32::from_le_bytes(msu[5..9].try_into().unwrap()),
-        8811,
-        "GM is the animation source"
-    );
-    assert!(
-        pkts.iter()
-            .filter_map(|p| decode_npc_html(p))
-            .next_back()
-            .is_some_and(|h| h.contains("Effects Menu")),
-        "and the panel comes back so the GM can keep clicking"
-    );
-}
-
-/// An empty QuickBox is Java's `catch` arm: the usage line, and the panel
-/// still returns.
-#[test]
-fn effect_menu_without_a_skill_id_answers_the_usage_line() {
-    const ROOT: &str = data::DIST_GAME;
-    let (mut world, ..) = admin_world();
-    world.data.root = ROOT.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 8812, 100);
-    drain(&mut rx);
-
-    gm(&mut world, 1, "effect_menu");
-    let pkts = drain(&mut rx);
-    assert!(
-        !pkts
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
-        "nothing to cast"
-    );
-    assert!(
-        pkts.iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t == "Usage: //effect skill [level | level hittime]"),
-        "the usage line"
-    );
-    assert!(
-        pkts.iter()
-            .filter_map(|p| decode_npc_html(p))
-            .next_back()
-            .is_some_and(|h| h.contains("Effects Menu")),
-        "the panel still comes back"
-    );
 }

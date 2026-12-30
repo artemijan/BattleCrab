@@ -494,3 +494,11 @@ pub(crate) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
         .get_component::<data::model::components::skills::Buffs>(&oid)
         .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
 }
+
+/// The skill `oid` is casting.
+pub(crate) fn casting_skill(world: &World, oid: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<Casting>(&oid)
+        .map(|c| c.0.skill_id)
+}

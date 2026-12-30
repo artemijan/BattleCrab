@@ -2,7 +2,7 @@
 //! with the Giant's alarm in Cruma Tower.
 
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
+use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
 
 const Q183: &str = "Q00183_RelicExploration";
 const Q184: &str = "Q00184_ArtOfPersuasion";
@@ -32,14 +32,18 @@ struct Npcs {
     device: i32,
 }
 
+fn place_npcs(world: &mut World) -> Npcs {
+    Npcs {
+        kusto: npc_here(world, KUSTO),
+        nikola: npc_here(world, NIKOLA),
+        lorain: npc_here(world, LORAIN),
+        device: npc_here(world, DEVICE),
+    }
+}
+
 fn world_after_183(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>, Npcs) {
     let (mut world, mut rx) = ti_world(level);
-    let n = Npcs {
-        kusto: npc_here(&mut world, KUSTO),
-        nikola: npc_here(&mut world, NIKOLA),
-        lorain: npc_here(&mut world, LORAIN),
-        device: npc_here(&mut world, DEVICE),
-    };
+    let n = place_npcs(&mut world);
     talk(&mut world, n.kusto, Q183);
     event(&mut world, n.kusto, Q183, "30512-04.htm");
     event(&mut world, n.lorain, Q183, "30673-04.html");
@@ -52,13 +56,15 @@ fn world_after_183(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>, Npcs)
 }
 
 fn memo(world: &World, quest: &str) -> i32 {
-    world
-        .objects
-        .get_component::<model::components::social::Quests>(&PLAYER)
-        .and_then(|q| q.0.get(quest))
-        .and_then(|qs| qs.vars.get(model::quest::MEMO_VAR))
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
+    quest_var_int(world, PLAYER, quest, model::quest::MEMO_VAR)
+}
+
+/// Those of 183 and what follows it, for one who has just done `quest`.
+fn world_after(level: i32, quest: &str) -> (World, UnboundedReceiver<bytes::Bytes>, Npcs) {
+    let (mut world, rx) = ti_world(level);
+    let n = place_npcs(&mut world);
+    complete(&mut world, quest);
+    (world, rx, n)
 }
 
 /// Lorain, then the device sets off the alarm.
@@ -76,10 +82,9 @@ fn to_the_alarm(world: &mut World, n: &Npcs, quest: &str) -> i32 {
 }
 
 /// 183's "Contract" opens 184; 185 is then closed (F175). The passcode
-/// (three right answers) gives the metallograph and the certificate; then
-/// 186 and 189, and 188 and 191 after it. F176: no crafted starts.
+/// (three right answers) gives the metallograph and the certificate.
 #[test]
-fn the_contract_path() {
+fn q184_the_contract() {
     let (mut world, mut rx, n) = world_after_183(40);
     event(&mut world, n.nikola, Q183, "Contract");
     assert!(any_html(&mut rx).contains("Q00184_ArtOfPersuasion 30621-04.htm"));
@@ -102,9 +107,13 @@ fn the_contract_path() {
     event(&mut world, n.lorain, Q184, "30673-09.html");
     assert!(quest_completed(&world, PLAYER, Q184));
     assert_eq!(item_count(&world, PLAYER, CERTIFICATE), 1);
+}
 
-    // 186 needs level 41.
-    set_level(&mut world, PLAYER, 41);
+/// Level 41 and the certificate, which Lorain takes.
+#[test]
+fn q186_contract_execution() {
+    let (mut world, _rx, n) = world_after(41, Q184);
+    give_item(&mut world, PLAYER, 990_001, CERTIFICATE, 1);
     talk(&mut world, n.lorain, Q186);
     event(&mut world, n.lorain, Q186, "30673-03.htm");
     assert_eq!(item_count(&world, PLAYER, CERTIFICATE), 0);
@@ -115,8 +124,12 @@ fn the_contract_path() {
     event(&mut world, luka, Q186, "31437-04.html");
     event(&mut world, luka, Q186, "31437-06.html");
     assert!(quest_completed(&world, PLAYER, Q186));
+}
 
-    set_level(&mut world, PLAYER, 42);
+#[test]
+fn q189_contract_completion() {
+    let (mut world, _rx, n) = world_after(42, Q186);
+    let luka = npc_here(&mut world, LUKA);
     let shegfield = npc_here(&mut world, SHEGFIELD);
     talk(&mut world, luka, Q189);
     event(&mut world, luka, Q189, "31437-03.htm");
@@ -125,8 +138,13 @@ fn the_contract_path() {
     talk(&mut world, n.lorain, Q189);
     event(&mut world, n.kusto, Q189, "30512-02.html");
     assert!(quest_completed(&world, PLAYER, Q189));
+}
 
-    set_level(&mut world, PLAYER, 42);
+/// 188 without the certificate, then 191. F176: no crafted starts.
+#[test]
+fn q188_seal_removal_and_q191_vain_conclusion() {
+    let (mut world, _rx, n) = world_after(42, Q184);
+    let shegfield = npc_here(&mut world, SHEGFIELD);
     let dorothy = npc_here(&mut world, DOROTHY);
     talk(&mut world, dorothy, Q191);
     event(&mut world, dorothy, Q191, "30970-04.htm");
@@ -147,9 +165,9 @@ fn the_contract_path() {
 
 /// Left alone, the alarm crushes the recorder after two minutes: 185 moves
 /// to the broken pieces and Lorain pays without the certificate, so 187 is
-/// not offered. With the passcode, 187 and 190 follow.
+/// not offered. The passcode earns it.
 #[test]
-fn the_consideration_path() {
+fn q185_nikolas_cooperation() {
     let (mut world, _rx, n) = world_after_183(40);
     to_the_alarm(&mut world, &n, Q185);
     advance_ticks(&mut world, 1210);
@@ -176,14 +194,22 @@ fn the_consideration_path() {
     event(&mut world, n.device, Q185, "32366-06.html");
     event(&mut world, n.lorain, Q185, "30673-09.html");
     assert_eq!(item_count(&world, PLAYER, CERTIFICATE), 1);
-    set_level(&mut world, PLAYER, 41);
+}
+
+#[test]
+fn q187_nikolas_heart() {
+    let (mut world, _rx, n) = world_after(41, Q185);
+    give_item(&mut world, PLAYER, 990_001, CERTIFICATE, 1);
     talk(&mut world, n.lorain, Q187);
     event(&mut world, n.lorain, Q187, "30673-03.htm");
     event(&mut world, n.nikola, Q187, "30621-03.html");
     event(&mut world, n.kusto, Q187, "30512-03.html");
     assert!(quest_completed(&world, PLAYER, Q187));
+}
 
-    set_level(&mut world, PLAYER, 42);
+#[test]
+fn q190_lost_dream() {
+    let (mut world, _rx, n) = world_after(42, Q187);
     let juris = npc_here(&mut world, JURIS);
     talk(&mut world, n.kusto, Q190);
     event(&mut world, n.kusto, Q190, "30512-03.htm");

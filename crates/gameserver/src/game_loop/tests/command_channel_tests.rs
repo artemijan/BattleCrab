@@ -61,9 +61,7 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
         cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
         &name_body("P3003"),
     );
-    assert!(ids_after_opcode(&drain(&mut rxs[0]), opcodes::SYSTEM_MESSAGE).contains(
-        &sm_ids::COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN
-    ));
+    assert!(has_sm(&drain(&mut rxs[0]), sm_ids::COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN));
     assert!(drain(&mut rxs[2]).is_empty());
 
     // A non-leader inviter: SM 1593.
@@ -73,10 +71,10 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
         cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
         &name_body("P3003"),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut rxs[1]), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_DO_NOT_HAVE_AUTHORITY_TO_INVITE_SOMEONE_TO_THE_COMMAND_CHANNEL)
-    );
+    assert!(has_sm(
+        &drain(&mut rxs[1]),
+        sm_ids::YOU_DO_NOT_HAVE_AUTHORITY_TO_INVITE_SOMEONE_TO_THE_COMMAND_CHANNEL
+    ));
 
     // With the Strategy Guide, inviting through *member* P3004: the dialog
     // goes to B's leader P3003.
@@ -94,10 +92,10 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
             .any(|p| is_ex(p, opcodes::EX_ASK_JOIN_MPCC)),
         "ExAskJoinMPCC lands on the target party's leader"
     );
-    assert!(
-        ids_after_opcode(&leader_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_IS_INVITING_YOU_TO_A_COMMAND_CHANNEL_DO_YOU_ACCEPT)
-    );
+    assert!(has_sm(
+        &leader_pkts,
+        sm_ids::C1_IS_INVITING_YOU_TO_A_COMMAND_CHANNEL_DO_YOU_ACCEPT
+    ));
     assert!(
         drain(&mut rxs[3]).is_empty(),
         "the clicked member gets nothing"
@@ -118,10 +116,7 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     // A's side: formation SM + open window; the joining party's add was
     // announced to the pre-existing channel (party A) via ExMPCCPartyInfoUpdate.
     let a_pkts = drain(&mut rxs[0]);
-    assert!(
-        ids_after_opcode(&a_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::THE_COMMAND_CHANNEL_HAS_BEEN_FORMED)
-    );
+    assert!(has_sm(&a_pkts, sm_ids::THE_COMMAND_CHANNEL_HAS_BEEN_FORMED));
     assert!(a_pkts.iter().any(|p| is_ex(p, opcodes::EX_OPEN_MPCC)));
     assert!(
         a_pkts
@@ -130,10 +125,7 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     );
     // B's side: joined SM + open window.
     let b_pkts = drain(&mut rxs[2]);
-    assert!(
-        ids_after_opcode(&b_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_HAVE_JOINED_THE_COMMAND_CHANNEL)
-    );
+    assert!(has_sm(&b_pkts, sm_ids::YOU_HAVE_JOINED_THE_COMMAND_CHANNEL));
     assert!(b_pkts.iter().any(|p| is_ex(p, opcodes::EX_OPEN_MPCC)));
 
     // Re-inviting an already-channelled party: SM 1594.
@@ -143,10 +135,10 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
         cp::ex_opcodes::REQUEST_EX_ASK_JOIN_MPCC,
         &name_body("P3003"),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut rxs[0]), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_S_PARTY_IS_ALREADY_A_MEMBER_OF_THE_COMMAND_CHANNEL)
-    );
+    assert!(has_sm(
+        &drain(&mut rxs[0]),
+        sm_ids::C1_S_PARTY_IS_ALREADY_A_MEMBER_OF_THE_COMMAND_CHANNEL
+    ));
 }
 
 #[test]
@@ -165,10 +157,10 @@ fn ousting_the_second_party_disbands_the_channel() {
         cp::ex_opcodes::REQUEST_EX_OUST_FROM_MPCC,
         &name_body("P3001"),
     );
-    assert!(
-        ids_after_opcode(&drain(&mut rxs[2]), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOUR_TARGET_CANNOT_BE_FOUND)
-    );
+    assert!(has_sm(
+        &drain(&mut rxs[2]),
+        sm_ids::YOUR_TARGET_CANNOT_BE_FOUND
+    ));
     assert_eq!(world.command_channels.len(), 1);
 
     // The CC leader ousts B (named by its member): both parties' windows
@@ -182,15 +174,15 @@ fn ousting_the_second_party_disbands_the_channel() {
     assert!(world.command_channels.is_empty());
     let b_pkts = drain(&mut rxs[3]);
     assert!(b_pkts.iter().any(|p| is_ex(p, opcodes::EX_CLOSE_MPCC)));
-    assert!(
-        ids_after_opcode(&b_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_WERE_DISMISSED_FROM_THE_COMMAND_CHANNEL)
-    );
+    assert!(has_sm(
+        &b_pkts,
+        sm_ids::YOU_WERE_DISMISSED_FROM_THE_COMMAND_CHANNEL
+    ));
     let a_pkts = drain(&mut rxs[0]);
-    assert!(
-        ids_after_opcode(&a_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::THE_COMMAND_CHANNEL_HAS_BEEN_DISBANDED)
-    );
+    assert!(has_sm(
+        &a_pkts,
+        sm_ids::THE_COMMAND_CHANNEL_HAS_BEEN_DISBANDED
+    ));
     assert!(a_pkts.iter().any(|p| is_ex(p, opcodes::EX_CLOSE_MPCC)));
 }
 
@@ -274,40 +266,48 @@ fn cc_chat_channels_gate_on_leadership() {
     assert!(drain(&mut rxs[0]).is_empty(), "member may not speak on 16");
 }
 
-#[test]
-fn mpcc_room_lifecycle() {
-    let (mut world, ..) = test_world();
-    let mut rxs = two_parties(&mut world);
-    form_channel(&mut world);
-    let mut solo_rx = ingame_player(&mut world, 5, 3005, 0, 0, 0);
+fn party_match_config() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_PARTY_MATCH_CONFIG);
+    w.write_i32(1);
+    w.write_i32(-1);
+    w.write_i32(1);
+    w.into_bytes()
+}
+
+/// A channel led by 3001 and, last of the receivers, the partyless 3005 on
+/// client 5.
+fn channel_and_a_solo_player(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
+    let mut rxs = two_parties(world);
+    form_channel(world);
+    rxs.push(ingame_player(world, 5, 3005, 0, 0, 0));
     for rx in &mut rxs {
         drain(rx);
     }
-    fn req_party_match_cfg() -> Vec<u8> {
-        [vec![cop::REQUEST_PARTY_MATCH_CONFIG], {
-            let mut w = PacketWriter::new();
-            w.write_i32(1);
-            w.write_i32(-1);
-            w.write_i32(1);
-            w.into_bytes()
-        }]
-        .concat()
-    }
-    drain(&mut solo_rx);
+    rxs
+}
+
+/// Only the channel's leader has the matching screen; opening it creates the
+/// channel's room, which the party-room browser does not show.
+#[test]
+fn opening_the_board_creates_the_channels_room() {
+    let (mut world, ..) = test_world();
+    let mut rxs = channel_and_a_solo_player(&mut world);
 
     // A channelled non-CC-leader may not use the matching screen.
-    on_packet(&mut world, 3, req_party_match_cfg());
-    assert!(ids_after_opcode(&drain(&mut rxs[2]), opcodes::SYSTEM_MESSAGE).contains(
-        &sm_ids::THE_COMMAND_CHANNEL_AFFILIATED_PARTY_S_PARTY_MEMBER_CANNOT_USE_THE_MATCHING_SCREEN
+    on_packet(&mut world, 3, party_match_config());
+    assert!(has_sm(
+        &drain(&mut rxs[2]),
+        sm_ids::THE_COMMAND_CHANNEL_AFFILIATED_PARTY_S_PARTY_MEMBER_CANNOT_USE_THE_MATCHING_SCREEN
     ));
 
     // The CC leader opening the board creates the MPCC room.
-    on_packet(&mut world, 1, req_party_match_cfg());
+    on_packet(&mut world, 1, party_match_config());
     let leader_pkts = drain(&mut rxs[0]);
-    assert!(
-        ids_after_opcode(&leader_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED)
-    );
+    assert!(has_sm(
+        &leader_pkts,
+        sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED
+    ));
     assert!(
         leader_pkts
             .iter()
@@ -318,6 +318,13 @@ fn mpcc_room_lifecycle() {
             .iter()
             .any(|p| is_ex(p, opcodes::EX_MPCC_ROOM_MEMBER))
     );
+    // `CommandChannelMatchingRoom`'s constructor runs `addMember(leader)`
+    // (room info, member list) before `onRoomCreation`'s message.
+    let at = |found: &dyn Fn(&Vec<u8>) -> bool| leader_pkts.iter().position(found);
+    let created =
+        at(&|p| sysmsg_id(p) == Some(sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED));
+    assert!(at(&|p| is_ex(p, opcodes::EX_MPCC_ROOM_INFO)) < created);
+
     let room_id = world.matching_rooms.room_id_of(3001).expect("room exists");
     assert_eq!(
         world.matching_rooms.get(room_id).unwrap().kind,
@@ -350,12 +357,21 @@ fn mpcc_room_lifecycle() {
             w.into_bytes()
         }),
     );
-    let list = drain(&mut solo_rx)
+    let list = drain(&mut rxs[4])
         .into_iter()
         .find(|p| is_ex(p, opcodes::EX_LIST_MPCC_WAITING))
         .expect("CC room list");
     let mut r = commons::network::PacketReader::new(&list[3..]);
     assert_eq!(r.read_i32().unwrap(), 1, "one room total");
+}
+
+#[test]
+fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
+    let (mut world, ..) = test_world();
+    let mut rxs = channel_and_a_solo_player(&mut world);
+    on_packet(&mut world, 1, party_match_config());
+    drain(&mut rxs[0]);
+    let room_id = world.matching_rooms.room_id_of(3001).expect("room exists");
 
     // A solo player joins: add-row + SM 3003 to the room, window to joiner.
     send_ex(
@@ -364,7 +380,7 @@ fn mpcc_room_lifecycle() {
         cp::ex_opcodes::REQUEST_EX_JOIN_MPCC_ROOM,
         &int_body(room_id),
     );
-    let joiner_pkts = drain(&mut solo_rx);
+    let joiner_pkts = drain(&mut rxs[4]);
     assert!(
         joiner_pkts
             .iter()
@@ -381,10 +397,10 @@ fn mpcc_room_lifecycle() {
             .iter()
             .any(|p| is_ex(p, opcodes::EX_MANAGE_PARTY_ROOM_MEMBER))
     );
-    assert!(
-        ids_after_opcode(&leader_pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::C1_ENTERED_THE_COMMAND_CHANNEL_MATCHING_ROOM)
-    );
+    assert!(has_sm(
+        &leader_pkts,
+        sm_ids::C1_ENTERED_THE_COMMAND_CHANNEL_MATCHING_ROOM
+    ));
 
     // The member-type rows: leader = 3 (CC leader), solo joiner = 6 (no party).
     let member_pkt = joiner_pkts
@@ -402,10 +418,10 @@ fn mpcc_room_lifecycle() {
         cp::ex_opcodes::REQUEST_EX_WITHDRAW_MPCC_ROOM,
         &[],
     );
-    assert!(
-        ids_after_opcode(&drain(&mut solo_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_EXITED_FROM_THE_COMMAND_CHANNEL_MATCHING_ROOM)
-    );
+    assert!(has_sm(
+        &drain(&mut rxs[4]),
+        sm_ids::YOU_EXITED_FROM_THE_COMMAND_CHANNEL_MATCHING_ROOM
+    ));
     assert!(world.matching_rooms.is_waiting(3005));
     drain(&mut rxs[0]);
 
@@ -417,10 +433,10 @@ fn mpcc_room_lifecycle() {
         &[],
     );
     let pkts = drain(&mut rxs[0]);
-    assert!(
-        ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CANCELLED)
-    );
+    assert!(has_sm(
+        &pkts,
+        sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CANCELLED
+    ));
     assert!(
         pkts.iter()
             .any(|p| is_ex(p, opcodes::EX_DISSMISS_MPCC_ROOM))
@@ -534,10 +550,7 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
     ground_items::pickup_ground_item(&mut world, 5, 3005, ground);
     let pkts = drain(&mut outsider_rx);
     assert!(pkts.iter().any(|p| p[0] == opcodes::ACTION_FAIL));
-    assert!(
-        ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1)
-    );
+    assert!(has_sm(&pkts, sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1));
     assert!(
         world
             .objects
@@ -586,10 +599,10 @@ fn ordinary_drop_is_killer_protected_for_15s() {
 
     // The stranger is refused while protected…
     ground_items::pickup_ground_item(&mut world, 2, 3002, ground);
-    assert!(
-        ids_after_opcode(&drain(&mut stranger_rx), opcodes::SYSTEM_MESSAGE)
-            .contains(&sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1)
-    );
+    assert!(has_sm(
+        &drain(&mut stranger_rx),
+        sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1
+    ));
     // …and succeeds once the 15 s lapse.
     advance_ticks(&mut world, 151);
     ground_items::pickup_ground_item(&mut world, 2, 3002, ground);

@@ -2,7 +2,6 @@
 //! and ReuseSkillById from the Essence branch, KarmaCount from Salvation's
 //! Java.
 
-use super::fame_vitality_speed_save_hp_tests::player;
 use super::*;
 use data::model::components::skills::{DisabledSkills, Reuses};
 use data::model::skill::Skill;
@@ -20,24 +19,24 @@ fn instant(effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
-fn player_mut(world: &mut World) -> &mut data::model::Player {
-    world.player_mut(PLAYER)
-}
-
 /// A PK scroll takes one off, never below 0, and leaves a clean record alone.
 #[test]
 fn pk_count_moves_only_a_record_with_kills() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let scroll = instant(vec![SkillEffect::PkCount { amount: -3 }]);
-    player_mut(&mut world).pk_kills = 5;
+    world.player_mut(PLAYER).pk_kills = 5;
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
-    assert_eq!(player(&world).pk_kills, 2);
+    assert_eq!(player(&world, PLAYER).pk_kills, 2);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
-    assert_eq!(player(&world).pk_kills, 0);
+    assert_eq!(player(&world, PLAYER).pk_kills, 0);
     let raise = instant(vec![SkillEffect::PkCount { amount: 1 }]);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &raise);
-    assert_eq!(player(&world).pk_kills, 0, "a clean record stays clean");
+    assert_eq!(
+        player(&world, PLAYER).pk_kills,
+        0,
+        "a clean record stays clean"
+    );
 }
 
 /// `DIFF` raises negative reputation, capped at 0, and says so; `RESET`
@@ -50,28 +49,28 @@ fn karma_count_works_off_negative_reputation() {
         amount: 1000,
         reset: false,
     }]);
-    player_mut(&mut world).reputation = -1500;
+    world.player_mut(PLAYER).reputation = -1500;
     drain(&mut rx);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &diff);
-    assert_eq!(player(&world).reputation, -500);
+    assert_eq!(player(&world, PLAYER).reputation, -500);
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1
     ));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &diff);
-    assert_eq!(player(&world).reputation, 0, "capped at 0");
+    assert_eq!(player(&world, PLAYER).reputation, 0, "capped at 0");
 
-    player_mut(&mut world).reputation = 300;
+    world.player_mut(PLAYER).reputation = 300;
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &diff);
-    assert_eq!(player(&world).reputation, 300);
+    assert_eq!(player(&world, PLAYER).reputation, 300);
 
-    player_mut(&mut world).reputation = -9000;
+    world.player_mut(PLAYER).reputation = -9000;
     let reset = instant(vec![SkillEffect::KarmaCount {
         amount: 0,
         reset: true,
     }]);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &reset);
-    assert_eq!(player(&world).reputation, 0);
+    assert_eq!(player(&world, PLAYER).reputation, 0);
 }
 
 /// Below `level` only `percentage` of the xp; at or above it, all of it.
@@ -79,7 +78,7 @@ fn karma_count_works_off_negative_reputation() {
 fn give_xp_pays_a_share_below_the_level() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let exp = |w: &World| player(w).exp;
+    let exp = |w: &World| player(w, PLAYER).exp;
     let scroll = |level| {
         instant(vec![SkillEffect::GiveXp {
             xp: 10_000,

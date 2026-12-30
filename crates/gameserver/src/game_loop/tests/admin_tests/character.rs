@@ -3,38 +3,24 @@
 
 use super::*;
 
-/// `//show_characters` and `//character_info` render HTML windows (Java
-/// `listCharacters`/`showCharacterInfo`), not text lines: the regression the
-/// user flagged.
+/// `//show_characters` renders the roster window (Java `listCharacters`), not
+/// text lines: the regression the user flagged. Bare, it is Java's
+/// `substring(22)` throwing: the usage line and no window.
 #[test]
-fn admin_editchar_info_commands_use_html() {
+fn admin_show_characters_lists_the_roster_in_a_window() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     drain(&mut rx);
 
-    // A bare //show_characters is Java's `substring(22)` throwing: the usage
-    // line, no window.
     gm(&mut world, 1, "show_characters");
     let pkts = drain(&mut rx);
-    assert!(
-        pkts.iter()
-            .filter_map(|p| system_message_text(p))
-            .any(|t| t == "Usage: //show_characters <page_number>"),
-        "bare command is the usage line"
-    );
-    assert!(
-        !pkts.iter().any(|p| decode_npc_html(p).is_some()),
-        "and no window"
-    );
+    assert_eq!(texts(&pkts), ["Usage: //show_characters <page_number>"]);
+    assert!(!has_admin_html(&pkts), "and no window");
 
-    // //show_characters <page> → charlist.htm (with the caller's own row).
     gm(&mut world, 1, "show_characters 0");
     let pkts = drain(&mut rx);
-    let list = pkts
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("charlist html");
+    let list = last_admin_html(&pkts).expect("charlist html");
     assert!(!list.contains("My text is missing"), "charlist.htm found");
     assert!(list.contains("Character Selection"), "charlist body");
     assert!(
@@ -45,43 +31,36 @@ fn admin_editchar_info_commands_use_html() {
         !has_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE),
         "no sysmessage fallback"
     );
+}
 
-    // //character_info (self via target) → charinfo.htm filled with the name.
+/// `//character_info` fills `charinfo.htm` (Java `showCharacterInfo`) with the
+/// target's name, live IP and protocol version; the port used to hardcode
+/// "N/A" and 0 for the last two.
+#[test]
+fn admin_character_info_shows_the_target_and_its_connection() {
+    let (mut world, ..) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
+    // The protocol lives on the connection: the handshake forwards it as a
+    // `NetEvent::ProtocolVersion`.
+    world.protocol_versions.insert(1, 746);
     world.objects.add_components(&6432, TargetRef(Some(6432)));
+    drain(&mut rx);
+
     gm(&mut world, 1, "character_info");
-    let info = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("charinfo html");
+    let info = served_html(&mut rx).expect("charinfo html");
     assert!(!info.contains("My text is missing"), "charinfo.htm found");
     assert!(info.contains("P6432"), "charinfo shows the character name");
     assert!(
         !info.contains("%name%") && !info.contains("%level%"),
         "charinfo tokens replaced"
     );
-    // Java `gatherCharacterInfo` shows the target's live client IP (the fixture
-    // connects everyone from 127.0.0.1) — the port used to hardcode "N/A".
-    assert!(
-        info.contains("127.0.0.1"),
-        "charinfo shows the client IP, got: {info}"
-    );
+    // The fixture connects everyone from 127.0.0.1.
     assert!(
         info.contains("admin_find_ip 127.0.0.1"),
-        "the IP is a working find_ip link"
+        "the IP is a working find_ip link, got: {info}"
     );
-    // `%protocol%` — Java's `client.getProtocolVersion()`. It lives on the
-    // connection, so the game thread only has it because the handshake
-    // forwards a `NetEvent::ProtocolVersion`; the port used to hardcode 0.
-    world.protocol_versions.insert(1, 746);
-    gm(&mut world, 1, "character_info");
-    let info = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("charinfo html");
-    assert!(
-        info.contains("746"),
-        "charinfo shows the client protocol version, got: {info}"
-    );
+    assert!(info.contains("746"), "the protocol version, got: {info}");
 }
 
 /// `//heal` on a targeted, damaged player fully restores HP/MP/CP and pushes a
@@ -138,48 +117,68 @@ fn admin_res_revives_and_restores_target() {
     );
 }
 
-/// `//kick <name>` persists + despawns the target and drops their session.
+/// The commands that log a player out: their session goes and they despawn,
+/// while the GM stays. `//kick` is marked `confirmDlg`, so it asks first.
 #[test]
-fn admin_kick_disconnects_target() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7202, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7203, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
+fn admin_kick_commands_disconnect_the_player() {
+    for (command, asks) in [
+        ("kick P7203", true),
+        ("character_disconnect", false),
+        ("kick_non_gm", false),
+    ] {
+        let (mut world, ..) = admin_world();
+        let _gm_rx = ingame_player_access(&mut world, 1, 7202, 100);
+        let _victim_rx = ingame_player_access(&mut world, 2, 7203, 0);
+        world.objects.add_components(&7202, TargetRef(Some(7203)));
 
-    // admin_kick carries confirmDlg="true", so it prompts first; answer "yes".
-    gm(&mut world, 1, "kick P7203");
-    assert!(world.clients.contains_key(&2), "not kicked until confirmed");
-    send(
-        &mut world,
-        1,
-        cop::DLG_ANSWER,
-        dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-    );
-    assert!(
-        !world.clients.contains_key(&2),
-        "victim session removed after confirm"
-    );
-    assert!(
-        world.objects.get_component::<Player>(&7203).is_none(),
-        "victim despawned"
-    );
+        gm(&mut world, 1, command);
+        if asks {
+            assert!(
+                world.clients.contains_key(&2),
+                "{command}: not before the \"yes\""
+            );
+            send(
+                &mut world,
+                1,
+                cop::DLG_ANSWER,
+                dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+            );
+        }
+        assert!(!world.clients.contains_key(&2), "{command}: session gone");
+        assert!(
+            world.objects.get_component::<Player>(&7203).is_none(),
+            "{command}: despawned"
+        );
+        assert!(world.clients.contains_key(&1), "{command}: the GM stays");
+    }
 }
 
-/// `//add_exp_sp <exp> <sp>` grants exp and sp to the targeted player (driving
-/// level-up). Java requires a player target, so the GM targets itself here.
+/// `//add_exp_sp` and `//remove_exp_sp <exp> <sp>` move the targeted player's
+/// exp and sp. Java requires a player target: without one the GM is told
+/// `INVALID_TARGET`, and nothing goes to the GM himself.
 #[test]
-fn admin_add_exp_sp_grants_to_target() {
+fn admin_exp_sp_commands_need_a_player_target() {
     let (mut world, ..) = admin_world();
-    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
+    // Level 1 lasts long enough for the sums not to change it.
+    world.data.experience = data::ExperienceData::from_table(vec![0, 0, 5000, 10_000], 2).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
-    world.objects.add_components(&7301, TargetRef(Some(7301)));
+    let exp_sp = |world: &World| (world.player(7301).exp, world.player(7301).sp);
+    let before = exp_sp(&world);
     drain(&mut gm_rx);
 
     gm(&mut world, 1, "add_exp_sp 1000 500");
-    let p = world.player(7301);
-    assert!(p.exp >= 1000, "exp granted");
-    assert_eq!(p.sp, 500, "sp granted");
+    assert_eq!(exp_sp(&world), before, "no self-grant without a target");
+    assert!(
+        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::INVALID_TARGET),
+        "INVALID_TARGET sent"
+    );
+
+    world.objects.add_components(&7301, TargetRef(Some(7301)));
+    gm(&mut world, 1, "add_exp_sp 1000 500");
+    assert_eq!(exp_sp(&world), (before.0 + 1000, before.1 + 500), "granted");
+
+    gm(&mut world, 1, "remove_exp_sp 400 200");
+    assert_eq!(exp_sp(&world), (before.0 + 600, before.1 + 300), "taken");
 }
 
 /// Picking a name off the `//show_characters` roster leaves the GM *targeting*
@@ -228,31 +227,6 @@ fn admin_character_info_by_name_sets_target() {
     assert!(
         html.contains("555111") && html.contains("4242"),
         "the menu carries the listed character's xp/sp, not the GM's"
-    );
-}
-
-/// `//add_exp_sp` with no player target is refused (Java `INVALID_TARGET`),
-/// not silently applied to the GM.
-#[test]
-fn admin_add_exp_sp_without_target_is_invalid() {
-    let (mut world, ..) = admin_world();
-    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
-    let exp_before = world.player(7301).exp;
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "add_exp_sp 1000 500");
-    assert_eq!(
-        world.player(7301).exp,
-        exp_before,
-        "no self-grant without a target"
-    );
-    let pkts = drain(&mut gm_rx);
-    assert!(
-        pkts.iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::INVALID_TARGET),
-        "INVALID_TARGET sent",
     );
 }
 
@@ -337,24 +311,6 @@ fn admin_changelvl_rejects_unknown_level() {
 
     gm_cmd_confirmed(&mut world, "changelvl 55");
     assert_eq!(world.player(7404).access_level, 100, "unchanged");
-}
-
-/// `//character_disconnect` disconnects the targeted player.
-#[test]
-fn admin_character_disconnect_kicks_target() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7504, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7505, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-
-    world.objects.add_components(&7504, TargetRef(Some(7505)));
-    gm(&mut world, 1, "character_disconnect");
-    assert!(!world.clients.contains_key(&2), "victim disconnected");
-    assert!(
-        world.objects.get_component::<Player>(&7505).is_none(),
-        "victim despawned"
-    );
 }
 
 /// `//target <name>` selects that player (MyTargetSelected + TargetRef set).
@@ -522,21 +478,23 @@ fn admin_set_hp_sets_current_hp() {
     assert_eq!(pvit(&world, 8303).cur_hp, 500.0, "clamped to max");
 }
 
-/// `//setclass <id>` changes the target's class and recomputes their template.
+/// `//setclass <id>` changes the target's class and base class; an unknown id
+/// changes nothing.
 #[test]
-fn admin_setclass_changes_class() {
+fn admin_setclass_changes_to_a_known_class_only() {
     let (mut world, ..) = admin_world();
     world.data.player_templates = dist::player_templates_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8701, 100);
-    drain(&mut gm_rx);
-    assert_eq!(world.player(8701).class_id, 0);
-
+    let _rx = ingame_player_access(&mut world, 1, 8701, 100);
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8701, TargetRef(Some(8701)));
+    let classes = |w: &World| (w.player(8701).class_id, w.player(8701).base_class_id);
+    assert_eq!(classes(&world), (0, 0));
+
+    gm_cmd_confirmed(&mut world, "setclass 99999");
+    assert_eq!(classes(&world), (0, 0), "an unknown class is refused");
+
     gm_cmd_confirmed(&mut world, "setclass 1");
-    let p = world.player(8701);
-    assert_eq!(p.class_id, 1, "class changed to 1");
-    assert_eq!(p.base_class_id, 1);
+    assert_eq!(classes(&world), (1, 1));
 }
 
 /// `Player.getRace()` follows the base class: `//setclass` to another race's
@@ -626,38 +584,6 @@ fn admin_setclass_grants_advanced_class_skills() {
     assert_eq!(book.get(&FORMER), None, "the old skills are removed");
 }
 
-/// `//setclass` with an unknown class id is refused.
-#[test]
-fn admin_setclass_rejects_unknown() {
-    let (mut world, ..) = admin_world();
-    world.data.player_templates = dist::player_templates_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8702, 100);
-    drain(&mut gm_rx);
-
-    // `//setclass` acts on the targeted player only.
-    world.objects.add_components(&8702, TargetRef(Some(8702)));
-    gm_cmd_confirmed(&mut world, "setclass 99999");
-    assert_eq!(world.player(8702).class_id, 0, "unchanged");
-}
-
-/// `//remove_exp_sp <exp> <sp>` subtracts from the targeted player (the GM
-/// targets itself, matching Java's required player target).
-#[test]
-fn admin_remove_exp_sp_reduces() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8901, 100);
-    world.objects.add_components(&8901, TargetRef(Some(8901)));
-    drain(&mut gm_rx);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&8901) {
-        p.exp = 1000;
-        p.sp = 500;
-    }
-    gm(&mut world, 1, "remove_exp_sp 400 200");
-    let p = world.player(8901);
-    assert_eq!(p.exp, 600, "exp reduced");
-    assert_eq!(p.sp, 300, "sp reduced");
-}
-
 /// `//changename` renames the targeted player; a name already in use is
 /// refused, whatever its case, and the GM is told.
 #[test]
@@ -685,39 +611,72 @@ fn admin_changename_renames_target() {
     );
 }
 
-/// `//kick_non_gm` disconnects every non-GM but leaves the GM connected.
+/// **The vitality commands have to say what they did** (GitHub #8). Java's
+/// `AdminVitality` is silent on success, so a GM pressing "Vit Set" / "Vit Max"
+/// cannot tell a command that worked from one that did nothing. Every arm names
+/// the state of the system and the outcome. With `Config.ENABLE_VITALITY` off
+/// the answer comes before the target is looked at.
 #[test]
-fn admin_kick_non_gm_disconnects_players() {
+fn vitality_commands_set_the_points_and_report_the_outcome() {
+    const ON: &str = "Vitality is enabled";
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8905, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 8906, 0);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7415, 100);
+    let _victim = ingame_player_access(&mut world, 2, 7416, 0);
     drain(&mut gm_rx);
-    drain(&mut victim_rx);
-    gm(&mut world, 1, "kick_non_gm");
-    assert!(!world.clients.contains_key(&2), "non-GM disconnected");
-    assert!(world.clients.contains_key(&1), "GM stays connected");
-}
 
-/// `//set_vitality <n>` sets the targeted player's vitality points (clamped).
-#[test]
-fn admin_set_vitality_sets_points() {
-    let (mut world, ..) = admin_world();
-    // The dist runs `EnableVitality = True`; the derived config default is
-    // false, and the command now refuses (as Java's does) when it is off.
-    world.cfg.character.enable_vitality = true;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8907, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 8908, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-    world.objects.add_components(&8907, TargetRef(Some(8908)));
-    gm(&mut world, 1, "set_vitality 5000");
-    assert_eq!(world.player(8908).vitality_points, 5000);
-    gm(&mut world, 1, "full_vitality");
-    assert_eq!(
-        world.player(8908).vitality_points,
-        140_000,
-        "clamped to max"
-    );
+    for (command, enabled, target, points, said) in [
+        ("set_vitality 5000", true, Some(7416), 5000, vec![ON]),
+        // A number outside 0..=140000 still succeeds, and says so.
+        (
+            "set_vitality 999999",
+            true,
+            Some(7416),
+            140_000,
+            vec![ON, "set to 140000", "clamped"],
+        ),
+        // Already there: neither silence nor a success line.
+        (
+            "full_vitality",
+            true,
+            Some(7416),
+            140_000,
+            vec![ON, "nothing changed"],
+        ),
+        (
+            "empty_vitality",
+            true,
+            Some(7416),
+            0,
+            vec![ON, "set to 0", "was 140000"],
+        ),
+        ("full_vitality", true, None, 0, vec![ON, "Target not found"]),
+        (
+            "full_vitality",
+            false,
+            Some(7416),
+            0,
+            vec!["Vitality is not enabled on the server!"],
+        ),
+        (
+            "full_vitality",
+            false,
+            None,
+            0,
+            vec!["Vitality is not enabled on the server!"],
+        ),
+        ("full_vitality", true, Some(7416), 140_000, vec![ON]),
+    ] {
+        let case = format!("//{command}, enabled {enabled}, target {target:?}");
+        world.cfg.character.enable_vitality = enabled;
+        world.objects.add_components(&7415, TargetRef(target));
+        gm(&mut world, 1, command);
+        assert_eq!(vitality_of(&world, 7416), points, "{case}");
+        let lines = texts(&drain(&mut gm_rx));
+        assert!(
+            lines.iter().any(|l| said.iter().all(|s| l.contains(s))),
+            "{case}: {lines:?}"
+        );
+    }
 }
 
 /// `//setparam pAtk <v>` fixes the target's P.Atk to `v` (Java `addFixedValue`);
@@ -827,95 +786,6 @@ fn rec_clamps_to_the_java_range() {
     }
 }
 
-/// **`//set_vitality` on a server with vitality off says so** (GitHub #8's
-/// sibling): Java's `AdminVitality` gates on `Config.ENABLE_VITALITY` before it
-/// looks at the target at all. The commands themselves work — this is the one
-/// clause the port was missing.
-#[test]
-fn vitality_commands_report_a_disabled_system() {
-    let (mut world, ..) = admin_world();
-    world.cfg.character.enable_vitality = false;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7405, 100);
-    let _victim = ingame_player_access(&mut world, 2, 7406, 0);
-    drain(&mut gm_rx);
-    world.objects.add_components(&7405, TargetRef(Some(7406)));
-
-    gm(&mut world, 1, "full_vitality");
-
-    let texts: Vec<String> = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
-    assert!(
-        texts
-            .iter()
-            .any(|t| t.contains("Vitality is not enabled on the server!")),
-        "the GM is told why nothing happened: {texts:?}"
-    );
-}
-
-/// **The vitality commands have to say what they did** (GitHub #8). Java's
-/// `AdminVitality` is silent on success, so a GM pressing "Vit Set" / "Vit Max"
-/// cannot tell a command that worked from one that did nothing — which is what
-/// the report described. Every arm now names the state of the system and the
-/// outcome: the pool before and after, the clamp when the typed number is out
-/// of range, and "nothing changed" when it is already there.
-#[test]
-fn vitality_commands_report_the_outcome() {
-    let (mut world, ..) = admin_world();
-    world.cfg.character.enable_vitality = true;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7415, 100);
-    let _victim = ingame_player_access(&mut world, 2, 7416, 0);
-    drain(&mut gm_rx);
-    world.objects.add_components(&7415, TargetRef(Some(7416)));
-
-    let run = |world: &mut World, cmd: &str, rx: &mut _| {
-        gm(world, 1, cmd);
-        drain(rx)
-            .iter()
-            .filter_map(|p| system_message_text(p))
-            .collect::<Vec<_>>()
-    };
-
-    // A number outside 0..=140000 still succeeds — say so, rather than leave
-    // the GM reading the difference as a failure.
-    let texts = run(&mut world, "set_vitality 999999", &mut gm_rx);
-    assert!(
-        texts.iter().any(|t| t.contains("Vitality is enabled")
-            && t.contains("set to 140000")
-            && t.contains("clamped")),
-        "the clamp is reported as a success: {texts:?}"
-    );
-
-    // Already there: a distinct line, not silence and not a success line.
-    let texts = run(&mut world, "full_vitality", &mut gm_rx);
-    assert!(
-        texts
-            .iter()
-            .any(|t| t.contains("Vitality is enabled") && t.contains("nothing changed")),
-        "a no-op is reported as a no-op: {texts:?}"
-    );
-
-    // And the move back down reports both ends of it.
-    let texts = run(&mut world, "empty_vitality", &mut gm_rx);
-    assert!(
-        texts.iter().any(|t| t.contains("Vitality is enabled")
-            && t.contains("set to 0")
-            && t.contains("was 140000")),
-        "the before/after pair is reported: {texts:?}"
-    );
-
-    // Nothing targeted is a refusal, and still names the state of the system.
-    world.objects.add_components(&7415, TargetRef(None));
-    let texts = run(&mut world, "full_vitality", &mut gm_rx);
-    assert!(
-        texts
-            .iter()
-            .any(|t| t.contains("Vitality is enabled") && t.contains("Target not found")),
-        "the no-target refusal names the state too: {texts:?}"
-    );
-}
-
 /// The main menu's "Find" button is `admin_find_character $qbox`. An empty box
 /// with a player targeted searches for *them*, the same quick-box fallback
 /// `//list_spawns` uses; with nothing targeted it still answers with Java's
@@ -966,10 +836,7 @@ fn the_class_menus_offer_the_classes_that_are_left() {
     let mut page = |world: &mut World, command: &str| -> String {
         drain(&mut rx);
         gm(world, 1, command);
-        drain(&mut rx)
-            .iter()
-            .find_map(|p| decode_npc_html(p))
-            .unwrap_or_else(|| panic!("//{command} opens a page"))
+        served_html(&mut rx).unwrap_or_else(|| panic!("//{command} opens a page"))
     };
 
     for awakening in [false, true] {

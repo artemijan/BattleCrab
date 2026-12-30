@@ -29,45 +29,31 @@ fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
     assert_eq!((pet.level, pet.exp), (2, 5_000));
 }
 
-/// A partial-power resurrection restores proportionally.
+/// Resurrection hands back its power's share of what death took, and consumes
+/// the record, so a second revive restores nothing.
 #[test]
-fn a_partial_resurrection_restores_part_of_the_loss() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    let before_death = pet_exp(&world, pet_oid);
+fn resurrection_restores_a_share_of_the_lost_experience_once() {
+    for (power, share) in [(100.0, 1.0), (50.0, 0.5)] {
+        let (mut world, _db, _l) = servitor_world();
+        let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+        let pet_oid = summoned_pet(&mut world);
+        add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
+        let before_death = pet_exp(&world, pet_oid);
 
-    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    let after_death = pet_exp(&world, pet_oid);
-    let lost = before_death - after_death;
+        crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
+        let after_death = pet_exp(&world, pet_oid);
+        let lost = before_death - after_death;
+        assert!(lost > 0);
 
-    pet_restore_exp(&mut world, pet_oid, 50.0);
-    let regained = pet_exp(&world, pet_oid) - after_death;
-    assert_eq!(
-        regained,
-        (lost as f64 * 0.5).round() as i64,
-        "half the loss came back"
-    );
-}
-
-/// Slice 7 deferred this branch because a pet could not yet be stored dead.
-/// It can now: a pet saved with `curHp < 1` comes back as a corpse rather
-/// than silently alive at 0 HP.
-#[test]
-fn a_pet_stored_dead_is_restored_dead() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    wolf_with_exp_curve(&mut world);
-    put_saved(&mut world, saved_row(collar, 1, 0, 100, 0.0));
-    park_collar(&mut world, collar);
-
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    assert!(
-        world.vitals(pet_oid).dead,
-        "a pet stored with no HP comes back dead"
-    );
+        for revive in ["first", "second"] {
+            pet_restore_exp(&mut world, pet_oid, power);
+            assert_eq!(
+                pet_exp(&world, pet_oid) - after_death,
+                (lost as f64 * share).round() as i64,
+                "{power} %, {revive} revive"
+            );
+        }
+    }
 }
 
 /// A pet at the cap still has a band above it: its exp stops one short of the
@@ -93,58 +79,35 @@ fn a_pet_at_the_cap_loses_its_share_on_death() {
 // ---------------------------------------------------------------------------
 
 /// Casting a resurrection on a dead pet puts the dialog in front of its
-/// **owner** — Java's `effected.getActingPlayer().reviveRequest(…, isPet, …)`.
+/// **owner** (Java's `effected.getActingPlayer().reviveRequest(…, isPet, …)`);
+/// a live pet is no target. Declining leaves the pet dead and, as for a
+/// player, consumes the proposal so it can be offered again.
 #[test]
-fn reviving_a_pet_asks_its_owner() {
+fn reviving_a_dead_pet_asks_its_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
+
+    offer_pet_revival(&mut world, pet_oid);
+    assert!(
+        world.player(OWNER).revive_request.is_none(),
+        "the pet lives"
+    );
+
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-
-    let reviver = OWNER + 5;
-    let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
-    crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
-
+    offer_pet_revival(&mut world, pet_oid);
     let req = world.player(OWNER).revive_request;
     let req = req.expect("the owner holds the proposal, not the pet");
     assert!(req.is_pet, "and it is flagged as a pet revival");
-}
 
-/// Declining leaves the pet dead — and, as for a player, consumes the
-/// proposal so it can be offered again.
-#[test]
-fn declining_leaves_the_pet_dead() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-
-    let reviver = OWNER + 5;
-    let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
-    crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
     assert!(crate::game_loop::death::handle_revive_answer(
         &mut world, OWNER, false
     ));
-
     assert!(world.vitals(pet_oid).dead, "still dead");
     assert!(
         world.player(OWNER).revive_request.is_none(),
         "the proposal was consumed either way"
     );
-}
-
-/// A live pet is not a resurrection target.
-#[test]
-fn a_living_pet_is_not_proposed_for_resurrection() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-
-    let reviver = OWNER + 5;
-    let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
-    crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
-    assert!(world.player(OWNER).revive_request.is_none());
 }
 
 /// Reviving the pet must not revive the *owner*: one field on the player
@@ -156,15 +119,9 @@ fn a_pet_revival_does_not_revive_the_owner() {
     let pet_oid = summoned_pet(&mut world);
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     // Kill the owner too, so "did the wrong one revive?" is answerable.
-    world
-        .objects
-        .get_component_mut::<Vitals>(&OWNER)
-        .unwrap()
-        .dead = true;
+    world.vitals_mut(OWNER).dead = true;
 
-    let reviver = OWNER + 5;
-    let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
-    crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
+    offer_pet_revival(&mut world, pet_oid);
     crate::game_loop::death::handle_revive_answer(&mut world, OWNER, true);
 
     assert!(!world.vitals(pet_oid).dead, "the pet came back");
@@ -175,65 +132,59 @@ fn a_pet_revival_does_not_revive_the_owner() {
 // Pet corpse decay (slice 16)
 // ---------------------------------------------------------------------------
 
-fn owner_has(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&OWNER)
-        .map(|inv| inv.count_of(item_id))
-        .unwrap_or(0)
-}
-
 /// Letting a dead pet rot **destroys it permanently**: the collar is consumed
-/// and the saved row goes with it. Java `Summon.onDecay` → `Pet.deleteMe` →
-/// `destroyControlItem`.
+/// (`destroyControlItem` tells the owner) and the saved row goes with it. Java
+/// `Summon.onDecay` → `Pet.deleteMe`. `_inventory.transferItemsToOwner()` runs
+/// **before** that and moves the items themselves, so the pet's cargo comes
+/// back, enchants intact.
 #[test]
-fn a_decayed_pet_corpse_destroys_the_collar_and_the_row() {
+fn a_decayed_pet_loses_its_collar_and_hands_its_bag_back() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    wolf_with_exp_curve(&mut world);
-    park_collar(&mut world, collar);
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
-    assert_eq!(owner_has(&world, WOLF_COLLAR), 1);
-
-    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
-
-    assert_eq!(owner_has(&world, WOLF_COLLAR), 0, "the collar was consumed");
-    assert!(
-        !world.comp::<PlayerPets>(OWNER).0.contains_key(&collar),
-        "and the saved row went with it"
-    );
-    assert!(pet_of(&world, OWNER).is_none(), "the owner has no pet");
-}
-
-/// `_inventory.transferItemsToOwner()` runs **before** the collar is
-/// destroyed, so what the pet was carrying is handed back rather than lost.
-#[test]
-fn a_decayed_pet_hands_its_inventory_back() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    wolf_with_exp_curve(&mut world);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register_food(&mut world, 100);
-    park_collar(&mut world, collar);
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    let pet_oid = summoned_pet(&mut world);
+    let collar = world.comp::<PetOf>(pet_oid).collar_object_id;
     put_food_in_pet(&mut world, 4);
+    let armour = give_pet_item(&mut world, 7_200_050, 3891, 1);
+    world
+        .comp_mut::<PetInventory>(OWNER)
+        .0
+        .set_item_enchant(armour, 4);
+    crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
+    assert!(world.comp::<PlayerPets>(OWNER).0.contains_key(&collar));
+    assert_eq!(item_count(&world, OWNER, WOLF_COLLAR), 1);
     assert_eq!(
-        owner_has(&world, WOLF_FOOD),
+        item_count(&world, OWNER, WOLF_FOOD),
         0,
         "the food is in the pet's bag, not the owner's"
     );
 
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
+    drain(&mut rx);
     crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     assert_eq!(
-        owner_has(&world, WOLF_FOOD),
-        4,
-        "the pet's cargo came back to the owner"
+        item_count(&world, OWNER, WOLF_COLLAR),
+        0,
+        "the collar was consumed"
     );
+    let expected = server_packets::system_message_with(
+        server_packets::sm_ids::S1_DISAPPEARED,
+        &[server_packets::SmParam::ItemName(WOLF_COLLAR)],
+    );
+    assert!(drain(&mut rx).contains(&expected), "S1_DISAPPEARED(collar)");
+    assert!(
+        !world.comp::<PlayerPets>(OWNER).0.contains_key(&collar),
+        "and the saved row went with it"
+    );
+    assert!(pet_of(&world, OWNER).is_none(), "the owner has no pet");
+
+    assert_eq!(item_count(&world, OWNER, WOLF_FOOD), 4, "the cargo is back");
+    let back = world
+        .bag(OWNER)
+        .first_of_item(3891)
+        .expect("the armour is with the owner");
+    assert_eq!(back.enchant_level, 4, "enchant intact");
     assert_eq!(
         world.comp::<PetInventory>(OWNER).0.items().len(),
         0,
@@ -247,21 +198,20 @@ fn a_decayed_pet_hands_its_inventory_back() {
 fn resurrecting_before_decay_saves_the_pet() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    wolf_with_exp_curve(&mut world);
-    park_collar(&mut world, collar);
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
+    let pet_oid = summoned_pet(&mut world);
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
 
-    let reviver = OWNER + 5;
-    let _rx2 = ingame_caster(&mut world, CID + 5, reviver, 50, 0);
-    crate::game_loop::death::revive_request(&mut world, reviver, pet_oid, 100, 70, 70, 0, 1016, 0);
+    offer_pet_revival(&mut world, pet_oid);
     crate::game_loop::death::handle_revive_answer(&mut world, OWNER, true);
 
     // The decay task fires regardless; it must be a no-op now.
     crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
-    assert_eq!(owner_has(&world, WOLF_COLLAR), 1, "the collar survived");
+    assert_eq!(
+        item_count(&world, OWNER, WOLF_COLLAR),
+        1,
+        "the collar survived"
+    );
     assert!(pet_of(&world, OWNER).is_some(), "and so did the pet");
 }
 
@@ -271,18 +221,17 @@ fn resurrecting_before_decay_saves_the_pet() {
 fn a_decayed_servitor_does_not_take_the_pet_path() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    give_collar(&mut world);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
 
     crate::game_loop::npc::death::npc_do_die(&mut world, servitor, OWNER);
     crate::game_loop::npc::death::handle_npc_decay(&mut world, servitor);
 
     assert_eq!(
-        owner_has(&world, WOLF_COLLAR),
+        item_count(&world, OWNER, WOLF_COLLAR),
         1,
         "an unrelated collar is untouched"
     );
-    let _ = collar;
 }
 
 // ---------------------------------------------------------------------------
@@ -419,38 +368,4 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
         [server_packets::sm_ids::RESURRECTION_HAS_ALREADY_BEEN_PROPOSED]
     );
     assert!(propose(false).is_ok(), "a prompt for the owner themselves");
-}
-
-/// `transferItemsToOwner` moves the items themselves, so an enchant survives
-/// the pet's decay; `destroyControlItem` tells the owner the collar is gone.
-#[test]
-fn a_decayed_pet_hands_back_enchanted_items_and_announces_the_collar() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    wolf_with_exp_curve(&mut world);
-    park_collar(&mut world, collar);
-    let pet_oid = summon_pet(&mut world, OWNER).unwrap();
-    {
-        let World { data, objects, .. } = &mut world;
-        let bag = &mut objects.get_component_mut::<PetInventory>(&OWNER).unwrap().0;
-        let oid = bag.add_item(&data.item_data, 7_200_050, 3891, 1);
-        bag.set_item_enchant(oid, 4);
-    }
-
-    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    drain(&mut rx);
-    crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
-
-    let back = world
-        .bag(OWNER)
-        .first_of_item(3891)
-        .copied()
-        .expect("the item is with the owner");
-    assert_eq!(back.enchant_level, 4, "enchant intact");
-    let expected = server_packets::system_message_with(
-        server_packets::sm_ids::S1_DISAPPEARED,
-        &[server_packets::SmParam::ItemName(WOLF_COLLAR)],
-    );
-    assert!(drain(&mut rx).contains(&expected), "S1_DISAPPEARED(collar)");
 }

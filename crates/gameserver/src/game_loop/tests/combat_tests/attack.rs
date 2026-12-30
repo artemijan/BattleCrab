@@ -41,15 +41,11 @@ fn action_on_monster_colors_target_and_never_talks() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     let after = drain(&mut rx);
     assert!(
-        after
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
+        has_opcode(&after, server_packets::opcodes::MOVE_TO_PAWN),
         "second click starts the attack and walks the out-of-range monster down"
     );
     assert!(
-        !after
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
+        !has_opcode(&after, server_packets::opcodes::NPC_HTML_MESSAGE),
         "no chat window from a monster"
     );
 }
@@ -77,14 +73,7 @@ fn a_swing_that_lands_by_day_misses_at_night() {
         let npc_oid = NPC_OID + 21;
         // 100 000 HP: the swing must not kill, so the HP delta reads as
         // "landed" or "missed" and nothing else.
-        let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
-        world.npc_regions.insert(extra.1.0, npc_oid);
-        world.objects.spawn(npc_oid, (npc, extra));
-        let cs = data::model::npc_stats::npc_combat_stats(
-            world.data.npc_data.get(40001).unwrap(),
-            &world.data.stat_bonus,
-        );
-        world.objects.add_components(&npc_oid, cs);
+        spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
 
         handle_action(&mut world, 1, &action_body(npc_oid, 0));
         drain(&mut a_rx);
@@ -144,14 +133,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 30;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 20, 0, 0, 100_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 20, 0, 100_000);
 
     // The first Ctrl-click with no current target: selects only.
     let ctrl_click = [vec![cop::ATTACK], attack_request_body(npc_oid)].concat();
@@ -163,9 +145,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     );
     let packets = drain(&mut a_rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MY_TARGET_SELECTED),
+        has_opcode(&packets, server_packets::opcodes::MY_TARGET_SELECTED),
         "target switch sends MyTargetSelected"
     );
     assert!(
@@ -184,9 +164,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
         "the second Ctrl-click engages the attack intent"
     );
     assert!(
-        drain(&mut a_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK),
+        has_opcode(&drain(&mut a_rx), server_packets::opcodes::ATTACK),
         "Attack broadcast"
     );
 }
@@ -202,14 +180,7 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 33;
     // 200 units away — beyond reach 20 + 0 + 10 = 30.
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 200, 0, 5000);
 
     // Shift-attack the far mob, selected first (a request on an unselected
     // target only selects it): engages, same as a plain click.
@@ -234,16 +205,14 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     );
     let packets = drain(&mut a_rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
+        has_opcode(&packets, server_packets::opcodes::MOVE_TO_PAWN),
         "the chase starts"
     );
     assert!(
-        !packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::YOUR_TARGET_IS_OUT_OF_RANGE),
+        !has_sm(
+            &packets,
+            server_packets::sm_ids::YOUR_TARGET_IS_OUT_OF_RANGE
+        ),
         "and no out-of-range refusal — Java has no melee dontMove to refuse with"
     );
 
@@ -269,14 +238,7 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
     let npc_oid = NPC_OID + 8;
     // 200 units away — beyond reach 20 + 0 + 10 = 30; big HP pool so the
     // monster survives and hits back.
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 200, 0, 5000);
 
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
@@ -284,16 +246,10 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     let packets = drain(&mut a_rx);
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN),
+        has_opcode(&packets, server_packets::opcodes::MOVE_TO_PAWN),
         "out of reach: chase starts, no swing yet"
     );
-    assert!(
-        !packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::ATTACK)
-    );
+    assert!(!has_opcode(&packets, server_packets::opcodes::ATTACK));
 
     // Player run speed 115 u/s over ~170 units ⇒ in reach in ~1.5 s. Force
     // every swing in the window to a plain hit: each non-miss swing rolls
@@ -321,9 +277,7 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
         "aggroed monsters run"
     );
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHANGE_MOVE_TYPE),
+        has_opcode(&packets, server_packets::opcodes::CHANGE_MOVE_TYPE),
         "run-mode broadcast"
     );
     assert!(
@@ -339,10 +293,10 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
         "no CP soak from NPC hits"
     );
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p) == server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2),
+        has_sm(
+            &packets,
+            server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2
+        ),
         "victim damage message"
     );
 }

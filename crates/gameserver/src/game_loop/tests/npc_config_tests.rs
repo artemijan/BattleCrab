@@ -11,11 +11,17 @@ use data::config::npc::NpcConfig;
 use data::model::npc::Npc;
 
 /// `DecayTaskManager.add`: `delay += SPOILED_CORPSE_EXTEND_TIME` when the
-/// corpse is spoiled or seeded. A plain kill gets the template's `corpseTime`;
-/// a spoiled one gets `corpseTime + 10 s`, so the sweeper has time to walk over.
+/// corpse `isSpoiled() || isSeeded()`. A plain kill gets the template's
+/// `corpseTime`; a spoiled one gets `corpseTime + 10 s`, so the sweeper has
+/// time to walk over.
 #[test]
-fn a_spoiled_corpse_outlives_a_plain_one_by_the_configured_extension() {
-    let decay_tick = |spoiled: bool| {
+fn a_spoiled_or_seeded_corpse_lasts_longer_by_the_configured_extension() {
+    let extension = NpcConfig::default().spoiled_corpse_extend_time;
+    for (label, spoiler, seeded, seconds) in [
+        ("plain", 0, false, 20),
+        ("spoiled", 3001, false, 20 + extension),
+        ("seeded", 0, true, 20 + extension),
+    ] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let mut t = data::npc_data::default_template(40901);
         t.type_name = "Monster".into();
@@ -25,46 +31,17 @@ fn a_spoiled_corpse_outlives_a_plain_one_by_the_configured_extension() {
         world.data.npc_data.insert_for_test(t);
         let npc_oid = NPC_OID + 91;
         add_test_npc(&mut world, npc_oid, 40901, "Monster", 5, 10, 0, 0);
-        if spoiled {
-            world.comp_mut::<Npc>(npc_oid).spoiler_object_id = 3001;
-        }
+        let npc = world.comp_mut::<Npc>(npc_oid);
+        npc.spoiler_object_id = spoiler;
+        npc.seeded = seeded;
         crate::game_loop::npc::death::npc_do_die(&mut world, npc_oid, 0);
-        world.comp::<Npc>(npc_oid).decay_at_tick
-    };
-    let plain = decay_tick(false);
-    let spoiled = decay_tick(true);
-    // 10 s of extension at 10 ticks per second.
-    assert_eq!(
-        spoiled - plain,
-        NpcConfig::default().spoiled_corpse_extend_time as u64 * 10,
-        "SpoiledCorpseExtendTime should extend the corpse by exactly its value"
-    );
-    assert_eq!(
-        plain,
-        20 * 10,
-        "a plain corpse gets the template's corpseTime"
-    );
-}
-
-/// A seeded corpse takes the same extension — Java's guard is
-/// `isSpoiled() || isSeeded()`, not spoil alone.
-#[test]
-fn a_seeded_corpse_takes_the_same_extension_as_a_spoiled_one() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut t = data::npc_data::default_template(40902);
-    t.type_name = "Monster".into();
-    t.level = 5;
-    t.base_hp_max = 100.0;
-    t.corpse_time = Some(20);
-    world.data.npc_data.insert_for_test(t);
-    let npc_oid = NPC_OID + 92;
-    add_test_npc(&mut world, npc_oid, 40902, "Monster", 5, 10, 0, 0);
-    world.comp_mut::<Npc>(npc_oid).seeded = true;
-    crate::game_loop::npc::death::npc_do_die(&mut world, npc_oid, 0);
-    assert_eq!(
-        world.comp::<Npc>(npc_oid).decay_at_tick,
-        (20 + NpcConfig::default().spoiled_corpse_extend_time) as u64 * 10
-    );
+        // 10 ticks per second.
+        assert_eq!(
+            world.comp::<Npc>(npc_oid).decay_at_tick,
+            seconds as u64 * 10,
+            "{label}"
+        );
+    }
 }
 
 /// `ConditionPlayerCanSweep`'s third gate:

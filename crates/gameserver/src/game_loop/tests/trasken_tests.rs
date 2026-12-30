@@ -1,7 +1,6 @@
 //! Earth Wyrm Trasken's cave, Daichir at its door, and quest 759.
 
 use super::anakim_and_lilith_tests::gather;
-use super::beleth_tests::living;
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::in_zone;
@@ -51,7 +50,7 @@ fn within(world: &World, zone: i32) -> usize {
     RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
 }
 
-fn status(world: &World) -> i32 {
+fn trasken_status(world: &World) -> i32 {
     grand_boss::status(world, TRASKEN).unwrap()
 }
 
@@ -60,7 +59,7 @@ fn to_trasken(world: &mut World, daichir: i32) -> i32 {
     event(world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(world);
     assert_eq!(within(world, LAIR), RAID.len());
-    assert_eq!(status(world), 2);
+    assert_eq!(trasken_status(world), 2);
     assert_eq!(living(world, TIE).len(), 22, "once, not for everyone");
     let ties = [living(world, TIE), living(world, BIG_TIE)].concat();
     assert_eq!(ties.len(), 41);
@@ -98,7 +97,7 @@ fn faint(world: &mut World, trasken: i32, by: &[i32], at: (i32, i32, i32)) {
 }
 
 #[test]
-fn daichir_lets_a_raid_in() {
+fn daichir_refuses_until_the_raid_is_right() {
     let (mut world, mut rx, daichir) = cave();
     let refusal = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
         drain(rx);
@@ -140,40 +139,39 @@ fn daichir_lets_a_raid_in() {
         .objects
         .has_component::<model::components::combat::Casting>(&tie);
     assert!(casting);
+}
 
-    // Everyone leaves: a quarter of an hour later he can be challenged again,
-    // and the cave's own people are still there.
+/// Everyone leaves: a quarter of an hour later he can be challenged again,
+/// and the cave's own people are still there.
+#[test]
+fn a_cave_left_alone_or_aborted_opens_again() {
+    let (mut world, _rx, daichir) = cave();
+    event(&mut world, daichir, "Daichir", "enterEarthWyrnCave");
+    appear(&mut world);
+    let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182112, -9880, 0);
+    assert!(device.is_some());
     gather(&mut world, SPOT);
     pass(&mut world, 890);
-    assert_eq!(status(&world), 2);
+    assert_eq!(trasken_status(&world), 2);
     pass(&mut world, 21);
-    assert_eq!(status(&world), 0);
+    assert_eq!(trasken_status(&world), 0);
     assert!(living(&world, TIE).is_empty() && living(&world, HEART).is_empty());
     assert_eq!(living(&world, DEVICE).len(), 1);
     // The second fight goes as the first did.
     to_trasken(&mut world, daichir);
     assert!(admin_abort(&mut world).contains("aborted"));
     appear(&mut world);
-    assert_eq!((status(&world), within(&world, LAIR)), (0, 0));
+    assert_eq!((trasken_status(&world), within(&world, LAIR)), (0, 0));
     assert!(living(&world, TRASKEN).is_empty());
     assert!(admin_abort(&mut world).contains("can't"));
 }
 
 #[test]
-fn the_heart_of_trasken_and_q759() {
-    let (mut world, mut rx, daichir) = cave();
-    assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("98 or above"));
-    set_level(&mut world, PLAYER, 99);
-    talk(&mut world, daichir, Q759);
-    event(
-        &mut world,
-        daichir,
-        Q759,
-        "daichir_priest_of_earth_q0759_08.htm",
-    );
-    assert_eq!(quest_cond(&world, PLAYER, Q759), Some(1));
-    give_quest(&mut world, RAID[13], Q759, "1");
-
+fn the_heart_kills_trasken() {
+    let (mut world, _rx, daichir) = cave();
+    for member in [PLAYER, RAID[13]] {
+        give_quest(&mut world, member, Q759, "1");
+    }
     let trasken = to_trasken(&mut world, daichir);
     let far = (CENTER.0 + 1500, CENTER.1, CENTER.2);
     let beside = (CENTER.0 + 500, CENTER.1, CENTER.2);
@@ -197,18 +195,42 @@ fn the_heart_of_trasken_and_q759() {
     pass(&mut world, 6);
     appear(&mut world);
     assert!(living(&world, TRASKEN).is_empty());
-    assert_eq!(status(&world), 3);
+    assert_eq!(trasken_status(&world), 3);
     assert_eq!(within(&world, LAIR), RAID.len());
     assert!(living(&world, LARVA).is_empty());
     // Nothing of the fight goes on.
     pass(&mut world, 600);
     assert!(living(&world, TEREDOR).is_empty());
-    assert_eq!((status(&world), within(&world, LAIR)), (3, RAID.len()));
+    assert_eq!(
+        (trasken_status(&world), within(&world, LAIR)),
+        (3, RAID.len())
+    );
     for member in [PLAYER, RAID[13]] {
         assert_eq!(quest_cond(&world, member, Q759), Some(2));
     }
 
-    set_position(&mut world, PLAYER, SPOT);
+    assert!(admin_respawn(&mut world).contains("has been respawned"));
+    assert_eq!(trasken_status(&world), 0);
+    assert!(living(&world, TRASKEN).is_empty(), "he waits for a raid");
+}
+
+/// Quest 759 around the fight: taken at 98, paid once the wyrm is dead, and
+/// again the next day.
+#[test]
+fn q759_is_a_daily_for_the_wyrms_death() {
+    let (mut world, mut rx, daichir) = cave();
+    assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("98 or above"));
+    set_level(&mut world, PLAYER, 99);
+    talk(&mut world, daichir, Q759);
+    event(
+        &mut world,
+        daichir,
+        Q759,
+        "daichir_priest_of_earth_q0759_08.htm",
+    );
+    assert_eq!(quest_cond(&world, PLAYER, Q759), Some(1));
+
+    give_quest(&mut world, PLAYER, Q759, "2");
     assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("Did it go well"));
     drain(&mut rx);
     event(
@@ -221,10 +243,6 @@ fn the_heart_of_trasken_and_q759() {
     assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("daily quest"));
     new_day(&mut world, Q759);
     assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("Are you ready"));
-
-    assert!(admin_respawn(&mut world).contains("has been respawned"));
-    assert_eq!(status(&world), 0);
-    assert!(living(&world, TRASKEN).is_empty(), "he waits for a raid");
 }
 
 #[test]
@@ -263,7 +281,7 @@ fn trasken_hides_strikes_and_dies_of_blows_too() {
     assert!(vitals.unwrap().cur_hp < f64::from(vitals.unwrap().max_hp) * 0.95);
 
     npc_do_die(&mut world, trasken, PLAYER);
-    assert_eq!(status(&world), 3, "F231");
+    assert_eq!(trasken_status(&world), 3, "F231");
     assert!(world.trasken.is_none());
     pass(&mut world, 60);
     assert!(living(&world, CLOUD).is_empty() && living(&world, HEART).is_empty());
@@ -284,10 +302,10 @@ fn a_raid_too_slow_by_the_heart() {
     appear(&mut world);
     assert_eq!(within(&world, HEART_HALL), 7);
     pass(&mut world, 500);
-    assert_eq!(status(&world), 2);
+    assert_eq!(trasken_status(&world), 2);
     pass(&mut world, 50);
     appear(&mut world);
-    assert_eq!(status(&world), 0);
+    assert_eq!(trasken_status(&world), 0);
     assert_eq!((within(&world, HEART_HALL), within(&world, LAIR)), (0, 0));
     assert!(living(&world, TRASKEN).is_empty());
 }

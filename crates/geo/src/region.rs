@@ -472,29 +472,7 @@ mod tests {
 
     #[test]
     fn flat_complex_and_multilayer_blocks_answer_queries() {
-        // Region image: block 0 flat at z=-100, block 1 complex (all cells
-        // z=48, NSWE_ALL), block 2 multilayer (cell 0 has layers z=0 and
-        // z=1000, rest single-layer z=0), remaining blocks flat z=0.
-        let mut img = Vec::new();
-        img.push(0u8); // flat
-        img.extend_from_slice(&(-100i16).to_le_bytes());
-        img.push(1u8); // complex
-        for _ in 0..BLOCK_CELLS {
-            img.extend_from_slice(&encode_cell(48, NSWE_ALL).to_le_bytes());
-        }
-        img.push(2u8); // multilayer
-        img.push(2u8); // cell 0: two layers
-        img.extend_from_slice(&encode_cell(0, NSWE_ALL).to_le_bytes());
-        img.extend_from_slice(&encode_cell(1000, NSWE_ALL).to_le_bytes());
-        for _ in 1..BLOCK_CELLS {
-            img.push(1u8);
-            img.extend_from_slice(&encode_cell(0, NSWE_ALL).to_le_bytes());
-        }
-        for _ in 3..REGION_BLOCKS {
-            img.push(0u8);
-            img.extend_from_slice(&0i16.to_le_bytes());
-        }
-        let region = Region::from_owned(img).unwrap();
+        let region = Region::from_owned(mixed_region_image()).unwrap();
 
         // Block 0 = geo cells (0..8, 0..8): flat.
         assert_eq!(region.nearest_z(0, 0, 12345), -100);
@@ -520,7 +498,7 @@ mod tests {
         assert_eq!(region.nearest_z(0, 16, 500), 0);
     }
 
-    /// The three-block image the save tests edit: block 0 flat at z=-100,
+    /// An image of three block kinds: block 0 flat at z=-100,
     /// block 1 complex (all cells z=48, open), block 2 multilayer with a
     /// two-layer cell 0 (z=0 and z=1000); the rest flat at z=0.
     fn mixed_region_image() -> Vec<u8> {

@@ -59,8 +59,6 @@ pub(crate) use alliance::{
     handle_dissolve_ally, handle_request_ally_info, handle_request_answer_join_ally,
     handle_request_dismiss_ally, handle_request_join_ally,
 };
-#[cfg(test)]
-pub(crate) use crests::refresh_clan_crest_on_members_for_test;
 
 pub(crate) use clan_skills::{
     add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,

@@ -113,11 +113,6 @@ pub(super) fn remove_crest(world: &mut World, crest_id: i32) {
 /// Sync every online member's denormalized `Player.clan_crest_id` /
 /// `clan_crest_large_id` with the clan and re-broadcast their
 /// UserInfo/CharInfo — `Clan.changeClanCrest`'s `for (member : getOnlineMembers()) broadcastUserInfo()`.
-#[cfg(test)]
-pub(crate) fn refresh_clan_crest_on_members_for_test(world: &mut World, clan_id: i32) {
-    refresh_clan_crest_on_members(world, clan_id);
-}
-
 fn refresh_clan_crest_on_members(world: &mut World, clan_id: i32) {
     let (crest_id, crest_large_id) = world
         .clans
