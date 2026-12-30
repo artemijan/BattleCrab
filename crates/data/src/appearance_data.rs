@@ -457,27 +457,77 @@ fn new_holder(e: &quick_xml::events::BytesStart) -> AppearanceHolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::item_data::template::ItemTemplate;
+
+    fn parse(content: &str) -> AppearanceData {
+        let items = ItemData::from_templates(
+            (1..=4)
+                .map(|item_id| ItemTemplate {
+                    item_id,
+                    ..ItemTemplate::for_test()
+                })
+                .collect(),
+        );
+        let mut data = AppearanceData::default();
+        data.parse(content, &items);
+        data
+    }
 
     #[test]
-    fn loads_the_dist_stones() {
-        let items = crate::dist::items();
-        let data = AppearanceData::load_from(crate::DIST_GAME, items);
-        assert!(data.len() > 1200, "{}", data.len());
-        // Scroll: Modify Weapon (A-grade): NORMAL, weapons of grade A only.
-        let a = data.stone(36576).unwrap();
-        assert_eq!(a.kind, AppearanceType::Normal);
-        assert_eq!(a.target_types, [AppearanceTargetType::Weapon]);
-        assert_eq!(a.crystal_types, [CrystalType::A]);
-        // Metal Pants Appearance Stone: FIXED, legs, look 23449.
-        let pants = data.stone(23494).unwrap();
-        assert_eq!(pants.kind, AppearanceType::Fixed);
-        assert_eq!(pants.visual_id, 23449);
-        assert_eq!(pants.body_parts, [crate::item_data::SLOT_LEGS]);
-        assert!(data.stone(36574).unwrap().crystal_types.len() > 1);
-        let timed = (0..100_000)
-            .filter_map(|id| data.stone(id))
-            .filter(|s| s.life_time_ms == 15 * 86_400_000)
-            .count();
-        assert!(timed > 0);
+    fn a_stone_without_a_grade_takes_what_its_target_allows() {
+        let data = parse(
+            r#"<list>
+            <appearance_stone id="1" type="NORMAL" targetType="WEAPON" />
+            <appearance_stone id="2" type="NORMAL" targetType="ACCESSORY" />
+            <appearance_stone id="3" type="NORMAL" targetType="WEAPON" grade="A" />
+            <appearance_stone id="4" type="RESTORE" />
+            <appearance_stone id="99" type="NORMAL" targetType="WEAPON" />
+            </list>"#,
+        );
+        let grades = |id| &data.stone(id).unwrap().crystal_types;
+        assert_eq!(grades(1).len(), 10);
+        assert!(!grades(1).contains(&CrystalType::None));
+        assert_eq!(grades(2).len(), 11, "accessories may have no grade");
+        assert_eq!(grades(2)[0], CrystalType::None);
+        assert!(!grades(2).contains(&CrystalType::Event));
+        assert_eq!(*grades(3), [CrystalType::A]);
+        assert!(grades(4).is_empty(), "no target, no grades");
+        assert!(data.stone(99).is_none(), "no such item");
+    }
+
+    /// The child elements add to the attributes, and the lists keep the order
+    /// of Java's `EnumSet`s whatever the file's.
+    #[test]
+    fn child_elements_add_grades_targets_parts_and_races() {
+        let data = parse(
+            r#"<list>
+            <appearance_stone id="1" type="FIXED" visualId="70" lifeTime="15days" bodyPart="legs">
+                <grade>S</grade><grade>D</grade><grade>S</grade>
+                <targetType>ARMOR</targetType><targetType>WEAPON</targetType>
+                <bodyPart>chest</bodyPart>
+                <race>HUMAN</race><race>ELF</race>
+                <raceNot>ELF</raceNot>
+                <visual id="71" weaponType="SWORD" handType="ONE_HANDED" magicType="PHYISICAL" />
+            </appearance_stone>
+            </list>"#,
+        );
+        let stone = data.stone(1).unwrap();
+        assert_eq!((stone.kind, stone.visual_id), (AppearanceType::Fixed, 70));
+        assert_eq!(stone.life_time_ms, 15 * 86_400_000);
+        assert_eq!(stone.crystal_types, [CrystalType::D, CrystalType::S]);
+        assert_eq!(stone.first_target(), Some(AppearanceTargetType::Weapon));
+        assert_eq!(
+            stone.body_parts,
+            [crate::item_data::SLOT_LEGS, crate::item_data::SLOT_CHEST]
+        );
+        assert!(stone.allows_race(Race::Human as i32));
+        assert!(!stone.allows_race(Race::Elf as i32), "raceNot wins");
+        assert!(!stone.allows_race(Race::Orc as i32), "not on the list");
+        let look = stone.visuals[0];
+        assert_eq!(look.visual_id, 71);
+        assert_eq!(look.weapon_type, WeaponType::Sword);
+        assert_eq!(look.hand_type, HandType::OneHanded);
+        assert_eq!(look.magic_type, MagicType::Physical);
+        assert_eq!(look.body_part, crate::item_data::SLOT_NONE);
     }
 }

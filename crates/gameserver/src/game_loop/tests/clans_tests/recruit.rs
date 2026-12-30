@@ -229,6 +229,39 @@ fn recruit_board_register_update_remove_and_search() {
     assert_eq!(r.read_i32().unwrap(), 3);
     assert_eq!(r.read_string().unwrap(), "LookingForMembers");
 
+    // A listed clan cannot register a second time, only update its row.
+    let row = |world: &World| {
+        let r = &world.recruit_clans[&5000];
+        (
+            r.karma,
+            r.information.clone(),
+            r.detailed_information.clone(),
+        )
+    };
+    let before = row(&world);
+    drain_db(&mut db_rx);
+    clans::handle_request_pledge_recruit_board_access(
+        &mut world,
+        1,
+        &board_access_body(1, 4, "Second", "Registration", 1, 0),
+    );
+    assert_eq!(row(&world), before, "the second registration is refused");
+    assert!(drain_db(&mut db_rx).is_empty());
+    clans::handle_request_pledge_recruit_board_access(
+        &mut world,
+        1,
+        &board_access_body(2, 5, "Updated", "New details", 1, 0),
+    );
+    assert_eq!(
+        row(&world),
+        (5, "Updated".to_string(), "New details".to_string())
+    );
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::UpdatePledgeRecruit { clan_id: 5000, karma: 5, information, .. }
+            if information == "Updated"
+    )));
+
     // ApplyInfo now answers ORDERED for the leader.
     clans::handle_request_pledge_recruit_apply_info(&world, 1);
     let apply = drain(&mut a_rx)

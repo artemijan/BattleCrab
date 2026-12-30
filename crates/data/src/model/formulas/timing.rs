@@ -241,54 +241,26 @@ mod tests {
         assert_eq!(calculate_time_between_attacks(1_000_000), 50);
     }
 
-    /// Melee time-to-hit fractions (0.644 / 0.735 two-handed).
+    /// `calculateTimeToHit` over a 1666 ms swing, by weapon kind.
     #[test]
-    fn time_to_hit_fractions() {
-        use crate::item_data::kinds::WeaponType;
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Sword, false, false),
-            1072
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Sword, true, false),
-            1224
-        );
-    }
-
-    /// Round 8: `calculateTimeToHit`'s ranged and dual arms. A 1666 ms swing
-    /// lands a bow shot at `(int) (1666 × 0.95)` = 1582 (two-handed or not),
-    /// and a dual's hits at `(int) (1666 × 0.2726)` = 454 and
-    /// `(int) (1666 × 0.6)` = 999; a pole keeps the two-handed 0.735.
-    #[test]
-    fn time_to_hit_ranged_and_dual_arms() {
-        use crate::item_data::kinds::WeaponType;
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Bow, true, false),
-            1582
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Crossbow, false, false),
-            1582
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::TwoHandCrossbow, true, false),
-            1582
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Dual, true, false),
-            454
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::DualDagger, true, true),
-            999
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Pole, true, false),
-            1224
-        );
-        assert_eq!(
-            calculate_time_to_hit(1666, WeaponType::Fist, false, false),
-            1072
-        );
+    fn time_to_hit_by_weapon_kind() {
+        use crate::item_data::kinds::WeaponType as W;
+        for (weapon, two_handed, second_hit, ms) in [
+            (W::Sword, false, false, 1072), // 0.644
+            (W::Fist, false, false, 1072),
+            (W::Sword, true, false, 1224), // 0.735
+            (W::Pole, true, false, 1224),
+            (W::Bow, true, false, 1582), // 0.95, two-handed or not
+            (W::Crossbow, false, false, 1582),
+            (W::TwoHandCrossbow, true, false, 1582),
+            (W::Dual, true, false, 454), // 0.2726, then 0.6
+            (W::DualDagger, true, true, 999),
+        ] {
+            assert_eq!(
+                calculate_time_to_hit(1666, weapon, two_handed, second_hit),
+                ms,
+                "{weapon:?}, two-handed {two_handed}, second hit {second_hit}"
+            );
+        }
     }
 }

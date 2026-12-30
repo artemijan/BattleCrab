@@ -226,11 +226,11 @@ fn vitality_doubles_awarded_exp_and_reports_the_bonus() {
 
     // SM params: [finalExp, expBonus, finalSp, spBonus] — the bonus half is
     // the surplus over base, i.e. 1000 exp / 100 sp.
-    let packets = drain(&mut out);
-    assert!(has_sm(
-        &packets,
-        sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4
-    ));
+    let expected = server_packets::system_message_with(
+        sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4,
+        &[2000, 1000, 200, 100].map(server_packets::SmParam::Long),
+    );
+    assert!(drain(&mut out).contains(&expected));
 
     // Drained pool: the same call now pays base only.
     set_points(&mut world, OID, 0);
@@ -341,7 +341,7 @@ fn a_raid_minion_is_charged_at_the_boss_divisor() {
 }
 
 /// A real kill drains the killer's pool through the full `calculate_rewards`
-/// path, and the drained pool then stops doubling the reward.
+/// path: 5000 exp, before the vitality bonus, costs 5 points.
 #[test]
 fn killing_a_monster_drains_vitality() {
     let (mut world, _tx, _rx, _l) = vitality_world();
@@ -371,8 +371,5 @@ fn killing_a_monster_drains_vitality() {
         .cur_hp = 1.0;
     crate::game_loop::npc::death::npc_do_die(&mut world, NPC_OID, OID);
 
-    assert!(
-        vitality_of(&world, OID) < 10_000,
-        "the kill should have spent vitality"
-    );
+    assert_eq!(vitality_of(&world, OID), 10_000 - 5);
 }

@@ -36,13 +36,15 @@ pub struct ClanMasteryData {
 
 impl ClanMasteryData {
     pub fn load_from(file_path: &str, skills: &SkillData) -> Self {
-        let full_path = format!("{file_path}{CLAN_MASTERY_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("ClanMasteryData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
+        Self::parse_str(
+            &crate::xml::read_required("ClanMasteryData", file_path, CLAN_MASTERY_FILE),
+            skills,
+        )
+    }
+
+    fn parse_str(content: &str, skills: &SkillData) -> Self {
         let mut masteries = BTreeMap::new();
-        'nodes: for event in xml::events(&content) {
+        'nodes: for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
@@ -113,23 +115,36 @@ impl ClanMasteryData {
 
 #[cfg(test)]
 mod tests {
-    use crate::dist;
+    use super::*;
+    use crate::model::skill::Skill;
 
-    /// All 16 nodes resolve against the dist skills; node 4 has both
-    /// prerequisites and four skills, node 11 a single skill.
+    /// One missing skill drops the whole node; skills 2 to 4 are optional, and
+    /// the nodes come out by id.
     #[test]
-    fn loads_the_dist_tree() {
-        let d = &dist::game_data().clan_masteries;
-        assert_eq!(d.len(), 16);
-        let m4 = d.get(4).unwrap();
-        assert_eq!(
-            m4.skills,
-            vec![(19543, 4), (19544, 4), (19545, 4), (19008, 1)]
+    fn a_node_needs_all_the_skills_it_names() {
+        let mut skills = SkillData::empty();
+        for id in [10, 20] {
+            skills.insert_for_test(Skill {
+                id,
+                level: 1,
+                ..Default::default()
+            });
+        }
+        let d = ClanMasteryData::parse_str(
+            r#"<list>
+            <clan mastery="3" skill1Id="10" skill1Level="1" skill3Id="20" skill3Level="1"
+                clanLevel="5" previousMastery="1" previousMasteryAlt="2" />
+            <clan mastery="1" skill1Id="20" skill1Level="1" skill2Id="0" />
+            <clan mastery="2" skill1Id="10" skill1Level="1" skill2Id="99" skill2Level="1" />
+            <clan mastery="4" clanLevel="5" />
+            </list>"#,
+            &skills,
         );
-        assert_eq!((m4.clan_level, m4.clan_reputation), (11, 50_000));
-        assert_eq!((m4.previous_mastery, m4.previous_mastery_alt), (9, 14));
-        assert_eq!(d.get(11).unwrap().skills, vec![(19534, 2)]);
         let ids: Vec<i32> = d.masteries().map(|m| m.id).collect();
-        assert_eq!(ids, (1..=16).collect::<Vec<_>>());
+        assert_eq!(ids, [1, 3], "2 names a missing skill, 4 none at all");
+        let node = d.get(3).unwrap();
+        assert_eq!(node.skills, [(10, 1), (20, 1)]);
+        assert_eq!((node.previous_mastery, node.previous_mastery_alt), (1, 2));
+        assert_eq!(d.get(1).unwrap().skills, [(20, 1)]);
     }
 }

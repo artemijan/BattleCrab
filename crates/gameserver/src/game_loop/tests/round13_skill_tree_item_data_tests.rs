@@ -477,9 +477,22 @@ fn a_protected_row_decays_once_player_drops_do() {
         &mut world,
         &[ground_row(1, -1, false), ground_row(2, -1, true)],
     );
+    // The rows come back under fresh object ids, which `stored_ground_items`
+    // maps to the stored ones.
+    let decaying: Vec<i32> = world
+        .scheduler
+        .pending_tasks_for_test()
+        .into_iter()
+        .map(|task| match task {
+            crate::game_loop::scheduler::ScheduledTask::GroundItemDecay { item_object_id } => {
+                world.stored_ground_items[&item_object_id]
+            }
+            other => panic!("unexpected task {other:?}"),
+        })
+        .collect();
     assert_eq!(
-        world.scheduler.pending_ticks_for_test().len(),
-        1,
+        decaying,
+        [1],
         "the plain row decays, the equipable one stays protected"
     );
 }

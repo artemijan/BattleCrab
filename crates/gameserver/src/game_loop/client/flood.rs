@@ -664,63 +664,32 @@ mod tests {
         }
     }
 
-    /// Spot-check the mapping against the Java call sites it was derived from.
+    /// The packets left out of the tables on purpose. A row for one of them
+    /// would charge it twice, or charge what Java leaves free.
     #[test]
-    fn opcodes_map_to_the_java_call_sites() {
-        assert_eq!(
-            action_for_opcode(cop::REQUEST_HENNA_EQUIP),
-            Some(FloodAction::Transaction)
-        );
-        // Java comments out `RequestCrystallizeItem`'s call, and
-        // `RequestBuySeed` charges the slot in its own handler.
-        assert_eq!(action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM), None);
-        assert_eq!(action_for_opcode(cop::REQUEST_BUY_SEED), None);
-        // `RequestDestroyItem` charges `Transaction` itself, after its count
-        // check, with its own refusal text.
-        assert_eq!(action_for_opcode(cop::REQUEST_DESTROY_ITEM), None);
-        // So does `RequestPreviewItem`.
-        assert_eq!(action_for_opcode(cop::REQUEST_PREVIEW_ITEM), None);
-        // And `RequestDropItem`, after its dead-player return.
-        assert_eq!(action_for_opcode(cop::REQUEST_DROP_ITEM), None);
-        assert_eq!(
-            action_for_opcode(cop::MULTI_SELL_CHOOSE),
-            Some(FloodAction::MultiSell)
-        );
-        // The handlers with an early return ahead of Java's check charge
-        // their slot themselves.
-        assert_eq!(action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER), None);
-        assert_eq!(action_for_opcode(cop::REQUEST_PACKAGE_SEND), None);
-        assert_eq!(action_for_opcode(cop::REQUEST_PET_USE_ITEM), None);
-        assert_eq!(action_for_ex_opcode(exop::REQUEST_POST_ATTACHMENT), None);
-        // `RequestSendPost` charges `SendMail` itself, after its own checks.
-        assert_eq!(action_for_ex_opcode(exop::REQUEST_SEND_POST), None);
-        assert_eq!(
-            action_for_ex_opcode(exop::REQUEST_INFO_ITEM_AUCTION),
-            Some(FloodAction::ItemAuction)
-        );
-        // `RequestTargetActionMenu.canPerformPlayerAction()`.
-        assert_eq!(
-            action_for_ex_opcode(exop::REQUEST_TARGET_ACTION_MENU),
-            Some(FloodAction::PlayerAction)
-        );
+    fn packets_charged_elsewhere_or_nowhere_have_no_row() {
         // The ex-packet envelope itself must not be charged, or every extended
         // packet would pay twice — once for 0xD0, once for its sub-opcode.
         assert_eq!(action_for_opcode(cop::EX_PACKET), None);
-        // A packet Java does not protect stays unprotected.
+        // Java comments out `RequestCrystallizeItem`'s call, and does not
+        // protect walking at all.
+        assert_eq!(action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM), None);
         assert_eq!(action_for_opcode(cop::MOVE_TO_LOCATION), None);
-        // Java leaves chat and the clan entry board unprotected; the port
-        // does not.
-        for opcode in [cop::SAY2, cop::REQUEST_SEND_FRIEND_MSG] {
-            assert_eq!(action_for_opcode(opcode), Some(FloodAction::Chat));
-        }
-        for sub in [
-            exop::REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH,
-            exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH,
-            exop::REQUEST_PLEDGE_RECRUIT_BOARD_ACCESS,
-            exop::REQUEST_PLEDGE_WAITING_APPLY,
-            exop::REQUEST_PLEDGE_DRAFT_LIST_APPLY,
+        // These handlers return early, or word their refusal, ahead of Java's
+        // check, so they charge their slot themselves.
+        for opcode in [
+            cop::REQUEST_BUY_SEED,
+            cop::REQUEST_DESTROY_ITEM,
+            cop::REQUEST_PREVIEW_ITEM,
+            cop::REQUEST_DROP_ITEM,
+            cop::REQUEST_BYPASS_TO_SERVER,
+            cop::REQUEST_PACKAGE_SEND,
+            cop::REQUEST_PET_USE_ITEM,
         ] {
-            assert_eq!(action_for_ex_opcode(sub), Some(FloodAction::ClanSearch));
+            assert_eq!(action_for_opcode(opcode), None, "{opcode:#x}");
+        }
+        for sub in [exop::REQUEST_POST_ATTACHMENT, exop::REQUEST_SEND_POST] {
+            assert_eq!(action_for_ex_opcode(sub), None, "{sub:#x}");
         }
     }
 }

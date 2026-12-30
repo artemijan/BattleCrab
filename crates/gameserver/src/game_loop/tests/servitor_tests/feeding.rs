@@ -334,7 +334,7 @@ fn the_real_wolf_food_skill_parses_its_feed_value() {
 #[test]
 fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
@@ -357,17 +357,25 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
         // ("Master"), not 70 — a level-70 GM is refused.
         .access_level = 100;
     world.objects.add_components(&OWNER, TargetRef(Some(pet)));
+    drain(&mut rx);
     crate::game_loop::admin::use_admin_command(&mut world, CID, "admin_fullfood", false);
 
     let p = world.objects.get_component::<PetOf>(&pet).unwrap();
     assert_eq!(p.fed, p.max_fed, "the bar is filled to max");
+    let refused = server_packets::sm_ids::INVALID_TARGET;
+    assert!(!has_system_message(&drain(&mut rx), refused));
 
     // A servitor is not a pet: the command must not touch it.
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
     world
         .objects
         .add_components(&OWNER, TargetRef(Some(servitor)));
+    drain(&mut rx);
     crate::game_loop::admin::use_admin_command(&mut world, CID, "admin_fullfood", false);
+    assert!(
+        has_system_message(&drain(&mut rx), refused),
+        "a servitor is refused"
+    );
     assert!(
         !world.objects.has_component::<PetOf>(&servitor),
         "a servitor never grows a food bar from //fullfood"
@@ -451,9 +459,10 @@ fn a_starving_pet_ignores_its_owner() {
 
     assert_eq!(hate_on(&world, pet, FOE), 0.0, "the order is refused");
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE),
+        has_system_message(
+            &drain(&mut rx),
+            server_packets::sm_ids::WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET
+        ),
         "and the owner is told why"
     );
 }

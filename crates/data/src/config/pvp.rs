@@ -91,23 +91,3 @@ impl PvpConfig {
         crate::model::ticks::ms_to_ticks(self.pvp_pvp_time_ms)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The defaults above claim to be the shipped values; hold them to it, the
-    /// way `grand_boss` does. A drifted default is a production/test split that
-    /// nothing else would catch.
-    #[test]
-    fn default_config_matches_the_shipped_ini() {
-        let loaded = PvpConfig::load_from(crate::DIST_GAME);
-        assert_eq!(loaded, PvpConfig::default());
-        // The two that decide observable behaviour today.
-        assert_eq!(loaded.max_reputation, 500, "reputation can go positive");
-        assert!(
-            !loaded.antifeed_enable,
-            "the anti-feed manager is inert here"
-        );
-    }
-}

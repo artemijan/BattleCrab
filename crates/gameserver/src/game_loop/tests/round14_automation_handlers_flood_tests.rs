@@ -25,30 +25,61 @@ fn says(pkts: &[Vec<u8>], text: &str) -> bool {
 // Flood protectors
 // ---------------------------------------------------------------------------
 
-/// `RequestBuySeed` charges `Transaction` in its own handler; the dispatch
-/// table used to charge it too, so the handler's check landed inside the
-/// window the table had just opened and every purchase was refused.
+/// `RequestBuySeed` charges `Transaction` in its own handler, once: the first
+/// purchase of a window goes through to the handler, the next is refused in
+/// words. The dispatch table used to charge it too, so the handler's check
+/// landed inside the window the table had just opened and every purchase was
+/// refused.
 #[test]
 fn a_seed_purchase_is_charged_once() {
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
+    world.cfg.general.allow_manor = true;
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     drain(&mut rx);
-    assert_eq!(flood::action_for_opcode(cop::REQUEST_BUY_SEED), None);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_BUY_SEED, 0, 0, 0, 0]);
+    // A malformed list, which the handler answers with ActionFailed.
+    let purchase = vec![cop::REQUEST_BUY_SEED, 0, 0, 0, 0];
+    on_packet(&mut world, 1, purchase.clone());
+    let first = drain(&mut rx);
     assert!(
-        !says(&drain(&mut rx), "You are buying seeds too fast!"),
+        !says(&first, "You are buying seeds too fast!"),
         "the first purchase in a window is not refused"
+    );
+    assert!(
+        has_opcode(&first, server_packets::opcodes::ACTION_FAIL),
+        "it reached the handler"
+    );
+
+    on_packet(&mut world, 1, purchase);
+    assert!(
+        says(&drain(&mut rx), "You are buying seeds too fast!"),
+        "the second one in the window is"
     );
 }
 
-/// Java comments out `RequestCrystallizeItem`'s flood check.
+/// Java comments out `RequestCrystallizeItem`'s flood check: with the
+/// `Transaction` window shut, every packet still reaches the handler, which
+/// here answers that no estimate is open.
 #[test]
 fn crystallizing_is_not_flood_protected() {
+    let (mut world, ..) = test_world();
+    set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    assert!(flood::gate(&mut world, 1, FloodAction::Transaction));
+    drain(&mut rx);
+
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_CRYSTALLIZE_ITEM);
+    w.write_i32(12345);
+    w.write_i64(1);
+    let packet = w.into_bytes();
+    on_packet(&mut world, 1, packet.clone());
+    on_packet(&mut world, 1, packet);
+    let answer = server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM;
     assert_eq!(
-        flood::action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM),
-        None
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        [answer, answer]
     );
 }
 
@@ -164,11 +195,26 @@ fn target_of(world: &World) -> Option<i32> {
         .and_then(|t| t.0)
 }
 
-/// Java's pools: auto play every 700 ms, auto use every 300 ms.
+/// Java's pools: the game loop runs auto play every 700 ms and auto use every
+/// 300 ms.
 #[test]
 fn the_two_loops_keep_their_own_cadence() {
-    assert_eq!(play::tick_period(), 7);
-    assert_eq!(use_items::tick_period(), 3);
+    let (mut world, ..) = test_world();
+    let heartbeat = crate::game_loop::watchdog::Heartbeat::default();
+    let (mut plays, mut uses) = (Vec::new(), Vec::new());
+    for tick in 1..=21 {
+        world.tick = tick;
+        let mut steps = Vec::new();
+        crate::game_loop::run_tick_steps(&mut world, &heartbeat, &mut steps);
+        if steps.iter().any(|(name, _)| *name == "auto_play") {
+            plays.push(tick);
+        }
+        if steps.iter().any(|(name, _)| *name == "auto_use") {
+            uses.push(tick);
+        }
+    }
+    assert_eq!(plays, [7, 14, 21]);
+    assert_eq!(uses, [3, 6, 9, 12, 15, 18, 21]);
 }
 
 /// `isTargetModeValid`: a plain `Npc` (invulnerable in Java) is never picked,
@@ -195,12 +241,23 @@ fn an_invulnerable_npc_is_never_a_target() {
 
 /// Java skips only creatures 800 or more units above or below.
 #[test]
-fn a_target_a_few_hundred_units_below_is_still_found() {
-    let (mut world, _rx) = play_world();
-    add_test_npc(&mut world, 4111, 20111, "Monster", 10, 200, 0, -400);
-    set_play(&mut world, |s| s.active = true);
-    play::tick(&mut world);
-    assert_eq!(target_of(&world), Some(4111));
+fn a_target_800_units_above_or_below_is_skipped() {
+    for side in [-1, 1] {
+        let (mut world, _rx) = play_world();
+        set_play(&mut world, |s| s.active = true);
+        add_test_npc(&mut world, 4111, 20111, "Monster", 10, 100, 0, side * 800);
+        play::tick(&mut world);
+        assert_eq!(target_of(&world), None, "at {}", side * 800);
+
+        add_test_npc(&mut world, 4112, 20111, "Monster", 10, 200, 0, side * 799);
+        play::tick(&mut world);
+        assert_eq!(
+            target_of(&world),
+            Some(4112),
+            "the one at {} is taken over the nearer one",
+            side * 799
+        );
+    }
 }
 
 /// A configured auto-play loop stops itself once the feature is off.

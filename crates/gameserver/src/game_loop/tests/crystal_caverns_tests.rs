@@ -130,19 +130,28 @@ fn which_cavern_is_open() {
 
 #[test]
 fn the_portal_shows_the_open_cavern() {
+    // A Saturday, before six in the evening and after (`which_cavern_is_open`).
+    let saturday = 1_797_638_400_000;
+    let evening = saturday + 18 * 3_600_000;
+    let (steam, coral) = (24_230_016, 24_230_018);
     let (mut world, mut all) = seven(99);
+    world.forced_now_millis = Some(saturday);
     let portal = npc_here(&mut world, 33522);
-    drain(&mut all[0]);
-    first_talk(&mut world, portal);
-    assert!(any_html(&mut all[0]).contains("At this time, you can go into"));
-    let light = |cavern| 24230014 + (cavern - 163) * 2;
-    let lit = network::enter_world::event_trigger(light(open_cavern(world.now_millis())), true);
-    drain(&mut all[1]);
-    pass(&mut world, 11);
-    assert!(
-        drain(&mut all[1]).iter().any(|p| p[..] == lit[..]),
-        "F248: for all who stand by"
-    );
+    for (now, lit, dark) in [(saturday, steam, coral), (evening, coral, steam)] {
+        world.forced_now_millis = Some(now);
+        drain(&mut all[0]);
+        first_talk(&mut world, portal);
+        assert!(any_html(&mut all[0]).contains("At this time, you can go into"));
+        drain(&mut all[1]);
+        pass(&mut world, 11);
+        let seen = drain(&mut all[1]);
+        let shines = |trigger| {
+            let on = network::enter_world::event_trigger(trigger, true);
+            seen.iter().any(|p| p[..] == on[..])
+        };
+        assert!(shines(lit), "F248: for all who stand by");
+        assert!(!shines(dark), "the shut cavern's light stays off");
+    }
 }
 
 #[test]

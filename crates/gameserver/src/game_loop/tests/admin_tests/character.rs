@@ -715,8 +715,8 @@ fn admin_remove_exp_sp_reduces() {
     assert_eq!(p.sp, 300, "sp reduced");
 }
 
-/// `//changename` renames the targeted player; a collision with an online name
-/// is rejected.
+/// `//changename` renames the targeted player; a name already in use is
+/// refused, whatever its case, and the GM is told.
 #[test]
 fn admin_changename_renames_target() {
     let (mut world, ..) = admin_world();
@@ -729,6 +729,19 @@ fn admin_changename_renames_target() {
     assert_eq!(
         world.objects.get_component::<Player>(&8904).unwrap().name,
         "Renamed"
+    );
+    drain(&mut gm_rx);
+
+    // `P8903` is the GM's own name.
+    on_packet(&mut world, 1, build_admin("changename p8903"));
+    assert_eq!(
+        world.objects.get_component::<Player>(&8904).unwrap().name,
+        "Renamed",
+        "a taken name is refused"
+    );
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Warning, player p8903 already exists"]
     );
 }
 

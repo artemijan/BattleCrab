@@ -216,25 +216,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loads_the_real_dist_file() {
-        let root = crate::DIST_GAME;
-        let data = FishingData::load_from(root);
-        // The starter bait and its catch table.
-        let bait = data.bait(47547).expect("starter bait");
-        assert_eq!(bait.chance, 40);
-        assert_eq!(bait.time_min, 105000);
-        assert_eq!(bait.catches.len(), 4);
-        assert_eq!(bait.pick_catch(0).unwrap().item_id, 47550); // Ugly Fish (0..70)
-        assert_eq!(bait.pick_catch(95).unwrap().item_id, 47552); // Powerful Fish (95..98)
-        // A time-reducing rod.
-        assert_eq!(
-            data.rod(47557).expect("master rod").reduce_fishing_time,
-            10000
+    fn a_bait_picks_its_catch_by_weight() {
+        let mut data = FishingData::default();
+        data.parse(
+            r#"<list>
+            <xpRate min="2" />
+            <bait itemId="1" chance="40" timeMin="500" waitMin="100" waitMax="300">
+                <catch itemId="10" chance="60" multiplier="3" /><catch itemId="11" chance="30" />
+            </bait>
+            <rod itemId="5" reduceFishingTime="1000" />
+            </list>"#,
         );
-        assert!((data.xp_rate_min - 1.0).abs() < 1e-9); // <xpRate min="1" max="1">
-        // Practice Bait's one 70 % row: rolls 70..99 catch nothing.
-        let practice = data.bait(46737).expect("practice bait");
-        assert_eq!(practice.pick_catch(69).unwrap().item_id, 46736);
-        assert!(practice.pick_catch(70).is_none());
+        let bait = data.bait(1).unwrap();
+        // The rolls past the 90 the two add up to catch nothing.
+        for (roll, want) in [
+            (0, Some(10)),
+            (59, Some(10)),
+            (60, Some(11)),
+            (89, Some(11)),
+            (90, None),
+        ] {
+            assert_eq!(bait.pick_catch(roll).map(|c| c.item_id), want, "{roll}");
+        }
+        assert_eq!(
+            (bait.catches[0].multiplier, bait.catches[1].multiplier),
+            (3, 1)
+        );
+        // A missing maximum is the minimum.
+        assert_eq!((bait.time_min, bait.time_max), (500, 500));
+        assert_eq!((bait.wait_min, bait.wait_max), (100, 300));
+        assert_eq!((data.xp_rate_min, data.xp_rate_max), (2.0, 2.0));
+        assert_eq!(
+            (bait.min_player_level, bait.max_player_level),
+            (1, i32::MAX)
+        );
+        let rod = data.rod(5).unwrap();
+        assert_eq!(rod.reduce_fishing_time, 1000);
+        assert_eq!((rod.xp_multiplier, rod.sp_multiplier), (1.0, 1.0));
     }
 }

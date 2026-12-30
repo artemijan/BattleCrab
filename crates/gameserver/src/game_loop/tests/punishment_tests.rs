@@ -185,43 +185,54 @@ fn a_timed_jail_expires_and_releases_the_player() {
     );
 }
 
+/// `JailZone.onExit`: a jailed player who leaves the zone is told so at once,
+/// and the scheduled `TeleportTask` brings them back 2 s later. One who is
+/// still inside is left where they stand.
 #[test]
 fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     let (mut world, _tx, _rx, _link) = test_world();
     add_jail_zone(&mut world);
-    let _out = ingame_player(&mut world, 1, 3001, JAIL_IN.0, JAIL_IN.1, -2984);
+    // Inside the zone, but further from its middle than a return may land.
+    let inside = (JAIL_IN.0 + 1500, JAIL_IN.1);
+    let mut out = ingame_player(&mut world, 1, 3001, inside.0, inside.1, -2984);
     // Mark jailed directly (jail_character would teleport; we want to place them).
     world
         .objects
         .get_component_mut::<Player>(&3001)
         .unwrap()
         .jailed = true;
+    drain(&mut out);
 
-    // Standing inside the jail zone: keep-in leaves them put.
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
-    assert_near_jail(&world, 3001);
+    advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
+    assert_eq!(pos_xy(&world, 3001), inside);
+    assert!(texts(&drain(&mut out)).is_empty());
 
-    // Step out of the zone: `JailZone.onExit` sends them back 2 s later
-    // (`TeleportTask`), so they are still outside until it fires.
     {
         let p = world.objects.get_component_mut::<Position>(&3001).unwrap();
         p.x = 50_000;
         p.y = 50_000;
     }
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
-    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
-    punishment::handle_jail_return(&mut world, 3001);
+    assert_eq!(texts(&drain(&mut out)).len(), 1, "told at once");
+    advance_ticks(&mut world, JAIL_TELEPORT_TICKS - 1);
+    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000), "not before 2 s");
+    advance_ticks(&mut world, 1);
     assert_near_jail(&world, 3001);
 }
 
+/// A free player who walks out of the jail zone is neither told off nor
+/// brought back.
 #[test]
 fn keep_in_ignores_a_free_player() {
     let (mut world, _tx, _rx, _link) = test_world();
     add_jail_zone(&mut world);
-    let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
-    // Not jailed, standing outside the zone → keep-in does nothing.
+    let mut out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
+    drain(&mut out);
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
+    advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
+    assert!(texts(&drain(&mut out)).is_empty());
 }
 
 #[test]

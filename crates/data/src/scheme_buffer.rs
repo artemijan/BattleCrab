@@ -81,18 +81,27 @@ fn parse(content: &str) -> FxHashMap<i32, i32> {
 mod tests {
     use super::*;
 
-    fn dist() -> String {
-        format!("{}/../../dist/game/", env!("CARGO_MANIFEST_DIR"))
-    }
-
+    /// A buff listed in several categories keeps its highest level, and a row
+    /// missing its level or price is skipped.
     #[test]
-    fn loads_available_buff_levels_from_dist() {
-        let d = SchemeBufferData::load_from(&dist());
-        // Salvation registers every buff at level 1: Concentration (1078)
-        // and Wind Walk (1204) among them.
-        assert_eq!(d.level_of(1078), Some(1), "Concentration level 1");
-        assert_eq!(d.level_of(1204), Some(1), "Wind Walk level 1");
-        assert!(d.contains(1059), "Empower is a registered buffer skill");
-        assert_eq!(d.level_of(999_999), None, "unknown skill has no level");
+    fn a_buff_keeps_the_highest_level_it_is_listed_at() {
+        let d = SchemeBufferData {
+            levels: parse(
+                r#"<list>
+                    <category type="Buffs">
+                        <buff id="1" level="2" price="0" />
+                        <buff id="2" level="1" />
+                        <buff id="3" price="0" />
+                    </category>
+                    <category type="Special">
+                        <buff id="1" level="3" price="0" />
+                        <buff id="1" level="1" price="0" />
+                    </category>
+                </list>"#,
+            ),
+        };
+        assert_eq!(d.level_of(1), Some(3));
+        assert!(!d.contains(2), "no price");
+        assert!(!d.contains(3), "no level");
     }
 }

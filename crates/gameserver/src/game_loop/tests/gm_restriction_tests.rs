@@ -150,34 +150,38 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
     }
 }
 
-/// `GMShowAnnouncerName` (**False** here) appends ` [Name]` to `//announce`,
-/// and Java deliberately leaves `//announce_screen` alone — the screen message
-/// has no room for it and returns before the append.
+/// `GMShowAnnouncerName` appends ` [Name]` to `//announce`, and Java
+/// deliberately leaves `//announce_screen` alone — the screen message has no
+/// room for it and returns before the append.
 #[test]
 fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
-    let mut world = gm_world();
-    world.cfg.general.gm_announcer_name = true;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7307, GM_LEVEL);
-    let mut other_rx = ingame_player(&mut world, 2, 7308, 0, 0, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
+    for (key, announced) in [(true, "hello [P7307]"), (false, "hello")] {
+        let mut world = gm_world();
+        world.cfg.general.gm_announcer_name = key;
+        let _gm_rx = ingame_player_access(&mut world, 1, 7307, GM_LEVEL);
+        let mut other_rx = ingame_player(&mut world, 2, 7308, 0, 0, 0);
+        drain(&mut other_rx);
 
-    // The name as the client reads it: UTF-16LE.
-    let named = |p: &Vec<u8>, text: &str| {
-        let wide: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        p.windows(wide.len()).any(|w| w == wide.as_slice())
-    };
-    on_packet(&mut world, 1, build_admin("announce hello"));
-    let saw = drain(&mut other_rx)
-        .iter()
-        .any(|p| named(p, "hello [P7307]"));
-    assert!(saw, "the announcer's name rides along");
+        on_packet(&mut world, 1, build_admin("announce hello"));
+        let lines: Vec<String> = drain(&mut other_rx)
+            .iter()
+            .filter_map(|p| say_line(p))
+            .map(|(_, text)| text)
+            .collect();
+        assert_eq!(lines, [announced], "GMShowAnnouncerName = {key}");
 
-    // …and the screen variant does not carry it.
-    drain(&mut other_rx);
-    on_packet(&mut world, 1, build_admin("announce_screen hello"));
-    let screen_named = drain(&mut other_rx).iter().any(|p| named(p, "P7307"));
-    assert!(!screen_named, "announce_screen is exempt in Java");
+        // The screen message arrives, and never carries the name.
+        on_packet(&mut world, 1, build_admin("announce_screen hello"));
+        let seen = drain(&mut other_rx);
+        assert!(
+            seen.iter().any(|p| contains_utf16(p, "hello")),
+            "GMShowAnnouncerName = {key}: the screen message is shown"
+        );
+        assert!(
+            !seen.iter().any(|p| contains_utf16(p, "P7307")),
+            "announce_screen is exempt in Java"
+        );
+    }
 }
 
 /// `UseSuperHasteAsGMSpeed` (**False** here) makes `//gmspeed <n>` forward to
@@ -198,8 +202,28 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
         "the fixed run speed is what //gmspeed changes"
     );
 
-    // On: it forwards, so the multiplier is untouched and a buff lands instead.
+    // On: it forwards, so the multiplier is untouched and the super-haste
+    // skill lands instead, at the level the argument names.
+    /// `AdminSuperHaste.SUPER_HASTE_ID`.
+    const SUPER_HASTE: i32 = 7029;
     let mut world = gm_world();
+    for level in 1..=4 {
+        world.data.skill_data.insert_for_test(Skill {
+            id: SUPER_HASTE,
+            level,
+            abnormal_time: 600,
+            abnormal_level: level,
+            abnormal_type: "SPEED_UP_SPECIAL".into(),
+            effects: vec![data::model::skill::effects::SkillEffect::StatModifier(
+                data::model::skill::effects::StatModifierEffect {
+                    stat: Stat::RunSpeed,
+                    amount: 100.0,
+                    ..test_stat_modifier_effect()
+                },
+            )],
+            ..cast_test_base_skill()
+        });
+    }
     world.cfg.general.use_super_haste_as_gm_speed = true;
     let _rx = ingame_player_access(&mut world, 1, 7310, GM_LEVEL);
     on_packet(&mut world, 1, build_admin("gmspeed 3"));
@@ -210,6 +234,17 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
             .is_some_and(|m| m.fixed.is_empty()),
         "forwarded — no fixed speed"
     );
+    let landed: Vec<(i32, i32)> = world
+        .objects
+        .get_component::<Buffs>(&7310)
+        .unwrap()
+        .0
+        .iter()
+        .map(|b| (b.skill_id, b.skill_level))
+        .collect();
+    assert_eq!(landed, [(SUPER_HASTE, 3)], "super haste of the level asked");
+    let mul = crate::game_loop::helpers::stat_mul(&world, 7310, Stat::RunSpeed);
+    assert!((mul - 2.0).abs() < 1e-9, "and it does its +100%: {mul}");
 }
 
 /// `GMDebugHtmlPaths` (**True** here): a GM is told the path of every html the

@@ -62,9 +62,17 @@ impl AttributeSystemConfig {
 mod tests {
     use super::*;
 
+    /// `{grade}{Weapon|Armor}{kind}` picks one cell of the table; the rest keep
+    /// their defaults.
     #[test]
-    fn the_dist_file_reads_as_the_java_defaults() {
-        let cfg = AttributeSystemConfig::load_from(crate::DIST_GAME);
-        assert_eq!(cfg, AttributeSystemConfig::default());
+    fn a_key_sets_the_cell_of_its_grade_side_and_kind() {
+        let cfg = AttributeSystemConfig::from_parser(&PropertiesParser::from_content(
+            "AttributeSystem.ini",
+            "S80ArmorCrystalSuper = 7\nR99WeaponStone = 8\n",
+        ));
+        let mut expected = AttributeSystemConfig::default();
+        expected.chance[1][7] = 7;
+        expected.chance[5][0] = 8;
+        assert_eq!(cfg, expected);
     }
 }

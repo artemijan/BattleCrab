@@ -7,6 +7,7 @@ use super::*;
 use crate::game_loop::client::flood;
 use commons::config::PropertiesParser;
 use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use data::model::punishment::{PunishmentAffect, PunishmentType};
 use network::client_packets::ex_opcodes as exop;
 
 /// Overwrite the world's flood config from an ini body, so a test sets exactly
@@ -148,7 +149,7 @@ fn the_kick_punishment_drops_the_session() {
 }
 
 /// `PunishmentType = ban` records an ACCOUNT/BAN punishment for the flooding
-/// account (Java `banAccount`).
+/// account (Java `banAccount`), for `PunishmentTime` minutes.
 #[test]
 fn the_ban_punishment_records_an_account_ban() {
     let (mut world, ..) = test_world();
@@ -163,53 +164,74 @@ fn the_ban_punishment_records_an_account_ban() {
     add_test_npc(&mut world, 9005, 70005, "Folk", 10, 20, 0, 0);
     drain(&mut rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(9005, 0)].concat(),
-    );
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::ACTION], action_body(9005, 0)].concat(),
-    );
+    let click = [vec![cop::ACTION], action_body(9005, 0)].concat();
+    on_packet(&mut world, 1, click.clone());
+    let before = commons::util::now_millis();
+    on_packet(&mut world, 1, click);
+    let after = commons::util::now_millis();
 
+    let ban = world
+        .punishments
+        .get("bob", PunishmentAffect::Account, PunishmentType::Ban)
+        .expect("the flooding account is banned");
+    let five_minutes = 5 * 60_000;
     assert!(
-        world.punishments.has_punishment(
-            "bob",
-            model::punishment::PunishmentAffect::Account,
-            model::punishment::PunishmentType::Ban,
-        ),
-        "the flooding account is banned"
+        (before + five_minutes..=after + five_minutes).contains(&ban.expiration),
+        "for five minutes"
     );
 }
 
-/// The extended (`0xD0`) path is gated too — the sub-opcode decides the slot,
-/// and the `0xD0` envelope itself must not be charged separately.
+/// `PunishmentType = jail` jails the character, not the account (Java
+/// `jailChar`), and leaves them connected. No time set means forever.
+#[test]
+fn the_jail_punishment_jails_the_character() {
+    let (mut world, ..) = test_world();
+    set_flood_config(
+        &mut world,
+        "FloodProtectorPlayerActionInterval = 6000\n\
+         FloodProtectorPlayerActionPunishmentLimit = 1\n\
+         FloodProtectorPlayerActionPunishmentType = jail\n",
+    );
+    let _rx = ingame_player(&mut world, 1, 5008, 0, 0, 0);
+    add_test_npc(&mut world, 9008, 70008, "Folk", 10, 20, 0, 0);
+    let jailed = |world: &World| world.objects.get_component::<Player>(&5008).unwrap().jailed;
+
+    let click = [vec![cop::ACTION], action_body(9008, 0)].concat();
+    on_packet(&mut world, 1, click.clone());
+    assert!(!jailed(&world), "one click is no flood");
+    on_packet(&mut world, 1, click);
+    assert!(jailed(&world));
+    assert!(world.clients.contains_key(&1), "still connected");
+    let task = world
+        .punishments
+        .get("5008", PunishmentAffect::Character, PunishmentType::Jail)
+        .expect("jailed by character id");
+    assert_eq!(task.expiration, 0, "forever");
+}
+
+/// The extended (`0xD0`) path is gated too: the sub-opcode decides the slot,
+/// and a refused bid is told so.
 #[test]
 fn the_ex_packet_path_is_gated_by_sub_opcode() {
-    assert_eq!(
-        flood::action_for_ex_opcode(exop::REQUEST_BID_ITEM_AUCTION),
-        Some(FloodAction::Transaction)
-    );
-    assert_eq!(
-        flood::action_for_opcode(cop::EX_PACKET),
-        None,
-        "the envelope is not a protected packet"
-    );
-
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
-    let _rx = ingame_player(&mut world, 1, 5006, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 5006, 0, 0, 0);
+    // instance id, bid
+    let body = [&1i32.to_le_bytes()[..], &100i64.to_le_bytes()[..]].concat();
+    let mut refused = |world: &mut World| {
+        drain(&mut rx);
+        on_packet(world, 1, ex_packet(exop::REQUEST_BID_ITEM_AUCTION, &body));
+        texts(&drain(&mut rx)).contains(&"You are bidding too fast.".to_string())
+    };
 
-    assert!(
-        flood::gate(&mut world, 1, FloodAction::Transaction),
-        "first transaction allowed"
-    );
+    assert!(!refused(&mut world), "the first bid reaches its handler");
+    assert!(refused(&mut world), "the second inside the window does not");
     assert!(
         !flood::gate(&mut world, 1, FloodAction::Transaction),
-        "second transaction inside the window refused"
+        "the slot is the shared Transaction one"
     );
+    world.tick += 6000;
+    assert!(!refused(&mut world), "an interval later one passes again");
 }
 
 /// The shipped `dist/game/config/FloodProtector.ini`, end to end: a legitimate

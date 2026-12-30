@@ -1,7 +1,6 @@
 /** The Audit page's list arithmetic (`src/lib/audit.ts`). */
 import { describe, expect, test } from "bun:test";
 
-import type { ConnectedClient } from "../src/lib/api";
 import {
   banCovers,
   banScope,
@@ -11,22 +10,7 @@ import {
   sharedCounts,
   sortClients,
 } from "../src/lib/audit";
-
-function client(over: Partial<ConnectedClient> & { id: number }): ConnectedClient {
-  return {
-    service: "game_server",
-    ip: "10.0.0.1",
-    port: 50000,
-    connectedMs: 1_000_000,
-    stage: "in_game",
-    account: null,
-    character: null,
-    hwid: null,
-    traffic: { packetsIn: 0, bytesIn: 0, packetsOut: 0, bytesOut: 0, lastPacketMs: null },
-    details: {},
-    ...over,
-  };
-}
+import { client } from "./testutils/fixtures";
 
 describe("search", () => {
   test("matches ip, account, character and hwid, ignoring case", () => {
@@ -59,12 +43,18 @@ describe("sorting", () => {
     expect(sortClients(rows, "account", "desc").map((c) => c.id)).toEqual([1, 3, 2]);
   });
 
-  test("a client that never spoke is the idlest", () => {
+  test("a client that never spoke is idle since it connected", () => {
+    const traffic = (lastPacketMs: number | null) => ({
+      ...client({ id: 0 }).traffic,
+      lastPacketMs,
+    });
     const rows = [
-      client({ id: 1, traffic: { ...client({ id: 0 }).traffic, lastPacketMs: 5_000_000 } }),
-      client({ id: 2 }),
+      client({ id: 1, connectedMs: 1_000_000, traffic: traffic(5_000_000) }),
+      client({ id: 2, connectedMs: 1_000_000, traffic: traffic(null) }),
+      // Silent too, but it connected after the first one's last packet.
+      client({ id: 3, connectedMs: 6_000_000, traffic: traffic(null) }),
     ];
-    expect(sortClients(rows, "idle", "desc").map((c) => c.id)).toEqual([2, 1]);
+    expect(sortClients(rows, "idle", "desc").map((c) => c.id)).toEqual([2, 1, 3]);
   });
 });
 

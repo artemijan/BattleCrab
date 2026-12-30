@@ -50,10 +50,18 @@ fn submit_creates_a_pending_petition_and_pings_gms() {
     let (_id, pet) = world.petitions.pending.iter().next().unwrap();
     assert_eq!(pet.petitioner, 3001);
     assert_eq!(pet.state, PetitionState::Pending);
-    // Petitioner got acceptance SMs; GMs got the "new petition" broadcast.
-    assert!(!drain(&mut p_rx).is_empty(), "petitioner notified");
+    // The petitioner is told it was accepted; the GMs hear who filed it.
     assert!(
-        has_opcode(&drain(&mut gm_rx), SAY2_OPCODE),
+        has_sm(
+            &drain(&mut p_rx),
+            server_packets::sm_ids::YOUR_PETITION_APPLICATION_HAS_BEEN_ACCEPTED_NRECEIPT_NO_IS_S1
+        ),
+        "petitioner notified"
+    );
+    assert!(
+        drain(&mut gm_rx).iter().any(
+            |p| p[0] == SAY2_OPCODE && contains_utf16(p, "P3001 has submitted a new petition.")
+        ),
         "GM gets the broadcast"
     );
 }

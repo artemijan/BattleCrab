@@ -1364,30 +1364,43 @@ async fn server_status_ignores_stale_online_rows_when_the_server_is_unreachable(
     );
 }
 
-/// The whole point of the channel: status comes from the **live** login server,
-/// so the count is right even though the database says nothing useful.
+/// The whole point of the channel: status comes from the **live** login server.
+/// Only a game server that is up counts, its players too: a login server alone
+/// lets nobody in.
 #[tokio::test]
 async fn server_status_reports_what_the_status_channel_says() {
-    let channel = fake_status_channel(
-        "{\"login\":\"up\",\"servers\":[{\"id\":1,\"name\":\"Bartz\",\"up\":true,\"players\":42,\"maxPlayers\":2000}]}\n",
-    )
-    .await;
-    let (app, _pool) = test_app_with_status_channel(&channel).await;
-
-    let response = app
-        .oneshot(with_peer(
-            Request::builder()
-                .uri("/api/v1/server/status")
-                .body(Body::empty())
-                .unwrap(),
-        ))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let body = body_json(response).await;
-    assert_eq!(body["online"], true);
-    assert_eq!(body["playersOnline"], 42, "counted from the live link");
-    assert_eq!(body["servers"][0]["name"], "Bartz");
+    for (line, online, players, servers) in [
+        (
+            r#"{"login":"up","servers":[
+                {"id":1,"name":"Bartz","up":true,"players":42,"maxPlayers":2000},
+                {"id":2,"name":"Sieghardt","up":false,"players":7,"maxPlayers":2000}
+            ]}"#,
+            true,
+            42,
+            2,
+        ),
+        (
+            r#"{"login":"up","servers":[
+                {"id":1,"name":"Bartz","up":false,"players":7,"maxPlayers":2000}
+            ]}"#,
+            false,
+            0,
+            1,
+        ),
+        (r#"{"login":"up","servers":[]}"#, false, 0, 0),
+    ] {
+        let channel = fake_status_channel(line).await;
+        let (app, _pool) = test_app_with_status_channel(&channel).await;
+        let response = app
+            .oneshot(get_with_cookie("/api/v1/server/status", ""))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = body_json(response).await;
+        assert_eq!(body["online"], online, "{line}");
+        assert_eq!(body["playersOnline"], players, "{line}");
+        assert_eq!(body["servers"].as_array().unwrap().len(), servers, "{line}");
+    }
 }
 
 /// A refused connection is offline, not a 500. The endpoint is public, so a
@@ -1675,20 +1688,9 @@ async fn foreign_and_lookalike_origins_are_refused_over_http_layer() {
 /// The link-preview card has to be reachable at the exact, unhashed URL that
 /// `index.html` advertises in `og:image` — a crawler follows that URL and
 /// nothing else.
-///
-/// Skips when the SPA has not been built, matching the frontend tests: a plain
-/// `cargo test` should not require a `bun run build` first.
 #[tokio::test]
+#[ignore = "needs the built website: `bun run build` in web/dashboard"]
 async fn the_link_preview_image_is_served_at_a_stable_url() {
-    let dist = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../web/dashboard/dist/og-image.jpg"
-    );
-    if !std::path::Path::new(dist).exists() {
-        eprintln!("skipped: run `bun run build` in web/dashboard first");
-        return;
-    }
-
     let (app, _pool) = test_app().await;
     let response = app
         .oneshot(with_peer(
@@ -1777,8 +1779,8 @@ async fn every_api_answer_carries_the_security_headers() {
     }
 }
 
-/// The website's own policy comes from its build. Without one, or with one from
-/// before the build wrote `_headers`, only the fixed headers can be checked.
+/// With or without a built website. The API's own policy would leave a blank
+/// page.
 #[tokio::test]
 async fn pages_carry_the_security_headers_and_plain_http_no_hsts() {
     let (app, _pool) = test_app().await;
@@ -1789,21 +1791,19 @@ async fn pages_carry_the_security_headers_and_plain_http_no_hsts() {
     );
     // `test_config` serves over http.
     assert_eq!(header_of(&response, "strict-transport-security"), None);
+    let policy = header_of(&response, "content-security-policy").unwrap_or_default();
+    assert!(!policy.contains("default-src 'none'"), "{policy}");
+}
 
-    let built = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../web/dashboard/dist/_headers"
-    );
-    let policy = header_of(&response, "content-security-policy");
-    if std::path::Path::new(built).exists() {
-        let policy = policy.expect("the website's policy");
-        assert!(policy.contains("default-src 'self'"), "{policy}");
-        assert!(policy.contains("challenges.cloudflare.com"), "{policy}");
-    } else {
-        eprintln!("skipped: run `bun run build` in web/dashboard first");
-        // The API's policy would leave a blank page.
-        assert_eq!(policy, None);
-    }
+/// The website's own policy comes from its build.
+#[tokio::test]
+#[ignore = "needs the built website: `bun run build` in web/dashboard"]
+async fn pages_carry_the_policy_of_the_websites_build() {
+    let (app, _pool) = test_app().await;
+    let response = app.oneshot(get_with_cookie("/login", "")).await.unwrap();
+    let policy = header_of(&response, "content-security-policy").expect("the website's policy");
+    assert!(policy.contains("default-src 'self'"), "{policy}");
+    assert!(policy.contains("challenges.cloudflare.com"), "{policy}");
 }
 
 #[tokio::test]
@@ -1868,31 +1868,139 @@ async fn production_needs_captcha_and_email_or_an_explicit_off() {
 // ordinary sessions, and no admin action can ever move an access level upward.
 // ---------------------------------------------------------------------------
 
+/// Every route under `/admin`: method, path, and a body the route accepts, since
+/// a body is read before the gate.
+const ADMIN_ROUTES: [(&str, &str, &str); 18] = [
+    ("GET", "/admin/accounts", ""),
+    ("GET", "/admin/accounts/{email}", ""),
+    ("POST", "/admin/accounts/{email}/verify", ""),
+    (
+        "POST",
+        "/admin/accounts/{email}/access-level",
+        r#"{"level":-1}"#,
+    ),
+    ("GET", "/admin/game-accounts", ""),
+    (
+        "POST",
+        "/admin/game-accounts",
+        r#"{"login":"gmaster","password":"supersecret1"}"#,
+    ),
+    (
+        "POST",
+        "/admin/game-accounts/{login}/access-level",
+        r#"{"level":-1}"#,
+    ),
+    (
+        "POST",
+        "/admin/game-accounts/{login}/password",
+        r#"{"password":"supersecret1"}"#,
+    ),
+    ("GET", "/admin/monitor/services", ""),
+    ("GET", "/admin/monitor/series", ""),
+    ("GET", "/admin/monitor/clients", ""),
+    (
+        "POST",
+        "/admin/monitor/clients/disconnect",
+        r#"{"service":"game_server","id":1,"connectedMs":1}"#,
+    ),
+    ("GET", "/admin/ip-bans", ""),
+    ("POST", "/admin/ip-bans", r#"{"ip":"203.0.113.9"}"#),
+    ("PUT", "/admin/ip-bans/{ip}", r#"{"ip":"203.0.113.9"}"#),
+    ("DELETE", "/admin/ip-bans/{ip}", ""),
+    ("GET", "/admin/logs/streams", ""),
+    ("GET", "/admin/logs/search", ""),
+];
+
+/// The address of a route of [`ADMIN_ROUTES`], naming nobody.
+fn admin_url(route: &str) -> String {
+    let path = route
+        .replace("{email}", "nobody%40example.com")
+        .replace("{login}", "nobody")
+        .replace("{ip}", "203.0.113.7");
+    assert!(!path.contains('{'), "fill in the parameter of {route}");
+    format!("/api/v1{path}")
+}
+
+/// Each handler has to ask for an admin itself, so each one is tried: without a
+/// session, with an ordinary one, and with one a level short of an admin's.
 #[tokio::test]
-async fn admin_routes_are_closed_to_ordinary_accounts() {
+async fn every_admin_route_refuses_everybody_but_admins() {
     let (app, pool) = test_app().await;
-    let cookie = verified_master(&pool, &app, "player@example.com").await;
-
-    // Authenticated but not an admin: 403, not 401 — the session is fine.
-    let response = app
-        .clone()
-        .oneshot(get_with_cookie("/api/v1/admin/accounts", &cookie))
+    let player = verified_master(&pool, &app, "player@example.com").await;
+    let helper = verified_master(&pool, &app, "helper@example.com").await;
+    q("UPDATE accounts SET \"accessLevel\" = 99 WHERE login IS NULL AND email = ?")
+        .bind("helper@example.com")
+        .execute(&pool)
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(body_json(response).await["error"]["code"], "forbidden");
+    let admin = admin_master(&pool, &app, "admin@example.com").await;
 
-    // No session at all: 401.
-    let response = app
-        .oneshot(with_peer(
-            Request::builder()
-                .uri("/api/v1/admin/accounts")
-                .body(Body::empty())
-                .unwrap(),
-        ))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    for (method, route, body) in ADMIN_ROUTES {
+        let url = admin_url(route);
+        let request = |cookie: &str| {
+            request_with_cookie(method, &url, cookie, serde_json::from_str(body).ok())
+        };
+
+        let mut anonymous = request("");
+        anonymous.headers_mut().remove(header::COOKIE);
+        let refused = app.clone().oneshot(anonymous).await.unwrap();
+        assert_eq!(
+            refused.status(),
+            StatusCode::UNAUTHORIZED,
+            "{method} {route}, no session"
+        );
+
+        for (who, cookie) in [("player", &player), ("helper", &helper)] {
+            let refused = app.clone().oneshot(request(cookie)).await.unwrap();
+            assert_eq!(
+                refused.status(),
+                StatusCode::FORBIDDEN,
+                "{method} {route} as {who}"
+            );
+            // Not the 403 of the CSRF gate.
+            assert_eq!(body_json(refused).await["error"]["code"], "forbidden");
+        }
+
+        // The same request from an admin is let through and understood.
+        let status = app.clone().oneshot(request(&admin)).await.unwrap().status();
+        assert!(
+            ![400, 401, 403, 405, 415, 422, 500].contains(&status.as_u16()),
+            "{method} {route} as an admin: {status}"
+        );
+    }
+}
+
+/// A new admin route has to join [`ADMIN_ROUTES`], or nothing tries it. axum has
+/// no list of its routes: the paths come from the router's `Debug` text, the
+/// methods from the `Allow` header of a 405.
+#[tokio::test]
+async fn the_admin_route_table_is_complete() {
+    use std::collections::BTreeSet;
+
+    let (app, _pool) = test_app().await;
+    let router = format!("{:?}", dashboard_api::routes::api_router());
+    let mut served = BTreeSet::new();
+    for path in router.split('"').filter(|text| text.starts_with("/admin")) {
+        // No route takes PATCH. One that does has to be asked another way.
+        let response = app
+            .clone()
+            .oneshot(request_with_cookie("PATCH", &admin_url(path), "", None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{path}");
+        let allow = header_of(&response, "allow").expect("a 405 names the methods");
+        for method in allow.split(',').map(str::trim) {
+            // axum answers HEAD with the GET handler.
+            if method != "HEAD" {
+                served.insert(format!("{method} {path}"));
+            }
+        }
+    }
+    let listed: BTreeSet<String> = ADMIN_ROUTES
+        .iter()
+        .map(|(method, path, _)| format!("{method} {path}"))
+        .collect();
+    assert_eq!(served, listed);
 }
 
 #[tokio::test]

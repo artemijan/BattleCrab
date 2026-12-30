@@ -286,44 +286,86 @@ fn parse(content: &str, tree_type: &str) -> Vec<PledgeSkillLearn> {
 mod tests {
     use super::*;
 
-    fn dist_root() -> &'static str {
-        crate::DIST_GAME
+    /// A clan skill of two levels, a residence skill, a squad skill, and a
+    /// class tree that belongs to neither.
+    const TREES: &str = r#"<list>
+        <skillTree type="classSkillTree">
+            <skill skillId="1" skillLevel="1" getLevel="1" />
+        </skillTree>
+        <skillTree type="pledgeSkillTree">
+            <skill skillId="370" skillLevel="1" getLevel="5" levelUpSp="1500" />
+            <skill skillId="370" skillLevel="2" getLevel="7">
+                <socialClass>BARON</socialClass>
+            </skill>
+            <skill skillLevel="1" getLevel="1" />
+            <skill skillId="848" skillLevel="1" getLevel="5" residenceSkill="true">
+                <socialClass>APPRENTICE</socialClass>
+                <residenceId>81</residenceId>
+                <residenceId>82</residenceId>
+            </skill>
+        </skillTree>
+        <skillTree type="subPledgeSkillTree">
+            <skill skillId="611" skillLevel="1" getLevel="6" />
+        </skillTree>
+    </list>"#;
+
+    fn trees() -> PledgeSkillTreeData {
+        PledgeSkillTreeData {
+            pledge: parse(TREES, "pledgeSkillTree"),
+            sub_pledge: parse(TREES, "subPledgeSkillTree"),
+        }
     }
 
-    /// Salvation's `pledgeSkillTree.xml` holds only the 11 residence skills —
-    /// the clan skills moved to `ClanMasteryData.xml` — so every entry is
-    /// residential and `getMaxPledgeSkills` grants nothing, squad or not.
-    #[test]
-    fn loads_real_pledge_tree() {
-        let t = PledgeSkillTreeData::load_from(dist_root());
-        assert_eq!(t.pledge.len(), 11);
-        assert!(t.pledge.iter().all(|l| l.residencial));
-        assert!(t.sub_pledge.is_empty(), "no sub-pledge tree ships");
-        let none: FxHashMap<i32, i32> = FxHashMap::default();
-        assert!(t.max_pledge_skills(11, &none, true).is_empty());
-        assert!(t.available_pledge_skills(11, &none).is_empty());
-    }
-
-    /// Gludio Territory Benefaction (848): `getLevel="5"`,
-    /// `<socialClass>APPRENTICE</socialClass>` (ordinal 2), residence 81.
-    /// Residence Guard (32123) is `DISTINGUISHED_KING` (12) at the fortresses
-    /// 112 and 114–121.
+    /// A residence skill carries the class a member must reach and the
+    /// residences that grant it.
     #[test]
     fn residence_skills_carry_their_gates() {
-        let t = PledgeSkillTreeData::load_from(dist_root());
+        let t = trees();
         assert_eq!(t.social_class_of(848, 1), Some(2));
+        assert_eq!(t.social_class_of(370, 2), Some(6));
+        assert_eq!(t.social_class_of(370, 1), None, "no class: every member");
         assert!(t.is_residence_skill(848));
-        let gludio: Vec<i32> = t
-            .available_residential_skills(81)
-            .iter()
-            .map(|l| l.skill_id)
-            .collect();
-        assert_eq!(gludio, vec![848]);
-        assert_eq!(t.social_class_of(32123, 1), Some(12));
-        let guard = t.pledge_skill(32123, 1).expect("Residence Guard");
-        assert_eq!(
-            guard.residence_ids,
-            vec![112, 114, 115, 116, 117, 118, 119, 120, 121]
+        assert!(!t.is_residence_skill(370));
+        let granted = |residence: i32| -> Vec<i32> {
+            t.available_residential_skills(residence)
+                .iter()
+                .map(|l| l.skill_id)
+                .collect()
+        };
+        assert_eq!(granted(82), [848]);
+        assert!(granted(83).is_empty());
+    }
+
+    /// `getMaxPledgeSkills` gives the highest level the clan's level allows,
+    /// `getAvailablePledgeSkills` only the next one; neither offers residence
+    /// skills, and squad skills come only when asked for.
+    #[test]
+    fn a_clan_is_offered_what_its_level_allows() {
+        let t = trees();
+        assert!(!t.is_clan_skill(1, 1), "a class skill");
+        assert_eq!(t.pledge_skill(370, 1).map(|l| l.level_up_sp), Some(1500));
+
+        let max = |level: i32, known: &[(i32, i32)], squad: bool| {
+            let mut skills = t.max_pledge_skills(level, &known.iter().copied().collect(), squad);
+            skills.sort_unstable();
+            skills
+        };
+        assert!(max(4, &[], true).is_empty());
+        assert_eq!(max(6, &[], false), [(370, 1)]);
+        assert_eq!(max(7, &[], true), [(370, 2), (611, 1)]);
+        assert!(max(7, &[(370, 2)], false).is_empty(), "already known");
+
+        let next = |level: i32, known: &[(i32, i32)]| -> Vec<(i32, i32)> {
+            t.available_pledge_skills(level, &known.iter().copied().collect())
+                .iter()
+                .map(|l| (l.skill_id, l.skill_level))
+                .collect()
+        };
+        assert_eq!(next(7, &[]), [(370, 1)]);
+        assert_eq!(next(7, &[(370, 1)]), [(370, 2)]);
+        assert!(
+            next(6, &[(370, 1)]).is_empty(),
+            "level 2 needs clan level 7"
         );
     }
 }

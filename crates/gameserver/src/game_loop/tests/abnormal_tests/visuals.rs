@@ -90,13 +90,18 @@ fn char_info_carries_the_visual_list() {
         )
     };
 
+    // The packet ends with the list (an i32 count, an i16 per id) and three
+    // single bytes.
     let before = visuals_of(&world);
+    let tail = &before[before.len() - 7..];
+    assert_eq!(tail[..4], 0i32.to_le_bytes(), "nothing showing yet");
+
     land(&mut world, 9323, VICTIM);
     let after = visuals_of(&world);
-    assert!(
-        after.len() > before.len(),
-        "the stunned CharInfo is longer by the visual entry"
-    );
+    assert_eq!(after.len(), before.len() + 2, "longer by one id");
+    let tail = &after[after.len() - 9..];
+    assert_eq!(tail[..4], 1i32.to_le_bytes(), "one visual");
+    assert_eq!(tail[4..6], 7i16.to_le_bytes(), "the stun swirl");
 }
 
 /// A skill with no `<abnormalVisualEffect>` sends no visual packet — Java only
@@ -282,41 +287,53 @@ fn npc_info_carries_the_team_and_display_effect() {
 ///
 /// An `A3` skill that also declares `<selfEffects>` shows its row only to the
 /// caster. Blinding Blow's victim is blinded and *feels* it; they are simply
-/// never sent an icon for it. Six skills on this dist qualify (321, 368, 369,
-/// 409, 1231, 1996) and every other buff in the game is unaffected, so the
-/// zero case is most of the assertion's value here.
+/// never sent an icon for it. Every other buff in the game shows.
 #[test]
 fn a_self_continuous_skills_debuff_shows_no_icon_to_its_victim() {
-    let skills = dist::skills();
+    const BOTH_HALVES: i32 = 9336;
+    const NO_SELF_EFFECTS: i32 = 9337;
+    const ORDINARY: i32 = 9338;
+    let (mut world, _db, _l) = cc_world();
+    for (id, abnormal, self_continuous, self_effects) in [
+        (BOTH_HALVES, "BOTH", true, vec![SkillEffect::Root]),
+        (NO_SELF_EFFECTS, "NO_SELF", true, vec![]),
+        (ORDINARY, "ORDINARY", false, vec![SkillEffect::Root]),
+    ] {
+        let mut s = cc_skill(id, SkillEffect::Root, abnormal);
+        s.self_continuous = self_continuous;
+        s.self_effects = self_effects;
+        world.data.skill_data.insert_for_test(s);
+    }
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
-    let blinding_blow = skills.get(321, 1).expect("Blinding Blow loads");
-    assert!(
-        blinding_blow.self_continuous && !blinding_blow.self_effects.is_empty(),
-        "the dist still declares 321 as A3 with selfEffects — the whole premise"
-    );
-
-    // A plain buff is A2/A1 and is displayed to whoever it lands on.
-    let wind_walk = skills.get(1204, 1).expect("Wind Walk loads");
-    assert!(
-        !wind_walk.self_continuous,
-        "an ordinary buff is not self-continuous"
-    );
-
-    // The rule itself, as `apply_continuous_effects` evaluates it.
-    let displayed = |skill: &Skill, on_caster: bool| {
-        !skill.self_continuous || on_caster || skill.self_effects.is_empty()
+    let mut displayed = |skill: i32, on: i32| {
+        land(&mut world, skill, on);
+        world
+            .objects
+            .get_component::<Buffs>(&on)
+            .and_then(|b| b.0.iter().find(|b| b.skill_id == skill))
+            .map(|b| b.displayed)
     };
-    assert!(
-        !displayed(blinding_blow, false),
-        "the victim gets no icon for a self-continuous skill's debuff"
+    assert_eq!(
+        displayed(BOTH_HALVES, VICTIM),
+        Some(false),
+        "the victim bears it without an icon"
     );
-    assert!(
-        displayed(blinding_blow, true),
-        "…but the caster still sees their own half of it"
+    assert_eq!(
+        displayed(BOTH_HALVES, CASTER),
+        Some(true),
+        "the caster sees their own half"
     );
-    assert!(
-        displayed(wind_walk, false),
-        "and nothing else in the game is hidden by this rule"
+    assert_eq!(
+        displayed(NO_SELF_EFFECTS, VICTIM),
+        Some(true),
+        "without self effects the victim sees it"
+    );
+    assert_eq!(
+        displayed(ORDINARY, VICTIM),
+        Some(true),
+        "and any other buff"
     );
 }
 

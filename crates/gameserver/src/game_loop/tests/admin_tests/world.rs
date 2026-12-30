@@ -290,9 +290,8 @@ fn admin_geo_pos_no_geodata() {
     drain(&mut gm_rx);
     on_packet(&mut world, 1, build_admin("geo_pos"));
     assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "one geo status line"
+        texts(&drain(&mut gm_rx)),
+        ["There is no geodata at this position."]
     );
 }
 
@@ -463,11 +462,13 @@ fn debug_menu_renders_and_packet_toggle_works() {
 
 /// **`//server_shutdown` runs a real countdown** — announce on start, marks
 /// while ticking, and the final beat requests the game-thread stop
-/// (`shutdown_signal`; a test world's `None` just skips the request).
-/// `//server_abort` cancels a pending countdown.
+/// (`shutdown_signal`) with the exit status of a shutdown, not a restart.
+/// `//server_abort` cancels a pending countdown: its deadline stops nothing.
 #[test]
 fn server_shutdown_countdown_and_abort() {
     let (mut world, ..) = admin_world();
+    let stop = crate::game_loop::Shutdown::new();
+    world.shutdown_signal = Some(stop.clone());
     let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
     drain(&mut gm_rx);
 
@@ -487,13 +488,19 @@ fn server_shutdown_countdown_and_abort() {
         "start announcement"
     );
 
-    // Run past the 10s / 5..1s marks and the deadline.
-    advance_ticks(&mut world, 320);
+    // Run past the 10s / 5..1s marks, then the deadline.
+    advance_ticks(&mut world, 295);
+    assert!(!stop.is_requested(), "still counting down");
+    advance_ticks(&mut world, 25);
+    assert!(stop.is_requested(), "the last beat stops the server");
+    assert_eq!(stop.exit_code(), 0, "a shutdown, not a restart");
     assert!(
         count_system_messages(&drain(&mut gm_rx)) >= 5,
         "mark announcements fired while ticking"
     );
 
+    let stop = crate::game_loop::Shutdown::new();
+    world.shutdown_signal = Some(stop.clone());
     on_packet(&mut world, 1, build_admin("server_shutdown 60"));
     on_packet(
         &mut world,
@@ -509,25 +516,37 @@ fn server_shutdown_countdown_and_abort() {
         world.pending_shutdown.is_none(),
         "abort clears the countdown"
     );
+    advance_ticks(&mut world, 620);
+    assert!(!stop.is_requested(), "the aborted deadline stops nothing");
 }
 
-/// **`//server_gm_only` pushes a `ServerStatus` over the login link.**
+/// **`//server_gm_only` pushes a `ServerStatus` over the login link**: the
+/// GM-only listing, and `//server_all` the automatic one again.
 #[test]
 fn server_gm_only_sends_server_status() {
-    use network::loginlink::LoginLinkCommand;
+    use network::loginlink::{LoginLinkCommand, status};
     let (mut world, _db, _db_rx, mut link_rx) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7811, 100);
     drain(&mut gm_rx);
     while link_rx.try_recv().is_ok() {}
 
-    on_packet(&mut world, 1, build_admin("server_gm_only"));
-    let mut got = false;
-    while let Ok(cmd) = link_rx.try_recv() {
-        if matches!(cmd, LoginLinkCommand::ServerStatus { .. }) {
-            got = true;
+    for (command, listing) in [
+        ("server_gm_only", status::STATUS_GM_ONLY),
+        ("server_all", status::STATUS_AUTO),
+    ] {
+        on_packet(&mut world, 1, build_admin(command));
+        let mut sent = Vec::new();
+        while let Ok(cmd) = link_rx.try_recv() {
+            if let LoginLinkCommand::ServerStatus { attrs } = cmd {
+                sent.push(attrs);
+            }
         }
+        assert_eq!(
+            sent,
+            [vec![(status::SERVER_LIST_STATUS, listing)]],
+            "{command}"
+        );
     }
-    assert!(got, "ServerStatus command reached the login link");
 }
 
 /// **`//tradeoff on` refuses incoming trade requests** (Java
@@ -720,7 +739,35 @@ fn admin_geogrid_draws_and_erases_grid() {
 /// there a .htm" would report all three as broken.
 #[test]
 fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
+    use crate::game_loop::quests;
+
+    struct FirstTalkScript;
+    impl quests::QuestScript for FirstTalkScript {
+        fn id(&self) -> i32 {
+            -43
+        }
+        fn name(&self) -> &'static str {
+            "TestFirstTalk"
+        }
+        fn html_dir(&self) -> &'static str {
+            ""
+        }
+        fn start_npcs(&self) -> &[i32] {
+            &[]
+        }
+        fn talk_npcs(&self) -> &[i32] {
+            &[]
+        }
+        fn first_talk_npcs(&self) -> &[i32] {
+            &[90504]
+        }
+        fn on_talk(&self, _ctx: &mut quests::QuestCtx) -> Option<String> {
+            None
+        }
+    }
+
     let (mut world, ..) = admin_world();
+    world.quests = Arc::new(quests::QuestRegistry::new(vec![Arc::new(FirstTalkScript)]));
 
     // A talkable Folk with no `data/html/default/<id>.htm` — the real finding.
     // 90501 is synthetic, so no dist file can exist for it.
@@ -734,6 +781,9 @@ fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
         t.talkable = false;
         world.data.npc_data.insert_for_test(t);
     }
+
+    // A talkable Folk whose window a script supplies.
+    add_test_npc(&mut world, 7004, 90504, "Folk", 20, 160, 0, 0);
 
     let found: Vec<i32> = admin::missing_htmls::scan_for_test(&mut world, None)
         .into_iter()
@@ -751,6 +801,10 @@ fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
     assert!(
         !found.contains(&90503),
         "a non-talkable NPC has no window to miss: {found:?}"
+    );
+    assert!(
+        !found.contains(&90504),
+        "a script supplies the window: {found:?}"
     );
 }
 
@@ -1178,6 +1232,8 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7702, 100);
+    // Every test client connects from 127.0.0.1.
+    let _second = ingame_player_access(&mut world, 2, 7703, 0);
     drain(&mut gm_rx);
 
     on_packet(
@@ -1191,12 +1247,12 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
     );
 
     let packets = drain(&mut gm_rx);
+    let html = last_admin_html(&packets).expect("the dualbox panel is sent as html");
     assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
-        "the dualbox panel is sent as html"
+        html.contains(r#"<a action="bypass -h admin_find_ip 127.0.0.1">127.0.0.1 (2)</a>"#),
+        "the shared address, its count and its link: {html}"
     );
+    assert!(!html.contains("%results%") && !html.contains("%multibox%"));
     assert!(
         packets
             .iter()

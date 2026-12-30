@@ -109,8 +109,12 @@ impl AdminData {
             user_default: AccessLevel::user_default(),
             ..Default::default()
         };
-        data.parse_access_levels(file_path);
-        data.parse_admin_commands(file_path);
+        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{ACCESS_LEVELS_FILE}")) {
+            data.parse_access_levels(&content);
+        }
+        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{ADMIN_COMMANDS_FILE}")) {
+            data.parse_admin_commands(&content);
+        }
         info!(
             "AdminData: Loaded {} access levels, {} access commands.",
             data.access_levels.len(),
@@ -119,12 +123,8 @@ impl AdminData {
         data
     }
 
-    fn parse_access_levels(&mut self, file_path: &str) {
-        let Ok(content) = std::fs::read_to_string(format!("{file_path}{ACCESS_LEVELS_FILE}"))
-        else {
-            return;
-        };
-        for event in xml::events(&content) {
+    fn parse_access_levels(&mut self, content: &str) {
+        for event in xml::events(content) {
             let e = match event {
                 Event::Start(e) | Event::Empty(e) => e,
                 _ => continue,
@@ -173,12 +173,8 @@ impl AdminData {
         }
     }
 
-    fn parse_admin_commands(&mut self, file_path: &str) {
-        let Ok(content) = std::fs::read_to_string(format!("{file_path}{ADMIN_COMMANDS_FILE}"))
-        else {
-            return;
-        };
-        for event in xml::events(&content) {
+    fn parse_admin_commands(&mut self, content: &str) {
+        for event in xml::events(content) {
             let e = match event {
                 Event::Start(e) | Event::Empty(e) => e,
                 _ => continue,
@@ -340,77 +336,100 @@ impl AdminData {
 mod tests {
     use super::*;
 
-    fn real() -> AdminData {
-        AdminData::load_from(crate::DIST_GAME)
-    }
-
-    #[test]
-    fn loads_real_dist_files() {
-        let data = real();
-        // AccessLevels.xml: Banned(-1), User(0), 10,20,30,40,50,60,70,100.
-        assert_eq!(data.access_levels.len(), 10);
-        assert_eq!(data.highest_level(), 100);
-        // AdminCommands.xml command count (verified against the raw file).
-        assert_eq!(data.command_rights.len(), 462);
+    /// Master (100) over Game Master (70) over Helper (50), beside User and
+    /// Banned. `orphan` asks for a level nobody defined.
+    fn made_up() -> AdminData {
+        let mut data = AdminData::empty();
+        data.parse_access_levels(
+            r#"<list>
+            <access level="-1" name="Banned" />
+            <access level="0" name="User" />
+            <access level="50" name="Helper" isGM="true" />
+            <access level="70" name="Game Master" isGM="true" childAccess="50" />
+            <access level="100" name="Master" isGM="true" childAccess="70" />
+            </list>"#,
+        );
+        data.parse_admin_commands(
+            r#"<list>
+            <admin command="heal" accessLevel="50" />
+            <admin command="giveHero" accessLevel="70" confirmDlg="true" />
+            <admin command="shutdown" />
+            <admin command="orphan" accessLevel="60" />
+            </list>"#,
+        );
+        data
     }
 
     #[test]
     fn access_level_lookup_and_negatives() {
-        let data = real();
+        let data = made_up();
+        assert_eq!(data.highest_level(), 100);
         assert_eq!(data.access_level(100).name, "Master");
         assert!(data.access_level(100).is_gm);
         assert!(!data.access_level(0).is_gm);
-        // Negatives collapse to Banned(-1).
-        assert_eq!(data.access_level(-5).level, -1);
-        assert_eq!(data.access_level(-1).name, "Banned");
-        // A miss hands back the level-0 User fallback.
+        // Every negative level is the Banned one.
+        assert_eq!(data.access_level(-5).name, "Banned");
+        // A level nobody defined is the plain User.
         assert_eq!(data.access_level(999).level, 0);
+        assert!(!data.is_gm(999));
     }
 
     #[test]
     fn master_passes_defined_and_undefined_commands() {
-        let data = real();
-        // Defined command at level 100.
+        let data = made_up();
         assert!(data.has_access("admin_heal", 100));
-        // Undefined command: auto-granted to the highest (master) level only.
-        assert!(data.has_access("admin_totally_made_up", 100));
-        assert!(!data.has_access("admin_totally_made_up", 70));
-        assert!(!data.has_access("admin_totally_made_up", 0));
+        // No `accessLevel` asks for 100.
+        assert!(data.has_access("admin_shutdown", 100));
+        assert!(!data.has_access("admin_shutdown", 70));
+        // An unlisted command is the highest level's only.
+        assert!(data.has_access("admin_unlisted", 100));
+        assert!(!data.has_access("admin_unlisted", 70));
+        assert!(!data.has_access("admin_unlisted", 0));
+        // A right that asks for an undefined level denies even the master.
+        assert!(!data.has_access("admin_orphan", 100));
     }
 
     #[test]
     fn non_gm_and_child_chain_gating() {
-        let data = real();
-        // admin_heal requires level 100; a plain user is denied.
+        let data = made_up();
         assert!(!data.has_access("admin_heal", 0));
-        // Master(100) childAccess chain: 100→70→60→50→40→30→20→10→0. A right
-        // required at level 70 is reachable from 100 via the chain.
-        assert!(data.has_child_access(100, 70));
-        assert!(data.has_child_access(100, 10));
-        // The chain only descends: level 20 cannot reach master(100).
-        assert!(!data.has_child_access(20, 100));
-        // Exact-match still passes regardless of chain direction.
-        assert!(data.has_access("admin_heal", 100));
+        // The level itself, one step up the chain and two.
+        for level in [50, 70, 100] {
+            assert!(data.has_access("admin_heal", level), "level {level}");
+        }
+        // The chain only goes down.
+        assert!(!data.has_access("admin_givehero", 50));
+        assert!(data.has_child_access(100, 50));
+        assert!(!data.has_child_access(50, 100));
     }
 
     #[test]
     fn require_confirm_reads_flag() {
-        let data = real();
-        // admin_givehero has confirmDlg="true"; admin_heal does not.
+        let data = made_up();
         assert!(data.require_confirm("admin_givehero"));
         assert!(!data.require_confirm("admin_heal"));
-        assert!(!data.require_confirm("admin_undefined"));
+        assert!(!data.require_confirm("admin_unlisted"));
     }
 
+    /// The table is keyed by the lowercased command, which is what the
+    /// dispatcher asks with; the name as written is kept for `//commands`.
     #[test]
     fn camelcase_commands_resolve_case_insensitively() {
-        let data = real();
-        // AdminCommands.xml registers `deleteNpcByObjectId` (camelCase,
-        // confirmDlg="true"), but the scan list's Delete link and the dispatch
-        // arm are lowercase. The table keys on the lowercased command so all
-        // three agree — otherwise the command would be unreachable.
-        assert!(data.has_command("admin_deletenpcbyobjectid"));
-        assert!(data.has_access("admin_deletenpcbyobjectid", 100));
-        assert!(data.require_confirm("admin_deletenpcbyobjectid"));
+        let data = made_up();
+        assert!(data.has_command("admin_givehero"));
+        assert!(data.has_access("admin_givehero", 70));
+        let names: Vec<&str> = data
+            .command_rights_in_order()
+            .map(|r| r.command.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "admin_heal",
+                "admin_giveHero",
+                "admin_shutdown",
+                "admin_orphan"
+            ]
+        );
     }
 }

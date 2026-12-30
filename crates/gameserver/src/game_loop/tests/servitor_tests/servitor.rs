@@ -691,14 +691,23 @@ fn action_use_body(action_id: i32) -> Vec<u8> {
 /// **Betray (1380)** turns somebody's servitor against them. Three things have
 /// to happen and a port that only did the first would look plausible: the AI
 /// points at the **owner**, the servitor stops taking orders ("your servitor is
-/// unresponsive"), and `SummonInfo`'s status bit `0x01` marks it
-/// auto-attackable so the owner can kill their own pet.
+/// unresponsive"), and the status bit `0x01` of the owner's `PetSummonInfo`
+/// marks it auto-attackable so the owner can kill their own pet.
 #[test]
 fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     let (mut world, _db, _l) = servitor_world();
     let mut out = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 80, 0, 0);
+    // `_statusMask` is the packet's last byte.
+    let betrayed_bit = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        let info = drain(rx)
+            .into_iter()
+            .rfind(|p| p[0] == server_packets::opcodes::PET_INFO)
+            .expect("PetSummonInfo");
+        info.last().unwrap() & 0x01
+    };
+    assert_eq!(betrayed_bit(&mut out), 0, "loyal when summoned");
 
     // Before: the servitor obeys an attack order.
     assert!(
@@ -743,8 +752,16 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
         hate_on(&world, servitor, OWNER) > 0.0,
         "specifically its own owner"
     );
-    // 3. It no longer obeys.
+    // 3. Its owner's client may attack it.
     drain(&mut out);
+    crate::game_loop::servitor::send_pet_info(
+        &world,
+        OWNER,
+        servitor,
+        crate::game_loop::servitor::PetInfoKind::Default,
+    );
+    assert_eq!(betrayed_bit(&mut out), 1, "marked as attackable");
+    // 4. It no longer obeys.
     // The order dispatches through `ActionData.xml`'s handler table, which the
     // fixture world ships empty — without the row the refusal below would be
     // "no handler found" rather than "the servitor is unresponsive".
@@ -1705,11 +1722,23 @@ fn a_defending_or_distant_summon_does_not_sidestep() {
         .get_component_mut::<Position>(&servitor)
         .unwrap()
         .x = 141;
-    combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
+    let steps_aside = |world: &mut World| {
+        // The hit's real-target break rolls first (99: no break), then the
+        // step's turn (90: 0°), had there been one.
+        world.force_rolls([99, 90]);
+        combat::npc_receive_damage(world, servitor, FOE, 1.0, combat::DamageHit::default());
+        world.clear_forced_rolls();
+        world
+            .objects
+            .has_component::<data::model::components::summons::SummonAvoidPending>(&servitor)
+    };
     assert!(
-        world.objects.get_component::<Movement>(&servitor).is_none(),
+        !steps_aside(&mut world),
         "141 from its owner is outside 2 × 70"
     );
+    world.tick += 1;
+    crate::game_loop::tasks::apply_due_tasks(&mut world);
+    assert!(world.objects.get_component::<Movement>(&servitor).is_none());
 
     world
         .objects
@@ -1721,14 +1750,18 @@ fn a_defending_or_distant_summon_does_not_sidestep() {
         .get_component_mut::<ServitorOf>(&servitor)
         .unwrap()
         .defending = true;
-    combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
-    world.tick += 1;
-    crate::game_loop::tasks::apply_due_tasks(&mut world);
-    let moved_aside = world
+    assert!(
+        !steps_aside(&mut world),
+        "a defending summon does not sidestep"
+    );
+
+    // The same blow in the same place on a passive one.
+    world
         .objects
-        .get_component::<Movement>(&servitor)
-        .is_some_and(|m| (m.0.dest_x, m.0.dest_y) == (-70, 0));
-    assert!(!moved_aside, "a defending summon does not sidestep");
+        .get_component_mut::<ServitorOf>(&servitor)
+        .unwrap()
+        .defending = false;
+    assert!(steps_aside(&mut world), "a passive one does");
 }
 
 /// `Summon.doDie`: every live monster that had the summon on its aggro list

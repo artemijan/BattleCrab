@@ -190,41 +190,21 @@ fn parse_teleport_list(raw: &str) -> FxHashMap<String, (i32, i32, i32)> {
 mod tests {
     use super::*;
 
-    fn dist(path: &str) -> String {
-        format!("{}/../../dist/game/{path}", env!("CARGO_MANIFEST_DIR"))
-    }
-
-    #[test]
-    fn loads_dist_community_board_values() {
-        let general = PropertiesParser::load(dist("config/General.ini"));
-        let cb = PropertiesParser::load(dist("config/Custom/CommunityBoard.ini"));
-        let c = CommunityBoardConfig::from_parsers(&general, &cb);
-        assert!(c.enabled, "EnableCommunityBoard=True");
-        assert_eq!(c.bbs_default, "_bbshome", "BBSDefault=_bbshome");
-        assert!(c.custom_enabled, "CustomCommunityBoard=True");
-        assert_eq!(c.currency_id, 57, "CommunityCurrencyId=57");
-        assert!(c.enable_heal, "CommunityEnableHeal=True");
-        assert!(!c.enable_delevel, "CommunityEnableDelevel=False");
-        assert!(c.combat_disabled, "CommunityCombatDisabled=True");
-        assert!(c.karma_disabled, "CommunityKarmaDisabled=True");
-        assert!(!c.peace_only, "CommunityBoardPeaceOnly=False");
-        assert!(!c.delevel_remove_abilities, "DelevelRemoveAbilities=False");
-        // A couple of the whitelisted buff ids from the dist list.
-        assert_eq!(
-            c.available_buffs.len(),
-            10,
-            "the ten 15642-15653 community buffs"
-        );
-        assert!(c.available_buffs.contains(&15642));
-    }
-
+    /// `Name,x,y,z;…` keyed by name; a malformed entry costs only itself.
     #[test]
     fn reads_the_teleport_list_by_name() {
-        let general = PropertiesParser::load(dist("config/General.ini"));
-        let cb = PropertiesParser::load(dist("config/Custom/CommunityBoard.ini"));
+        let general = PropertiesParser::from_content("General.ini", "");
+        let cb = PropertiesParser::from_content(
+            "CommunityBoard.ini",
+            "CommunityTeleportList = Old Town, 10,20,-30;Short,1,2;Word,x,2,3;\\\n  Harbor,4,5,6;\n",
+        );
         let tps = CommunityBoardConfig::from_parsers(&general, &cb).available_teleports;
-        // The first entry of the `\`-continued list.
-        assert_eq!(tps.get("Giran"), Some(&(82698, 148638, -3473)));
-        assert_eq!(tps.get("Aden"), Some(&(147450, 27064, -2208)));
+        assert_eq!(tps.get("Old Town"), Some(&(10, 20, -30)));
+        assert_eq!(
+            tps.get("Harbor"),
+            Some(&(4, 5, 6)),
+            "read past the broken entries and the continued line"
+        );
+        assert_eq!(tps.len(), 2, "the two broken entries are skipped");
     }
 }

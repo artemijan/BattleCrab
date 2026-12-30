@@ -336,7 +336,8 @@ fn give_stone(world: &mut World, oid: i32) {
 }
 
 /// Klein refuses a stoneless visitor (`31540-06`); with the stone, the player
-/// is teleported to the Hall of Flames and gains the `allowEnter` flag.
+/// is teleported to the Hall of Flames and gains the `allowEnter` flag, which
+/// the Heart of Volcano asks for at the lair's door.
 #[test]
 fn klein_gates_the_antechamber_on_the_vacualite_stone() {
     let (mut world, _db, _l) = entry_world();
@@ -346,6 +347,11 @@ fn klein_gates_the_antechamber_on_the_vacualite_stone() {
         crate::game_loop::npc::bosses::valakas::enter_hall_of_flames(&mut world, PLAYER),
         Some("31540-06.htm"),
         "no stone, no antechamber"
+    );
+    assert_eq!(
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
+        Some("31385-04.htm"),
+        "and no allowEnter flag"
     );
 
     give_stone(&mut world, PLAYER);
@@ -365,6 +371,11 @@ fn klein_gates_the_antechamber_on_the_vacualite_stone() {
         "teleported to the Hall of Flames"
     );
     assert!((p.z - -3_303).abs() < 50, "z near the Hall floor: {}", p.z);
+    assert_eq!(
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
+        None,
+        "the flag opens the lair's door"
+    );
 }
 
 /// Klein's crowding html tracks the lifetime count across the thresholds.
@@ -625,57 +636,41 @@ fn the_death_cinematic_spawns_the_exit_cubes() {
     );
 }
 
-/// `remove_players`, fired through the loop dispatch, ousts a lingering player
-/// from the lair to the exit.
+/// `remove_players`, fired through the loop dispatch, sends whoever lingers in
+/// the lair to the region's town (`oustAllPlayers`), not to the cube's exit,
+/// and leaves alone those outside the lair.
 #[test]
 fn remove_players_ousts_lingering_players_through_the_loop() {
+    const OUTSIDER: i32 = PLAYER + 1;
+    const TOWN: (i32, i32, i32) = (147_450, 27_120, -2_208);
+    /// The Hall of Flames, before the lair's door.
+    const HALL: (i32, i32, i32) = (183_813, -115_157, -3_303);
     let (mut world, _db, _l) = valakas_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(
-        &mut world,
-        VALAKAS_OID,
-        VALAKAS,
-        "GrandBoss",
-        85,
-        IN_LAIR.0,
-        IN_LAIR.1,
-        IN_LAIR.2,
-    );
-    put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
-    let town = world.data.map_region.town_respawn(
-        IN_LAIR.0,
-        IN_LAIR.1,
-        IN_LAIR.2,
-        data::enums::Race::Human,
-        0,
-    );
+    // One region over the lair and the hall, so that the outsider has a town
+    // to be sent to as well.
+    let tile = |p: (i32, i32, i32)| data::MapRegionData::tile_of(p.0, p.1);
+    world.data.map_region = data::MapRegionData::from_regions(vec![data::map_region::MapRegion {
+        name: "lair".into(),
+        loc_id: 0,
+        bbs: 0,
+        respawn_points: vec![TOWN],
+        tiles: vec![tile(IN_LAIR), tile(HALL)],
+    }])
+    .into();
+    let _rx = ingame_player(&mut world, CID, PLAYER, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
+    let _out_rx = ingame_player(&mut world, CID + 1, OUTSIDER, HALL.0, HALL.1, HALL.2);
 
     world
         .scheduler
         .schedule(world.tick, ScheduledTask::ValakasRemovePlayers);
     advance_ticks(&mut world, 1);
 
-    let p = world
-        .objects
-        .get_component::<Position>(&PLAYER)
-        .copied()
-        .unwrap();
-    // Round 6: `oustAllPlayers` sends them to town, not to the cube's exit.
-    match town {
-        Some((x, y, _)) => assert!(
-            crate::game_loop::space::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
-            "the lingering player was ousted to the region's town: {p:?}"
-        ),
-        None => assert_eq!(
-            (p.x, p.y),
-            (IN_LAIR.0, IN_LAIR.1),
-            "no region, no fixed fallback"
-        ),
-    }
-    assert!(
-        !((150_037..=150_537).contains(&p.x) && (-57_720..=-57_220).contains(&p.y)),
-        "not the cube's exit"
-    );
+    let xy = |oid: i32| {
+        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        (p.x, p.y)
+    };
+    assert_eq!(xy(PLAYER), (TOWN.0, TOWN.1), "ousted to the town");
+    assert_eq!(xy(OUTSIDER), (HALL.0, HALL.1), "not in the lair: stays");
 }
 
 /// A summoner who sends his servitor at Valakas from outside the lair dies,
@@ -787,13 +782,49 @@ fn valakas_casts_his_recovery_when_its_level_changes() {
         },
     );
     insert_valakas_skill(&mut world, 4691, 0);
+    world.data.skill_data.insert_for_test(Skill {
+        id: 4691,
+        level: 2,
+        ..Default::default()
+    });
+    let beat = |world: &mut World| {
+        crate::game_loop::npc::bosses::valakas::handle_regen(world, VALAKAS_OID);
+        let cast = world
+            .objects
+            .get_component::<Casting>(&VALAKAS_OID)
+            .map(|c| (c.0.skill_id, c.0.skill_level));
+        world.objects.remove_component::<Casting>(&VALAKAS_OID);
+        cast
+    };
 
-    crate::game_loop::npc::bosses::valakas::handle_regen(&mut world, VALAKAS_OID);
-    let cast = world
+    assert_eq!(
+        beat(&mut world),
+        Some((4691, 1)),
+        "a cast, at full health level 1"
+    );
+
+    // He wears it now: the next beat has nothing to add.
+    world.objects.add_components(
+        &VALAKAS_OID,
+        Buffs(vec![model::skill::active_buff::ActiveBuff {
+            skill_id: 4691,
+            skill_level: 1,
+            ..test_buff()
+        }]),
+    );
+    assert_eq!(
+        beat(&mut world),
+        None,
+        "the level he wears is the right one"
+    );
+
+    // Under three quarters of his health the second level is due.
+    let v = world
         .objects
-        .get_component::<Casting>(&VALAKAS_OID)
-        .map(|c| (c.0.skill_id, c.0.skill_level));
-    assert_eq!(cast, Some((4691, 1)), "a cast, at full health level 1");
+        .get_component_mut::<Vitals>(&VALAKAS_OID)
+        .unwrap();
+    v.cur_hp = v.max_hp as f64 * 0.6;
+    assert_eq!(beat(&mut world), Some((4691, 2)), "level 1 no longer fits");
 }
 
 /// `(int) (hpRatio * 100)`: at 50.5 % he is at 50, so the low-HP pool (with

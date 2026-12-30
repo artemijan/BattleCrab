@@ -50,7 +50,12 @@ const FORT_NAMES: [&str; 20] = [
 
 impl FortSiegeData {
     pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load(format!("{root}{FORT_SIEGE_CONFIG_FILE}"));
+        Self::parse(&PropertiesParser::load(format!(
+            "{root}{FORT_SIEGE_CONFIG_FILE}"
+        )))
+    }
+
+    fn parse(p: &PropertiesParser) -> Self {
         let mut entries = Vec::new();
         for name in FORT_NAMES {
             for key in (1..5)
@@ -128,17 +133,36 @@ impl FortSiegeData {
 mod tests {
     use super::*;
 
+    /// The numbered keys are read up to the first gap, and a fortress is asked
+    /// for by the name with its spaces.
     #[test]
-    fn every_fortress_has_its_commanders_and_flags() {
-        let data = FortSiegeData::load_from(crate::DIST_GAME);
-        assert_eq!((data.siege_length, data.merchant_respawn_delay), (60, 180));
-        assert_eq!((data.siege_clan_min_level, data.max_flags), (4, 1));
-        for (name, barracks) in [("Shanty", 3), ("Southern", 4), ("White Sands", 3)] {
-            let commanders = data.commanders(name);
-            assert_eq!(commanders.len(), barracks, "{name}");
-            assert_eq!(commanders[0].1, 1);
-            assert_eq!(data.flags(name).len(), 3, "{name}");
-        }
+    fn commanders_and_flags_stop_at_the_first_missing_number() {
+        let data = FortSiegeData::parse(&PropertiesParser::from_content(
+            "FortSiege.ini",
+            "ShantyCommander1 = 1,2,3,4,501\n\
+             ShantyCommander2 = 5,6,7,8,502\n\
+             ShantyCommander4 = 9,9,9,9,504\n\
+             ShantyFlag1 = 1,2,3,900\n\
+             ShantyFlag2 = 4,5,6\n\
+             WhiteSandsCommander1 = 1,1,1,1,600\n",
+        ));
+        let shanty = data.commanders("Shanty");
+        assert_eq!(shanty.len(), 2, "3 is missing, so 4 is not reached");
+        assert_eq!(
+            shanty[1],
+            (
+                SiegeSpawn {
+                    npc_id: 502,
+                    x: 5,
+                    y: 6,
+                    z: 7,
+                    heading: 8,
+                },
+                2
+            )
+        );
+        assert_eq!(data.flags("Shanty"), [(1, 2, 3)], "a flag needs an item");
+        assert_eq!(data.commanders("White Sands")[0].0.npc_id, 600);
         assert!(data.commanders("Nowhere").is_empty());
     }
 }

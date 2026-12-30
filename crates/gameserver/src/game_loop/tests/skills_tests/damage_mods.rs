@@ -343,7 +343,8 @@ fn weapon_bonus(bonus: Vec<(data::item_data::kinds::WeaponType, f64)>) -> SkillE
 /// attack type: the unarmed player caster here holds its fist template,
 /// whose type is NONE, so neither a FIST nor a SWORD bonus applies (round
 /// 25: FIST used to match). Without a bonus it hits like a plain
-/// `PhysicalDamage`.
+/// `PhysicalDamage`. With a sword in hand the SWORD entry multiplies the
+/// hit, and an entry for another weapon does nothing.
 #[test]
 fn the_weapon_bonus_follows_the_attack_type() {
     use data::item_data::kinds::WeaponType;
@@ -376,6 +377,44 @@ fn the_weapon_bonus_follows_the_attack_type() {
     assert_eq!(none, plain);
     assert_eq!(fist, none);
     assert_eq!(sword, none);
+
+    const SWORD_ID: i32 = 99_410;
+    world.id_pool = 0x4000_0000..0x4000_0010;
+    shot_weapon(
+        &mut world,
+        SWORD_ID,
+        data::item_data::kinds::CrystalType::None,
+        0,
+        0,
+    );
+    world
+        .data
+        .item_data
+        .set_weapon_type_for_test(SWORD_ID, WeaponType::Sword);
+    grant_and_equip(&mut world, CASTER, 1, SWORD_ID);
+    assert_eq!(
+        crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER),
+        Some(WeaponType::Sword)
+    );
+    let armed = hit(&mut world, POWER_STRIKE, weapon_bonus(Vec::new()), |_| {});
+    let bow_only = hit(
+        &mut world,
+        POWER_STRIKE,
+        weapon_bonus(vec![(WeaponType::Bow, 3.0)]),
+        |_| {},
+    );
+    let matching = hit(
+        &mut world,
+        POWER_STRIKE,
+        weapon_bonus(vec![(WeaponType::Bow, 3.0), (WeaponType::Sword, 1.5)]),
+        |_| {},
+    );
+    assert!(armed > 1.0);
+    assert_eq!(bow_only, armed, "another weapon's bonus is not taken");
+    assert!(
+        (matching - armed * 1.5).abs() < 1.0,
+        "the sword's own bonus: {armed} → {matching}"
+    );
 }
 
 /// Like `PhysicalDamage`, it treats a trait-invulnerable target's

@@ -186,17 +186,21 @@ fn fight_calculator_takes_a_door() {
 /// Venom dead, `start` takes him away as his `onSpawn` would have.
 #[test]
 fn venom_start_removes_the_gatekeeper_when_venom_is_dead() {
-    let (mut world, _db, _gm, _pl) = gm_and_player();
-    register_npc_vitals(&mut world, 35506, "Npc", 85, 1000.0, 100.0);
-    let keeper =
-        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35506, 300, 0, -100, 0).unwrap();
-    crate::game_loop::upkeep::global_vars::set(&mut world, "VenomStatus", 1);
-    crate::scripts::ai::areas::rune::rune_castle::venom::start(&mut world);
-    assert!(
-        world
-            .script_timers
-            .has_on_npc("Venom", "keeper_gone", keeper)
-    );
+    const GATEKEEPER: i32 = 35506;
+    for (venom_status, keepers) in [(0, 1), (1, 0)] {
+        let (mut world, _db, _gm, _pl) = gm_and_player();
+        register_npc_vitals(&mut world, GATEKEEPER, "Npc", 85, 1000.0, 100.0);
+        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, GATEKEEPER, 300, 0, -100, 0)
+            .unwrap();
+        crate::game_loop::upkeep::global_vars::set(&mut world, "VenomStatus", venom_status);
+        crate::scripts::ai::areas::rune::rune_castle::venom::start(&mut world);
+        advance_ticks(&mut world, 1);
+        assert_eq!(
+            world.npcs_with_id(GATEKEEPER).len(),
+            keepers,
+            "VenomStatus {venom_status}"
+        );
+    }
 }
 
 /// `Clan.addSkillEffects`: `_subPledgeSkills` (sub type 0) go to main-pledge

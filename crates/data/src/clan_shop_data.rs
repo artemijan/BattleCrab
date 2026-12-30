@@ -29,13 +29,13 @@ pub struct ClanShopData {
 
 impl ClanShopData {
     pub fn load_from(file_path: &str, items: &ItemData) -> Self {
-        let full_path = format!("{file_path}{CLAN_SHOP_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("ClanShopData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
+        let content = crate::xml::read_required("ClanShopData", file_path, CLAN_SHOP_FILE);
+        Self::parse_str(&content, items)
+    }
+
+    fn parse_str(content: &str, items: &ItemData) -> Self {
         let mut products = Vec::new();
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
@@ -82,23 +82,26 @@ impl ClanShopData {
 
 #[cfg(test)]
 mod tests {
-    use crate::dist;
+    use super::*;
+    use crate::item_data::template::ItemTemplate;
 
-    /// All 13 shipped products, in file order: the Air Bike first, the
-    /// level-10 Stealth Detector last.
     #[test]
-    fn loads_the_dist_shop() {
-        let d = &dist::game_data().clan_shop;
-        let p = d.products();
-        assert_eq!(p.len(), 13);
-        assert_eq!(
-            (p[0].clan_level, p[0].item_id, p[0].adena, p[0].fame),
-            (5, 36952, 10_000_000, 50_000)
+    fn a_product_needs_an_item_and_the_first_one_answers() {
+        let items = ItemData::from_templates(vec![ItemTemplate {
+            item_id: 1,
+            ..ItemTemplate::for_test()
+        }]);
+        let d = ClanShopData::parse_str(
+            r#"<list>
+            <clan level="3" item="9" count="1" adena="5" fame="5" />
+            <clan level="4" item="1" count="1" adena="3000000000" fame="6" />
+            <clan level="5" item="1" count="1" adena="7" fame="7" />
+            </list>"#,
+            &items,
         );
-        let last = d.product(48283).unwrap();
-        assert_eq!(
-            (last.clan_level, last.adena, last.fame),
-            (10, 500_000, 2000)
-        );
+        assert_eq!(d.products().len(), 2, "9 is no item");
+        let product = d.product(1).unwrap();
+        assert_eq!((product.clan_level, product.adena), (4, 3_000_000_000));
+        assert!(d.product(9).is_none());
     }
 }

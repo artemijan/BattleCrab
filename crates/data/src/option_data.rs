@@ -83,7 +83,9 @@ impl OptionData {
         let mut by_id = FxHashMap::default();
         let dir = format!("{file_path}{OPTIONS_DIR}");
         for file in &super::xml::xml_files_in(&dir) {
-            parse_file(file, &mut by_id);
+            if let Ok(text) = std::fs::read_to_string(file) {
+                parse_str(&text, &mut by_id);
+            }
         }
         let with_skills = by_id
             .values()
@@ -124,11 +126,8 @@ impl OptionData {
     }
 }
 
-fn parse_file(path: &std::path::Path, out: &mut FxHashMap<i32, OptionEntry>) {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return;
-    };
-    let mut reader = Reader::from_str(&text);
+fn parse_str(text: &str, out: &mut FxHashMap<i32, OptionEntry>) {
+    let mut reader = Reader::from_str(text);
     reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
 
@@ -226,88 +225,124 @@ fn parse_file(path: &std::path::Path, out: &mut FxHashMap<i32, OptionEntry>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::stats::StatModifierType;
+    use crate::model::stats::{Stat, StatModifierType};
+    use StatModifierType::{Diff, Per};
 
-    const DIST: &str = crate::DIST_GAME;
-
-    #[test]
-    fn loads_the_dist_option_catalogue() {
-        let data = OptionData::load_from(DIST);
-        // 342 files; every `<option>` in them lands.
-        assert!(data.len() > 30_000, "loaded {}", data.len());
-
-        // Option 1 is the first line of the first file: `P. Def. + 15.45` DIFF.
-        let one = data.get(1).expect("option 1");
-        assert_eq!(one.effects.len(), 1);
-        assert_eq!(
-            one.effects[0].stat,
-            crate::model::stats::Stat::PhysicalDefence
-        );
-        assert_eq!(one.effects[0].mode, StatModifierType::Diff);
-        assert!((one.effects[0].amount - 15.45).abs() < 1e-9);
-
-        // Skill-carrying options load their skills (14578+ are the active/passive
-        // block `Variations.xml` rolls for a Lv. 46 life stone).
-        let with_skills = (14578..=14738)
-            .filter_map(|id| data.get(id))
-            .filter(|o| !o.active_skills.is_empty() || !o.passive_skills.is_empty())
-            .count();
-        assert!(with_skills > 100, "skill options load: {with_skills}");
+    fn options(xml: &str) -> OptionData {
+        let mut by_id = FxHashMap::default();
+        parse_str(xml, &mut by_id);
+        OptionData { by_id }
     }
 
-    /// `StatUp` options (`o_f_75_1u_92`, STR +1) become a flat `STAT_STR` add.
+    /// The option an `<effect name>` with these child tags makes.
+    fn with_effect(name: &str, params: &str) -> OptionEntry {
+        options(&format!(
+            r#"<option id="1"><effects><effect name="{name}">{params}</effect></effects></option>"#
+        ))
+        .get(1)
+        .expect("option 1")
+        .clone()
+    }
+
+    fn stats(o: &OptionEntry) -> Vec<(Stat, StatModifierType, f64)> {
+        o.effects
+            .iter()
+            .map(|e| (e.stat, e.mode, e.amount))
+            .collect()
+    }
+
+    /// The five skill tags each fill their own list, a missing chance is 0, and
+    /// a skill without a level is skipped.
+    #[test]
+    fn an_option_sorts_its_skills_by_tag() {
+        let data = options(
+            r#"<list>
+                <option id="1">
+                    <passive_skill id="10" level="1" />
+                    <active_skill id="11" level="2" />
+                    <active_skill id="12" />
+                    <attack_skill id="13" level="3" chance="2.5" />
+                    <magic_skill id="14" level="4" />
+                    <critical_skill id="15" level="5" chance="7" />
+                </option>
+                <option id="2"></option>
+            </list>"#,
+        );
+        assert_eq!(data.len(), 2);
+        let o = data.get(1).expect("option 1");
+        assert_eq!(o.passive_skills, [(10, 1)]);
+        assert_eq!(o.active_skills, [(11, 2)]);
+        let triggers: Vec<_> = o
+            .triggers
+            .iter()
+            .map(|t| (t.kind, t.skill_id, t.skill_level, t.chance))
+            .collect();
+        assert_eq!(
+            triggers,
+            [
+                (OptionSkillType::Attack, 13, 3, 2.5),
+                (OptionSkillType::Magic, 14, 4, 0.0),
+                (OptionSkillType::Critical, 15, 5, 7.0),
+            ]
+        );
+        assert!(!o.has_effects());
+        assert!(data.get(2).expect("option 2").active_skills.is_empty());
+    }
+
+    /// `StatUp` becomes a flat add to the base stat it names.
     #[test]
     fn stat_up_options_add_to_the_base_stats() {
-        let data = OptionData::load_from(DIST);
-        let o = data.get(16377).expect("option 16377");
-        assert_eq!(o.effects.len(), 1);
-        assert_eq!(o.effects[0].stat, crate::model::stats::Stat::StatStr);
-        assert_eq!(o.effects[0].mode, StatModifierType::Diff);
-        assert_eq!(o.effects[0].amount, 1.0);
+        let o = with_effect(
+            "StatUp",
+            "<amount>1.0</amount><mode>DIFF</mode><stat>STR</stat>",
+        );
+        assert_eq!(stats(&o), [(Stat::StatStr, Diff, 1.0)]);
+        assert!(o.has_effects());
     }
 
     /// Round 13: option effects are built by the skill effect builder, so the
     /// names outside the stat registry land too — Java's `OptionData` builds
-    /// them through the same `EffectHandler`. Before, these four kinds (about
-    /// 750 options) were dropped and the augment did nothing.
+    /// them through the same `EffectHandler`. Before, these kinds (about 750
+    /// options) were dropped and the augment did nothing.
     #[test]
     fn option_effects_outside_the_registry_land() {
-        use crate::model::stats::Stat;
-        let data = OptionData::load_from(DIST);
-        let only = |id: i32| {
-            let o = data.get(id).unwrap_or_else(|| panic!("option {id}"));
-            o.effects
-                .iter()
-                .map(|e| (e.stat, e.mode, e.amount))
-                .collect::<Vec<_>>()
-        };
-        // `CriticalDamage` PER → the multiplier, not `CRITICAL_DAMAGE_ADD`.
+        let per = "<amount>1.65</amount><mode>PER</mode>";
         assert_eq!(
-            only(31240),
-            vec![(Stat::CriticalDamage, StatModifierType::Per, 1.65)]
+            stats(&with_effect("CriticalDamage", per)),
+            [(Stat::CriticalDamage, Per, 1.65)]
         );
         assert_eq!(
-            only(31250),
-            vec![(
-                Stat::PhysicalSkillCriticalDamage,
-                StatModifierType::Per,
-                1.65
-            )]
+            stats(&with_effect("CriticalDamage", "<amount>5</amount>")),
+            [(Stat::CriticalDamageAdd, Diff, 5.0)],
+            "no mode is a flat add"
         );
-        // `Speed` pumps the four speeds.
-        assert_eq!(only(40143).len(), 4);
-        assert!(
-            only(40143)
-                .iter()
-                .all(|&(_, m, a)| m == StatModifierType::Diff && a == 1.0)
-        );
-        // `DefenceAttribute` FIRE +3.
         assert_eq!(
-            only(31942),
-            vec![(Stat::FireRes, StatModifierType::Diff, 3.0)]
+            stats(&with_effect("PhysicalSkillCriticalDamage", per)),
+            [(Stat::PhysicalSkillCriticalDamage, Per, 1.65)]
         );
-        // Round 17: `AttackTrait` lands in the option's trait list.
-        assert!(only(30800).is_empty());
-        assert!(!data.get(30800).unwrap().attack_traits.is_empty());
+        assert_eq!(
+            stats(&with_effect("Speed", "<amount>1</amount><mode>DIFF</mode>")),
+            [
+                (Stat::RunSpeed, Diff, 1.0),
+                (Stat::WalkSpeed, Diff, 1.0),
+                (Stat::SwimRunSpeed, Diff, 1.0),
+                (Stat::SwimWalkSpeed, Diff, 1.0),
+            ]
+        );
+        assert_eq!(
+            stats(&with_effect(
+                "DefenceAttribute",
+                "<amount>3</amount><attribute>FIRE</attribute>"
+            )),
+            [(Stat::FireRes, Diff, 3.0)]
+        );
+
+        let attack = with_effect("AttackTrait", "<SLEEP>20</SLEEP>");
+        assert_eq!(attack.attack_traits, [(TraitType::Sleep, 0.2)]);
+        assert!(attack.effects.is_empty() && attack.defence_traits.is_empty());
+        assert!(attack.has_effects());
+        let defence = with_effect("DefenceTrait", "<HOLD>100</HOLD>");
+        assert_eq!(defence.defence_traits, [(TraitType::Hold, 1.0)]);
+        assert!(defence.attack_traits.is_empty());
     }
 }

@@ -147,57 +147,61 @@ impl ItemCrystallizationData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::item_data::template::ItemTemplate;
 
-    /// The dist file: a listed item keeps its own list, an unlisted A-grade
-    /// weapon gets the A weapon template scaled by its crystal count, and a
-    /// grade with no template yields only crystals.
-    #[test]
-    fn listed_generated_and_bare_rewards() {
-        let data = crate::dist::game_data();
-        let cz = &data.item_crystallization;
-        let weapon = data
-            .item_data
-            .all()
-            .find(|t| {
-                t.kind == ItemKind::Weapon
-                    && t.crystal_type == CrystalType::A
-                    && t.is_crystallizable()
-                    && !cz_listed(t.item_id)
-            })
-            .expect("an unlisted A-grade weapon");
-        let r = cz.rewards(weapon.item_id, 1461, i64::from(weapon.crystal_count));
-        assert_eq!(
-            r[0],
-            ChanceItem {
-                id: 1461,
-                chance: 100.0,
-                count: i64::from(weapon.crystal_count)
-            }
-        );
-        assert_eq!(r[1].id, 729);
-        let raw = 0.1041894606706846 * f64::from(weapon.crystal_count);
-        let mul = if raw > 100.0 {
-            (raw / 100.0).ceil()
-        } else {
-            1.0
-        };
-        assert!((r[1].chance - raw / mul).abs() < 1e-9);
-        assert_eq!(r.len(), 5);
-
-        let bare = cz.rewards(57, 1458, 3);
-        assert_eq!(
-            bare,
-            vec![ChanceItem {
-                id: 1458,
-                chance: 100.0,
-                count: 3
-            }]
-        );
+    fn item(item_id: i32, kind: ItemKind, grade: CrystalType, crystal_count: i32) -> ItemTemplate {
+        ItemTemplate {
+            item_id,
+            kind,
+            crystal_type: grade,
+            crystal_count,
+            ..ItemTemplate::for_test()
+        }
     }
 
-    fn cz_listed(id: i32) -> bool {
-        std::fs::read_to_string(format!("{}{FILE}", crate::DIST_GAME))
-            .unwrap()
-            .contains(&format!("crystallizable_item id=\"{id}\""))
+    /// A listed item keeps its own list, any other takes its grade's template
+    /// scaled by its crystal count, and with neither it yields only crystals.
+    #[test]
+    fn listed_generated_and_bare_rewards() {
+        const CRYSTAL: i32 = 1461;
+        let items = ItemData::from_templates(vec![
+            item(1, ItemKind::Weapon, CrystalType::A, 100),
+            item(2, ItemKind::Weapon, CrystalType::A, 100),
+            item(3, ItemKind::Weapon, CrystalType::A, 100),
+            item(4, ItemKind::Weapon, CrystalType::A, 500),
+            item(5, ItemKind::Armor, CrystalType::A, 100),
+            item(6, ItemKind::Weapon, CrystalType::D, 100),
+            item(7, ItemKind::Weapon, CrystalType::A, 0),
+        ]);
+        let cz = ItemCrystallizationData::parse(
+            r#"<list>
+            <crystallizable_template crystalType="A" crystallizationType="WEAPON">
+                <item id="729" count="2" chance="0.5" />
+            </crystallizable_template>
+            <crystallizable_template crystalType="A" crystallizationType="ARMOR">
+                <item id="730" count="1" chance="0.25" />
+            </crystallizable_template>
+            <crystallizable_item id="1"><item id="800" count="3" chance="40" /></crystallizable_item>
+            <crystallizable_item id="2"><item id="1461" count="9" chance="100" /></crystallizable_item>
+            </list>"#,
+            &items,
+        );
+        let rewards = |item_id| -> Vec<(i32, f64, i64)> {
+            let list = cz.rewards(item_id, CRYSTAL, 77);
+            list.iter().map(|r| (r.id, r.chance, r.count)).collect()
+        };
+        let crystals = (CRYSTAL, 100.0, 77);
+        assert_eq!(rewards(1), [crystals, (800, 40.0, 3)], "listed");
+        assert_eq!(
+            rewards(2),
+            [(CRYSTAL, 100.0, 9)],
+            "names the crystals itself"
+        );
+        assert_eq!(rewards(3), [crystals, (729, 50.0, 2)], "weapon template");
+        // 250 % is three times the count at a third of it.
+        assert_eq!(rewards(4), [crystals, (729, 250.0 / 3.0, 6)]);
+        assert_eq!(rewards(5), [crystals, (730, 25.0, 1)], "armor template");
+        assert_eq!(rewards(6), [crystals], "no template of its grade");
+        assert_eq!(rewards(7), [crystals], "not crystallizable");
     }
 }

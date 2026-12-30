@@ -3,11 +3,12 @@
 
 use super::*;
 use crate::game_loop::moderation::bot_report::{self, DAILY_POINTS};
-use crate::game_loop::space::position::set_position;
 use commons::config::PropertiesParser;
 use data::config::bot_report::{BotReportConfig, BotReportPunishment};
 use data::config::chat_filter::ChatFilterConfig;
 use data::model::components::combat::TargetRef;
+use data::zone_data::ZoneKind;
+use network::server_packets::sm_ids;
 
 /// A world with bot reporting on, two players out in the open, and the
 /// reporter targeting the other.
@@ -93,137 +94,181 @@ fn a_disabled_button_records_nothing() {
         .concat(),
     );
     assert_eq!(reports_against(&world, 6002), 0);
-    assert!(!drain(&mut rx).is_empty(), "the player is told it is off");
+    assert_eq!(texts(&drain(&mut rx)), ["This feature is disabled."]);
 }
 
-/// The same reporter cannot report the same character twice.
+/// Every refusal of `reportBot`: its own message, no report recorded and no
+/// point spent. (The per-reporter cooldown is
+/// `round16_admin_services_tests::the_report_cooldown_names_the_minutes_left`.)
 #[test]
-fn the_same_reporter_cannot_report_the_same_target_twice() {
-    let (mut world, _rx) = report_world();
-    assert!(bot_report::report_bot(&mut world, 1, 6001));
-    // Clear the per-address cooldown so the *duplicate* rule is what refuses.
-    world.bot_reports.ip_registry.clear();
+fn a_refused_report_names_its_reason_and_costs_nothing() {
+    let cases: [(&str, fn(&mut World), i16); 9] = [
+        (
+            "the target stands in a peace zone",
+            |world| insert_zone(world, ZoneKind::Peace, 40, 60, -10, 10),
+            sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_IN_THIS_AREA,
+        ),
+        (
+            "the target fights in the Olympiad",
+            |world| start_olympiad_match(world, 6002, 6003),
+            sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_YOU_CANNOT_MAKE_A_REPORT_WHILE_LOCATED_INSIDE_A_PEACE_ZONE_OR_A_BATTLEGROUND_WHILE_YOU_ARE_AN_OPPOSING_CLAN_MEMBER_DURING_A_CLAN_WAR_OR_WHILE_PARTICIPATING_IN_THE_OLYMPIAD,
+        ),
+        (
+            "the two clans are at war",
+            |world| {
+                use data::model::clan::{ClanWar, ClanWarState};
+                join_clan(world, 6001, 10);
+                join_clan(world, 6002, 20);
+                world
+                    .clan_wars
+                    .push(ClanWar::new(20, 10, ClanWarState::Declaration, 0));
+            },
+            sm_ids::YOU_CANNOT_REPORT_WHEN_A_CLAN_WAR_HAS_BEEN_DECLARED,
+        ),
+        (
+            "the target has earned no exp",
+            |world| {
+                world
+                    .objects
+                    .get_component_mut::<Player>(&6002)
+                    .unwrap()
+                    .exp = 0;
+            },
+            sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_WHO_HAS_NOT_ACQUIRED_ANY_XP_AFTER_CONNECTING,
+        ),
+        (
+            "the reporter has been reported too",
+            |world| add_report(world, 6001, 9999),
+            sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_REPORT_OTHER_USERS,
+        ),
+        (
+            "somebody at the same address has just reported",
+            |world| {
+                world
+                    .bot_reports
+                    .ip_registry
+                    .insert("127.0.0.1".into(), commons::util::now_millis());
+            },
+            sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_THE_TARGET_HAS_ALREADY_BEEN_REPORTED_BY_EITHER_YOUR_CLAN_OR_ALLIANCE_OR_HAS_ALREADY_BEEN_REPORTED_FROM_YOUR_CURRENT_IP,
+        ),
+        (
+            "the reporter has reported this target before",
+            |world| {
+                assert!(bot_report::report_bot(world, 1, 6001));
+                clear_cooldowns(world);
+            },
+            sm_ids::YOU_CANNOT_REPORT_THIS_PERSON_AGAIN_AT_THIS_TIME,
+        ),
+        (
+            "a clan mate has reported this target",
+            |world| {
+                let _mate = ingame_player(world, 3, 6003, 500, 0, 0);
+                join_clan(world, 6001, 10);
+                join_clan(world, 6003, 10);
+                add_report(world, 6002, 6003);
+            },
+            sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_THE_TARGET_HAS_ALREADY_BEEN_REPORTED_BY_EITHER_YOUR_CLAN_OR_ALLIANCE_OR_HAS_ALREADY_BEEN_REPORTED_FROM_YOUR_CURRENT_IP,
+        ),
+        (
+            "the reporter has no points left",
+            |world| {
+                let spent = bot_report::ReporterCharData {
+                    points: 0,
+                    last_report: 0,
+                };
+                world.bot_reports.reporters.insert(6001, spent);
+            },
+            sm_ids::YOU_SPENT_ALL_AVAILABLE_POINTS_THEY_WILL_BECOME_AVAILABLE_WHEN_THEY_ARE_RESET_AT_06_30_AM_EVERY_DAY,
+        ),
+    ];
+    let points = |world: &World| world.bot_reports.reporters.get(&6001).map(|r| r.points);
+
+    for (why, setup, message) in cases {
+        let (mut world, mut rx) = report_world();
+        setup(&mut world);
+        drain(&mut rx);
+        let before = (reports_against(&world, 6002), points(&world));
+
+        assert!(!bot_report::report_bot(&mut world, 1, 6001), "{why}");
+        assert_eq!(
+            ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+            [message],
+            "{why}"
+        );
+        assert_eq!(
+            (reports_against(&world, 6002), points(&world)),
+            before,
+            "{why}: nothing recorded, nothing spent"
+        );
+    }
+}
+
+fn join_clan(world: &mut World, oid: i32, clan_id: i32) {
     world
-        .bot_reports
-        .reporters
-        .get_mut(&6001)
+        .objects
+        .get_component_mut::<Player>(&oid)
         .unwrap()
-        .last_report = 0;
-
-    assert!(!bot_report::report_bot(&mut world, 1, 6001));
-    assert_eq!(reports_against(&world, 6002), 1, "still just the one");
-    assert_eq!(
-        world.bot_reports.reporters[&6001].points,
-        DAILY_POINTS - 1,
-        "the refused report costs nothing"
-    );
+        .clan_id = clan_id;
 }
 
-/// A reporter out of points is refused (Java: 7 a day).
-#[test]
-fn a_reporter_with_no_points_left_is_refused() {
-    let (mut world, _rx) = report_world();
-    world.bot_reports.reporters.insert(
-        6001,
-        bot_report::ReporterCharData {
-            points: 0,
-            last_report: 0,
-        },
-    );
-
-    assert!(!bot_report::report_bot(&mut world, 1, 6001));
-    assert_eq!(reports_against(&world, 6002), 0);
-}
-
-/// A character that is itself reported may not report anyone.
-#[test]
-fn a_reported_character_cannot_report_others() {
-    let (mut world, _rx) = report_world();
+fn add_report(world: &mut World, bot: i32, reporter: i32) {
     world
         .bot_reports
         .reports
-        .entry(6001)
+        .entry(bot)
         .or_default()
         .reporters
-        .insert(9999, 1);
-
-    assert!(!bot_report::report_bot(&mut world, 1, 6001));
-    assert_eq!(reports_against(&world, 6002), 0);
+        .insert(reporter, 1);
 }
 
-/// Java refuses a target sitting in a peace zone or an arena. Driven off the
-/// real zone data: the suspect is moved to the first peace zone the datapack
-/// defines, so this fails if the zone lookup itself regresses.
-#[test]
-fn a_target_in_a_peace_zone_cannot_be_reported() {
-    let (mut world, _rx) = report_world();
-    let Some((x, y, z)) = first_peace_zone_point(&world) else {
-        return; // the synthetic test datapack has no zones — nothing to assert
-    };
-    set_position(&mut world, 6002, (x, y, z));
-    assert!(
-        !bot_report::report_bot(&mut world, 1, 6001),
-        "a suspect standing in town cannot be reported"
-    );
-    assert_eq!(reports_against(&world, 6002), 0);
-}
-
-/// A point the zone lookup agrees is inside a `Peace` zone, or `None` when the
-/// loaded datapack has none.
-fn first_peace_zone_point(world: &World) -> Option<(i32, i32, i32)> {
-    use data::zone_data::ZoneKind;
-    // Giran town centre — a peace zone on the real datapack.
-    const CANDIDATES: [(i32, i32, i32); 2] = [(82698, 148638, -3473), (-84318, 244579, -3730)];
-    CANDIDATES.into_iter().find(|&(x, y, z)| {
-        world
-            .data
-            .zone_data
-            .zones_at(x, y, z)
-            .any(|zone| zone.kind == ZoneKind::Peace)
-    })
-}
-
-/// Java's zero-exp guard: `getExp() == getStartingExp()`, and `setStartingExp`
-/// has no caller, so it really means "the target has never earned anything".
-#[test]
-fn a_target_with_no_exp_cannot_be_reported() {
-    let (mut world, _rx) = report_world();
-    if let Some(p) = world.objects.get_component_mut::<Player>(&6002) {
-        p.exp = 0;
+/// Forget when 6001 and its address last reported, so another rule answers.
+fn clear_cooldowns(world: &mut World) {
+    world.bot_reports.ip_registry.clear();
+    if let Some(r) = world.bot_reports.reporters.get_mut(&6001) {
+        r.last_report = 0;
     }
-    assert!(!bot_report::report_bot(&mut world, 1, 6001));
-    assert_eq!(reports_against(&world, 6002), 0);
 }
 
 /// The punishment ladder: an exact-count row fires at exactly that count, a
 /// negative ("range") row fires at |n| and above.
 #[test]
 fn the_punishment_ladder_picks_exact_and_range_rows() {
+    const AT_ONE: i32 = 90_001;
+    const FROM_ONE: i32 = 90_002;
+    const FROM_TWO: i32 = 90_003;
     let (mut world, _rx) = report_world();
-    world.cfg.bot_report.punishments = vec![
-        BotReportPunishment {
-            needed_report_count: 1,
-            skill_id: 6038, // BlockChat
+    for (needed_report_count, skill_id) in [(1, AT_ONE), (-1, FROM_ONE), (-2, FROM_TWO)] {
+        world.data.skill_data.insert_for_test(Skill {
+            id: skill_id,
+            name: format!("Punishment {skill_id}"),
+            abnormal_time: 600,
+            effects: vec![model::skill::effects::SkillEffect::StatModifier(
+                test_stat_modifier_effect(),
+            )],
+            ..Default::default()
+        });
+        world.cfg.bot_report.punishments.push(BotReportPunishment {
+            needed_report_count,
+            skill_id,
             skill_level: 1,
             sys_message_id: -1,
-        },
-        BotReportPunishment {
-            needed_report_count: -1, // range: 1 report and above
-            skill_id: 6040,          // Flag
-            skill_level: 1,
-            sys_message_id: -1,
-        },
-    ];
-    // Both skills must exist in the test datapack for this to mean anything.
-    if world.data.skill_data.get(6038, 1).is_none() {
-        return;
+        });
     }
 
     assert!(bot_report::report_bot(&mut world, 1, 6001));
+    assert_eq!(all_buff_ids(&world, 6002), [AT_ONE, FROM_ONE], "one report");
 
-    let buffs = all_buff_ids(&world, 6002);
-    assert!(buffs.contains(&6038), "the exact-count punishment landed");
-    assert!(buffs.contains(&6040), "the range punishment landed too");
+    // The second report comes from somebody else.
+    world.objects.add_components(&6002, Buffs::default());
+    clear_cooldowns(&mut world);
+    let _second = ingame_player(&mut world, 3, 6003, 60, 0, 0);
+    world.objects.add_components(&6003, TargetRef(Some(6002)));
+    assert!(bot_report::report_bot(&mut world, 3, 6003));
+    assert_eq!(
+        all_buff_ids(&world, 6002),
+        [FROM_ONE, FROM_TWO],
+        "two reports: the exact row is behind, both ranges hold"
+    );
 }
 
 /// The daily reset hands everybody their 7 points back.

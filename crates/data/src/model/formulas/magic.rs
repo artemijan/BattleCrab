@@ -385,32 +385,45 @@ fn java_round_float(v: f64) -> i32 {
 mod tests {
     use super::*;
 
-    /// power 12 (Wind Strike 1), mAtk 100, mDef 60: 77·12·√100/60 = 154.0;
-    /// magic crit doubles it.
+    /// power 12, mAtk 100, mDef 60: 77·12·√100/60 = 154.0; magic crit doubles
+    /// it.
     #[test]
     fn magic_dam_matches_java_formula() {
-        let none = MagicFailure::None;
-        let dmg = calc_magic_dam(100.0, 60.0, 12.0, false, 2.0, 1.0, none, 1.0);
-        assert!((dmg - 154.0).abs() < 1e-9);
-        let crit = calc_magic_dam(100.0, 60.0, 12.0, true, 2.0, 1.0, none, 1.0);
-        assert!((crit - 308.0).abs() < 1e-9);
+        let dam = |m_def: f64, mcrit: bool, shots: f64| {
+            calc_magic_dam(
+                100.0,
+                m_def,
+                12.0,
+                mcrit,
+                2.0,
+                shots,
+                MagicFailure::None,
+                1.0,
+            )
+        };
         // Spiritshot: ×(2 + SHOTS_BONUS/100); blessed: ×(4 + SHOTS_BONUS/100).
         let sps = spiritshot_bonus(true, false, 1.0);
         let bss = spiritshot_bonus(false, true, 1.0);
-        assert!((sps - 2.01).abs() < 1e-12 && (bss - 4.01).abs() < 1e-12);
-        assert!(
-            (calc_magic_dam(100.0, 60.0, 12.0, false, 2.0, sps, none, 1.0) - 154.0 * 2.01).abs()
-                < 1e-9
-        );
-        assert!(
-            (calc_magic_dam(100.0, 60.0, 12.0, false, 2.0, bss, none, 1.0) - 154.0 * 4.01).abs()
-                < 1e-9
-        );
-        assert_eq!(spiritshot_bonus(false, false, 1.07), 1.0);
-        // Blessed wins when both flags are up.
-        assert!((spiritshot_bonus(true, true, 1.07) - 4.0107).abs() < 1e-12);
-        // `calcManaDam` adds the same `SHOTS_BONUS/100` (the sapphire term is 0).
-        assert!((mana_spiritshot_bonus(true, false, 1.07, 0.0) - 2.0107).abs() < 1e-12);
+        for (why, got, want) in [
+            ("a plain hit", dam(60.0, false, 1.0), 154.0),
+            ("a critical doubles it", dam(60.0, true, 1.0), 308.0),
+            ("a spiritshot", dam(60.0, false, sps), 154.0 * 2.01),
+            ("a blessed spiritshot", dam(60.0, false, bss), 154.0 * 4.01),
+            ("mDef is floored at 1", dam(0.0, false, 1.0), 9240.0),
+            ("no shot", spiritshot_bonus(false, false, 1.07), 1.0),
+            (
+                "blessed wins when both flags are up",
+                spiritshot_bonus(true, true, 1.07),
+                4.0107,
+            ),
+            (
+                "calcManaDam adds the same SHOTS_BONUS/100",
+                mana_spiritshot_bonus(true, false, 1.07, 0.0),
+                2.0107,
+            ),
+        ] {
+            assert!((got - want).abs() < 1e-9, "{why}: {got}, not {want}");
+        }
     }
 
     /// `calcMagicDam`'s tail: `damage += critMagicAdd; return Math.max(1,
@@ -419,14 +432,6 @@ mod tests {
     fn magic_dam_adds_the_crit_add_and_floors_at_one() {
         assert_eq!(finish_magic_dam(100.0, 25.0), 125.0);
         assert_eq!(finish_magic_dam(0.4, 0.0), 1.0);
-    }
-
-    /// mDef is floored at 1 so a zero-defence target can't divide by zero.
-    #[test]
-    fn magic_dam_survives_zero_mdef() {
-        assert!(
-            calc_magic_dam(100.0, 0.0, 12.0, false, 2.0, 1.0, MagicFailure::None, 1.0).is_finite()
-        );
     }
 
     /// Java applies the `MagicFailures` adjustment to the *base* damage and only
@@ -491,70 +496,65 @@ mod tests {
         }
     }
 
-    /// `rate = 100 - round(1.3^levelDiff)`. The curve is the whole reason a nuke
-    /// on a far-higher-level mob has to fail: by +18 levels the rate is negative,
-    /// so `Rnd.get(100) < rate` can never be true.
+    /// `rate = 100 - round(1.3^levelDiff)`, rolled as `Rnd.get(100) < rate`.
+    /// The curve is the whole reason a nuke on a far-higher-level mob has to
+    /// fail: by +18 levels the rate is negative and no roll is under it.
     #[test]
     fn magic_success_rate_follows_the_1_3_power_curve() {
-        assert_eq!(calc_magic_success_rate(&pve_input(40, 40)), 99);
-        assert_eq!(calc_magic_success_rate(&pve_input(46, 40)), 95); // 1.3^6  = 4.83  → 5
-        assert_eq!(calc_magic_success_rate(&pve_input(49, 40)), 89); // 1.3^9  = 10.6  → 11
-        assert_eq!(calc_magic_success_rate(&pve_input(52, 40)), 77); // 1.3^12 = 23.3  → 23
-        assert_eq!(calc_magic_success_rate(&pve_input(55, 40)), 49); // 1.3^15 = 51.2  → 51
-        assert!(calc_magic_success_rate(&pve_input(58, 40)) < 0); // 1.3^18 = 112.5
+        for (target, caster, rate) in [
+            (20, 40, 100), // casting down is free: 1.3^-20 rounds to 0
+            (40, 40, 99),
+            (46, 40, 95),  // 1.3^6  = 4.83
+            (49, 40, 89),  // 1.3^9  = 10.6
+            (52, 40, 77),  // 1.3^12 = 23.3
+            (55, 40, 49),  // 1.3^15 = 51.2
+            (58, 40, -12), // 1.3^18 = 112.5
+        ] {
+            let input = pve_input(target, caster);
+            assert_eq!(
+                calc_magic_success_rate(&input),
+                rate,
+                "{caster} on {target}"
+            );
+            assert!(
+                !calc_magic_success(&input, rate.max(0)),
+                "{caster} on {target}: a roll of the rate itself fails"
+            );
+            assert_eq!(
+                calc_magic_success(&input, (rate - 1).max(0)),
+                rate > 0,
+                "{caster} on {target}: a roll one below the rate"
+            );
+        }
     }
 
-    /// Casting *up* the level curve is free: a high-level caster on a low mob
-    /// saturates at 100 (`1.3^-n` rounds to 0).
-    #[test]
-    fn magic_success_rate_saturates_against_lower_targets() {
-        assert_eq!(calc_magic_success_rate(&pve_input(20, 40)), 100);
-    }
-
-    /// The roll is `Rnd.get(100) < rate`, so a rate of 49 lands on rolls 0-48.
-    #[test]
-    fn magic_success_roll_is_exclusive() {
-        let input = pve_input(55, 40);
-        assert!(calc_magic_success(&input, 48));
-        assert!(!calc_magic_success(&input, 49));
-        // A negative rate can never be rolled under, even at roll 0.
-        assert!(!calc_magic_success(&pve_input(58, 40), 0));
-    }
-
-    /// `MinNPCLevelForMagicPenalty` (78) gates the extra `targetModifier`. At 78+
-    /// with the caster 3+ levels below, the failure term is multiplied by the
-    /// penalty table entry at `targetLevel - casterLevel - 2`, clamped to the last.
+    /// `MinNPCLevelForMagicPenalty` (78): a target of that level or more, 3+
+    /// levels above the *player* casting on it, multiplies the failure term by
+    /// the table entry at `targetLevel - casterLevel - 2`, clamped to the last.
     #[test]
     fn magic_success_applies_the_level_78_npc_penalty() {
-        // Target 78, caster 75 → levelDiff index 1 → 3.0. 1.3^3 = 2.197.
-        // 100 - round(2.197 * 3.0) = 100 - round(6.59) = 93.
-        let mut input = pve_input(78, 75);
-        assert_eq!(calc_magic_success_rate(&input), 93);
-        // Same gap against a 77 mob: below the threshold, so no targetModifier.
-        // 100 - round(2.197) = 98.
-        let below = pve_input(77, 74);
-        assert_eq!(calc_magic_success_rate(&below), 98);
-        // Raids are exempt from the penalty even at 78+.
-        input.target_is_raid = true;
-        assert_eq!(calc_magic_success_rate(&input), 98);
-    }
-
-    /// An NPC caster (`getActingPlayer() == null`) never picks up the penalty —
-    /// Java's null check comes before the level test.
-    #[test]
-    fn magic_success_npc_caster_skips_the_penalty() {
-        let mut input = pve_input(78, 75);
-        input.caster_player_level = None;
-        assert_eq!(calc_magic_success_rate(&input), 98);
-    }
-
-    /// The index clamps to the last table entry rather than panicking on a gap
-    /// wider than the table (Java's `levelDiff >= length` branch).
-    #[test]
-    fn magic_success_penalty_index_clamps() {
-        // Target 99, caster 78: index 19, table has 4 entries → 3.5.
-        // Both the clamped and the out-of-range case drive the rate negative.
-        assert!(calc_magic_success_rate(&pve_input(99, 78)) < 0);
+        for (why, target, caster, player, raid, rate) in [
+            ("1.3^3 = 2.197, times 3.0 = 6.59", 78, 75, true, false, 93),
+            ("a level 77 mob is below the gate", 77, 74, true, false, 98),
+            ("a gap of 2 is too small: 1.3^2", 78, 76, true, false, 98),
+            ("raids are exempt", 78, 75, true, true, 98),
+            ("an NPC caster is exempt", 78, 75, false, false, 98),
+            (
+                "gap 21 reads the last entry: 247.06 times 3.5",
+                99,
+                78,
+                true,
+                false,
+                -765,
+            ),
+        ] {
+            let input = MagicSuccess {
+                caster_player_level: player.then_some(caster),
+                target_is_raid: raid,
+                ..pve_input(target, caster)
+            };
+            assert_eq!(calc_magic_success_rate(&input), rate, "{why}");
+        }
     }
 
     /// PvP (neither side an `Attackable`) takes the magic-accuracy step table

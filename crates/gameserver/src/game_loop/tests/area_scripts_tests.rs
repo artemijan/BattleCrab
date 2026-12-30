@@ -122,22 +122,31 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     );
 }
 
-/// The outside gatekeeper (32034) demands a mark — empty-handed visitors do
-/// not get the door.
+/// The outside gatekeeper (32034) demands a mark: an empty-handed visitor
+/// does not get the door, one with a Visitor's Mark does.
 #[test]
 fn pagan_outer_gatekeeper_demands_a_mark() {
     let (mut world, _db, _l) = combat_test_world();
     const GATEKEEPER_IN: i32 = 32034;
-    add_test_npc(&mut world, NPC_OID, GATEKEEPER_IN, "Folk", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    handle_request_bypass_to_server(
+    const OUTER_DOOR: i32 = 19_160_001;
+    const VISITORS_MARK: i32 = 8064;
+    add_quest_items(&mut world, &[(VISITORS_MARK, "Visitor's Mark", false)]);
+    crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script PaganTeleporters")),
+        test_door(OUTER_DOOR, data::door_data::DoorOpenMethod::None),
     );
-    // No door exists in this world; the observable contract is simply that
-    // nothing panicked and no door opened.
-    assert!(!world.geo.doors.is_open(19_160_001));
+    // Not NPC_OID: the door took it (see the test above).
+    let gatekeeper = NPC_OID + 7;
+    add_test_npc(&mut world, gatekeeper, GATEKEEPER_IN, "Folk", 40, 100, 0, 0);
+    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
+    let ask = bypass_body(&format!("npc_{gatekeeper}_Script PaganTeleporters"));
+
+    handle_request_bypass_to_server(&mut world, 1, &ask);
+    assert!(!world.geo.doors.is_open(OUTER_DOOR), "no mark, no door");
+
+    give_item(&mut world, 5001, 0x3000_0001, VISITORS_MARK, 1);
+    handle_request_bypass_to_server(&mut world, 1, &ask);
+    assert!(world.geo.doors.is_open(OUTER_DOOR), "the mark opens it");
 }
 
 /// Tunatun's whip: level 82+ gets it once; below, a refusal; asking again
@@ -278,14 +287,29 @@ fn plains_of_dion_calls_the_clan() {
 
     add_test_npc(&mut world, NPC_OID, SUPPLIER, "Monster", 40, 100, 0, 0);
     add_test_npc(&mut world, NPC_OID + 1, SUPPLIER, "Monster", 40, 300, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 2, SUPPLIER, "Monster", 40, 1300, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
     quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false, 1.0);
-    let helper_hates = world
+    assert!(
+        hate_on(&world, NPC_OID + 1, 5001) > 0.0,
+        "the idle clansman joins in"
+    );
+    assert_eq!(
+        hate_on(&world, NPC_OID + 2, 5001),
+        0.0,
+        "1200 away is out of help range"
+    );
+
+    // The helper forgets him; a second blow does not call again.
+    world
         .objects
-        .get_component::<AggroList>(&(NPC_OID + 1))
-        .is_some_and(|a| a.0.contains_key(&5001));
-    assert!(helper_hates, "the idle clansman joins in");
+        .get_component_mut::<AggroList>(&(NPC_OID + 1))
+        .unwrap()
+        .0
+        .clear();
+    quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false, 1.0);
+    assert_eq!(hate_on(&world, NPC_OID + 1, 5001), 0.0, "called only once");
 }
 
 /// Eilhalder von Hellmann: night spawns him, daybreak despawns him — unless
@@ -904,7 +928,8 @@ fn ancient_egg_wakes_the_jungle() {
     assert!(!hates(&world, NPC_OID + 702), "but not from a screen away");
 }
 
-/// Sprigants cast their trap on a 15 s cycle.
+/// Sprigants cast their trap on a 15 s cycle that starts at the spawn and
+/// ends with their death.
 #[test]
 fn sprigant_casts_its_trap() {
     let (mut world, _db, _l) = combat_test_world();
@@ -915,24 +940,28 @@ fn sprigant_casts_its_trap() {
         .insert_for_test(data::npc_data::default_template(SPRIGANT));
     let mut trap = passive_clan_test_skill(5085);
     trap.operate_type = OperateType::Active;
+    trap.hit_time = 1000;
     world.data.skill_data.insert_for_test(trap);
-    add_test_npc(
-        &mut world,
-        NPC_OID + 700,
-        SPRIGANT,
-        "Monster",
-        40,
-        100,
-        0,
-        0,
-    );
+    let sprigant =
+        game_loop::npc::spawn::spawn_npc_at(&mut world, SPRIGANT, 100, 0, 0, 0).expect("spawned");
+    let casting = |world: &World| {
+        world
+            .objects
+            .get_component::<Casting>(&sprigant)
+            .map(|c| c.0.skill_id)
+    };
 
-    crate::scripts::ai::areas::primeval_isle::handle_sprigant_trap(&mut world, NPC_OID + 700);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&(NPC_OID + 700))
-        .map(|c| c.0.skill_id);
-    assert_eq!(cast, Some(5085), "the trap fires");
+    for round in 1..=2 {
+        advance_ticks(&mut world, 149);
+        assert_eq!(casting(&world), None, "round {round}: not before 15 s");
+        advance_ticks(&mut world, 1);
+        assert_eq!(casting(&world), Some(5085), "round {round}: the trap fires");
+    }
+
+    advance_ticks(&mut world, 100);
+    mark_dead(&mut world, sprigant);
+    advance_ticks(&mut world, 50);
+    assert_eq!(casting(&world), None, "a dead one casts no more");
 }
 
 // ---------------------------------------------------------------------------

@@ -249,19 +249,39 @@ fn on_spawn_hook_fires_for_registered_npcs() {
     world.quests = Arc::new(crate::game_loop::quests::QuestRegistry::new(vec![
         Arc::new(SpawnStamp),
     ]));
-    // Spawn through the real spawn line (template 40001 registered by
-    // combat_test_world's spawn_data? — spawn directly via spawn_one needs
-    // a spawn line; use notify path through add_test_npc + explicit call).
-    add_test_npc(&mut world, NPC_OID, 40001, "Monster", 5, 30, 0, 0);
-    crate::game_loop::quests::notify_spawn(&mut world, NPC_OID, 40001);
-    assert_eq!(
+    let stamp = |world: &World, oid: i32| {
         world
             .objects
-            .get_component::<model::npc::Npc>(&NPC_OID)
-            .unwrap()
-            .script_value,
-        7
-    );
+            .get_component::<model::npc::Npc>(&oid)
+            .map(|n| n.script_value)
+    };
+    let mut line = crate::game_loop::tests::npc_tests::spawn_line(40001);
+    line.loc = Some(data::spawn_data::FixedLoc {
+        x: 30,
+        y: 0,
+        z: 0,
+        heading: 0,
+    });
+    line.respawn_secs = 1;
+    world
+        .data
+        .spawn_data
+        .spawns
+        .push(crate::game_loop::tests::npc_tests::spawn_line_template(
+            line,
+        ));
+
+    let oid = npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
+    assert_eq!(stamp(&world, oid), Some(7), "a spawn line");
+
+    // The respawn is a fresh NPC under the same id.
+    npc::death::on_decay(&mut world, oid);
+    assert_eq!(stamp(&world, oid), None, "decayed");
+    advance_ticks(&mut world, 10);
+    assert_eq!(stamp(&world, oid), Some(7), "its respawn");
+
+    let placed = npc::spawn::spawn_npc_at(&mut world, 40001, 60, 0, 0, 0).expect("spawned");
+    assert_eq!(stamp(&world, placed), Some(7), "a script's or GM's spawn");
 }
 
 // ---------------------------------------------------------------------------

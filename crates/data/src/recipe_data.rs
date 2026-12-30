@@ -258,43 +258,83 @@ impl RecipeData {
 mod tests {
     use super::*;
 
-    fn load() -> RecipeData {
-        RecipeData::load_from(crate::DIST_GAME)
+    fn recipes(xml: &str) -> RecipeData {
+        let mut data = RecipeData::default();
+        data.parse(xml);
+        data
     }
 
-    /// Recipe 1 in Salvation's `Recipes.xml`: `mk_wooden_arrow`, level 1,
-    /// taught by 1666, 100%, `isCommonRecipe="false"` (dwarven); materials
-    /// 1864 ×4 + 1869 ×2, product 17 ×500 at chance 100, npcFee 1666 ×1 + 57
-    /// ×200, `CUR_MP` 30. 1771 `<recipe>` elements carry 1647 distinct ids —
-    /// Java `put`s by id, so a repeated id keeps the last one.
+    /// Each `<item>` goes to the list it stands in. Java `put`s by id, so a
+    /// repeated id keeps the last recipe; one missing a required attribute is
+    /// skipped with its items.
     #[test]
-    fn loads_real_dist_recipes() {
-        let data = load();
-        assert_eq!(data.len(), 1647);
+    fn a_recipe_reads_its_lists_and_defaults() {
+        let data = recipes(
+            r#"<list>
+                <recipe id="1" level="9" itemId="901" successRate="10"></recipe>
+                <recipe id="1" level="2" itemId="900" name="mk_arrow" successRate="70">
+                    <materials><item id="10" count="4" /><item id="11" count="2" /></materials>
+                    <product><item id="12" count="500" /><item id="13" count="1" chance="5" /></product>
+                    <npcFee><item id="57" count="200" /></npcFee>
+                    <statUse><stat name="CUR_MP" val="30" /><stat name="CUR_MP" val="40" /></statUse>
+                </recipe>
+                <recipe id="2" level="1" itemId="902">
+                    <materials><item id="99" count="1" /></materials>
+                </recipe>
+                <recipe id="3" level="1" itemId="903" successRate="70" isCommonRecipe="true"
+                        maxOfferingBonus="5" maxOffering="1000">
+                </recipe>
+            </list>"#,
+        );
+        assert_eq!(data.len(), 2);
 
         let r = data.get(1).expect("recipe 1");
-        assert_eq!(r.name, "mk_wooden_arrow");
-        assert_eq!(r.recipe_item_id, 1666);
+        assert_eq!(
+            (r.level, r.recipe_item_id, r.name.as_str()),
+            (2, 900, "mk_arrow")
+        );
         assert!(r.is_dwarven());
-        assert_eq!(r.level, 1);
-        assert_eq!(r.success_rate, 100.0);
-        assert_eq!(r.max_offering_bonus, 0.0, "max(0, 100 - 100)");
+        assert_eq!(r.max_offering_bonus, 30.0, "100 - successRate");
         assert_eq!(r.max_offering, 0);
-        assert_eq!(r.materials, vec![(1864, 4), (1869, 2)]);
+        assert_eq!(r.materials, [(10, 4), (11, 2)]);
+        let product = |item_id, count, chance| RecipeProduct {
+            item_id,
+            count,
+            chance,
+        };
         assert_eq!(
             r.product_group,
-            vec![RecipeProduct {
-                item_id: 17,
-                count: 500,
-                chance: 100.0
-            }]
+            [product(12, 500, 100.0), product(13, 1, 5.0)]
         );
-        assert_eq!(r.npc_fee, vec![(1666, 1), (57, 200)]);
-        assert_eq!(r.stat_use("CUR_MP"), 30.0);
+        assert_eq!(r.npc_fee, [(57, 200)]);
+        assert_eq!(r.stat_use("CUR_MP"), 40.0, "the last row wins");
         assert_eq!(r.stat_use("CUR_HP"), 0.0);
 
-        assert_eq!(data.by_recipe_item_id(1666).map(|r| r.id), Some(1));
-        assert!(data.by_recipe_item_id(999_999).is_none());
+        let common = data.get(3).expect("recipe 3");
+        assert!(!common.is_dwarven());
+        assert_eq!(
+            (common.max_offering_bonus, common.max_offering),
+            (5.0, 1000)
+        );
+
+        assert_eq!(data.by_recipe_item_id(900).map(|r| r.id), Some(1));
+        assert!(
+            data.by_recipe_item_id(901).is_none(),
+            "taught by the replaced recipe"
+        );
+    }
+
+    /// Two recipes taught by one item: Java meets them in its hash map's
+    /// bucket order, so 17 (bucket 1 of 16) comes before 2.
+    #[test]
+    fn an_item_teaching_two_recipes_gives_the_first_bucket() {
+        let data = recipes(
+            r#"<list>
+                <recipe id="2" level="1" itemId="900" successRate="100"></recipe>
+                <recipe id="17" level="1" itemId="900" successRate="100"></recipe>
+            </list>"#,
+        );
+        assert_eq!(data.by_recipe_item_id(900).map(|r| r.id), Some(17));
     }
 
     /// `getRandomProduct` subtracts each chance from the draw until a product

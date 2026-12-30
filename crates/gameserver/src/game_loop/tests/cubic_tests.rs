@@ -341,24 +341,43 @@ fn cubics_do_not_outlive_their_owner() {
     assert!(cubics(&world).is_empty());
 }
 
-/// A cubic must reach other players' clients: `CharInfo` carries the id list,
-/// and it was hard-coded to zero before this slice — the same shape as the
-/// abnormal-visual bug G19 found.
+/// A cubic must reach other players' clients: summoning one sends an onlooker
+/// a `CharInfo` whose cubic list holds its id, and losing it one with none.
 #[test]
 fn char_info_carries_the_cubic_ids() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register(&mut world, attack_template(1));
-    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-
-    let v = model::PlayerView::of(&world.objects, OWNER).unwrap();
-    let with = network::server_packets::char_info(&v, &[], &[CUBIC_ID], &Default::default());
-    let without = network::server_packets::char_info(&v, &[], &[], &Default::default());
-    assert_eq!(
-        with.len(),
-        without.len() + 2,
-        "one cubic adds exactly one short to the packet"
+    let mut onlooker = ingame_caster(&mut world, 2, OWNER + 1, 50, 0);
+    let shown_id = 77;
+    register(
+        &mut world,
+        CubicTemplate {
+            id: shown_id,
+            ..attack_template(1)
+        },
     );
+    drain(&mut onlooker);
+    let mut char_info = || {
+        drain(&mut onlooker)
+            .into_iter()
+            .find(|p| p[0] == server_packets::opcodes::CHAR_INFO && char_info_object_id(p) == OWNER)
+            .expect("the onlooker is sent the owner's CharInfo")
+    };
+
+    summon_cubic(&mut world, OWNER, OWNER, shown_id, 1);
+    let with = char_info();
+    crate::game_loop::skills::cubic::remove_cubic(&mut world, OWNER, shown_id);
+    let without = char_info();
+
+    // The two part at the cubic list: a short count, then a short per id.
+    let at = with
+        .iter()
+        .zip(&without)
+        .position(|(a, b)| a != b)
+        .expect("the packets differ");
+    assert_eq!(with[at..at + 4], [1, 0, shown_id as u8, 0], "one id");
+    assert_eq!(without[at..at + 2], [0, 0], "an empty list");
+    assert_eq!(with[at + 4..], without[at + 2..], "and nothing else");
 }
 
 /// A corpse is no `ENEMY` target (`skill.getTarget` refuses it), so the

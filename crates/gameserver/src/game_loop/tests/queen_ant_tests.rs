@@ -242,12 +242,50 @@ fn her_nurses_and_guards_return_on_her_own_clock() {
     assert_eq!(queen_ant::minion_respawn_ms(&world, QUEEN_OID, 12077), None);
 }
 
-/// Whoever stands in the nest when she appears is sent out; one time in
-/// three she rears up on her 10 s beat.
+/// Whoever stands in the nest when she appears is sent out to one of its
+/// exits, and nobody else; one time in three she rears up on her 10 s beat.
 #[test]
 fn she_clears_her_nest_and_rears_up() {
+    const INSIDE: i32 = 100;
+    const WITNESS: i32 = 101;
+    /// Outside the nest, but close enough to see her.
+    const BY_THE_NEST: (i32, i32, i32) = (-19_500, 181_000, -5_700);
     let (mut world, _db, _l) = queen_world();
-    let mut rx = ingame_player(&mut world, 1, 100, -21_000, 181_000, -5_700);
+    world.data.zone_data.insert(data::zone_data::Zone {
+        id: queen_ant::NEST_ZONE,
+        name: "nest".into(),
+        kind: data::zone_data::ZoneKind::Script,
+        territory: Territory {
+            form: data::spawn_data::ZoneForm::Cuboid {
+                x1: -23_000,
+                x2: -20_000,
+                y1: 180_000,
+                y2: 183_000,
+            },
+            min_z: -7_000,
+            max_z: -5_000,
+        },
+        castle_id: 0,
+        clan_hall_id: 0,
+        effect: None,
+        damage: None,
+        swamp: None,
+        condition: None,
+        mother_tree: None,
+        sayune_map_id: -1,
+        sayune_shut: false,
+        rules: Default::default(),
+        teleport: None,
+    });
+    let _inside_rx = ingame_player(&mut world, 1, INSIDE, -21_000, 181_000, -5_700);
+    let mut rx = ingame_player(
+        &mut world,
+        2,
+        WITNESS,
+        BY_THE_NEST.0,
+        BY_THE_NEST.1,
+        BY_THE_NEST.2,
+    );
     add_test_npc(
         &mut world,
         QUEEN_OID,
@@ -258,11 +296,17 @@ fn she_clears_her_nest_and_rears_up() {
         181_594,
         -5_734,
     );
-    // A test world has no zone 12012, so nobody is "in the nest"; the exit
-    // pick still rolls: 50 then 10 picks the second point.
+    // 50 is past the first exit's 33 in 100, then 10 picks the second.
     world.force_rolls([50, 10]);
     queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
-    while rx.try_recv().is_ok() {}
+    let (x, y, _) = at(&world, INSIDE);
+    assert_eq!((x, y), (-17_928, 180_912), "sent to the second exit");
+    assert_eq!(
+        at(&world, WITNESS),
+        BY_THE_NEST,
+        "a player outside the nest stays"
+    );
+    drain(&mut rx);
 
     world.force_rolls([0, 1]);
     queen_ant::handle_action(&mut world, QUEEN_OID);

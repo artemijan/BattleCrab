@@ -173,6 +173,11 @@ fn castle_siege_roster_actions() {
     drain(&mut gm);
     gm_cmd(&mut world, "castlemanage 3 showRegWindow");
     let pkts = drain(&mut gm);
+    assert!(
+        pkts.iter()
+            .any(|p| is_for(p, server_packets::opcodes::CASTLE_SIEGE_INFO, 3)),
+        "the window of castle 3"
+    );
     assert!(texts(&pkts).is_empty(), "no roster summary line");
 }
 

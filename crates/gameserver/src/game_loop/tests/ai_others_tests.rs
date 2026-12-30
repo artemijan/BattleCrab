@@ -145,8 +145,20 @@ fn the_black_marketeer_success_page_leads_back() {
 /// player to the N-th point.
 #[test]
 fn the_nornil_device_teleports_by_number() {
-    let (mut world, _rx) = others_world();
+    let (mut world, mut rx) = others_world();
     let device = npc_here(&mut world, 33790);
+    // A device offers every place but its own.
+    for (place, own, other) in [
+        ("2", "teleport_2", "teleport_3"),
+        ("3", "teleport_3", "teleport_2"),
+    ] {
+        let mut t = world.data.npc_data.get(33790).unwrap().clone();
+        t.ai_params.insert("device_place".into(), place.into());
+        world.data.npc_data.insert_for_test(t);
+        let page = first_talk_html(&mut world, &mut rx, device);
+        assert!(!page.contains(own) && page.contains(other), "{page}");
+    }
+
     bypass(&mut world, device, "NornilTeleportDevice teleport_3");
     assert!(near(&world, (-87839, 49803, 0), 10));
     let device = npc_here(&mut world, 33790);
@@ -277,7 +289,7 @@ fn the_clan_trader_buys_blood_oaths() {
 /// the manager says so.
 #[test]
 fn the_fame_manager_trades_fame_for_a_pk() {
-    let (mut world, _rx) = others_world();
+    let (mut world, mut rx) = others_world();
     set_level_class(&mut world, PLAYER, 40, 2); // Gladiator
     {
         let p = world
@@ -300,6 +312,21 @@ fn the_fame_manager_trades_fame_for_a_pk() {
         .get_component::<data::model::Player>(&PLAYER)
         .unwrap();
     assert_eq!((p.fame, p.pk_kills), (1000, 1), "not enough fame");
+
+    let p = world
+        .objects
+        .get_component_mut::<data::model::Player>(&PLAYER)
+        .unwrap();
+    p.fame = 6000;
+    p.pk_kills = 0;
+    drain(&mut rx);
+    bypass(&mut world, manager, "FameManager decreasePk");
+    assert!(any_html(&mut rx).contains("You have no sins"));
+    let p = world
+        .objects
+        .get_component::<data::model::Player>(&PLAYER)
+        .unwrap();
+    assert_eq!((p.fame, p.pk_kills), (6000, 0), "nothing to pay for");
 }
 
 // ---------------------------------------------------------------------------
@@ -406,8 +433,10 @@ fn the_dimensional_rifter_pulls_its_attacker() {
 fn crimson_hatu_otis_rages_under_thirty_percent() {
     let (mut world, mut rx) = others_world();
     let otis = npc_east(&mut world, 18558, 100);
-    attack(&mut world, otis);
     drain(&mut rx);
+    attack(&mut world, otis);
+    attack(&mut world, otis);
+    assert!(!says(&drain(&mut rx), 1800178), "not at full HP");
     world
         .objects
         .get_component_mut::<data::model::components::stats::Vitals>(&otis)
@@ -415,6 +444,8 @@ fn crimson_hatu_otis_rages_under_thirty_percent() {
         .cur_hp = 1.0;
     attack(&mut world, otis);
     assert!(says(&drain(&mut rx), 1800178));
+    attack(&mut world, otis);
+    assert!(!says(&drain(&mut rx), 1800178), "only once");
 }
 
 // ---------------------------------------------------------------------------
@@ -770,6 +801,17 @@ fn the_guildsman_trades_by_class() {
     bypass(&mut world, guildsman, "AdventureGuildsman trade_seal85");
     assert_eq!(inv_count_of(&world, PLAYER, 17743), 20);
     assert_eq!(inv_count_of(&world, PLAYER, 17739), 0);
+
+    // Sigel (148) has the first list of a grade, Tyrr (152) the second.
+    for (class, r_grade, r90_grade) in [(148, 735, 743), (152, 736, 744)] {
+        set_level_class(&mut world, PLAYER, 85, class);
+        for (grade, list) in [("R", r_grade), ("R90", r90_grade)] {
+            drain(&mut rx);
+            let ask = format!("AdventureGuildsman give_talisman{grade}_by_class");
+            bypass(&mut world, guildsman, &ask);
+            assert_eq!(opened_multisell(&mut rx), Some(list), "{class} {grade}");
+        }
+    }
 }
 
 /// A court magician in the castle the player's clan holds.
@@ -871,6 +913,23 @@ fn the_clan_gate_jump_needs_the_lords_gate() {
     bypass(&mut world, magician, "CastleCourtMagician clanTeleport");
     assert!(!any_html(&mut rx).is_empty(), "courtmagician-02.html");
     assert!(near(&world, SPOT, 100));
+}
+
+/// The lord's Clan Gate (3632) is up: the member lands where the lord stands.
+#[test]
+fn the_clan_gate_jump_goes_to_the_lord() {
+    const LORD: i32 = 7602;
+    let (mut world, mut rx) = others_world();
+    world.cfg.character.max_offset_on_teleport = 0;
+    let magician = court_magician(&mut world);
+    world.clans.get_mut(&500).unwrap().leader_id = LORD;
+    let there = (SPOT.0 + 3000, SPOT.1, SPOT.2);
+    let _lord = ingame_player(&mut world, 2, LORD, there.0, there.1, there.2);
+    give_flag_buff(&mut world, LORD, 3632, 0);
+    drain(&mut rx);
+    bypass(&mut world, magician, "CastleCourtMagician clanTeleport");
+    assert!(near(&world, there, 10));
+    assert!(any_html(&mut rx).is_empty(), "no refusal");
 }
 
 fn summoned_here(world: &mut World, npc_id: i32) -> i32 {
@@ -1054,6 +1113,10 @@ fn sumiels_teleport_says_nothing() {
     drain(&mut rx);
     bypass(&mut world, sumiel, "Minigame teleport1");
     assert!(near(&world, (113187, -85388, -3424), 100));
+    use network::server_packets::opcodes::{NPC_SAY, SAY2};
+    let out = drain(&mut rx);
+    assert!(!out.is_empty(), "he was told of the teleport");
+    assert!(!out.iter().any(|p| [NPC_SAY, SAY2].contains(&p[0])));
 }
 
 fn beauty_send(world: &mut World, sub: u16, ints: &[i32]) {

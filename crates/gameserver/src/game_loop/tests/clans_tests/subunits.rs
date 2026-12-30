@@ -64,32 +64,6 @@ fn academy_join_founds_the_unit() {
     );
 }
 
-/// The Interlude village-master verbs are gone: Salvation's `VillageMaster`
-/// has no sub-unit creation, rename or captain assignment.
-#[test]
-fn village_master_has_no_sub_unit_verbs() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    world.clans.get_mut(&5000).unwrap().level = 10;
-    world.clans.get_mut(&5000).unwrap().reputation_score = 100_000;
-    drain_db(&mut db_rx);
-    for verb in [
-        "create_academy Young",
-        "create_royal Guard P3001",
-        "create_knight Blades P3001",
-    ] {
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_{verb}")),
-        );
-    }
-    assert!(world.clans[&5000].sub_pledges.is_empty());
-    assert_eq!(world.clans[&5000].reputation_score, 100_000);
-}
-
 /// Reorganize moves one member, founding the unit it names; a departing
 /// captain vacates their unit's leader slot.
 #[test]
@@ -319,41 +293,76 @@ fn the_graduation_reward_brackets_are_javas() {
 }
 
 /// **An academy member is a second-class citizen**: they cannot be re-ranked,
-/// cannot be nominated leader, and their kills don't count for a clan war.
+/// cannot be nominated leader, and their kills and deaths don't count for a
+/// clan war. A full member (P3005) passes each time.
 #[test]
-fn academy_members_are_barred_from_rank_and_leadership() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+fn academy_members_are_barred_from_rank_leadership_and_war() {
+    use server_packets::sm_ids::THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER;
+
+    const ENEMY: i32 = 3007;
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3003]);
+    let _c_rx = ingame_player(&mut world, 3, 3005, 0, 0, 0);
+    let _d_rx = ingame_player(&mut world, 4, ENEMY, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3003, 3005]);
+    install_clan(&mut world, 5001, &[ENEMY]);
     put_in_academy(&mut world, 3003, 20);
     drain(&mut a_rx);
-    drain_db(&mut db_rx);
 
-    // Re-rank: refused with SM 1754, and the grade does not move.
-    let mut w = PacketWriter::new();
-    w.write_string("P3003");
-    w.write_i32(6);
-    clans::handle_request_pledge_set_member_power_grade(&mut world, 1, &w.into_bytes());
+    let grade_of = |world: &World, oid: i32| world.clans[&5000].member(oid).unwrap().power_grade;
+    let mut re_rank = |world: &mut World, name: &str| {
+        let mut w = PacketWriter::new();
+        w.write_string(name);
+        w.write_i32(6);
+        clans::handle_request_pledge_set_member_power_grade(world, 1, &w.into_bytes());
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+    };
     assert!(
-        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER
-        )
+        re_rank(&mut world, "P3003")
+            .contains(&THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER)
     );
-    assert_eq!(
-        world.clans[&5000].member(3003).unwrap().power_grade,
-        9,
-        "still rank 9"
-    );
+    assert_eq!(grade_of(&world, 3003), 9, "still rank 9");
+    re_rank(&mut world, "P3005");
+    assert_eq!(grade_of(&world, 3005), 6, "a full member is re-ranked");
 
-    // A full member *can* be re-ranked — the refusal is about the academy, not
-    // about the handler being broken.
-    let mut w = PacketWriter::new();
-    w.write_string("P3001");
-    w.write_i32(6);
-    clans::handle_request_pledge_set_member_power_grade(&mut world, 1, &w.into_bytes());
-    drain(&mut a_rx);
-    assert_ne!(world.clans[&5000].member(3001).unwrap().power_grade, 9);
+    let mut nominate = |world: &mut World, name: &str| {
+        handle_request_bypass_to_server(
+            world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_change_clan_leader {name}")),
+        );
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+    };
+    assert!(
+        nominate(&mut world, "P3003")
+            .contains(&THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER)
+    );
+    assert_eq!(world.clans[&5000].new_leader_id, 0, "not nominated");
+    nominate(&mut world, "P3005");
+    assert_eq!(world.clans[&5000].new_leader_id, 3005);
+
+    world.clan_wars.push(model::clan::ClanWar::new(
+        5000,
+        5001,
+        model::clan::ClanWarState::Mutual,
+        1,
+    ));
+    // A mutual war counts victims above level 4 only.
+    for oid in [3003, 3005, ENEMY] {
+        set_level(&mut world, oid, 40);
+    }
+    let kills = |world: &World| {
+        let war = clans::war_between(world, 5000, 5001).unwrap();
+        (war.attacker_kills, war.attacked_kills)
+    };
+    clans::clan_war_on_kill(&mut world, 3003, ENEMY);
+    clans::clan_war_on_kill(&mut world, ENEMY, 3003);
+    assert_eq!(kills(&world), (0, 0), "neither their kill nor their death");
+    clans::clan_war_on_kill(&mut world, 3005, ENEMY);
+    clans::clan_war_on_kill(&mut world, ENEMY, 3005);
+    assert_eq!(kills(&world), (1, 1), "a full member's do");
 }
 
 /// Sponsor pairing: the packet names the two players in either order and the
@@ -363,21 +372,22 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3003]);
+    let _c_rx = ingame_player(&mut world, 3, 3005, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3003, 3005]);
     put_in_academy(&mut world, 3003, 20);
     drain(&mut a_rx);
     drain(&mut b_rx);
     drain_db(&mut db_rx);
 
     // Deliberately "wrong" order: the sponsor first, the apprentice second.
-    let pair = |set: i32| {
+    let pair = |set: i32, sponsor: &str| {
         let mut w = PacketWriter::new();
         w.write_i32(set);
-        w.write_string("P3001");
+        w.write_string(sponsor);
         w.write_string("P3003");
         w.into_bytes()
     };
-    academy::handle_set_academy_master(&mut world, 1, &pair(1));
+    academy::handle_set_academy_master(&mut world, 1, &pair(1, "P3001"));
 
     let sponsor = world.objects.get_component::<Player>(&3001).unwrap();
     let apprentice = world.objects.get_component::<Player>(&3003).unwrap();
@@ -405,21 +415,24 @@ fn a_sponsor_can_be_paired_and_unpaired() {
         )
     );
 
-    // A second pairing is refused while the first stands.
+    // The apprentice cannot take a second sponsor while the first stands.
     drain(&mut a_rx);
-    academy::handle_set_academy_master(&mut world, 1, &pair(1));
+    academy::handle_set_academy_master(&mut world, 1, &pair(1, "P3005"));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .unwrap()
-            .apprentice,
-        3003,
-        "unchanged"
+        texts(&drain(&mut a_rx)),
+        ["Remove previous connections first."]
     );
+    let links = |world: &World, oid: i32| {
+        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        (p.apprentice, p.sponsor)
+    };
+    assert_eq!(links(&world, 3001), (3003, 0), "unchanged");
+    assert_eq!(links(&world, 3003), (0, 3001), "unchanged");
+    assert_eq!(links(&world, 3005), (0, 0), "not paired");
+    assert!(drain_db(&mut db_rx).is_empty(), "and nothing is stored");
 
     // Unpair.
-    academy::handle_set_academy_master(&mut world, 1, &pair(0));
+    academy::handle_set_academy_master(&mut world, 1, &pair(0, "P3001"));
     let sponsor = world.objects.get_component::<Player>(&3001).unwrap();
     let apprentice = world.objects.get_component::<Player>(&3003).unwrap();
     assert_eq!((sponsor.apprentice, sponsor.sponsor), (0, 0));

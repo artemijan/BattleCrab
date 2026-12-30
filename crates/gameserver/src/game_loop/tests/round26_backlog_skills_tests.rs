@@ -218,16 +218,31 @@ fn an_npc_attacks_with_its_template_type_not_its_weapon() {
 }
 
 /// A flying transform makes the NPC `isFlying()` (no geodata floor for its
-/// moves and teleports); the untransform puts the template's flag back.
+/// moves and teleports), any other leaves it on the ground; the untransform
+/// puts the template's flag back.
 #[test]
 fn a_flying_transform_makes_the_npc_fly() {
+    use crate::game_loop::admin::transforms::{apply_transform, remove_transform};
+    const NPC: i32 = 2610;
+    const BIRD: i32 = 4251;
+    const WALKER: i32 = 4252;
     let (mut world, _db, _l) = cast_test_world();
-    add_test_npc(&mut world, 2610, 20001, "Monster", 5, 100, 0, 0);
-    assert!(!game_loop::npc::npc_is_flying(&world, 2610));
-    world
-        .objects
-        .get_component_mut::<model::npc::Npc>(&2610)
-        .unwrap()
-        .transform_flying = true;
-    assert!(game_loop::npc::npc_is_flying(&world, 2610));
+    for (id, kind) in [(BIRD, "FLYING"), (WALKER, "NON_COMBAT")] {
+        world.data.transforms.insert_xml_for_test(&format!(
+            r#"<list><transform id="{id}" type="{kind}"><Male></Male><Female></Female></transform></list>"#
+        ));
+    }
+    // West of `World.GRACIA_MAX_X`, where a flying form is allowed.
+    add_test_npc(&mut world, NPC, 20001, "Monster", 5, -170_000, 0, 0);
+    let flying = |world: &World| game_loop::npc::npc_is_flying(world, NPC);
+    assert!(!flying(&world));
+
+    apply_transform(&mut world, NPC, BIRD);
+    assert!(flying(&world), "the flying form lifts it");
+
+    remove_transform(&mut world, NPC);
+    assert!(!flying(&world), "back to the template's flag");
+
+    apply_transform(&mut world, NPC, WALKER);
+    assert!(!flying(&world), "a walking form does not");
 }

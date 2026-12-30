@@ -187,34 +187,40 @@ fn parse(content: &str) -> FxHashMap<i32, Vec<Seed>> {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
-
-    /// The dist `Seeds.xml` loads: all 9 castles offer a manor, and Gludio's
-    /// first seed carries its full crop/reward/limit fields.
+    /// A seed belongs to the castle it is listed under; a line without a seed
+    /// id is skipped; the reference table takes one seed per crop, castles in
+    /// id order whatever the file's order.
     #[test]
-    fn loads_the_seed_catalogue() {
-        let m = ManorData::load_from(DIST);
-        assert_eq!(
-            m.manor_castle_ids(),
-            (1..=9).collect::<Vec<_>>(),
-            "9 castles have manor data"
-        );
+    fn seeds_are_kept_per_castle_and_crops_once() {
+        let m = ManorData {
+            by_castle: parse(
+                r#"<list>
+                    <castle id="2">
+                        <crop id="50" seedId="20" />
+                        <crop id="51" seedId="21" />
+                    </castle>
+                    <castle id="1">
+                        <crop id="50" seedId="10" mature_Id="60" level="5" reward1="70"
+                              reward2="71" alternative="true" limit_seed="8" limit_crops="9" />
+                        <crop id="52" />
+                    </castle>
+                </list>"#,
+            ),
+        };
+        assert_eq!(m.manor_castle_ids(), [1, 2]);
+        assert_eq!(m.seeds_for_castle(1).len(), 1, "the line with no seed id");
+        assert!(m.seeds_for_castle(3).is_empty());
 
-        let seed = m.seed(1, 5016).expect("Gludio's seed 5016");
-        assert_eq!(seed.crop_id, 5073);
-        assert_eq!(seed.mature_id, 5103);
-        assert_eq!(seed.level, 10);
-        assert_eq!(seed.reward(1), 1864);
-        assert_eq!(seed.reward(2), 1878);
-        assert!(!seed.alternative);
-        assert_eq!(seed.limit_seeds, 8100);
+        let seed = m.seed(1, 10).expect("castle 1's seed");
+        assert_eq!((seed.crop_id, seed.mature_id, seed.level), (50, 60, 5));
+        assert_eq!((seed.reward(1), seed.reward(2)), (70, 71));
+        assert_eq!((seed.limit_seeds, seed.limit_crops), (8, 9));
+        assert!(seed.alternative);
+        assert!(!m.seed(2, 20).expect("castle 2's seed").alternative);
+        assert!(m.seed(1, 21).is_none(), "castle 2's seed");
+        assert_eq!(m.seed_by_id(21).map(|s| s.castle_id), Some(2));
 
-        // The same-level alternative line is flagged.
-        assert!(
-            m.seed(1, 5650).is_some_and(|s| s.alternative),
-            "the alternative seed is flagged"
-        );
-        // A castle with no such seed returns nothing.
-        assert!(m.seed(1, 999_999).is_none());
+        let crops: Vec<i32> = m.all_crops().iter().map(|s| s.seed_id).collect();
+        assert_eq!(crops, [10, 21], "crop 50 once, from castle 1");
     }
 }

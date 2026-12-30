@@ -222,7 +222,32 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
     let _v = ingame_player_access(&mut world, 2, victim, 0);
 
     // A self-cast is a no-op even at 100 % — Java returns before the break.
+    use_magic(&mut world, CID, CASTER, 91, false, false);
     land(&mut world, 9342, CASTER);
+    assert!(
+        world.objects.has_component::<Casting>(&CASTER),
+        "the caster's own cast goes on"
+    );
+
+    // Of two monsters casting the same spell, the raid boss keeps it.
+    let (raid, mob) = (NPC_OID, NPC_OID + 1);
+    register_npc_vitals(&mut world, 20050, "RaidBoss", 40, 5000.0, 500.0);
+    add_test_npc(&mut world, raid, 20050, "RaidBoss", 40, 100, 0, 0);
+    add_test_npc(&mut world, mob, 20001, "Monster", 5, 200, 0, 0);
+    let spell = skill_by_id(&world, 91, 1).expect("registered");
+    for oid in [raid, mob] {
+        crate::game_loop::npc::cast::start_cast(&mut world, oid, oid, &spell);
+        assert!(world.objects.has_component::<Casting>(&oid));
+        land(&mut world, 9342, oid);
+    }
+    assert!(
+        world.objects.has_component::<Casting>(&raid),
+        "a raid boss is immune"
+    );
+    assert!(
+        !world.objects.has_component::<Casting>(&mob),
+        "an ordinary monster is not"
+    );
 
     // Against another caster it breaks the cast.
     world.objects.add_components(

@@ -587,11 +587,9 @@ fn clan_changeleader_swaps_leader() {
             .unwrap()
             .clan_id = 600;
     }
-    world
-        .objects
-        .get_component_mut::<Player>(&7602)
-        .unwrap()
-        .clan_leader = true;
+    let old_leader = world.objects.get_component_mut::<Player>(&7602).unwrap();
+    old_leader.clan_leader = true;
+    old_leader.clan_privs = model::clan::ALL_CLAN_PRIVILEGES;
     world.objects.add_components(&7601, TargetRef(Some(7603)));
     drain(&mut gm_rx);
     drain(&mut old_rx);
@@ -629,6 +627,33 @@ fn clan_changeleader_swaps_leader() {
             .clan_leader,
         "old leader unflagged"
     );
+    let privs = |oid: i32| {
+        world
+            .objects
+            .get_component::<Player>(&oid)
+            .unwrap()
+            .clan_privs
+    };
+    assert_eq!(
+        privs(7603),
+        model::clan::ALL_CLAN_PRIVILEGES,
+        "every privilege goes to the new leader"
+    );
+    assert_eq!(privs(7602), 0, "and leaves the old one");
+    for (rx, told) in [
+        (&mut old_rx, true),
+        (&mut new_rx, true),
+        (&mut gm_rx, false),
+    ] {
+        assert_eq!(
+            has_sm(
+                &drain(rx),
+                server_packets::sm_ids::CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1
+            ),
+            told,
+            "the clan is told, the GM outside it is not"
+        );
+    }
 }
 
 /// Insert a minimal clan led by `leader_id` and enrol every `members` player.

@@ -611,7 +611,8 @@ fn the_nursery() {
         monsters(&world).len()
     );
     let maguen = maguens[0];
-    // It comes, steals, and is gone in three seconds; or caught, gives half.
+    // It comes and steals (`a_maguen_caught_with_its_loot_gives_half_back`
+    // has the rest of its story).
     // The pile may have shrunk by the time it steals, and the size of the
     // theft goes by the pile then: 21 to 100 of more than a hundred, else
     // any part of it.
@@ -626,12 +627,6 @@ fn the_nursery() {
         assert!((21..=100).contains(&stolen), "{stolen} of {pile}");
     } else {
         assert!((1..=pile).contains(&stolen), "{stolen} of {pile}");
-    }
-    let before = var(&world, tie, "GAME_POINTS");
-    if !is_dead(&world, maguen) {
-        strike(&mut world, maguen, 1.0);
-        assert!(is_dead(&world, maguen));
-        assert_eq!(var(&world, tie, "GAME_POINTS"), before + stolen / 2);
     }
 
     // Time up: the monsters go, Tie counts the residue and pays.
@@ -663,4 +658,54 @@ fn the_nursery() {
     step(&mut world, PLAYER, SPOT);
     step(&mut world, PLAYER, door);
     assert_eq!(arrive(&mut world), 0);
+}
+
+/// A Maguen caught with its loot dies and gives half of it back; one that
+/// took more than fifty may vanish with it at once.
+#[test]
+fn a_maguen_caught_with_its_loot_gives_half_back() {
+    const MAGUEN: i32 = 19037;
+    const STEAL: i32 = 14235;
+    let (mut world, _rx) = hardy(90);
+    set_level_race_class(&mut world, PLAYER, 90, 0, 148);
+    step(&mut world, PLAYER, (-179_631, 153_336, 2707));
+    let id = arrive(&mut world);
+    let tie = alive(&world, id, 33152)[0];
+    step_to(&mut world, tie);
+    event(&mut world, tie, "Nursery", "startGame");
+    let (prey, prey_id) = (23033..=23037)
+        .find_map(|n| Some((*alive(&world, id, n).first()?, n)))
+        .expect("the game's monsters");
+    let points = |world: &World| var(world, tie, "GAME_POINTS");
+    // A kill's rolls: energy, a Maguen, whether it counts, and for how much.
+    let kill = |world: &mut World, rolls: [i32; 4]| {
+        world.force_rolls(rolls);
+        quests::dispatch::notify_kill(world, PLAYER, prey, prey_id, false);
+        world.clear_forced_rolls();
+    };
+    for _ in 0..50 {
+        kill(&mut world, [99, 99, 0, 5]);
+    }
+    assert!(points(&world) > 300, "{}", points(&world));
+
+    // The theft (21 and the roll), then how long it lingers.
+    let steal = |world: &mut World, rolls: [i32; 2]| {
+        kill(world, [99, 0, 9, 0]);
+        let maguen = alive(world, id, MAGUEN)[0];
+        let pile = points(world);
+        world.force_rolls(rolls);
+        quests::dispatch::notify_spell_finished(world, maguen, MAGUEN, STEAL, PLAYER);
+        world.clear_forced_rolls();
+        (maguen, pile)
+    };
+    let (maguen, pile) = steal(&mut world, [29, 2999]);
+    assert_eq!(points(&world), pile - 50, "stolen");
+    assert!(!is_dead(&world, maguen));
+    strike(&mut world, maguen, 1.0);
+    assert!(is_dead(&world, maguen), "caught");
+    assert_eq!(points(&world), pile - 25, "half comes back");
+
+    let (maguen, pile) = steal(&mut world, [30, 19]);
+    assert!(is_dead(&world, maguen), "gone at once");
+    assert_eq!(points(&world), pile - 51, "with all of it");
 }

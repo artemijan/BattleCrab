@@ -1446,45 +1446,43 @@ fn a_boss_spawn_is_announced_server_wide() {
     }
     world.cfg.boss_announcements.raidboss_spawn = true;
     drain(&mut rx);
+    let announced = |out: &[Vec<u8>], opcode: u8| {
+        out.iter()
+            .any(|p| p[0] == opcode && contains_utf16(p, "has spawned!"))
+    };
+    let silent = |out: &[Vec<u8>]| !out.iter().any(|p| contains_utf16(p, "has spawned!"));
 
     // An ordinary mob is silent.
     game_loop::npc::spawn::spawn_npc_at(&mut world, 20001, 0, 0, 0, 0);
-    assert!(
-        drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
-        "no line for a plain monster"
-    );
+    assert!(silent(&drain(&mut rx)), "no line for a plain monster");
 
     // The raid boss announces itself twice: chat + on screen.
-    let boss = game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
     let out = drain(&mut rx);
     assert!(
-        out.iter().any(|p| p[0] == server_packets::opcodes::SAY2),
+        announced(&out, server_packets::opcodes::SAY2),
         "the chat line"
     );
     assert!(
-        out.iter().any(|p| p[0] == server_packets::opcodes::EX),
+        announced(&out, server_packets::opcodes::EX),
         "and the on-screen one"
     );
 
     // A boss spawned **as a minion** stays quiet — suppression lives at the
     // call site, because `MinionOf` can only be attached after the entity
     // exists (see `spawn_minion_npc_at`).
-    let _ = boss;
-    drain(&mut rx);
     game_loop::npc::spawn::spawn_minion_npc_at(&mut world, 25001, 0, 0, 0, 0, None)
         .expect("spawned");
     assert!(
-        drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
+        silent(&drain(&mut rx)),
         "a minion is a reinforcement, not an event"
     );
 
+    // The grand bosses' flag is not the raid bosses'.
     world.cfg.boss_announcements.raidboss_spawn = false;
-    drain(&mut rx);
-    game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0);
-    assert!(
-        drain(&mut rx).iter().all(|p| sysmsg_text(p).is_none()),
-        "the flag gates it"
-    );
+    world.cfg.boss_announcements.grandboss_spawn = true;
+    game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
+    assert!(silent(&drain(&mut rx)), "the flag gates it");
 }
 
 /// `Creature.doDie`'s twin of the spawn line: a raid boss falling is
@@ -1574,18 +1572,92 @@ fn a_private_store_needs_room_around_it() {
     );
 }
 
-/// `Custom/AllowedPlayerRaces.ini` — a race turned off refuses creation with
-/// `CharCreateFail.REASON_CREATION_FAILED`.
+/// `Custom/AllowedPlayerRaces.ini`: `CharacterCreate` refuses a race that is
+/// off, and a male Ertheia. The race of the class counts as well as the one
+/// the client names, so naming an open race opens no closed class. A refusal
+/// goes to the DB thread, which answers `REASON_CREATION_FAILED`.
 #[test]
 fn a_disallowed_race_cannot_be_created() {
-    let (mut world, ..) = test_world();
-    // Dark elf (race 2) and Ertheia (6) barred; humans (0) still fine.
+    const HUMAN: i32 = 0;
+    const KAMAEL: i32 = 5;
+    const ERTHEIA: i32 = 6;
+    const HUMAN_FIGHTER: i32 = 0;
+    const KAMAEL_SOLDIER: i32 = 123;
+    const ERTHEIA_FIGHTER: i32 = 182;
+
+    let (mut world, _db_tx, mut db_rx, _link) = test_world();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(
+        [HUMAN_FIGHTER, KAMAEL_SOLDIER, ERTHEIA_FIGHTER]
+            .map(|class_id| data::player_template::PlayerTemplate {
+                class_id,
+                ..human_fighter_template()
+            })
+            .into(),
+    )
+    .into();
+    let (out, _rx) = tokio::sync::mpsc::unbounded_channel();
+    let lobby = lobby_session(1, out, "acct", vec![]);
+    world.clients.insert(1, ClientSession::InLobby(lobby));
+
+    // The `(class, race)` handed to the DB thread, or `None` when refused.
+    let mut create = |world: &mut World, class: i32, race: i32, female: bool| {
+        // The race and the sex go right behind the name.
+        let mut body = character_create_body("Newbie", class);
+        let at = ("Newbie".len() + 1) * 2;
+        body[at..at + 4].copy_from_slice(&race.to_le_bytes());
+        body[at + 4..at + 8].copy_from_slice(&i32::from(female).to_le_bytes());
+        drain_db(&mut db_rx);
+        on_packet(world, 1, [vec![cop::CHARACTER_CREATE], body].concat());
+        match drain_db(&mut db_rx).as_slice() {
+            [db::DbCommand::CreateCharacter { data, .. }] => Some((data.class_id, data.race)),
+            [db::DbCommand::RefuseCharacterCreate { account, name, .. }] => {
+                assert_eq!((account.as_str(), name.as_str()), ("acct", "Newbie"));
+                None
+            }
+            sent => panic!("one answer expected, got {}", sent.len()),
+        }
+    };
+
+    // Kamael and Ertheia off, as on the dist.
     world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test([
-        true, true, false, true, true, true, false,
+        true, true, true, true, true, false, false,
     ]);
-    assert!(world.cfg.allowed_races.allows(0));
-    assert!(!world.cfg.allowed_races.allows(2));
-    assert!(!world.cfg.allowed_races.allows(6));
+    for (class, race, female, why) in [
+        (KAMAEL_SOLDIER, KAMAEL, false, "a closed race"),
+        (ERTHEIA_FIGHTER, ERTHEIA, true, "a closed race"),
+        (HUMAN_FIGHTER, KAMAEL, false, "a closed race, open class"),
+        (KAMAEL_SOLDIER, HUMAN, false, "a closed class, forged race"),
+        (ERTHEIA_FIGHTER, HUMAN, true, "a closed class, forged race"),
+    ] {
+        assert_eq!(
+            create(&mut world, class, race, female),
+            None,
+            "{why}: class {class}, race {race}"
+        );
+    }
+    assert_eq!(
+        create(&mut world, HUMAN_FIGHTER, HUMAN, false),
+        Some((HUMAN_FIGHTER, HUMAN)),
+        "an open race is created"
+    );
+
+    // Every race on: Ertheia are female only, whatever race is named.
+    world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test([true; 7]);
+    for race in [ERTHEIA, HUMAN] {
+        assert_eq!(
+            create(&mut world, ERTHEIA_FIGHTER, race, false),
+            None,
+            "a male Ertheia named race {race}"
+        );
+    }
+    assert_eq!(
+        create(&mut world, ERTHEIA_FIGHTER, ERTHEIA, true),
+        Some((ERTHEIA_FIGHTER, ERTHEIA))
+    );
+    assert_eq!(
+        create(&mut world, KAMAEL_SOLDIER, KAMAEL, false),
+        Some((KAMAEL_SOLDIER, KAMAEL))
+    );
 }
 
 /// `Custom/PvpRewardItem.ini` — the killer is paid on a PvP kill (the victim
@@ -1758,9 +1830,19 @@ fn random_spawns_jitter_only_ordinary_monsters() {
     };
 
     // An ordinary monster moves (over many spawns, at least one lands off the
-    // exact point — a single roll can legitimately come up (0, 0)).
-    let moved = (0..40).any(|_| spawn_at(&mut world, 20001) != (1000, 1000));
-    assert!(moved, "an ordinary monster is jittered");
+    // exact point — a single roll can legitimately come up (0, 0)), on either
+    // axis by `max_range` at most.
+    let spots: Vec<(i32, i32)> = (0..200).map(|_| spawn_at(&mut world, 20001)).collect();
+    assert!(
+        spots.iter().any(|&(x, _)| x != 1000) && spots.iter().any(|&(_, y)| y != 1000),
+        "an ordinary monster is jittered"
+    );
+    assert!(
+        spots
+            .iter()
+            .all(|(x, y)| (900..=1100).contains(x) && (900..=1100).contains(y)),
+        "within the range: {spots:?}"
+    );
 
     // The exclusions never move, however many times they spawn.
     for id in [20002, 20003, 25001] {

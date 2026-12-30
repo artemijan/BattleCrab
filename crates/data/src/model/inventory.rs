@@ -764,100 +764,63 @@ mod tests {
         }
     }
 
-    /// The audit note must state what actually left, not what was asked for.
-    /// Java records the real count change; a record saying 500 adena moved when
-    /// only 100 existed would be worse than no record.
+    /// The audit note states what actually left, not what was asked for: Java
+    /// records the real count change. `count < 0` ("all of it") resolves to
+    /// the real amount, and a removal that finds nothing stays silent.
     #[test]
     fn the_pending_audit_note_is_what_actually_left() {
         let catalog = ItemData::from_templates(vec![armor(1, item_data::SLOT_CHEST)]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        assert!(!inv.has_pending_audit(), "adding must not note a loss");
+        for (why, held, asked, noted) in [
+            ("more than is held", 1, 50, vec![(1, 1)]),
+            ("the remove-all sentinel", 2, -1, vec![(1, 2)]),
+            ("nothing to remove", 0, 5, vec![]),
+        ] {
+            let mut inv = Inventory::new();
+            for oid in 1..=held {
+                inv.add_item(&catalog, oid, 1, 1);
+            }
+            assert!(!inv.has_pending_audit(), "{why}: adding notes no loss");
 
-        // Ask for more than is held.
-        inv.remove_item(1, 50);
-        assert_eq!(inv.take_pending_audit(), vec![(1, 1)]);
-        // Draining empties it, so the next tick cannot re-record the same loss.
-        assert!(!inv.has_pending_audit());
+            inv.remove_item(1, asked);
+            assert_eq!(inv.has_pending_audit(), !noted.is_empty(), "{why}");
+            assert_eq!(inv.take_pending_audit(), noted, "{why}");
+            assert!(
+                !inv.has_pending_audit(),
+                "{why}: taken once, so the next tick cannot record it again"
+            );
+        }
     }
 
-    /// `count < 0` is the "remove all of it" convention; the note has to
-    /// resolve that to the real amount rather than passing the sentinel on.
+    /// A plain chest and legs go together; full armor takes the place of both,
+    /// and either of them takes full armor off again.
     #[test]
-    fn removing_all_notes_the_real_amount_not_the_sentinel() {
-        let catalog = ItemData::from_templates(vec![armor(1, item_data::SLOT_CHEST)]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        inv.add_item(&catalog, 2, 1, 1);
-        inv.remove_item(1, -1);
-        let noted = inv.take_pending_audit();
-        assert_eq!(
-            noted,
-            vec![(1, 2)],
-            "expected both instances, got {noted:?}"
-        );
-    }
-
-    /// A removal that matches nothing must stay silent — an audit file full of
-    /// zero-count entries is how a real one stops being read.
-    #[test]
-    fn a_removal_that_finds_nothing_notes_nothing() {
-        let mut inv = Inventory::new();
-        inv.remove_item(1, 5);
-        assert!(!inv.has_pending_audit());
-    }
-
-    #[test]
-    fn plain_chest_keeps_legs_equipped() {
-        let catalog = ItemData::from_templates(vec![
-            armor(1, item_data::SLOT_CHEST),
-            armor(2, item_data::SLOT_LEGS),
-        ]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        inv.add_item(&catalog, 2, 2, 1);
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
-        inv.equip_item(&catalog, 1, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::Chest), 1);
-        assert_eq!(
-            inv.paperdoll_object_id(PaperdollSlot::Legs),
-            2,
-            "plain chest must not unequip Legs"
-        );
-    }
-
-    #[test]
-    fn full_armor_clears_chest_and_legs_and_vice_versa() {
+    fn full_armor_and_legs_displace_each_other() {
         let catalog = ItemData::from_templates(vec![
             armor(1, item_data::SLOT_CHEST),
             armor(2, item_data::SLOT_LEGS),
             armor(3, item_data::SLOT_FULL_ARMOR),
         ]);
         let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        inv.add_item(&catalog, 2, 2, 1);
-        inv.equip_item(&catalog, 1, OpenSlots::BEFORE_ENTER_WORLD);
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::Chest), 1);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::Legs), 2);
-
-        inv.add_item(&catalog, 3, 3, 1);
-        inv.equip_item(&catalog, 3, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::Chest), 3);
-        assert_eq!(
-            inv.paperdoll_object_id(PaperdollSlot::Legs),
-            0,
-            "full armor clears Legs"
-        );
-
-        // Equipping Legs again displaces the full-armor piece from Chest.
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::Legs), 2);
-        assert_eq!(
-            inv.paperdoll_object_id(PaperdollSlot::Chest),
-            0,
-            "equipping Legs displaces full armor"
-        );
+        for oid in 1..=3 {
+            inv.add_item(&catalog, oid, oid, 1);
+        }
+        for (why, equip, chest, legs) in [
+            ("a plain chest alone", 1, 1, 0),
+            ("legs keep the plain chest", 2, 1, 2),
+            ("full armor clears both", 3, 3, 0),
+            ("legs displace full armor", 2, 0, 2),
+            ("a plain chest keeps the legs", 1, 1, 2),
+        ] {
+            inv.equip_item(&catalog, equip, OpenSlots::BEFORE_ENTER_WORLD);
+            assert_eq!(
+                (
+                    inv.paperdoll_object_id(PaperdollSlot::Chest),
+                    inv.paperdoll_object_id(PaperdollSlot::Legs)
+                ),
+                (chest, legs),
+                "{why}"
+            );
+        }
     }
 
     #[test]
@@ -891,43 +854,34 @@ mod tests {
         );
     }
 
-    #[test]
-    fn dual_slot_items_fill_left_then_right() {
-        let catalog = ItemData::from_templates(vec![
-            armor(1, item_data::SLOT_R_EAR | item_data::SLOT_L_EAR),
-            armor(2, item_data::SLOT_R_EAR | item_data::SLOT_L_EAR),
-        ]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        inv.add_item(&catalog, 2, 2, 1);
-        inv.equip_item(&catalog, 1, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::LEar), 1);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::REar), 0);
-
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::LEar), 1);
-        assert_eq!(
-            inv.paperdoll_object_id(PaperdollSlot::REar),
-            2,
-            "second earring fills the free REar slot"
-        );
-    }
-
     /// Java's pair rule: left, then right, then the left one again.
     #[test]
-    fn a_third_earring_replaces_the_left_one() {
+    fn earrings_fill_left_then_right_then_left_again() {
         let ear = item_data::SLOT_LR_EAR;
         let catalog = ItemData::from_templates(vec![armor(1, ear), armor(2, ear), armor(3, ear)]);
         let mut inv = Inventory::new();
         for oid in 1..=3 {
             inv.add_item(&catalog, oid, oid, 1);
         }
-        inv.equip_item(&catalog, 1, OpenSlots::BEFORE_ENTER_WORLD);
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
-        let changed = inv.equip_item(&catalog, 3, OpenSlots::BEFORE_ENTER_WORLD);
-        assert_eq!(changed, [1, 3]);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::LEar), 3);
-        assert_eq!(inv.paperdoll_object_id(PaperdollSlot::REar), 2);
+        for (why, equip, changed, left, right) in [
+            ("the first goes left", 1, vec![1], 1, 0),
+            ("the second fills the free right", 2, vec![2], 1, 2),
+            ("the third replaces the left", 3, vec![1, 3], 3, 2),
+        ] {
+            assert_eq!(
+                inv.equip_item(&catalog, equip, OpenSlots::BEFORE_ENTER_WORLD),
+                changed,
+                "{why}"
+            );
+            assert_eq!(
+                (
+                    inv.paperdoll_object_id(PaperdollSlot::LEar),
+                    inv.paperdoll_object_id(PaperdollSlot::REar)
+                ),
+                (left, right),
+                "{why}"
+            );
+        }
     }
 
     /// Agathions, talismans and brooch jewels fill their run up to the open

@@ -185,7 +185,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         //
         // `onDieDropItem` — a PK (or anyone a monster killed) can scatter part
         // of their inventory on the ground. Runs before the XP penalty.
-        on_die_drop_item(world, player_oid, killer_oid);
+        on_die_drop_item(world, player_oid, raw_killer_oid);
 
         // `insidePvpZone = isInsideZone(PVP) || isInsideZone(SIEGE)`. A siege
         // zone carries both flags only while its siege runs

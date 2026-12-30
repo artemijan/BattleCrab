@@ -209,44 +209,66 @@ mod tests {
         assert_eq!(started_with_cond(&w.to_string()).cond_bit_set(), 5);
     }
 
+    /// One transition of the skipped-cond word per row. Bit 31 says "skips
+    /// exist", bit `n - 1` that step `n` was done.
     #[test]
-    fn cond_flags_stay_absent_for_sequential_progress() {
-        // The normal 1 → 2 → 3 march never materializes the var.
-        assert_eq!(updated_cond_flags(1, 0, None), None);
-        assert_eq!(updated_cond_flags(2, 1, None), None);
-        assert_eq!(updated_cond_flags(3, 2, None), None);
-    }
-
-    #[test]
-    fn cond_flags_record_a_skip_then_fill_and_clear() {
-        // 2 → 5 skips 3 and 4: bit 31 + bits {0,1} (done) + bit 4 (current).
-        let skipped = updated_cond_flags(5, 2, None);
-        assert_eq!(skipped, Some(0x8000_0001u32 as i32 | 0b10 | 1 << 4));
-        // Moving forward keeps marking steps.
-        let fwd = updated_cond_flags(6, 5, skipped);
-        assert_eq!(fwd, Some(skipped.unwrap() | 1 << 5));
-        // Pushing back to 2: conds below 3 never carry flags (step 1 can't
-        // be skipped) → var deleted via the out-of-range unset.
-        assert_eq!(updated_cond_flags(2, 6, fwd), None);
-    }
-
-    #[test]
-    fn cond_flags_pushback_keeps_remaining_skips() {
-        // 1 → 6 skips 2-5 (bits {0, 5} + bit 31); back to 4 masks to bits
-        // 0..4, leaving only bit 0 — not the full prefix, so steps 2-3 are
-        // still recorded as skipped.
-        let skipped = updated_cond_flags(6, 1, None).unwrap();
-        let back = updated_cond_flags(4, 6, Some(skipped));
-        assert_eq!(back, Some((skipped & 0b1111) | 0x8000_0001u32 as i32));
-    }
-
-    #[test]
-    fn cond_flags_out_of_range_conds_drop_the_var() {
-        // cond 2 after a skip-word existed (e.g. abort/restart paths).
-        assert_eq!(updated_cond_flags(2, 5, Some(0x8000_0011u32 as i32)), None);
-        assert_eq!(
-            updated_cond_flags(32, 31, Some(0x8000_0011u32 as i32)),
-            None
-        );
+    fn cond_flags_record_only_skipped_steps() {
+        for (why, old, stored, cond, want) in [
+            ("the first cond stores nothing", 0, None, 1, None),
+            ("a step forward stores nothing", 1, None, 2, None),
+            ("nor does the next one", 2, None, 3, None),
+            (
+                "2 to 5 skips 3 and 4: steps 1, 2 and 5 are done",
+                2,
+                None,
+                5,
+                Some(0x8000_0013),
+            ),
+            (
+                "moving on keeps marking steps",
+                5,
+                Some(0x8000_0013),
+                6,
+                Some(0x8000_0033),
+            ),
+            (
+                "the same cond again changes nothing",
+                5,
+                Some(0x8000_0013),
+                5,
+                Some(0x8000_0013),
+            ),
+            (
+                "pushed back to 4 with 2 and 3 still skipped",
+                6,
+                Some(0x8000_0021),
+                4,
+                Some(0x8000_0001),
+            ),
+            (
+                "pushed back to a step with no skip before it",
+                5,
+                Some(0x8000_0017),
+                3,
+                None,
+            ),
+            (
+                "conds below 3 never carry the word",
+                6,
+                Some(0x8000_0033),
+                2,
+                None,
+            ),
+            (
+                "conds above 31 do not fit it",
+                31,
+                Some(0x8000_0011),
+                32,
+                None,
+            ),
+        ] {
+            let got = updated_cond_flags(cond, old, stored.map(|w: u32| w as i32));
+            assert_eq!(got, want.map(|w: u32| w as i32), "{why}");
+        }
     }
 }

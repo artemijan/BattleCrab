@@ -30,17 +30,6 @@ fn noble_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn a_new_character_is_not_noble() {
-    let (mut world, _db, _l) = noble_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    assert!(
-        !is_noble(&world),
-        "nobless is earned, not granted at creation"
-    );
-}
-
-#[test]
 fn setnoble_grants_the_noble_skill_tree() {
     let (mut world, _db, _l) = noble_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);

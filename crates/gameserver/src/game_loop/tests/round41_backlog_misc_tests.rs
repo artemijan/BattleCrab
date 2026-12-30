@@ -333,9 +333,10 @@ fn the_last_wrong_pin_bans_at_the_login_server() {
     )));
 }
 
-/// With the system off, the check answers OK and nothing is gated.
+/// With the system off, which is the default, the check answers OK and nothing
+/// is gated.
 #[test]
-fn the_pin_is_off_on_the_dist() {
+fn the_pin_is_off_by_default_and_lets_the_lobby_through() {
     let (mut world, ..) = admin_world();
     assert!(!world.cfg.secondary_auth.enabled);
     let mut rx = lobby(&mut world);

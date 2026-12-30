@@ -266,6 +266,12 @@ impl NpcConfig {
         let p = PropertiesParser::load_rel(root, NPC_CONFIG_FILE);
         let g = PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE);
         let c = PropertiesParser::load_rel(root, CHARACTER_CONFIG_FILE);
+        Self::from_parsers(&p, &g, &c)
+    }
+
+    /// `p` is `NPC.ini`, `g` `General.ini` (the idle animations) and `c` the
+    /// character file (the regen multipliers).
+    pub fn from_parsers(p: &PropertiesParser, g: &PropertiesParser, c: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             default_corpse_time: p.get_int("DefaultCorpseTime", d.default_corpse_time),
@@ -384,16 +390,30 @@ fn parse_config_line(raw: &str, fallback: Vec<f64>) -> Vec<f64> {
 mod tests {
     use super::*;
 
-    /// The real dist `NPC.ini`. Guards the key names: the shipped values are
-    /// all off, so the test parses a body that turns them on.
     #[test]
-    fn loads_dist_random_enchant_effect() {
-        let cfg = NpcConfig::load_from(crate::DIST_GAME);
-        assert!(
-            !cfg.enable_random_enchant_effect,
-            "EnableRandomEnchantEffect=False"
+    fn percents_become_factors_and_penalty_lists_fall_back() {
+        let npc = PropertiesParser::from_content(
+            "NPC.ini",
+            "RaidPAttackMultiplier = 250\n\
+             PetHpRegenMultiplier = 50\n\
+             HpRegenMultiplier = 900\n\
+             MaximumSlotsForPet = -1\n\
+             SkillDmgPenaltyForLvLDifferences = 0.5, 0.25\n\
+             SkillChancePenaltyForLvLDifferences = unknown\n",
         );
-        assert!(cfg.show_npc_level, "ShowNpcLevel=True");
-        assert!(cfg.show_npc_aggression, "ShowNpcAggression=True");
+        let general = PropertiesParser::from_content("General.ini", "MinNpcAnimation = 3\n");
+        let character = PropertiesParser::from_content("Player.ini", "HpRegenMultiplier = 300\n");
+        let cfg = NpcConfig::from_parsers(&npc, &general, &character);
+        assert_eq!(cfg.raid_p_atk_multiplier, 2.5, "250 percent");
+        assert_eq!(cfg.pet_hp_regen_multiplier, 0.5, "50 percent");
+        assert_eq!(cfg.hp_regen_multiplier, 3.0, "from the character file");
+        assert_eq!(cfg.min_npc_animation, 3, "from General.ini");
+        assert_eq!(cfg.inventory_maximum_pet, 0, "never negative");
+        assert_eq!(cfg.skill_dmg_penalty_for_lvl_differences, vec![0.5, 0.25]);
+        assert_eq!(
+            cfg.skill_chance_penalty_for_lvl_differences,
+            NpcConfig::default().skill_chance_penalty_for_lvl_differences,
+            "a list with no number in it"
+        );
     }
 }

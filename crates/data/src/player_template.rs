@@ -293,7 +293,11 @@ impl PlayerTemplateData {
 
 fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemplate> {
     let content = std::fs::read_to_string(path).ok()?;
-    let mut reader = Reader::from_str(&content);
+    parse_str(&content, max_level)
+}
+
+fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
+    let mut reader = Reader::from_str(content);
 
     let mut t = PlayerTemplate {
         class_id: -1,
@@ -500,99 +504,78 @@ fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
+    use crate::model::inventory::PaperdollSlot;
 
-    /// All 155 Salvation templates load from the tiered directories, and the
-    /// tables reach the level-110 cap: Human Fighter (0, `StartingClass/`) at
-    /// level 110 is `hp 2134.65 / mp 978.3 / cp 853.6`, and Tyrr Duelist (152,
-    /// `4rthClass/`) and the Balthus Sigel Knight (139, `BalthusKnights/`) are
-    /// present.
-    #[test]
-    fn loads_every_salvation_template_up_to_the_cap() {
-        let data = dist::player_templates();
-        assert_eq!(data.class_ids().len(), 155);
-        let hf = data.get(0).expect("Human Fighter");
-        assert_eq!(hf.base_hp_max(110), 2134.65f32 as f64);
-        assert_eq!(hf.base_mp_max(110), 978.3f32 as f64);
-        assert_eq!(hf.base_cp_max(110), 853.6f32 as f64);
-        // The regen tables stay `double`.
-        assert_eq!(hf.base_hp_regen(1), 2.0);
-        assert_eq!(hf.base_mp_regen(1), 0.9);
-        assert!(data.get(152).is_some(), "Tyrr Duelist");
-        assert!(data.get(139).is_some(), "Balthus Sigel Knight");
-        // The two Balthus-only classes, from `BalthusKnights/`.
-        for id in [190, 191] {
-            assert!(data.get(id).is_some(), "Balthus class {id}");
-        }
-        // LUC and CHA come from every template; `basePSkillCritRate` from none.
-        let evisc = data.get(190).unwrap();
-        assert_eq!((evisc.base_luc, evisc.base_cha), (34, 41));
-        assert!(data.class_ids().iter().all(|&id| {
-            let t = data.get(id).unwrap();
-            t.base_luc > 0 && t.base_cha > 0 && t.base_p_skill_crit_rate == 5
-        }));
+    /// A template of class 7 for levels 1 to 5 (`MAX_LEVEL` 6).
+    fn template(body: &str) -> PlayerTemplate {
+        parse_str(&format!("<list><classId>7</classId>{body}</list>"), 6).expect("parses")
     }
 
-    /// `<baseSafeFall>` and `<baseBreath>` are read per class, not left at
-    /// Java's 333 / 100 defaults: every template declares both.
+    /// The values a template declares are read; the ones it does not keep
+    /// Java's defaults.
     #[test]
     fn safe_fall_and_breath_come_from_each_template() {
-        let data = dist::player_templates();
-        let of = |id: i32| {
-            let t = data.get(id).unwrap();
-            (t.base_safe_fall, t.base_breath)
-        };
-        assert_eq!(of(0), (250, 100), "Human Fighter");
-        assert_eq!(of(18), (350, 150), "Elven Fighter");
-        assert_eq!(of(53), (180, 80), "Dwarven Fighter");
+        let declared = template(
+            "<staticData><baseSafeFall>250</baseSafeFall><baseBreath>150</baseBreath>\
+             <basePSkillCritRate>9</basePSkillCritRate></staticData>",
+        );
+        assert_eq!((declared.base_safe_fall, declared.base_breath), (250, 150));
+        assert_eq!(declared.base_p_skill_crit_rate, 9);
+
+        let bare = template("");
+        assert_eq!((bare.base_safe_fall, bare.base_breath), (333, 100));
+        assert_eq!(bare.base_p_skill_crit_rate, 5);
+        assert!(parse_str("<list></list>", 6).is_none(), "no class id");
     }
 
-    /// Every class ships **both** collision boxes and they differ, so reading
-    /// the male one for a female character is a visible error — collision feeds
-    /// cast range, the position height checks and `CharInfo`.
-    ///
-    /// Asserted across the whole dist rather than on one class: the failure
-    /// this guards against is a parser that silently drops `<collisionFemale>`,
-    /// which one hand-picked class could miss.
+    /// Each sex has its own collision box; a template without a female one
+    /// uses the male one for both.
     #[test]
-    fn every_class_has_a_distinct_female_collision_box() {
-        let data = dist::player_templates();
-        let ids = data.class_ids();
-        assert!(ids.len() > 30, "sanity: templates loaded ({})", ids.len());
-        let all: Vec<&PlayerTemplate> = ids.iter().filter_map(|id| data.get(*id)).collect();
+    fn the_female_collision_box_falls_back_to_the_male_one() {
+        let male = "<collisionMale><radius>9</radius><height>23.5</height></collisionMale>";
+        let female = "<collisionFemale><radius>7.5</radius><height>22.8</height></collisionFemale>";
+        let both = template(&format!("{male}{female}"));
+        assert_eq!(both.collision(false), (9.0, 23.5));
+        assert_eq!(both.collision(true), (7.5, 22.8));
+        assert_eq!(template(male).collision(true), (9.0, 23.5));
+    }
 
-        let mut differing = 0;
-        for t in &all {
-            assert!(
-                t.collision_radius_female > 0.0 && t.collision_height_female > 0.0,
-                "class {} parsed no <collisionFemale>",
-                t.class_id
-            );
-            assert_eq!(
-                t.collision(false),
-                (t.collision_radius, t.collision_height),
-                "class {}: male lookup must give the male box",
-                t.class_id
-            );
-            assert_eq!(
-                t.collision(true),
-                (t.collision_radius_female, t.collision_height_female),
-                "class {}: female lookup must give the female box",
-                t.class_id
-            );
-            if t.collision(true) != t.collision(false) {
-                differing += 1;
-            }
-        }
-        // Male Soul Hound (132) is the one Salvation template whose two boxes
-        // are the same (8.0 / 25.2); every other class differs, so a test that
-        // passed while returning the male box for both would still fail here.
-        assert_eq!(
-            differing,
-            all.len() - 1,
-            "the two boxes differ for every class but Male Soul Hound"
+    /// The naked defence is the sum of the slots, and each slot keeps its own
+    /// share for the worn piece to replace.
+    #[test]
+    fn slot_defences_are_summed_and_kept_by_slot() {
+        let t = template(
+            "<basePDef><chest>31</chest><legs>18</legs></basePDef>\
+             <baseMDef><neck>13</neck></baseMDef>",
         );
-        let soul_hound = data.get(132).expect("Male Soul Hound");
-        assert_eq!(soul_hound.collision(true), (8.0, 25.2));
+        assert_eq!((t.base_p_def, t.base_m_def), (49, 13));
+        assert_eq!(t.base_def_by_slot(PaperdollSlot::Chest as usize), 31);
+        assert_eq!(t.base_def_by_slot(PaperdollSlot::Neck as usize), 13);
+        assert_eq!(t.base_def_by_slot(PaperdollSlot::Head as usize), 0);
+    }
+
+    /// Java's "Generate missing stats automatically": HP/MP/CP grow by
+    /// `m * (2l + 1) / (2(l - 1))`, the regens by their last step. A row past
+    /// the cap ends the gain data instead, and nothing is generated.
+    #[test]
+    fn levels_missing_below_the_cap_are_generated() {
+        let rows = "<level val=\"1\"><hp>10</hp><hpRegen>1</hpRegen></level>\
+                    <level val=\"2\"><hp>20</hp><hpRegen>1.5</hpRegen></level>";
+        let short = template(&format!("<lvlUpgainData>{rows}</lvlUpgainData>"));
+        let hp: Vec<f64> = (0..=6).map(|l| short.base_hp_max(l)).collect();
+        assert_eq!(
+            hp,
+            [10.0, 10.0, 20.0, 35.0, 52.5, 72.1875, 72.1875],
+            "clamped to levels 1 and 5"
+        );
+        assert_eq!(short.base_hp_regen(5), 3.0);
+
+        let long = template(&format!(
+            "<lvlUpgainData>{rows}<level val=\"6\"><hp>99</hp></level>\
+             <level val=\"3\"><hp>30</hp></level></lvlUpgainData>"
+        ));
+        assert_eq!(long.base_hp_max(2), 20.0);
+        assert_eq!(long.base_hp_max(3), 0.0, "after the row past the cap");
+        assert_eq!(long.base_hp_max(5), 0.0);
     }
 }

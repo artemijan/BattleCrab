@@ -73,6 +73,12 @@ fn periodic_skill(id: i32, effects: Vec<SkillEffect>, toggle: bool) -> Skill {
     }
 }
 
+/// What one periodic tick of `power` moves with `ticks = 5`: Java's
+/// `power * getTicksMultiplier()`, five times 666 ms in seconds.
+fn one_tick_of(power: f64) -> f64 {
+    power * 5.0 * 0.666
+}
+
 /// Ticks are `ticks * 666 ms`; 5 ticks ≈ 3330 ms ≈ 34 game ticks. Advance
 /// generously so exactly one periodic tick has certainly fired.
 const ONE_TICK: u64 = 40;
@@ -110,11 +116,14 @@ fn heal_over_time_restores_hp_and_caps_at_full() {
     land_skill_on_target(&mut world, 9500, CASTER);
     advance_ticks(&mut world, ONE_TICK);
     let after = hp(&world, CASTER);
-    assert!(after > 10.0, "the HoT healed: {after}");
+    assert!(
+        (after - 10.0 - one_tick_of(10.0)).abs() < 1e-6,
+        "one tick's worth: 10 -> {after}"
+    );
 
-    // Run it long enough to reach full, and confirm it never overshoots.
+    // Run it long enough to reach full: it gets there, and no further.
     advance_ticks(&mut world, ONE_TICK * 40);
-    assert!(hp(&world, CASTER) <= max_hp, "never exceeds max HP");
+    assert_eq!(hp(&world, CASTER), max_hp, "full, and never over");
 }
 
 /// **`HealOverTime` with a negative power drains** — this is how the upkeep
@@ -274,6 +283,12 @@ fn heal_effect_scales_received_healing() {
             .get_component_mut::<Vitals>(&CASTER)
             .unwrap()
             .cur_hp = 1.0;
+        // Room for the whole heal, so that the cap does not hide the ratio.
+        world
+            .objects
+            .get_component_mut::<Vitals>(&CASTER)
+            .unwrap()
+            .max_hp = 100_000;
         // 1015 is `cast_test_world`'s Battle-Heal-like skill.
         let skill = skill_by_id(world, 1015, 1).expect("heal skill");
         effects::apply_skill_effects(world, CASTER, CASTER, &skill);
@@ -289,8 +304,8 @@ fn heal_effect_scales_received_healing() {
 
     let modified = heal_once(&mut world);
     assert!(
-        modified < unmodified,
-        "healing is reduced: {modified} < {unmodified}"
+        (modified - unmodified * 0.5).abs() < 1e-6,
+        "half the heal, applied once: {unmodified} -> {modified}"
     );
 }
 
@@ -333,7 +348,7 @@ fn cp_effect_restores_and_drains() {
         .get_component::<PlayerVitals>(&CASTER)
         .unwrap()
         .cur_cp;
-    assert!(restored > 0.0, "CP restored: {restored}");
+    assert_eq!(restored, 50.0, "the flat amount");
 
     land_skill_on_target(&mut world, 9531, CASTER);
     let drained = world
@@ -341,12 +356,9 @@ fn cp_effect_restores_and_drains() {
         .get_component::<PlayerVitals>(&CASTER)
         .unwrap()
         .cur_cp;
-    assert!(
-        drained < restored,
-        "a negative amount takes CP away: {drained} < {restored}"
-    );
+    assert_eq!(drained, 30.0, "a negative amount takes CP away");
 
-    // Repeated restores never exceed the pool.
+    // Repeated restores fill the pool and never exceed it.
     for _ in 0..20 {
         land_skill_on_target(&mut world, 9530, CASTER);
     }
@@ -355,10 +367,7 @@ fn cp_effect_restores_and_drains() {
         .get_component::<PlayerVitals>(&CASTER)
         .unwrap()
         .cur_cp;
-    assert!(
-        capped <= max_cp,
-        "CP never exceeds max ({capped} <= {max_cp})"
-    );
+    assert_eq!(capped, max_cp, "full, and never over");
 }
 
 // ---------------------------------------------------------------------------
@@ -640,17 +649,13 @@ fn mana_heal_over_time_restores_mp_and_stops_at_full() {
     advance_ticks(&mut world, ONE_TICK);
     let after_one = mp_of(&world, CASTER);
     assert!(
-        after_one > 1.0,
-        "a tick restores MP, it does not drain it: 1 -> {after_one}"
+        (after_one - 1.0 - one_tick_of(10.0)).abs() < 1e-6,
+        "one tick's worth of MP: 1 -> {after_one}"
     );
 
-    // Run it dry against the ceiling: MP never exceeds the pool.
+    // Run it against the ceiling: MP reaches the pool and never exceeds it.
     for _ in 0..40 {
         advance_ticks(&mut world, ONE_TICK);
     }
-    assert!(
-        mp_of(&world, CASTER) <= max_mp,
-        "and it clamps at the pool: {} > {max_mp}",
-        mp_of(&world, CASTER)
-    );
+    assert_eq!(mp_of(&world, CASTER), max_mp, "full, and never over");
 }

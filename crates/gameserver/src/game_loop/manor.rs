@@ -435,14 +435,15 @@ mod tests {
         assert_eq!(parse_manor_select("manor_menu_select"), None);
     }
 
+    /// Every castle has a chamberlain of Light and one of Darkness, and no
+    /// other NPC of the range is taken for one.
     #[test]
-    fn maps_every_chamberlain_to_its_castle() {
-        // Both the light and the dark chamberlain of each castle resolve to it.
-        assert_eq!(chamberlain_castle_id(35100), Some(1));
-        assert_eq!(chamberlain_castle_id(36653), Some(1));
-        assert_eq!(chamberlain_castle_id(35555), Some(9));
-        assert_eq!(chamberlain_castle_id(36661), Some(9));
-        assert_eq!(chamberlain_castle_id(30001), None);
+    fn every_castle_has_exactly_two_chamberlains() {
+        let mut per_castle = [0; 9];
+        for castle in (35_000..37_000).filter_map(chamberlain_castle_id) {
+            per_castle[castle as usize - 1] += 1;
+        }
+        assert_eq!(per_castle, [2; 9]);
     }
 
     // The dist cutover times: refresh 20:00, maintenance 6 min, approve 04:30.

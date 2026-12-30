@@ -161,9 +161,7 @@ pub(crate) fn build_skill(
                 .flat_map(|e| effect::of(e, level, id, gaps))
                 .collect::<Vec<_>>()
         };
-        // Java keeps one effect list per `EffectScope`; the port carries the
-        // ones it can act on. `START`/`END` parse as `Other` and are dropped —
-        // they hang off lifecycle hooks this port doesn't have.
+        // One effect list per `EffectScope`, as Java keeps them.
         let skill_effects = build_scope(EffectScope::General);
         // The `<effects>` names at this level, ported or not: what Java's
         // `//viewskilleffects` lists (one effect class per name).

@@ -351,48 +351,40 @@ fn dead_and_distant_attackers_are_pruned() {
     );
 }
 
-/// **The skill pool widens as Baium weakens.** Above 75% he has two options
-/// beyond his basic attack; below 25% he has four. Each roll is forced to miss
-/// so the fallback is reached, then forced to hit so the *first* option of each
-/// band is revealed.
+/// **The skill pool widens as Baium weakens**: two options beyond his basic
+/// attack above 75 %, three above 50 %, four below. Each is tried in its order
+/// at 10 %, so missing the first `n` rolls and hitting the next shows the
+/// `n`th. The last two bands of Java's ladder hold the same four.
 #[test]
 fn the_skill_pool_widens_as_baium_weakens() {
-    let first_option_at = |fraction: f64| {
+    let option_at = |fraction: f64, misses: usize| {
         let (mut world, _db, _l) = baium_world();
         add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
         seed_threat(&mut world, 201, 9_000);
-        {
-            let v = world
-                .objects
-                .get_component_mut::<Vitals>(&BAIUM_OID)
-                .unwrap();
-            v.cur_hp = v.max_hp as f64 * fraction;
-        }
+        wound_baium_to(&mut world, fraction);
         world.force_roll(99); // skip the decay
-        world.force_roll(5); // the first skill roll hits
+        world.force_rolls(std::iter::repeat_n(10, misses));
+        world.force_roll(9);
         baium::manage_skills(&mut world, BAIUM_OID).unwrap().1
     };
 
-    assert_eq!(
-        first_option_at(1.0),
-        ENERGY_WAVE,
-        "above 75%: Energy Wave leads"
-    );
-    assert_eq!(
-        first_option_at(0.6),
-        GROUP_HOLD,
-        "below 75%: Group Hold joins and leads"
-    );
-    assert_eq!(
-        first_option_at(0.4),
-        THUNDERBOLT,
-        "below 50%: Thunderbolt joins and leads"
-    );
-    assert_eq!(
-        first_option_at(0.1),
-        THUNDERBOLT,
-        "below 25%: the full repertoire"
-    );
+    let above_75 = [ENERGY_WAVE, EARTH_QUAKE, BAIUM_ATTACK, BAIUM_ATTACK];
+    let above_50 = [GROUP_HOLD, ENERGY_WAVE, EARTH_QUAKE, BAIUM_ATTACK];
+    let below_50 = [THUNDERBOLT, GROUP_HOLD, ENERGY_WAVE, EARTH_QUAKE];
+    for (fraction, pool) in [
+        (1.0, above_75),
+        (0.76, above_75),
+        (0.75, above_50),
+        (0.51, above_50),
+        (0.5, below_50),
+        (0.1, below_50),
+    ] {
+        assert_eq!(
+            [0, 1, 2, 3].map(|misses| option_at(fraction, misses)),
+            pool,
+            "at {fraction} of his health"
+        );
+    }
 }
 
 /// Every roll missing falls back to the basic attack — the common case.
@@ -641,12 +633,16 @@ fn the_final_beat_spawns_archangels_and_engages() {
 }
 
 /// A crash mid-fight recovers the **live** boss (not the statue) with his
-/// archangels, at his stored HP.
+/// archangels, at his stored HP and MP.
 #[test]
 fn in_fight_status_recovers_the_live_boss() {
     let (mut world, _db, _l) = baium_world();
     insert_baium(&mut world, 2); // IN_FIGHT
-    world.grand_bosses.get_mut(&BAIUM).unwrap().current_hp = 40_000.0;
+    {
+        let record = world.grand_bosses.get_mut(&BAIUM).unwrap();
+        record.current_hp = 40_000.0;
+        record.current_mp = 1_234.0;
+    }
     let b = world.grand_bosses.get(&BAIUM).unwrap().clone();
 
     baium::spawn_from_record(&mut world, &b);
@@ -654,6 +650,10 @@ fn in_fight_status_recovers_the_live_boss() {
     assert_eq!(npc_count(&mut world, BAIUM), 1, "the live boss is back");
     assert_eq!(npc_count(&mut world, BAIUM_STONE), 0, "no statue");
     assert_eq!(npc_count(&mut world, ARCHANGEL), 5, "his guardians too");
+    let boss = npcs_of(&mut world, BAIUM)[0];
+    let v = nvit(&world, boss);
+    assert!(v.max_hp > 40_000, "the stored HP is a wounded boss's");
+    assert_eq!((v.cur_hp, v.cur_mp), (40_000.0, 1_234.0), "as wounded");
 }
 
 /// The 13F report: an archangel in the lobby (z 10 136) stood ~85 *2D* units
@@ -825,17 +825,10 @@ use crate::game_loop::npc::bosses::combat::BossCombat;
 #[test]
 fn a_thirty_minute_idle_reverts_baium_to_stone() {
     let (mut world, _db, _l) = baium_world();
-    insert_baium(&mut world, 2); // IN_FIGHT
-    add_test_npc(
-        &mut world,
-        BAIUM_OID,
-        BAIUM,
-        "GrandBoss",
-        75,
-        116_033,
-        17_447,
-        10_107,
-    );
+    lair_baium(&mut world); // IN_FIGHT
+    let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
+    let outsider = PLAYER + 1;
+    let _rx2 = ingame_player(&mut world, 2, outsider, 0, 0, 0);
     world.objects.add_components(
         &BAIUM_OID,
         BossCombat {
@@ -845,6 +838,7 @@ fn a_thirty_minute_idle_reverts_baium_to_stone() {
     );
     world.tick = 18_001; // > 30 min since last_attack 0
 
+    world.force_rolls([0, 0, 0]); // the first exit, no jitter
     baium::handle_check_attack(&mut world, BAIUM_OID);
 
     assert_eq!(
@@ -854,6 +848,8 @@ fn a_thirty_minute_idle_reverts_baium_to_stone() {
     );
     assert_eq!(npc_count(&mut world, BAIUM_STONE), 1, "the statue is back");
     assert_eq!(npc_count(&mut world, BAIUM), 0, "the live boss was cleared");
+    assert_eq!(pos(&world, PLAYER), (108_784, 16_000), "sent out");
+    assert_eq!(pos(&world, outsider), (0, 0), "not in the lair, left alone");
 }
 
 /// A hit within the window keeps Baium fighting and the beat re-arms.
@@ -1382,27 +1378,35 @@ fn a_strayed_waker_is_replaced_by_a_player_in_the_lair() {
     );
 }
 
-/// `PLAYER_KILL`: a waker beyond 16000 is neither named nor struck.
+/// `PLAYER_KILL`: a waker beyond 16000 is neither named nor struck; one within
+/// reach is both.
 #[test]
 fn a_strayed_waker_is_not_struck() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    let mut rx2 = ingame_player(&mut world, 2, PLAYER + 1, 116_000, 17_400, 10_107);
-    world
-        .objects
-        .add_components(&BAIUM_OID, BaiumWaker { player_oid: PLAYER });
-    while rx.try_recv().is_ok() {}
-    while rx2.try_recv().is_ok() {}
+    /// `BAIUM_PRESENT`.
+    const GIFT: i32 = 4136;
+    for (spot, struck) in [((116_000, 17_400, 10_107), true), ((0, 0, 0), false)] {
+        let (mut world, _db, _l) = baium_world();
+        world.data.skill_data.insert_for_test(Skill {
+            id: GIFT,
+            level: 1,
+            ..Default::default()
+        });
+        lair_baium(&mut world);
+        let mut rx = ingame_player(&mut world, 1, PLAYER, spot.0, spot.1, spot.2);
+        let mut rx2 = ingame_player(&mut world, 2, PLAYER + 1, 115_900, 17_400, 10_107);
+        world
+            .objects
+            .add_components(&BAIUM_OID, BaiumWaker { player_oid: PLAYER });
+        drain(&mut rx);
+        drain(&mut rx2);
 
-    baium::handle_cinematic_step(&mut world, 4);
+        baium::handle_cinematic_step(&mut world, 4);
 
-    let named = |pkts: Vec<Vec<u8>>| {
-        pkts.iter()
-            .any(|p| p[0] == 0x30 && p.windows(4).any(|w| w == 22_937i32.to_le_bytes()))
-    };
-    assert!(!named(drain(&mut rx2)), "no greeting in the lair");
-    assert!(!named(drain(&mut rx)));
+        assert_eq!(casting(&world, BAIUM_OID), struck.then_some(GIFT));
+        // "$s1! How dare you wake me! Now you shall die!"
+        assert_eq!(says(&drain(&mut rx2), 22_937), struck, "heard in the lair");
+        assert_eq!(says(&drain(&mut rx), 22_937), struck, "by the waker");
+    }
 }
 
 /// `SPAWN_ARCHANGEL` needs a fight still on, and with the waker dead Baium

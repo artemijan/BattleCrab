@@ -893,12 +893,22 @@ fn parse_file(
     path: &std::path::Path,
     out: &mut FxHashMap<i32, NpcTemplate>,
     skills: Option<&crate::SkillData>,
-    mut fake_players: Option<&mut crate::fake_player_data::FakePlayerData>,
+    fake_players: Option<&mut crate::fake_player_data::FakePlayerData>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
+    parse_str(&content, path, out, skills, fake_players);
+}
 
+/// One file's templates; `path` is only named in the log.
+fn parse_str(
+    content: &str,
+    path: &std::path::Path,
+    out: &mut FxHashMap<i32, NpcTemplate>,
+    skills: Option<&crate::SkillData>,
+    mut fake_players: Option<&mut crate::fake_player_data::FakePlayerData>,
+) {
     let mut cur: Option<NpcTemplate> = None;
     // `<attack>`/`<defence>` exist both under `<stats>` (what we want) and
     // under `<stats><attribute>` (elemental values, skipped) — track the
@@ -933,7 +943,7 @@ fn parse_file(
     // skill-chance pair (Java `minSkillChance`/`maxSkillChance`).
     let mut in_ai = false;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let (e, self_closing) = match event {
             Event::Start(e) => (e, false),
             Event::Empty(e) => (e, true),
@@ -1491,7 +1501,32 @@ fn set_f64(e: &quick_xml::events::BytesStart, key: &str, dst: &mut f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
+    use crate::enums::Race;
+    use crate::model::skill::Skill;
+
+    fn npcs(xml: &str) -> NpcData {
+        let mut by_id = FxHashMap::default();
+        parse_str(
+            xml,
+            std::path::Path::new("made_up.xml"),
+            &mut by_id,
+            None,
+            None,
+        );
+        NpcData::from_templates(by_id.into_values().collect())
+    }
+
+    /// Npc 1 of type `ty` with this body.
+    fn npc(ty: &str, body: &str) -> NpcTemplate {
+        npcs(&format!(r#"<npc id="1" type="{ty}">{body}</npc>"#))
+            .get(1)
+            .expect("npc 1")
+            .clone()
+    }
+
+    fn ids(templates: &[&NpcTemplate]) -> Vec<i32> {
+        templates.iter().map(|t| t.id).collect()
+    }
 
     /// The bug this guards: `quick-xml` hands back the attribute's raw text,
     /// so an entity survives into the string a player reads.
@@ -1501,390 +1536,362 @@ mod tests {
         assert_eq!(attr_str(&e, "name").as_deref(), Some("a & "));
     }
 
+    /// Round 8: `NpcData` + `NpcTemplate.set` defaults.
     #[test]
-    fn loads_real_dist_files() {
-        let data = dist::npcs();
-        // Java startup: "NpcData: Loaded ~13k NPCs" — pin a floor, not the
-        // exact count, so datapack tweaks don't churn the test.
-        assert!(
-            data.len() > 10_000,
-            "expected >10k NPC templates, got {}",
-            data.len()
+    fn template_defaults_follow_java_rules() {
+        let monster = npc("Monster", r#"<stats /><ai aggroRange="450" />"#);
+        assert_eq!((monster.display_id, monster.level), (1, 85));
+        // A bare `<stats>` leaves every base stat at CreatureTemplate's 0.
+        assert_eq!(
+            [
+                monster.base_str,
+                monster.base_int,
+                monster.base_dex,
+                monster.base_wit,
+                monster.base_con,
+                monster.base_men
+            ],
+            [0; 6]
+        );
+        assert_eq!(monster.aggro_range, 450);
+        assert!(!monster.is_aggressive, "aggroRange alone is only a radius");
+        assert_eq!(
+            (monster.min_skill_chance, monster.max_skill_chance),
+            (7, 15)
+        );
+        assert_eq!(monster.corpse_time, None);
+        assert!(monster.ex_crt_effect);
+        assert_eq!(monster.ai_type, AiType::Fighter);
+
+        // Undying unless it is a Monster, RaidBoss or GrandBoss: an
+        // EventMonster that says nothing is.
+        assert!(!monster.undying);
+        assert!(!npc("RaidBoss", "").undying);
+        let event = npc("EventMonster", "");
+        assert!(event.is_monster() && event.undying);
+        assert!(npc("Folk", "").undying);
+        assert!(!npc("Folk", r#"<status undying="false" />"#).undying);
+        // Only a guard stands still by default.
+        assert!(monster.random_walk && !npc("Guard", "").random_walk);
+
+        assert!(npcs(r#"<npc name="No id"><ai isAggressive="true" /></npc>"#).is_empty());
+        assert_eq!(
+            npcs(r#"<npc id="4" displayId="9" /><npc id="5" />"#).len(),
+            2
+        );
+    }
+
+    /// The elemental `<attack>`/`<defence>` inside `<attribute>` must not
+    /// touch the plain ones, which may follow it.
+    #[test]
+    fn attribute_values_stay_apart_from_the_base_stats() {
+        let t = npc(
+            "Monster",
+            r#"<stats str="40" men="25">
+                <vitals hp="3290.5" hpRegen="8.5" mp="1200" mpRegen="3" />
+                <attribute>
+                    <defence fire="7" dark="9" />
+                    <attack type="HOLY" value="12" />
+                </attribute>
+                <attack physical="100.5" magical="50" random="30" critical="6" accuracy="4"
+                        attackSpeed="364.32" type="SWORD" range="60" width="90" />
+                <defence physical="341.375" magical="249.5" shield="20" shieldRate="15" />
+            </stats>
+            <collision><radius normal="25" grown="30" /><height normal="35" /></collision>
+            <corpseTime>3</corpseTime>
+            <exCrtEffect>false</exCrtEffect>"#,
+        );
+        assert_eq!((t.base_str, t.base_men, t.base_int), (40, 25, 0));
+        assert_eq!((t.base_hp_max, t.base_hp_reg), (3290.5, 8.5));
+        assert_eq!((t.base_p_atk, t.base_m_atk), (100.5, 50.0));
+        assert_eq!((t.base_p_def, t.base_m_def), (341.375, 249.5));
+        assert_eq!((t.base_shld_def, t.base_shld_rate), (20.0, 15.0));
+        assert_eq!(t.base_p_atk_spd, 364.32, "a double, not cut to 364");
+        assert_eq!((t.base_atk_range, t.base_attack_angle), (60, 90));
+        assert_eq!((t.base_rnd_dam, t.base_crit_rate), (30, 6.0));
+        assert_eq!(t.base_attack_type, "SWORD");
+
+        assert_eq!(t.base_element_res, [7, 0, 0, 0, 0, 9]);
+        let holy = crate::model::stats::Element::Holy;
+        assert_eq!(t.base_attack_element, Some((holy, 12)));
+
+        assert_eq!((t.collision_radius, t.collision_radius_grown), (25.0, 30.0));
+        assert_eq!((t.collision_height, t.collision_height_grown), (35.0, 0.0));
+        assert_eq!(t.corpse_time, Some(3));
+        assert!(!t.ex_crt_effect);
+    }
+
+    /// `<status>` flags, and Java's `_canMove = baseWalkSpd <= 0.1 || canMove`.
+    #[test]
+    fn status_flags_parse() {
+        let t = npc(
+            "Monster",
+            r#"<speed><walk ground="50" /><run ground="0" /></speed>
+            <status attackable="false" canMove="false" flying="true" canBeSown="true"
+                    randomWalk="false" />"#,
+        );
+        assert!(!t.attackable && !t.can_move && !t.random_walk);
+        assert!(t.flying && t.can_be_sown);
+        assert!(t.targetable && t.talkable && t.show_name && t.random_animation);
+        assert_eq!(
+            (t.base_walk_spd, t.base_run_spd),
+            (50.0, 0.1),
+            "0 becomes 0.1"
         );
 
-        // Thomas D. Turkey (id 100) — the first template in 00100-00199.xml,
-        // hand-checked against the XML.
-        let t = data.get(100).expect("npc 100");
-        assert_eq!(t.name, "Thomas D. Turkey");
-        assert_eq!(t.level, 80);
-        assert_eq!(t.type_name, "Folk");
-        assert_eq!(t.base_hp_max, 3290.0);
-        assert_eq!(t.base_p_atk_spd, 253.0);
-        assert_eq!(t.base_run_spd, 160.0);
-        assert_eq!(t.collision_radius, 25.0);
-        assert_eq!(t.collision_height, 35.0);
-        assert_eq!(t.aggro_range, 300);
-        assert!(!t.is_monster());
+        let rooted = npc(
+            "Monster",
+            r#"<speed><walk ground="0" /></speed><status canMove="false" />"#,
+        );
+        assert_eq!(rooted.base_walk_spd, 0.1);
+        assert!(rooted.can_move);
+    }
 
-        // Elemental <attribute><defence fire=…/> must not clobber base_p_def.
-        assert_eq!(t.base_p_def, 341.375);
-        assert_eq!(t.base_m_def, 249.80341);
+    /// Three `<skill>` elements that mean different things: the template's
+    /// skills (a repeated id keeps its last level), the AI's named ones, and
+    /// the chance pair.
+    #[test]
+    fn each_skill_tag_goes_to_its_own_list() {
+        let body = r#"
+            <parameters>
+                <param name="despawn_time" value="30" />
+                <skill name="union_skill" id="500" level="2" />
+            </parameters>
+            <skillList>
+                <skill id="4410" level="10" />
+                <skill id="4411" level="1" />
+                <skill id="4410" level="8" />
+            </skillList>
+            <ai type="MAGE" isAggressive="true"><skill maxChance="25" /></ai>"#;
+        let t = npc("Monster", body);
+        assert_eq!(t.skill_list, [(4410, 8), (4411, 1)]);
+        assert_eq!(t.ai_skill_params.len(), 1);
+        assert_eq!(t.ai_skill_params["union_skill"], (500, 2));
+        assert_eq!(t.ai_param_i32("despawn_time", 5), 30);
+        assert_eq!(t.ai_param_i32("cast_time", 5), 5);
+        assert_eq!((t.min_skill_chance, t.max_skill_chance), (7, 25));
+        assert!(t.is_aggressive);
+        assert_eq!(t.ai_type, AiType::Mage);
 
-        // Npc 1594 carried this dist's only escaped attributes on Interlude
-        // (`Singer &amp; Dancer`); Salvation spells the name out, so no npc
-        // attribute here needs unescaping any more.
-        let agathion = data.get(1594).expect("npc 1594");
-        assert_eq!(agathion.name, "Singer and Dancer Agathion");
+        // Against loaded skills, a row whose level does not exist is skipped,
+        // so 4410 keeps its earlier one.
+        let mut skills = crate::SkillData::empty();
+        for (id, level) in [(4410, 10), (4411, 1)] {
+            skills.insert_for_test(Skill {
+                id,
+                level,
+                ..Default::default()
+            });
+        }
+        let mut by_id = FxHashMap::default();
+        parse_str(
+            &format!(r#"<npc id="1">{body}</npc>"#),
+            std::path::Path::new("made_up.xml"),
+            &mut by_id,
+            Some(&skills),
+            None,
+        );
+        assert_eq!(by_id[&1].skill_list, [(4410, 10), (4411, 1)]);
+    }
 
-        // A real monster: npc 20001 (unnamed on Salvation).
-        let g = data.get(20001).expect("npc 20001");
-        assert!(g.is_monster());
-        assert!(g.is_attackable_class());
-        // <attack random="30" critical="4"> feed the G9 combat formulas.
-        assert_eq!(g.base_rnd_dam, 30);
-        assert_eq!(g.base_crit_rate, 4.0);
+    /// An NPC whose `<parameters>` nests `<minions><npc .../></minions>` must
+    /// still parse fully: the minion references are not templates, so they must
+    /// not overwrite the parent (which used to swallow its whole body — stats
+    /// *and* the `<dropLists>` that follow `<parameters>`).
+    #[test]
+    fn npc_with_nested_minions_keeps_its_body_and_drops() {
+        let data = npcs(
+            r#"<list>
+                <npc id="1" level="23" type="RaidBoss">
+                    <parameters>
+                        <minions name="Privates1"><npc id="2" count="3" /></minions>
+                        <minions><npc id="3" /></minions>
+                    </parameters>
+                    <stats str="40"><vitals hp="500" /></stats>
+                    <dropLists><drop><item id="10" min="1" max="1" chance="5" /></drop></dropLists>
+                </npc>
+                <npc id="2" level="22" type="Monster" />
+            </list>"#,
+        );
+        assert_eq!(data.len(), 2, "minion 3 is a reference, not a template");
+        let boss = data.get(1).expect("the leader");
+        assert_eq!((boss.level, boss.type_name.as_str()), (23, "RaidBoss"));
+        assert_eq!((boss.base_str, boss.base_hp_max), (40, 500.0));
+        assert_eq!(boss.drop_list_death.len(), 1);
+        let minions: Vec<_> = boss
+            .minions
+            .iter()
+            .map(|m| (m.npc_id, m.count, m.group.as_str()))
+            .collect();
+        assert_eq!(minions, [(2, 3, "Privates1"), (3, 1, "Privates")]);
+        assert_eq!(data.get(2).expect("its own block").level, 22);
+    }
 
-        // Starting-village Gremlin (18342): has aggroRange 450 but no
-        // isAggressive flag — must stay passive (the aggroRange-implies-
-        // aggressive bug made newbie mobs hostile).
-        let sg = data.get(18342).expect("npc 18342");
-        assert_eq!(sg.aggro_range, 450);
-        assert!(!sg.is_aggressive);
-        // Gora Werewolf (20012) is the first mob with isAggressive="true".
-        assert!(data.get(20012).expect("npc 20012").is_aggressive);
-
-        // Goblin (20003): drop list + aggro range, hand-checked from the XML.
-        let goblin = data.get(20003).expect("npc 20003");
-        assert_eq!(goblin.aggro_range, 450);
-        assert!(!goblin.is_aggressive);
-        assert_eq!(goblin.drop_list_death.len(), 11);
-        let adena = goblin
+    /// Each `<item>` lands in the list it stands in. Death and spoil lines are
+    /// sorted by chance high to low, a group's low to high; equal chances keep
+    /// the file's order. A `<lucky>` line rides the death list.
+    #[test]
+    fn drops_are_sorted_into_their_lists() {
+        let t = npc(
+            "Monster",
+            r#"<dropLists>
+                <drop>
+                    <item id="10" min="2" max="4" chance="5" />
+                    <item id="11" chance="70.5" />
+                    <item id="12" chance="5" />
+                </drop>
+                <lucky><item id="13" chance="20" /></lucky>
+                <spoil><item id="14" chance="0.3" /><item id="15" chance="11.41" /></spoil>
+                <group chance="30">
+                    <item id="16" chance="16.7" />
+                    <item id="17" chance="16.66" />
+                </group>
+                <group chance="40"><item id="18" chance="100" /></group>
+            </dropLists>"#,
+        );
+        let death: Vec<_> = t
             .drop_list_death
             .iter()
-            .find(|d| d.item_id == 57)
-            .expect("adena line");
-        assert_eq!((adena.min, adena.max), (1, 1));
-        assert_eq!(adena.chance, 70.0);
-        assert!(goblin.drop_groups.is_empty());
-        // <spoil> lines land in `drop_list_spoil` (Goblin 20003: Magic Ring
-        // 11.41%, Recipe: Broadsword 0.3%) — a separate list from the 11
-        // `<drop>` lines.
-        assert_eq!(goblin.drop_list_spoil.len(), 2);
-        let magic_ring = goblin
-            .drop_list_spoil
-            .iter()
-            .find(|d| d.item_id == 116)
-            .expect("spoil Magic Ring");
-        assert_eq!(magic_ring.chance, 11.41);
+            .map(|d| (d.item_id, d.lucky))
+            .collect();
+        assert_eq!(death, [(11, false), (13, true), (10, false), (12, false)]);
+        let ten = &t.drop_list_death[2];
+        assert_eq!((ten.min, ten.max, ten.chance), (2, 4, 5.0));
 
-        // <corpseTime> element text (npc 103, Holiday Santa); absent = None.
-        assert_eq!(data.get(103).unwrap().corpse_time, Some(3));
-        assert_eq!(g.corpse_time, None);
-
-        // getTemplateByName (admin spawn "Id/Name" input): case-insensitive
-        // exact-name match. "Gremlin" is a real name; several ids share it, so
-        // (like Java) which one is returned is unspecified — assert on the name.
-        assert_eq!(
-            data.get_by_name("Gremlin").map(|t| t.name.as_str()),
-            Some("Gremlin")
-        );
-        assert_eq!(
-            data.get_by_name("gremlin").map(|t| t.name.as_str()),
-            Some("Gremlin")
-        );
-        assert!(data.get_by_name("NoSuchNpcName").is_none());
-
-        // getAllMonstersOfLevel (spawn-by-level "List" buttons): exact level +
-        // Monster type, id-sorted. Gremlin (20001) is level 1, type Monster.
-        let lvl1 = data.monsters_of_level(1);
-        assert!(
-            lvl1.iter().any(|t| t.id == 20001),
-            "Gremlin should be a level-1 Monster"
-        );
-        assert!(
-            lvl1.iter()
-                .all(|t| t.level == 1 && t.type_name.eq_ignore_ascii_case("Monster"))
-        );
-        assert!(
-            lvl1.windows(2).all(|w| w[0].id <= w[1].id),
-            "monsters_of_level sorted by id"
-        );
-        // Folk 100 (Thomas D. Turkey) is not a monster of any level.
-        assert!(!data.monsters_of_level(80).iter().any(|t| t.id == 100));
-
-        // getAllNpcStartingWith (A–Z letter buttons): Folk type + name prefix.
-        let t_folk = data.folk_starting_with("T");
-        assert!(
-            t_folk.iter().any(|t| t.id == 100),
-            "Thomas D. Turkey should list under 'T'"
-        );
-        assert!(
-            t_folk
-                .iter()
-                .all(|t| t.type_name.eq_ignore_ascii_case("Folk") && t.name.starts_with('T'))
-        );
+        let items = |drops: &[DropHolder]| drops.iter().map(|d| d.item_id).collect::<Vec<_>>();
+        assert_eq!(items(&t.drop_list_spoil), [15, 14]);
+        let [first, second] = t.drop_groups.as_slice() else {
+            panic!("two groups, got {}", t.drop_groups.len());
+        };
+        assert_eq!((first.chance, items(&first.items)), (30.0, vec![17, 16]));
+        assert_eq!((second.chance, items(&second.items)), (40.0, vec![18]));
     }
 
-    /// The one dist file with `<group chance>` drops (29000-29099.xml).
-    /// Scarlet van Halisha (29047) is its first grouped npc: 18 groups, the
-    /// first `<group chance="30">` holding one item.
-    #[test]
-    fn grouped_drops_parse() {
-        let data = dist::npcs();
-        let t = data.get(29047).expect("npc 29047");
-        assert_eq!(t.drop_groups.len(), 18);
-        let group = &t.drop_groups[0];
-        assert_eq!(group.chance, 30.0);
-        assert_eq!(group.items.len(), 1);
-    }
-
+    /// Item → who drops it: a group's chance is folded in, adena is left out,
+    /// and the rows go by npc level.
     #[test]
     fn drop_index_inverts_drops_and_excludes_adena() {
-        let data = dist::npcs();
+        let data = npcs(
+            r#"<list>
+                <npc id="1" level="20" type="Monster"><dropLists>
+                    <drop><item id="57" chance="70" /><item id="100" chance="10" /></drop>
+                    <spoil><item id="100" chance="5" /></spoil>
+                </dropLists></npc>
+                <npc id="2" level="10" type="RaidBoss"><dropLists>
+                    <group chance="50"><item id="100" min="2" max="3" chance="40" /></group>
+                </dropLists></npc>
+            </list>"#,
+        );
         let index = data.drop_index();
-        // Adena (57) is on the block list — never indexed.
-        assert!(
-            !index.contains_key(&57),
-            "adena excluded from the drop index"
-        );
-        // Goblin (20003) spoils Magic Ring (116) — a spoil entry maps back to it.
-        let ring = index.get(&116).expect("Magic Ring indexed");
-        let goblin_spoil = ring
+        assert_eq!(index.len(), 1, "adena is not indexed");
+        let rows: Vec<_> = index[&100]
             .iter()
-            .find(|d| d.npc_id == 20003 && d.is_spoil)
-            .expect("goblin spoils Magic Ring");
-        assert_eq!(goblin_spoil.npc_level, data.get(20003).unwrap().level);
-        // Each item's list is sorted by NPC level (ascending).
-        assert!(
-            ring.windows(2).all(|w| w[0].npc_level <= w[1].npc_level),
-            "sorted by level"
+            .map(|d| (d.npc_id, d.npc_level, d.chance, d.is_spoil, d.is_raid))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (2, 10, 20.0, false, true),
+                (1, 20, 10.0, false, false),
+                (1, 20, 5.0, true, false),
+            ]
         );
-        // Cached: a second call returns the same populated map.
+        assert_eq!((index[&100][0].min, index[&100][0].max), (2, 3));
         assert!(
             std::ptr::eq(index, data.drop_index()),
             "drop index is built once and cached"
         );
     }
 
-    /// Round 8: `NpcData` + `NpcTemplate.set` defaults, against the real
-    /// datapack, each value worked out from Java's rules by hand.
+    /// `<clanList>`: the clans an npc belongs to and the npcs it will not help.
+    /// Only the caller's `ALL` matches everybody.
     #[test]
-    fn template_defaults_follow_java_rules() {
-        let data = dist::npcs();
+    fn factions_overlap_by_name_or_the_callers_all() {
+        let clans = |names: &[&str]| {
+            let names: String = names.iter().map(|n| format!("<clan>{n}</clan>")).collect();
+            npc(
+                "Monster",
+                &format!(
+                    "<ai clanHelpRange=\"300\"><clanList>{names}\
+                     <ignoreNpcId>20</ignoreNpcId><ignoreNpcId>21</ignoreNpcId></clanList></ai>"
+                ),
+            )
+        };
+        let orc = clans(&["ORC"]);
+        assert_eq!(orc.clans, ["ORC"]);
+        assert_eq!(orc.ignore_clan_npc_ids, [20, 21]);
+        assert_eq!(orc.clan_help_range, 300);
 
-        // `attackSpeed` is a double: Jermann 3472 keeps its fraction.
-        assert_eq!(data.get(3472).expect("npc 3472").base_p_atk_spd, 364.32);
+        let both = clans(&["ELF", "ORC"]);
+        let elf = clans(&["ELF"]);
+        let all = clans(&["ALL"]);
+        let none = clans(&[]);
+        assert!(orc.shares_clan_with(&both) && both.shares_clan_with(&orc));
+        assert!(!orc.shares_clan_with(&elf));
+        assert!(all.shares_clan_with(&orc));
+        assert!(!orc.shares_clan_with(&all), "only the caller's ALL counts");
+        assert!(!all.shares_clan_with(&none) && !none.shares_clan_with(&all));
 
-        // `skills.put(id, skill)`: 18799 lists 4410 at 10, then at 8.
-        let t = data.get(18799).expect("npc 18799");
-        let p_atk: Vec<_> = t.skill_list.iter().filter(|(id, _)| *id == 4410).collect();
-        assert_eq!(p_atk, [&(4410, 8)]);
+        assert!(orc.is_clan(&both.clans) && all.is_clan(&elf.clans));
+        assert!(!orc.is_clan(&all.clans) && !elf.is_clan(&orc.clans));
+    }
 
-        // `<ai><skill maxChance>`; `minChance` absent keeps Java's 7.
-        let antharas = data.get(29066).expect("npc 29066");
-        assert_eq!(
-            (antharas.min_skill_chance, antharas.max_skill_chance),
-            (7, 25)
-        );
-        assert_eq!(data.get(32656).expect("npc 32656").max_skill_chance, 0);
-        assert_eq!(data.get(20001).expect("npc 20001").max_skill_chance, 15);
-
-        // A bare `<stats>` leaves every base stat at CreatureTemplate's 0;
-        // and an `EventMonster` without `undying` is undying.
-        let elpy = data.get(900_100).expect("npc 900100");
-        assert_eq!(
-            [
-                elpy.base_str,
-                elpy.base_int,
-                elpy.base_dex,
-                elpy.base_wit,
-                elpy.base_con,
-                elpy.base_men
-            ],
-            [0; 6]
-        );
-        assert!(elpy.is_monster() && elpy.undying);
-        // A Monster that says nothing stays mortal; a Folk that says nothing
-        // (Thomas D. Turkey 100) is undying; `undying="false"` wins (18799).
-        assert!(!data.get(20001).unwrap().undying);
-        assert!(data.get(100).unwrap().undying);
-        assert!(!t.undying);
-
-        // `<status flying="true">` (Holiday Sled 105); absent is false.
-        assert!(data.get(105).expect("npc 105").flying);
-        assert!(!data.get(100).unwrap().flying);
-
-        // `EnableFakePlayers = False`: the `<fakePlayer>` templates are
-        // never registered, so FakePlayers.xml's Evi has nothing to spawn.
-        assert!(data.get(80_000).is_none(), "fpc_passive Evi");
-        assert!(data.get(81_001).is_none(), "fpc_combat Siegfield");
-
-        // `DropGroupHolder.sortByChance`: low to high inside each group, so
-        // Halisha's 16.7 line moves behind its five 16.66 ones.
-        let halisha = data.get(29047).expect("npc 29047");
-        for group in &halisha.drop_groups {
-            assert!(group.items.windows(2).all(|w| w[0].chance <= w[1].chance));
+    /// `<race>` parses to the `Race` ordinal, for a playable race and a
+    /// creature category alike; no race, or one that does not exist, is none.
+    #[test]
+    fn a_race_is_its_ordinal() {
+        for (body, race) in [
+            ("<race>DARK_ELF</race>", Some(Race::DarkElf.ordinal())),
+            ("<race> undead </race>", Some(Race::Undead.ordinal())),
+            ("<race>MARTIAN</race>", None),
+            ("", None),
+        ] {
+            assert_eq!(npc("Folk", body).race, race, "{body}");
         }
-        assert!(halisha.drop_groups.iter().any(|g| {
-            g.items.len() == 6 && g.items[0].chance == 16.66 && g.items[5].chance == 16.7
-        }));
+        assert!(npc("Folk", "<sex>FEMALE</sex>").is_female);
+        assert!(!npc("Folk", "<sex>MALE</sex>").is_female);
     }
 
+    /// The admin spawn menu's lookups: a name in any case, the `Monster`s of
+    /// one level, and the `Folk` whose name starts with a letter.
     #[test]
-    fn status_flags_parse() {
-        let data = dist::npcs();
-        // Npc 101: <status attackable="false" canMove="false"/>.
-        let t = data.get(101).expect("npc 101");
-        assert!(!t.attackable);
-        assert!(!t.can_move);
-        assert!(!t.flying);
-        // Mutant Bird: <status undying="false" flying="true" canBeSown="true"/>.
-        assert!(data.get(22602).expect("npc 22602").flying);
+    fn templates_are_found_by_name_level_and_letter() {
+        let data = npcs(
+            r#"<list>
+                <npc id="4" level="5" type="Monster" name="Gremlin" />
+                <npc id="3" level="5" type="Monster" name="Turtle" />
+                <npc id="5" level="6" type="Monster" name="Wolf" />
+                <npc id="2" level="5" type="Folk" name="Tom" />
+                <npc id="1" level="5" type="Folk" name="Tim" />
+                <npc id="6" level="5" type="Folk" name="tara" />
+            </list>"#,
+        );
+        assert_eq!(data.get_by_name("gREMLIN").map(|t| t.id), Some(4));
+        assert!(data.get_by_name("Grem").is_none(), "the whole name");
+        assert_eq!(ids(&data.monsters_of_level(5)), [3, 4]);
+        assert_eq!(ids(&data.all_of_level(5)), [1, 2, 3, 4, 6]);
+        assert_eq!(ids(&data.folk_starting_with("T")), [1, 2]);
     }
 
-    /// An NPC whose `<parameters>` nests `<minions><npc .../></minions>` must
-    /// still parse fully: the minion references are not templates, so they must
-    /// not overwrite the parent's `cur` (which used to swallow the parent's
-    /// whole body — stats *and* the `<dropLists>` that follow `<parameters>`).
-    /// Raid boss 3404 (Tracker Captain Sharuk) declares minions 3405/3406 then
-    /// a 24-line `<drop>` list and a `<lucky>` one.
-    #[test]
-    fn npc_with_nested_minions_keeps_its_body_and_drops() {
-        let data = dist::npcs();
-
-        let boss = data
-            .get(3404)
-            .expect("npc 3404 must load despite nested minions");
-        assert_eq!(boss.type_name, "RaidBoss");
-        assert_eq!(boss.level, 23);
-        // The 24 `<drop>` lines and the `<lucky>` one Java adds to them.
-        assert_eq!(boss.drop_list_death.len(), 25, "all 25 death drops parsed");
-        assert_eq!(boss.drop_list_death.iter().filter(|d| d.lucky).count(), 1);
-        assert!(
-            boss.drop_list_death
-                .windows(2)
-                .all(|w| w[0].chance >= w[1].chance),
-            "sorted by chance, high to low"
-        );
-        assert!(
-            boss.drop_list_death.iter().any(|d| d.item_id == 955),
-            "D-grade enchant scroll drop"
-        );
-
-        // The minion ref must not have created/corrupted 3405: its own later
-        // `<npc>` block is the real definition (a level-22 Monster).
-        let minion = data.get(3405).expect("npc 3405 real block");
-        assert_eq!(minion.type_name, "Monster");
-        assert_eq!(minion.level, 22);
-    }
-}
-
-#[cfg(test)]
-mod clan_tests {
-    use crate::dist;
-
-    /// The `<minions>` parse, against the real datapack.
-    #[test]
-    fn parses_minions_from_dist() {
-        let data = dist::npcs();
-        let leaders = data.all().filter(|t| !t.minions.is_empty()).count();
-        let entries: usize = data.all().map(|t| t.minions.len()).sum();
-        println!("MINION LEADERS={leaders} ENTRIES={entries}");
-        // 527 NPCs carry `<parameters><minions>` blocks, some declaring
-        // several groups each. The entry count is the check that matters:
-        // every one of the 1142 `<npc>` rows is captured.
-        assert_eq!(leaders, 527, "expected the dist's 527 minion-leading NPCs");
-        assert_eq!(entries, 1142, "expected the dist's 1142 minion entries");
-
-        // Tracker Captain Sharuk 3404 declares 3402 x3 and 3403 x1.
-        let boss = data.get(3404).expect("3404 loads");
-        assert!(!boss.minions.is_empty(), "3404 must carry its escort");
-    }
-
-    /// The `<clanList>` parse, against the real datapack — a fixture would
-    /// agree with whatever the parser does.
-    #[test]
-    fn parses_clans_and_guards_from_dist() {
-        let data = dist::npcs();
-        let with_clans = data.all().filter(|t| !t.clans.is_empty()).count();
-        let guards = data.all().filter(|t| t.is_guard()).count();
-        let ignores = data
-            .all()
-            .filter(|t| !t.ignore_clan_npc_ids.is_empty())
-            .count();
-        println!("CLANS={with_clans} GUARDS={guards} IGNORES={ignores}");
-        assert!(
-            with_clans > 2000,
-            "expected thousands of faction NPCs, got {with_clans}"
-        );
-        assert!(guards > 100, "expected ~186 Guard templates, got {guards}");
-        assert!(
-            ignores > 0,
-            "expected some ignoreNpcId lists, got {ignores}"
-        );
-
-        // Cave Servant 20236 sits in a clanList that also carries ignoreNpcIds.
-        if let Some(t) = data.get(20236) {
-            assert!(!t.clans.is_empty(), "20236 should carry a clan");
-        }
-    }
-}
-
-#[cfg(test)]
-mod race_tests {
-    use crate::dist;
-
-    /// `<race>` parses to the `Race` ordinal for both the five playable races
-    /// (the Newbie Guides' own-race gate reads this field) and the
-    /// creature-category values (G19's `AttackTrait`/`*_WEAKNESS` reads
-    /// those) — the ordinals never collide, so a monster's race still never
-    /// equals a player's.
-    #[test]
-    fn parses_playable_races_from_dist() {
-        let data = dist::npcs();
-        // One Newbie Guide per starter village. Id order is *not* race
-        // order: 30601 is the Dwarven village (DWARF=4), 30602 the Orc one
-        // (ORC=3).
-        for (npc_id, race) in [(30598, 0), (30599, 1), (30600, 2), (30601, 4), (30602, 3)] {
-            let t = data.get(npc_id).unwrap_or_else(|| panic!("{npc_id} loads"));
-            assert_eq!(t.race, Some(race), "npc {npc_id} race");
-        }
-        // A monster's `<race>UNDEAD</race>` (Festering Zombie 2530) parses
-        // too (24), and it's still never equal to any playable race's
-        // ordinal (0-6).
-        assert_eq!(
-            data.get(2530).and_then(|t| t.race),
-            Some(crate::enums::Race::Undead.ordinal()),
-            "undead parses to its own Race ordinal"
-        );
-    }
-}
-
-#[cfg(test)]
-mod fake_player_tests {
-    use super::*;
-
-    /// `EnableFakePlayers` on: `fpc_passive.xml`'s Evi (80000) is kept and
-    /// `FakePlayerData` learns her name, matched case-insensitively and
-    /// answered as written. Off, the template and the name are both gone.
+    /// `EnableFakePlayers` on: a `<fakePlayer>` template is kept and
+    /// `FakePlayerData` learns its name, matched case-insensitively and
+    /// answered as written. Off, the template is gone.
     #[test]
     fn fake_player_names_follow_enable_fake_players() {
-        let path = std::path::PathBuf::from(format!(
-            "{}{NPCS_DIR}/custom/fpc_passive.xml",
-            crate::DIST_GAME
-        ));
+        let xml = r#"<list>
+            <npc id="1" name="Evi" type="Folk">
+                <fakePlayer classId="188" equipRHand="17294" fakePlayerTalkable="true" />
+                <stats str="40" />
+            </npc>
+            <npc id="2" name="Bob" type="Folk" />
+        </list>"#;
+        let path = std::path::Path::new("made_up.xml");
         let mut by_id = FxHashMap::default();
         let mut registry = crate::fake_player_data::FakePlayerData::default();
-        parse_file(&path, &mut by_id, None, Some(&mut registry));
-        assert!(by_id.contains_key(&80_000), "kept with the system on");
-        let evi = by_id[&80_000].fake_player.clone().expect("the holder");
-        assert_eq!(evi.class_id, 188);
-        assert_eq!((evi.hair, evi.hair_color, evi.face), (1, 1, 0));
-        assert_eq!(evi.equip_rhand, 17294);
-        assert_eq!(evi.equip_cloak, 40200);
-        assert_eq!(evi.name_color, 0xFFFFFF);
-        assert_eq!(evi.title_color, 0xECF9A2);
-        assert!(evi.talkable);
+        parse_str(xml, path, &mut by_id, None, Some(&mut registry));
+        let evi = by_id[&1].fake_player.as_ref().expect("the holder");
+        assert_eq!((evi.class_id, evi.equip_rhand), (188, 17294));
+        assert!(by_id[&2].fake_player.is_none());
         let data = NpcData {
             by_id,
             drop_index: OnceLock::new(),
@@ -1892,12 +1899,11 @@ mod fake_player_tests {
             fake_players_enabled: true,
         };
         assert_eq!(data.fake_player_proper_name("eVI"), Some("Evi"));
-        assert_eq!(data.fake_player_proper_name("Evil"), None);
-        assert_eq!(data.fake_players().npc_id_by_name("Evi"), Some(80_000));
-        assert!(data.fake_players().is_talkable("evi"));
+        assert_eq!(data.fake_player_proper_name("Bob"), None);
+        assert_eq!(data.fake_players().npc_id_by_name("Evi"), Some(1));
 
-        let mut by_id = FxHashMap::default();
-        parse_file(&path, &mut by_id, None, None);
-        assert!(!by_id.contains_key(&80_000), "dropped with the system off");
+        let off = npcs(xml);
+        assert!(off.get(1).is_none(), "dropped with the system off");
+        assert!(off.get(2).is_some());
     }
 }

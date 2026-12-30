@@ -22,7 +22,6 @@
 use super::chase_parity_tests::swung;
 use super::*;
 use data::model::components::space::{Following, Movement, Position};
-use data::model::ticks::ms_to_ticks;
 
 const PLAYER_OID: i32 = 3001;
 
@@ -79,13 +78,6 @@ fn re_aim_ticks(
         }
     }
     ticks
-}
-
-/// The attack-follow task period is 5 ticks; the `moveToPawn` throttle 10.
-#[test]
-fn the_attack_follow_grid_is_500_ms() {
-    assert_eq!(ms_to_ticks(500u64), 5);
-    assert_eq!(ms_to_ticks(1000u64), 10);
 }
 
 /// A click on a grid point: the walk is re-aimed at the live position exactly

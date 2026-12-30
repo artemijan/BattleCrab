@@ -570,9 +570,9 @@ fn the_noble_list_page_gates_on_nobless() {
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
-        .unwrap_or_default();
+        .expect("the refusal page");
     assert!(
-        !page.contains("showTeleports NOBLE"),
+        page.contains("Only a Noblesse can use") && !page.contains("showTeleports"),
         "a non-noble gets the refusal page: {page}"
     );
 

@@ -237,6 +237,8 @@ fn the_extreme_arena_and_q10354_twice() {
     // Octavis's skill picks are rolls; unseeded, a run under load once drew
     // no 14030/14031 in the last phase's ten minutes.
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
+    // Day, whatever the real hour: see `the_common_arena_and_q10351`.
+    world.forced_now_millis = Some(IN_GAME_NOON);
     let lydia = npc_here(&mut world, LYDIA);
     complete(&mut world, Q10351);
     talk(&mut world, lydia, Q10354);

@@ -446,203 +446,170 @@ fn parse_str(
 
 #[cfg(test)]
 mod tests {
-    use crate::dist;
+    use super::*;
 
-    /// The whole dist loads, and the Wolf (the starter pet) reads back the
-    /// values its XML declares.
+    fn pets(xml: &str) -> PetData {
+        let mut data = PetData::default();
+        parse_str(xml, &mut data.by_npc, &mut data.by_item);
+        data
+    }
+
+    /// Two pets with rows at levels 1 and 5, then 3 alone: what one declares
+    /// must not reach the other, nor a level reach the species.
+    fn two_pets() -> PetData {
+        pets(
+            r#"<pets>
+                <pet id="100" itemId="200">
+                    <set name="food" val="18;1; 17;1" />
+                    <set name="hungry_limit" val="55" />
+                    <set name="load" val="54510" />
+                    <set name="sync_level" val="1" />
+                    <set name="max_meal" val="9999" />
+                    <stats>
+                        <stat level="1">
+                            <set name="max_meal" val="248" />
+                            <set name="load" val="7" />
+                            <set name="exp" val="0" />
+                            <set name="get_exp_type" val="73" />
+                            <set name="consume_meal_in_battle" val="3" />
+                            <set name="consume_meal_in_normal" val="2" />
+                            <set name="org_pattack" val="2.5" />
+                            <set name="org_mattack" val="1.5" />
+                            <set name="org_pdefend" val="11.5" />
+                            <set name="org_mdefend" val="8.5" />
+                            <set name="org_hp" val="20.5" />
+                            <set name="org_mp" val="21.5" />
+                            <set name="org_hp_regen" val="2" />
+                            <set name="org_mp_regen" val="0.9" />
+                            <set name="soulshot_count" val="4" />
+                            <set name="spiritshot_count" val="5" />
+                            <set name="speed_on_ride" walk="60" run="250" slowSwim="70" fastSwim="140" />
+                        </stat>
+                        <stat level="5">
+                            <set name="max_meal" val="300" />
+                            <set name="exp" val="35216482660.8" />
+                        </stat>
+                    </stats>
+                </pet>
+                <pet id="101">
+                    <stats><stat level="3"><set name="max_meal" val="50" /></stat></stats>
+                </pet>
+                <pet itemId="202"></pet>
+            </pets>"#,
+        )
+    }
+
+    /// The species' own sets, Java's defaults for the ones it does not
+    /// declare, and the collar lookup `SummonPet` uses.
     #[test]
-    fn real_dist_pets_load() {
-        let d = dist::pets();
-        assert!(
-            d.len() >= 50,
-            "56 pet files ship on this dist, got {}",
-            d.len()
-        );
+    fn a_species_reads_its_sets_or_javas_defaults() {
+        let d = two_pets();
+        assert_eq!(d.len(), 2, "a pet without an id is skipped");
+        let first = d.get(100).expect("pet 100");
+        // Java's `HashSet<Integer>` order: by `id & 15`, then as listed.
+        assert_eq!(first.food, [1, 17, 18]);
+        assert_eq!((first.hungry_limit, first.load), (55, 54510));
+        assert!(first.sync_level);
 
-        let wolf = d.get(12077).expect("Wolf 12077 loads");
-        assert_eq!(wolf.item_id, 2375, "summoned by the Wolf Collar");
-        assert_eq!(wolf.food, vec![2515], "eats Pet Food");
-        // `food` is a `;`-separated list: the Strider's three and the Great
-        // Wolf's three, in Java's `FxHashSet` iteration order.
-        let strider = d.get(12526).expect("Wind Strider 12526 loads");
-        assert_eq!(strider.food, vec![5168, 5169, 6316]);
-        let great_wolf = d.get(16025).expect("Great Wolf 16025 loads");
-        assert_eq!(great_wolf.food, vec![14818, 2515, 9668]);
-        assert_eq!(wolf.hungry_limit, 55);
+        let second = d.get(101).expect("pet 101");
+        assert!(second.food.is_empty());
+        assert_eq!((second.hungry_limit, second.load), (1, 20_000));
+        assert!(!second.sync_level);
 
-        // The per-level combat stats (slice 13) — a pet's real bases, which
-        // the finalizers substitute for the NPC template's. Fixtures can't
-        // catch a parse-arm slip here, so read the shipped Wolf.
-        let l1 = wolf.levels.get(&1).expect("Wolf level 1");
-        assert!(
-            (l1.p_atk - 2.118_644_068).abs() < 1e-6,
-            "org_pattack: {}",
-            l1.p_atk
-        );
-        assert!(
-            (l1.m_atk - 1.446_759_259).abs() < 1e-6,
-            "org_mattack: {}",
-            l1.m_atk
-        );
-        assert!(
-            (l1.p_def - 11.111_111_11).abs() < 1e-6,
-            "org_pdefend: {}",
-            l1.p_def
-        );
-        assert!((l1.max_hp - 19.873).abs() < 1e-6, "org_hp: {}", l1.max_hp);
-        assert_eq!(l1.max_mp, 20.0, "org_mp");
-        assert_eq!(l1.regen_hp, 2.0, "org_hp_regen");
-        assert_eq!(l1.regen_mp, f64::from(0.9f32), "org_mp_regen, a Java float");
-        assert_eq!(l1.soulshot_count, 1, "soulshot_count");
-        assert_eq!(l1.spiritshot_count, 1, "spiritshot_count");
-        assert_eq!(
-            l1.owner_exp_taken, 73,
-            "get_exp_type is the owner's percentage share"
-        );
-
-        // Growth is the whole point: a higher level must be strictly stronger.
-        let top = wolf.levels.keys().copied().max().expect("levels");
-        let ltop = wolf.levels.get(&top).unwrap();
-        assert!(
-            ltop.p_atk > l1.p_atk,
-            "p.atk grows with level ({} → {})",
-            l1.p_atk,
-            ltop.p_atk
-        );
-        assert!(
-            ltop.max_hp > l1.max_hp,
-            "HP grows with level ({} → {})",
-            l1.max_hp,
-            ltop.max_hp
-        );
-        assert!(
-            ltop.regen_hp > l1.regen_hp,
-            "regen grows with level ({} → {})",
-            l1.regen_hp,
-            ltop.regen_hp
-        );
-        assert!(
-            ltop.soulshot_count > l1.soulshot_count,
-            "shot cost grows with level ({} → {})",
-            l1.soulshot_count,
-            ltop.soulshot_count
-        );
-        assert_eq!(wolf.max_meal(1), 248, "level 1 food capacity");
-
-        // The collar lookup is what `SummonPet` uses.
-        assert_eq!(d.by_item_id(2375).map(|t| t.npc_id), Some(12077));
-        assert!(d.is_pet_collar(2375));
-        assert!(!d.is_pet_collar(57), "adena is not a collar");
+        assert_eq!(d.by_item_id(200).map(|t| t.npc_id), Some(100));
+        assert!(d.is_pet_collar(200));
+        assert!(!d.is_pet_collar(0), "pet 101 has no collar");
+        assert!(!d.is_pet_collar(202), "the collar of the skipped pet");
     }
 
     /// Species-wide `<set>`s and per-level ones live in the same element name,
     /// separated only by being inside `<stats>` — the parser must not mix them.
     #[test]
     fn species_and_level_sets_do_not_bleed_into_each_other() {
-        let d = dist::pets();
-        let wolf = d.get(12077).unwrap();
-        assert!(wolf.levels.len() > 1, "several levels parsed");
-        // `food` is species-wide and must not have landed in a level row.
-        assert!(
-            wolf.levels.values().all(|l| l.max_meal > 0),
-            "every level got its own max_meal"
+        let d = two_pets();
+        let first = d.get(100).expect("pet 100");
+        let row = first.level_row(1).expect("level 1");
+        assert_eq!(row.max_meal, 248, "not the species' stray 9999");
+        assert_eq!(first.load, 54510, "not level 1's stray 7");
+        assert_eq!(row.owner_exp_taken, 73);
+        assert_eq!(
+            (row.consume_meal_in_normal, row.consume_meal_in_battle),
+            (2, 3)
         );
+        assert_eq!((row.p_atk, row.m_atk), (2.5, 1.5));
+        assert_eq!((row.p_def, row.m_def), (11.5, 8.5));
+        assert_eq!((row.max_hp, row.max_mp), (20.5, 21.5));
+        assert_eq!(
+            (row.regen_hp, row.regen_mp),
+            (2.0, f64::from(0.9f32)),
+            "Java floats"
+        );
+        assert_eq!((row.soulshot_count, row.spiritshot_count), (4, 5));
+        assert_eq!((row.ride_walk_spd, row.ride_run_spd), (60.0, 250.0));
+        assert_eq!(
+            (row.ride_slow_swim_spd, row.ride_fast_swim_spd),
+            (70.0, 140.0)
+        );
+
+        assert_eq!(
+            first.exp_for_level(5),
+            35_216_482_660,
+            "the fraction is cut"
+        );
+        assert_eq!(first.levels[&5].p_atk, 0.0, "level 1's");
+        let second = d.get(101).expect("pet 101");
+        assert_eq!(second.levels.len(), 1);
+        assert_eq!(second.max_meal(3), 50);
     }
 
-    /// The wyvern's `speed_on_ride` attributes are what make a mounted lord
-    /// move at the mount's pace instead of the class template's, and the
-    /// level lookup must clamp past the table's top (Java `getPetLevelData`).
+    /// Levels the table has no row for: past the top the top row answers;
+    /// below the floor `level_row` has none, so the caller keeps its base.
     #[test]
-    fn wyvern_ride_speeds_parse() {
-        let d = dist::pets();
-        let wyvern = d.get(12621).expect("wyvern 12621 loads");
-        let row = wyvern.level_row(1).expect("level 1 row");
-        assert_eq!(row.ride_run_spd, 250.0);
-        assert_eq!(row.ride_walk_spd, 250.0);
-        assert_eq!(row.ride_fast_swim_spd, 140.0);
-        assert_eq!(row.ride_slow_swim_spd, 140.0);
-        let top = wyvern.levels.keys().copied().max().unwrap();
-        assert!(
-            wyvern.level_row(top + 40).is_some(),
-            "past the table, the top row answers"
-        );
-        assert!(
-            wyvern.level_row(0).is_none(),
-            "below the floor Java returns null (caller keeps its base)"
-        );
+    fn a_level_outside_the_table_is_clamped() {
+        let d = two_pets();
+        let pet = d.get(100).expect("pet 100");
+        assert_eq!((pet.min_level(), pet.max_level()), (1, 5));
+        assert_eq!(pet.level_row(40).map(|r| r.max_meal), Some(300));
+        assert!(pet.level_row(0).is_none());
+
+        assert_eq!(pet.max_meal(40), 300);
+        assert_eq!(pet.max_meal(4), 248, "the highest row below it");
+        assert_eq!(pet.max_meal(0), 0);
+
+        assert_eq!(pet.synced_level(3), 3);
+        assert_eq!(pet.synced_level(99), 5);
+        assert_eq!(d.get(101).expect("pet 101").synced_level(1), 3);
     }
 
-    /// `max_meal` falls back to the highest level at or below the one asked
-    /// for, so an out-of-table level still answers.
+    /// `available_level` reproduces both shapes Java's `getAvailableLevel`
+    /// handles: `skillLevel="0"` scales with the pet's level, a fixed row opens
+    /// at its `minLevel`.
     #[test]
-    fn max_meal_clamps_to_the_table() {
-        let d = dist::pets();
-        let wolf = d.get(12077).unwrap();
-        let top = wolf.levels.keys().copied().max().unwrap();
-        assert_eq!(
-            wolf.max_meal(top + 50),
-            wolf.max_meal(top),
-            "past the table, use its top row"
+    fn pet_skills_scale_or_wait_for_their_level() {
+        let d = pets(
+            r#"<pet id="100" itemId="200"><skills>
+                <skill skillId="1" skillLevel="0" minLevel="0" />
+                <skill skillId="2" skillLevel="3" minLevel="20" />
+                <skill skillId="2" skillLevel="4" minLevel="30" />
+                <skill skillLevel="4" minLevel="30" />
+            </skills></pet>"#,
         );
-    }
+        let pet = d.get(100).expect("pet 100");
+        assert_eq!(pet.skills.len(), 3, "the row without a skill id");
 
-    /// `<skills>` reaches the template, and `available_level` reproduces both
-    /// shapes Java's `getAvailableLevel` handles. The Baby Buffalo is the
-    /// auto-scaling case (`skillLevel="0"`), which is also what makes its
-    /// heal-trick pair castable at all.
-    #[test]
-    fn real_dist_pet_skills_load_and_scale() {
-        let d = dist::pets();
-        let buffalo = d.get(12780).expect("Baby Buffalo 12780 loads");
-        assert!(
-            buffalo.skills.iter().any(|s| s.skill_id == 4717),
-            "Heal Trick is declared"
-        );
-        assert!(
-            buffalo.skills.iter().any(|s| s.skill_id == 4718),
-            "Greater Heal Trick too"
-        );
-        assert!(
-            buffalo.skills.iter().all(|s| s.skill_level == 0),
-            "both auto-scale off the pet's level"
-        );
+        // lvl/10 below 70, floored at 1, then 7 + (lvl - 70)/5.
+        for (pet_level, skill_level) in [(5, 1), (40, 4), (69, 6), (70, 7), (75, 8), (99, 12)] {
+            assert_eq!(
+                pet.available_level(1, pet_level, 12),
+                skill_level,
+                "pet level {pet_level}"
+            );
+        }
+        assert_eq!(pet.available_level(1, 99, 3), 3, "the skill's own maximum");
 
-        // `skillLevel="0"` → lvl/10 below 70, floored at 1, then 7 + (lvl-70)/5.
-        // 12 is the real `getMaxLevel(4717)` on this dist, and the clamp is
-        // what keeps the formula from overshooting it.
-        assert_eq!(buffalo.available_level(4717, 5, 12), 1, "floored at 1");
-        assert_eq!(buffalo.available_level(4717, 40, 12), 4);
-        assert_eq!(buffalo.available_level(4717, 75, 12), 8);
-        assert_eq!(buffalo.available_level(4717, 99, 12), 12, "12 is its top");
-        // And the clamp bites when the skill has fewer levels than the formula
-        // assumes — Java's "formula usable for skill that have 10 or more skill
-        // levels" caveat.
-        assert_eq!(
-            buffalo.available_level(4717, 99, 3),
-            3,
-            "clamped to the skill's own max"
-        );
-        assert_eq!(
-            buffalo.available_level(1234, 40, 12),
-            0,
-            "not this pet's skill"
-        );
-
-        // The fixed-level shape: a `skillLevel` with a `minLevel` gate.
-        let fixed = d
-            .by_npc
-            .values()
-            .find(|t| t.skills.iter().any(|s| s.skill_level > 0))
-            .expect("some species declares a fixed-level skill");
-        let row = fixed.skills.iter().find(|s| s.skill_level > 0).unwrap();
-        assert_eq!(
-            fixed.available_level(row.skill_id, row.min_level - 1, 99),
-            1,
-            "below its minLevel the row still answers 1 (Java's `found` tail)"
-        );
-        assert_eq!(
-            fixed.available_level(row.skill_id, row.min_level, 99),
-            row.skill_level
-        );
+        assert_eq!(pet.available_level(2, 19, 99), 1, "Java's `found` tail");
+        assert_eq!(pet.available_level(2, 20, 99), 3);
+        assert_eq!(pet.available_level(2, 30, 99), 4);
+        assert_eq!(pet.available_level(9, 40, 12), 0, "not this pet's skill");
     }
 }

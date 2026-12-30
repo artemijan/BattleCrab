@@ -146,15 +146,14 @@ fn a_solo_player_cannot_start_the_fight() {
     );
 }
 
-/// Admitting a party teleports the leader's nearby members to the nest and arms
-/// the first wave.
+/// Admitting a party teleports the leader's nearby members to the nest, and
+/// the three Velociraptors enter a minute later.
 #[test]
 fn admitting_a_party_teleports_members_and_arms_the_wave() {
     let (mut world, _db, _l) = sailren_world();
     let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
     let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
     make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
-    let before = world.scheduler.len();
 
     let statue = statue(&mut world);
     sailren::enter_party(&mut world, 100, statue);
@@ -165,7 +164,10 @@ fn admitting_a_party_teleports_members_and_arms_the_wave() {
         (27549, -6638),
         "the member is teleported in"
     );
-    assert!(world.scheduler.len() > before, "the first wave is armed");
+    advance_ticks(&mut world, 599);
+    assert_eq!(npc_count(&mut world, VELOCIRAPTOR), 0, "not before 60 s");
+    advance_ticks(&mut world, 1);
+    assert_eq!(tagged(&mut world, VELOCIRAPTOR).len(), 3, "the first wave");
 }
 
 /// While a party is inside, a second one is told the fight is on, even
@@ -175,11 +177,22 @@ fn a_second_party_is_refused_before_the_first_wave() {
     let (mut world, _db, _l) = sailren_world();
     let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
     let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
+    let _c = ingame_player(&mut world, 3, 300, 26_100, -6_000, -2_000);
+    let _d = ingame_player(&mut world, 4, 400, 26_150, -6_000, -2_000);
     make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
+    make_party(&mut world, &[300, 400], LootRule::FindersKeepers);
+    give_item(&mut world, 300, 700_004, 8784, 1);
+    assert_eq!(
+        sailren::entry_refusal(&mut world, 300),
+        None,
+        "with its Gazkh the second party could go in"
+    );
+
     let statue = statue(&mut world);
     sailren::enter_party(&mut world, 100, statue);
+    assert_eq!(npc_count(&mut world, VELOCIRAPTOR), 0, "no wave yet");
     assert_eq!(
-        sailren::entry_refusal(&mut world, 100),
+        sailren::entry_refusal(&mut world, 300),
         Some("32109-05.html")
     );
 }
@@ -292,25 +305,28 @@ fn the_statue_serves_only_its_own_pages() {
 #[test]
 fn the_cube_sends_survivors_to_the_nearest_town() {
     let (mut world, _db, _l) = sailren_world();
+    let region =
+        |name: &str, tile: (i32, i32), town: (i32, i32, i32)| data::map_region::MapRegion {
+            name: name.into(),
+            loc_id: 0,
+            bbs: 0,
+            respawn_points: vec![town],
+            tiles: vec![tile],
+        };
+    // The nest's own map tile, and the one north of it.
+    let (x, y) = data::MapRegionData::tile_of(27_549, -6_638);
+    world.data.map_region = data::MapRegionData::from_regions(vec![
+        region("elsewhere", (x, y - 1), (1_000, 2_000, -30)),
+        region("nest", (x, y), (5_000, 6_000, -30)),
+    ])
+    .into();
     let _rx = ingame_player(&mut world, 1, 100, 27_549, -6_638, -2_008);
     add_test_npc(
         &mut world, STATUE_OID, CUBIC, "Folk", 1, 27_644, -6_638, -2_008,
     );
-    let expected =
-        world
-            .data
-            .map_region
-            .town_respawn(27_549, -6_638, -2_008, data::enums::Race::Human, 0);
     event(&mut world, STATUE_OID, "Sailren", "EXIT");
     let p = world.objects.get_component::<Position>(&100).unwrap();
-    match expected {
-        // `teleToLocation` scatters the landing a little.
-        Some((x, y, _)) => assert!(
-            crate::game_loop::space::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
-            "landed by the region's town"
-        ),
-        None => assert_eq!((p.x, p.y), (27_549, -6_638), "no region, no fixed fallback"),
-    }
+    assert_eq!((p.x, p.y), (5_000, 6_000), "the town of the nest's region");
 }
 
 /// Round 6: Sailren's intro — the pivot 32110 30 above him, the opening shot,

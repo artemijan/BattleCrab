@@ -129,20 +129,32 @@ fn player_max_hp_is_capped_by_the_config_key() {
     assert!(lifted > capped, "{lifted} is past the cap of {capped}");
 }
 
-/// `SummonStat`'s ceiling is its own — 350, not the player's 300 — and the
-/// shared NPC finalizer applies neither, because a plain NPC is uncapped.
+/// `SummonStat`'s ceiling is its own key, not the player's: with the player's
+/// cap under the summon's, a summon passes the first and stops at the second.
 #[test]
 fn the_summon_speed_cap_is_separate_from_the_players() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.max_run_speed, 300.0, "players");
-    assert_eq!(c.max_run_speed_summon, 350.0, "summons");
+    use super::servitor_tests::{PANTHER, servitor_world};
+    use crate::game_loop::servitor::summon_servitor;
+
+    let run_speed = |boost: f64| {
+        let (mut world, _db_rx, _link_rx) = servitor_world();
+        let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        world.data.combat_caps.max_run_speed = 50.0;
+        world.data.combat_caps.max_run_speed_summon = 130.0;
+        world.data.combat_caps.run_spd_boost = boost;
+        let summon = summon_servitor(&mut world, 3001, PANTHER, 1, 1200, 0, 0).expect("summoned");
+        world
+            .objects
+            .get_component::<Speeds>(&summon)
+            .expect("speeds")
+            .run_spd
+    };
+    let plain = run_speed(0.0);
     assert!(
-        c.max_run_speed_summon > c.max_run_speed,
-        "collapsing the two would silently slow every summon to the player cap"
+        plain > 50.0 && plain < 130.0,
+        "{plain} is over the player's cap and under its own"
     );
-    // The cap reaches the stat layer through `CombatCaps`.
-    let caps = data::CombatCaps::default();
-    assert_eq!(caps.max_run_speed_summon, 350.0);
+    assert_eq!(run_speed(1000.0), 130.0, "MaxRunSpeedSummon holds it");
 }
 
 // ---------------------------------------------------------------------------
@@ -338,18 +350,61 @@ fn no_item_on_this_dist_is_pvp_flagged() {
 }
 
 /// The blacklist is a veto *on top of* the template flag, not a substitute for
-/// it (`binarySearch(...) < 0 && _enchantable`).
+/// it (`binarySearch(...) < 0 && _enchantable`): the same sword, scroll and
+/// roll are refused with the sword listed, and work with it off the list.
 #[test]
-fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
-    use data::enchant_data::TargetGates;
-    let plain = TargetGates::default();
-    let listed = TargetGates { blacklisted: true };
-    assert!(!plain.blacklisted);
-    assert!(listed.blacklisted);
-    // The dist's own list is what feeds it.
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert!(c.enchant_black_list.binary_search(&7816).is_ok());
-    assert!(c.enchant_black_list.binary_search(&57).is_err(), "adena");
+fn an_enchant_request_for_a_blacklisted_item_is_refused() {
+    use data::model::components::commerce::EnchantRequest;
+    const SCROLL: i32 = 955; // Enchant Weapon (D-grade)
+    const SWORD: i32 = 69; // Bastard Sword, a D weapon
+    const SCROLL_OID: i32 = 9_000_001;
+    const SWORD_OID: i32 = 9_000_002;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    world.data.item_data = dist::items_owned();
+    world.data.enchant = data::EnchantData::load_from(data::DIST_GAME).into();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    give_item(&mut world, 3001, SCROLL_OID, SCROLL, 1);
+    give_item(&mut world, 3001, SWORD_OID, SWORD, 1);
+
+    // The window with both items in, old enough for the auto-enchant guard,
+    // and the button.
+    let press_enchant = |world: &mut World| {
+        let stamped_tick = Some(world.tick);
+        world.objects.add_components(
+            &3001,
+            EnchantRequest {
+                scroll_oid: SCROLL_OID,
+                item_oid: SWORD_OID,
+                support_oid: 0,
+                processing: false,
+                stamped_tick,
+            },
+        );
+        world.tick += 20;
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::REQUEST_ENCHANT_ITEM);
+        w.write_i32(SWORD_OID);
+        w.write_i32(0); // no support item
+        on_packet(world, 1, w.into_bytes());
+    };
+
+    world.cfg.character.enchant_black_list = vec![SWORD];
+    drain(&mut rx);
+    press_enchant(&mut world);
+    assert!(has_system_message(
+        &drain(&mut rx),
+        server_packets::sm_ids::INAPPROPRIATE_ENCHANT_CONDITIONS
+    ));
+    assert_eq!(enchant_level(&world, 3001, SWORD_OID), Some(0));
+    assert_eq!(count_of_item(&world, 3001, SCROLL), 1, "no scroll spent");
+    assert!(!world.objects.has_component::<EnchantRequest>(&3001));
+
+    world.cfg.character.enchant_black_list = vec![SWORD + 1];
+    world.force_roll(0); // success
+    press_enchant(&mut world);
+    assert_eq!(enchant_level(&world, 3001, SWORD_OID), Some(1));
+    assert_eq!(count_of_item(&world, 3001, SCROLL), 0);
 }
 
 /// Java infers the three ceilings from enchant-group names. This dist names
@@ -541,29 +596,35 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     );
 }
 
-/// Salvation `UseItem`: clicking an over-enchanted item destroys it, warns
-/// (two chat lines and a banner) and punishes; a GM is exempt.
-#[test]
-fn using_an_over_enchanted_item_destroys_it_and_warns() {
-    use data::model::inventory::Inventory;
-    use data::model::punishment::IllegalActionPunishment;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    world.data.item_data = dist::items_owned();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.cfg.character.over_enchant_protection = true;
-    world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Broadcast;
-    world.data.enchant.max_weapon_enchant = 30;
+/// A player of `access_level` (3001, client 1) with two Long Swords under a
+/// weapon ceiling of 30: 9_000_001 is +31, 9_000_002 is +30.
+fn over_enchanted_owner(access_level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     const SWORD: i32 = 2;
-    {
-        let World { data, objects, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
-        inv.add_item(&data.item_data, 9_000_001, SWORD, 1);
-        inv.set_item_enchant(9_000_001, 31);
-        inv.add_item(&data.item_data, 9_000_002, SWORD, 1);
-        inv.set_item_enchant(9_000_002, 30);
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    let mut rx = ingame_player_access(&mut world, 1, 3001, access_level);
+    world.cfg.character.over_enchant_protection = true;
+    world.data.enchant.max_weapon_enchant = 30;
+    for (sword, enchant) in [(9_000_001, 31), (9_000_002, 30)] {
+        give_item(&mut world, 3001, sword, SWORD, 1);
+        world
+            .objects
+            .get_component_mut::<Inventory>(&3001)
+            .unwrap()
+            .set_item_enchant(sword, enchant);
     }
     drain(&mut rx);
+    (world, rx)
+}
+
+/// Salvation `UseItem`: clicking an over-enchanted item destroys it and warns
+/// (two chat lines and a banner). An item at the ceiling is left alone.
+#[test]
+fn using_an_over_enchanted_item_destroys_it_and_warns() {
+    use data::model::punishment::IllegalActionPunishment;
+
+    let (mut world, mut rx) = over_enchanted_owner(0);
+    world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Broadcast;
     on_packet(&mut world, 1, use_item_packet(9_000_001));
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert!(inv.by_object_id(9_000_001).is_none(), "+31 is past 30");
@@ -583,6 +644,66 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
     on_packet(&mut world, 1, use_item_packet(9_000_002));
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
     assert!(inv.by_object_id(9_000_002).is_some(), "+30 is not past 30");
+}
+
+/// `!player.isGM()`: a GM uses an over-enchanted item like any other.
+#[test]
+fn a_gm_may_use_an_over_enchanted_item() {
+    use crate::game_loop::scheduler::ScheduledTask;
+
+    let (mut world, mut rx) = over_enchanted_owner(100);
+    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(inv.by_object_id(9_000_001).is_some(), "the +31 sword stays");
+    assert!(
+        !texts(&drain(&mut rx))
+            .iter()
+            .any(|t| t.contains("over-enchanted")),
+        "no warning"
+    );
+    assert!(
+        !world
+            .scheduler
+            .pending_tasks_for_test()
+            .iter()
+            .any(|t| matches!(t, ScheduledTask::IllegalActionPunish { .. })),
+        "no punishment"
+    );
+}
+
+/// `OverEnchantPunishment` is the punishment, not `DefaultPunish`; at `NONE`
+/// the item still goes, with no warning.
+#[test]
+fn an_over_enchanted_item_brings_the_configured_punishment() {
+    use data::model::punishment::IllegalActionPunishment;
+
+    let jailed = |world: &World| world.objects.get_component::<Player>(&3001).unwrap().jailed;
+
+    let (mut world, _rx) = over_enchanted_owner(0);
+    world.cfg.general.default_punish = IllegalActionPunishment::Kick;
+    world.cfg.general.default_punish_param = 60;
+    world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Jail;
+    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    assert!(!jailed(&world), "five seconds later, not at once");
+    advance_ticks(&mut world, 51);
+    assert!(jailed(&world));
+
+    let (mut world, mut rx) = over_enchanted_owner(0);
+    world.cfg.character.over_enchant_punishment = IllegalActionPunishment::None;
+    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert!(
+        inv.by_object_id(9_000_001).is_none(),
+        "destroyed all the same"
+    );
+    advance_ticks(&mut world, 51);
+    assert!(!jailed(&world));
+    assert!(
+        !texts(&drain(&mut rx))
+            .iter()
+            .any(|t| t.contains("over-enchanted")),
+        "no warning without a punishment"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -641,47 +762,6 @@ fn the_effect_tick_ratio_drives_both_cadence_and_amount() {
     // Guards.
     assert_eq!(dot_interval_ticks(0, 666), 0, "no ticks, no schedule");
     assert_eq!(dot_interval_ticks(5, 0), 0, "a zero ratio suppresses it");
-}
-
-// ---------------------------------------------------------------------------
-// `World::roll` takes `&self`
-// ---------------------------------------------------------------------------
-
-/// Compile-time proof that a roll no longer conflicts with a live **read**
-/// borrow of the world.
-///
-/// `roll` used to take `&mut self` — advancing the PRNG and popping the forced
-/// queue both need mutation — which meant any roll inside a `match` on
-/// something borrowed out of the world was a borrow-check error, and callers
-/// had to hoist the roll above the match. That is why `World::roll_augment`
-/// existed at all: a whole method pulled onto `World` so the `data.variations`
-/// read and the RNG draw could be destructured apart by hand.
-///
-/// The value asserted here is incidental; the point is that this shape
-/// compiles.
-#[test]
-fn a_roll_coexists_with_a_live_read_borrow_of_the_world() {
-    // Note there is no `mut` here: the whole body rolls twice through a shared
-    // reference, which would not have compiled before.
-    let (world, _db_rx, _link_rx) = combat_test_world();
-    world.force_rolls([3, 7]);
-
-    // `npcs_with_id` hands back a slice borrowed from `world`, held live across
-    // the match arms.
-    let picked = match world.npcs_with_id(40001) {
-        [] => world.roll(10),
-        live => live.len() as i32 + world.roll(10),
-    };
-    assert_eq!(picked, 3, "the forced roll came through the shared borrow");
-
-    // The same for a nested read: `data` borrowed while rolling.
-    let template = world.data.npc_data.get(40001);
-    let bonus = if template.is_some() {
-        world.roll(10)
-    } else {
-        0
-    };
-    assert_eq!(bonus, 7);
 }
 
 // ---------------------------------------------------------------------------
@@ -864,53 +944,39 @@ fn the_auto_loot_id_list_overrides_every_other_flag() {
     );
 }
 
-/// `ForbiddenNames` rejects a name *containing* a listed substring, not one
-/// equal to it — the list is announcement lookalikes, so it is about what the
-/// name reads as in chat.
-#[test]
-fn forbidden_names_are_matched_as_substrings() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    let rejected = |name: &str| {
-        let lowered = name.to_ascii_lowercase();
-        c.forbidden_names
-            .iter()
-            .any(|b| lowered.contains(b.as_str()))
-    };
-    assert!(rejected("annou"), "the bare word");
-    assert!(rejected("xxAnnouncexx"), "embedded, and case-insensitive");
-    assert!(!rejected("Legolas"), "an ordinary name is fine");
-    assert!(
-        !rejected("anno"),
-        "a prefix of a listed word is not a match"
-    );
-}
-
-/// The wiring, not just the predicate: a forbidden name must be refused by
-/// `handle_character_create` itself, with Java's `REASON_INCORRECT_NAME` (4).
+/// `ForbiddenNames` rejects a name *containing* a listed substring, in any
+/// case, not only one equal to it, with Java's `REASON_INCORRECT_NAME` (4).
+/// Any other name goes on to the database.
 #[test]
 fn character_create_refuses_a_forbidden_name() {
     use crate::game_loop::client::lobby::create::handle_character_create;
     use network::server_packets::opcodes;
 
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
-    let s = lobby_session(9, out_tx, "acct", vec![]);
-    world.clients.insert(9, ClientSession::InLobby(s));
-    world.cfg.character.forbidden_names = vec!["annou".to_string()];
+    for (name, refused) in [
+        ("annou", true),
+        ("xxAnnouncexx", true),
+        ("Legolas", false),
+        // The start of a listed word is not the word.
+        ("anno", false),
+    ] {
+        let (mut world, mut db_rx, _link_rx) = combat_test_world();
+        let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+        let s = lobby_session(9, out_tx, "acct", vec![]);
+        world.clients.insert(9, ClientSession::InLobby(s));
+        world.cfg.character.forbidden_names = vec!["annou".to_string()];
 
-    // `CharCreateFail` is the only thing this path can answer with.
-    handle_character_create(&mut world, 9, &character_create_body("xxAnnouxx", 0));
-    let refusal = drain(&mut out_rx);
-    let fails: Vec<u8> = refusal
-        .iter()
-        .filter(|p| p[0] == opcodes::CHAR_CREATE_FAIL)
-        .map(|p| p[1])
-        .collect();
-    assert_eq!(
-        fails,
-        vec![4],
-        "a forbidden substring is REASON_INCORRECT_NAME, not a length error"
-    );
+        handle_character_create(&mut world, 9, &character_create_body(name, 0));
+        let fails: Vec<u8> = drain(&mut out_rx)
+            .iter()
+            .filter(|p| p[0] == opcodes::CHAR_CREATE_FAIL)
+            .map(|p| p[1])
+            .collect();
+        assert_eq!(fails, if refused { vec![4] } else { vec![] }, "{name}");
+        let created = drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::CreateCharacter { .. }));
+        assert_eq!(created, !refused, "{name}");
+    }
 }
 
 // ---------------------------------------------------------------------------

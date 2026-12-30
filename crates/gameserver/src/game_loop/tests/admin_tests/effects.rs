@@ -33,7 +33,9 @@ fn gm_startup_applies_invul_and_invisible() {
 fn gm_startup_builder_hide_short_circuits() {
     let (mut world, ..) = admin_world();
     world.data.gm.startup_builder_hide = true;
-    world.data.gm.startup_invulnerable = true; // would apply if not short-circuited
+    world.data.gm.startup_invulnerable = true;
+    // Would apply if not short-circuited, and hiding does not set it itself.
+    world.data.gm.startup_diet_mode = true;
 
     let mut rx = ingame_player_access(&mut world, 1, 6421, 100);
     drain(&mut rx);
@@ -45,13 +47,26 @@ fn gm_startup_builder_hide_short_circuits() {
         .copied()
         .unwrap_or_default();
     assert!(f.hidden, "builder hide set");
-    // `setHiding(true)` sets invul itself; the short circuit shows in the
-    // notices below (no "invulnerable mode" line from `GMStartupInvulnerable`).
+    // `setHiding(true)` sets invul itself; the short circuit shows in the diet
+    // mode and in the notices (no "invulnerable mode" line).
     assert!(f.invul, "setHiding makes the GM invulnerable");
+    assert!(!f.diet, "GMStartupDietMode is below the break");
     assert_eq!(
         count_system_messages(&drain(&mut rx)),
         3,
         "three builder notices"
+    );
+
+    // The same GM without the builder default does come in on a diet.
+    world.data.gm.startup_builder_hide = false;
+    let _rx = ingame_player_access(&mut world, 2, 6422, 100);
+    admin::apply_gm_startup(&mut world, 2, 6422);
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&6422)
+            .is_some_and(|f| f.diet),
+        "GMStartupDietMode applied"
     );
 }
 
@@ -192,24 +207,43 @@ fn admin_gmspeed_sets_move_multiplier() {
     );
 }
 
+/// Give class 0 a template with a run speed of 115: a test world has none, and
+/// a multiple of zero shows nothing.
+fn with_running_template(world: &mut World) {
+    let mut template = cast_test_template();
+    template.base_run_spd = 115;
+    template.hp_table = vec![100.0; 90];
+    template.mp_table = vec![100.0; 90];
+    world.data.player_templates = data::PlayerTemplateData::from_vec(vec![template]).into();
+}
+
 /// `//gmspeed` out of range answers the usage line and changes nothing.
 #[test]
 fn admin_gmspeed_rejects_out_of_range() {
     let (mut world, ..) = admin_world();
+    with_running_template(&mut world);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7107, 100);
-    drain(&mut gm_rx);
-
-    on_packet(&mut world, 1, build_admin("gmspeed 99"));
-    assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1, "usage line");
-    assert_eq!(
+    let run_spd = |world: &World| {
         world
             .objects
             .get_component::<Speeds>(&7107)
             .unwrap()
-            .move_multiplier,
-        1.0,
-        "unchanged"
-    );
+            .run_spd
+    };
+    on_packet(&mut world, 1, build_admin("gmspeed 3"));
+    let tripled = run_spd(&world);
+    assert_eq!(tripled, 345.0, "a value in range applies");
+    drain(&mut gm_rx);
+
+    for arg in ["99", "-1", "fast"] {
+        on_packet(&mut world, 1, build_admin(&format!("gmspeed {arg}")));
+        let lines: Vec<String> = drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| sysmsg_text(p))
+            .collect();
+        assert_eq!(lines, ["//gmspeed [0...10]"], "usage line for {arg}");
+        assert_eq!(run_spd(&world), tripled, "unchanged by {arg}");
+    }
 }
 
 /// `//hide` removes the GM from nearby players' view (DeleteObject) and toggling
@@ -454,7 +488,8 @@ fn admin_social_radius_affects_nearby_player() {
     );
 }
 
-/// `//earthquake <intensity> <duration>` broadcasts an Earthquake to the GM.
+/// `//earthquake <intensity> <duration>` broadcasts an Earthquake around the
+/// GM, both numbers in their places.
 #[test]
 fn admin_earthquake_broadcasts() {
     let (mut world, ..) = admin_world();
@@ -462,12 +497,13 @@ fn admin_earthquake_broadcasts() {
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("earthquake 20 10"));
-    assert!(
-        drain(&mut gm_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::EARTHQUAKE),
-        "Earthquake broadcast"
-    );
+    let quake = drain(&mut gm_rx)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::EARTHQUAKE)
+        .expect("Earthquake broadcast");
+    // The opcode and the three coordinates come first.
+    assert_eq!(quake[13..17], 20i32.to_le_bytes(), "intensity");
+    assert_eq!(quake[17..21], 10i32.to_le_bytes(), "duration");
 }
 
 /// `//atmosphere sky day` sends `SunRise` to every online player.
@@ -894,7 +930,7 @@ fn vis_and_invis_are_sets_not_toggles() {
 }
 
 /// **`//setinvis` acts on the *target*, not the GM.** The old alias hid the
-/// GM themself.
+/// GM themself. A second one shows the target again.
 #[test]
 fn setinvis_toggles_the_targeted_player() {
     use model::components::combat::TargetRef;
@@ -920,6 +956,17 @@ fn setinvis_toggles_the_targeted_player() {
             .get_component::<AdminFlags>(&7121)
             .is_some_and(|f| f.hidden),
         "the GM themself stays visible"
+    );
+
+    // Vanishing cleared the GM's selection; pick the player again.
+    world.objects.add_components(&7121, TargetRef(Some(7122)));
+    on_packet(&mut world, 1, build_admin("setinvis"));
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&7122)
+            .is_some_and(|f| !f.hidden),
+        "and the second time shows them again"
     );
 }
 
@@ -1124,6 +1171,7 @@ fn admin_gmspeed_scales_a_targeted_npc() {
     use model::components::combat::TargetRef;
     use model::components::stats::Speeds;
     let (mut world, ..) = admin_world();
+    with_running_template(&mut world);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7110, 100);
     scan_npc(&mut world, NPC_OID, 7110, 50, 0, 0);
     world
@@ -1136,6 +1184,15 @@ fn admin_gmspeed_scales_a_targeted_npc() {
         .get_component::<Speeds>(&NPC_OID)
         .unwrap()
         .base_run_spd;
+    let gm_run = |world: &World| {
+        world
+            .objects
+            .get_component::<Speeds>(&7110)
+            .unwrap()
+            .run_spd
+    };
+    let gm_before = gm_run(&world);
+    assert!(gm_before > 0.0, "the GM has a speed to lose");
     on_packet(&mut world, 1, build_admin("gmspeed 5"));
     // `addFixedValue(stat, base × mult)`, as on a player.
     assert_eq!(
@@ -1155,15 +1212,7 @@ fn admin_gmspeed_scales_a_targeted_npc() {
         base_run * 5.0,
         "its run speed fixed at template base × 5"
     );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&7110)
-            .unwrap()
-            .move_multiplier,
-        1.0,
-        "and the GM is left alone"
-    );
+    assert_eq!(gm_run(&world), gm_before, "and the GM is left alone");
 }
 
 /// **`//para` has to be visible** (GitHub #10). Java's
@@ -1263,6 +1312,12 @@ fn effect_menu_without_a_skill_id_answers_the_usage_line() {
             .iter()
             .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
         "nothing to cast"
+    );
+    assert!(
+        pkts.iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t == "Usage: //effect skill [level | level hittime]"),
+        "the usage line"
     );
     assert!(
         pkts.iter()

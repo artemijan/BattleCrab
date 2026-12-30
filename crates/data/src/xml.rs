@@ -57,6 +57,16 @@ fn events_with(content: &str, trim_text: bool) -> impl Iterator<Item = Event<'_>
     })
 }
 
+/// The text of a datapack file the server cannot run without; panics with
+/// `what` was being loaded when it is not there.
+pub(crate) fn read_required(what: &str, root: &str, file: &str) -> String {
+    let full_path = format!("{root}{file}");
+    std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
+        let cwd = std::env::current_dir().unwrap();
+        panic!("{what}: cannot read {full_path}: {e}, CWD: {cwd:?}")
+    })
+}
+
 /// Every `.xml` file directly inside `dir`, **sorted by path**.
 ///
 /// Sorted because `read_dir` order is filesystem-dependent while the load order

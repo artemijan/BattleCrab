@@ -177,13 +177,31 @@ impl PacketWriter {
 mod tests {
     use super::*;
 
+    /// Two bytes for each UTF-16 unit, and two units for a character outside the
+    /// basic plane; then the terminator, or for a sized string the count before.
     #[test]
-    fn utf16_string_roundtrip() {
-        let mut w = PacketWriter::new();
-        w.write_string("Bartz");
-        let bytes = w.into_bytes();
-        assert_eq!(bytes.len(), 12); // 5 chars + terminator, 2 bytes each
-        let mut r = PacketReader::new(&bytes);
-        assert_eq!(r.read_string().unwrap(), "Bartz");
+    fn strings_are_utf16_and_a_cut_one_is_refused() {
+        for (text, units) in [("", 0), ("Bartz", 5), ("Барц", 4), ("a\u{1f600}b", 4)] {
+            let mut w = PacketWriter::new();
+            w.write_string(text);
+            w.write_sized_string(text);
+            let bytes = w.into_bytes();
+            let (plain, sized) = bytes.split_at(2 * units + 2);
+            assert_eq!(plain[2 * units..], [0, 0], "{text:?} is terminated");
+            assert_eq!(sized[..2], [units as u8, 0], "{text:?} counts units");
+            assert_eq!(sized.len(), 2 * units + 2, "{text:?}");
+
+            let mut r = PacketReader::new(&bytes);
+            assert_eq!(r.read_string().as_deref(), Some(text));
+            assert_eq!(r.read_sized_string().as_deref(), Some(text));
+            assert_eq!(r.remaining(), 0);
+
+            for cut in [1, 2] {
+                let plain = &plain[..plain.len() - cut];
+                assert_eq!(PacketReader::new(plain).read_string(), None, "{text:?}");
+                let sized = &sized[..sized.len() - cut];
+                assert_eq!(PacketReader::new(sized).read_sized_string(), None);
+            }
+        }
     }
 }

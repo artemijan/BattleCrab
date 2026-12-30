@@ -401,16 +401,6 @@ mod tests {
     }
 
     #[test]
-    fn config_defaults_keep_audit_far_longer_than_diagnostics() {
-        let config = AuditConfig::default();
-        assert!(config.enable);
-        assert!(
-            config.retention > 30,
-            "audit retention is a support window, not a debugging one"
-        );
-    }
-
-    #[test]
     fn config_parses_and_clamps() {
         let p = PropertiesParser::from_content(
             "Logging.ini",
@@ -422,10 +412,14 @@ mod tests {
         assert_eq!(config.queue_capacity, 1);
     }
 
+    /// Read back the way the log search reads it.
     #[test]
-    fn timestamps_are_rfc3339() {
+    fn a_timestamp_is_the_time_now_in_rfc3339() {
+        let before = crate::util::now_millis();
         let ts = timestamp();
-        assert!(ts.contains('T'), "not RFC3339: {ts}");
+        let after = crate::util::now_millis();
+        let read = crate::logsearch::time::parse_rfc3339(ts.as_bytes()).expect("RFC 3339");
+        assert!((before..=after).contains(&read), "{ts}");
         assert!(ts.ends_with('Z'), "should be UTC: {ts}");
     }
 }

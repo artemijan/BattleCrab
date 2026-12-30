@@ -1488,31 +1488,44 @@ mod tests {
         assert_eq!(offset, bytes.len(), "no trailing bytes");
     }
 
+    /// `AbstractItemPacket.writeItem` writes the item's `type2` and
+    /// `getBodyPart()`, by which the inventory window places it. The numbers are
+    /// Java's `ItemTemplate.TYPE2_*` and `ItemData.SLOTS`.
     #[test]
-    fn jewelry_item_list_slot_field_matches_java_golden() {
-        // AbstractItemPacket.writeItem writes `getBodyPart()` as the item's
-        // "Slot" (the field the inventory window reads to place jewelry). Golden
-        // bitmasks come straight from the Java ItemData.SLOTS table.
-        let cases: [(&str, i64, i32, i32); 3] = [
-            // (label, body_part, expected slot long, expected type2)
-            ("earring", item_data::SLOT_LR_EAR, 6, 2),
-            ("ring", item_data::SLOT_LR_FINGER, 48, 2),
-            ("necklace", item_data::SLOT_NECK, 8, 2),
+    fn an_item_row_carries_the_type2_and_body_part_of_its_kind() {
+        let cases = [
+            ("Armor", "rear;lear", 2, 0x06),
+            ("Armor", "rfinger;lfinger", 2, 0x30),
+            ("Armor", "neck", 2, 0x08),
+            ("Armor", "chest", 1, 0x400),
+            ("Weapon", "rhand", 0, 0x80),
         ];
-        for (label, body_part, exp_slot, exp_type2) in cases {
-            let mut t = earring(9000);
-            t.body_part = body_part;
-            t.type2 = exp_type2;
-            let item = ItemInstance::detached(5000, 9000, 1, 0);
+        let root = std::env::temp_dir().join(format!("l2r-item-row-{}", std::process::id()));
+        let dir = root.join(item_data::ITEMS_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        let items: String = cases
+            .iter()
+            .zip(9000..)
+            .map(|((kind, part, ..), id)| {
+                format!(
+                    r#"<item id="{id}" name="{part}" type="{kind}"><set name="bodypart" val="{part}"/></item>"#
+                )
+            })
+            .collect();
+        std::fs::write(dir.join("items.xml"), format!("<list>{items}</list>")).unwrap();
+        let catalog = ItemData::load_from(&format!("{}/", root.display()));
+        std::fs::remove_dir_all(&root).unwrap();
+
+        for ((_, part, type2, slot), id) in cases.into_iter().zip(9000..) {
+            let item = ItemInstance::detached(5000, id, 1, 0);
             let mut w = PacketWriter::new();
-            write_item_entry(&mut w, &item, &t, true);
+            write_item_entry(&mut w, &item, catalog.get(id).expect(part), true);
             let bytes = w.into_bytes();
             // Layout (byte offsets): mask@0(1) obj@1(4) item@5(4) T1@9(1)
             // count@10(8) type2@18(1) ct1@19(1) equipped@20(2) bodypart@22(8) ...
-            let type2 = bytes[18];
-            let slot = i64::from_le_bytes(bytes[22..30].try_into().unwrap());
-            assert_eq!(type2 as i32, exp_type2, "{label} type2");
-            assert_eq!(slot as i32, exp_slot, "{label} body-part slot field");
+            assert_eq!(bytes[18], type2, "{part}: type2");
+            let written = i64::from_le_bytes(bytes[22..30].try_into().unwrap());
+            assert_eq!(written, slot, "{part}: body part");
         }
     }
 }

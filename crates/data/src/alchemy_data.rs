@@ -43,11 +43,13 @@ pub struct AlchemyData {
 
 impl AlchemyData {
     pub fn load_from(root: &str) -> Self {
-        let Ok(content) = std::fs::read_to_string(format!("{root}{ALCHEMY_FILE}")) else {
-            return Self::default();
-        };
+        let content = std::fs::read_to_string(format!("{root}{ALCHEMY_FILE}"));
+        Self::parse_str(&content.unwrap_or_default())
+    }
+
+    fn parse_str(content: &str) -> Self {
         let mut crafts: Vec<AlchemyCraft> = Vec::new();
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
@@ -92,16 +94,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_craft_takes_and_gives_something() {
-        let data = AlchemyData::load_from(crate::DIST_GAME);
-        assert_eq!(data.crafts.len(), 114);
-        for c in &data.crafts {
-            assert!(!c.ingredients.is_empty(), "{c:?}");
-            assert!(c.on_success.1 > 0 && c.on_failure.1 > 0, "{c:?}");
+    fn items_go_by_type_and_the_chance_falls_back_to_the_grade() {
+        let data = AlchemyData::parse_str(
+            r#"<list>
+            <skill id="1" level="1" grade="1">
+                <item id="10" count="2" /><item id="11" count="30" />
+                <item id="12" count="4" type="ON_SUCCESS" />
+                <item id="13" count="5" type="ON_FAILURE" />
+            </skill>
+            <skill id="1" level="2" grade="2" />
+            <skill id="1" level="3" grade="3" />
+            <skill id="1" level="4" grade="9" />
+            <skill id="1" level="5" grade="1" chance="35.5" />
+            </list>"#,
+        );
+        let craft = data.get(1, 1).unwrap();
+        assert_eq!(craft.ingredients, [(10, 2), (11, 30)]);
+        assert_eq!(craft.on_success, (12, 4));
+        assert_eq!(craft.on_failure, (13, 5));
+        for (level, chance) in [(1, 100.0), (2, 80.0), (3, 60.0), (4, 50.0), (5, 35.5)] {
+            assert_eq!(
+                data.get(1, level).unwrap().chance(),
+                chance,
+                "level {level}"
+            );
         }
-        let potion = data.get(17920, 3).unwrap();
-        assert_eq!(potion.ingredients, [(39467, 1), (39461, 80)]);
-        assert_eq!(potion.on_success, (39468, 2));
-        assert_eq!(potion.chance(), 80.0);
+        assert!(data.get(1, 6).is_none());
     }
 }

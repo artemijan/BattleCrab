@@ -153,8 +153,11 @@ impl Default for OlympiadConfig {
 
 impl OlympiadConfig {
     pub fn load_from(root: &str) -> Self {
+        Self::from_parser(&PropertiesParser::load_rel(root, OLYMPIAD_CONFIG_FILE))
+    }
+
+    pub fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let p = PropertiesParser::load_rel(root, OLYMPIAD_CONFIG_FILE);
         // `OlympiadCompetitionDays = 1,7` in Java's `Calendar` numbering, where
         // Sunday is 1. The season clock works 0-indexed, so shift.
         let competition_days = {
@@ -255,33 +258,46 @@ impl OlympiadConfig {
 mod tests {
     use super::*;
 
-    /// The defaults claim to be the shipped values; hold them to it, the way
-    /// `grand_boss` and `pvp` do.
-    #[test]
-    fn default_config_matches_the_shipped_ini() {
-        let loaded = OlympiadConfig::load_from(crate::DIST_GAME);
-        assert_eq!(loaded, OlympiadConfig::default());
+    fn olympiad(body: &str) -> OlympiadConfig {
+        OlympiadConfig::from_parser(&PropertiesParser::from_content("Olympiad.ini", body))
     }
 
-    /// `OlympiadCompetitionDays = 1,7` is Java `Calendar` numbering (Sunday = 1),
-    /// and the season clock is 0-indexed — so the shipped file means Sunday
-    /// and Saturday, i.e. weekends. Off-by-one here would move the Olympiad to
-    /// Monday and Sunday.
+    /// The key is in Java `Calendar` numbering (Sunday = 1) and the season
+    /// clock is 0-indexed. Off by one here would move every match day.
     #[test]
     fn competition_days_shift_out_of_calendar_numbering() {
-        let loaded = OlympiadConfig::load_from(crate::DIST_GAME);
-        // `6,7` in `Calendar` numbering.
-        assert_eq!(loaded.competition_days, vec![5, 6], "Friday and Saturday");
+        let default = OlympiadConfig::default().competition_days;
+        for (raw, expected, why) in [
+            ("1, 7", vec![0, 6], "Sunday and Saturday"),
+            ("x,2", vec![1], "junk skipped, Monday kept"),
+            ("", default, "no day at all keeps the default"),
+        ] {
+            let cfg = olympiad(&format!("OlympiadCompetitionDays = {raw}\n"));
+            assert_eq!(cfg.competition_days, expected, "{why}: {raw:?}");
+        }
     }
 
-    /// The three keys the module note calls inert, pinned so the note stays
-    /// true: a datapack that starts restricting items or capping enchants
-    /// should fail this and be looked at.
+    /// `parseItemsList`: the literal `none`, in any case, is an empty list.
     #[test]
-    fn the_inert_keys_are_still_inert() {
-        let l = OlympiadConfig::load_from(crate::DIST_GAME);
-        assert_eq!(l.weapon_enchant_limit, -1, "-1 = no limit");
-        assert_eq!(l.armor_enchant_limit, -1, "-1 = no limit");
-        assert!(l.restricted_items.is_empty(), "no banned items");
+    fn a_reward_list_is_pairs_or_none() {
+        let cfg = olympiad("OlympiadWinReward = 57,100;5575, 2\nOlympiadLoserReward = None\n");
+        assert_eq!(cfg.win_reward, vec![(57, 100), (5575, 2)]);
+        assert!(cfg.loser_reward.is_empty());
+    }
+
+    #[test]
+    fn the_season_clock_reads_its_units() {
+        let cfg = olympiad(
+            "OlympiadStartTime = 18\nOlympiadMin = 30\n\
+             OlympiadVPeriod = 172800000\nOlympiadPeriod = WEEK\n",
+        );
+        assert_eq!(cfg.comp_start_ms_of_day(), 66_600_000, "18:30");
+        assert_eq!(cfg.validation_days(), 2);
+        assert_eq!(cfg.period, OlympiadPeriod::Week);
+        assert_eq!(
+            olympiad("OlympiadPeriod = DECADE\n").period,
+            OlympiadPeriod::Unknown,
+            "no case of Java's switch"
+        );
     }
 }

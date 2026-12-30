@@ -501,13 +501,17 @@ fn ignore_shield_defence_is_read_from_the_dist() {
 
 /// The same wiring check for the other two damage paths that open on the
 /// shield switch: `calcBlowDamage` (daggers) and `EnergyAttack` (the Force
-/// spenders). Both are keyed on roll position for the same reason — a mob
-/// can't hold a shield, so the block's effect isn't observable, but its two
-/// rolls are.
+/// spenders). The mob's shield has a block rate of 0, so no block ever shows;
+/// what shows is its rate roll, by which roll the crit after it reads.
 #[test]
 fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    // A pool no hit below can empty: a hit clamped at death would hide a
+    // doubled one.
+    let mut template = world.data.npc_data.get(40001).unwrap().clone();
+    template.base_hp_max = 10_000_000.0;
+    world.data.npc_data.insert_for_test(template);
     let victim = spawn_mob(&mut world, &mut a_rx);
     {
         let cs = world
@@ -517,6 +521,24 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         cs.random_dmg = 0;
         cs.crit_hit = 500.0; // `calcBlowSuccess` is seeded from the crit rate
     }
+
+    // --- Blow: [land, shield rate, crit] ---
+    // `SoulBlow` (no critical chance) rolls no crit: the undoubled hit.
+    let plain_blow = blow_skill(&world, 9706, None, false);
+    let plain = hit_for(&mut world, victim, &plain_blow, &[0, 0]);
+    assert!(plain > 0.0, "the blow landed");
+    let blow = blow_skill(&world, 9707, Some(100.0), false);
+    // With the shield roll skipped, the crit would read the 0 and double.
+    let crit_missed = hit_for(&mut world, victim, &blow, &[0, 0, 999]);
+    assert!(
+        (crit_missed - plain).abs() < 1e-6,
+        "the shield took the second roll: {crit_missed} vs {plain}"
+    );
+    let crit = hit_for(&mut world, victim, &blow, &[0, 99, 0]);
+    assert!(
+        (crit - plain * 2.0).abs() < 1e-6,
+        "the third roll is the crit: {crit} vs {plain}"
+    );
 
     let fixture = world.data.skill_data.get(1160, 1).expect("fixture").clone();
     let base = |id: i32, effect: SkillEffect| {
@@ -528,23 +550,6 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         s.effects = vec![effect];
         s
     };
-
-    // --- Blow: [land, shield rate, crit] (rate 0: no block, no perfect roll) ---
-    let blow = base(
-        9707,
-        SkillEffect::Blow {
-            power: 100.0,
-            chance_boost: 1000.0,
-            critical_chance: Some(100.0),
-            backstab: false,
-            abnormals: Vec::new(),
-            abnormal_power: 0.0,
-        },
-    );
-    // The trailing 99 loses the crit roll only if the two shield rolls were
-    // taken; otherwise the crit roll is an earlier 0 and the blow doubles.
-    let with_shield_call = hit_for(&mut world, victim, &blow, &[0, 0, 99]);
-    assert!(with_shield_call > 0.0, "the blow landed");
 
     // --- EnergyAttack: [shield rate, crit] ---
     let energy = base(
@@ -573,7 +578,7 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     let ignored = hit_for(&mut world, victim, &energy_ignoring, &[0, 99, 99]);
     assert!(
         (ignored - consulted * 2.0).abs() < 1e-6,
-        "EnergyAttack's ignoring cast crit because it skipped the shield rolls: \
+        "EnergyAttack's ignoring cast crit because it skipped the shield roll: \
          {ignored} vs {consulted}"
     );
 }

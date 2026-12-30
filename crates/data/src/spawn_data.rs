@@ -351,7 +351,9 @@ impl SpawnData {
         let mut spawns = Vec::new();
         let dir = std::path::PathBuf::from(format!("{file_path}{SPAWNS_DIR}"));
         for path in &xml::xml_files_under(&dir) {
-            parse_file(path, &relative_spawn_path(&dir, path), &mut spawns);
+            if let Ok(content) = std::fs::read_to_string(path) {
+                parse_str(&content, &relative_spawn_path(&dir, path), &mut spawns);
+            }
         }
         info!(
             "SpawnData: Loaded {} spawns.",
@@ -395,11 +397,7 @@ pub fn parse_duration_secs(s: &str) -> Option<i32> {
     i32::try_from(commons::util::parse_duration_ms(s)? / 1000).ok()
 }
 
-fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplate>) {
-    let Ok(content) = std::fs::read_to_string(path) else {
-        return;
-    };
-
+fn parse_str(content: &str, rel_path: &str, out: &mut Vec<SpawnTemplate>) {
     let mut cur_spawn: Option<SpawnTemplate> = None;
     // The group being filled: an explicit `<group>` while inside one, else the
     // implicit default group Java creates for bare `<npc>` children.
@@ -413,7 +411,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
     // to the line just pushed.
     let mut in_npc = false;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let (e, self_closing) = match event {
             Event::Start(e) => (e, false),
             Event::Empty(e) => (e, true),
@@ -675,7 +673,6 @@ fn finish_territory(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
 
     #[test]
     fn parses_durations() {
@@ -686,81 +683,138 @@ mod tests {
         assert_eq!(parse_duration_secs("bogus"), None);
     }
 
+    fn parsed(xml: &str) -> SpawnTemplate {
+        let mut out = Vec::new();
+        parse_str(xml, "Town/Camp.xml", &mut out);
+        assert_eq!(out.len(), 1);
+        out.remove(0)
+    }
+
+    /// Territories go to the group when one is open, else to the spawn; a
+    /// banned one to the banned list; one with too few nodes is dropped.
     #[test]
-    fn loads_real_dist_files() {
-        let data = dist::spawns();
-        // Java startup: "SpawnData: Loaded 27155 spawns" (npc lines).
-        let lines = data.npc_line_count();
-        assert!(lines > 25_000, "expected >25k spawn lines, got {lines}");
-
-        // Giran/TownOfGiran.xml is a plain fixed-location file: first line is
-        // <npc id="30080" x="83396" y="147904" z="-3384" heading="16384" respawnTime="60sec"/>.
-        let giran = data
-            .spawns
-            .iter()
-            .find(|s| s.name.as_deref() == Some("TownOfGiran"))
-            .expect("TownOfGiran spawn template");
-        // `NpcActionShift`'s %spawnfile%: the path below `data/spawns/`, with
-        // the subdirectory kept.
-        assert_eq!(giran.file, "Giran/TownOfGiran.xml");
-        let first = &giran.groups[0].npcs[0];
-        assert_eq!(first.npc_id, 30080);
-        let loc = first.loc.expect("fixed loc");
-        assert_eq!(
-            (loc.x, loc.y, loc.z, loc.heading),
-            (83396, 147904, -3384, 16384)
+    fn a_territory_belongs_to_the_open_group_or_the_spawn() {
+        let spawn = parsed(
+            r#"<spawn name="Camp">
+                <territories>
+                    <territory shape="Cuboid" minZ="-20" maxZ="10">
+                        <node x="100" y="100" /><node x="0" y="0" />
+                    </territory>
+                    <banned_territory shape="Cylinder" minZ="0" maxZ="0" rad="5">
+                        <node x="50" y="50" />
+                    </banned_territory>
+                    <territory><node x="0" y="0" /><node x="1" y="1" /></territory>
+                </territories>
+                <group>
+                    <territories><territory>
+                        <node x="200" y="0" /><node x="300" y="0" /><node x="200" y="100" />
+                    </territory></territories>
+                    <npc id="1" />
+                </group>
+            </spawn>"#,
         );
-        assert_eq!(first.respawn_secs, 60);
-
-        let line = |npc_id: i32| {
-            data.spawns
-                .iter()
-                .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
-                .find(|d| d.npc_id == npc_id)
-                .unwrap_or_else(|| panic!("a spawn line for {npc_id}"))
+        let [cuboid] = spawn.territories.as_slice() else {
+            panic!("the two-node polygon is dropped: {:?}", spawn.territories);
         };
-        // Uruka 25527 (RaidbossSpawns.xml): no fixed point, three
-        // `<locations>` at 30/30/40.
-        let uruka = line(25527);
-        assert!(uruka.loc.is_none());
-        let chances: Vec<f64> = uruka.locations.iter().map(|c| c.chance).collect();
-        assert_eq!(chances, vec![30.0, 30.0, 40.0]);
-        assert_eq!(
-            (uruka.locations[0].loc.x, uruka.locations[0].loc.y),
-            (3075, -10966)
-        );
-        // Andreas Van Halter's line declares four `<minion>` rows.
-        let with_minions: Vec<&NpcSpawnDef> = data
-            .spawns
-            .iter()
-            .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
-            .filter(|d| !d.minions.is_empty())
-            .collect();
-        assert_eq!(with_minions.len(), 1);
-        let ids: Vec<i32> = with_minions[0].minions.iter().map(|m| m.npc_id).collect();
-        assert_eq!(ids, vec![29063, 29063, 29063, 29064]);
-        assert!(with_minions[0].minions.iter().all(|m| m.count == 1));
-        // Four `<banned_territory>`s, all at template level.
-        let banned: usize = data.spawns.iter().map(|s| s.banned_territories.len()).sum();
-        let group_banned: usize = data
-            .spawns
-            .iter()
-            .flat_map(|s| s.groups.iter())
-            .map(|g| g.banned_territories.len())
-            .sum();
-        assert_eq!((banned, group_banned), (4, 0));
+        assert_eq!(cuboid.bounds(), (0, 100, 0, 100), "corners in any order");
+        assert_eq!(cuboid.mid_z(), -5);
+        let [banned] = spawn.banned_territories.as_slice() else {
+            panic!("one banned: {:?}", spawn.banned_territories);
+        };
+        assert!(banned.contains_2d(55, 50) && !banned.contains_2d(56, 50));
 
-        // At least one template carries territories with a polygon.
-        assert!(
-            data.spawns.iter().any(|s| {
-                let terr = s
-                    .territories
-                    .iter()
-                    .chain(s.groups.iter().flat_map(|g| g.territories.iter()));
-                terr.clone().count() > 0
-            }),
-            "no territories parsed"
+        let group = &spawn.groups[0];
+        assert!(group.banned_territories.is_empty());
+        let [polygon] = group.territories.as_slice() else {
+            panic!("one of its own: {:?}", group.territories);
+        };
+        assert!(polygon.contains_2d(210, 10) && !polygon.contains_2d(290, 90));
+    }
+
+    /// `<npc>` lines outside a `<group>` make a default group after the named
+    /// ones; an absent attribute gets Java's default.
+    #[test]
+    fn npc_lines_are_grouped_and_get_their_defaults() {
+        let spawn = parsed(
+            r#"<spawn name="Camp" ai="DayNightSpawns">
+                <parameters><param name="disableRandomWalk" value="true" /></parameters>
+                <npc id="2" x="10" y="20" z="-30" heading="40" respawnTime="60sec"
+                     chaseRange="900" dbSave="true" />
+                <group name="nightTime" spawnByDefault="false">
+                    <npc id="1" count="3" respawnTime="2min" respawnRandom="30sec" />
+                </group>
+                <npc id="3" x="10" y="20" />
+                <npc count="5" />
+            </spawn>"#,
         );
+        assert_eq!(spawn.file, "Town/Camp.xml");
+        assert_eq!(spawn.ai.as_deref(), Some("DayNightSpawns"));
+        assert_eq!(spawn.parameters["disableRandomWalk"], "true");
+
+        let [night, default] = spawn.groups.as_slice() else {
+            panic!("two groups, got {}", spawn.groups.len());
+        };
+        assert_eq!(night.name.as_deref(), Some("nightTime"));
+        assert!(!night.spawn_by_default);
+        let line = &night.npcs[0];
+        assert_eq!((line.npc_id, line.count), (1, 3));
+        assert_eq!((line.respawn_secs, line.respawn_random_secs), (120, 30));
+        assert!(line.loc.is_none() && !line.db_save);
+
+        assert!(default.name.is_none() && default.spawn_by_default);
+        let ids: Vec<i32> = default.npcs.iter().map(|n| n.npc_id).collect();
+        assert_eq!(ids, [2, 3], "a line without an id is skipped");
+        let fixed = &default.npcs[0];
+        let loc = fixed.loc.expect("a fixed point");
+        assert_eq!((loc.x, loc.y, loc.z, loc.heading), (10, 20, -30, 40));
+        assert_eq!((fixed.count, fixed.chase_range), (1, 900));
+        assert!(fixed.db_save);
+        assert!(default.npcs[1].loc.is_none(), "a point needs its z");
+    }
+
+    /// `<locations>`, `<minions>` and `<parameters>` inside an `<npc>` belong
+    /// to that line, not to the spawn or the line before.
+    #[test]
+    fn an_npc_lines_children_stay_with_it() {
+        let spawn = parsed(
+            r#"<spawn>
+                <npc id="1" />
+                <npc id="2">
+                    <parameters><param name="caveId" value="7" /></parameters>
+                    <locations>
+                        <location x="1" y="2" z="3" heading="4" chance="30" />
+                        <location x="5" y="6" z="7" chance="70" />
+                        <location x="8" chance="1" />
+                    </locations>
+                    <minions><minion id="9" count="2" /><minion id="10" /></minions>
+                </npc>
+            </spawn>"#,
+        );
+        let [plain, line] = spawn.groups[0].npcs.as_slice() else {
+            panic!("two lines");
+        };
+        assert!(plain.locations.is_empty() && plain.minions.is_empty());
+        assert!(plain.parameters.is_empty() && spawn.parameters.is_empty());
+
+        assert_eq!(line.parameters["caveId"], "7");
+        let locations: Vec<_> = line
+            .locations
+            .iter()
+            .map(|c| (c.loc.x, c.loc.y, c.loc.z, c.loc.heading, c.chance))
+            .collect();
+        assert_eq!(locations, [(1, 2, 3, 4, 30.0), (5, 6, 7, 0, 70.0)]);
+        let minions: Vec<_> = line.minions.iter().map(|m| (m.npc_id, m.count)).collect();
+        assert_eq!(minions, [(9, 2), (10, 1)]);
+    }
+
+    /// `NpcActionShift`'s `%spawnfile%`: the path below `data/spawns/`, with
+    /// the subdirectory kept.
+    #[test]
+    fn a_spawn_file_is_named_below_the_spawns_folder() {
+        use std::path::Path;
+        let dir = Path::new("game").join(SPAWNS_DIR);
+        let file = dir.join("Giran").join("Town.xml");
+        assert_eq!(relative_spawn_path(&dir, &file), "Giran/Town.xml");
     }
 
     #[test]

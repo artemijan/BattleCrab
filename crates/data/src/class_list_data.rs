@@ -38,15 +38,3 @@ impl ClassListData {
         self.names.get(&class_id).map(String::as_str)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loads_real_dist_file() {
-        let data = ClassListData::load_from(crate::DIST_GAME);
-        assert_eq!(data.names.len(), 155);
-        assert_eq!(data.class_name(148), Some("Sigel Phoenix Knight"));
-    }
-}

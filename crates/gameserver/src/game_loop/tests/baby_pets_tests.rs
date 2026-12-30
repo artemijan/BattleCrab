@@ -21,9 +21,16 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.skill_data = dist::skills_owned();
     world.id_pool = 0x5000_0000..0x5000_0200;
-    let mut t = data::npc_data::default_template(BABY_BUFFALO);
+    register_pet(&mut world, BABY_BUFFALO);
+    let rx = ingame_player(&mut world, CID, OWNER, 0, 0, 0);
+    (world, rx)
+}
+
+/// A level-55 pet of species `npc_id`, summoned by the Buffalo's collar.
+fn register_pet(world: &mut World, npc_id: i32) {
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Pet".into();
-    t.name = "Baby Buffalo".into();
+    t.name = format!("Pet {npc_id}");
     t.level = 55;
     t.base_hp_max = 800.0;
     t.base_mp_max = 800.0;
@@ -32,7 +39,7 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         .data
         .pet_data
         .insert_for_test(data::pet_data::PetTemplate {
-            npc_id: BABY_BUFFALO,
+            npc_id,
             item_id: BUFFALO_COLLAR,
             food: vec![2515],
             hungry_limit: 55,
@@ -60,8 +67,6 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
                 },
             ],
         });
-    let rx = ingame_player(&mut world, CID, OWNER, 0, 0, 0);
-    (world, rx)
 }
 
 /// Put a baby buffalo out beside its owner and return its object id.
@@ -216,14 +221,31 @@ fn the_heal_level_follows_the_pets_level() {
     assert_eq!(baby_pets::heal_level_for_test(99), 12);
 }
 
-/// The timer only arms for the three baby species — every other pet summons
-/// without one.
+/// Summoning one of the three baby species arms its heal for five seconds
+/// later; every other pet comes out without one.
 #[test]
 fn only_baby_pets_get_the_heal_timer() {
-    assert!(baby_pets::is_baby_pet(12780), "Baby Buffalo");
-    assert!(baby_pets::is_baby_pet(12781), "Baby Kookaburra");
-    assert!(baby_pets::is_baby_pet(12782), "Baby Cougar");
-    assert!(!baby_pets::is_baby_pet(12077), "a Wolf is not a baby pet");
+    use crate::game_loop::scheduler::ScheduledTask;
+    const WOLF: i32 = 12077;
+    // Baby Buffalo, Baby Kookaburra, Baby Cougar.
+    for (npc_id, heals) in [(12780, true), (12781, true), (12782, true), (WOLF, false)] {
+        let (mut world, ..) = test_world();
+        world.id_pool = 0x5000_0000..0x5000_0200;
+        register_pet(&mut world, npc_id);
+        let _rx = ingame_player(&mut world, CID, OWNER, 0, 0, 0);
+        let pet = summon_baby(&mut world);
+        let timers: Vec<u64> = world
+            .scheduler
+            .pending_for_test()
+            .into_iter()
+            .filter(|(_, task)| {
+                matches!(task, ScheduledTask::BabyPetHealTick { pet_oid } if *pet_oid == pet)
+            })
+            .map(|(at, _)| at - world.tick)
+            .collect();
+        let expected: &[u64] = if heals { &[50] } else { &[] };
+        assert_eq!(timers, expected, "pet {npc_id}");
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -120,21 +120,32 @@ impl BeautyShopData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::enums::Race;
 
+    /// F153: each race keeps its own lists, and a sex the file leaves out has
+    /// none.
     #[test]
-    fn dist_lists_load_per_race() {
-        let data = BeautyShopData::load_from(crate::DIST_GAME);
-        let human_male = data.get(0, false).expect("human male");
-        let hair = &human_male.hairs[&10003];
-        assert_eq!(hair.reset_adena, 1_000_000);
-        assert_eq!(hair.beauty_shop_ticket, 4);
-        assert_eq!(hair.colors.len(), 10);
-        assert_eq!(hair.colors[&104].adena, 3_000_000);
-        assert_eq!(human_male.hairs[&10001].adena, 15_000_000);
-        assert!(!human_male.faces.is_empty());
-        // F153: Kamael has no female list, Ertheia no male one.
-        assert!(data.get(5, true).is_none());
-        assert!(data.get(6, false).is_none());
-        assert!(data.get(6, true).is_some());
+    fn every_race_keeps_its_own_lists() {
+        let data = BeautyShopData::parse(
+            r#"<list>
+            <race type="HUMAN">
+                <sex type="MALE">
+                    <hair id="1" adena="5"><color id="100" adena="7" /></hair>
+                    <hair id="2" adena="6" />
+                    <face id="3" adena="8" />
+                </sex>
+                <sex type="FEMALE"><hair id="1" adena="10" /></sex>
+            </race>
+            <race type="ERTHEIA"><sex type="FEMALE"><hair id="1" adena="20" /></sex></race>
+            </list>"#,
+        );
+        let male = data.get(Race::Human as i32, false).unwrap();
+        assert_eq!(male.hairs[&1].colors[&100].adena, 7);
+        assert!(male.hairs[&2].colors.is_empty());
+        assert_eq!(male.faces[&3].adena, 8);
+        let female = |race: Race| data.get(race as i32, true).unwrap().hairs[&1].adena;
+        assert_eq!(female(Race::Human), 10);
+        assert_eq!(female(Race::Ertheia), 20);
+        assert!(data.get(Race::Ertheia as i32, false).is_none());
     }
 }

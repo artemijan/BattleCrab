@@ -61,16 +61,16 @@ impl IpConfig {
         &self.hosts
     }
 
-    /// `parseDocument`: `<gameserver address="..."><define subnet address/></gameserver>`.
     fn parse_file(&mut self, path: &str) {
-        let content = match std::fs::read_to_string(path) {
-            Ok(c) => c,
-            Err(e) => {
-                warn!("Network Config: cannot read {path}: {e}");
-                return;
-            }
-        };
-        let mut reader = Reader::from_str(&content);
+        match std::fs::read_to_string(path) {
+            Ok(content) => self.parse(&content),
+            Err(e) => warn!("Network Config: cannot read {path}: {e}"),
+        }
+    }
+
+    /// `parseDocument`: `<gameserver address="..."><define subnet address/></gameserver>`.
+    fn parse(&mut self, content: &str) {
+        let mut reader = Reader::from_str(content);
         let mut default_address: Option<String> = None;
         loop {
             match reader.read_event() {
@@ -199,42 +199,35 @@ mod tests {
         );
     }
 
-    /// Parse the shipped `ipconfig.xml` format (defines + default address).
-    fn parse_str(xml: &str) -> IpConfig {
-        // Exercise the same parsing logic via a temp file.
-        let dir = std::env::temp_dir().join(format!("l2r_ipcfg_{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("config")).unwrap();
-        let path = dir.join(IPCONFIG_FILE);
-        std::fs::write(&path, xml).unwrap();
-        let prev = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&dir).unwrap();
-        let cfg = IpConfig::load();
-        std::env::set_current_dir(prev).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        cfg
-    }
-
+    /// The defines keep their order, and the gameserver address (localhost when
+    /// there is none) closes the list as the catch-all subnet.
     #[test]
     fn manual_config_resolves_per_subnet() {
-        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<gameserver address="192.168.1.17" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-    <define subnet="127.0.0.0/8" address="127.0.0.1" />
-    <define subnet="192.168.1.0/24" address="192.168.1.17" />
-    <define subnet="0.0.0.0/0" address="192.168.1.17" />
-</gameserver>"#;
-        let pairs = parse_str(xml).pairs();
-        // Each define, plus the gameserver default appended as another 0.0.0.0/0.
-        assert!(pairs.contains(&("127.0.0.0/8".into(), "127.0.0.1".into())));
-        assert!(pairs.contains(&("192.168.1.0/24".into(), "192.168.1.17".into())));
-        assert_eq!(
-            pairs.last().unwrap(),
-            &("0.0.0.0/0".to_string(), "192.168.1.17".to_string())
-        );
-        // A LAN client (192.168.1.x) must resolve to the LAN address, not localhost.
-        let lan = pairs
-            .iter()
-            .find(|(s, _)| s == "192.168.1.0/24")
-            .map(|(_, h)| h.as_str());
-        assert_eq!(lan, Some("192.168.1.17"));
+        for (attribute, catch_all) in [
+            (r#"address="192.168.1.17""#, "192.168.1.17"),
+            ("", "127.0.0.1"),
+        ] {
+            let mut cfg = IpConfig {
+                subnets: Vec::new(),
+                hosts: Vec::new(),
+            };
+            cfg.parse(&format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<gameserver {attribute}>
+    <define subnet="127.0.0.0/8" address="127.0.0.2" />
+    <define subnet="192.168.1.0/24" address="192.168.1.18" />
+</gameserver>"#
+            ));
+            assert_eq!(
+                cfg.pairs(),
+                [
+                    ("127.0.0.0/8", "127.0.0.2"),
+                    ("192.168.1.0/24", "192.168.1.18"),
+                    ("0.0.0.0/0", catch_all),
+                ]
+                .map(|(subnet, host)| (subnet.to_string(), host.to_string())),
+                "gameserver {attribute:?}"
+            );
+        }
     }
 }

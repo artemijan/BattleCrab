@@ -172,30 +172,24 @@ mod tests {
         );
     }
 
-    /// Neutral MEN (bonus 1.0): rate = 15 + √(13·dmg), clamped to [1, 99].
+    /// `15 + √(13·dmg) − (MEN bonus·100 − 100) + ATTACK_CANCEL`, clamped to
+    /// [1, 99]: the last roll that breaks the cast, and the next one that does
+    /// not.
     #[test]
     fn atk_break_rate_and_clamps() {
-        // dmg 100 → 15 + √1300 ≈ 51.06: roll 51 breaks, 52 doesn't.
-        assert!(calc_atk_break(100.0, 1.0, 51, 0.0, 1.0, true));
-        assert!(!calc_atk_break(100.0, 1.0, 52, 0.0, 1.0, true));
-        // Huge MEN bonus can't push the rate below 1%.
-        assert!(calc_atk_break(0.0, 2.0, 0, 0.0, 1.0, true));
-        assert!(!calc_atk_break(0.0, 2.0, 1, 0.0, 1.0, true));
-        // Massive damage caps at 99% — roll 99 still survives.
-        assert!(!calc_atk_break(1e9, 1.0, 99, 0.0, 1.0, true));
-    }
-
-    /// `Stat.ATTACK_CANCEL`: Concentration's -18 DIFF lowers the interrupt rate
-    /// (≈51.06 → ≈33.06), so a roll of 40 now survives where it broke before.
-    #[test]
-    fn atk_break_honors_cancel_stat() {
+        for (why, dmg, men_bonus, cancel_add, last) in [
+            ("damage 100: 51.06", 100.0, 1.0, 0.0, 51),
+            ("Concentration's -18: 33.06", 100.0, 1.0, -18.0, 33),
+            ("a huge MEN bonus stops at 1%", 0.0, 2.0, 0.0, 0),
+            ("massive damage stops at 99%", 1e9, 1.0, 0.0, 98),
+        ] {
+            let breaks = |roll: i32| calc_atk_break(dmg, men_bonus, roll, cancel_add, 1.0, true);
+            assert!(breaks(last), "{why}: roll {last} breaks");
+            assert!(!breaks(last + 1), "{why}: roll {} does not", last + 1);
+        }
         assert!(
-            calc_atk_break(100.0, 1.0, 40, 0.0, 1.0, true),
-            "no buff: 40 < 51.06 breaks"
-        );
-        assert!(
-            !calc_atk_break(100.0, 1.0, 40, -18.0, 1.0, true),
-            "Concentration: 40 > 33.06 survives"
+            !calc_atk_break(1e9, 1.0, 0, 0.0, 1.0, false),
+            "nothing AltGameCancelByHit covers, nothing to break"
         );
     }
 }

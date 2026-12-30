@@ -68,14 +68,22 @@ fn a_doorman_is_fair_game_for_a_monster() {
 }
 
 /// `FriendlyMob extends Attackable`: it runs `AttackableAI`, so a struck
-/// pixie hits back.
+/// pixie hits back at an attacker within its reach. A `Folk` does not.
 #[test]
 fn a_friendly_mob_runs_the_attackable_ai() {
-    let mut t = data::npc_data::default_template(99_203);
-    t.type_name = "FriendlyMob".into();
-    assert!(t.runs_attackable_ai());
-    t.type_name = "Folk".into();
-    assert!(!t.runs_attackable_ai());
+    let hits_back = |npc_id: i32, type_name: &str| {
+        let (mut world, _db, _l) = combat_test_world();
+        let _rx = ingame_player(&mut world, 1, 8906, 0, 0, 0);
+        add_test_npc(&mut world, 9203, npc_id, type_name, 5, 20, 0, 0);
+        combat::npc_receive_damage(&mut world, 9203, 8906, 5.0, combat::DamageHit::default());
+        advance_world(&mut world, 30);
+        world
+            .objects
+            .get_component::<data::model::components::combat::AttackState>(&9203)
+            .is_some_and(|st| st.attack_end_tick > 0)
+    };
+    assert!(hits_back(99_203, "FriendlyMob"), "the pixie swings");
+    assert!(!hits_back(99_205, "Folk"), "a folk NPC has no such AI");
 }
 
 /// `CommandChannelTimer` looks at the claim 10 s after it was made and every

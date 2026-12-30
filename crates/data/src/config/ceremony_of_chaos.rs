@@ -43,8 +43,11 @@ impl Default for CeremonyOfChaosConfig {
 
 impl CeremonyOfChaosConfig {
     pub fn load_from(root: &str) -> Self {
+        Self::from_parser(&PropertiesParser::load_rel(root, FILE))
+    }
+
+    pub fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let p = PropertiesParser::load_rel(root, FILE);
         let items = |key: &str, default: &str| -> Vec<(i32, i64)> {
             parse_tuples_separated_by_semicolon(&p.get_string(key, default))
         };
@@ -77,10 +80,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_config_matches_the_shipped_ini() {
+    fn days_shift_counts_clamp_and_rewards_split() {
+        let cfg = CeremonyOfChaosConfig::from_parser(&PropertiesParser::from_content(
+            "CeremonyOfChaos.ini",
+            "CoCCompetitionDays = 1, x,7\n\
+             CoCMinPlayers = 0\n\
+             CoCWinnerRewards = 57,10; 5575, 2;x\n",
+        ));
         assert_eq!(
-            CeremonyOfChaosConfig::load_from(crate::DIST_GAME),
-            CeremonyOfChaosConfig::default()
+            cfg.competition_days,
+            vec![0, 6],
+            "`Calendar`'s Sunday and Saturday, 0-indexed"
         );
+        assert_eq!(cfg.min_players, 1, "at least one");
+        assert_eq!(cfg.winner_rewards, vec![(57, 10), (5575, 2)]);
     }
 }

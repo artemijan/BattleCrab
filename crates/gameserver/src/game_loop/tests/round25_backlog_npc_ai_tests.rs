@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::game_loop::npc;
-use data::model::components::space::{Movement, NpcFollow, Position};
+use data::model::components::space::{Movement, Position};
 use data::model::components::stats::{NpcRegenTask, Speeds, Vitals};
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
 use network::server_packets::opcodes;
@@ -171,23 +171,32 @@ fn the_chase_resend_runs_from_the_last_announcement() {
 }
 
 /// Only `setIntention(FOLLOW)` keeps the FOLLOW intention the move broadcast
-/// reads; a plain `startFollow` does not.
+/// reads: such a follower is announced with `MoveToPawn`, one from a plain
+/// `startFollow` with `MoveToLocation`.
 #[test]
 fn a_plain_follow_is_not_a_follow_intention() {
-    let (mut world, _rx) = world_with_mob();
-    npc::ai::follow::start_follow(&mut world, MOB, PLAYER);
-    assert!(
-        world
-            .objects
-            .get_component::<NpcFollow>(&MOB)
-            .is_some_and(|f| !f.follow_intention)
+    const FOLLOWER: i32 = 9352;
+    let announced = |start: fn(&mut World, i32, i32)| {
+        let (mut world, mut rx) = world_with_mob();
+        add_test_npc(&mut world, FOLLOWER, 99_351, "Monster", 40, 800, 0, 0);
+        start(&mut world, FOLLOWER, PLAYER);
+        assert!(world.objects.has_component::<Movement>(&FOLLOWER));
+        drain(&mut rx);
+        world.tick += 1;
+        crate::game_loop::space::visibility::movement_tick(&mut world);
+        drain(&mut rx)
+            .iter()
+            .filter(|p| matches!(p[0], opcodes::MOVE_TO_LOCATION | opcodes::MOVE_TO_PAWN))
+            .map(|p| p[0])
+            .collect::<Vec<u8>>()
+    };
+    assert_eq!(
+        announced(npc::ai::follow::start_follow),
+        [opcodes::MOVE_TO_LOCATION]
     );
-    npc::ai::follow::start_follow_intention(&mut world, MOB, PLAYER);
-    assert!(
-        world
-            .objects
-            .get_component::<NpcFollow>(&MOB)
-            .is_some_and(|f| f.follow_intention)
+    assert_eq!(
+        announced(npc::ai::follow::start_follow_intention),
+        [opcodes::MOVE_TO_PAWN]
     );
 }
 

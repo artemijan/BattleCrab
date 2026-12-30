@@ -1,318 +1,378 @@
-//! Item catalogue tests — the dist-loading assertions and the guard that
-//! keeps `ItemTemplate::for_test`'s reduced fixture honest.
+//! Item catalogue tests: how the loader reads an `<item>`, on made-up ones, and
+//! the guard that keeps `ItemTemplate::for_test`'s reduced fixture honest.
 
 use super::kinds::{ActionType, ArmorType, CrystalType, EtcItemType, ItemHandler, ItemKind};
-use super::template::{ItemTemplate, TradeFlags};
+use super::template::{ItemSkillType, ItemTemplate, TradeFlags};
 use super::*;
+use crate::enums::Race;
+use crate::item_cond::{Cond, CondMessage, ItemCondition};
 
-use crate::dist;
+/// Load the `<item>`s of `xml` through [`ItemData::load_from`], from a
+/// datapack folder of their own.
+fn parse_items(xml: &str) -> ItemData {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "l2r_items_{}_{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let dir = root.join(ITEMS_DIR);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("items.xml"), format!("<list>{xml}</list>")).unwrap();
+    let data = ItemData::load_from(&format!("{}/", root.display()));
+    let _ = std::fs::remove_dir_all(root);
+    data
+}
 
+/// The `Weapon.set` keys are read for weapons only, and `ADENA_ID` is money.
 #[test]
-fn loads_short_sword_and_adena() {
-    let data = dist::items();
-    let sword = data.get(1).expect("item 1 (Short Sword)");
-    assert_eq!(sword.name, "Short Sword");
-    assert_eq!(sword.kind, ItemKind::Weapon);
-    assert_eq!(sword.body_part, SLOT_R_HAND);
-    assert!(sword.is_equipable());
-    // No-grade weapon → CrystalType::None (level 0), so it never penalizes.
-    assert_eq!(sword.crystal_type, CrystalType::None);
-    assert_eq!(sword.crystal_type.level(), 0);
-
-    // Ranged weapons (G20): Short Bow 13 costs MP per shot and reaches 500;
-    // Wooden Arrow 17 is ARROW ammunition. Both are no-grade, so they match.
-    let bow = data.get(13).expect("Short Bow 13");
-    assert_eq!(bow.mp_consume, 1, "a bow spends MP per shot");
-    assert_eq!(bow.crystal_type, CrystalType::None);
-    let arrow = data.get(17).expect("Wooden Arrow 17");
-    assert_eq!(arrow.etc_item_type, EtcItemType::Arrow);
+fn a_weapon_and_an_etc_item_read_their_own_keys() {
+    let data = parse_items(
+        r#"<item id="1" name="Blade" type="Weapon">
+            <set name="bodypart" val="rhand" />
+            <set name="crystal_type" val="D" />
+            <set name="weight" val=" 1600 " />
+            <set name="weapon_type" val="SWORD" />
+            <set name="damage_range" val="0;0;66;120" />
+            <set name="mp_consume" val="3" />
+            <set name="soulshots" val="2" />
+            <set name="spiritshots" val="1" />
+            <skills>
+                <skill id="70" level="2" />
+                <skill id="71" level="1" type="ON_ENCHANT" type_value="4" />
+            </skills>
+        </item>
+        <item id="2" name="Stick" type="Weapon"><set name="damage_range" val="0;66;120" /></item>
+        <item id="57" name="Adena" type="EtcItem">
+            <set name="is_stackable" val="true" />
+            <set name="damage_range" val="0;0;66;120" />
+            <set name="mp_consume" val="3" />
+            <set name="soulshots" val="2" />
+            <set name="immediate_effect" val="true" />
+            <set name="default_action" val="SKILL_REDUCE" />
+            <set name="etcitem_type" val="ARROW" />
+        </item>
+        <item id="1" name="Copy" type="Armor"></item>"#,
+    );
+    let blade = data.get(1).unwrap();
+    assert_eq!(blade.name, "Blade", "the first of two with one id stays");
+    assert_eq!(blade.kind, ItemKind::Weapon);
+    assert_eq!(blade.body_part, SLOT_R_HAND);
+    assert!(blade.is_equipable());
+    assert_eq!(blade.crystal_type, CrystalType::D);
+    assert_eq!(blade.weight, 1600);
+    assert_eq!(data.weapon_type(1), WeaponType::Sword);
+    assert_eq!((blade.attack_radius, blade.attack_angle), (66, 120));
+    assert_eq!(blade.mp_consume, 3);
+    assert_eq!((data.soulshot_count(1), data.spiritshot_count(1)), (2, 1));
+    // Only a `NORMAL` skill, the default type, is a plain item skill.
+    assert_eq!(blade.item_skills, [(70, 2)]);
+    assert_eq!(blade.typed_skills.len(), 1);
+    assert_eq!(blade.typed_skills[0].kind, ItemSkillType::OnEnchant);
     assert_eq!(
-        arrow.crystal_type,
-        CrystalType::None,
-        "matches the no-grade bow"
+        (blade.typed_skills[0].value, blade.typed_skills[0].chance),
+        (4, 100)
     );
-    // A melee weapon spends nothing.
-    assert_eq!(data.get(2).map(|t| t.mp_consume), Some(0));
 
-    // Melee sweep geometry (G20): a polearm reaches further than a sword,
-    // both with a 120-degree arc (`damage_range` = a;b;radius;angle).
-    let polearm = data.get(15).expect("polearm 15");
-    assert_eq!((polearm.attack_radius, polearm.attack_angle), (66, 120));
-    assert_eq!((sword.attack_radius, sword.attack_angle), (40, 120));
+    // `damage_range` counts only with all four of its parts.
+    let stick = data.get(2).unwrap();
+    assert_eq!((stick.attack_radius, stick.attack_angle), (40, 0));
+    assert_eq!(stick.crystal_type, CrystalType::None);
 
-    // G15 item-cast slice: the flags `ItemSkillsTemplate` branches on.
-    // A Scroll of Escape is *not* immediate — it casts its 20 s skill —
-    // while a Healing Potion is, so it fires instantly. Both are
-    // SKILL_REDUCE, which is what makes `checkConsume` spend them.
-    let soe = data.get(736).expect("Scroll of Escape 736");
-    assert!(!soe.immediate_effect, "SoE must take the cast branch");
-    assert!(!soe.ex_immediate_effect);
-    assert_eq!(soe.default_action, ActionType::SkillReduce);
-    assert_eq!(soe.item_skills, vec![(2013, 1)]);
-    let potion = data.get(1060).expect("Healing Potion 1060");
-    assert!(potion.immediate_effect, "potions stay instant");
-    assert_eq!(potion.default_action, ActionType::SkillReduce);
-    // Packs are CAPSULE + immediate.
-    let pack = data.get(22599).expect("spiritshot pack 22599");
-    assert!(pack.immediate_effect);
-    assert_eq!(pack.default_action, ActionType::Capsule);
-
-    // A graded item parses its <set name="crystal_type"/>.
-    let boots = data.get(40).expect("item 40 (Leather Boots)");
-    assert_eq!(boots.crystal_type, CrystalType::D);
-    assert_eq!(boots.crystal_type.level(), 1);
-
-    let adena = data.get(ADENA_ID).expect("adena");
-    assert!(adena.is_stackable);
+    let adena = data.get(ADENA_ID).unwrap();
     assert_eq!(adena.type2, TYPE2_MONEY);
-    assert!(!adena.is_equipable());
-
-    // Shots: the D-grade soulshot (1463) resolves to the SoulShots handler
-    // and carries its NORMAL visual skill; a graded weapon declares a shot
-    // count so it can charge (Java `Weapon._soulShotCount`).
-    let soulshot = data.get(1463).expect("item 1463 (Soulshot D)");
-    assert_eq!(soulshot.handler, ItemHandler::SoulShots);
-    assert!(soulshot.item_skills.iter().any(|&(id, _)| id == 2150));
-    assert_eq!(soulshot.crystal_type, CrystalType::D);
-    // Some real weapon must declare soulshots/spiritshots.
-    assert!(
-        data.weapon_shots.values().any(|&(ss, _)| ss > 0),
-        "a weapon declares a soulshot count"
-    );
-    assert!(
-        data.weapon_shots.values().any(|&(_, sps)| sps > 0),
-        "a weapon declares a spiritshot count"
-    );
-
-    assert!(data.by_id.len() > 5000);
+    assert!(adena.is_stackable && !adena.is_equipable());
+    assert_eq!((adena.attack_radius, adena.mp_consume), (40, 0));
+    assert_eq!(data.soulshot_count(ADENA_ID), 0);
+    assert!(adena.immediate_effect && !adena.ex_immediate_effect);
+    assert_eq!(adena.default_action, ActionType::SkillReduce);
+    assert_eq!(adena.etc_item_type, EtcItemType::Arrow);
 }
 
 /// Round 12: `handler` is an `EtcItem` field in Java (`EtcItem._handler`,
 /// `ItemHandler.getHandler(EtcItem)`), so an armor that declares one has none.
 #[test]
 fn only_an_etc_item_takes_its_handler() {
-    let data = dist::items();
-    let santa_hat = data.get(40329).expect("item 40329 (Santa Hat)");
-    assert_eq!(santa_hat.kind, ItemKind::Armor);
-    assert_eq!(
-        santa_hat.handler,
-        ItemHandler::None,
-        "the hat's `ItemSkills` handler is never read"
+    let data = parse_items(
+        r#"<item id="1" type="Armor"><set name="handler" val="ItemSkills" /></item>
+        <item id="2" type="EtcItem"><set name="handler" val="ItemSkills" /></item>
+        <item id="3" type="EtcItem"><set name="handler" val="Unheard" /></item>"#,
     );
-    assert_eq!(
-        data.get(736).map(|t| t.handler),
-        Some(ItemHandler::ItemSkills),
-        "an EtcItem keeps its handler"
-    );
+    let handler = |id| data.get(id).unwrap().handler;
+    assert_eq!(handler(1), ItemHandler::None);
+    assert_eq!(handler(2), ItemHandler::ItemSkills);
+    assert_eq!(handler(3), ItemHandler::None);
 }
 
+/// A capsule line needs its four numbers; its chance is kept in thousandths
+/// of a percent, and its enchant range is 0 by default.
 #[test]
 fn parses_extractable_pack_handler_and_capsules() {
-    let data = dist::items();
-    let pack = data
-        .get(15195)
-        .expect("item 15195 (Mage Class Equipment Set, 10-day)");
+    let data = parse_items(
+        r#"<item id="1" type="EtcItem">
+            <set name="handler" val="ExtractableItems" />
+            <set name="extractableCountMin" val="1" />
+            <set name="extractableCountMax" val="2" />
+            <capsuled_items>
+                <item id="10" min="1" max="3" chance="0.5" />
+                <item id="11" min="1" max="1" chance="100" minEnchant="7" maxEnchant="9" />
+                <item id="12" min="1" max="1" />
+            </capsuled_items>
+        </item>"#,
+    );
+    let pack = data.get(1).unwrap();
     assert_eq!(pack.handler, ItemHandler::ExtractableItems);
-    assert_eq!(pack.extractable_count_min, 0);
-    assert_eq!(pack.extractable_count_max, 0);
-    assert_eq!(pack.capsuled_items.len(), 9);
-    let robe = pack
+    assert_eq!(
+        (pack.extractable_count_min, pack.extractable_count_max),
+        (1, 2)
+    );
+    let capsules: Vec<_> = pack
         .capsuled_items
         .iter()
-        .find(|c| c.item_id == 15230)
-        .expect("Dark Crystal Robe pack entry");
-    assert_eq!(robe.min, 1);
-    assert_eq!(robe.max, 1);
-    assert_eq!(robe.chance, 100_000); // chance="100" -> (100.0 * 1000) as i32
-
-    let box_item = data
-        .get(23762)
-        .expect("item 23762 (High-grade Elixir Pack)");
-    assert_eq!(box_item.extractable_count_min, 1);
-    assert_eq!(box_item.extractable_count_max, 1);
+        .map(|c| (c.item_id, c.min, c.max, c.chance))
+        .collect();
+    assert_eq!(capsules, [(10, 1, 3, 500), (11, 1, 1, 100_000)]);
+    let enchants: Vec<_> = pack
+        .capsuled_items
+        .iter()
+        .map(|c| (c.min_enchant, c.max_enchant))
+        .collect();
+    assert_eq!(enchants, [(0, 0), (7, 9)]);
+    assert!(data.get(10).is_none(), "a capsule is no item of its own");
 }
 
-/// The datapack's transfer restrictions: *Mage Class Equipment Set
-/// (10-day)* (15195) is bound — untradable, undroppable, unsellable and
-/// time-limited — while an ordinary item declares none of the tags and so
-/// inherits Java's permissive defaults.
+/// The transfer flags are all on unless the item says otherwise.
 #[test]
 fn parses_bound_item_trade_flags() {
-    let data = dist::items();
-    let bound = data
-        .get(15195)
-        .expect("item 15195 (Mage Class Equipment Set, 10-day)");
-    assert!(!bound.is_dropable(), "is_dropable=false in the XML");
-    assert!(!bound.is_tradable(), "is_tradable=false in the XML");
-    assert!(!bound.is_sellable, "is_sellable=false in the XML");
-    assert!(bound.is_time_limited(), "time=14400 makes it expire");
-    // Storing and destroying stay available: a private warehouse takes
-    // untradable items, and nothing marks the box undestroyable.
+    let data = parse_items(
+        r#"<item id="1" type="EtcItem">
+            <set name="is_dropable" val="false" />
+            <set name="is_tradable" val="false" />
+            <set name="is_sellable" val="false" />
+            <set name="time" val="60" />
+        </item>
+        <item id="2" type="EtcItem"></item>
+        <item id="3" type="EtcItem">
+            <set name="is_questitem" val="true" />
+            <set name="is_depositable" val="true" />
+        </item>"#,
+    );
+    let bound = data.get(1).unwrap();
+    assert!(!bound.is_dropable() && !bound.is_tradable() && !bound.is_sellable);
+    assert!(bound.is_time_limited());
     assert!(bound.is_depositable(true), "a private warehouse takes it");
     assert!(!bound.is_depositable(false), "the clan warehouse does not");
     assert!(bound.is_destroyable(), "it can still be deleted");
 
-    // An ordinary item declares none of the tags → all defaults true.
-    let sword = data.get(1).expect("item 1 (Short Sword)");
-    assert!(sword.is_dropable());
-    assert!(sword.is_tradable());
-    assert!(sword.is_destroyable());
-    assert!(sword.is_depositable(false));
-    assert!(!sword.is_time_limited());
+    let plain = data.get(2).unwrap();
+    assert!(plain.is_dropable() && plain.is_tradable() && plain.is_sellable);
+    assert!(plain.is_destroyable() && plain.is_depositable(false));
+    assert!(!plain.is_time_limited());
 
-    // Quest items are never depositable (Java forces the flag off).
-    let quest = data
-        .all()
-        .find(|t| t.is_quest_item)
-        .expect("at least one quest item");
-    assert!(
-        !quest.is_depositable(true),
-        "quest items stay out of the WH"
-    );
+    // Java keeps a quest item out of every warehouse, whatever its tag.
+    let quest = data.get(3).unwrap();
+    assert_eq!(quest.type2, TYPE2_QUEST);
+    assert!(!quest.is_depositable(true));
 }
 
 #[test]
 fn parses_item_icons_with_fallback() {
-    let data = dist::items();
-    // Adena carries an explicit `<set name="icon">`.
-    assert_eq!(data.icon(57), "icon.etc_adena_i00");
-    // An unknown item falls back to the client question-mark (Java default).
-    assert_eq!(data.icon(-1), "icon.etc_question_mark_i00");
-    // `all()` yields the loaded catalog (Java `getAllItems`).
-    assert!(
-        data.all().any(|i| i.item_id == 57),
-        "adena is in the catalog"
+    let data = parse_items(
+        r#"<item id="1" type="EtcItem"><set name="icon" val="icon.coin" /></item>
+        <item id="2" type="EtcItem"></item>"#,
     );
+    assert_eq!(data.icon(1), "icon.coin");
+    // Java's default, for an item without one and for no item at all.
+    assert_eq!(data.icon(2), "icon.etc_question_mark_i00");
+    assert_eq!(data.icon(-1), "icon.etc_question_mark_i00");
 }
 
+/// The four `<stat>`s that are no [`Stat`] have fields of their own, an
+/// element's goes to the template's attributes, and an unknown one is dropped.
 #[test]
 fn parses_weapon_and_armor_stats() {
-    let data = dist::items();
-
-    // Short Sword (item 1): pAtk/mAtk/critRate/pAtkSpd + range/random-damage.
-    let sword = data.item_stats(1).expect("item 1 <stats>");
-    let get = |s: Stat| {
-        sword
-            .bonuses
-            .iter()
-            .find(|(st, _)| *st == s)
-            .map(|(_, v)| *v)
-    };
-    assert_eq!(get(Stat::PhysicalAttack), Some(8.0));
-    assert_eq!(get(Stat::MagicalAttack), Some(6.0));
-    assert_eq!(get(Stat::CriticalRate), Some(8.0));
-    assert_eq!(get(Stat::PhysicalAttackSpeed), Some(379.0));
-    assert_eq!(sword.atk_range, Some(40)); // pAtkRange (not a Stat)
-    assert_eq!(sword.random_damage, Some(10)); // randomDamage (not a Stat)
-
-    // Leather Boots (item 40): a single pDef contribution.
-    let boots = data.item_stats(40).expect("item 40 <stats>");
-    assert_eq!(boots.bonuses, vec![(Stat::PhysicalDefence, 19.0)]);
-
-    // Hoplon (item 628): a shield — sDef/rShld parsed into the shield fields
-    // (not the Stat bonus list), rEvas into the sum-add bonuses.
-    let hoplon = data.item_stats(628).expect("item 628 <stats>");
-    assert_eq!(hoplon.shield_def, Some(128));
-    assert_eq!(hoplon.shield_rate, Some(20));
-    assert_eq!(
-        hoplon
-            .bonuses
-            .iter()
-            .find(|(s, _)| *s == Stat::EvasionRate)
-            .map(|(_, v)| *v),
-        Some(-8.0)
+    use crate::model::stats::Element;
+    let data = parse_items(
+        r#"<item id="1" type="Weapon"><stats>
+            <stat type="pAtk">8</stat>
+            <stat type="critRate"> 4.5 </stat>
+            <stat type="pAtkRange">40</stat>
+            <stat type="randomDamage">10</stat>
+            <stat type="firePower">20</stat>
+            <stat type="unheardOf">1</stat>
+        </stats></item>
+        <item id="2" type="Armor"><stats>
+            <stat type="sDef">128</stat>
+            <stat type="rShld">20</stat>
+            <stat type="rEvas">-8</stat>
+        </stats></item>
+        <item id="3" type="EtcItem"></item>"#,
     );
+    let sword = data.item_stats(1).unwrap();
+    assert_eq!(
+        sword.bonuses,
+        [(Stat::PhysicalAttack, 8.0), (Stat::CriticalRate, 4.5)]
+    );
+    assert_eq!((sword.atk_range, sword.random_damage), (Some(40), Some(10)));
+    let mut fire = crate::model::attributes::ItemAttributes::default();
+    fire.set(Element::Fire, 20);
+    assert_eq!(data.get(1).unwrap().attributes, fire);
 
-    // Stackable/etc items with no <stats> have no side-map entry.
-    assert!(data.item_stats(ADENA_ID).is_none());
+    let shield = data.item_stats(2).unwrap();
+    assert_eq!(
+        (shield.shield_def, shield.shield_rate),
+        (Some(128), Some(20))
+    );
+    assert_eq!(shield.bonuses, [(Stat::EvasionRate, -8.0)]);
+    assert_eq!(shield.atk_range, None);
+    assert!(data.item_stats(3).is_none(), "no <stats>, no entry");
 }
 
-/// `Armor.set`: no item on this dist declares `armor_type` SHIELD, so every
-/// shield gets it from its left-hand body part; jewellery is TYPE2_ACCESSORY by
-/// the whole body-part value.
+/// `Armor.set`: a left-hand armor with no `armor_type` is a SHIELD, and
+/// jewellery is TYPE2_ACCESSORY by the whole body-part value.
 #[test]
 fn shields_and_jewellery_take_java_armor_types() {
-    let data = dist::items();
-    let shield = data.get(18).expect("Leather Shield 18");
-    assert_eq!(shield.body_part, SLOT_L_HAND);
-    assert_eq!(shield.type2, TYPE2_SHIELD_ARMOR);
-    assert_eq!(data.armor_type(18), ArmorType::Shield);
-    // A left-hand sigil keeps its declared type.
-    let sigils = data
-        .all()
-        .filter(|t| t.body_part == SLOT_L_HAND && data.armor_type(t.item_id) == ArmorType::Sigil)
-        .count();
-    assert!(sigils > 0, "sigils keep SIGIL");
-    let earring = data.get(112).expect("Apprentice's Earring 112");
-    assert_eq!(earring.body_part, SLOT_LR_EAR);
-    assert_eq!(
-        (earring.type1, earring.type2),
-        (TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_ACCESSORY)
+    let data = parse_items(
+        r#"<item id="1" type="Armor"><set name="bodypart" val="lhand" /></item>
+        <item id="2" type="Armor">
+            <set name="bodypart" val="lhand" /><set name="armor_type" val="SIGIL" />
+        </item>
+        <item id="3" type="Armor"><set name="bodypart" val="rear;lear" /></item>
+        <item id="4" type="Armor"><set name="bodypart" val="chest" /></item>
+        <item id="5" type="Weapon"><set name="bodypart" val="lhand" /></item>"#,
     );
-    assert_eq!(data.armor_type(112), ArmorType::None);
+    for (id, armor_type, type1, type2) in [
+        (1, ArmorType::Shield, TYPE1_SHIELD_ARMOR, TYPE2_SHIELD_ARMOR),
+        (2, ArmorType::Sigil, TYPE1_SHIELD_ARMOR, TYPE2_SHIELD_ARMOR),
+        (
+            3,
+            ArmorType::None,
+            TYPE1_WEAPON_RING_EARRING_NECKLACE,
+            TYPE2_ACCESSORY,
+        ),
+        (4, ArmorType::None, TYPE1_SHIELD_ARMOR, TYPE2_SHIELD_ARMOR),
+        (
+            5,
+            ArmorType::None,
+            TYPE1_WEAPON_RING_EARRING_NECKLACE,
+            TYPE2_WEAPON,
+        ),
+    ] {
+        let item = data.get(id).unwrap();
+        assert_eq!(data.armor_type(id), armor_type, "item {id}");
+        assert_eq!((item.type1, item.type2), (type1, type2), "item {id}");
+    }
+    assert_eq!(data.get(3).unwrap().body_part, SLOT_LR_EAR);
 }
 
 /// `Weapon.set`: `reduced_mp_consume` and `reduced_soulshot` are both
 /// "chance,count"; a ranged weapon with no `reuse_delay` gets 1500 ms.
 #[test]
 fn weapon_pairs_and_ranged_reuse_follow_weapon_set() {
-    let data = dist::items();
-    let eminence = data.get(4824).expect("Eminence Bow 4824");
-    assert_eq!(eminence.mp_consume, 3);
+    let data = parse_items(
+        r#"<item id="1" type="Weapon">
+            <set name="weapon_type" val="BOW" />
+            <set name="reduced_mp_consume" val="42,1" />
+            <set name="reduced_soulshot" val="19,2" />
+            <set name="reuse_delay" val="820" />
+        </item>
+        <item id="2" type="Weapon">
+            <set name="weapon_type" val="CROSSBOW" />
+            <set name="reduced_soulshot" val="19" />
+        </item>
+        <item id="3" type="Weapon"><set name="weapon_type" val="SWORD" /></item>"#,
+    );
+    let bow = data.get(1).unwrap();
     assert_eq!(
-        (
-            eminence.reduced_mp_consume_chance,
-            eminence.reduced_mp_consume
-        ),
+        (bow.reduced_mp_consume_chance, bow.reduced_mp_consume),
         (42, 1)
     );
-    let longbow = data.get(4827).expect("Dark Elven Longbow 4827");
+    assert_eq!((bow.reduced_soulshot_chance, bow.reduced_soulshot), (19, 2));
+    assert_eq!(bow.reuse_delay, 820, "a declared delay is kept");
+    let crossbow = data.get(2).unwrap();
+    assert_eq!(crossbow.reuse_delay, 1500, "undeclared ranged reuse");
     assert_eq!(
-        (longbow.reduced_soulshot_chance, longbow.reduced_soulshot),
-        (19, 2)
+        (crossbow.reduced_soulshot_chance, crossbow.reduced_soulshot),
+        (0, 0),
+        "a lone number is no pair"
     );
-    assert_eq!(longbow.reuse_delay, 820, "a declared delay is kept");
-    let shooter = data.get(38845).expect("Genuine Lindvior Shooter 38845");
-    assert_eq!(shooter.reuse_delay, 1500, "undeclared ranged reuse");
-    assert_eq!(data.get(1).map(|t| t.reuse_delay), Some(0), "melee stays 0");
+    assert_eq!(data.get(3).unwrap().reuse_delay, 0, "melee stays 0");
 }
 
 /// `isAttackWeapon` (default true), `useWeaponSkillsOnly` and
 /// `auto_destroy_time` (seconds × 1000).
 #[test]
 fn weapon_use_flags_and_auto_destroy_time() {
-    let data = dist::items();
-    assert!(data.is_attack_weapon(1), "Short Sword");
-    assert!(!data.is_attack_weapon(6529), "Corroded Baby Duck Rod");
-    assert!(!data.is_attack_weapon(9819), "Combat flag");
-    assert!(data.uses_weapon_skills_only(9819));
-    assert!(!data.uses_weapon_skills_only(6529));
-    assert_eq!(
-        data.auto_destroy_ms(9849),
-        Some(10_000),
-        "Fiery Demon Blood"
+    let data = parse_items(
+        r#"<item id="1" type="Weapon"></item>
+        <item id="2" type="Weapon">
+            <set name="isAttackWeapon" val="false" />
+            <set name="useWeaponSkillsOnly" val="true" />
+        </item>
+        <item id="3" type="EtcItem">
+            <set name="isAttackWeapon" val="false" />
+            <set name="auto_destroy_time" val="10" />
+        </item>"#,
     );
-    assert_eq!(data.auto_destroy_ms(57), None);
+    assert!(data.is_attack_weapon(1) && !data.uses_weapon_skills_only(1));
+    assert!(!data.is_attack_weapon(2) && data.uses_weapon_skills_only(2));
+    assert!(data.is_attack_weapon(3), "a weapon's key");
+    assert_eq!(data.auto_destroy_ms(3), Some(10_000));
+    assert_eq!(data.auto_destroy_ms(1), None);
 }
 
-/// `<capsuled_items>` keeps `minEnchant`/`maxEnchant` (default 0).
+/// Each `<conditions>` is a block of its own with its own message; it and a
+/// `<not>` hold one condition, `<and>` and `<or>` any number.
 #[test]
-fn capsuled_items_keep_enchant_range() {
-    let data = dist::items();
-    let pack = data.get(23087).expect("Enhanced Power Shirt Pack 23087");
-    let shirt = pack
-        .capsuled_items
-        .iter()
-        .find(|c| c.item_id == 23085)
-        .expect("Power Shirt - Event");
-    assert_eq!((shirt.min_enchant, shirt.max_enchant), (7, 7));
-    let plain = data.get(22599).expect("spiritshot pack 22599");
-    assert!(
-        plain
-            .capsuled_items
-            .iter()
-            .all(|c| c.min_enchant == 0 && c.max_enchant == 0)
+fn nesting_and_messages_of_conditions_survive_the_parse() {
+    let data = parse_items(
+        r#"<item id="1" type="Armor">
+            <conditions msgId="113" addName="1">
+                <and>
+                    <player races="HUMAN,ELF" />
+                    <not><player clanHall="-1" /></not>
+                    <or><player sex="1" /><player level="40" /></or>
+                </and>
+            </conditions>
+            <conditions msg="Not you."><target levelRange="21;85" /></conditions>
+        </item>
+        <item id="2" type="Armor">
+            <conditions><player sex="1" /><player level="40" /></conditions>
+        </item>
+        <item id="3" type="Armor">
+            <conditions msgId="113"><player unheardOf="1" /></conditions>
+        </item>"#,
     );
+    assert_eq!(
+        data.get(1).unwrap().pre_conditions,
+        [
+            ItemCondition {
+                node: Cond::And(vec![
+                    Cond::Race(vec![Race::Human, Race::Elf]),
+                    Cond::Not(Box::new(Cond::HasClanHall(vec![-1]))),
+                    Cond::Or(vec![Cond::Sex(1), Cond::Level(40)]),
+                ]),
+                message: CondMessage::Sm {
+                    id: 113,
+                    add_name: true
+                },
+            },
+            ItemCondition {
+                node: Cond::TargetLevelRange(21, 85),
+                message: CondMessage::Text("Not you.".into()),
+            },
+        ]
+    );
+    // Java's `getFirstChild()`: a second child of the block is not read.
+    assert_eq!(
+        data.get(2).unwrap().pre_conditions,
+        [ItemCondition {
+            node: Cond::Sex(1),
+            message: CondMessage::Silent,
+        }]
+    );
+    assert!(data.get(3).unwrap().pre_conditions.is_empty());
 }
 
 mod for_test_is_faithful {

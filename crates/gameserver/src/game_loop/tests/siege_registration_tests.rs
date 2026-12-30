@@ -624,19 +624,41 @@ fn a_non_owner_cannot_set_the_siege_time() {
     );
 }
 
-/// **`SiegeInfo` offers the hour list when the window is open** — the packet
-/// carries the extra hour entries instead of the single fixed date.
+/// **`SiegeInfo` offers the hour list while the window is open**: each
+/// `SIEGE_HOUR_LIST` hour on the day of the siege, in place of the date. Once
+/// the window closes the owner reads the fixed date.
 #[test]
 fn siege_info_offers_the_hour_list_when_open() {
-    use network::server_packets::siege_info;
-    let with_hours = siege_info(1, true, 0, "", "", 0, "", 500, 0, &[1000, 2000]);
-    let fixed = siege_info(1, true, 0, "", "", 0, "", 500, 0, &[]);
-    // Fixed = [date, 0] (2 i32); hours = [0, count, h1, h2] (4 i32): +8 bytes.
-    assert_eq!(
-        with_hours.len(),
-        fixed.len() + 8,
-        "two hour options add 2 ints"
-    );
+    let (mut world, mut rx) = world_with_castle_owner();
+    world.cfg.feature.siege_hour_list = vec![16, 20];
+    let day = 20_000 * DAY_MS;
+    let set = |world: &mut World, over: bool| {
+        let castle = world.castles.iter_mut().find(|c| c.id == CASTLE).unwrap();
+        castle.siege_date = day + 18 * HOUR_MS;
+        castle.time_registration_over = over;
+    };
+    // The packet's fields past the owner's and the current time.
+    let mut dates = |world: &World| -> Vec<i64> {
+        drain(&mut rx);
+        crate::game_loop::siege::list_register_clan(world, 5, LEADER, CASTLE);
+        let pkt = take_packet(&mut rx, 0xC9).expect("SiegeInfo sent");
+        let mut r = commons::network::PacketReader::new(&pkt[1..]);
+        assert_eq!(r.read_i32(), Some(CASTLE));
+        assert_eq!(r.read_i32(), Some(1), "the owner may set the time");
+        assert_eq!(r.read_i32(), Some(10), "the owning clan");
+        r.read_string().unwrap(); // clan name
+        r.read_string().unwrap(); // its leader
+        r.read_i32().unwrap(); // ally id
+        r.read_string().unwrap(); // ally name
+        r.read_i32().unwrap(); // now
+        std::iter::from_fn(|| r.read_i32().map(i64::from)).collect()
+    };
+
+    set(&mut world, false);
+    let at = |hour: i64| (day + hour * HOUR_MS) / 1000;
+    assert_eq!(dates(&world), [0, 2, at(16), at(20)], "no date, two hours");
+    set(&mut world, true);
+    assert_eq!(dates(&world), [at(18), 0], "the date, no hours");
 }
 
 // ---------------------------------------------------------------------------

@@ -398,20 +398,21 @@ fn an_immortal_failure_has_no_message() {
 fn failure_modes_normal_resets_blessed_keeps() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);
-    for step in 0..3 {
+    for step in 0..4 {
         enchant(&mut world, 0, 1001 + step, 0);
     }
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1003, "worked up to +3");
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1004, "worked up to +4");
 
-    // Roll 91 > 90 → failure. NORMAL: back to route base + failLevel (3).
-    enchant(&mut world, 0, 1004, 99);
+    // Roll 99, over the 90 % chance: failure. NORMAL: back to the route's
+    // step 3 (`enchantFailLevel`).
+    enchant(&mut world, 0, 1005, 99);
     assert_eq!(
         sub_of(&world, CASTER, SKILL),
         1003,
-        "NORMAL fail resets to the fail step"
+        "NORMAL fail drops to the fail step"
     );
 
-    // Push to +4, then fail a BLESSED: the step must survive.
+    // Back to +4, then fail a BLESSED: the step must survive.
     enchant(&mut world, 0, 1004, 0);
     assert_eq!(sub_of(&world, CASTER, SKILL), 1004);
     enchant(&mut world, 1, 1005, 99);

@@ -844,20 +844,6 @@ mod java {
         base
     }
 
-    /// `Formulas.calcEffectAbnormalTime`:
-    ///
-    /// ```java
-    /// int time = (skill == null) || skill.isPassive() || skill.isToggle() ? -1 : skill.getAbnormalTime();
-    /// if ((skill != null) && !skill.isStatic() && calcSkillMastery(caster, skill)) time *= 2;
-    /// ```
-    pub fn effect_abnormal_time(abnormal_time: i32, is_static: bool, mastery_procs: bool) -> i32 {
-        let mut time = abnormal_time;
-        if !is_static && mastery_procs {
-            time *= 2;
-        }
-        time
-    }
-
     // ---------------------------------------------------------------------
     // The roll family: the formulas that decide *whether* something happens.
     // Everything above answers "how much"; a wrong term there moves a number,
@@ -1985,31 +1971,6 @@ fn resurrect_restore_matches_java_across_the_band() {
                 "resurrect restore diverged: ours {ours}, Java {theirs} — base {base}, wit \
                  {wit_bonus}"
             );
-        }
-    }
-}
-
-/// **The abnormal-time sweep** (`calcEffectAbnormalTime`). Trivial arithmetic;
-/// the bug was that the port did not run it at all, so a Skill Mastery proc
-/// never doubled a buff's duration. Swept against the port's own composition,
-/// which is the shape `apply_continuous_effects` computes inline.
-#[test]
-fn effect_abnormal_time_matches_java_across_the_grid() {
-    for abnormal_time in [-1, 0, 15, 120, 1_200, 3_600] {
-        for is_static in [false, true] {
-            for mastery in [false, true] {
-                let ours = if !is_static && mastery {
-                    abnormal_time * 2
-                } else {
-                    abnormal_time
-                };
-                let theirs = java::effect_abnormal_time(abnormal_time, is_static, mastery);
-                assert_eq!(
-                    ours, theirs,
-                    "abnormal time diverged — time {abnormal_time}, static {is_static}, mastery \
-                     {mastery}"
-                );
-            }
         }
     }
 }

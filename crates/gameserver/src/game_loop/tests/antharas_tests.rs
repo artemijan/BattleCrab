@@ -200,20 +200,26 @@ fn the_third_beat_forks_a_second_social() {
     );
 }
 
-/// The forked social fires on its own, after the chain has moved on.
+/// The forked social fires on its own, 5.2 s after beat 3, when the chain has
+/// moved on to its next shots.
 #[test]
 fn the_forked_social_fires_independently() {
     let (mut world, _db, _l) = antharas_world();
     let mut rx = ingame_caster(&mut world, 1, 9960, 0, 0);
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
-    while rx.try_recv().is_ok() {}
+    crate::game_loop::npc::bosses::antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 2);
+    drain(&mut rx);
 
-    crate::game_loop::npc::bosses::antharas::handle_social(&mut world, ANTHARAS_OID);
-    assert_eq!(
-        drain_count(&mut rx, 0x27),
-        1,
-        "the second social went out by itself"
-    );
+    advance_ticks(&mut world, 51);
+    assert_eq!(drain_count(&mut rx, 0x27), 0, "not yet");
+    advance_ticks(&mut world, 1);
+    let second = network::server_packets::social_action(ANTHARAS_OID, 2);
+    let socials: Vec<Vec<u8>> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p[0] == 0x27)
+        .collect();
+    assert_eq!(socials.len(), 1);
+    assert_eq!(socials[0][..], second[..], "the second social, by itself");
 }
 
 /// The tail hands Antharas his AI back and **starts the minion waves** — so a
@@ -454,19 +460,22 @@ fn a_command_channel_enters_under_its_leader() {
     }
 }
 
-/// A full lair refuses before anything else is considered.
+/// A full lair refuses before anything else is considered: the player has no
+/// stone either, which is what he hears of while there is room.
 #[test]
 fn a_full_lair_refuses_immediately() {
     let (mut world, _db, _l) = gate_world();
     let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
-    give_stone(&mut world, LEADER);
 
-    assert_eq!(
-        crate::game_loop::npc::bosses::antharas::try_enter_with_occupancy(
-            &mut world, LEADER, LEADER, 200
-        ),
-        EntryVerdict::LairFull
-    );
+    for (inside, verdict) in [(199, EntryVerdict::NoStone), (200, EntryVerdict::LairFull)] {
+        assert_eq!(
+            crate::game_loop::npc::bosses::antharas::try_enter_with_occupancy(
+                &mut world, LEADER, LEADER, inside
+            ),
+            verdict,
+            "{inside} inside"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -707,9 +716,9 @@ fn a_second_hit_mid_cast_starts_nothing() {
         ..Default::default()
     });
     add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
-    for _ in 0..3 {
-        world.force_roll(0);
-    }
+    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
+    // No jitter, the threat decay, the tail's opening roll.
+    world.force_rolls([0, 0, 0]);
     crate::game_loop::npc::bosses::antharas::on_antharas_damage(
         &mut world,
         ANTHARAS_OID,
@@ -717,11 +726,11 @@ fn a_second_hit_mid_cast_starts_nothing() {
         500,
         true,
     );
-    while rx.try_recv().is_ok() {}
+    assert_eq!(casting_skill(&world, ANTHARAS_OID), Some(ANTH_TAIL));
+    drain(&mut rx);
 
-    for _ in 0..3 {
-        world.force_roll(0);
-    }
+    world.clear_forced_rolls();
+    world.force_rolls([0, 0, 0]);
     crate::game_loop::npc::bosses::antharas::on_antharas_damage(
         &mut world,
         ANTHARAS_OID,
@@ -731,6 +740,11 @@ fn a_second_hit_mid_cast_starts_nothing() {
     );
     let casts = drain_count(&mut rx, 0x48); // MagicSkillUse
     assert_eq!(casts, 0, "still casting the first");
+    assert_eq!(
+        world.forced_rolls_len(),
+        2,
+        "the hit's own jitter is rolled, but no target or skill is chosen"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1223,37 +1237,39 @@ fn give_mp(world: &mut World, oid: i32) {
     v.cur_mp = 100_000.0;
 }
 
-/// **Antharas heals harder the lower his health.** At 40% HP he is in the
-/// third band, so he self-casts regen skill 4240 — not the weakest (4125).
+/// **Antharas heals harder the lower his health**: he self-casts the
+/// regeneration of the quarter he is in. On a boundary he still has the weaker
+/// one (Java's `<`).
 #[test]
 fn antharas_heals_for_his_current_hp_band() {
-    let (mut world, _db, _l) = antharas_world();
-    fighting_antharas(&mut world);
-    add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
-    give_mp(&mut world, ANTHARAS_OID);
-    wound_to(&mut world, 0.4); // < 50%, ≥ 25% -> band 2 -> 4240
-    world.objects.add_components(
-        &ANTHARAS_OID,
-        BossCombat {
-            last_attack_tick: world.tick,
-            ..Default::default()
-        },
-    );
-    world.data.skill_data.insert_for_test(Skill {
-        id: 4240,
-        level: 1,
-        ..Default::default()
-    });
-    let before = world.scheduler.len();
+    for (fraction, skill) in [
+        (1.0, 4125),
+        (0.75, 4125),
+        (0.74, 4239),
+        (0.5, 4239),
+        (0.49, 4240),
+        (0.25, 4240),
+        (0.24, 4241),
+    ] {
+        let (mut world, _db, _l) = antharas_world();
+        fighting_antharas(&mut world);
+        add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
+        give_mp(&mut world, ANTHARAS_OID);
+        wound_to(&mut world, fraction);
+        for id in [4125, 4239, 4240, 4241] {
+            stub_skill(&mut world, id, 1);
+        }
+        let before = world.scheduler.len();
 
-    crate::game_loop::npc::bosses::antharas::handle_set_regen(&mut world, ANTHARAS_OID);
+        crate::game_loop::npc::bosses::antharas::handle_set_regen(&mut world, ANTHARAS_OID);
 
-    assert_eq!(
-        casting_skill(&world, ANTHARAS_OID),
-        Some(4240),
-        "cast the band-2 regeneration"
-    );
-    assert!(world.scheduler.len() > before, "the regen beat re-armed");
+        assert_eq!(
+            casting_skill(&world, ANTHARAS_OID),
+            Some(skill),
+            "at {fraction} of his health"
+        );
+        assert!(world.scheduler.len() > before, "the regen beat re-armed");
+    }
 }
 
 /// The regen beat stops with Antharas's death.
@@ -1417,6 +1433,12 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
     assert_eq!(state(&world).count, 9);
 }
 
+/// Where an NPC's walk leads, if it is on one.
+fn walking_to(world: &World, oid: i32) -> Option<(i32, i32)> {
+    let Movement(m) = world.objects.get_component::<Movement>(&oid)?;
+    Some((m.dest_x, m.dest_y))
+}
+
 /// `START_MOVE` walks Antharas to his fighting point rather than placing him
 /// there, and names a hero within 4000 to the nest.
 #[test]
@@ -1448,14 +1470,15 @@ fn start_move_walks_and_names_a_hero() {
 
     crate::game_loop::npc::bosses::antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 5);
 
-    let p = *world
-        .objects
-        .get_component::<Position>(&ANTHARAS_OID)
-        .unwrap();
-    assert_ne!(
-        (p.x, p.y),
-        (179_011, 114_871),
-        "not teleported to the end point"
+    assert_eq!(
+        pos(&world, ANTHARAS_OID),
+        (181_323, 114_850),
+        "not placed at the end point"
+    );
+    assert_eq!(
+        walking_to(&world, ANTHARAS_OID),
+        Some((179_011, 114_871)),
+        "but on his way there"
     );
     let hero_line = 1_000_520i32.to_le_bytes();
     assert!(
@@ -1698,6 +1721,10 @@ fn the_sandstorm_walk_takes_his_ai_away() {
 
     assert_eq!(storm(&world).state, SANDSTORM_WALKING);
     assert!(world.objects.has_component::<CoreAiDisabled>(&ANTHARAS_OID));
+    assert_eq!(
+        walking_to(&world, ANTHARAS_OID),
+        Some((FEAR_POINT.0, FEAR_POINT.1))
+    );
     assert!(pending(
         &world,
         &ScheduledTask::AntharasFearMoveTimeover {

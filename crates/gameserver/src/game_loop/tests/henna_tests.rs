@@ -573,13 +573,17 @@ fn a_premium_dye_needs_a_second_class() {
 
     henna::handle_equip(&mut world, 1, PREMIUM_DYE_ID);
 
-    let slots = world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
-    assert_eq!(slots, [None; 4]);
-    let out = drain(&mut rx);
-    assert!(!has_sm(
-        &out,
-        server_packets::sm_ids::THE_SYMBOL_CANNOT_BE_DRAWN
-    ));
+    let slots = |world: &World| world.objects.get_component::<HennaSlots>(&3001).unwrap().0;
+    assert_eq!(slots(&world), [None; 4]);
+    assert_eq!(count_of_item(&world, 3001, DYE_ITEM), 5, "no dye is taken");
+    let opcodes: Vec<u8> = drain(&mut rx).iter().map(|p| p[0]).collect();
+    assert_eq!(opcodes, [server_packets::opcodes::ACTION_FAIL]);
+
+    // The class is all that was missing.
+    set_class(&mut world, 3001, GLADIATOR);
+    henna::handle_equip(&mut world, 1, PREMIUM_DYE_ID);
+    assert_eq!(slots(&world), [None, None, None, Some(PREMIUM_DYE_ID)]);
+    assert_eq!(count_of_item(&world, 3001, DYE_ITEM), 4);
 }
 
 /// `addHenna`'s slot rules: a regular dye never takes the 4th slot, and a

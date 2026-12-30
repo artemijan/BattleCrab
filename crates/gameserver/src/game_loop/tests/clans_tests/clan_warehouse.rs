@@ -2,89 +2,85 @@
 
 use super::*;
 
-/// Clan warehouse: a shared container. The leader deposits (persisted), an
-/// unprivileged member is denied the withdraw window, and the leader withdraws.
+/// Who may take items out of the clan warehouse is decided by
+/// `SendWareHouseWithDrawList`, not by the window (any member with the
+/// warehouse privilege may look): with `AltMembersCanWithdrawFromClanWH` off
+/// only the leader, with it on whoever holds the privilege.
 #[test]
-fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
-    use crate::game_loop::commerce::warehouse;
-    use data::model::clan::Clan;
+fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() {
     use data::model::components::commerce::ActiveWarehouse;
+    use network::server_packets::sm_ids::ITEMS_LEFT_AT_THE_CLAN_HALL_WAREHOUSE_CAN_ONLY_BE_RETRIEVED_BY_THE_CLAN_LEADER_DO_YOU_WANT_TO_CONTINUE as LEADER_ONLY;
+    const CLAN: i32 = 0x7000_0009;
+    const LEADER: i32 = 3001;
+    const MEMBER: i32 = 3002;
+    const STACK: i32 = 0x4100_0001;
+
     let (mut world, _tx, _db_rx, _lrx) = admin_world();
-    let _leader_rx = ingame_player_access(&mut world, 1, 3001, 0);
-    let _member_rx = ingame_player_access(&mut world, 2, 3002, 0);
-
-    let clan_id = 0x7000_0009;
-    world.clans.insert(
-        clan_id,
-        Clan {
-            id: clan_id,
-            name: "WhGate".into(),
-            leader_id: 3001,
-            level: 1,
-            reputation_score: 0,
-            castle_id: 0,
-            members: vec![clan_member_p(3001), clan_member_p(3002)],
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
-            char_penalty_expiry_time: 0,
-            dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
-            new_leader_id: 0,
-            sub_pledges: Default::default(),
-            ally_id: 0,
-            ally_name: String::new(),
-            ally_penalty_expiry_time: 0,
-            ally_penalty_type: 0,
-            blood_oath_count: 0,
-            crest_id: 0,
-            crest_large_id: 0,
-            ally_crest_id: 0,
-            variables: Default::default(),
-            mastery_skill_tasks: Vec::new(),
-            blood_alliance_count: 0,
-        },
-    );
-    for oid in [3001, 3002] {
-        world
-            .objects
-            .get_component_mut::<Player>(&oid)
-            .unwrap()
-            .clan_id = clan_id;
-    }
-    // 3002 holds the view-warehouse privilege: enough to open the window,
-    // not to take anything out of it on this dist.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .clan_privs = model::clan::ALL_CLAN_PRIVILEGES;
-    world
-        .objects
-        .get_component_mut::<Player>(&3002)
-        .unwrap()
-        .clan_privs = model::clan::CL_VIEW_WAREHOUSE;
-
-    let opened = |world: &mut World, client: u32, oid: i32| {
-        world.objects.remove_component::<ActiveWarehouse>(&oid);
-        warehouse::open_clan(world, client, oid, true);
-        world.objects.has_component::<ActiveWarehouse>(&oid)
+    insert_adena_template(&mut world);
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let mut member_rx = ingame_player_access(&mut world, 2, MEMBER, 0);
+    let mut clan = test_clan(CLAN, LEADER);
+    clan.members = vec![clan_member_p(LEADER), clan_member_p(MEMBER)];
+    clan.warehouse
+        .0
+        .add_item(&world.data.item_data, STACK, 57, 500);
+    world.clans.insert(CLAN, clan);
+    let set_privs = |world: &mut World, privs: i32| {
+        let p = world.objects.get_component_mut::<Player>(&MEMBER).unwrap();
+        p.clan_id = CLAN;
+        p.clan_privs = privs;
     };
+    set_privs(&mut world, model::clan::CL_VIEW_WAREHOUSE);
+    stand_at_warehouse_keeper(&mut world, MEMBER, NPC_OID);
 
-    // Shipped: `AltMembersCanWithdrawFromClanWH = False` → leader only.
+    // Looking needs only the privilege, whatever the key says.
     assert!(!world.cfg.character.alt_members_can_withdraw_from_clan_wh);
-    assert!(opened(&mut world, 1, 3001), "the leader may withdraw");
-    // `ClanWarehouse` (WithdrawC) asks only for the warehouse privilege, so
-    // the member sees what is stored; taking it is what the key gates, in
-    // `SendWareHouseWithDrawList`.
+    drain(&mut member_rx);
+    warehouse::open_clan(&mut world, 2, MEMBER, true);
     assert!(
-        opened(&mut world, 2, 3002),
+        has_opcode(
+            &drain(&mut member_rx),
+            server_packets::opcodes::WAREHOUSE_WITHDRAW_LIST
+        ),
         "a privileged member may look while the key is off"
     );
+    assert!(world.objects.has_component::<ActiveWarehouse>(&MEMBER));
 
-    // Turned on: the privilege becomes the gate instead.
+    // The member asks for 200 of the 500: what was said, and what is where.
+    let mut withdraw = |world: &mut World| {
+        world.tick += 20; // past the transaction flood protector
+        let mut w = PacketWriter::new();
+        w.write_u8(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST);
+        w.write_i32(1);
+        w.write_i32(STACK);
+        w.write_i64(200);
+        on_packet(world, 2, w.into_bytes());
+        (
+            has_sm(&drain(&mut member_rx), LEADER_ONLY),
+            world.clans[&CLAN].warehouse.0.count_of(57),
+            count_of_item(world, MEMBER, 57),
+        )
+    };
+    assert_eq!(
+        withdraw(&mut world),
+        (true, 500, 0),
+        "key off: the leader alone, and the member is told so"
+    );
+
     world.cfg.character.alt_members_can_withdraw_from_clan_wh = true;
-    assert!(opened(&mut world, 2, 3002), "…and may once the key is on");
+    set_privs(&mut world, 0);
+    assert_eq!(
+        withdraw(&mut world),
+        (false, 500, 0),
+        "key on, no privilege: a silent refusal"
+    );
+
+    set_privs(&mut world, model::clan::CL_VIEW_WAREHOUSE);
+    assert_eq!(
+        withdraw(&mut world),
+        (false, 300, 200),
+        "key on and the privilege: the 200 change hands"
+    );
 }
 
 #[test]

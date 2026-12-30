@@ -55,14 +55,17 @@ fn set_func_with_a_short_purse_takes_nothing() {
 }
 
 /// Java's `goto` gate requires two more tokens; a short bypass gets the
-/// refusal page.
+/// refusal page, not the "not activated" one of a function not rented.
 #[test]
 fn goto_without_a_location_is_refused() {
     let (mut world, mut rx) = owner_at_chamberlain();
     drain(&mut rx);
     chamberlain(&mut world, "goto tel1");
-    assert!(
-        served_html(&mut rx).is_some(),
-        "the refusal page is served (the port used to answer nothing)"
-    );
+    let page = served_html(&mut rx).expect("the refusal page is served");
+    assert!(page.contains("You are not authorized"), "{page}");
+
+    // With both tokens the gate lets him by, and the missing rental answers.
+    chamberlain(&mut world, "goto tel1 0");
+    let page = served_html(&mut rx).expect("a page is served");
+    assert!(page.contains("has not been activated"), "{page}");
 }

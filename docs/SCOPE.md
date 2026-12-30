@@ -50,5 +50,3 @@ In `crates/tools/tests/`:
 - `deferral_markers_match_the_recorded_inventory` lists every `TODO(<tag>)` in
   the code, today none. It fails when one is added or removed without updating
   the list.
-- `persistence_census.rs` lists the tables and columns Java writes and this
-  server does not.

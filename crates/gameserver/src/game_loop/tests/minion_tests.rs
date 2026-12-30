@@ -161,18 +161,33 @@ fn a_dead_leader_spawns_nothing() {
 // ---------------------------------------------------------------------------
 // Respawn.
 
+/// One of the leader's minions dies and its corpse decays (a respawn task
+/// leaves a minion that is still in the world alone); ten minutes go by, twice
+/// the raid respawn delay. Returns whether a respawn was scheduled.
+fn lose_a_minion(world: &mut World) -> bool {
+    world.cfg.npc.raid_minion_respawn_time = 300_000;
+    let victim = minions_of(world, LEADER_OID)[0];
+    kill(world, victim);
+    crate::game_loop::npc::minions::on_minion_die(world, victim);
+    let scheduled = world.scheduler.pending_tasks_for_test().iter().any(|t| {
+        matches!(
+            t,
+            crate::game_loop::scheduler::ScheduledTask::MinionRespawn { .. }
+        )
+    });
+    crate::game_loop::npc::death::on_decay(world, victim);
+    advance_ticks(world, 6000);
+    scheduled
+}
+
 #[test]
 fn an_ordinary_leaders_minion_does_not_come_back() {
     // Java: `respawnTime < 0 ? (isRaid ? cfg : 0) : respawnTime` — a non-raid
     // leader's minions are gone for good.
     let (mut world, _db, _l) = minion_world();
     place_leader(&mut world, LEADER_ID);
-    let victim = minions_of(&mut world, LEADER_OID)[0];
-    kill(&mut world, victim);
 
-    crate::game_loop::npc::minions::on_minion_die(&mut world, victim);
-    advance_ticks(&mut world, 6000); // 10 min, well past any raid timer
-
+    assert!(!lose_a_minion(&mut world), "no respawn is scheduled");
     assert_eq!(
         minions_of(&mut world, LEADER_OID).len(),
         2,
@@ -234,12 +249,8 @@ fn a_custom_zero_override_beats_the_raid_default() {
         0,
     );
     crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
-    let victim = minions_of(&mut world, LEADER_OID)[0];
-    kill(&mut world, victim);
 
-    crate::game_loop::npc::minions::on_minion_die(&mut world, victim);
-    advance_ticks(&mut world, 6000);
-
+    assert!(!lose_a_minion(&mut world), "no respawn is scheduled");
     assert_eq!(
         minions_of(&mut world, LEADER_OID).len(),
         1,
@@ -261,13 +272,9 @@ fn no_respawn_once_the_leader_is_dead() {
         0,
     );
     crate::game_loop::npc::minions::spawn_minions(&mut world, LEADER_OID);
-    let victim = minions_of(&mut world, LEADER_OID)[0];
-    kill(&mut world, victim);
     kill(&mut world, LEADER_OID);
 
-    crate::game_loop::npc::minions::on_minion_die(&mut world, victim);
-    advance_ticks(&mut world, 6000);
-
+    assert!(!lose_a_minion(&mut world), "no respawn is scheduled");
     assert_eq!(
         minions_of(&mut world, LEADER_OID).len(),
         1,

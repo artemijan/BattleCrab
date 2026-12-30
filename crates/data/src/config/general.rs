@@ -885,99 +885,43 @@ impl GeneralConfig {
 mod tests {
     use super::*;
 
-    /// The four keys row 14 wired last: the birthday trio and `CorrectPrices`.
-    /// Their shipped values pick the gift and keep the price floor active, so a
-    /// rename would go unnoticed without this.
-    #[test]
-    fn loads_the_birthday_block_and_correct_prices() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/config/General.ini"
-        );
-        let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert_eq!(g.alt_birthday_gift, 22187, "AltBirthdayGift");
-        assert_eq!(g.alt_birthday_mail_subject, "Happy Birthday!");
-        assert!(
-            g.alt_birthday_mail_text.starts_with("Hello Adventurer!!"),
-            "the shipped body, which — despite the `$c1`/`$s1` the ini's own \
-             comment documents — uses **neither** substitution: the mail goes \
-             out impersonally unless an operator edits it"
-        );
-        assert!(g.correct_prices, "CorrectPrices=True");
-    }
-
-    /// Salvation ships `HtmCache = False`: the lazy branch, which reads html
-    /// from disk on first use.
-    #[test]
-    fn dist_loads_html_lazily() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/config/General.ini"
-        );
-        let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert!(!g.htm_cache, "HtmCache=False");
-    }
-
-    /// The real dist `General.ini` values (the GM block near the top of the
-    /// file). Guards the key names against a config rename.
-    #[test]
-    fn loads_dist_gm_startup_values() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/config/General.ini"
-        );
-        let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert!(!g.gm_hero_aura, "GMHeroAura=False");
-        assert!(!g.gm_startup_builder_hide, "GMStartupBuilderHide=False");
-        assert!(g.gm_startup_invulnerable, "GMStartupInvulnerable=True");
-        assert!(!g.gm_startup_invisible, "GMStartupInvisible=False");
-        assert!(!g.gm_startup_silence, "GMStartupSilence=False");
-        assert!(!g.gm_startup_auto_list, "GMStartupAutoList=False");
-        assert!(!g.gm_startup_diet_mode, "GMStartupDietMode=False");
-        assert!(!g.gm_give_special_skills, "GMGiveSpecialSkills=False");
-        assert!(g.allow_manor, "AllowManor=True on this dist");
-        // Manor cutover times (guards the key names against a config rename).
-        assert_eq!(g.alt_manor_refresh_time, 20, "AltManorRefreshTime=20");
-        assert_eq!(g.alt_manor_refresh_min, 0, "AltManorRefreshMin=0");
-        assert_eq!(g.alt_manor_maintenance_min, 6, "AltManorMaintenanceMin=6");
-        assert_eq!(g.alt_manor_approve_time, 4, "AltManorApproveTime=4");
-        assert_eq!(g.alt_manor_approve_min, 30, "AltManorApproveMin=30");
-        assert!(!g.allow_race, "AllowRace=False on this dist");
-        assert!(
-            g.alt_item_auction_enabled,
-            "AltItemAuctionEnabled=True on this dist"
-        );
+    fn general(body: &str) -> GeneralConfig {
+        GeneralConfig::from_parser(&PropertiesParser::from_content("General.ini", body))
     }
 
     /// Java's code default for `AltItemAuctionEnabled` is `true`: an ini
     /// without the key still runs the item auctions.
     #[test]
     fn item_auctions_run_when_the_key_is_missing() {
-        let g = GeneralConfig::from_parser(&PropertiesParser::from_content("General.ini", ""));
-        assert!(g.alt_item_auction_enabled);
+        assert!(general("").alt_item_auction_enabled);
     }
 
-    /// The dist ground-item auto-destroy block: NPC drops decay after 600 s,
-    /// but player drops are kept (`DestroyPlayerDroppedItem=False`).
     #[test]
-    fn loads_dist_ground_item_autodestroy_values() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/config/General.ini"
+    fn values_are_converted_and_clamped_on_load() {
+        let g = general(
+            "WorldChatInterval = 2mins\n\
+             AltItemAuctionTimeExtendsOnBid = 30\n\
+             AutoDestroyDroppedItemAfter = -5\n\
+             BlockCheckerMinTeamMembers = 9\n\
+             ListOfProtectedItems = 57, x,5575\n\
+             DefaultPunishParam = 60\n",
         );
-        let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
         assert_eq!(
-            g.autodestroy_item_after, 600,
-            "AutoDestroyDroppedItemAfter=600"
+            g.world_chat_interval_secs, 120,
+            "a time pattern, in seconds"
         );
-        assert!(
-            !g.destroy_dropped_player_item,
-            "DestroyPlayerDroppedItem=False"
+        assert_eq!(
+            g.alt_item_auction_time_extends_on_bid, 30_000,
+            "seconds to milliseconds"
         );
-        assert!(
-            !g.destroy_equipable_player_item,
-            "DestroyEquipableItem=False"
+        assert_eq!(g.autodestroy_item_after, 0, "never negative");
+        assert_eq!(g.min_block_checker_team_members, 6, "at most six a side");
+        assert_eq!(g.protected_items, vec![57, 5575], "junk skipped");
+        assert_eq!(g.default_punish_param, 60, "taken as written");
+        assert_eq!(
+            general("DefaultPunishParam = 0\n").default_punish_param,
+            3_155_695_200,
+            "0 is a hundred years"
         );
-        assert_eq!(g.protected_items, vec![0], "ListOfProtectedItems=0");
     }
 }

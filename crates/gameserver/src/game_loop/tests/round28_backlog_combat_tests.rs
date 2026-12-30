@@ -309,9 +309,22 @@ fn a_pet_weapon_adds_to_the_pet_bases() {
         crate::game_loop::combat::attack::active_weapon_id(&world, pet),
         PET_FANG
     );
-    assert!(after.p_atk > before.p_atk, "P.Atk base + 16");
-    assert!(after.m_atk > before.m_atk, "M.Atk base + 14");
-    assert!(after.p_atk_spd > before.p_atk_spd, "P.Atk speed base + 277");
+    // The bases go through the finalizers: `(level + 89) / 100` is 0.9 at
+    // level 1, M.Atk takes its 2.2072nd power, and the critical rate is ×10.
+    let near = |got: f64, want: f64| (got - want).abs() < 1e-6;
+    assert!(
+        near(after.p_atk - before.p_atk, 16.0 * 0.9),
+        "P.Atk base + 16"
+    );
+    assert!(
+        near(after.m_atk - before.m_atk, 14.0 * 0.9f64.powf(2.2072)),
+        "M.Atk base + 14"
+    );
+    assert_eq!(after.p_atk_spd, before.p_atk_spd + 277);
+    assert!(
+        near(after.crit_hit - before.crit_hit, 80.0),
+        "critical rate base + 8"
+    );
     assert_eq!(after.atk_range, before.atk_range + 40);
     assert_eq!(after.random_dmg, before.random_dmg + 10);
     assert_eq!(

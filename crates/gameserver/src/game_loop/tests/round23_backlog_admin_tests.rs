@@ -236,26 +236,35 @@ fn punishment_add_refuses_the_gameservers_address() {
     );
 }
 
-/// A beat from an earlier wave chain does nothing once a new chain is armed.
+/// A beat from an earlier wave chain does nothing once a new chain is armed;
+/// the new chain's own beat calls its pair.
 #[test]
 fn a_stale_antharas_wave_beat_spawns_nothing() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
-    let boss = 8_610_001;
-    world.objects.spawn(boss, ());
-    world.tick = 100;
-    antharas::begin_waves(&mut world, boss);
-    world.tick = 200;
-    antharas::begin_waves(&mut world, boss);
-    antharas::handle_wave_beat(&mut world, boss, 100);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<antharas::AntharasMinions>(&boss)
-            .unwrap()
-            .count,
+    let boss = NPC_OID + 120;
+    register_npc_hp(&mut world, antharas::BEHEMOTH, "Monster", 85, 10_000.0);
+    add_test_npc(
+        &mut world,
+        boss,
+        antharas::ANTHARAS,
+        "GrandBoss",
+        85,
         0,
+        0,
+        0,
+    );
+    antharas::begin_waves(&mut world, boss);
+    advance_ticks(&mut world, 100);
+    antharas::begin_waves(&mut world, boss);
+
+    // Five minutes from the first chain's start, and from the second's.
+    advance_ticks(&mut world, 2900);
+    assert!(
+        world.npcs_with_id(antharas::BEHEMOTH).is_empty(),
         "the old chain's beat is inert"
     );
+    advance_ticks(&mut world, 100);
+    assert_eq!(world.npcs_with_id(antharas::BEHEMOTH).len(), 1);
 }
 
 /// `//setclass` removes every skill and re-runs `rewardSkills`: a skill the

@@ -267,7 +267,8 @@ fn the_duel_panel_ignores_an_mp_only_change() {
 // ---------------------------------------------------------------------------
 
 /// `RequestAlchemyTryMixCube`: an object id the bag does not hold ends the
-/// request with no answer (Java returns before any `ExTryMixCube`).
+/// request with no answer (Java returns before any `ExTryMixCube`). Once the
+/// bag holds it, the same request is answered.
 #[test]
 fn the_cube_does_not_answer_for_an_item_not_held() {
     const ME: i32 = 8401;
@@ -296,10 +297,13 @@ fn the_cube_does_not_answer_for_an_item_not_held() {
         .to_le_bytes()
         .to_vec();
     packet.extend_from_slice(&w.into_bytes());
-    game_loop::client::dispatch::on_ex_packet(&mut world, 1, &packet);
-    assert!(
-        !drain(&mut rx)
+    let mut answered = |world: &mut World| {
+        game_loop::client::dispatch::on_ex_packet(world, 1, &packet);
+        drain(&mut rx)
             .iter()
             .any(|p| is_ex(p, opcodes::EX_TRY_MIX_CUBE))
-    );
+    };
+    assert!(!answered(&mut world));
+    give_item(&mut world, ME, 0x7777_7777, 57, 1);
+    assert!(answered(&mut world));
 }

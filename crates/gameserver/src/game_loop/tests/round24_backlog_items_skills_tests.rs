@@ -229,35 +229,41 @@ fn magic_critical_rate_is_parsed() {
     assert_eq!(s.magic_critical_rate, 5.0);
 }
 
-/// `BuffInfo.setInUse(true)`: a buff restored at login (`hideStartMessage`)
-/// that comes back into use says nothing.
+/// `BuffInfo.setInUse(true)`: a buff coming back into use is felt again, but
+/// one restored at login (`hideStartMessage`) says nothing.
 #[test]
 fn a_restored_buff_coming_back_into_use_is_not_felt() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world.data.skill_data.insert_for_test(Skill {
-        id: 9_241,
-        name: "Restored".into(),
-        ..Default::default()
-    });
-    let mut buff = ActiveBuff::passive_pump(9_241, 1, Vec::new());
-    buff.passive = false;
-    buff.hide_start_message = true;
-    world
-        .objects
-        .get_component_mut::<data::model::components::skills::Buffs>(&PLAYER)
-        .unwrap()
-        .0
-        .push(buff);
-    drain(&mut rx);
-    // Hidden before, in use now: `setInUse(true)`.
-    crate::game_loop::skills::effects::notify_buff_list_change(
-        &world,
-        PLAYER,
-        &[(9_241, 1, false, true, 0, 0)],
-        None,
-    );
-    assert!(!has_sm(&drain(&mut rx), sm_ids::S1_S_EFFECT_CAN_BE_FELT));
+    for restored in [false, true] {
+        let (mut world, ..) = test_world();
+        let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+        world.data.skill_data.insert_for_test(Skill {
+            id: 9_241,
+            name: "Restored".into(),
+            ..Default::default()
+        });
+        let mut buff = ActiveBuff::passive_pump(9_241, 1, Vec::new());
+        buff.passive = false;
+        buff.hide_start_message = restored;
+        world
+            .objects
+            .get_component_mut::<data::model::components::skills::Buffs>(&PLAYER)
+            .unwrap()
+            .0
+            .push(buff);
+        drain(&mut rx);
+        // Hidden before, in use now: `setInUse(true)`.
+        crate::game_loop::skills::effects::notify_buff_list_change(
+            &world,
+            PLAYER,
+            &[(9_241, 1, false, true, 0, 0)],
+            None,
+        );
+        assert_eq!(
+            has_sm(&drain(&mut rx), sm_ids::S1_S_EFFECT_CAN_BE_FELT),
+            !restored,
+            "restored at login: {restored}"
+        );
+    }
 }
 
 /// `Player.findFistsWeaponItem`: the fist template by class id.
@@ -270,10 +276,36 @@ fn fists_map_by_class() {
     assert_eq!(ItemData::fists_item_id(200), 246);
 }
 
-/// NpcData parsed against the skills keeps every dist template's list.
+/// `NpcData.parse`: a `<skillList>` row whose skill SkillData lacks is skipped
+/// (`skill not found`), so a repeated id keeps the level that exists. Without
+/// the skills to check against, the last row wins and the unknown one stays.
 #[test]
-fn npc_skill_lists_parse_against_the_skills() {
-    let data = dist::game_data();
-    let t = data.npc_data.get(15000).unwrap();
-    assert!(t.skill_list.contains(&(11836, 101)));
+fn an_npc_skill_row_without_its_skill_is_skipped() {
+    use data::npc_data::{NPCS_DIR, NpcData};
+    const NPC: i32 = 41_240;
+    let mut skills = data::skill_data::SkillData::empty();
+    skills.insert_for_test(Skill {
+        id: 9_242,
+        level: 2,
+        ..Default::default()
+    });
+    let xml = format!(
+        r#"<list><npc id="{NPC}" level="1" type="Monster" name="Caster"><skillList>
+            <skill id="9242" level="2" />
+            <skill id="9242" level="1" />
+            <skill id="9243" level="1" />
+        </skillList></npc></list>"#
+    );
+    let (checked, unchecked) =
+        super::effect_scope_tests::with_datapack_file("npc_skill_rows", NPCS_DIR, &xml, |root| {
+            (
+                NpcData::load_with_skills(root, false, &skills, false),
+                NpcData::load_from_with(root, false),
+            )
+        });
+    assert_eq!(checked.get(NPC).unwrap().skill_list, [(9_242, 2)]);
+    assert_eq!(
+        unchecked.get(NPC).unwrap().skill_list,
+        [(9_242, 1), (9_243, 1)]
+    );
 }

@@ -195,13 +195,14 @@ fn the_pledge_pane_writes_the_clan_rank() {
 #[test]
 fn the_status_pane_exp_fraction_is_a_float_division() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
-    let this = world.data.experience.exp_for_level(40);
-    let next = world.data.experience.exp_for_level(41);
-    let span = next - this;
+    // Level 40 starts at 1,000 exp and level 41 three points later.
+    let mut table = vec![0; 40];
+    table.extend([1_000, 1_003]);
+    world.data.experience = data::ExperienceData::from_table(table, 41).into();
     {
         let p = world.objects.get_component_mut::<Player>(&TARGET).unwrap();
         p.level = 40;
-        p.exp = this + span / 3;
+        p.exp = 1_001;
     }
     drain(&mut rx);
     gm_command(&mut world, &format!("P{TARGET}"), 1);
@@ -219,12 +220,8 @@ fn the_status_pane_exp_fraction_is_a_float_division() {
     }
     r.read_i64();
     let written = f64::from_le_bytes(r.read_bytes(8).unwrap().try_into().unwrap());
-    let expected = if span > 0 {
-        f64::from((span / 3) as f32 / span as f32)
-    } else {
-        0.0
-    };
-    assert_eq!(written.to_bits(), expected.to_bits());
+    // `(float) 1 / 3`, not the double 0.333…33.
+    assert_eq!(written.to_bits(), 0.3333333432674408_f64.to_bits());
 }
 
 // --- SendBypassBuildCmd -----------------------------------------------------

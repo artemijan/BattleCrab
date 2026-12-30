@@ -1529,121 +1529,118 @@ mod tests {
         );
     }
 
-    /// `isSkillAllowed`, against the **real dist trees** rather than a
-    /// fixture — the point of the check is what the shipped data does and does
-    /// not contain, which a synthetic tree cannot tell you.
-    ///
-    /// Human Fighter (class 0) is the subject. `Power Strike` (3) is its own,
-    /// and 8 is a made-up id no tree carries.
-    #[test]
-    fn is_skill_allowed_accepts_the_class_tree_and_refuses_what_no_tree_grants() {
-        let trees = dist::skill_trees();
-        let skills = dist::skills();
-        let max = |id: i32| skills.max_level(id);
-
-        assert!(
-            trees.is_skill_allowed(0, Some(Race::Human), false, 3, 1, max(3)),
-            "Power Strike is a Human Fighter class skill"
-        );
-        assert!(
-            !trees.is_skill_allowed(0, Some(Race::Human), false, 1000, 1, max(1000)),
-            "a skill no tree on this dist grants is refused"
-        );
+    /// [`SkillTreeData::load_from`] over one made-up tree file.
+    fn load_trees(name: &str, xml: &str) -> SkillTreeData {
+        let root = std::env::temp_dir().join(format!("l2r_trees_{name}_{}", std::process::id()));
+        let dir = root.join(SKILL_TREES_DIR);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        std::fs::write(dir.join("trees.xml"), xml).expect("temp file");
+        let data = SkillTreeData::load_from(&format!("{}/", root.display()));
+        let _ = std::fs::remove_dir_all(&root);
+        data
     }
 
-    /// The race arm. `Expand Dwarven Craft` (1368) is in the **fishing** tree
-    /// — a tree this port never teaches — scoped `<race>DWARF</race>`.
+    /// `isSkillAllowed`: may this stored skill row exist for this character?
+    /// Class 0 is the parent of class 1; every skill has 10 levels.
     ///
-    /// Two things fail without it: a Dwarf who legitimately holds the skill
-    /// has it removed, and a Human who could not have it keeps it. Both are
-    /// asserted, because a check that allows everything passes the first.
+    /// Hero and noble skills are in **no** arm: Java grants both with
+    /// `addSkill(skill, false)` and never stores them, so a stored one is the
+    /// garbage the check looks for. The persistence filter
+    /// (`is_hero_or_noble_skill`) knows them instead.
     #[test]
-    fn is_skill_allowed_honours_the_race_scope_of_the_fishing_tree() {
-        let trees = dist::skill_trees();
-        let max = dist::skills().max_level(1368);
-        assert!(
-            trees.is_skill_allowed(53, Some(Race::Dwarf), false, 1368, 1, max),
-            "a Dwarven Fighter may hold Expand Dwarven Craft"
+    fn is_skill_allowed_by_tree_race_and_gm_state() {
+        let trees = load_trees(
+            "allowed",
+            r#"<list>
+                <skillTree type="classSkillTree">
+                    <skill skillId="20" skillLevel="1" />
+                </skillTree>
+                <skillTree type="classSkillTree" classId="0">
+                    <skill skillId="10" skillLevel="1" />
+                    <skill skillId="10" skillLevel="10" />
+                </skillTree>
+                <skillTree type="classSkillTree" classId="1" parentClassId="0">
+                    <skill skillId="11" skillLevel="1" />
+                </skillTree>
+                <skillTree type="transferSkillTree" classId="1">
+                    <skill skillId="50" skillLevel="1" />
+                </skillTree>
+                <skillTree type="fishingSkillTree">
+                    <skill skillId="30" skillLevel="1"><race>DWARF</race></skill>
+                    <skill skillId="31" skillLevel="1" />
+                </skillTree>
+                <skillTree type="collectSkillTree">
+                    <skill skillId="40" skillLevel="1" />
+                </skillTree>
+                <skillTree type="abilitySkillTree">
+                    <skill skillId="41" skillLevel="1" />
+                </skillTree>
+                <skillTree type="alchemySkillTree">
+                    <skill skillId="42" skillLevel="1" />
+                </skillTree>
+                <skillTree type="raceSkillTree" race="ELF">
+                    <skill skillId="60" skillLevel="1" />
+                </skillTree>
+                <skillTree type="gameMasterSkillTree">
+                    <skill skillId="70" skillLevel="1" />
+                </skillTree>
+                <skillTree type="gameMasterAuraSkillTree">
+                    <skill skillId="71" skillLevel="1" />
+                </skillTree>
+                <skillTree type="heroSkillTree">
+                    <skill skillId="80" skillLevel="1" />
+                </skillTree>
+                <skillTree type="nobleSkillTree">
+                    <skill skillId="81" skillLevel="1" />
+                </skillTree>
+            </list>"#,
         );
-        assert!(
-            !trees.is_skill_allowed(0, Some(Race::Human), false, 1368, 1, max),
-            "a Human may not — the entry names DWARF"
-        );
-    }
 
-    /// The race-**less** arm of the same trees (Java's `_allSkillsHashCodes`):
-    /// `Expand Storage`/`Expand Inventory` carry no `<race>`, so every race
-    /// keeps them. Pinned separately from the scoped arm because collapsing
-    /// the two — treating "no races listed" as "no race matches" — refuses
-    /// every one of them, and that is the failure that eats real skills.
-    #[test]
-    fn is_skill_allowed_accepts_race_less_entries_for_everyone() {
-        let trees = dist::skill_trees();
-        let max = dist::skills().max_level(1369);
-        for (class_id, race) in [(0, Race::Human), (53, Race::Dwarf), (18, Race::Elf)] {
-            assert!(
-                trees.is_skill_allowed(class_id, Some(race), false, 1369, 1, max),
-                "{race:?} keeps the race-less fishing entry"
+        let human = (0, Race::Human, false);
+        let gm = (0, Race::Human, true);
+        let second_class = (1, Race::Human, false);
+        let dwarf = (0, Race::Dwarf, false);
+        let elf = (0, Race::Elf, false);
+        for (why, (class_id, race, is_gm), id, level, allowed) in [
+            ("its own class skill", human, 10, 1, true),
+            ("a skill no tree grants", human, 999, 1, false),
+            ("a level the tree does not list", human, 10, 5, false),
+            ("another class's skill", human, 11, 1, false),
+            ("the parent class's skill", second_class, 10, 1, true),
+            ("the common tree", human, 20, 1, true),
+            (
+                "an enchanted level counts as the highest one",
+                human,
+                10,
+                101,
+                true,
+            ),
+            ("a fishing entry of its race", dwarf, 30, 1, true),
+            ("a fishing entry of another race", human, 30, 1, false),
+            ("a fishing entry that names no race", human, 31, 1, true),
+            ("the same for a dwarf", dwarf, 31, 1, true),
+            ("the collect tree", human, 40, 1, true),
+            ("the ability tree", human, 41, 1, true),
+            ("the alchemy tree", human, 42, 1, true),
+            ("the class's transfer tree", second_class, 50, 1, true),
+            ("another class's transfer tree", human, 50, 1, false),
+            ("its race's tree", elf, 60, 1, true),
+            ("another race's tree", human, 60, 1, false),
+            ("a GM skill on a GM", gm, 70, 1, true),
+            ("a GM aura skill on a GM", gm, 71, 1, true),
+            ("a GM skill on a player", human, 70, 1, false),
+            ("a hero skill", human, 80, 1, false),
+            ("a noble skill", human, 81, 1, false),
+        ] {
+            assert_eq!(
+                trees.is_skill_allowed(class_id, Some(race), is_gm, id, level, 10),
+                allowed,
+                "{why} ({id}/{level})"
             );
         }
-    }
 
-    /// Java clamps to `SkillData.getMaxLevel(id)` before matching, which is
-    /// what lets an **enchanted** skill — stored at level 101+ — match the
-    /// level-`max` tree entry it was enchanted from. Without the clamp every
-    /// enchanted skill on the server fails the check at once.
-    #[test]
-    fn is_skill_allowed_clamps_an_enchanted_level_to_the_tree_maximum() {
-        let trees = dist::skill_trees();
-        let max = dist::skills().max_level(3);
-        assert!(max > 1, "sanity: Power Strike has several levels");
-        assert!(
-            trees.is_skill_allowed(0, Some(Race::Human), false, 3, 101, max),
-            "an enchanted Power Strike matches its max-level tree entry"
-        );
-    }
-
-    /// A GM holding a GM-tree skill is allowed outright (Java's second arm),
-    /// and the same skill on a non-GM is not.
-    #[test]
-    fn is_skill_allowed_lets_a_gm_keep_gm_tree_skills() {
-        let trees = dist::skill_trees();
-        let Some(&(gm_skill, level)) = trees.gm_skills(false).first() else {
-            panic!("the GM tree should not be empty");
-        };
-        let max = dist::skills().max_level(gm_skill);
-        assert!(trees.is_skill_allowed(0, Some(Race::Human), true, gm_skill, level, max));
-        assert!(!trees.is_skill_allowed(0, Some(Race::Human), false, gm_skill, level, max));
-    }
-
-    /// **Hero and noble skills are in no allow-list arm at all**, and that is
-    /// correct rather than an oversight: Java grants both with
-    /// `addSkill(skill, false)` and never writes them to `character_skills`,
-    /// so a row carrying one is exactly the garbage the check exists to find.
-    ///
-    /// Asserted because it is the most surprising thing about the function,
-    /// and because it is only safe while the port re-derives both on the way
-    /// in — see `is_hero_or_noble_skill` and `Player::from_char`.
-    #[test]
-    fn hero_and_noble_skills_are_deliberately_not_allowed() {
-        let trees = dist::skill_trees();
-        let skills = dist::skills();
-        for &(id, level) in trees.hero_skills().iter().chain(trees.noble_skills()) {
-            assert!(
-                !trees.is_skill_allowed(
-                    0,
-                    Some(Race::Human),
-                    false,
-                    id,
-                    level,
-                    skills.max_level(id)
-                ),
-                "{id}/{level} must not pass the check as a stored row"
-            );
-            assert!(
-                trees.is_hero_or_noble_skill(id),
-                "{id} must be recognised by the persistence filter instead"
-            );
+        for (id, derived) in [(80, true), (81, true), (10, false)] {
+            assert_eq!(trees.is_hero_or_noble_skill(id), derived, "skill {id}");
         }
     }
 
@@ -1972,106 +1969,116 @@ mod tests {
         assert_eq!(ids(false, false), vec![50]);
     }
 
-    /// Against the real datapack: a 2nd-class Warlord (3) inherits its Warrior
-    /// (1) / Human Fighter (0) ancestors and the common tree, so it can learn
-    /// its own Whirlwind (36), an ancestor skill, and the common Expertise (239).
+    /// Each `<skillTree>` is filed by its `type` (one skill per type here), and
+    /// a `<skill>` keeps its attributes and children.
     #[test]
-    fn dist_warlord_inherits_ancestor_and_common_skills() {
-        let data = dist::skill_trees();
-        let warlord: FxHashMap<i32, i32> = data
-            .all_available_skills(3, 80, &FxHashMap::default(), true, true)
-            .into_iter()
-            .collect();
-        assert!(warlord.contains_key(&36), "Warlord's own Whirlwind (36)");
-        assert!(
-            warlord.contains_key(&239),
-            "common Expertise (239) inherited by every class"
-        );
-        // Inheritance: the Human Fighter (0) ancestor tree is a subset reachable
-        // through the parent chain, so Warlord strictly out-reaches it.
-        let base: FxHashMap<i32, i32> = data
-            .all_available_skills(0, 80, &FxHashMap::default(), true, true)
-            .into_iter()
-            .collect();
-        assert!(
-            base.keys().all(|id| warlord.contains_key(id)),
-            "Warlord inherits every Human Fighter skill"
-        );
-        assert!(
-            warlord.len() > base.len(),
-            "Warlord adds its own tier on top ({} vs {})",
-            warlord.len(),
-            base.len()
-        );
-    }
-
-    /// Against the real datapack: the `<item>` children parse into
-    /// `required_items`. In Salvation's class trees every one is the same cost
-    /// — Rune Stone (39738) ×4, on the level-99 4th-class entries — and Divine
-    /// Inspiration lost its Ancient Books: levels 1–4 are free, and only the
-    /// awakened levels 5 and 6 (Wynn Spectral Master, 178) take Rune Stones.
-    #[test]
-    fn dist_class_tree_items_are_rune_stones() {
-        const RUNE_STONE: i32 = 39738;
-        let data = dist::skill_trees();
-        let warlord_di: Vec<&SkillLearn> = data
-            .complete_entries(3)
-            .into_iter()
-            .filter(|s| s.skill_id == DIVINE_INSPIRATION_SKILL_ID)
-            .collect();
-        assert!(
-            !warlord_di.is_empty(),
-            "Divine Inspiration is in the Warlord tree"
-        );
-        assert!(
-            warlord_di.iter().all(|s| !s.requires_item()),
-            "no Ancient Book on any Warlord level"
-        );
-
-        let wynn_di: Vec<(i32, Vec<(i32, i64)>)> = data
-            .complete_entries(178)
-            .into_iter()
-            .filter(|s| s.skill_id == DIVINE_INSPIRATION_SKILL_ID && s.requires_item())
-            .map(|s| (s.skill_level, s.required_items.clone()))
-            .collect();
-        let mut wynn_di = wynn_di;
-        wynn_di.sort();
-        assert_eq!(
-            wynn_di,
-            vec![(5, vec![(RUNE_STONE, 4)]), (6, vec![(RUNE_STONE, 4)])]
+    fn trees_are_filed_by_type() {
+        let data = load_trees(
+            "types",
+            r#"<list>
+                <skillTree type="classSkillTree"><skill skillId="1" skillLevel="1" /></skillTree>
+                <skillTree type="classSkillTree" classId="7" parentClassId="4">
+                    <skill skillId="2" skillLevel="3" skillName="Two" getLevel="40"
+                        levelUpSp="5000" autoGet="true" learnedByNpc="true">
+                        <item id="100" count="4" />
+                        <preRequisiteSkill id="1" lvl="2" />
+                        <removeSkill id="8" />
+                        <removeSkill id="9" onlyReplaceByLearn="true" />
+                        <race>ELF</race>
+                        <residenceId>81</residenceId>
+                        <socialClass>BARON</socialClass>
+                    </skill>
+                </skillTree>
+                <skillTree type="transferSkillTree" classId="97">
+                    <skill skillId="3" skillLevel="1" />
+                </skillTree>
+                <skillTree type="raceSkillTree" race="HUMAN">
+                    <skill skillId="4" skillLevel="1" />
+                </skillTree>
+                <skillTree type="revelationSkillTree" subType="BASECLASS">
+                    <skill skillId="5" skillLevel="1" />
+                </skillTree>
+                <skillTree type="revelationSkillTree" subType="DUALCLASS">
+                    <skill skillId="6" skillLevel="1" />
+                </skillTree>
+                <skillTree type="fishingSkillTree"><skill skillId="7" skillLevel="1" /></skillTree>
+                <skillTree type="transformSkillTree"><skill skillId="8" skillLevel="1" /></skillTree>
+                <skillTree type="collectSkillTree"><skill skillId="9" skillLevel="1" /></skillTree>
+                <skillTree type="subClassSkillTree"><skill skillId="10" skillLevel="1" /></skillTree>
+                <skillTree type="abilitySkillTree">
+                    <skill skillId="11" skillLevel="1" treeId="2" row="3" column="1" pointsRequired="8" />
+                </skillTree>
+                <skillTree type="alchemySkillTree"><skill skillId="12" skillLevel="1" /></skillTree>
+                <skillTree type="dualClassSkillTree">
+                    <skill skillId="13" skillLevel="1" getDualClassLevel="85" />
+                </skillTree>
+                <skillTree type="awakeningSaveSkillTree" classId="148">
+                    <skill skillId="14" skillLevel="1" />
+                </skillTree>
+                <skillTree type="heroSkillTree"><skill skillId="15" skillLevel="1" /></skillTree>
+                <skillTree type="nobleSkillTree"><skill skillId="16" skillLevel="1" /></skillTree>
+                <skillTree type="gameMasterSkillTree"><skill skillId="17" skillLevel="1" /></skillTree>
+                <skillTree type="gameMasterAuraSkillTree">
+                    <skill skillId="18" skillLevel="1" />
+                </skillTree>
+                <skillTree type="pledgeSkillTree"><skill skillId="19" skillLevel="1" /></skillTree>
+            </list>"#,
         );
 
-        for class_id in data.trees.keys().copied().collect::<Vec<_>>() {
-            for entry in data.complete_entries(class_id) {
-                assert!(
-                    entry.required_items.iter().all(|&i| i == (RUNE_STONE, 4)),
-                    "class {class_id} skill {} ({}) costs {:?}",
-                    entry.skill_id,
-                    entry.name,
-                    entry.required_items
-                );
-            }
+        let ids = |tree: &[SkillLearn]| tree.iter().map(|l| l.skill_id).collect::<Vec<_>>();
+        for (tree, got, want) in [
+            ("common", ids(&data.common), 1),
+            ("class 7", ids(&data.trees[&7]), 2),
+            ("transfer 97", ids(&data.transfer[&97]), 3),
+            ("race", ids(data.race_skill_tree(Race::Human.ordinal())), 4),
+            ("base revelation", ids(data.all_revelation(false)), 5),
+            ("dual revelation", ids(data.all_revelation(true)), 6),
+            ("fishing", ids(&data.fishing), 7),
+            ("transform", ids(&data.transform), 8),
+            ("collect", ids(&data.collect), 9),
+            ("sub-class", ids(&data.sub_class), 10),
+            ("ability", ids(&data.ability), 11),
+            ("alchemy", ids(&data.alchemy), 12),
+            ("dual class", ids(&data.dual_class), 13),
+        ] {
+            assert_eq!(got, [want], "the {tree} tree");
         }
-    }
+        assert_eq!(data.awakening_save[&148], FxHashSet::from_iter([14]));
+        assert_eq!(data.hero_skills(), [(15, 1)]);
+        assert_eq!(data.noble_skills(), [(16, 1)]);
+        assert_eq!(data.gm_skills(false), [(17, 1)]);
+        assert_eq!(data.gm_skills(true), [(18, 1)]);
 
-    /// The Salvation-only trees load by `type`, wherever their file sits:
-    /// `raceSkillTree race="HUMAN"`, the `transferSkillTree classId="97"`
-    /// block, `revelationSkillTree subType="BASECLASS"`, the ability tree's
-    /// layout attributes, and the 4th-class parent chain (Wynn Spectral Master
-    /// 178 → Spectral Master 111, `parentClassId="111"`).
-    #[test]
-    fn dist_salvation_trees_load_by_type() {
-        let data = dist::skill_trees();
-        assert!(!data.race_trees[&crate::enums::Race::Human.ordinal()].is_empty());
-        assert!(data.transfer.contains_key(&97));
-        assert!(data.revelation.contains_key("BASECLASS"));
-        assert!(data.revelation.contains_key("DUALCLASS"));
-        assert_eq!(data.ability.len(), 123);
-        assert!(data.ability.iter().all(|l| l.tree_id > 0));
-        assert!(!data.alchemy.is_empty());
-        assert!(!data.dual_class.is_empty());
-        assert!(!data.awakening_save.is_empty());
-        assert_eq!(data.parent_class(178), Some(111));
+        assert_eq!(data.parent_class(7), Some(4));
+        assert_eq!(
+            data.remove_skill_cache[&7],
+            FxHashSet::from_iter([8]),
+            "an onlyReplaceByLearn removal stays out of the cache"
+        );
+
+        let learn = &data.trees[&7][0];
+        assert_eq!((learn.skill_level, learn.name.as_str()), (3, "Two"));
+        assert_eq!((learn.get_level, learn.level_up_sp), (40, 5000));
+        assert!(learn.auto_get && learn.learned_by_npc && !learn.learned_by_fs);
+        assert!(learn.requires_item());
+        assert_eq!(learn.required_items, [(100, 4)]);
+        assert_eq!(learn.pre_req_skills, [(1, 2)]);
+        assert_eq!(learn.remove_skills, [(8, false), (9, true)]);
+        assert_eq!(learn.races, [Race::Elf]);
+        assert_eq!(learn.residence_ids, [81]);
+        assert_eq!(learn.social_class.as_deref(), Some("BARON"));
+
+        let ability = &data.ability[0];
+        assert_eq!(
+            (
+                ability.tree_id,
+                ability.row,
+                ability.column,
+                ability.points_required
+            ),
+            (2, 3, 1, 8)
+        );
+        assert_eq!(data.dual_class[0].get_dual_class_level, 85);
     }
 
     /// `getAvailableAutoGetSkills`: an awakened learner takes the race tree

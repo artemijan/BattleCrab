@@ -102,35 +102,59 @@ fn a_monster_on_a_seed_of_annihilation_way_goes_to_its_end() {
 }
 
 /// The fire going out sends every idle squad leader within 600 home, at
-/// the fire or not, and leaves their sleep/eat sign up.
+/// the fire or not, and leaves their sleep/eat sign up. One who is fighting,
+/// or further away, does not mind it.
 #[test]
 fn a_campfire_going_out_sends_every_idle_leader_home() {
     let (mut world, _rx) = ti_world(85);
     let fire = npc_here(&mut world, 18_927);
-    let leader =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, 22_786, SPOT.0 + 250, SPOT.1, SPOT.2, 0)
+    let mut leader_at = |x: i32| {
+        let oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 22_786, x, SPOT.1, SPOT.2, 0)
             .expect("spawned");
-    {
         let n = world
             .objects
-            .get_component_mut::<data::model::npc::Npc>(&leader)
+            .get_component_mut::<data::model::npc::Npc>(&oid)
             .unwrap();
         n.display_effect = 2;
         n.vars.insert("dines".to_string(), 1);
-    }
+        oid
+    };
+    let idle = leader_at(SPOT.0 + 250);
+    let busy = leader_at(SPOT.0 - 200);
+    let far = leader_at(SPOT.0 + 900);
+    // Off his post by 100, so that home is somewhere to go.
+    game_loop::npc::relocate_npc(&mut world, idle, SPOT.0 + 350, SPOT.1, SPOT.2, 0);
     // The fire's first beat, 1 s after its spawn: 30 s + 0, then 1 of 2 or 4
     // — it goes out. The rolls are pinned for that tick alone.
     advance_world(&mut world, 9);
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&busy)
+        .unwrap()
+        .intention = NpcIntention::Attack;
     world.force_rolls([0, 1]);
     advance_world(&mut world, 1);
     world.clear_forced_rolls();
     assert!(!is_dead(&world, fire));
-    let n = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&leader)
-        .unwrap();
-    assert_eq!(n.vars.get("dines").copied().unwrap_or(0), 0, "not dining");
-    assert_eq!(n.display_effect, 2, "the sign stays up");
+    let dines = |oid: i32| {
+        let n = world
+            .objects
+            .get_component::<data::model::npc::Npc>(&oid)
+            .unwrap();
+        (n.vars.get("dines").copied().unwrap_or(0), n.display_effect)
+    };
+    assert_eq!(dines(idle), (0, 2), "not dining; the sign stays up");
+    assert_eq!(dines(busy).0, 1, "the fighting one is left alone");
+    assert_eq!(dines(far).0, 1, "and so is the one beyond 600");
+
+    // Three seconds later he walks back to his post.
+    advance_world(&mut world, 31);
+    let walk = world.objects.get_component::<Movement>(&idle);
+    assert_eq!(
+        walk.map(|m| (m.0.dest_x, m.0.dest_y)),
+        Some((SPOT.0 + 250, SPOT.1)),
+        "on his way home"
+    );
 }
 
 /// A clan dissolving leaves the castle sieges it signed up for.

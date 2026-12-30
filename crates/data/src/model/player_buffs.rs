@@ -6,6 +6,7 @@ use crate::GameData;
 use super::Player;
 use super::components::skills::Buffs;
 use super::components::stats::{BaseStats, CombatStats, Speeds, StatModifiers};
+use super::equip_conditions::effect_counts;
 use super::inventory::Inventory;
 use super::skill::BuffSlot;
 use super::skill::active_buff::ActiveBuff;
@@ -255,7 +256,12 @@ impl Player {
         // `CreatureStat` folds only the buffs in use: a hidden one adds nothing.
         for buff in buffs.0.iter().filter(|b| b.in_use) {
             for effect in &buff.effects {
-                apply_modifier(mods, effect);
+                // A passive's effects were tested when it was put on.
+                if buff.passive
+                    || effect_counts(effect, inventory, &data.item_data, mods.hp_percent)
+                {
+                    apply_modifier(mods, effect);
+                }
             }
         }
         base.refinalize(mods);

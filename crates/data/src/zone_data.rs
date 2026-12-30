@@ -459,7 +459,7 @@ impl ZoneData {
             // trees, which `ssq.xml` also carries.
             ("elven_mother_tree.xml", ZoneKind::MotherTree),
             // `<list enabled="false">`: Java loads none of its 18 NoStore
-            // zones, and neither does `parse_file`.
+            // zones, and neither does `parse_str`.
             ("custom_no_store.xml", ZoneKind::NoStore),
             ("no_summon_friend.xml", ZoneKind::NoSummonFriend),
             ("landing.xml", ZoneKind::Landing),
@@ -475,27 +475,11 @@ impl ZoneData {
             ("ctf_event_zone.xml", ZoneKind::Pvp),
             ("ssq.xml", ZoneKind::NoRestart),
         ] {
-            let before = zones.len();
-            parse_file(
-                &format!("{file_path}data/zones/{file}"),
-                kind,
-                &mut zones,
-                &mut residence_teleport_spawns,
-            );
-            // The two `ScriptZone` files are pulled in *only* for their script
-            // zones, and for Gainak's `SiegeZone` (`custom_script.xml`, no
-            // `castleId`), which the `GainakSiege` script switches on and off.
-            // It claims no membership bit by geometry (see `mask_at`): the
-            // script's war is what makes it a combat zone. Adding a file for
-            // one kind must not change behaviour for another.
-            if kind == ZoneKind::Script {
-                let kept: Vec<Zone> = zones
-                    .split_off(before)
-                    .into_iter()
-                    .filter(|z| z.kind == ZoneKind::Script || is_castleless_siege(z))
-                    .collect();
-                zones.extend(kept);
-            }
+            let Ok(content) = std::fs::read_to_string(format!("{file_path}data/zones/{file}"))
+            else {
+                continue;
+            };
+            add_file(&content, kind, &mut zones, &mut residence_teleport_spawns);
         }
         let mut data = Self {
             zones,
@@ -883,18 +867,39 @@ fn parse_skill_id_lvl(raw: &str) -> Vec<(i32, i32)> {
         .collect()
 }
 
-/// `default_kind` is the filename-derived fallback for files that predate
-/// per-zone `type=` parsing; a zone's own `type=` attribute always wins.
-fn parse_file(
-    path: &str,
+/// One file of the load list, read as `kind`.
+fn add_file(
+    content: &str,
+    kind: ZoneKind,
+    zones: &mut Vec<Zone>,
+    residence_teleport_spawns: &mut rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
+) {
+    let before = zones.len();
+    parse_str(content, kind, zones, residence_teleport_spawns);
+    // The two `ScriptZone` files are pulled in *only* for their script
+    // zones, and for Gainak's `SiegeZone` (`custom_script.xml`, no
+    // `castleId`), which the `GainakSiege` script switches on and off.
+    // It claims no membership bit by geometry (see `mask_at`): the
+    // script's war is what makes it a combat zone. Adding a file for
+    // one kind must not change behaviour for another.
+    if kind == ZoneKind::Script {
+        let kept: Vec<Zone> = zones
+            .split_off(before)
+            .into_iter()
+            .filter(|z| z.kind == ZoneKind::Script || is_castleless_siege(z))
+            .collect();
+        zones.extend(kept);
+    }
+}
+
+/// `kind` is the filename-derived fallback for files that predate per-zone
+/// `type=` parsing; a zone's own `type=` attribute always wins.
+fn parse_str(
+    content: &str,
     kind: ZoneKind,
     out: &mut Vec<Zone>,
     spawns_out: &mut rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
 ) {
-    let Ok(content) = std::fs::read_to_string(path) else {
-        return;
-    };
-
     struct Pending {
         id: i32,
         name: String,
@@ -933,7 +938,7 @@ fn parse_file(
     }
     let mut cur: Option<Pending> = None;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let e = match event {
             Event::Start(e) | Event::Empty(e) => e,
             Event::End(e) => {
@@ -956,9 +961,7 @@ fn parse_file(
                         hp_per_tick: p.dmg_hp,
                         mp_per_tick: p.dmg_mp,
                         initial_delay: p.initial_delay,
-                        // Java's DamageZone default reuse is 5000, not
-                        // the EffectZone's 30000.
-                        reuse: if p.reuse == 30_000 { 5_000 } else { p.reuse },
+                        reuse: p.reuse,
                         enabled: p.enabled,
                         castle_id: p.castle_id,
                     });
@@ -1026,6 +1029,17 @@ fn parse_file(
             "zone" => {
                 let min_z = attr_i32(&e, "minZ").unwrap_or(i32::MIN);
                 let max_z = attr_i32(&e, "maxZ").unwrap_or(i32::MAX);
+                // A zone's own `type=` wins; the filename mapping is the
+                // fallback for the single-type files.
+                let kind = attr_str(&e, "type")
+                    .as_deref()
+                    .and_then(kind_from_type)
+                    .unwrap_or(kind);
+                // The defaults of Java's `DamageZone` and `EffectZone`.
+                let (initial_delay, reuse) = match kind {
+                    ZoneKind::Damage => (10, 5_000),
+                    _ => (0, 30_000),
+                };
                 cur = Some(Pending {
                     id: attr_i32(&e, "id").unwrap_or(0),
                     name: attr_str(&e, "name").unwrap_or_default(),
@@ -1039,16 +1053,11 @@ fn parse_file(
                     ys: Vec::new(),
                     castle_id: 0,
                     clan_hall_id: 0,
-                    // A zone's own `type=` wins; the filename mapping is the
-                    // fallback for the single-type files.
-                    kind: attr_str(&e, "type")
-                        .as_deref()
-                        .and_then(kind_from_type)
-                        .unwrap_or(kind),
+                    kind,
                     skills: Vec::new(),
                     chance: 100,
-                    initial_delay: 0,
-                    reuse: 30_000,
+                    initial_delay,
+                    reuse,
                     enabled: true,
                     casts_on_players: true,
                     remove_effects_on_exit: false,
@@ -1188,171 +1197,62 @@ fn parse_file(
     }
 }
 
+impl ZoneData {
+    /// Java `ZoneManager.getZoneById` — a script addressing a named region.
+    ///
+    /// The grand-boss scripts all open with one of these (`getZoneById(12012)`
+    /// is Queen Ant's lair), so it is the entry point the whole `ai/bosses`
+    /// family needs. Linear over the zone list: there are ~3k zones and this
+    /// runs at script init, not per tick.
+    pub fn by_id(&self, id: i32) -> Option<&Zone> {
+        self.zones.iter().find(|z| z.id == id)
+    }
+}
+
+impl Zone {
+    /// Java `ZoneType.isInsideZone(x, y, z)`.
+    pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
+        z >= self.territory.min_z && z <= self.territory.max_z && self.territory.contains_2d(x, y)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::spawn_data::ZoneForm;
 
-    #[test]
-    fn loads_real_dist_files() {
-        let data = ZoneData::load_from(crate::DIST_GAME);
-        // 134 peace + 423 water + 47 no_restart + 12 pvp + 9 siege + 218 effect
-        // + 35 damage + 20 swamp.
-        //
-        // Was 605 before per-zone `type=` parsing landed. Effect zones account
-        // for 218 of the increase; the other 20 are Peace/NoRestart/Pvp zones
-        // that live in the *mixed* files (devil_isle, zone, underground_
-        // coliseum) which the filename→kind loader couldn't read at all — so
-        // they were silently missing from the world.
-        // 898 → 1030: the two `ScriptZone` files (custom_script 109, dummy 24)
-        // now load. They carry no behaviour — a script addresses them by id —
-        // but they must be present for `by_id` to find anything. The count is
-        // 1031 rather than 1032 because those files are filtered to script
-        // zones: `custom_script.xml`'s stray `SiegeZone` (GainakSiege) is
-        // deliberately left out (see the loader).
-        // 1031 → 1044: `fishing.xml`'s 13 `FishingZone`s (G32).
-        // 1044 → 1092: `clan_hall.xml`'s 48 `ClanHallZone`s (G24).
-        // 1092 → 1100: `zone.xml`'s 8 `DerbyTrackZone`s (G26.5).
-        // 1100 → 1103: `gm_room.xml`'s 3 `JailZone`s (G31).
-        // 1103 → 1112: `castle_teleport.xml`'s 9 `ResidenceTeleportZone`s —
-        // one owner-restart territory per castle, where the mass gatekeeper's
-        // `MASS_TELEPORT` ousts from (G22 `ai/others`).
-        // 1112 → 1234: `tax.xml`'s 122 `TaxZone`s — the trade territories whose
-        // purchases pay into `domainId`'s castle treasury.
-        // 1234 → 1253: `castle_hq.xml`'s 19 `HqZone`s — the patches of each
-        // battlefield where an attacker may plant its headquarters.
-        // 1253 → 1262: `castle_hall.xml`'s 9 `CastleZone`s — `ZoneId.CASTLE`,
-        // the exception to `moveToLocation`'s water branch.
-        // 1262 → 1269: `no_drop_item.xml`'s 7 `ConditionZone`s — where
-        // `RequestDropItem` refuses (`ZoneId.NO_ITEM_DROP`).
-        // 1269 → 1278: `no_landing.xml`'s 9 `NoLandingZone`s — the airspace a
-        // wyvern rider may not dismount over (G33).
-        // 1278 → 1398 with row 10's four kinds: `devil_isle.xml`'s healing pool
-        // (+1, the file was already loaded for its `EffectZone`s) and
-        // `elven_mother_tree.xml`'s 5 mother trees, `custom_no_store.xml`'s 18,
-        // `no_summon_friend.xml`'s 27 and `landing.xml`'s 69.
-        // 1398 → 1460: the Salvation datapack, same file list. Script 133 →
-        // 190, Effect 218 → 225, ClanHall 48 → 57, Peace 134 → 108, Fishing
-        // 13 → 21, NoSummonFriend 27 → 32, NoRestart 47 → 48, Damage 35 → 36.
-        // 1460 → 1544: `sayune_zones.xml`'s 84 `SayuneZone`s.
-        // 1544 → 2618: `no_bookmark.xml`'s 1074 `ConditionZone`s (My Teleports).
-        // 2618 → 2654: `teleportzones.xml`'s 36 `TeleportZone`s.
-        // 2654 → 2659: `balthus_knight.xml`'s 5 `BalthusKnightZone`s.
-        // 2659 → 2722: the fortresses' 21 `SiegeZone`s, 21 `FortZone`s and
-        // 21 `HqZone`s.
-        // 2722 → 2723: Gainak's castle-less `SiegeZone` (`GainakSiege`).
-        // 2723 → 2762: `custom_no_store.xml`'s 18 go (its `<list
-        // enabled="false">`); `krateis_cube.xml`'s 9, `ctf_event_zone.xml`'s
-        // 2 and `ssq.xml`'s 46 come in.
-        // 2762 → 2781: `territory_war_hq.xml`'s 19 `HqZone`s.
-        assert_eq!(data.zones.len(), 2781);
-        assert_eq!(
-            data.zones
-                .iter()
-                .filter(|z| z.teleport.is_some_and(|t| t.to.0 != -1))
-                .count(),
-            36
+    /// One file read as `load_from` does, with the kind of its name.
+    fn load(kind: ZoneKind, xml: &str) -> ZoneData {
+        let mut data = ZoneData::empty();
+        add_file(
+            xml,
+            kind,
+            &mut data.zones,
+            &mut data.residence_teleport_spawns,
         );
-        let count = |k: ZoneKind| data.zones.iter().filter(|z| z.kind == k).count();
-        assert_eq!(count(ZoneKind::MotherTree), 6 + 10, "+ ssq.xml's");
-        assert_eq!(count(ZoneKind::NoStore), 0, "custom_no_store.xml is off");
-        assert_eq!(count(ZoneKind::NoSummonFriend), 32);
-        assert_eq!(count(ZoneKind::Landing), 69);
-        assert_eq!(
-            count(ZoneKind::Condition),
-            7 + 1074,
-            "no_drop_item.xml + no_bookmark.xml"
-        );
-        // Each file's zones declare exactly its own flag.
-        let flagged = |f: fn(&ConditionZoneParams) -> bool| {
-            data.zones
-                .iter()
-                .filter(|z| z.condition.as_ref().is_some_and(f))
-                .count()
-        };
-        assert_eq!(flagged(|c| c.no_item_drop), 7);
-        assert_eq!(flagged(|c| c.no_bookmark), 1074);
-        assert_eq!(flagged(|c| c.no_item_drop || c.no_bookmark), 7 + 1074);
-        // Steel Citadel's bascule bridge (the first zone in the file) refuses
-        // drops; the sea outside it does not.
-        assert!(data.no_item_drop_at(19000, 244100, 11400));
-        assert!(!data.no_item_drop_at(-280000, 180000, -4000));
-        assert_eq!(
-            count(ZoneKind::Castle),
-            9,
-            "castle_hall.xml — one per castle"
-        );
-        // Gludio's courtyard is inside its `CastleZone`; open sea is not.
-        assert!(data.in_castle_zone(-18000, 110000, -1800));
-        assert!(!data.in_castle_zone(-280000, 180000, -4000));
-        assert_eq!(count(ZoneKind::Tax), 122, "tax.xml");
-        // Every tax zone names a castle (1..=9) through `domainId`.
-        assert!(
-            data.zones
-                .iter()
-                .filter(|z| z.kind == ZoneKind::Tax)
-                .all(|z| (1..=9).contains(&z.castle_id)),
-            "every TaxZone carries a castle id"
-        );
-        // Gludio's town center is inside gludio's tax territory (domainId 1).
-        assert_eq!(data.tax_castle_at(-14000, 123000, -3100), Some(1));
-        // The middle of the ocean is in none.
-        assert_eq!(data.tax_castle_at(-280000, 180000, -4000), None);
-        assert_eq!(count(ZoneKind::DerbyTrack), 8, "zone.xml derby track");
-        assert_eq!(count(ZoneKind::Jail), 3, "gm_room.xml jail zones");
-        assert_eq!(
-            count(ZoneKind::ResidenceTeleport),
-            9,
-            "castle_teleport.xml — one per castle"
-        );
-        // The jail-in location (Java `JailZone.JAIL_IN_LOC`) is inside a jail
-        // zone; the jail-out location is not.
-        assert!(data.in_jail_zone(-114356, -249645, -2984));
-        assert!(!data.in_jail_zone(17836, 170178, -3507));
-        assert_eq!(count(ZoneKind::NoLanding), 9, "no_landing.xml");
-        // Inside the Valakas lair's no-landing airspace (its quad spans
-        // x 196478..229126, y -130845..-96162, z >= -3753), and outside it.
-        // A wyvern rider is refused a dismount at the first, allowed at the
-        // second (`servitor`'s Ride action).
-        assert!(data.in_no_landing_zone(210000, -115000, 0));
-        assert!(!data.in_no_landing_zone(-14000, 123000, -3100));
-        assert_eq!(count(ZoneKind::ClanHall), 57, "clan_hall.xml");
-        assert_eq!(count(ZoneKind::Script), 190, "the two ScriptZone files");
-        // Krateis Cube adds 3 peace, 3 arena, 3 no-restart; the CTF event 2
-        // arenas; the Seven Signs event 6 peace and 30 no-restart.
-        assert_eq!(count(ZoneKind::Peace), 108 + 3 + 6);
-        assert_eq!(count(ZoneKind::Water), 423);
-        assert_eq!(count(ZoneKind::Fishing), 21, "fishing.xml");
-        assert_eq!(count(ZoneKind::NoRestart), 48 + 3 + 30);
-        assert_eq!(count(ZoneKind::Pvp), 12 + 3 + 2);
-        assert_eq!(
-            count(ZoneKind::Siege),
-            31,
-            "9 castles, 21 fortresses and Gainak"
-        );
-        assert_eq!(count(ZoneKind::Effect), 225);
-        assert_eq!(count(ZoneKind::Damage), 36);
-        assert_eq!(count(ZoneKind::Swamp), 20);
+        data.build_grid();
+        data
+    }
 
-        // Salvation's Talking Island village (Milia's spawn point) sits in
-        // talking_island_new_peace_zone1 (NPoly, z band [-2498, -598]).
-        let mask = data.mask_at(-113504, 256653, -1504);
-        assert_eq!(mask & ZoneKind::Peace.bit(), ZoneKind::Peace.bit());
-        // Same x/y far outside the z band: not in the zone.
-        assert_eq!(data.mask_at(-113504, 256653, 2000), 0);
+    /// A zone over x to x + 100, y 0 to 100, z -100 to 100, with these
+    /// `<stat>`s.
+    fn square(id: i32, ty: &str, x: i32, stats: &[(&str, &str)]) -> String {
+        let stats: String = stats
+            .iter()
+            .map(|(name, val)| format!(r#"<stat name="{name}" val="{val}" />"#))
+            .collect();
+        format!(
+            r#"<zone id="{id}" type="{ty}" shape="Cuboid" minZ="-100" maxZ="100">{stats}
+                <node X="{x}" Y="0" /><node X="{}" Y="100" />
+            </zone>"#,
+            x + 100
+        )
+    }
 
-        // A point inside water cuboid 11_23_water1 ([-294912..-262144] ×
-        // [163839..196607], z [-4779, -3779]).
-        let mask = data.mask_at(-280000, 180000, -4000);
-        assert_eq!(mask & ZoneKind::Water.bit(), ZoneKind::Water.bit());
-
-        // Zaken's deck is a no-restart NPoly.
-        let mask = data.mask_at(54000, 217000, -3000);
-        assert_eq!(mask & ZoneKind::NoRestart.bit(), ZoneKind::NoRestart.bit());
-
-        // gludin_pvp ArenaZone (NPoly, z band [-3752, -352]).
-        let mask = data.mask_at(-88000, 142000, -1000);
-        assert_eq!(mask & ZoneKind::Pvp.bit(), ZoneKind::Pvp.bit());
+    /// The one zone of this type and these `<stat>`s.
+    fn zone(ty: &str, stats: &[(&str, &str)]) -> Zone {
+        let data = load(ZoneKind::Peace, &square(1, ty, 0, stats));
+        data.by_id(1).expect("zone 1").clone()
     }
 
     #[test]
@@ -1388,144 +1288,343 @@ mod tests {
         assert_eq!(data.mask_at(1500, 500, 0), 0);
         assert_eq!(data.mask_at(500, 500, 200), 0);
     }
-}
 
-#[cfg(test)]
-mod effect_zone_tests {
-    use super::*;
-
-    const DIST: &str = crate::DIST_GAME;
-
+    /// The three shapes with their edges and z bands, whichever way round the
+    /// file gives them, over a map of several grid cells.
     #[test]
-    fn parses_effect_zones_from_dist() {
-        let data = ZoneData::load_from(DIST);
-        let effects: Vec<&Zone> = data
-            .zones
-            .iter()
-            .filter(|z| z.kind == ZoneKind::Effect)
-            .collect();
-        let with_skills = effects
-            .iter()
-            .filter(|z| !z.effect.as_ref().unwrap().skills.is_empty())
-            .count();
-        let npc_only = effects
-            .iter()
-            .filter(|z| !z.effect.as_ref().unwrap().casts_on_players)
-            .count();
-        println!(
-            "EFFECT ZONES={} with_skills={with_skills} npc_targeted={npc_only}",
-            effects.len()
+    fn a_point_is_in_every_zone_whose_shape_and_z_band_hold_it() {
+        let data = load(
+            ZoneKind::Peace,
+            r#"<list>
+                <zone id="1" type="PeaceZone" shape="Cuboid" minZ="50" maxZ="-50">
+                    <node X="100" Y="100" /><node X="0" Y="0" />
+                </zone>
+                <zone id="2" type="WaterZone" shape="Cuboid">
+                    <node x="-40000" y="-40000" /><node x="40000" y="40000" />
+                </zone>
+                <zone id="3" type="ArenaZone" shape="Cylinder" rad="10" minZ="0" maxZ="10">
+                    <node X="100000" Y="0" />
+                </zone>
+                <zone id="4" type="NoRestartZone" minZ="0" maxZ="10">
+                    <node X="200000" Y="0" /><node X="200100" Y="0" /><node X="200000" Y="100" />
+                </zone>
+                <zone id="5" type="PeaceZone">
+                    <node X="200000" Y="0" /><node X="200100" Y="0" />
+                </zone>
+            </list>"#,
         );
-        assert_eq!(effects.len(), 225, "expected the dist's 225 EffectZones");
+        assert_eq!(data.zones.len(), 4, "a polygon of two nodes is dropped");
+        let (peace, water) = (ZoneKind::Peace.bit(), ZoneKind::Water.bit());
+        assert_eq!(data.mask_at(50, 50, 0), peace | water);
+        assert_eq!(data.mask_at(50, 50, 50), peace | water, "z is inclusive");
+        assert_eq!(data.mask_at(50, 50, 51), water, "no z: any height");
+        assert_eq!(data.mask_at(100, 50, 0), water, "the far edge is outside");
+        assert_eq!(data.mask_at(-35_000, 35_000, 0), water, "another grid cell");
+        assert_eq!(data.mask_at(-41_000, 0, 0), 0);
+
+        assert_eq!(data.mask_at(100_010, 0, 5), ZoneKind::Pvp.bit());
+        assert_eq!(data.mask_at(100_011, 0, 5), 0);
+        assert_eq!(data.mask_at(200_010, 10, 5), ZoneKind::NoRestart.bit());
+        assert_eq!(data.mask_at(200_090, 90, 5), 0, "past the slope");
+
+        let at_any_height: Vec<i32> = data.zones_at_xy(50, 50).map(|z| z.id).collect();
+        assert_eq!(at_any_height, [1, 2]);
+        let first = data.by_id(1).expect("zone 1");
+        assert!(first.contains(50, 50, 0) && !first.contains(50, 50, 51));
+        assert!(data.by_id(9).is_none());
+    }
+
+    /// A zone's own `type=` wins over the file's kind, a type the port does not
+    /// know is skipped, and `<list enabled="false">` loads nothing.
+    #[test]
+    fn a_zones_type_wins_over_its_files_kind() {
+        let kinds = |file_kind, xml: &str| -> Vec<(i32, ZoneKind)> {
+            load(file_kind, xml)
+                .zones
+                .iter()
+                .map(|z| (z.id, z.kind))
+                .collect()
+        };
+        let untyped = r#"<zone id="1" shape="Cylinder" rad="5"><node X="0" Y="0" /></zone>"#;
+        let mixed = format!(
+            "<list>{untyped}{}{}</list>",
+            square(2, "ArenaZone", 0, &[]),
+            square(3, "UnknownZone", 0, &[])
+        );
         assert_eq!(
-            npc_only, 30,
-            "expected 30 targetClass=Npc zones (which cast on nobody)"
+            kinds(ZoneKind::Water, &mixed),
+            [(1, ZoneKind::Water), (2, ZoneKind::Pvp)]
+        );
+        let off = mixed.replace("<list>", r#"<list enabled="false">"#);
+        assert!(kinds(ZoneKind::Water, &off).is_empty());
+    }
+
+    /// A script file gives its `ScriptZone`s and the siege zone of no castle
+    /// (Gainak's), which is in no membership mask: its script switches it.
+    #[test]
+    fn a_script_file_adds_only_script_zones_and_gainaks_siege() {
+        let xml = [
+            square(1, "ScriptZone", 0, &[]),
+            square(2, "PeaceZone", 0, &[]),
+            square(3, "SiegeZone", 0, &[]),
+            square(4, "SiegeZone", 0, &[("castleId", "1")]),
+        ]
+        .concat();
+        let data = load(ZoneKind::Script, &xml);
+        let ids: Vec<i32> = data.zones.iter().map(|z| z.id).collect();
+        assert_eq!(ids, [1, 3]);
+        assert_eq!(data.mask_at(50, 50, 0), 0);
+        assert_eq!(data.siege_castle_at(50, 50, 0), None);
+
+        let siege_file = load(ZoneKind::Siege, &xml);
+        assert_eq!(siege_file.zones.len(), 4, "only a script file is filtered");
+        assert_eq!(siege_file.siege_castle_at(50, 50, 0), Some(1));
+    }
+
+    #[test]
+    fn an_effect_zone_reads_its_stats_or_javas_defaults() {
+        let bare = zone("EffectZone", &[]);
+        assert!(bare.damage.is_none() && bare.swamp.is_none());
+        let p = bare.effect.expect("an effect zone carries params");
+        assert!(p.skills.is_empty());
+        assert_eq!((p.chance, p.initial_delay, p.reuse), (100, 0, 30_000));
+        assert!(p.enabled && p.casts_on_players && p.show_danger_icon);
+        assert!(!p.remove_effects_on_exit);
+
+        let p = zone(
+            "EffectZone",
+            &[
+                ("skillIdLvl", "4150-7; 4148-1;broken;"),
+                ("chance", "50"),
+                ("initialDelay", "1000"),
+                ("reuse", "9000"),
+                ("default_enabled", "false"),
+                ("targetClass", "Npc"),
+                ("removeEffectsOnExit", "true"),
+                ("showDangerIcon", "false"),
+            ],
+        )
+        .effect
+        .expect("params");
+        assert_eq!(p.skills, [(4150, 7), (4148, 1)]);
+        assert_eq!((p.chance, p.initial_delay, p.reuse), (50, 1000, 9000));
+        assert!(!p.enabled && !p.casts_on_players && !p.show_danger_icon);
+        assert!(p.remove_effects_on_exit);
+
+        assert!(zone("PeaceZone", &[("chance", "50")]).effect.is_none());
+    }
+
+    #[test]
+    fn damage_and_swamp_zones_read_their_stats_or_javas_defaults() {
+        let p = zone("DamageZone", &[]).damage.expect("params");
+        assert_eq!((p.hp_per_tick, p.mp_per_tick, p.reuse), (200, 0, 5000));
+        assert_eq!(p.castle_id, 0);
+        assert!(p.enabled);
+        let p = zone(
+            "DamageZone",
+            &[
+                ("dmgHPSec", "18"),
+                ("dmgMPSec", "3"),
+                ("initialDelay", "700"),
+                ("reuse", "9000"),
+                ("castleId", "4"),
+                ("default_enabled", "false"),
+            ],
+        )
+        .damage
+        .expect("params");
+        assert_eq!((p.hp_per_tick, p.mp_per_tick), (18, 3));
+        assert_eq!((p.initial_delay, p.reuse, p.castle_id), (700, 9000, 4));
+        assert!(!p.enabled);
+
+        let p = zone("SwampZone", &[]).swamp.expect("params");
+        assert_eq!((p.move_bonus, p.castle_id, p.event_id), (0.5, 0, 0));
+        let p = zone(
+            "SwampZone",
+            &[("move_bonus", "0.2"), ("castleId", "4"), ("eventId", "77")],
+        )
+        .swamp
+        .expect("params");
+        assert_eq!((p.move_bonus, p.castle_id, p.event_id), (0.2, 4, 77));
+    }
+
+    /// Java's `DamageZone` constructor: `_startTask = 10`, `_reuseTask = 5000`;
+    /// a file that asks for 30 s gets 30 s.
+    #[test]
+    fn a_damage_zone_keeps_its_own_timers() {
+        let timers = |stats: &[(&str, &str)]| {
+            let p = zone("DamageZone", stats).damage.expect("params");
+            (p.initial_delay, p.reuse)
+        };
+        assert_eq!(timers(&[("reuse", "30000")]).1, 30_000);
+        assert_eq!(timers(&[]), (10, 5000));
+    }
+
+    /// `ConditionZone`, `MotherTreeZone`, `TeleportZone`, `SayuneZone`: the
+    /// params struct is there for its own kind only.
+    #[test]
+    fn the_other_kinds_read_their_own_stats() {
+        let c = zone("ConditionZone", &[("NoItemDrop", "TRUE")]);
+        assert!(
+            c.condition
+                .is_some_and(|c| c.no_item_drop && !c.no_bookmark)
+        );
+        let c = zone("ConditionZone", &[("NoBookmark", "true")]);
+        assert!(
+            c.condition
+                .is_some_and(|c| c.no_bookmark && !c.no_item_drop)
         );
 
-        // Blazing Swamp: fire damage-over-time, 50% chance.
-        let fire = effects
-            .iter()
-            .find(|z| z.name == "fireswamp_1")
-            .expect("fireswamp_1 must load");
-        let p = fire.effect.as_ref().unwrap();
-        assert_eq!(p.skills, vec![(4150, 1)], "s_area_fire1");
-        assert_eq!(p.chance, 50);
+        let tree = zone(
+            "MotherTreeZone",
+            &[
+                ("HpRegenBonus", "2"),
+                ("MpRegenBonus", "1"),
+                ("enterMsgId", "1053"),
+                ("leaveMsgId", "1054"),
+            ],
+        )
+        .mother_tree
+        .expect("params");
+        assert_eq!((tree.hp_regen_bonus, tree.mp_regen_bonus), (2, 1));
+        assert_eq!((tree.enter_msg_id, tree.leave_msg_id), (1053, 1054));
+
+        let teleport = zone(
+            "TeleportZone",
+            &[("oustX", "7"), ("oustY", "8"), ("instanceId", "9")],
+        )
+        .teleport
+        .expect("params");
+        assert_eq!((teleport.to, teleport.template_id), ((7, 8, -1), 9));
+
+        let sayune = zone(
+            "SayuneZone",
+            &[("mapId", "4"), ("default_enabled", "false")],
+        );
+        assert_eq!((sayune.sayune_map_id, sayune.sayune_shut), (4, true));
+        let peace = zone("PeaceZone", &[("mapId", "4"), ("default_enabled", "false")]);
+        assert_eq!((peace.sayune_map_id, peace.sayune_shut), (-1, false));
+        assert!(peace.condition.is_none() && peace.mother_tree.is_none());
+        assert!(peace.teleport.is_none());
     }
 
-    /// The mixed-type files must not smuggle unported kinds in under the
-    /// filename fallback.
+    /// `ZoneType.setParameter` sets `_checkAffected`; a stat the kind takes
+    /// itself never gets there. Effect and damage zones have it from the start.
     #[test]
-    fn mixed_files_only_yield_ported_kinds() {
-        let data = ZoneData::load_from(DIST);
-        for z in &data.zones {
-            assert!(
-                matches!(
-                    z.kind,
-                    ZoneKind::Script
-                        | ZoneKind::BalthusKnight
-                        | ZoneKind::Peace
-                        | ZoneKind::Water
-                        | ZoneKind::NoRestart
-                        | ZoneKind::NoLanding
-                        | ZoneKind::MotherTree
-                        | ZoneKind::NoStore
-                        | ZoneKind::NoSummonFriend
-                        | ZoneKind::Landing
-                        | ZoneKind::Sayune
-                        | ZoneKind::Teleport
-                        | ZoneKind::Hq
-                        | ZoneKind::Pvp
-                        | ZoneKind::Siege
-                        | ZoneKind::Effect
-                        | ZoneKind::Damage
-                        | ZoneKind::Swamp
-                        | ZoneKind::Fishing
-                        | ZoneKind::ClanHall
-                        | ZoneKind::DerbyTrack
-                        | ZoneKind::Jail
-                        | ZoneKind::ResidenceTeleport
-                        | ZoneKind::Tax
-                        | ZoneKind::Castle
-                        | ZoneKind::Fort
-                        | ZoneKind::Condition
-                ),
-                "zone {} has an unported kind",
-                z.name
-            );
-            if z.kind == ZoneKind::Effect {
-                assert!(
-                    z.effect.is_some(),
-                    "effect zone {} must carry params",
-                    z.name
-                );
-            }
-        }
+    fn only_a_base_parameter_makes_a_zone_check_who_it_affects() {
+        assert!(!zone("PeaceZone", &[]).rules.check_affected);
+        assert!(zone("EffectZone", &[]).rules.check_affected);
+        assert!(zone("DamageZone", &[]).rules.check_affected);
+        assert!(!zone("SiegeZone", &[("castleId", "1")]).rules.check_affected);
+
+        let tree = zone(
+            "MotherTreeZone",
+            &[
+                ("affectedRace", "1"),
+                ("affectedRace", "2"),
+                ("affectedLvlMin", "10"),
+            ],
+        )
+        .rules;
+        assert!(tree.check_affected);
+        assert_eq!(tree.races, [1, 2]);
+        assert_eq!((tree.min_level, tree.max_level), (10, 255));
+
+        // `instanceId` is `NoRestartZone`'s own, `ZoneType`'s elsewhere.
+        let no_restart = zone(
+            "NoRestartZone",
+            &[
+                ("restartTime", "60"),
+                ("restartAllowedTime", "120"),
+                ("instanceId", "5"),
+            ],
+        )
+        .rules;
+        assert_eq!(no_restart.restart_time_ms, 60_000);
+        assert_eq!(no_restart.restart_allowed_time_ms, 120_000);
+        assert!(!no_restart.check_affected);
+        assert_eq!(no_restart.instance_template_id, 0);
+        let peace = zone("PeaceZone", &[("instanceId", "5"), ("allowStore", "false")]).rules;
+        assert_eq!(peace.instance_template_id, 5);
+        assert!(peace.no_store && !peace.disabled);
+        assert!(
+            zone("ScriptZone", &[("default_enabled", "false")])
+                .rules
+                .disabled
+        );
     }
-}
 
-impl ZoneData {
-    /// Java `ZoneManager.getZoneById` — a script addressing a named region.
-    ///
-    /// The grand-boss scripts all open with one of these (`getZoneById(12012)`
-    /// is Queen Ant's lair), so it is the entry point the whole `ai/bosses`
-    /// family needs. Linear over the zone list: there are ~3k zones and this
-    /// runs at script init, not per tick.
-    pub fn by_id(&self, id: i32) -> Option<&Zone> {
-        self.zones.iter().find(|z| z.id == id)
-    }
-}
-
-impl Zone {
-    /// Java `ZoneType.isInsideZone(x, y, z)`.
-    pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
-        z >= self.territory.min_z && z <= self.territory.max_z && self.territory.contains_2d(x, y)
-    }
-}
-
-#[cfg(test)]
-mod hq_zone_tests {
-    use super::*;
-
-    /// `castle_hq.xml` loads: the marked headquarters patches an attacker must
-    /// stand in to plant a base camp. The file was never in the load list, so
-    /// the gate that reads it had nothing to find.
+    /// Each kind names its residence with a stat of its own; the lookups tell
+    /// castles (1-9) from fortresses (101-121).
     #[test]
-    fn dist_castle_hq_zones_load_with_their_castle_ids() {
-        const DIST: &str = crate::DIST_GAME;
-        let data = ZoneData::load_from(DIST);
-        let hq: Vec<&Zone> = data
-            .zones
-            .iter()
-            .filter(|z| z.kind == ZoneKind::Hq)
-            .collect();
-        let of_forts = hq.iter().filter(|z| is_fort(z.castle_id)).count();
-        // 19 castle, 21 fortress and 19 territory-war patches; the last
-        // name a `territoryId` Java swallows, so they belong to no residence.
-        assert_eq!((hq.len(), of_forts), (59, 21));
-        assert_eq!(hq.iter().filter(|z| z.castle_id == 0).count(), 19);
-        // Gludio (1) owns the first two patches; one of its nodes is inside.
-        assert!(data.in_hq_zone(-18000, 115000, 0));
-        // A point far outside every patch is in none.
-        assert!(!data.in_hq_zone(0, 0, 0));
+    fn residence_zones_answer_with_their_ids() {
+        let xml = [
+            square(1, "SiegeZone", 0, &[("castleId", "3")]),
+            square(2, "SiegeZone", 1000, &[("fortId", "101")]),
+            square(3, "CastleZone", 0, &[("castleId", "3")]),
+            square(4, "FortZone", 1000, &[("fortId", "101")]),
+            square(5, "TaxZone", 0, &[("domainId", "4")]),
+            square(6, "ClanHallZone", 2000, &[("clanHallId", "36")]),
+            square(7, "HqZone", 3000, &[("castleId", "3")]),
+            square(8, "HqZone", 4000, &[("territoryId", "81")]),
+        ]
+        .concat();
+        let data = load(ZoneKind::Peace, &xml);
+        assert_eq!(data.siege_castle_at(50, 50, 0), Some(3));
+        assert_eq!(data.siege_fort_at(50, 50, 0), None);
+        assert_eq!(data.siege_castle_at(1050, 50, 0), None);
+        assert_eq!(data.siege_fort_at(1050, 50, 0), Some(101));
+        assert_eq!(data.castle_zone_at(50, 50, 0), Some(3));
+        assert!(data.in_castle_zone(50, 50, 0) && !data.in_castle_zone(1050, 50, 0));
+        assert_eq!(data.fort_zone_at(1050, 50, 0), Some(101));
+        assert_eq!(data.fort_zone_at(50, 50, 0), None);
+        assert_eq!(data.tax_castle_at(50, 50, 0), Some(4));
+        assert_eq!(data.tax_castle_at(1050, 50, 0), None);
+        assert_eq!(data.clan_hall_at(2050, 50, 0), Some(36));
+        assert_eq!(data.clan_hall_at(50, 50, 0), None);
+
+        assert_eq!(data.by_id(7).map(|z| z.castle_id), Some(3));
+        assert_eq!(
+            data.by_id(8).map(|z| z.castle_id),
+            Some(0),
+            "of no residence"
+        );
+        assert!(data.in_hq_zone(3050, 50, 0) && data.in_hq_zone(4050, 50, 0));
+        assert!(!data.in_hq_zone(50, 50, 0));
+    }
+
+    /// Inside a siege zone its own castle answers; outside, the one with the
+    /// nearest corner, the lower id on a tie.
+    #[test]
+    fn the_nearest_castle_is_measured_to_its_siege_zones_corners() {
+        let xml = [
+            square(1, "SiegeZone", 5000, &[("castleId", "2")]),
+            square(2, "SiegeZone", 1000, &[("castleId", "1")]),
+            square(3, "SiegeZone", 3000, &[("fortId", "101")]),
+            square(4, "SiegeZone", 3000, &[]),
+        ]
+        .concat();
+        let data = load(ZoneKind::Siege, &xml);
+        assert_eq!(data.nearest_castle_at(5050, 50, 0), Some(2));
+        assert_eq!(data.nearest_castle_at(2000, 50, 0), Some(1));
+        assert_eq!(data.nearest_castle_at(4000, 50, 0), Some(2));
+        assert_eq!(data.nearest_castle_at(3050, 50, 0), Some(1), "a tie");
+        assert_eq!(data.nearest_fort_at(0, 50, 0), Some(101));
+        assert_eq!(ZoneData::empty().nearest_castle_at(0, 0, 0), None);
+    }
+
+    /// `ResidenceTeleportZone`: its `<spawn>`s are kept under its castle.
+    #[test]
+    fn a_residence_teleport_zone_keeps_its_spawns() {
+        let xml = square(1, "ResidenceTeleportZone", 0, &[("residenceId", "3")]).replace(
+            "</zone>",
+            r#"<spawn X="1" Y="2" Z="3" /><spawn X="4" Y="5" Z="6" /></zone>"#,
+        );
+        let data = load(ZoneKind::ResidenceTeleport, &xml);
+        assert_eq!(data.residence_teleport_zone(3).map(|z| z.id), Some(1));
+        assert!(data.residence_teleport_zone(4).is_none());
+        assert_eq!(data.residence_teleport_spawns(3), [(1, 2, 3), (4, 5, 6)]);
+        assert!(data.residence_teleport_spawns(4).is_empty());
+        assert!(data.in_no_summon_friend_zone(50, 50, 0));
     }
 }

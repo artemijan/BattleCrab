@@ -299,22 +299,20 @@ fn a_healthy_pack_casts_no_heal() {
     scene(&mut world, Some(ALLY_ID), ALLY, 200);
     // Everyone at full HP: `checkSkillTarget` rejects a heal on an undamaged
     // target, so the ladder should fall through to the buff step instead.
-    let cast = crate::game_loop::npc::cast::try_cast(&mut world, HEALER, PLAYER);
+    assert!(
+        crate::game_loop::npc::cast::try_cast(&mut world, HEALER, PLAYER),
+        "the buff step casts"
+    );
 
-    if cast {
-        let target = cast_target(&world).expect("a target");
-        let skill_id = world
-            .objects
-            .get_component::<Casting>(&HEALER)
-            .unwrap()
-            .0
-            .skill_id;
-        assert_eq!(
-            skill_id, BUFF_SKILL,
-            "a full-HP pack gets the buff, never the heal"
-        );
-        assert!(target == HEALER || target == ALLY, "buff lands on the pack");
-    }
+    let casting = &world.objects.get_component::<Casting>(&HEALER).unwrap().0;
+    assert_eq!(
+        casting.skill_id, BUFF_SKILL,
+        "a full-HP pack gets the buff, never the heal"
+    );
+    assert!(
+        [HEALER, ALLY].contains(&casting.target_object_id),
+        "the buff lands on the pack"
+    );
 }
 
 #[test]

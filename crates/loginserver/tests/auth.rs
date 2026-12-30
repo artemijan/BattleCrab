@@ -231,8 +231,10 @@ async fn a_login_forgives_wrong_passwords_on_its_own_account() {
         let (client, reply) = login(server.addr, "clumsy", "right").await;
         assert_eq!(reply[0], 0x03, "round {round}");
         drop(client);
-        // The login server frees the account when it sees the hang-up.
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        common::wait_until("the hang-up frees the account", async || {
+            server.controller.session_key("clumsy").await.is_none()
+        })
+        .await;
     }
 }
 

@@ -792,8 +792,17 @@ fn delegated_leader_transfer() {
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3002]);
+    let _c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001, 3002, 3003]);
     drain_db(&mut db_rx);
+    let shows = |out: &[Vec<u8>], file: &str| {
+        let page = dist_page(
+            &format!("data/scripts/village_master/ClanMaster/{file}"),
+            NPC_OID,
+        );
+        out.iter()
+            .any(|p| decode_npc_html(p).as_deref() == Some(page.as_str()))
+    };
 
     let bypass = |world: &mut World, client: u32, cmd: &str| {
         handle_request_bypass_to_server(
@@ -820,11 +829,7 @@ fn delegated_leader_transfer() {
     // Success: stamp + persist + html.
     bypass(&mut world, 1, "change_clan_leader P3002");
     assert_eq!(world.clans[&5000].new_leader_id, 3002);
-    assert!(
-        drain(&mut a_rx)
-            .iter()
-            .any(|p| decode_npc_html(p).is_some_and(|h| h.contains("delegation") || !h.is_empty()))
-    );
+    assert!(shows(&drain(&mut a_rx), "9000-07-success.htm"));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateClanNewLeader {
@@ -833,13 +838,21 @@ fn delegated_leader_transfer() {
         }
     )));
 
-    // A second request while pending → in-progress page, stamp unchanged.
-    bypass(&mut world, 1, "change_clan_leader P3002");
+    // Another successor while one is pending → in-progress page, stamp
+    // unchanged.
+    bypass(&mut world, 1, "change_clan_leader P3003");
     assert_eq!(world.clans[&5000].new_leader_id, 3002);
+    assert!(shows(&drain(&mut a_rx), "9000-07-in-progress.htm"));
+    assert!(
+        !drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::UpdateClanNewLeader { .. }))
+    );
 
     // Cancel zeroes the stamp.
     bypass(&mut world, 1, "cancel_clan_leader_change");
     assert_eq!(world.clans[&5000].new_leader_id, 0);
+    assert!(shows(&drain(&mut a_rx), "9000-07-canceled.htm"));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateClanNewLeader {
@@ -970,6 +983,24 @@ fn a_castleless_clan_takes_nothing() {
     sorted.sort_unstable();
     sorted.dedup();
     assert_eq!(sorted.len(), 9, "and they are distinct: {ids:?}");
+
+    let (mut world, ..) = quest_test_world();
+    world.cfg.character.remove_castle_circlets = true;
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    add_quest_items(&mut world, &[(GLUDIO_CIRCLET, "Circlet of Gludio", false)]);
+    inventory::add_inventory_item(&mut world, 3001, GLUDIO_CIRCLET, 1);
+    let mut clan = castle_owning_clan(702);
+    clan.castle_id = 0;
+    clan.members.push(clan_member_p(3001));
+    world.clans.insert(702, clan);
+
+    clans::remove_clan_member(&mut world, 702, 3001, 0);
+    assert!(world.clans[&702].member(3001).is_none(), "they did leave");
+    assert_eq!(
+        item_count(&world, 3001, GLUDIO_CIRCLET),
+        1,
+        "a circlet from elsewhere is kept"
+    );
 }
 
 /// A minimal clan for the circlet tests.

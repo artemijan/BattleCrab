@@ -252,5 +252,8 @@ fn joels_first_talk_shows_his_page_until_the_quest_is_done() {
             },
         );
     first_talk(&mut world, PLAYER, joel);
-    assert_ne!(any_html(&mut rx), page("33516.html", joel));
+    assert_eq!(
+        any_html(&mut rx),
+        dist_page("data/html/default/33516.htm", joel)
+    );
 }

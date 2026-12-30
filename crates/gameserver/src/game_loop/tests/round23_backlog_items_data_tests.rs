@@ -177,15 +177,26 @@ fn etc_weapons_keep_their_type() {
     assert_eq!(dist::items().weapon_type(11817), WeaponType::Etc);
 }
 
-/// `Inventory.restore`: a non-hero's worn hero item comes back in the bag.
+/// `Inventory.restore`: a non-hero's worn hero item comes back in the bag;
+/// other items stay worn, and so does a hero's.
 #[test]
 fn a_non_hero_s_hero_item_is_unworn_at_login() {
-    let (world, _rx) = items_world();
+    let (mut world, _rx) = items_world();
     assert!(world.data.item_data.get(6611).unwrap().is_hero_item());
-    let mut chr = dummy_char(PLAYER, "P");
-    chr.items = vec![paperdoll_row(0x3000_0002, 6611, 5)];
-    crate::game_loop::items::unwear_hero_items_at_restore(&world, &mut chr);
-    assert_eq!(chr.items[0].loc, "INVENTORY");
+    let locations_after_restore = |world: &World| -> Vec<String> {
+        let mut chr = dummy_char(PLAYER, "P");
+        chr.items = vec![
+            paperdoll_row(0x3000_0002, 6611, 5),
+            paperdoll_row(0x3000_0003, 1, 7), // Short Sword
+        ];
+        crate::game_loop::items::unwear_hero_items_at_restore(world, &mut chr);
+        chr.items.into_iter().map(|row| row.loc).collect()
+    };
+    assert_eq!(locations_after_restore(&world), ["INVENTORY", "PAPERDOLL"]);
+
+    world.olympiad.heroes.push((PLAYER, 88));
+    world.olympiad.claimed_heroes.insert(PLAYER);
+    assert_eq!(locations_after_restore(&world), ["PAPERDOLL", "PAPERDOLL"]);
 }
 
 /// Item 48133 is defined twice; the agathion of `48100-48199.xml` is kept,

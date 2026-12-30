@@ -279,18 +279,46 @@ fn the_attachable_item_list_needs_a_peace_zone() {
     );
 }
 
+/// The compose window offers what may be mailed: adena and tradable items,
+/// but nothing worn, no quest item and nothing untradable.
 #[test]
 fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone() {
+    use data::item_data::template::{ItemTemplate, TradeFlags};
+
     let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
+    insert_adena_template(&mut world);
+    add_quest_items(
+        &mut world,
+        &[
+            (702, "Wolf Pelt", true),
+            (41, "Cloth Cap", false),
+            (42, "Leather Cap", false),
+        ],
+    );
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: 43,
+        name: "Bound Cap".into(),
+        kind: data::item_data::kinds::ItemKind::Etc,
+        trade_flags: TradeFlags {
+            tradable: false,
+            ..Default::default()
+        },
+        ..ItemTemplate::for_test()
+    });
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&3001)
         .unwrap()
         .mask = data::zone_data::ZoneKind::Peace.bit();
-    world.id_pool = 0x5000_0000..0x5000_0100;
-    inventory::add_inventory_item(&mut world, 3001, 57, 5000);
+    let bag = Inventory::from_rows(&[
+        item_row_at(9001, 57, 5000, "INVENTORY", 0),
+        item_row(9002, 41, 1, model::inventory::PaperdollSlot::Head),
+        item_row_at(9003, 702, 1, "INVENTORY", 0),
+        item_row_at(9004, 43, 1, "INVENTORY", 0),
+        item_row_at(9005, 42, 1, "INVENTORY", 0),
+    ]);
+    world.objects.add_components(&3001, bag);
     drain(&mut rx);
 
     on_packet(
@@ -307,9 +335,18 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
     assert_eq!(lists[0].len(), 8, "phase 1 is the count alone");
     let mut r = commons::network::PacketReader::new(&lists[1][3..]);
     assert_eq!(r.read_u8().unwrap(), 2);
-    let n = r.read_i32().unwrap();
-    assert!(n >= 1, "adena is attachable");
-    assert_eq!(r.read_i32().unwrap(), n);
+    assert_eq!(r.read_i32().unwrap(), 2);
+    assert_eq!(r.read_i32().unwrap(), 2);
+    // A plain item's row is 43 bytes: mask, object id, item id, …
+    let offered: Vec<(i32, i32)> = lists[1][12..]
+        .chunks(43)
+        .map(|row| {
+            let mut r = commons::network::PacketReader::new(row);
+            assert_eq!(r.read_u8().unwrap(), 0, "no optional blocks");
+            (r.read_i32().unwrap(), r.read_i32().unwrap())
+        })
+        .collect();
+    assert_eq!(offered, vec![(9001, 57), (9005, 42)]);
 }
 
 #[test]
@@ -1187,17 +1224,53 @@ fn an_expired_mail_is_deleted_and_its_parcel_goes_to_the_senders_warehouse() {
     }
 }
 
+/// The ticks at which an expiry timer for `message_id` is due.
+fn expiry_timers(world: &World, message_id: i32) -> Vec<u64> {
+    use crate::game_loop::scheduler::ScheduledTask;
+    world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .filter(
+            |(_, t)| matches!(t, ScheduledTask::MailExpire { message_id: id } if *id == message_id),
+        )
+        .map(|(due, _)| due)
+        .collect()
+}
+
+/// A timer that finds its mail not due yet arms the next one, and that one
+/// deletes the mail.
 #[test]
 fn an_expiry_timer_that_fires_early_re_arms_instead_of_deleting() {
+    use crate::game_loop::scheduler::ScheduledTask;
+
     let (mut world, _a, _b, _db) = mail_world();
     put_mail(&mut world, 77, 3001, 3002, "later");
     world.mail.get_mut(77).unwrap().expiration = commons::util::now_millis() + 3_600_000;
+    world
+        .scheduler
+        .schedule(world.tick + 1, ScheduledTask::MailExpire { message_id: 77 });
 
-    crate::game_loop::mail::handle_expiry(&mut world, 77);
+    advance_ticks(&mut world, 1);
     assert!(
         world.mail.get(77).is_some(),
         "a message that is not due yet must survive its timer"
     );
+    let timers = expiry_timers(&world, 77);
+    assert_eq!(timers.len(), 1, "one new timer");
+    // An hour is 36,000 ticks, rounded up to the next 10 s sweep; the lower
+    // bound leaves room for a slow run.
+    assert!(
+        (35_000..=36_100).contains(&timers[0]),
+        "due in an hour, not at tick {}",
+        timers[0]
+    );
+
+    world.mail.get_mut(77).unwrap().expiration = commons::util::now_millis() - 1;
+    world.tick = timers[0];
+    apply_due_tasks(&mut world);
+    assert!(world.mail.get(77).is_none(), "the new timer deletes it");
+    assert!(expiry_timers(&world, 77).is_empty());
 }
 
 #[test]
@@ -1215,9 +1288,15 @@ fn sending_a_mail_arms_its_expiry_timer() {
         ),
     );
     let msg_id = world.mail.inbox(3002)[0].id;
-    // 15 days out, so the message must still be alive well before then.
-    let expiration = world.mail.get(msg_id).unwrap().expiration;
-    assert!(expiration > commons::util::now_millis() + 14 * 86_400_000);
+    let timers = expiry_timers(&world, msg_id);
+    assert_eq!(timers.len(), 1, "one timer");
+    // 15 days are 12,960,000 ticks, rounded up to the next 10 s sweep; the
+    // lower bound leaves room for a slow run.
+    assert!(
+        (12_959_000..=12_960_100).contains(&timers[0]),
+        "due in 15 days, not at tick {}",
+        timers[0]
+    );
 }
 
 // ---------------------------------------------------------------------------

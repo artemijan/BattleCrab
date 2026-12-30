@@ -70,6 +70,7 @@ pub(crate) fn refresh_conditioned_passives_since(
 /// for everyone else: only **Final Frenzy (290)** and **Final Fortress (291)**
 /// are learnable carriers on this dist, so for every other character this is a
 /// single pass over the skill book with no allocation and no recompute.
+/// A live buff with such an effect (Frenzy 176) is a carrier too.
 ///
 /// The same goes for a passive gated on `RemainHpPer` (Wondrous Hunt Dye
 /// 21366, Good/Bad of Life 22175, State of the Mind 22176). Java re-reads that
@@ -104,7 +105,8 @@ pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
                     }
                 )
             })
-        });
+        })
+        || holds_buff_where(world, object_id, |m| m.hp_percent > 0);
     if !carries {
         return;
     }
@@ -261,7 +263,7 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         });
     if same_buff_set(&current, &desired_pairs) {
         // A raised skill still wants Java's `broadcastUserInfo`.
-        return book_changed;
+        return refold_conditioned_buffs(world, object_id) || book_changed;
     }
 
     // The universe to remove before re-adding: everything currently applied plus
@@ -297,6 +299,38 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     // cursed weapon's `+MaxCp` first appeared at the moment the curse *ended*.
     crate::game_loop::skills::effects::recompute_max_vitals(world, object_id);
     true
+}
+
+/// The live buffs' half: Java tests an effect's conditions in its `pump`, on
+/// every recalculation, so Rage 94 gives its bonus only while a fitting weapon
+/// is in hand and Frenzy 176 only at low HP. Returns whether there was such a
+/// buff to fold again.
+fn refold_conditioned_buffs(world: &mut World, object_id: i32) -> bool {
+    if !holds_buff_where(world, object_id, |m| {
+        m.armor_condition != 0 || m.weapon_condition != 0 || m.two_handed || m.hp_percent > 0
+    }) {
+        return false;
+    }
+    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| ctx.rebuild());
+    crate::game_loop::skills::effects::recompute_max_vitals(world, object_id);
+    true
+}
+
+/// Whether a live buff in use has an effect `pred` picks out.
+fn holds_buff_where(
+    world: &World,
+    object_id: i32,
+    pred: impl Fn(&StatModifierEffect) -> bool,
+) -> bool {
+    world
+        .objects
+        .get_component::<data::model::components::skills::Buffs>(&object_id)
+        .is_some_and(|buffs| {
+            buffs
+                .0
+                .iter()
+                .any(|b| b.in_use && !b.passive && b.effects.iter().any(&pred))
+        })
 }
 
 /// Order-insensitive equality of two `(skill_id, effects)` buff sets.

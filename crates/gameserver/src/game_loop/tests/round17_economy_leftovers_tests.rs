@@ -311,9 +311,11 @@ fn a_buy_list_row_writes_the_product_item_info() {
 }
 
 /// `RequestExPledgeMissionReward` holds a `RewardRequest` for 300 ms; a
-/// claim arriving inside it is dropped.
+/// claim arriving inside it is dropped, and one after it is paid.
 #[test]
 fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
+    use data::daily_mission_data::{DailyMission, MissionHandler};
+
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     world.clans.insert(77, test_clan(77, PLAYER));
@@ -322,13 +324,40 @@ fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
         .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 77;
-    crate::game_loop::clans::mission::handle_reward(&mut world, 1, &1i32.to_le_bytes());
-    let lock = world
-        .objects
-        .get_component::<data::model::components::social::RewardRequest>(&PLAYER)
-        .copied()
-        .expect("the lock");
-    assert_eq!(lock.until_tick, world.tick + 3);
+    // Two open missions, paying 10 and 20 clan reputation (item -200).
+    for (id, reputation) in [(1, 10), (2, 20)] {
+        world.data.daily_missions.insert_for_test(DailyMission {
+            id,
+            required_completions: 1,
+            rewards: vec![(-200, reputation)],
+            class_restriction: vec![],
+            handler: MissionHandler::JoinClan,
+            min_level: 0,
+            max_level: 127,
+            win_only: false,
+            daily_reset: false,
+            is_one_time: true,
+            is_main_class_only: false,
+            is_dual_class_only: false,
+            is_displayed_when_not_available: true,
+        });
+    }
+    crate::game_loop::clans::mission::on_clan_join(&mut world, PLAYER);
+    let reputation_after_claim = |world: &mut World, id: i32| {
+        on_packet(
+            world,
+            1,
+            ex_packet(cp::ex_opcodes::EX_PLEDGE_MISSION_REWARD, &id.to_le_bytes()),
+        );
+        world.clans[&77].reputation_score
+    };
+
+    assert_eq!(reputation_after_claim(&mut world, 1), 10, "paid");
+    assert_eq!(reputation_after_claim(&mut world, 2), 10, "locked");
+    advance_ticks(&mut world, 2);
+    assert_eq!(reputation_after_claim(&mut world, 2), 10, "200 ms: locked");
+    advance_ticks(&mut world, 1);
+    assert_eq!(reputation_after_claim(&mut world, 2), 30, "300 ms: paid");
 }
 
 /// `TeleportHolder.doTeleport` reads `npc.getCastle()` — `findNearestCastle`,

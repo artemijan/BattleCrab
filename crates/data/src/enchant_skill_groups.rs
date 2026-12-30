@@ -127,3 +127,54 @@ fn parse_str(content: &str, out: &mut FxHashMap<i32, EnchantSkillCost>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One row per `<enchant>`, its prices and chances keyed by the book type.
+    #[test]
+    fn enchant_rows_are_keyed_by_level_and_book_type() {
+        let mut levels = FxHashMap::default();
+        parse_str(
+            r#"<list>
+                <enchant level="1" enchantFailLevel="0">
+                    <sps><sp amount="100" type="NORMAL"/><sp amount="400" type="BLESSED"/></sps>
+                    <chances><chance value="82" type="NORMAL"/></chances>
+                    <items>
+                        <item id="6622" count="1" type="NORMAL"/>
+                        <item id="57" count="5000" type="NORMAL"/>
+                        <item id="9627" count="1" type="CHANGE"/>
+                    </items>
+                </enchant>
+                <enchant level="11" enchantFailLevel="10"></enchant>
+                <enchant level="12"><sps><sp amount="7" type="NORMAL"/></sps></enchant>
+            </list>"#,
+            &mut levels,
+        );
+        let groups = EnchantSkillGroups { levels };
+
+        let first = groups.cost_for(1).expect("level 1");
+        assert_eq!((first.level, first.enchant_fail_level), (1, 0));
+        assert_eq!(first.sp["NORMAL"], 100);
+        assert_eq!(first.sp["BLESSED"], 400);
+        assert_eq!(first.chance["NORMAL"], 82);
+        assert!(
+            !first.chance.contains_key("CHANGE"),
+            "a type without a chance never fails"
+        );
+        assert_eq!(
+            first.items["NORMAL"],
+            [(6622, 1), (57, 5000)],
+            "every item of a type, in file order"
+        );
+        assert_eq!(first.items["CHANGE"], [(9627, 1)]);
+
+        assert_eq!(groups.cost_for(11).map(|c| c.enchant_fail_level), Some(10));
+
+        let last = groups.cost_for(12).expect("level 12");
+        assert_eq!(last.sp["NORMAL"], 7);
+        assert!(last.items.is_empty(), "nothing leaks from the row before");
+        assert!(groups.cost_for(2).is_none(), "a level the file skips");
+    }
+}

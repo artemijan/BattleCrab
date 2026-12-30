@@ -382,27 +382,38 @@ fn a_confused_player_attacks_the_bystander() {
     );
 }
 
-/// Java bails when the effected is not an `Attackable` — a player cannot have
-/// their "hate" randomized.
+/// Java bails when the effected is not an `Attackable`. Every NPC carries an
+/// aggro list here, so only the class check keeps a merchant's hate in place.
 #[test]
-fn randomize_hate_ignores_a_player_target() {
+fn randomize_hate_ignores_a_non_attackable_target() {
+    const MERCHANT_ID: i32 = 47003;
     let (mut world, _db, _l) = confuse_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_caster(&mut world, 2, 7002, 100, 0);
+    let mut merchant = mob_template(MERCHANT_ID, &[]);
+    merchant.type_name = "Merchant".into();
+    world.data.npc_data.insert_for_test(merchant);
+    add_test_npc(
+        &mut world,
+        VICTIM_OID,
+        MERCHANT_ID,
+        "Merchant",
+        5,
+        100,
+        0,
+        0,
+    );
     add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
+    set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
 
-    // Must not panic, and must not invent an aggro list for the player.
     cast(
         &mut world,
         9812,
         vec![SkillEffect::RandomizeHate { chance: 100 }],
         80,
-        7002,
+        VICTIM_OID,
     );
-    assert!(
-        world.objects.get_component::<AggroList>(&7002).is_none(),
-        "players have no aggro list to shuffle"
-    );
+    assert_eq!(hate_on(&world, VICTIM_OID, CASTER), 500.0);
+    assert_eq!(hate_on(&world, VICTIM_OID, BYSTANDER_OID), 0.0);
 }
 
 // ---------------------------------------------------------------------------

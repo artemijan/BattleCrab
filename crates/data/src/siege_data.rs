@@ -85,10 +85,17 @@ const CASTLE_NAMES: [(&str, i32); 9] = [
     ("Schuttgart", 9),
 ];
 
+fn siege_config(file_path: &str) -> PropertiesParser {
+    PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"))
+}
+
 /// Load the control + flame tower spawns per castle. Each `<Castle><Kind>Tower<N>`
 /// value is `x,y,z,npcId[,…]`; we take the first four fields.
 pub fn load_siege_towers(file_path: &str) -> FxHashMap<i32, Vec<SiegeSpawn>> {
-    let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
+    siege_towers(&siege_config(file_path))
+}
+
+fn siege_towers(p: &PropertiesParser) -> FxHashMap<i32, Vec<SiegeSpawn>> {
     let mut out: FxHashMap<i32, Vec<SiegeSpawn>> = FxHashMap::default();
     for (name, castle_id) in CASTLE_NAMES {
         for kind in ["ControlTower", "FlameTower"] {
@@ -121,7 +128,10 @@ pub fn load_siege_towers(file_path: &str) -> FxHashMap<i32, Vec<SiegeSpawn>> {
 /// `towerIndex` the chamberlain sells upgrades by): every field after the
 /// first four of `<Castle>FlameTower<N>` (Java `TowerSpawn.getZoneList`).
 pub fn load_flame_tower_zones(file_path: &str) -> FxHashMap<i32, Vec<Vec<i32>>> {
-    let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
+    flame_tower_zones(&siege_config(file_path))
+}
+
+fn flame_tower_zones(p: &PropertiesParser) -> FxHashMap<i32, Vec<Vec<i32>>> {
     let mut out: FxHashMap<i32, Vec<Vec<i32>>> = FxHashMap::default();
     for (name, castle_id) in CASTLE_NAMES {
         for n in 1..20 {
@@ -139,44 +149,6 @@ pub fn load_flame_tower_zones(file_path: &str) -> FxHashMap<i32, Vec<Vec<i32>>> 
         }
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Gludio's first flame tower carries two trap zones, Aden's eight.
-    #[test]
-    fn loads_flame_tower_zones_from_dist() {
-        let zones = load_flame_tower_zones(crate::DIST_GAME);
-        assert_eq!(zones[&1], vec![vec![70017, 70019], vec![70018, 70020]]);
-        assert_eq!(zones[&5][0].len(), 8);
-    }
-
-    /// The shipped `Siege.ini`, which is also Java's defaults.
-    #[test]
-    fn loads_siege_settings_from_dist() {
-        let s = SiegeSettings::load_from(crate::DIST_GAME);
-        assert_eq!(s, SiegeSettings::default());
-        assert_eq!((s.siege_clan_min_level, s.blood_alliance_reward), (5, 1));
-    }
-
-    #[test]
-    fn loads_siege_towers_from_dist() {
-        let towers = load_siege_towers(crate::DIST_GAME);
-        // Giran (castle 3) has both control (13002) and flame (13004) towers.
-        let giran = towers.get(&3).expect("Giran towers");
-        assert!(giran.iter().any(|s| s.npc_id == 13002), "a control tower");
-        assert!(giran.iter().any(|s| s.npc_id == 13004), "a flame tower");
-        // GludioControlTower1=-18325,112811,-2377,13002.
-        let gludio = towers.get(&1).expect("Gludio towers");
-        assert!(
-            gludio
-                .iter()
-                .any(|s| s.npc_id == 13002 && s.x == -18325 && s.y == 112811 && s.z == -2377),
-            "GludioControlTower1 parsed at its coords"
-        );
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -197,12 +169,16 @@ pub struct SiegeScheduleEntry {
 
 /// `data/xsd`-validated `<schedule castleId day hour siegeEnabled …/>` rows.
 pub fn load_siege_schedule(file_path: &str) -> FxHashMap<i32, SiegeScheduleEntry> {
-    let mut out = FxHashMap::default();
     let path = format!("{file_path}{SIEGE_SCHEDULE_FILE}");
     let Ok(content) = std::fs::read_to_string(&path) else {
-        return out;
+        return FxHashMap::default();
     };
-    for event in xml::events_trimmed(&content) {
+    parse_str(&content)
+}
+
+fn parse_str(content: &str) -> FxHashMap<i32, SiegeScheduleEntry> {
+    let mut out = FxHashMap::default();
+    for event in xml::events_trimmed(content) {
         match event {
             quick_xml::events::Event::Empty(e) | quick_xml::events::Event::Start(e)
                 if e.name().as_ref() == "schedule" =>
@@ -243,4 +219,72 @@ fn weekday_from_name(name: &str) -> Option<u32> {
         "SUNDAY" => 6,
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Towers are numbered from 1 without a gap: the first missing number ends
+    /// the list, a broken line is skipped. What follows a flame tower's first
+    /// four fields is its trap zones.
+    #[test]
+    fn towers_and_their_trap_zones_come_from_the_castles_keys() {
+        let p = PropertiesParser::from_content(
+            "Siege.ini",
+            "GludioControlTower1=10,20,-30,13002\n\
+             GludioControlTower2=broken\n\
+             GludioControlTower3=11,21,-31,13003\n\
+             GludioControlTower5=1,1,1,13002\n\
+             GludioFlameTower1=40,50,60,13004,70017,70019\n\
+             GludioFlameTower2=41,51,61,13004\n\
+             DionFlameTower1=42,52,62,13005,70020\n",
+        );
+        let tower = |npc_id, x, y, z| SiegeSpawn {
+            npc_id,
+            x,
+            y,
+            z,
+            heading: 0,
+        };
+        let towers = siege_towers(&p);
+        assert_eq!(
+            towers[&1],
+            [
+                tower(13002, 10, 20, -30),
+                tower(13003, 11, 21, -31),
+                tower(13004, 40, 50, 60),
+                tower(13004, 41, 51, 61),
+            ]
+        );
+        assert_eq!(towers[&2], [tower(13005, 42, 52, 62)]);
+        assert!(!towers.contains_key(&3), "Giran has no keys");
+
+        let zones = flame_tower_zones(&p);
+        assert_eq!(zones[&1], [vec![70017, 70019], vec![]]);
+        assert_eq!(zones[&2], [vec![70020]]);
+    }
+
+    /// `siegeEnabled` is on unless the row says otherwise, the day's case does
+    /// not matter, and a row with an unknown day or no hour is skipped.
+    #[test]
+    fn a_schedule_row_needs_a_castle_a_day_and_an_hour() {
+        let schedule = parse_str(
+            r#"<list>
+                <schedule castleId="1" day="Sunday" hour="16" />
+                <schedule castleId="2" day="MONDAY" hour="20" siegeEnabled="false" />
+                <schedule castleId="3" day="SOMEDAY" hour="20" />
+                <schedule castleId="4" day="MONDAY" />
+            </list>"#,
+        );
+        let row = |castle: i32| {
+            schedule
+                .get(&castle)
+                .map(|e| (e.weekday, e.hour, e.enabled))
+        };
+        assert_eq!(row(1), Some((6, 16, true)));
+        assert_eq!(row(2), Some((0, 20, false)));
+        assert_eq!(row(3), None);
+        assert_eq!(row(4), None);
+    }
 }

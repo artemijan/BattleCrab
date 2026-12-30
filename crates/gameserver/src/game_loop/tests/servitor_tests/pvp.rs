@@ -194,22 +194,12 @@ fn a_summon_killing_a_player_gives_its_owner_the_karma() {
     let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
 
-    let before = world
-        .objects
-        .get_component::<Player>(&OWNER)
-        .unwrap()
-        .pk_kills;
     crate::game_loop::death::player_do_die(&mut world, victim, servitor);
-    let after = world
-        .objects
-        .get_component::<Player>(&OWNER)
-        .unwrap()
-        .pk_kills;
 
-    assert!(
-        after > before,
-        "the owner took the PK for their summon's kill ({before} → {after})"
-    );
+    let owner = world.objects.get_component::<Player>(&OWNER).unwrap();
+    assert_eq!(owner.pk_kills, 1, "the owner took the PK");
+    // `Formulas.calculateKarmaGain(0)`: (0 × 0.5 + 1) × 60 × 12.
+    assert_eq!(owner.reputation, -720, "and the karma of a first one");
 }
 
 /// **A duel never kills** (G20's invariant). Round 9: `PlayerStatus.reduceHp`
@@ -279,32 +269,42 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
 }
 
 /// The clan-war kill counter also follows the acting player: a kill by the
-/// enemy's pet is still a kill for the war score.
+/// enemy's pet is still a kill for the war score, and a lawful one for its
+/// owner.
 #[test]
 fn a_summon_kill_counts_for_the_clan_war() {
+    use data::model::clan::{ClanWar, ClanWarState};
+
+    const OWNER_CLAN: i32 = 701;
+    const VICTIM_CLAN: i32 = 702;
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let victim = OWNER + 7;
     let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-
-    // `clan_war_on_kill` returns early unless the *killer* resolves to a
-    // player; before the resolution a summon killer fell out immediately.
-    // Reaching it at all is what this asserts — the war bookkeeping itself is
-    // covered by the clan tests.
-    let reached = crate::game_loop::combat::pvp::acting_player(&world, servitor);
-    assert_eq!(
-        reached, OWNER,
-        "the summon resolves to its owner for war credit"
-    );
-    crate::game_loop::death::player_do_die(&mut world, victim, servitor);
-    assert!(
+    for (oid, clan_id) in [(OWNER, OWNER_CLAN), (victim, VICTIM_CLAN)] {
+        world.clans.insert(clan_id, test_clan(clan_id, oid));
         world
             .objects
-            .get_component::<Player>(&OWNER)
+            .get_component_mut::<Player>(&oid)
             .unwrap()
-            .pk_kills
-            > 0,
-        "the kill was attributed to the owner"
+            .clan_id = clan_id;
+    }
+    world.clan_wars.push(ClanWar::new(
+        OWNER_CLAN,
+        VICTIM_CLAN,
+        ClanWarState::Mutual,
+        0,
+    ));
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+
+    crate::game_loop::death::player_do_die(&mut world, victim, servitor);
+
+    let war = &world.clan_wars[0];
+    assert_eq!(
+        (war.attacker_kills, war.attacked_kills),
+        (1, 0),
+        "the kill scores for the owner's clan"
     );
+    let owner = world.objects.get_component::<Player>(&OWNER).unwrap();
+    assert_eq!((owner.pvp_kills, owner.pk_kills), (1, 0));
 }

@@ -102,6 +102,26 @@ pub fn weapon_condition_passes(
     mask & items.weapon_type(weapon.item_id).mask_bit() != 0
 }
 
+/// Whether an effect's own conditions hold: the tests Java makes in the
+/// effect's `pump` and `canPump`, for a passive and for a live buff alike.
+pub(crate) fn effect_counts(
+    m: &StatModifierEffect,
+    inventory: &Inventory,
+    items: &crate::item_data::ItemData,
+    hp_percent_now: i32,
+) -> bool {
+    (m.armor_condition == 0 || armor_condition_passes(m.armor_condition, inventory, items))
+        && (m.weapon_condition == 0
+            || weapon_condition_passes(m.weapon_condition, inventory, items))
+        // `ConditionUsingSlotType(SLOT_LR_HAND)` — a *separate* axis from the
+        // weapon type: the same blunt bonus is off while a one-handed mace is
+        // equipped.
+        && (!m.two_handed || two_handed_weapon_equipped(inventory, items))
+        // `AbstractConditionalHpEffect.canPump`:
+        // `(_hpPercent <= 0) || (effected.getCurrentHpPercent() <= _hpPercent)`.
+        && (m.hp_percent <= 0 || hp_percent_now <= m.hp_percent)
+}
+
 /// The passive buffs a player's skill book contributes **right now**, with each
 /// effect's own conditions evaluated against the state they name.
 ///
@@ -180,17 +200,7 @@ pub fn conditioned_passive_buffs(
             .stat_modifier_effects()
             .into_iter()
             .chain(night_grants)
-            .filter(|m| {
-                (m.armor_condition == 0 || armor_condition_passes(m.armor_condition, inventory, &data.item_data))
-                    && (m.weapon_condition == 0 || weapon_condition_passes(m.weapon_condition, inventory, &data.item_data))
-                    // `ConditionUsingSlotType(SLOT_LR_HAND)` — a *separate*
-                    // axis from the weapon type: the same blunt bonus is off
-                    // while a one-handed mace is equipped.
-                    && (!m.two_handed || two_handed_weapon_equipped(inventory, &data.item_data))
-                    // `AbstractConditionalHpEffect.canPump`:
-                    // `(_hpPercent <= 0) || (effected.getCurrentHpPercent() <= _hpPercent)`.
-                    && (m.hp_percent <= 0 || hp_percent_now <= m.hp_percent)
-            })
+            .filter(|m| effect_counts(m, inventory, &data.item_data, hp_percent_now))
             .collect();
         if applicable.is_empty() {
             continue;

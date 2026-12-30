@@ -1,197 +1,86 @@
 /**
- * Logging out has to leave the header showing the signed-out state.
+ * Logging out has to leave the page showing the signed-out state.
  *
  * The server clears the cookie correctly, so this is purely about what the
- * cached session query does afterwards — the kind of bug that is invisible to
- * the type checker and to any test that only asserts the request was sent.
- *
- * Requires a built frontend (`bun run build`) and Google Chrome. Skips with a
- * clear message rather than failing when either is missing.
+ * query cache does afterwards — the kind of bug that is invisible to the type
+ * checker and to any test that only asserts the request was sent.
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Browser, Page } from "playwright";
+import { describe, expect } from "bun:test";
 
-const DIST = new URL("../dist", import.meta.url).pathname;
+import type { Account } from "../src/lib/api";
+import { NO_CONTENT, ok, openPage, see, session, textOf } from "./testutils/api";
+import { browserTest } from "./testutils/browser";
+import { ALICE, BOB, character } from "./testutils/fixtures";
 
-const distBuilt = await Bun.file(`${DIST}/index.html`).exists();
-
-let browser: Browser | null = null;
-let server: ReturnType<typeof Bun.serve> | null = null;
-
-beforeAll(async () => {
-  if (!distBuilt) return;
-  const { chromium } = await import("playwright");
-  try {
-    browser = await chromium.launch({ channel: "chrome" });
-  } catch {
-    browser = null;
-    return;
-  }
-  server = Bun.serve({
-    port: 0,
-    async fetch(request) {
-      const url = new URL(request.url);
-      const path = url.pathname === "/" ? "/index.html" : url.pathname;
-      const file = Bun.file(DIST + path);
-      return new Response((await file.exists()) ? file : Bun.file(`${DIST}/index.html`));
+/**
+ * Logs Alice out on the account page. Logging in there again signs in Bob,
+ * whose characters come only after `release`.
+ */
+async function logAliceOut() {
+  let account: Account | null = ALICE;
+  const held = Promise.withResolvers<void>();
+  const { page, calls } = await openPage("/account", {
+    stubs: {
+      "GET /auth/me": () => session(account),
+      "POST /auth/logout": () => {
+        account = null;
+        return NO_CONTENT;
+      },
+      "POST /auth/login": () => {
+        account = BOB;
+        return ok(BOB);
+      },
+      "GET /account/game-accounts": ok(["acct"]),
+      "GET /account/characters": async () => {
+        if (account !== BOB) return ok([character({ accountName: "acct", name: "AliceChar" })]);
+        await held.promise;
+        return ok([character({ accountName: "acct", name: "BobChar" })]);
+      },
     },
   });
-});
-
-afterAll(async () => {
-  await browser?.close();
-  server?.stop();
-});
-
-function skip(): boolean {
-  if (!distBuilt) {
-    console.warn("skipped: run `bun run build` first");
-    return true;
-  }
-  if (!browser || !server) {
-    console.warn("skipped: Google Chrome not available");
-    return true;
-  }
-  return false;
-}
-
-/**
- * Opens the account page signed in, with a stub that starts honouring the
- * session and stops the moment `/auth/logout` is called — exactly what the real
- * API does when it expires the cookie.
- */
-type Identity = { email: string; character: string };
-
-/**
- * `identity` is read on every request rather than captured by value, so a test
- * can mutate it to sign in as somebody else partway through.
- */
-async function openSignedIn(
-  identity: Identity = { email: "alice@example.com", character: "AliceChar" },
-): Promise<Page> {
-  const page = await browser!.newPage({ viewport: { width: 1024, height: 900 } });
-  let signedIn = true;
-
-  const json = (body: unknown, status = 200) => ({
-    status,
-    contentType: "application/json",
-    body: JSON.stringify(body),
-  });
-
-  await page.route("**/api/v1/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
-
-    if (path.endsWith("/auth/logout")) {
-      signedIn = false;
-      return route.fulfill({ status: 204, body: "" });
-    }
-    if (path.endsWith("/auth/login")) {
-      signedIn = true;
-      return route.fulfill(json({ email: identity.email, isVerified: true }));
-    }
-    if (path.endsWith("/auth/me")) {
-      return signedIn
-        ? route.fulfill(json({ email: identity.email, isVerified: true }))
-        : route.fulfill(json({ error: { code: "unauthorized", message: "no session" } }, 401));
-    }
-    if (path.endsWith("/account/game-accounts")) return route.fulfill(json(["acct"]));
-    if (path.endsWith("/account/characters"))
-      return route.fulfill(
-        json([
-          {
-            accountName: "acct",
-            name: identity.character,
-            level: 40,
-            classId: 0,
-            race: 0,
-            sex: 0,
-            onlineTime: 3600,
-            lastAccess: 0,
-            online: false,
-          },
-        ]),
-      );
-    return route.fulfill(json({ online: true, playersOnline: 0 }));
-  });
-
-  await page.goto(`http://localhost:${server!.port}/account`, { waitUntil: "load" });
-  await page.waitForTimeout(400);
-  return page;
+  // Signed in to begin with, or "no longer signed in" would mean nothing.
+  await see(page, "AliceChar");
+  await see(page.locator("header"), ALICE.email!);
+  await page.getByRole("button", { name: "Log out" }).click();
+  const logIn = page.locator("header").getByRole("link", { name: "Log in" });
+  await logIn.waitFor();
+  return { page, calls, logIn, release: held.resolve };
 }
 
 describe("logging out", () => {
-  test("the header stops showing the signed-in state", async () => {
-    if (skip()) return;
+  browserTest("the header and the landing page both turn signed-out", async () => {
+    const { page, calls } = await logAliceOut();
+    expect(calls("POST /auth/logout")).toHaveLength(1);
+    // Home, not the log-in page a guarded route redirects to.
+    await see(page, "Create your account");
+    expect(new URL(page.url()).pathname).toBe("/");
 
-    const page = await openSignedIn();
-
-    // Precondition: the header really is in the signed-in state to begin with,
-    // or the assertions below would pass against a page that never logged in.
-    const header = page.locator("header");
-    expect(await header.textContent()).toContain("alice@example.com");
-
-    await page.getByRole("button", { name: "Log out" }).click();
-    await page.waitForTimeout(600);
-
-    const after = (await header.textContent()) ?? "";
-    await page.close();
-
-    expect(after).not.toContain("alice@example.com");
-    expect(after).not.toContain("Log out");
-    expect(after).toContain("Log in");
-  });
-
-  test("logging out leaves the landing page in its signed-out state", async () => {
-    if (skip()) return;
-
-    const page = await openSignedIn();
-    await page.getByRole("button", { name: "Log out" }).click();
-    await page.waitForTimeout(600);
-
-    // Logout navigates home, so the landing CTAs must agree with the header —
-    // one stale cache entry would otherwise leave them disagreeing on the page.
-    const body = (await page.textContent("body")) ?? "";
-    const url = page.url();
-    await page.close();
-
-    expect(url).toMatch(/\/$/);
-    expect(body).toContain("Create your account");
-    expect(body).not.toContain("Go to your account");
+    const header = await textOf(page, "header");
+    expect(header).not.toContain(ALICE.email!);
+    expect(header).not.toContain("Log out");
+    expect(await textOf(page, "main")).not.toContain("Go to your account");
   });
 
   /**
-   * The reason the old code called queryClient.clear() at all. Replacing it
-   * with a targeted removal must not reintroduce the leak it was preventing:
-   * signing in as someone else should never flash the previous account's
-   * characters while their own load.
+   * Signing in as someone else must not show the previous account's characters
+   * while their own load. The page is never reloaded here: that would empty the
+   * cache this is about.
    */
-  test("the next account never sees the previous one's characters", async () => {
-    if (skip()) return;
-
-    const identity: Identity = { email: "alice@example.com", character: "AliceChar" };
-    const page = await openSignedIn(identity);
-    expect(await page.textContent("body")).toContain("AliceChar");
-
-    await page.getByRole("button", { name: "Log out" }).click();
-    await page.waitForTimeout(600);
-
-    // Sign in as somebody else entirely.
-    identity.email = "bob@example.com";
-    identity.character = "BobChar";
-    await page.goto(`http://localhost:${server!.port}/login`, { waitUntil: "load" });
-    await page.waitForTimeout(300);
-    await page.locator('input[type="email"]').fill("bob@example.com");
-    await page.locator('input[type="password"]').fill("correct-horse");
+  browserTest("the next account never sees the previous one's characters", async () => {
+    const { page, logIn, release } = await logAliceOut();
+    await logIn.click();
+    await page.getByLabel("Email").fill(BOB.email!);
+    await page.getByLabel("Password").fill("correct-horse");
     await page.getByRole("button", { name: "Log in", exact: true }).click();
-    await page.waitForTimeout(800);
 
-    const body = (await page.textContent("body")) ?? "";
-    const header = (await page.locator("header").textContent()) ?? "";
-    await page.close();
+    await see(page, "Loading your game accounts");
+    expect(await textOf(page)).not.toContain("AliceChar");
+    const header = await textOf(page, "header");
+    expect(header).toContain(BOB.email!);
+    expect(header).not.toContain(ALICE.email!);
 
-    expect(body).toContain("BobChar");
-    expect(body).not.toContain("AliceChar");
-    expect(header).toContain("bob@example.com");
-    expect(header).not.toContain("alice@example.com");
+    release();
+    await see(page, "BobChar");
+    expect(await textOf(page)).not.toContain("AliceChar");
   });
 });

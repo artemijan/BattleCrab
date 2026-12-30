@@ -111,24 +111,54 @@ fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::item_data::template::ItemTemplate;
+    use crate::option_data::OptionEntry;
 
+    /// The quirks listed on [`parse`], one item each.
     #[test]
-    fn the_dist_tables_every_item() {
-        let mut items = crate::dist::items_owned();
-        let options = OptionData::load_from(crate::DIST_GAME);
-        attach(crate::DIST_GAME, &mut items, &options);
-        // Power Shirt (Event): one option at +0, three from +7.
-        let shirt = &items.get(23085).unwrap().enchant_options;
-        assert_eq!(shirt.get(&0), Some(&[24965, 0, 0]));
-        assert_eq!(shirt.get(&7), Some(&[24972, 24978, 24982]));
-        assert_eq!(shirt.get(&11), None);
-        assert!(items.get(57).unwrap().enchant_options.is_empty());
-        let tabled = items
-            .all()
-            .filter(|t| !t.enchant_options.is_empty())
-            .count();
-        // 82 `<item>` entries, 71 distinct ids: a repeated id adds to the
-        // same table, as Java's `_data.get(itemId)` does.
-        assert_eq!(tabled, 71);
+    fn lines_are_filed_as_java_files_them() {
+        let items = ItemData::from_templates(
+            (1..=3)
+                .map(|item_id| ItemTemplate {
+                    item_id,
+                    ..ItemTemplate::for_test()
+                })
+                .collect(),
+        );
+        let mut options = OptionData::empty();
+        for id in 10..=13 {
+            options.insert_for_test(OptionEntry {
+                id,
+                ..Default::default()
+            });
+        }
+        let (tables, counter) = parse(
+            r#"<list>
+            <item id="1">
+                <options level="0" option1="10" />
+                <options level="0" option1="11" option2="12" />
+            </item>
+            <item id="2">
+                <options level="0" option1="10" option2="99" option3="11" />
+                <options level="1" option1="10" />
+            </item>
+            <item id="3"><options level="4" option1="x" option2="13" /></item>
+            <item id="99"><options level="0" option1="10" /></item>
+            <item id="1"><options level="7" option1="11" option2="12" option3="13" /></item>
+            </list>"#,
+            &items,
+            &options,
+        );
+        assert_eq!(tables.len(), 3, "99 is no item");
+        // The first line of a level stands, and a repeated item adds to its table.
+        assert_eq!(
+            tables[&1],
+            BTreeMap::from([(0, [10, 0, 0]), (7, [11, 12, 13])])
+        );
+        // An unknown option gives up on the rest of the item.
+        assert_eq!(tables[&2], BTreeMap::from([(0, [10, 0, 0])]));
+        // A value that is no number is only skipped.
+        assert_eq!(tables[&3], BTreeMap::from([(4, [0, 13, 0])]));
+        assert_eq!(counter, 5, "the lines read, filed or not");
     }
 }

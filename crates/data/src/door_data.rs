@@ -97,7 +97,9 @@ impl DoorData {
 
     pub fn load_from(file_path: &str) -> Self {
         let mut data = Self::default();
-        parse_file(&format!("{file_path}{DOOR_FILE}"), &mut data.doors);
+        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{DOOR_FILE}")) {
+            parse_str(&content, &mut data.doors);
+        }
         data.rebuild_index();
         info!("DoorData: Loaded {} doors.", data.doors.len());
         data
@@ -128,18 +130,14 @@ impl DoorData {
     }
 }
 
-fn parse_file(path: &str, out: &mut Vec<DoorTemplate>) {
-    let Ok(content) = std::fs::read_to_string(path) else {
-        return;
-    };
-
+fn parse_str(content: &str, out: &mut Vec<DoorTemplate>) {
     // Flat per-door attribute bag (Java's StatSet) + the node list.
     let mut attrs: FxHashMap<String, String> = FxHashMap::default();
     let mut xs: Vec<i32> = Vec::new();
     let mut ys: Vec<i32> = Vec::new();
     let mut in_door = false;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let e = match event {
             Event::Start(e) | Event::Empty(e) => e,
             Event::End(e) => {
@@ -226,54 +224,53 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loads_real_dist_file() {
-        let data = DoorData::load_from(crate::DIST_GAME);
-        assert_eq!(data.doors.len(), 1486);
+    fn a_door_takes_its_defaults_its_clamped_z_and_its_shorter_side() {
+        let mut data = DoorData::default();
+        parse_str(
+            r#"<list>
+            <door id="1" name="gate">
+                <nodes nodeZ="50">
+                    <node x="0" y="0" /><node x="300" y="-100" />
+                    <node x="300" y="50" /><node x="0" y="50" />
+                </nodes>
+                <location x="5" y="6" z="80" height="200" />
+                <status targetable="false" showHp="false" />
+                <openStatus default="open" openMethod="BY_TIME" openTime="10" closeTime="20" />
+            </door>
+            <door id="2" name="plain">
+                <nodes nodeZ="50">
+                    <node x="0" y="0" /><node x="300" y="5" />
+                    <node x="300" y="9" /><node x="0" y="9" />
+                </nodes>
+                <location x="5" y="6" z="10" />
+            </door>
+            <door id="3" name="broken">
+                <nodes nodeZ="50"><node x="0" y="0" /><node x="1" y="1" /></nodes>
+                <location x="5" y="6" z="10" />
+            </door>
+            </list>"#,
+            &mut data.doors,
+        );
+        data.rebuild_index();
 
-        // First door in the file: Embryo fort raid door 12220001.
-        let d = data.get(12220001).expect("door 12220001");
-        assert_eq!(d.node_z, 4624);
-        assert_eq!(d.node_x, [-245777, -245473, -245472, -245776]);
-        assert_eq!((d.x, d.y), (-245489, 148819));
-        assert_eq!(d.z, 4624, "z clamped to min(4640, nodeZ 4624)");
-        assert_eq!(d.hp_max, 3258432);
-        assert_eq!(d.p_def, 100000);
-        assert_eq!(d.m_def, 5000);
-        assert!(!d.targetable);
-        assert!(!d.show_hp);
-        assert!(!d.open_by_default);
-        assert_eq!(d.open_method, DoorOpenMethod::None);
-        assert_eq!(d.height, 150, "default height");
-        assert_eq!(d.z_max(), 4624 + 150);
-        // min(|-245777 - -245473|, |y0 - y1|), floored at 20.
-        assert_eq!(d.collision_radius, 20);
-        assert!(d.check_collision);
-        // Nodes (-208062, 241011) and (-207772, 240723): min(290, 288).
-        assert_eq!(data.get(13250001).unwrap().collision_radius, 288);
-        // The Steel Citadel's eight `isCheckCollision="false"` doors.
-        assert_eq!(data.doors.iter().filter(|d| !d.check_collision).count(), 8);
-        assert!(!data.get(20250004).unwrap().check_collision);
+        let gate = data.get(1).unwrap();
+        assert_eq!(gate.z, 50, "not above its nodes");
+        assert_eq!((gate.z_min(), gate.z_max()), (50, 250));
+        assert_eq!(gate.collision_radius, 100, "the shorter of 300 and 100");
+        assert!(!gate.targetable && !gate.show_hp && gate.open_by_default);
+        assert_eq!(gate.open_method, DoorOpenMethod::ByTime);
+        assert_eq!((gate.open_time, gate.close_time), (10, 20));
 
-        // A BY_TIME cycler (Valos dungeon).
-        let t = data
-            .doors
-            .iter()
-            .find(|d| d.open_method == DoorOpenMethod::ByTime)
-            .expect("a BY_TIME door");
-        assert!(t.open_time > 0 && t.close_time > 0);
+        // Nothing of the first door is left over in the second.
+        let plain = data.get(2).unwrap();
+        assert_eq!(plain.z, 10);
+        assert_eq!(plain.z_max(), 200, "150 high by default");
+        assert_eq!(plain.collision_radius, 20, "at least 20");
+        assert!(plain.targetable && plain.show_hp && plain.check_collision);
+        assert!(!plain.open_by_default);
+        assert_eq!(plain.open_method, DoorOpenMethod::None);
+        assert_eq!(plain.close_time, -1);
 
-        // The Gludin clan-hall doors are BY_CLICK with default targetable.
-        let c = data.get(17220001).expect("door 17220001");
-        assert_eq!(c.open_method, DoorOpenMethod::ByClick);
-        assert!(c.targetable, "targetable defaults true when absent");
-
-        // Method histogram matches the raw attribute counts.
-        let by = |m: DoorOpenMethod| data.doors.iter().filter(|d| d.open_method == m).count();
-        assert_eq!(by(DoorOpenMethod::ByClick), 156);
-        assert_eq!(by(DoorOpenMethod::ByItem), 41);
-        assert_eq!(by(DoorOpenMethod::BySkill), 31);
-        assert_eq!(by(DoorOpenMethod::ByTime), 151);
-        assert_eq!(by(DoorOpenMethod::ByCycle), 2);
-        assert_eq!(data.doors.iter().filter(|d| d.open_by_default).count(), 94);
+        assert!(data.get(3).is_none(), "a door needs four nodes");
     }
 }

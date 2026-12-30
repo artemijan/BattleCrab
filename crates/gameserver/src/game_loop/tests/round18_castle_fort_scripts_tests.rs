@@ -213,13 +213,10 @@ fn clan_advent_is_not_saved_with_the_buffs() {
         PLAYER,
         crate::game_loop::clans::CLAN_ADVENT_SKILL_ID
     ));
+    give_flag_buff(&mut world, PLAYER, 9600, 0);
 
     let save = crate::game_loop::net::build_save_data(&world, PLAYER).expect("save data");
 
-    assert!(
-        !save
-            .skill_buffs
-            .iter()
-            .any(|b| b.skill_id == crate::game_loop::clans::CLAN_ADVENT_SKILL_ID)
-    );
+    let saved: Vec<i32> = save.skill_buffs.iter().map(|b| b.skill_id).collect();
+    assert_eq!(saved, [9600], "the ordinary buff alone is stored");
 }

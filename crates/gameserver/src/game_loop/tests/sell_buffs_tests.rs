@@ -102,6 +102,12 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
     // Over the maximum.
     bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 99999"));
     assert!(listed(&world).is_empty(), "too dear");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t.contains("Too big price")),
+    );
 
     // Just right.
     bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
@@ -118,6 +124,32 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
     // Removing empties the list again.
     bypass(&mut world, 1, &format!("sellbuffremove {BUFF}"));
     assert!(listed(&world).is_empty());
+
+    // `MaxBuffs` (2 here) caps the list; the next one is told so.
+    for id in [BUFF + 1, BUFF + 2] {
+        let skill = Skill {
+            id,
+            level: 1,
+            ..Default::default()
+        };
+        learn_skill(&mut world, SELLER, &skill);
+    }
+    for id in [BUFF, BUFF + 1] {
+        bypass(&mut world, 1, &format!("sellbuffaddskill {id} 500"));
+    }
+    drain(&mut rx);
+    bypass(&mut world, 1, &format!("sellbuffaddskill {} 500", BUFF + 2));
+    assert_eq!(
+        listed(&world),
+        vec![(BUFF, 500), (BUFF + 1, 500)],
+        "full at two"
+    );
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t.contains("Max buffs is: 2")),
+    );
 }
 
 /// Round 9 (J): a re-price is held to the add's bounds. Java checked none, so
@@ -240,7 +272,7 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
 /// menu nor the purchase.
 #[test]
 fn a_distant_buyer_cannot_reach_the_shop() {
-    let (mut world, _s, _b) = sell_world();
+    let (mut world, _s, mut buyer_rx) = sell_world();
     bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
     bypass(&mut world, 1, "sellbuffstart Shop");
     {
@@ -250,12 +282,24 @@ fn a_distant_buyer_cannot_reach_the_shop() {
             .unwrap()
             .add_item(&data.item_data, 0x4A00_0051, ADENA, 2000);
     }
+    let menu = format!("sellbuffbuymenu {SELLER}");
+    drain(&mut buyer_rx);
+    bypass(&mut world, 2, &menu);
+    assert!(
+        has_opcode(&drain(&mut buyer_rx), server_packets::opcodes::SHOW_BOARD),
+        "beside the seller the menu opens"
+    );
     world
         .objects
         .get_component_mut::<Position>(&BUYER)
         .unwrap()
         .x = 5000;
 
+    bypass(&mut world, 2, &menu);
+    assert!(
+        !has_opcode(&drain(&mut buyer_rx), server_packets::opcodes::SHOW_BOARD),
+        "no menu across the map"
+    );
     bypass(
         &mut world,
         2,

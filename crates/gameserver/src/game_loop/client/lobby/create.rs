@@ -182,7 +182,14 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
     // switches on the race the client sent, and its Ertheia arm also refuses
     // a male character. The dist turns Kamael and Ertheia off.
-    if !world.cfg.allowed_races.allows(pkt.race) || (pkt.race == 6 && !pkt.is_female) {
+    //
+    // J, fixed: the race of the class is asked too. The character gets that one,
+    // so a client that names another race would create a closed one.
+    let ertheia = data::enums::Race::Ertheia.ordinal();
+    let races = [pkt.race, race.ordinal()];
+    if races.iter().any(|&r| !world.cfg.allowed_races.allows(r))
+        || (races.contains(&ertheia) && !pkt.is_female)
+    {
         return refuse(world, account, pkt.name);
     }
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {

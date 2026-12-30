@@ -601,11 +601,14 @@ fn door_commands_are_silent() {
 }
 
 /// `//geo_can_move` has its own lines; `//geo_can_see` answers "Can see
-/// target." (with no geodata loaded every line is clear).
+/// target.", or the client's own `CANNOT_SEE_TARGET` across a wall.
 #[test]
 fn geo_can_move_and_see_lines() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
+    install_wall_region(&mut world);
     aim(&mut world, Some(PL));
+    set_position(&mut world, GM, (100, 100, 0));
+    set_position(&mut world, PL, (100, 300, 0));
     drain(&mut gm);
     gm_cmd(&mut world, "geo_can_move");
     assert_eq!(
@@ -614,6 +617,19 @@ fn geo_can_move_and_see_lines() {
     );
     gm_cmd(&mut world, "geo_can_see");
     assert_eq!(texts(&drain(&mut gm)), vec!["Can see target.".to_string()]);
+
+    // The wall stands at x 160..176.
+    set_position(&mut world, PL, (300, 100, 0));
+    drain(&mut gm);
+    gm_cmd(&mut world, "geo_can_move");
+    assert_eq!(
+        texts(&drain(&mut gm)),
+        vec!["Can not move beeline!".to_string()]
+    );
+    gm_cmd(&mut world, "geo_can_see");
+    let out = drain(&mut gm);
+    assert!(texts(&out).is_empty());
+    assert!(has_system_message(&out, sm_ids::CANNOT_SEE_TARGET));
 }
 
 /// `//debug` lower-cases its line and reads a value as "on" or off.
@@ -674,6 +690,14 @@ fn zone_check_serves_the_page_and_region_lines() {
     assert!(lines[0].starts_with("MapRegion: x:20 y:18"), "{lines:?}");
     assert_eq!(lines[1], "GeoRegion: 20_18");
     assert_eq!(lines[2], "Closest Town: Aden Castle Town");
+
+    gm_cmd(&mut world, "zones");
+    let pkts = drain(&mut gm);
+    assert!(!has_html(&pkts), "no alias");
+    assert_eq!(
+        texts(&pkts),
+        vec!["Admin command 'zones' is not implemented yet.".to_string()]
+    );
 }
 
 /// `//buy` with no such list is a bare `ActionFailed`; `//multisell` without

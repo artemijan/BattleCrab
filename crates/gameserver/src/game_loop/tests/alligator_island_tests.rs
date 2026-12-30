@@ -142,14 +142,19 @@ fn q744_repeats() {
     let bathis = npc_here(&mut world, BATHIS);
     let enron = npc_here(&mut world, ENRON);
     let flutter = npc_here(&mut world, FLUTTER);
+    let page = |file: &str, npc: i32| dist_page(&format!("data/scripts/quests/{Q744}/{file}"), npc);
     for round in 0..2 {
         talk(&mut world, bathis, Q744);
         drain(&mut rx);
         event(&mut world, bathis, Q744, "captain_bathia_q0744_06.htm");
         assert_eq!(quest_cond(&world, PLAYER, Q744), Some(1), "round {round}");
-        assert!(!any_html(&mut rx).is_empty(), "F172: the start page");
+        assert_eq!(
+            any_html(&mut rx),
+            page("captain_bathia_q0744_06.htm", bathis),
+            "F172"
+        );
         event(&mut world, enron, Q744, "enron_q0744_03.htm");
-        assert!(!any_html(&mut rx).is_empty(), "F172: Enron's page");
+        assert_eq!(any_html(&mut rx), page("enron_q0744_03.htm", enron), "F172");
         for _ in 0..150 {
             kill(&mut world, 20135);
         }

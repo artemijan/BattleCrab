@@ -107,7 +107,7 @@ async fn a_client_that_does_not_log_in_is_closed() {
     let closed = tokio::time::timeout(Duration::from_secs(10), idle.recv()).await;
     assert!(closed.expect("the idle client is closed").is_none());
 
-    tokio::time::sleep(limit).await;
+    // The player connected first, so the limit is over for that connection too.
     let mut request = vec![0x05];
     request.extend_from_slice(&reply[1..9]);
     player.send(&request).await;

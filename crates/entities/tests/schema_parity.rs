@@ -11,6 +11,9 @@
 //! the entities deliberately type those as non-`Option` (SeaORM cannot build a
 //! key out of `Option<_>`).
 
+#[macro_use]
+mod common;
+
 use std::collections::BTreeMap;
 
 use entities::sea_orm::sea_query::TableCreateStatement;
@@ -80,128 +83,33 @@ async fn check<E: EntityTrait>(db: &DatabaseConnection, entity: E, table: &str) 
     }
 }
 
-macro_rules! check_all {
-    ($db:expr, $($module:ident),* $(,)?) => {
-        $(
-            check(
-                $db,
-                entities::entity::$module::Entity,
-                entities::entity::$module::Entity.table_name(),
-            )
-            .await;
-        )*
-    };
-}
-
 #[tokio::test]
 async fn entities_match_the_migrated_schema() {
     let db = migration::testing::migrated_in_memory().await;
 
-    check_all!(
-        &db,
-        account_data,
-        account_gsdata,
-        account_premium,
-        accounts,
-        accounts_ipauth,
-        airships,
-        announcements,
-        auction_bid,
-        bbs_favorites,
-        bot_reported_char_data,
-        buffer_schemes,
-        buylists,
-        castle,
-        castle_doorupgrade,
-        castle_functions,
-        castle_manor_procure,
-        castle_manor_production,
-        castle_siege_guards,
-        castle_trapupgrade,
-        character_contacts,
-        character_daily_rewards,
-        character_friends,
-        character_hennas,
-        character_instance_time,
-        character_item_reuse_save,
-        character_macroses,
-        character_mentees,
-        character_offline_play,
-        character_offline_play_group,
-        character_offline_trade,
-        character_offline_trade_items,
-        character_pet_skills_save,
-        character_premium_items,
-        character_quests,
-        character_recipebook,
-        character_recipeshoplist,
-        character_reco_bonus,
-        character_shortcuts,
-        character_skills,
-        character_skills_save,
-        character_subclasses,
-        character_summon_skills_save,
-        character_summons,
-        character_tpbookmark,
-        character_transmogs,
-        character_variables,
-        characters,
-        clan_data,
-        clan_notices,
-        clan_privs,
-        clan_skills,
-        clan_subpledges,
-        clan_variables,
-        clan_wars,
-        clanhall,
-        clanhall_auctions_bidders,
-        commission_items,
-        crests,
-        cursed_weapons,
-        custom_mail,
-        event_schedulers,
-        fort,
-        fort_doorupgrade,
-        fort_functions,
-        fort_siege_guards,
-        fort_spawnlist,
-        fortsiege_clans,
-        forums,
-        gameservers,
-        global_variables,
-        grandboss_data,
-        heroes,
-        heroes_diary,
-        ip_bans,
-        item_auction,
-        item_auction_bid,
-        item_elementals,
-        item_special_abilities,
-        item_variables,
-        item_variations,
-        items,
-        itemsonground,
-        mdt_bets,
-        mdt_history,
-        merchant_lease,
-        messages,
-        mods_wedding,
-        npc_respawns,
-        olympiad_data,
-        olympiad_fights,
-        olympiad_nobles,
-        olympiad_nobles_eom,
-        party_matching_history,
-        petition_feedback,
-        pets,
-        pledge_applicant,
-        pledge_recruit,
-        pledge_waiting_list,
-        posts,
-        punishments,
-        residence_functions,
-        siege_clans,
-        topic,
-        underground_coliseum,
-    );
+    macro_rules! check_all {
+        ($($module:ident),* $(,)?) => {{
+            $(
+                let entity = entities::entity::$module::Entity;
+                check(&db, entity, entity.table_name()).await;
+            )*
+        }};
+    }
+    every_entity!(check_all);
+}
+
+/// A new entity has to join the list in `common.rs`, or no test looks at it.
+#[test]
+fn the_entity_list_is_complete() {
+    macro_rules! names {
+        ($($module:ident),* $(,)?) => {
+            [$(stringify!($module)),*]
+        };
+    }
+    let declared: Vec<&str> = include_str!("../src/entity.rs")
+        .lines()
+        .filter_map(|line| line.strip_prefix("pub mod ")?.strip_suffix(';'))
+        .filter(|&module| module != "prelude")
+        .collect();
+    assert_eq!(declared, every_entity!(names));
 }

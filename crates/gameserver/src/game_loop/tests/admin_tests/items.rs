@@ -182,17 +182,17 @@ fn admin_setew_enchants_equipped_weapon() {
 /// `//setew` with no weapon equipped is silent (Java's `setEnchant` does
 /// nothing for an empty slot), and the enchant menu reopens.
 #[test]
-fn admin_setew_without_weapon_warns() {
+fn admin_setew_without_weapon_is_silent_and_reopens_the_menu() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8102, 100);
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("setew 10"));
-    assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        0,
-        "no line for an empty slot"
-    );
+    let out = drain(&mut gm_rx);
+    assert_eq!(count_system_messages(&out), 0, "no line for an empty slot");
+    // The test world has no html root: the page answers with its own path.
+    let html = last_admin_html(&out).expect("the menu reopens");
+    assert!(html.contains("data/html/admin/enchant.htm"), "{html}");
 }
 
 /// `//create_coin adena <n>` gives adena (item 57) to the GM.

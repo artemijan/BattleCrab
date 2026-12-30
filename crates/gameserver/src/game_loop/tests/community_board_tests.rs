@@ -288,34 +288,60 @@ fn premium_buy_grants_status_and_serves_thankyou() {
     );
 }
 
+/// One adena short of the days asked for buys nothing and costs nothing; the
+/// exact price buys the days.
 #[test]
 fn premium_buy_refused_without_currency() {
-    let (mut world, ..) = test_world();
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
     enable_board(&mut world);
-    // dist price 1,000,000/day; the fresh test player cannot pay.
+    world.cfg.premium.enabled = true;
+    world.cfg.community_board.community_premium_system = true;
+    world.cfg.community_board.premium_price_per_day = 1000;
     let mut rx = ingame_player(&mut world, 1, 7102, 0, 0, 0);
+    inventory::add_inventory_item(&mut world, 7102, ADENA_ID, 2_999);
     drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbspremium;1");
+    handle_parse_command(&mut world, 1, "_bbspremium;3");
+    assert_eq!(texts(&drain(&mut rx)), ["Not enough currency!"]);
     assert!(
         world.premium.is_empty(),
         "no premium granted when the player can't pay"
     );
+    assert_eq!(item_count(&world, 7102, ADENA_ID), 2_999, "nothing taken");
+
+    inventory::add_inventory_item(&mut world, 7102, ADENA_ID, 1);
+    let before = commons::util::now_millis();
+    handle_parse_command(&mut world, 1, "_bbspremium;3");
+    let after = commons::util::now_millis();
+    let three_days = 3 * 86_400_000;
+    assert!(
+        (before + three_days..=after + three_days).contains(&world.premium["bob"]),
+        "three days of premium"
+    );
+    assert_eq!(item_count(&world, 7102, ADENA_ID), 0, "3 x 1000 taken");
 }
 
+/// 1 to 30 days are for sale. Java folds the range into the price check, so
+/// a refusal reads "Not enough currency!" even when the days are free.
 #[test]
 fn premium_buy_rejects_out_of_range_days() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    world.cfg.community_board.premium_price_per_day = 0;
-    let mut rx = ingame_player(&mut world, 1, 7103, 0, 0, 0);
-    drain(&mut rx);
+    for (days, sold) in [(-1, false), (0, false), (1, true), (30, true), (31, false)] {
+        let (mut world, ..) = test_world();
+        enable_board(&mut world);
+        world.cfg.premium.enabled = true;
+        world.cfg.community_board.community_premium_system = true;
+        world.cfg.community_board.premium_price_per_day = 0;
+        let mut rx = ingame_player(&mut world, 1, 7103, 0, 0, 0);
+        drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbspremium;40"); // > 30 → refused
-    assert!(
-        world.premium.is_empty(),
-        "an out-of-range day count is refused"
-    );
+        handle_parse_command(&mut world, 1, &format!("_bbspremium;{days}"));
+        assert_eq!(world.premium.contains_key("bob"), sold, "{days} days");
+        assert_eq!(
+            texts(&drain(&mut rx)).contains(&"Not enough currency!".to_string()),
+            !sold,
+            "{days} days"
+        );
+    }
 }
 
 #[test]
@@ -509,7 +535,7 @@ fn multisell_choose_refused_without_enough_adena() {
     load_real_multisell_data(&mut world, DIST);
     world.id_pool = 0x7000_0000..0x7000_1000;
     let mut rx = ingame_player(&mut world, 1, 7207, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 7207, ADENA_ID, 1_000); // far short
+    inventory::add_inventory_item(&mut world, 7207, ADENA_ID, 19_999_999); // one short
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
@@ -522,10 +548,10 @@ fn multisell_choose_refused_without_enough_adena() {
     let inv = world.objects.get_component::<Inventory>(&7207).unwrap();
     assert_eq!(
         inv.count_of(ADENA_ID),
-        1_000,
+        19_999_999,
         "adena untouched on a shortfall"
     );
-    assert_eq!(inv.count_of(13894), 0, "no belt granted");
+    assert_eq!(inv.count_of(13950), 0, "no belt granted");
 }
 
 #[test]
@@ -552,68 +578,154 @@ fn multisell_choose_ignored_for_a_stale_list() {
 
 // --- DropSearchBoard --------------------------------------------------------
 
-/// Load the real NPC + item datapack into the synthetic world so the drop
-/// index and item catalog are populated (the empty test data has no drops).
-fn load_real_drop_data(world: &mut World) {
-    world.data.npc_data = dist::npcs_owned();
-    world.data.item_data = dist::items_owned();
+/// The item the drop-list pages below are about.
+const ORE: i32 = 9001;
+
+/// Fifteen monsters (50001 to 50015, levels 1 to 15) that each drop [`ORE`],
+/// the first of which spoils it too; it also drops 9002 to 9015. 9100 matches
+/// the same names and drops from nobody.
+fn made_up_drops(world: &mut World) {
+    let line = |item_id, min, max, chance| data::npc_data::DropHolder {
+        item_id,
+        min,
+        max,
+        chance,
+        lucky: false,
+    };
+    for item_id in (ORE..=9015).chain([9100]) {
+        let name = format!("Test Ore {item_id}");
+        add_quest_items(world, &[(item_id, name.as_str(), false)]);
+    }
+    for level in 1..=15 {
+        let mut t = data::npc_data::default_template(50_000 + level);
+        t.level = level;
+        t.drop_list_death.push(line(ORE, 2, 5, 12.5));
+        if level == 1 {
+            t.drop_list_spoil.push(line(ORE, 1, 3, 30.0));
+            t.drop_list_death
+                .extend((9002..=9015).map(|id| line(id, 1, 1, 100.0)));
+        }
+        world.data.npc_data.insert_for_test(t);
+    }
 }
 
+/// The search finds dropped items by part of their name in any case, the 14
+/// lowest ids at most.
 #[test]
-fn drop_search_item_and_drop_list_render() {
+fn drop_search_lists_the_dropped_items_by_name() {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
-    load_real_drop_data(&mut world);
+    made_up_drops(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7300, 0, 0, 0);
+    let mut search = |world: &mut World, command: &str| {
+        drain(&mut rx);
+        handle_parse_command(world, 1, command);
+        filter_show_board_html(&mut rx)
+    };
+
+    // The nav "Search" button carries a `;` and opens the empty page.
+    let html = search(&mut world, "_bbs_search_item;");
+    assert!(html.contains("Drop Search"), "the page is served");
+    assert!(!html.contains("_bbs_search_drop"), "with no result on it");
+
+    for query in ["_bbs_search_item ", "_bbs_search_item test ORE"] {
+        let html = search(&mut world, query);
+        assert_eq!(html.matches("_bbs_search_drop").count(), 14, "{query}");
+        assert!(html.contains("_bbs_search_drop 9001 1 "), "{query}");
+        assert!(html.contains("_bbs_search_drop 9014 1 "), "{query}");
+        assert!(!html.contains("No Match"), "{query}");
+    }
+
+    let html = search(&mut world, "_bbs_search_item ore 9003");
+    assert_eq!(html.matches("_bbs_search_drop").count(), 1);
+    assert!(html.contains("_bbs_search_drop 9003 1 "));
+
+    let html = search(&mut world, "_bbs_search_item ore 9100");
+    assert!(html.contains("No Match"), "nobody drops it");
+}
+
+/// The drop list of one item: a row per monster by level, tagged Drop or
+/// Spoil and shown at that kind's own rates.
+#[test]
+fn drop_search_rows_show_each_kind_at_its_rates() {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    made_up_drops(&mut world);
+    world.cfg.rates.death_drop_chance_multiplier = 3.0;
+    world.cfg.rates.death_drop_amount_multiplier = 2.0;
+    world.cfg.rates.spoil_drop_chance_multiplier = 0.5;
+    world.cfg.rates.spoil_drop_amount_multiplier = 4.0;
+    let mut rx = ingame_player(&mut world, 1, 7303, 0, 0, 0);
     drain(&mut rx);
 
-    // The nav "Search" button (`_bbs_search_item;`) opens the empty page.
-    handle_parse_command(&mut world, 1, "_bbs_search_item;");
-    let html = filter_show_board_html(&mut rx);
-    assert!(
-        html.contains("Drop Search"),
-        "the drop-search page rendered with navigation"
-    );
-
-    // An empty query matches all droppable items → the first 14 icon buttons.
-    handle_parse_command(&mut world, 1, "_bbs_search_item ");
-    let html = filter_show_board_html(&mut rx);
-    assert_eq!(
-        html.matches("_bbs_search_drop").count(),
-        14,
-        "14 item-icon buttons on a full page"
-    );
-    assert!(!html.contains("No Match"));
-
-    // A nonsense query → No Match.
-    handle_parse_command(&mut world, 1, "_bbs_search_item zzzznotanitem");
-    assert!(
-        filter_show_board_html(&mut rx).contains("No Match"),
-        "no matches reported"
-    );
-
-    // Drop list for a real indexed item: rows link each NPC to `_bbs_npc_trace`.
-    let item_id = *world
-        .data
-        .npc_data
-        .drop_index()
-        .keys()
-        .next()
-        .expect("some item is dropped");
     handle_parse_command(
         &mut world,
         1,
-        &format!("_bbs_search_drop {item_id} 1 $order $level"),
+        &format!("_bbs_search_drop {ORE} 1 $order $level"),
     );
     let html = filter_show_board_html(&mut rx);
+    let rows: Vec<&str> = html.split("_bbs_npc_trace ").skip(1).collect();
+    let shows = |row: &str, npc: &str, amount: &str, chance: &str, kind: &str| {
+        row.starts_with(npc)
+            && row.contains(&format!(">{amount}</td>"))
+            && row.contains(&format!(">{chance}%</td>"))
+            && row.contains(&format!(">{kind}</td>"))
+    };
+    // 2-5 at x2 and 12.5% at x3; 1-3 at x4 and 30% at x0.5.
     assert!(
-        html.contains("_bbs_npc_trace"),
-        "drop rows link to the NPC trace"
+        shows(rows[0], "50001", "4.0-10.0", "37.50", "Drop"),
+        "{}",
+        rows[0]
     );
     assert!(
-        html.contains("Drop") || html.contains("Spoil"),
-        "each row is tagged Drop or Spoil"
+        shows(rows[1], "50001", "4.0-12.0", "15.00", "Spoil"),
+        "{}",
+        rows[1]
     );
+    assert!(
+        shows(rows[2], "50002", "4.0-10.0", "37.50", "Drop"),
+        "{}",
+        rows[2]
+    );
+}
+
+/// Two Java paging bugs, fixed: its page count rounds down, so the rows past
+/// the last full page had no link, and a full page showed a 15th row that the
+/// next one repeated.
+#[test]
+fn drop_search_pages_hold_fourteen_rows_and_reach_the_last() {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    made_up_drops(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 7304, 0, 0, 0);
+    // The 16 rows of the ore: 50001 twice (drop and spoil), 50002 to 50015.
+    let mut page = |page: i32| -> (Vec<i32>, Vec<i32>) {
+        drain(&mut rx);
+        handle_parse_command(
+            &mut world,
+            1,
+            &format!("_bbs_search_drop {ORE} {page} $order $level"),
+        );
+        let html = filter_show_board_html(&mut rx);
+        let numbers_after = |marker: &str| -> Vec<i32> {
+            html.split(marker)
+                .skip(1)
+                .map(|t| {
+                    let end = t.find(|c: char| !c.is_ascii_digit()).unwrap();
+                    t[..end].parse().unwrap()
+                })
+                .collect()
+        };
+        (
+            numbers_after("_bbs_npc_trace "),
+            numbers_after(&format!("_bbs_search_drop {ORE} ")),
+        )
+    };
+
+    let mut first = vec![50_001];
+    first.extend(50_001..=50_013);
+    assert_eq!(page(1), (first, vec![1, 2]));
+    assert_eq!(page(2), (vec![50_014, 50_015], vec![1, 2]));
 }
 
 /// `DropSearchBoard` traces from the spawn table, not from what is alive:
@@ -782,6 +894,195 @@ fn castle_ground_without_a_siege_does_not_block_the_board() {
         "the heal went through on quiet castle ground"
     );
     assert_ne!(pvit(&world, 7103).cur_hp, 1.0);
+}
+
+/// The other clauses of `HomeBoard.COMBAT_CHECK`, each on its own.
+#[test]
+fn every_busy_state_refuses_a_custom_action() {
+    use data::model::components::combat::{AttackState, PvpState};
+    use data::model::components::space::ZoneFlags;
+    use data::model::skill::effect_flag;
+    use data::zone_data::ZoneKind;
+
+    const ME: i32 = 7108;
+    const REFUSED: &str = "You can't use the Community Board right now.";
+    let states: [(&str, fn(&mut World)); 10] = [
+        ("nothing", |_| {}),
+        ("casting", |w| {
+            w.objects.add_components(
+                &ME,
+                Casting(model::CastState {
+                    skill_id: 1068,
+                    skill_level: 1,
+                    skill_sub_level: 0,
+                    target_object_id: ME,
+                    seq: 1,
+                    launched: false,
+                    cancel_ms: 0,
+                    cool_ms: 0,
+                    trigger_item_object_id: 0,
+                    item_potion: false,
+                    targets: None,
+                    shift: false,
+                }),
+            );
+        }),
+        ("pvp flag", |w| {
+            let expires_tick = w.tick + 100;
+            w.objects.add_components(
+                &ME,
+                PvpState {
+                    flag: 1,
+                    expires_tick,
+                },
+            );
+        }),
+        ("dead", |w| mark_dead(w, ME)),
+        ("playing dead", |w| {
+            give_flag_buff(w, ME, 60, effect_flag::FAKE_DEATH);
+        }),
+        ("attack stance", |w| {
+            let until = w.tick + 100;
+            w.objects
+                .get_component_mut::<AttackState>(&ME)
+                .unwrap()
+                .stance_until_tick = until;
+        }),
+        ("olympiad", |w| {
+            w.olympiad.in_mode.insert(ME);
+        }),
+        ("running siege", |w| {
+            insert_siege_zone(w, 1, -100, 100, -100, 100);
+            let mut siege = siege_with_attacker(1);
+            siege.in_progress = true;
+            w.sieges.insert(1, siege);
+        }),
+        ("pvp zone", |w| {
+            w.objects.get_component_mut::<ZoneFlags>(&ME).unwrap().mask |= ZoneKind::Pvp.bit();
+        }),
+        ("event", |w| {
+            w.objects.get_component_mut::<Player>(&ME).unwrap().on_event = true;
+        }),
+    ];
+    for (state, enter) in states {
+        let (mut world, ..) = test_world();
+        enable_board(&mut world);
+        let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
+        enter(&mut world);
+        drain(&mut rx);
+
+        handle_parse_command(&mut world, 1, "_bbsheal;");
+        let answer = if state == "nothing" {
+            "You used heal!"
+        } else {
+            REFUSED
+        };
+        assert_eq!(texts(&drain(&mut rx)), [answer], "{state}");
+    }
+}
+
+/// `HomeBoard.KARMA_CHECK`, behind `CommunityKarmaDisabled`: negative
+/// reputation shuts the whole board, its home page included.
+#[test]
+fn karma_shuts_the_board_while_its_key_is_on() {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 7109, 0, 0, 0);
+    let mut open = |world: &mut World, reputation: i32| {
+        world
+            .objects
+            .get_component_mut::<Player>(&7109)
+            .unwrap()
+            .reputation = reputation;
+        drain(&mut rx);
+        handle_parse_command(world, 1, "_bbshome");
+        let out = drain(&mut rx);
+        let served = has_opcode(&out, server_packets::opcodes::SHOW_BOARD);
+        (served, texts(&out))
+    };
+
+    world.cfg.community_board.karma_disabled = true;
+    assert_eq!(open(&mut world, 0), (true, vec![]));
+    let refusal = "Players with Karma cannot use the Community Board.".to_string();
+    assert_eq!(open(&mut world, -1), (false, vec![refusal]));
+
+    world.cfg.community_board.karma_disabled = false;
+    assert_eq!(open(&mut world, -1), (true, vec![]));
+}
+
+/// `_bbsbuff;<id,level>;…;<page>` lands the whitelisted buffs only, and
+/// charges for every one asked for, as Java's `price * buffCount` does.
+#[test]
+fn board_buffs_are_whitelisted_and_paid_for() {
+    const MIGHT: i32 = 1068;
+    const UNLISTED: i32 = 1040;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    enable_board(&mut world);
+    world.cfg.community_board.enable_buffs = true;
+    world.cfg.community_board.available_buffs = [MIGHT].into_iter().collect();
+    world.cfg.community_board.buff_price = 10;
+    // The same buff under an id that is not for sale.
+    let might = skill_by_id(&world, MIGHT, 1).unwrap();
+    world.data.skill_data.insert_for_test(Skill {
+        id: UNLISTED,
+        abnormal_type: "PD_UP".into(),
+        ..might
+    });
+    let mut rx = ingame_player(&mut world, 1, 7110, 0, 0, 0);
+    inventory::add_inventory_item(&mut world, 7110, ADENA_ID, 19);
+    drain(&mut rx);
+    let command = format!("_bbsbuff;{MIGHT},1;{UNLISTED},1;");
+
+    handle_parse_command(&mut world, 1, &command);
+    assert_eq!(texts(&drain(&mut rx)), ["Not enough currency!"]);
+    assert!(live_buffs(&world, 7110).is_empty(), "one adena short");
+    assert_eq!(item_count(&world, 7110, ADENA_ID), 19);
+
+    inventory::add_inventory_item(&mut world, 7110, ADENA_ID, 1);
+    handle_parse_command(&mut world, 1, &command);
+    assert_eq!(live_buffs(&world, 7110), [MIGHT]);
+    assert_eq!(item_count(&world, 7110, ADENA_ID), 0, "two buffs asked for");
+}
+
+/// `_bbssell` opens the shop window on buylist 423, the buy tab and then the
+/// sell tab with what the player carries. Without that list nothing opens.
+#[test]
+fn board_sell_opens_both_tabs_of_buylist_423() {
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    enable_board(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 7111, 0, 0, 0);
+    // A Cloth Cap, the only thing in the bag.
+    inventory::add_inventory_item(&mut world, 7111, 41, 1);
+    drain(&mut rx);
+    let mut tabs = |world: &mut World| -> Vec<Vec<u8>> {
+        handle_parse_command(world, 1, "_bbssell;");
+        let mut out = drain(&mut rx);
+        out.retain(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST));
+        out
+    };
+    assert!(tabs(&mut world).is_empty(), "no list, no window");
+
+    world
+        .data
+        .buy_lists
+        .insert_for_test(data::buy_list_data::BuyList {
+            list_id: 423,
+            npcs: vec![],
+            products: vec![data::buy_list_data::Product::unlimited(42, 100, 0)],
+        });
+    world.cfg.community_board.enable_multisells = false;
+    assert!(tabs(&mut world).is_empty(), "`CommunityEnableMultisells`");
+    world.cfg.community_board.enable_multisells = true;
+    let tabs = tabs(&mut world);
+    assert_eq!(tabs.len(), 2);
+    let mut buy = commons::network::PacketReader::new(&tabs[0][3..]);
+    assert_eq!(buy.read_i32(), Some(0), "the buy tab first");
+    assert_eq!(buy.read_i64(), Some(0), "the player's adena");
+    assert_eq!(buy.read_i32(), Some(423));
+    let mut sell = commons::network::PacketReader::new(&tabs[1][3..]);
+    assert_eq!(sell.read_i32(), Some(1), "then the sell tab");
+    assert_eq!(sell.read_i32(), Some(1), "one item carried");
+    assert_eq!(sell.read_i16(), Some(1), "and it can be sold");
 }
 
 /// `isInStoreMode()` — Salvation added it to the predicate.
@@ -1063,24 +1364,46 @@ fn filter_show_board_html_from_bytes(data: Vec<Vec<u8>>) -> String {
         .collect::<String>()
 }
 
+/// Vanguard (900), level 2: 7001 leads it on client 1, 7002 is a member on
+/// client 2.
+fn clan_board_world() -> (
+    World,
+    db::CmdRx,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, mut db_rx, _l) = combat_test_world();
+    enable_board(&mut world);
+    let mut leader = ingame_player(&mut world, 1, 7001, 0, 0, 0);
+    let mut member = ingame_player(&mut world, 2, 7002, 0, 0, 0);
+    let mut clan = cb_test_clan(900, "Vanguard", 7001, 2, 0);
+    clan.members.push(clan_member_p(7002));
+    world.clans.insert(900, clan);
+    for oid in [7001, 7002] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = 900;
+    }
+    drain(&mut leader);
+    drain(&mut member);
+    drain_db(&mut db_rx);
+    (world, db_rx, leader, member)
+}
+
+/// The `RequestBBSwrite` submit of the notice's edit box.
+fn write_notice(world: &mut World, client_id: u32, text: &str) {
+    let args = ["Set", "_", text, "", ""].map(String::from);
+    community_board::handle_write_command(world, client_id, "Notice", &args);
+}
+
 /// The retail clan board (G30): the list shows the clans, the leader's notice
 /// flow enables and writes the notice (persisted through `SaveClanNotice`),
 /// and a member sees the read-only view.
 #[test]
 fn clan_board_lists_clans_and_edits_the_notice() {
-    let (mut world, mut db_rx, _l) = combat_test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7001, 0, 0, 0);
-    world
-        .clans
-        .insert(900, cb_test_clan(900, "Vanguard", 7001, 2, 0));
-    world
-        .objects
-        .get_component_mut::<Player>(&7001)
-        .unwrap()
-        .clan_id = 900;
-    drain(&mut rx);
-    drain_db(&mut db_rx);
+    let (mut world, mut db_rx, mut rx, mut member_rx) = clan_board_world();
 
     // The list renders the clan with its home link.
     handle_parse_command(&mut world, 1, "_bbsclan_clanlist");
@@ -1094,33 +1417,63 @@ fn clan_board_lists_clans_and_edits_the_notice() {
         Some(true),
         "notice enabled"
     );
-    community_board::handle_write_command(
-        &mut world,
-        1,
-        "Notice",
-        &[
-            "Set".to_string(),
-            "_".to_string(),
-            "Raid at nine".to_string(),
-            String::new(),
-            String::new(),
-        ],
+    assert!(
+        filter_show_board_html(&mut rx).contains("Write Notice Set"),
+        "the leader gets the edit form"
     );
+    drain_db(&mut db_rx);
+    write_notice(&mut world, 1, "Raid at nine");
     assert_eq!(
-        world.clan_notices.get(&900).map(|(_, t)| t.clone()),
-        Some("Raid at nine".to_string()),
+        world.clan_notices.get(&900),
+        Some(&(true, "Raid at nine".to_string())),
         "the notice text landed"
     );
     assert!(
-        drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, db::DbCommand::SaveClanNotice { clan_id: 900, .. })),
+        drain_db(&mut db_rx).iter().any(|c| matches!(
+            c,
+            db::DbCommand::SaveClanNotice { clan_id: 900, enabled: true, notice } if notice == "Raid at nine"
+        )),
         "persisted"
+    );
+
+    // The member reads it and has nothing to edit it with.
+    handle_parse_command(&mut world, 2, "_bbsclan_clannotice_edit;900;cnotice");
+    let html = filter_show_board_html(&mut member_rx);
+    assert!(html.contains("Raid at nine"), "{html}");
+    assert!(!html.contains("Write Notice Set"), "{html}");
+}
+
+/// Java's switch has no leader check, so any member could turn the clan's
+/// login popup on or off (J, fixed). Writing the text is the leader's too.
+#[test]
+fn only_the_clan_leader_switches_or_writes_the_clan_notice() {
+    let (mut world, mut db_rx, _leader_rx, _member_rx) = clan_board_world();
+
+    handle_parse_command(&mut world, 2, "_bbsclan_clannotice_enable");
+    assert_eq!(world.clan_notices.get(&900), None, "a member cannot enable");
+
+    handle_parse_command(&mut world, 1, "_bbsclan_clannotice_enable");
+    write_notice(&mut world, 1, "Raid at nine");
+    drain_db(&mut db_rx);
+    handle_parse_command(&mut world, 2, "_bbsclan_clannotice_disable");
+    write_notice(&mut world, 2, "No raid");
+    assert_eq!(
+        world.clan_notices.get(&900),
+        Some(&(true, "Raid at nine".to_string())),
+        "nor disable or rewrite"
+    );
+    assert!(drain_db(&mut db_rx).is_empty(), "nothing is stored");
+
+    handle_parse_command(&mut world, 1, "_bbsclan_clannotice_disable");
+    assert_eq!(
+        world.clan_notices.get(&900),
+        Some(&(false, "Raid at nine".to_string())),
+        "the leader switches it off, the text kept"
     );
 }
 
 /// The retail region board (G30): `_bbsloc` renders the nine regions off the
-/// castles — owner clan and buy tax included.
+/// castles, each row with its owner clan and buy tax.
 #[test]
 fn region_board_renders_the_castles() {
     let (mut world, _db, _l) = combat_test_world();
@@ -1129,6 +1482,10 @@ fn region_board_renders_the_castles() {
     world.castles = (1..=9)
         .map(|id| castle_row(id, &format!("C{id}")))
         .collect();
+    // The tax follows the castle's side.
+    world.castles[2].side = model::castle::CastleSide::Dark;
+    world.cfg.feature.castle_buy_tax_dark = 23;
+    world.cfg.feature.castle_buy_tax_neutral = 7;
     world
         .clans
         .insert(901, cb_test_clan(901, "Wardens", 7002, 1, 3));
@@ -1136,9 +1493,18 @@ fn region_board_renders_the_castles() {
 
     handle_parse_command(&mut world, 1, "_bbsloc");
     let html = filter_show_board_html(&mut rx);
-    assert!(html.contains("Wardens"), "the owner clan shows: {html}");
-    assert!(html.contains("NPC"), "unowned regions say NPC");
-    assert!(html.contains('%'), "the tax column renders");
+    let rows: Vec<&str> = html.split("_bbsloc;").skip(1).collect();
+    assert_eq!(rows.len(), 9, "nine regions: {html}");
+    for (region, row) in rows.iter().enumerate() {
+        // Castle 3 is region 2.
+        let (owner, tax) = if region == 2 {
+            ("_bbsclan_clanhome;901\">Wardens</a>", "23%")
+        } else {
+            ("NPC", "7%")
+        };
+        assert!(row.contains(owner), "region {region}: {row}");
+        assert!(row.contains(tax), "region {region}: {row}");
+    }
 }
 
 /// Java `MultisellData.separateAndSend`: a list restricted to its `<npcs>`

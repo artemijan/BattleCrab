@@ -121,15 +121,25 @@ impl SecondaryAuthConfig {
 mod tests {
     use super::*;
 
-    /// The dist's values: off, five tries, eight hours, the shipped list.
+    /// A bad number stops the read there and keeps what came before; a
+    /// `<password>` counts only inside `<forbiddenPasswords>`.
     #[test]
-    fn dist_values_load() {
-        let c = SecondaryAuthConfig::load_from(crate::DIST_GAME);
-        assert!(!c.enabled, "<enabled>false</enabled>");
-        assert_eq!(c.max_attempts, 5);
-        assert_eq!(c.ban_time, 480);
-        assert_eq!(c.recovery_link, "http://www.google.com");
-        assert!(c.is_forbidden_password("123456"));
-        assert!(!c.is_forbidden_password("246813"));
+    fn the_read_stops_at_a_bad_value_and_keeps_what_came_before() {
+        let c = SecondaryAuthConfig::parse(
+            "<list>\
+             <enabled>TRUE</enabled>\
+             <maxAttempts>3</maxAttempts>\
+             <forbiddenPasswords><password> 1234 </password></forbiddenPasswords>\
+             <password>5678</password>\
+             <banTime>soon</banTime>\
+             <recoveryLink>http://example.com</recoveryLink>\
+             </list>",
+        );
+        assert!(c.enabled, "`true` in any case");
+        assert_eq!(c.max_attempts, 3);
+        assert!(c.is_forbidden_password("1234"), "trimmed");
+        assert!(!c.is_forbidden_password("5678"), "outside the list");
+        assert_eq!(c.ban_time, 480, "the bad value leaves the default");
+        assert_eq!(c.recovery_link, "", "nothing is read after it");
     }
 }

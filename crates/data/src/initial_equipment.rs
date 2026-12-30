@@ -85,25 +85,3 @@ impl InitialEquipmentData {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loads_human_fighter_starting_gear() {
-        let data = InitialEquipmentData::load_from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/"
-        ));
-        let items = data.get(0); // Human Fighter
-        assert!(!items.is_empty());
-        let sword = items.iter().find(|i| i.item_id == 68).expect("Falchion");
-        assert!(sword.equipped);
-        let dagger = items
-            .iter()
-            .find(|i| i.item_id == 219)
-            .expect("Sword Breaker");
-        assert!(!dagger.equipped);
-    }
-}

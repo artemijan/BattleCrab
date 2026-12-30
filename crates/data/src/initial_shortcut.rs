@@ -231,54 +231,79 @@ fn macro_type_of(s: &str) -> MacroType {
 mod tests {
     use super::*;
 
-    fn real() -> InitialShortcutData {
-        InitialShortcutData::load_from(crate::DIST_GAME)
+    fn parse(content: &str) -> InitialShortcutData {
+        let mut data = InitialShortcutData::empty();
+        data.parse(content);
+        data
     }
 
     #[test]
-    fn loads_global_page_actions() {
-        let data = real();
-        // Page 0: Attack (action 2) in slot 0, Sit/Stand (action 0) in slot 10.
-        let attack = data
+    fn slots_go_to_the_open_page_of_everyone_or_of_one_class() {
+        let data = parse(
+            r#"<list>
+            <shortcuts>
+                <page pageId="0"><slot slotId="0" shortcutType="ACTION" shortcutId="2" /></page>
+                <page pageId="3"><slot slotId="4" shortcutType="ITEM" shortcutId="57" /></page>
+            </shortcuts>
+            <shortcuts classId="10">
+                <page pageId="1">
+                    <slot slotId="1" shortcutType="SKILL" shortcutId="1177" shortcutLevel="5" />
+                    <slot slotId="2" shortcutId="9" />
+                </page>
+            </shortcuts>
+            </list>"#,
+        );
+        let places: Vec<_> = data
             .global()
             .iter()
-            .find(|s| s.page == 0 && s.slot == 0)
-            .expect("attack slot");
-        assert_eq!(attack.kind, ShortcutType::Action);
-        assert_eq!(attack.id, 2);
-        let sit = data
-            .global()
-            .iter()
-            .find(|s| s.page == 0 && s.slot == 10)
-            .expect("sit slot");
-        assert_eq!(sit.id, 0);
-        // The page-1 example MACRO slot parses too (its preset is disabled —
-        // creation drops it, `resolve_initial_shortcuts`).
-        let macro_slot = data
-            .global()
-            .iter()
-            .find(|s| s.kind == ShortcutType::Macro)
-            .expect("macro slot");
-        assert_eq!(macro_slot.id, 10000);
-    }
-
-    #[test]
-    fn loads_class_skill_pages() {
-        let data = real();
-        // Human Mystic (10): Wind Strike (1177) slot 1, Self Heal (1216) slot 10.
+            .map(|s| (s.page, s.slot, s.kind, s.id))
+            .collect();
+        assert_eq!(
+            places,
+            [
+                (0, 0, ShortcutType::Action, 2),
+                (3, 4, ShortcutType::Item, 57)
+            ]
+        );
         let mystic = data.for_class(10);
-        let ws = mystic.iter().find(|s| s.slot == 1).expect("wind strike");
-        assert_eq!(ws.kind, ShortcutType::Skill);
-        assert_eq!(ws.id, 1177);
-        assert_eq!(ws.level, 1);
-        assert!(mystic.iter().any(|s| s.slot == 10 && s.id == 1216));
+        assert_eq!(mystic.len(), 1, "a slot needs a type");
+        assert_eq!((mystic[0].page, mystic[0].slot), (1, 1));
+        assert_eq!(mystic[0].kind, ShortcutType::Skill);
+        assert_eq!((mystic[0].id, mystic[0].level), (1177, 5));
+        assert!(data.for_class(11).is_empty());
     }
 
+    /// `parseMacros` skips a preset with `enabled="false"`, so the slot that
+    /// names it resolves to nothing. Each command type reads its own numbers.
     #[test]
     fn disabled_macro_preset_is_skipped() {
-        let data = real();
-        // The stock preset 10000 ships enabled="false" — Java's parseMacros
-        // skips it, so the MACRO slot referencing it resolves to nothing.
-        assert!(data.macro_preset(10000).is_none());
+        let data = parse(
+            r#"<list><macros>
+            <macro macroId="1" name="on" enabled="true">
+                <command type="SKILL" skillId="7" skillLevel="2" />
+                <command type="SHORTCUT" page="3" slot="4" />
+                <command type="TEXT">/attack</command>
+            </macro>
+            <macro macroId="2" name="off" enabled="false"><command type="TEXT">/sit</command></macro>
+            <macro macroId="3" name="default"></macro>
+            </macros></list>"#,
+        );
+        assert!(data.macro_preset(2).is_none());
+        assert!(data.macro_preset(3).is_some(), "enabled by default");
+        let commands: Vec<_> = data
+            .macro_preset(1)
+            .unwrap()
+            .commands
+            .iter()
+            .map(|c| (c.entry, c.kind, c.d1, c.d2, c.cmd.as_str()))
+            .collect();
+        assert_eq!(
+            commands,
+            [
+                (0, MacroType::Skill, 7, 2, ""),
+                (1, MacroType::Shortcut, 3, 4, ""),
+                (2, MacroType::Text, 0, 0, "/attack"),
+            ]
+        );
     }
 }

@@ -50,34 +50,23 @@ pub fn ms_to_ticks<T: Millis>(ms: T) -> u64 {
 mod millis_tests {
     use super::ms_to_ticks;
 
-    /// Rounding is **up**, so a delay never fires early.
+    /// Rounded **up**, so a delay never fires early; a negative delay is due
+    /// now rather than 184 million years away (what `as u64` on the raw value
+    /// would give); any integer width goes in without a cast at the call site.
     #[test]
-    fn a_partial_tick_rounds_up() {
-        assert_eq!(ms_to_ticks(0), 0);
-        assert_eq!(ms_to_ticks(1), 1);
-        assert_eq!(ms_to_ticks(100), 1);
-        assert_eq!(ms_to_ticks(101), 2);
-        assert_eq!(ms_to_ticks(3_000), 30);
-    }
+    fn milliseconds_round_up_to_ticks() {
+        for (ms, ticks) in [(0, 0), (1, 1), (100, 1), (101, 2), (3_000, 30)] {
+            assert_eq!(ms_to_ticks(ms), ticks, "{ms} ms");
+        }
 
-    /// Negative means "already due" — it must clamp, not wrap into a delay of
-    /// 184 million years, which is what `as u64` on the raw value would give.
-    #[test]
-    fn a_negative_delay_is_due_now() {
-        assert_eq!(ms_to_ticks(-1), 0);
-        assert_eq!(ms_to_ticks(i32::MIN), 0);
-        assert_eq!(ms_to_ticks(i64::MIN), 0);
-    }
+        assert_eq!(ms_to_ticks(-1), 0, "a negative delay");
+        assert_eq!(ms_to_ticks(i32::MIN), 0, "the lowest i32");
+        assert_eq!(ms_to_ticks(i64::MIN), 0, "the lowest i64");
 
-    /// Every width a caller holds a duration in, without a cast at the call
-    /// site — the casts are what this replaced.
-    #[test]
-    fn it_takes_a_duration_in_any_integer_width() {
-        assert_eq!(ms_to_ticks(250i32), 3);
-        assert_eq!(ms_to_ticks(250i64), 3);
-        assert_eq!(ms_to_ticks(250isize), 3);
-        assert_eq!(ms_to_ticks(250u32), 3);
-        assert_eq!(ms_to_ticks(250u64), 3);
-        assert_eq!(ms_to_ticks(250usize), 3);
+        assert_eq!(ms_to_ticks(250i64), 3, "i64");
+        assert_eq!(ms_to_ticks(250isize), 3, "isize");
+        assert_eq!(ms_to_ticks(250u32), 3, "u32");
+        assert_eq!(ms_to_ticks(250u64), 3, "u64");
+        assert_eq!(ms_to_ticks(250usize), 3, "usize");
     }
 }

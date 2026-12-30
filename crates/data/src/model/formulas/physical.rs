@@ -487,145 +487,59 @@ mod tests {
         assert!(!roll(440.0, 1.0, 0.0, Position::Front, 80, 70, 452));
     }
 
-    /// `calcAutoAttackDamage`, melee/shotless: pAtk 100 vs pDef 50 → 154;
-    /// crit doubles; back position adds 20% of pAtk before the ×77.
+    /// `calcAutoAttackDamage` from a base swing of pAtk 100 on pDef 50, one
+    /// change per row.
     #[test]
     fn auto_attack_damage_matches_java() {
-        assert!(
-            (calc_auto_attack_damage(
-                100.0,
+        struct Swing {
+            p_atk: f64,
+            position: Position,
+            p_def: f64,
+            crit: bool,
+            /// `SHOTS_BONUS` of a charged soulshot.
+            soulshot: Option<f64>,
+            ranged: bool,
+        }
+        let base = || Swing {
+            p_atk: 100.0,
+            position: Position::Front,
+            p_def: 50.0,
+            crit: false,
+            soulshot: None,
+            ranged: false,
+        };
+        #[rustfmt::skip]
+        let cases = [
+            ("the base swing: 77 · 100 / 50", base(), 154.0),
+            ("a critical doubles it", Swing { crit: true, ..base() }, 308.0),
+            ("the back adds 20 % of pAtk", Swing { position: Position::Back, ..base() }, 184.8),
+            ("a soulshot is 2 + SHOTS_BONUS/100", Swing { soulshot: Some(1.0), ..base() }, 154.0 * 2.01),
+            // A +10 weapon (1.07) adds 0.0107, not 7 %.
+            ("a +10 weapon's soulshot", Swing { soulshot: Some(1.07), ..base() }, 154.0 * 2.0107),
+            ("a bow's weapon mod is 154", Swing { ranged: true, ..base() }, 308.0),
+            // Half the crit branch, half the flat one: (100 + 50) · 154 / 50.
+            ("a ranged critical", Swing { ranged: true, crit: true, ..base() }, 462.0),
+            ("never below 1", Swing { p_atk: 1.0, p_def: 10_000.0, ..base() }, 1.0),
+            ("pDef floors at 1", Swing { p_def: 0.0, ..base() }, 7700.0),
+        ];
+        for (why, s, want) in cases {
+            let got = calc_auto_attack_damage(
+                s.p_atk,
                 1.0,
-                Position::Front,
-                50.0,
-                false,
+                s.position,
+                s.p_def,
+                s.crit,
                 CritDamage::default(),
-                false,
-                1.0,
-                false,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-            ) - 154.0)
-                .abs()
-                < 1e-9
-        );
-        assert!(
-            (calc_auto_attack_damage(
-                100.0,
-                1.0,
-                Position::Front,
-                50.0,
-                true,
-                CritDamage::default(),
-                false,
-                1.0,
-                false,
+                s.soulshot.is_some(),
+                s.soulshot.unwrap_or(1.0),
+                s.ranged,
                 1.0,
                 1.0,
                 1.0,
                 1.0,
-            ) - 308.0)
-                .abs()
-                < 1e-9
-        );
-        assert!(
-            (calc_auto_attack_damage(
-                100.0,
-                1.0,
-                Position::Back,
-                50.0,
-                false,
-                CritDamage::default(),
-                false,
-                1.0,
-                false,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-            ) - 184.8)
-                .abs()
-                < 1e-9
-        );
-        // A soulshot is `2 + SHOTS_BONUS/100`: with the stat at 1, 154 · 2.01.
-        assert!(
-            (calc_auto_attack_damage(
-                100.0,
-                1.0,
-                Position::Front,
-                50.0,
-                false,
-                CritDamage::default(),
-                true,
-                1.0,
-                false,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-            ) - 154.0 * 2.01)
-                .abs()
-                < 1e-9
-        );
-        // A +10 weapon (1.07) adds 0.0107, not 7 %: 154 · 2.0107.
-        assert!(
-            (calc_auto_attack_damage(
-                100.0,
-                1.0,
-                Position::Front,
-                50.0,
-                false,
-                CritDamage::default(),
-                true,
-                1.07,
-                false,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-            ) - 154.0 * 2.0107)
-                .abs()
-                < 1e-9
-        );
-        // `Math.max(1, damage)`: 77 · 1 / 10 000 rounds up to a 1-damage hit.
-        assert_eq!(
-            calc_auto_attack_damage(
-                1.0,
-                1.0,
-                Position::Front,
-                10_000.0,
-                false,
-                CritDamage::default(),
-                false,
-                1.0,
-                false,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-            ),
-            1.0
-        );
-        // pDef floors at 1.
-        assert!(
-            calc_auto_attack_damage(
-                100.0,
-                1.0,
-                Position::Front,
-                0.0,
-                false,
-                CritDamage::default(),
-                false,
-                1.0,
-                false,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-            )
-            .is_finite()
-        );
+            );
+            assert!((got - want).abs() < 1e-9, "{why}: {got}, not {want}");
+        }
     }
 
     /// `calcShldUse`: no shield → never blocks; a back attack can't be blocked;
@@ -844,87 +758,34 @@ mod tests {
     /// Java's flat 1 at every z (its `/100` is integer division).
     #[test]
     fn blow_success_rate_cap_and_threshold() {
-        // 1.0 · 1.0 · 10 · 1.0 · 1.0 = 10: roll 9 lands, 10 doesn't.
-        assert!(calc_blow_success(
-            10.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            0.0,
-            1.0,
-            100.0,
-            9
-        ));
-        assert!(!calc_blow_success(
-            10.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            0.0,
-            1.0,
-            100.0,
-            10
-        ));
-        // chanceBoost 100 doubles the rate → 20.
-        assert!(calc_blow_success(
-            10.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            100.0,
-            1.0,
-            100.0,
-            19
-        ));
-        // A huge crit rate is capped at `limit` (80): roll 79 lands, 80 doesn't.
-        assert!(calc_blow_success(
-            10_000.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            0.0,
-            1.0,
-            80.0,
-            79
-        ));
-        assert!(!calc_blow_success(
-            10_000.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            0.0,
-            1.0,
-            80.0,
-            80
-        ));
-        // Assassination lvl1 (`blowRateMod = 1.03`, +3% PER) raises the same
-        // rate to 10.3 — roll 10 now lands, 11 still doesn't.
-        assert!(calc_blow_success(
-            10.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            0.0,
-            1.03,
-            100.0,
-            10
-        ));
-        assert!(!calc_blow_success(
-            10.0,
-            Position::Front,
-            1.0,
-            0,
-            0,
-            0.0,
-            1.03,
-            100.0,
-            11
-        ));
+        for (why, crit_rate, boost, blow_rate, limit, last) in [
+            ("the bare critical rate: 10", 10.0, 0.0, 1.0, 100.0, 9),
+            (
+                "chanceBoost 100 doubles it: 20",
+                10.0,
+                100.0,
+                1.0,
+                100.0,
+                19,
+            ),
+            ("BLOW_RATE 1.03: 10.3", 10.0, 0.0, 1.03, 100.0, 10),
+            ("capped at the limit", 10_000.0, 0.0, 1.0, 80.0, 79),
+        ] {
+            let lands = |roll: i32| {
+                calc_blow_success(
+                    crit_rate,
+                    Position::Front,
+                    1.0,
+                    0,
+                    0,
+                    boost,
+                    blow_rate,
+                    limit,
+                    roll,
+                )
+            };
+            assert!(lands(last), "{why}: roll {last} lands");
+            assert!(!lands(last + 1), "{why}: roll {} does not", last + 1);
+        }
     }
 }

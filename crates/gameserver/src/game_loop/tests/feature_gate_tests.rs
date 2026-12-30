@@ -91,43 +91,52 @@ fn allow_boat_off_registers_no_ferries() {
     );
 }
 
-/// `AllowRefund` (**True**) has two Java sites, and only testing one would
-/// leave the other free: `RequestSellItem` decides whether the sold stack is
-/// *filed*, and `Player.hasRefund()` decides whether the tab shows anything.
-/// With the key off a sale is a destroy.
+/// `AllowRefund` has two Java sites, and only testing one would leave the
+/// other free: `RequestSellItem` decides whether the sold stack is *filed*, and
+/// `Player.hasRefund()` decides whether the tab shows anything (the test
+/// below). With the key off a sale is a destroy: paid the same, and nothing to
+/// buy back. The container is read directly, since the tab hides it anyway.
 #[test]
 fn allow_refund_off_destroys_the_sold_stack_instead_of_filing_it() {
+    const SELLER: i32 = 3001;
+    const POTION: i32 = 9_003;
     for key in [true, false] {
-        let (mut world, _rx) = gated_world();
+        let (mut world, _db, _rx) = shop_world();
+        world
+            .data
+            .item_data
+            .insert_for_test(data::item_data::template::ItemTemplate {
+                item_id: POTION,
+                name: "Potion".into(),
+                kind: data::item_data::kinds::ItemKind::Etc,
+                is_stackable: true,
+                price: 60,
+                ..data::item_data::template::ItemTemplate::for_test()
+            });
         world.cfg.general.allow_refund = key;
-        let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-        give_item(&mut world, 100, 90_102, ADENA, 5);
+        give_item(&mut world, SELLER, 90_102, POTION, 5);
+        let before = adena_of(&world, SELLER);
 
-        // File a stack directly through the refund container the sell path uses.
-        if key {
-            world
-                .objects
-                .add_components(&100, data::model::inventory::Refund::default());
-            // Copy a real instance rather than fabricating one — the refund
-            // container holds the stack the sell path moved out of inventory.
-            let inst = *world
-                .objects
-                .get_component::<data::model::inventory::Inventory>(&100)
-                .and_then(|i| i.by_object_id(90_102))
-                .expect("the seeded stack");
-            if let Some(r) = world
-                .objects
-                .get_component_mut::<data::model::inventory::Refund>(&100)
-            {
-                r.push(inst);
-            }
-        }
-        let shown = crate::game_loop::commerce::shop::refund_items_of(&world, 100).len();
-        assert_eq!(
-            shown,
-            usize::from(key),
-            "AllowRefund = {key}: the tab shows {shown} entries"
+        world.tick += 20; // past the Transaction flood protector
+        crate::game_loop::commerce::shop::handle_request_sell_item(
+            &mut world,
+            1,
+            &sell_body(3, &[(90_102, POTION, 5)]),
         );
+
+        assert_eq!(count_of_item(&world, SELLER, POTION), 0, "sold");
+        assert_eq!(
+            adena_of(&world, SELLER),
+            before + 5 * 30,
+            "AllowRefund = {key}: paid half the price"
+        );
+        let filed: Vec<(i32, i64)> = world
+            .objects
+            .get_component::<data::model::inventory::Refund>(&SELLER)
+            .map(|r| r.items().iter().map(|i| (i.item_id, i.count)).collect())
+            .unwrap_or_default();
+        let want = if key { vec![(POTION, 5)] } else { Vec::new() };
+        assert_eq!(filed, want, "AllowRefund = {key}: what can be bought back");
     }
 }
 
@@ -171,19 +180,21 @@ fn the_refund_tab_hides_rows_left_over_from_when_it_was_on() {
 /// has no spelling of its own.
 #[test]
 fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
-    // Two players in deliberately different map regions.
+    // One listener beside the speaker, one in a different map region.
     let far = (-80_000, 250_000);
-    for (scope, is_gm, expect_heard) in [
-        (ChatScope::Region, false, false),
-        (ChatScope::Global, false, true),
-        (ChatScope::GmOnly, false, false),
-        (ChatScope::GmOnly, true, false),
-        (ChatScope::Off, false, false),
+    for (scope, is_gm, near_hears, far_hears) in [
+        (ChatScope::Region, false, true, false),
+        (ChatScope::Global, false, true, true),
+        (ChatScope::GmOnly, false, false, false),
+        (ChatScope::GmOnly, true, true, false),
+        (ChatScope::Off, false, false, false),
+        (ChatScope::Off, true, false, false),
     ] {
         let (mut world, _rx) = gated_world();
         world.cfg.general.trade_chat = scope;
         let mut speaker_rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
-        let mut listener_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
+        let mut far_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
+        let mut near_rx = ingame_player(&mut world, 3, 102, 83_410, 148_510, -3_400);
         if is_gm {
             world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
             world
@@ -193,27 +204,29 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
                 .access_level = 100;
         }
         // Trade needs level 20 (Java's own literal).
-        for oid in [100, 101] {
+        for oid in [100, 101, 102] {
             world
                 .objects
                 .get_component_mut::<Player>(&oid)
                 .unwrap()
                 .level = 40;
         }
-        drain(&mut speaker_rx);
-        drain(&mut listener_rx);
+        for rx in [&mut speaker_rx, &mut far_rx, &mut near_rx] {
+            drain(rx);
+        }
 
         crate::game_loop::social::chat::handle_say2(
             &mut world,
             1,
             &say2_body("hi", ChatType::Trade as i32, None),
         );
-        let heard = drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SAY2);
+        let heard = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+            has_opcode(&drain(rx), server_packets::opcodes::SAY2)
+        };
         assert_eq!(
-            heard, expect_heard,
-            "scope {scope:?}, gm {is_gm}: a far-region listener"
+            (heard(&mut near_rx), heard(&mut far_rx)),
+            (near_hears, far_hears),
+            "scope {scope:?}, gm {is_gm}: the near and the far listener"
         );
     }
 }

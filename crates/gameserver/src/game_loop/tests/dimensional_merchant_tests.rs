@@ -138,15 +138,6 @@ fn withdrawing_all_empties_the_mailbox() {
 }
 
 #[test]
-fn more_than_is_there_is_ignored() {
-    let (mut world, _db, mut rx, _npc) = merchant_world();
-    mailbox(&mut world, &[(4, 1060, 5)]);
-    withdraw(&mut world, 4, PLAYER, 6);
-    assert_eq!(count_of_item(&world, PLAYER, 1060), 0);
-    assert!(drain(&mut rx).is_empty());
-}
-
-#[test]
 fn a_coupon_buys_a_minion_necklace() {
     let (mut world, _db, mut rx, _npc) = merchant_world();
     inventory::add_inventory_item(&mut world, PLAYER, COUPON, 1).unwrap();
@@ -164,19 +155,44 @@ fn no_coupon_no_necklace() {
     assert!(any_html(&mut rx).contains("sufficient Minion Coupons"));
 }
 
+/// Nothing moves on a refused withdraw. A count the slot cannot pay is dropped
+/// in silence; naming another character, or asking an empty mailbox, is an
+/// illegal action under `DefaultPunish`.
 #[test]
-fn someone_elses_mailbox_is_an_illegal_action() {
-    let (mut world, _db, _rx, _npc) = merchant_world();
-    mailbox(&mut world, &[(4, 1060, 5)]);
-    withdraw(&mut world, 4, PLAYER + 1, 1);
-    assert_eq!(count_of_item(&world, PLAYER, 1060), 0);
-    assert_eq!(
-        world
+fn a_refused_withdraw_moves_nothing() {
+    const FULL: &[(i32, i32, i64)] = &[(4, 1060, 5)];
+    let (mut world, _db, mut rx, _npc) = merchant_world();
+    world.cfg.general.default_punish = data::model::punishment::IllegalActionPunishment::Kick;
+
+    for (why, items, num, char_id, count, illegal) in [
+        ("more than is there", FULL, 4, PLAYER, 6, false),
+        ("a count of zero", FULL, 4, PLAYER, 0, false),
+        ("a slot that is not there", FULL, 5, PLAYER, 1, false),
+        ("someone else's mailbox", FULL, 4, PLAYER + 1, 1, true),
+        ("an empty mailbox", &[][..], 4, PLAYER, 1, true),
+    ] {
+        mailbox(&mut world, items);
+        withdraw(&mut world, num, char_id, count);
+        let out = drain(&mut rx);
+        if illegal {
+            assert_eq!(
+                texts(&out),
+                ["You will be kicked for illegal action, GM informed."],
+                "{why}"
+            );
+        } else {
+            assert!(out.is_empty(), "{why}: no answer");
+        }
+        assert_eq!(count_of_item(&world, PLAYER, 1060), 0, "{why}");
+        let left: Vec<(i32, i64)> = world
             .objects
             .get_component::<PremiumItems>(&PLAYER)
             .unwrap()
-            .0[&4]
-            .count,
-        5
-    );
+            .0
+            .iter()
+            .map(|(&num, item)| (num, item.count))
+            .collect();
+        let want: Vec<(i32, i64)> = items.iter().map(|&(num, _, count)| (num, count)).collect();
+        assert_eq!(left, want, "{why}: the mailbox is as it was");
+    }
 }

@@ -15,6 +15,9 @@ const HALL_ALARM: i32 = 18328;
 const TRASH: i32 = 18329;
 /// One of the FIRST_ROOM_DOORS the crawl opens when the alarm falls.
 const FIRST_ROOM_DOOR: i32 = 17130051;
+/// The first door of each group: the first room's, its route's, the second
+/// room's and its route's.
+const DOORS: [i32; 4] = [FIRST_ROOM_DOOR, 17130042, 17130061, 17130045];
 
 /// A minimal template 136 (the real one has ~50 mobs per room) with `room_size`
 /// mobs per room — 1 makes the crawl advance on a single kill per room.
@@ -36,11 +39,14 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             world.data.npc_data.insert_for_test(t);
         }
     }
-    // A door template so the instance's FIRST_ROOM_DOOR copy resolves (closed
-    // by default; the crawl opens it).
-    if world.data.door_data.get(FIRST_ROOM_DOOR).is_none() {
+    // Door templates so the instance's copies resolve (closed by default; the
+    // crawl opens them).
+    for id in DOORS {
+        if world.data.door_data.get(id).is_some() {
+            continue;
+        }
         world.data.door_data.insert_for_test(DoorTemplate {
-            id: FIRST_ROOM_DOOR,
+            id,
             name: "frintezza_door".into(),
             node_x: [-87000; 4],
             node_y: [-141000; 4],
@@ -104,10 +110,12 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             is_pvp: false,
             params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![data::instance_data::TemplateDoor {
-                id: FIRST_ROOM_DOOR,
-                open_by_default: None,
-            }],
+            doors: DOORS
+                .map(|id| data::instance_data::TemplateDoor {
+                    id,
+                    open_by_default: None,
+                })
+                .to_vec(),
             groups: vec![
                 SpawnGroup {
                     name: "default".into(),
@@ -764,38 +772,57 @@ fn scarlet_wakes_its_skill_ai_when_struck_and_stops_it_when_slain() {
     );
 }
 
+/// Java's `getRndSkills`: a chain of rolls per form, each taken only when the
+/// one before it missed. The final form's two ranged skills are out of the
+/// chain for a minute after either.
 #[test]
-fn scarlets_skill_table_only_yields_its_daemon_skills() {
+fn scarlets_rolls_pick_her_daemon_skill() {
+    use frintezza::{SCARLET1, SCARLET2};
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, _s, _arena_rx) = arena_with_scarlet(&mut world);
+    let pick = |world: &mut World, form: i32, rolls: &[i32]| {
+        world.clear_forced_rolls();
+        world.force_rolls(rolls.iter().copied());
+        let skill = frintezza::scarlet_ai::pick_daemon_skill(world, iid, form);
+        assert_eq!(world.forced_rolls_len(), 0, "{form}: {rolls:?}");
+        skill
+    };
 
-    // First form: charge / yoke / attack only.
-    let first_form = [(5015, 2), (5015, 5), (5016, 1), (5014, 2)];
-    for _ in 0..300 {
-        let pick = frintezza::scarlet_ai::pick_daemon_skill(&mut world, iid, frintezza::SCARLET1);
-        assert!(
-            first_form.contains(&pick),
-            "unexpected first-form skill {pick:?}"
-        );
+    let first_form: [(&[i32], (i32, i32)); 4] = [
+        (&[9], (5015, 2)),
+        (&[10, 9], (5015, 5)),
+        (&[10, 10, 1], (5016, 1)),
+        (&[10, 10, 2], (5014, 2)),
+    ];
+    for (rolls, skill) in first_form {
+        assert_eq!(pick(&mut world, SCARLET1, rolls), skill, "{rolls:?}");
     }
 
-    // Final form with its ranged skills off cooldown: the full table.
-    world.tick = 10_000; // past RANGED_SKILL_MIN_COOLTIME so field/morph unlock
-    let final_form = [
-        (5015, 3),
-        (5015, 6),
-        (5015, 2),
-        (5019, 1),
-        (5018, 1),
-        (5016, 1),
-        (5014, 3),
+    world.tick = 10_000;
+    let final_form: [(&[i32], (i32, i32)); 7] = [
+        (&[9], (5015, 3)),
+        (&[10, 9], (5015, 6)),
+        (&[10, 10, 9], (5015, 2)),
+        (&[10, 10, 10, 9], (5019, 1)),
+        (&[10, 10, 10, 10, 9], (5018, 1)),
+        (&[10, 10, 10, 10, 10, 1], (5016, 1)),
+        (&[10, 10, 10, 10, 10, 2], (5014, 3)),
     ];
-    for _ in 0..300 {
-        let pick = frintezza::scarlet_ai::pick_daemon_skill(&mut world, iid, frintezza::SCARLET2);
-        assert!(
-            final_form.contains(&pick),
-            "unexpected final-form skill {pick:?}"
-        );
+    for (rolls, skill) in final_form {
+        world.instances.set_var(iid, "scarletRanged", 0);
+        assert_eq!(pick(&mut world, SCARLET2, rolls), skill, "{rolls:?}");
+    }
+
+    // Field or morph, the other waits a minute with it: the fourth roll is
+    // the yoke's meanwhile.
+    for ranged in [&[10, 10, 10, 9][..], &[10, 10, 10, 10, 9]] {
+        world.tick = 10_000;
+        world.instances.set_var(iid, "scarletRanged", 0);
+        pick(&mut world, SCARLET2, ranged);
+        world.tick = 10_599;
+        assert_eq!(pick(&mut world, SCARLET2, &[10, 10, 10, 1]), (5016, 1));
+        world.tick = 10_600;
+        assert_eq!(pick(&mut world, SCARLET2, &[10, 10, 10, 9]), (5019, 1));
     }
 }
 
@@ -812,6 +839,14 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     let portraits: Vec<i32> = (0..4)
         .map(|i| world.instances.get_var(iid, &format!("portrait{i}")) as i32)
         .collect();
+    let demons = |world: &World| {
+        [29050, 29051]
+            .map(|id| alive(world, iid, id).len())
+            .iter()
+            .sum::<usize>()
+    };
+    assert_eq!(demons(&world), 4, "the intro's demons");
+    let doors = |world: &World| DOORS.map(|door| door_open(world, iid, door));
 
     // Player 100 (inside the instance) lands the killing blow on Scarlet2.
     frintezza::fight::on_scarlet_killed(&mut world, 100);
@@ -830,6 +865,7 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
             "killPortraitsAndDemons"
         );
     }
+    assert_eq!(demons(&world), 0, "the demons die with her");
     assert!(
         world.instances.get(iid).unwrap().end_tick.is_some(),
         "finishInstance"
@@ -857,7 +893,9 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
         frintezza::fight::handle_finish_step(&mut world, iid, step);
         assert_eq!(cameras(&drain(&mut arena_rx)).len(), shots, "step {step}");
     }
+    assert_eq!(doors(&world), [false; 4], "shut until the last shot");
     frintezza::fight::handle_finish_step(&mut world, iid, 4);
+    assert_eq!(doors(&world), [true; 4], "every group of doors opens");
     assert_eq!(
         world.instances.get_var(iid, "cleared"),
         1,

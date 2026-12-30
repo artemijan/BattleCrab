@@ -157,7 +157,11 @@ impl CubicData {
         let Ok(text) = std::fs::read_to_string(path) else {
             return;
         };
-        let mut reader = Reader::from_str(&text);
+        self.parse_str(&text);
+    }
+
+    fn parse_str(&mut self, text: &str) {
+        let mut reader = Reader::from_str(text);
         reader.config_mut().trim_text(true);
         let mut buf = Vec::new();
         let mut cur: Option<CubicTemplate> = None;
@@ -280,37 +284,53 @@ impl CubicData {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
+    fn parse(content: &str) -> CubicData {
+        let mut data = CubicData::default();
+        data.parse_str(content);
+        data
+    }
 
-    /// The real datapack parses, and the first Storm Cubic level carries the
-    /// values the XML shows — a guard on the whole attribute set at once.
     #[test]
-    fn the_real_cubic_table_parses() {
-        let data = CubicData::load_from(DIST);
-        assert!(
-            data.len() > 100,
-            "expected the full cubic table, got {}",
-            data.len()
+    fn a_cubic_takes_its_attributes_or_their_defaults() {
+        let data = parse(
+            r#"<list>
+            <cubic id="1" level="2" slot="3" duration="900" delay="10" maxCount="30" power="282.5" targetType="HEAL">
+                <conditions>
+                    <hp type="GREATER" percent="33" /><range value="1000" /><healthPercent min="5" />
+                </conditions>
+                <skills><skill id="70" level="4" successRate="12" canUseOnStaticObjects="true" /></skills>
+            </cubic>
+            <cubic id="2">
+                <conditions><hp type="LESSER" percent="50" /></conditions>
+                <skills><skill id="71" /></skills>
+            </cubic>
+            </list>"#,
         );
+        let full = data.get(1, 2).unwrap();
+        assert_eq!((full.slot, full.duration, full.delay), (3, 900, 10));
+        assert_eq!((full.max_count, full.power), (30, 282.5));
+        assert_eq!(full.target_type, CubicTargetType::Heal);
+        assert_eq!(full.range, Some(1000));
+        assert_eq!(full.health_percent, Some((5, 100)));
+        assert!(
+            full.hp_condition
+                .is_some_and(|c| c.greater && c.percent == 33)
+        );
+        let skill = &full.skills[0];
+        assert_eq!((skill.skill_id, skill.skill_level), (70, 4));
+        assert_eq!(skill.success_rate, 12);
+        assert!(skill.can_use_on_static_objects);
 
-        let storm = data.get(1, 1).expect("cubic 1 level 1");
-        assert_eq!(storm.duration, 900);
-        assert_eq!(storm.delay, 10);
-        assert_eq!(storm.max_count, 30);
-        assert_eq!(storm.power, 282.0);
-        assert_eq!(storm.target_type, CubicTargetType::Target);
-        assert_eq!(storm.range, Some(1000));
-        let hp = storm.hp_condition.expect("hp condition");
-        assert_eq!((hp.percent, hp.greater), (33, true));
-
-        assert_eq!(storm.skills.len(), 1);
-        let s = &storm.skills[0];
-        assert_eq!((s.skill_id, s.skill_level, s.success_rate), (4049, 1, 12));
-        assert!(s.can_use_on_static_objects);
+        let bare = data.get(2, 1).expect("level 1 by default");
+        assert_eq!(bare.target_type, CubicTargetType::Target);
+        assert_eq!(bare.max_count, 0, "no limit");
+        assert!(bare.hp_condition.is_some_and(|c| !c.greater));
         assert_eq!(
-            s.trigger_rate, 100,
+            (bare.skills[0].success_rate, bare.skills[0].trigger_rate),
+            (100, 100),
             "a lone skill with no triggerRate must still win the roll"
         );
+        assert!(data.get(1, 1).is_none());
     }
 
     /// Round 8: a skill's `target` attribute (not `targetType`) and
@@ -318,61 +338,40 @@ mod tests {
     /// stay on that skill instead of being lifted to the template.
     #[test]
     fn skill_targets_and_conditions_stay_on_the_skill() {
-        let data = CubicData::load_from(DIST);
-
-        // Fire Bless: `BY_SKILL` with a `target="MASTER"` skill.
-        let bless = data.get(24, 1).expect("cubic 24 level 1");
-        assert_eq!(bless.target_type, CubicTargetType::BySkill);
-        assert_eq!(bless.skills[0].target_type, Some(CubicTargetType::Master));
-
-        // Life Cubic: three heals, one HP band each; none on the template.
-        let life = data.get(3, 1).expect("cubic 3 level 1");
-        assert_eq!(life.health_percent, None);
-        let bands: Vec<_> = life
-            .skills
-            .iter()
-            .map(|s| (s.success_rate, s.health_percent))
-            .collect();
-        assert_eq!(
-            bands,
-            vec![
-                (13, Some((60, 90))),
-                (33, Some((30, 60))),
-                (53, Some((0, 30)))
-            ]
+        let data = parse(
+            r#"<list><cubic id="1" level="1" targetType="BY_SKILL">
+            <skills>
+                <skill id="70" triggerRate="30" target="TARGET">
+                    <conditions>
+                        <hp type="GREATER" percent="30" /><range value="600" />
+                        <healthPercent min="60" max="90" />
+                    </conditions>
+                </skill>
+                <skill id="71" triggerRate="70" target="MASTER" targetDebuff="true" />
+            </skills>
+            <conditions><range value="1000" /></conditions>
+            </cubic></list>"#,
         );
+        let cubic = data.get(1, 1).unwrap();
+        assert_eq!(cubic.target_type, CubicTargetType::BySkill);
+        assert_eq!(cubic.range, Some(1000), "after the skills, the cubic's own");
+        assert!(cubic.hp_condition.is_none() && cubic.health_percent.is_none());
 
-        // Cubic 10: the two debuffs carry their own hp/range; the cure wants a
-        // debuffed master and has no conditions.
-        let ten = data.get(10, 1).expect("cubic 10 level 1");
-        assert!(ten.hp_condition.is_none() && ten.range.is_none());
-        let icy = &ten.skills[0];
-        assert_eq!(icy.target_type, Some(CubicTargetType::Target));
-        assert_eq!(
-            icy.hp_condition.map(|c| (c.percent, c.greater)),
-            Some((30, true))
-        );
-        assert_eq!(icy.range, Some(1000));
-        let cure = &ten.skills[2];
-        assert!(cure.target_debuff);
+        let [strike, cure] = cubic.skills.as_slice() else {
+            panic!("two skills, got {}", cubic.skills.len());
+        };
+        assert_eq!((strike.trigger_rate, cure.trigger_rate), (30, 70));
+        assert_eq!(strike.target_type, Some(CubicTargetType::Target));
         assert_eq!(cure.target_type, Some(CubicTargetType::Master));
-        assert!(cure.hp_condition.is_none() && cure.range.is_none());
-        assert!(!icy.target_debuff);
-    }
-
-    /// Multi-skill cubics carry real `triggerRate` weights — the parse would
-    /// look fine on single-skill cubics alone.
-    #[test]
-    fn multi_skill_cubics_carry_trigger_rates() {
-        let data = CubicData::load_from(DIST);
-        let multi = (1..=40)
-            .flat_map(|id| (1..=12).map(move |lvl| (id, lvl)))
-            .filter_map(|(id, lvl)| data.get(id, lvl))
-            .find(|t| t.skills.len() > 1)
-            .expect("at least one cubic casts more than one skill");
+        assert!(!strike.target_debuff && cure.target_debuff);
         assert!(
-            multi.skills.iter().all(|s| s.trigger_rate > 0),
-            "every skill of a multi-skill cubic needs a weight, else it can never be chosen"
+            strike
+                .hp_condition
+                .is_some_and(|c| c.greater && c.percent == 30)
         );
+        assert_eq!(strike.range, Some(600));
+        assert_eq!(strike.health_percent, Some((60, 90)));
+        assert!(cure.hp_condition.is_none() && cure.range.is_none());
+        assert_eq!(cure.health_percent, None);
     }
 }

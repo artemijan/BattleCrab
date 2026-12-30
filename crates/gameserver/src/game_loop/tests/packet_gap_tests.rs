@@ -292,10 +292,16 @@ fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
     let mut watcher_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut watcher_rx);
 
-    let mut body = vec![cop::FINISH_ROTATING];
-    body.extend_from_slice(&32_000i32.to_le_bytes());
-    body.extend_from_slice(&0i32.to_le_bytes());
-    on_packet(&mut world, 1, body);
+    for opcode in [cop::START_ROTATING, cop::FINISH_ROTATING] {
+        let mut body = vec![opcode];
+        body.extend_from_slice(&32_000i32.to_le_bytes());
+        body.extend_from_slice(&0i32.to_le_bytes());
+        on_packet(&mut world, 1, body);
+        assert!(
+            drain(&mut watcher_rx).is_empty(),
+            "nothing is sent for {opcode:#04x}"
+        );
+    }
 
     assert_ne!(
         world
@@ -306,7 +312,6 @@ fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
         32_000,
         "the heading is not committed"
     );
-    assert!(drain(&mut watcher_rx).is_empty(), "and nothing is sent");
 }
 
 /// A world whose datapack root points at the real `dist/game`, so
@@ -521,23 +526,28 @@ fn a_link_html_serves_the_named_page() {
 /// **A path that climbs out of the html root is refused even when it would
 /// otherwise resolve.**
 ///
-/// `data/html/../html/villagemaster/30026.htm` normalises straight back to a
-/// real file, so the filesystem would happily serve it — the `..` check is the
-/// only thing that says no. Pointing this at a nonexistent path would pass
-/// with the guard removed and prove nothing.
+/// `data/html/../html/villagemaster/30031.htm` normalises straight back to a
+/// real page, and a page did offer the link — so the `..` check is the only
+/// thing that says no. The same page by its plain path is served.
 #[test]
 fn a_link_html_path_cannot_escape_the_html_root() {
     let mut world = dist_html_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    for link in ["../html/villagemaster/30026.htm", ""] {
+    for (link, served) in [
+        ("", false),
+        ("../html/villagemaster/30031.htm", false),
+        ("villagemaster/30031.htm", true),
+    ] {
+        offer_html_action(&world, 1, &format!("link {link}"));
         let mut body = vec![cop::REQUEST_LINK_HTML];
         body.extend_from_slice(&utf16(link));
         on_packet(&mut world, 1, body);
-        assert!(
-            drain(&mut rx).is_empty(),
-            "nothing served for link {link:?}"
+        assert_eq!(
+            has_opcode(&drain(&mut rx), server_packets::opcodes::NPC_HTML_MESSAGE),
+            served,
+            "link {link:?}"
         );
     }
 }
@@ -763,14 +773,34 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
         "warehouse pane"
     );
 
-    // A non-GM gets nothing at all. This is the *reachable* half of Java's
-    // `isGM() && allowAltG()`: every `isGM` level on this dist also has
-    // `allowAltg`, so `isGM` alone is what decides here.
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .access_level = 0;
-    pane(&mut world, 1, &target_name);
-    assert!(drain(&mut rx).is_empty(), "a non-GM is refused silently");
+    // Java asks `isGM()` and `allowAltG()` apart, and either one alone is
+    // refused without a word: made-up levels, since the dist's GM levels all
+    // have both.
+    const GM_WITHOUT_ALT_G: i32 = 77;
+    const ALT_G_WITHOUT_GM: i32 = 78;
+    for (level, is_gm) in [(GM_WITHOUT_ALT_G, true), (ALT_G_WITHOUT_GM, false)] {
+        world
+            .data
+            .admin
+            .insert_level_for_test(data::admin_data::AccessLevel {
+                level,
+                is_gm,
+                allow_alt_g: !is_gm,
+                ..Default::default()
+            });
+    }
+    for level in [GM_WITHOUT_ALT_G, ALT_G_WITHOUT_GM, 0] {
+        world
+            .objects
+            .get_component_mut::<Player>(&3001)
+            .unwrap()
+            .access_level = level;
+        for command in [1, 3, 4, 6] {
+            pane(&mut world, command, &target_name);
+            assert!(
+                drain(&mut rx).is_empty(),
+                "access level {level} is refused pane {command}"
+            );
+        }
+    }
 }

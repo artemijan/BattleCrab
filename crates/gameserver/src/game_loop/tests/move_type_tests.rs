@@ -93,6 +93,13 @@ fn mp_gain_per_tick(world: &mut World) -> f64 {
     mp_of(world, PLAYER) - before
 }
 
+fn cp_gain_per_tick(world: &mut World) -> f64 {
+    wound(world, PLAYER);
+    let before = pcp(world, PLAYER).cur_cp;
+    run_regen_tick(world);
+    pcp(world, PLAYER).cur_cp - before
+}
+
 // ---------------------------------------------------------------------------
 // The movement multiplier
 // ---------------------------------------------------------------------------
@@ -227,6 +234,24 @@ fn mp_regen_stat_modifiers_now_reach_the_regen_tick() {
     assert!(
         (buffed - bare - 7.0).abs() < 1e-6,
         "a flat +7 MP regen lands: {bare} -> {buffed}"
+    );
+}
+
+/// And for CP, whose finalizer is a function of its own.
+#[test]
+fn cp_regen_stat_modifiers_reach_the_regen_tick() {
+    let (mut world, _db, _l) = regen_world();
+    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    set_moving(&mut world, PLAYER, false, false);
+
+    let bare = cp_gain_per_tick(&mut world);
+    assert!(bare > 0.0, "sanity: CP regenerates");
+    set_mul_modifier(&mut world, PLAYER, Stat::RegenerateCpRate, 2.0);
+    set_add_modifier(&mut world, PLAYER, Stat::RegenerateCpRate, 5.0);
+    let buffed = cp_gain_per_tick(&mut world);
+    assert!(
+        (buffed - (bare * 2.0 + 5.0)).abs() < 1e-6,
+        "×2 on the base, then the flat +5: {bare} -> {buffed}"
     );
 }
 

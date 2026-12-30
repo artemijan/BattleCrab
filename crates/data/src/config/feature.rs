@@ -361,25 +361,43 @@ impl FeatureConfig {
 }
 
 #[cfg(test)]
-mod row14_tests {
+mod tests {
     use super::*;
 
-    /// The clan-reputation block added for row 14, held to the shipped file.
+    fn feature(body: &str) -> FeatureConfig {
+        FeatureConfig::from_parser(&PropertiesParser::from_content("Feature.ini", body))
+    }
+
     #[test]
-    fn the_reputation_block_matches_the_shipped_ini() {
-        let f = FeatureConfig::load_from(crate::DIST_GAME);
-        assert_eq!(f.siege_hour_list, vec![16, 20]);
-        assert_eq!(f.take_castle_points, 1500);
-        assert_eq!(f.castle_defended_points, 750);
-        assert_eq!(f.loose_castle_points, 3000);
-        assert_eq!(f.reputation_score_per_kill, 1);
-        assert_eq!(f.create_royal_guard_cost, 5000);
-        assert_eq!(f.create_knight_unit_cost, 10_000);
-        assert_eq!(f.reinforce_knight_unit_cost, 5000);
-        assert_eq!(f.fortress_fees, FeatureConfig::default().fortress_fees);
-        assert_eq!(f.fortress_fees[1].fee, [2000, 3500]);
-        assert_eq!(f.take_fort_points, 200);
-        assert_eq!(f.loose_fort_points, 0);
-        assert_eq!(f.fortress_max_own_hours, 168);
+    fn siege_hours_skip_junk_and_fall_back_when_none_is_left() {
+        let default = FeatureConfig::default().siege_hour_list;
+        for (raw, expected) in [
+            ("12, x,22", vec![12, 22]),
+            ("", default.clone()),
+            ("noon", default),
+        ] {
+            let f = feature(&format!("SiegeHourList = {raw}\n"));
+            assert_eq!(f.siege_hour_list, expected, "{raw:?}");
+        }
+    }
+
+    /// The fees are indexed by `Fort.FUNC_*`, which is not the order of the
+    /// file, and the teleport fee's key is spelled unlike the others.
+    #[test]
+    fn a_fortress_fee_lands_on_its_function() {
+        let f = feature(
+            "FortressTeleportFunctionFeeLvl1 = 11\n\
+             FortressHpRegenerationFeeLvl2 = 22\n\
+             FortressMpRegenerationFeeLvl1 = 33\n\
+             FortressExpRegenerationFeeLvl1 = 44\n\
+             FortressSupportFunctionFeeRatio = 55\n",
+        );
+        let mut expected = FeatureConfig::default().fortress_fees;
+        expected[0].fee[0] = 11;
+        expected[1].fee[1] = 22;
+        expected[2].fee[0] = 33;
+        expected[3].fee[0] = 44;
+        expected[4].rate_ms = 55;
+        assert_eq!(f.fortress_fees, expected);
     }
 }

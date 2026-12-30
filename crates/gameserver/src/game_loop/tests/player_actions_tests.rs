@@ -519,6 +519,7 @@ fn recalling_an_unused_sign_does_nothing() {
             .and_then(|t| t.0),
         None
     );
+    assert!(drain(&mut a_rx).is_empty(), "and nothing is sent");
 }
 
 /// The signs belong to the party, so a latecomer is handed the ones already

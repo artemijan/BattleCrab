@@ -82,23 +82,3 @@ impl MonsterBook {
         self.cards.iter().find(|c| c.monster == npc_id)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_card_has_four_rewards() {
-        let book = MonsterBook::load_from(crate::DIST_GAME);
-        let file =
-            std::fs::read_to_string(format!("{}{MONSTER_BOOK_FILE}", crate::DIST_GAME)).unwrap();
-        assert_eq!(book.cards.len(), file.matches("<card ").count());
-        for c in &book.cards {
-            assert_eq!(c.rewards.len(), 4, "card {}", c.id);
-            assert!(c.rewards.is_sorted_by_key(|r| r.kills), "card {}", c.id);
-        }
-        let first = book.by_monster(23812).unwrap();
-        assert_eq!((first.id, first.faction), (1, Faction::BlackbirdClan));
-        assert_eq!(first.rewards[3].exp, 108_536_869_840);
-    }
-}

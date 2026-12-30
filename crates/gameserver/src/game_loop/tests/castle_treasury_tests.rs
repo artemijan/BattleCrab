@@ -608,7 +608,7 @@ fn the_buffer_needs_the_rented_support_function() {
     chamberlain(&mut world, "buffer");
     let page = served_html(&mut rx).unwrap_or_default();
     assert!(
-        page.contains("no longer be provided") || page.contains("disabled") || !page.is_empty(),
+        page.contains("has not been activated") && !page.contains("cast_buff"),
         "the function-disabled page: {page}"
     );
     assert!(

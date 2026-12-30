@@ -149,24 +149,43 @@ fn a_player_cannot_break_a_wall() {
     assert_eq!(hp(&world, door), 1000);
 }
 
-/// `getNewBoat(..., heading)`: the three ferries face their harbors' way.
+/// `getNewBoat(..., heading)`: a ferry is put at its dock facing the harbor's
+/// way, and whoever stands there is shown it so (they all used to face 0,
+/// east, until they first sailed).
 #[test]
-fn the_ferries_spawn_facing_their_headings() {
+fn a_ferry_is_shown_facing_its_harbors_way() {
     let (mut world, _tx, _db, _l) = test_world();
     world.cfg.general.allow_boat = true;
+    // On the Gludin dock.
+    let mut rx = ingame_player(&mut world, 1, 100, -95_686, 150_700, -3610);
+    drain(&mut rx);
     crate::game_loop::space::boats::spawn_boats(&mut world);
-    let headings: Vec<i32> = world
-        .boats
-        .iter()
-        .map(|b| {
-            world
-                .objects
-                .get_component::<data::model::boat::Boat>(b)
-                .unwrap()
-                .heading
-        })
+
+    let shown: Vec<Vec<u8>> = drain(&mut rx)
+        .into_iter()
+        .filter(|p| p[0] == server_packets::opcodes::VEHICLE_INFO)
         .collect();
-    assert_eq!(headings, [16723, 32768, 40785]);
+    assert_eq!(shown.len(), 1, "the one ferry of this dock");
+    // Object id, x, y, z, heading.
+    let int = |at: usize| i32::from_le_bytes(shown[0][at..at + 4].try_into().unwrap());
+    let (oid, heading) = (int(1), int(17));
+    assert_ne!(heading, 0);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<data::model::boat::Boat>(&oid)
+            .unwrap()
+            .heading,
+        heading
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Position>(&oid)
+            .unwrap()
+            .heading,
+        heading
+    );
 }
 
 fn race() -> (World, Rx) {

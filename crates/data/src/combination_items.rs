@@ -33,11 +33,13 @@ pub struct CombinationItemsData {
 
 impl CombinationItemsData {
     pub fn load_from(root: &str) -> Self {
-        let Ok(content) = std::fs::read_to_string(format!("{root}{COMBINATION_ITEMS_FILE}")) else {
-            return Self::default();
-        };
+        let content = std::fs::read_to_string(format!("{root}{COMBINATION_ITEMS_FILE}"));
+        Self::parse_str(&content.unwrap_or_default())
+    }
+
+    fn parse_str(content: &str) -> Self {
         let mut items: Vec<CombinationItem> = Vec::new();
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
@@ -93,20 +95,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loads_the_shipped_table() {
-        let d = CombinationItemsData::load_from(crate::DIST_GAME);
-        assert_eq!(d.items.len(), 855);
-        let topaz = d.by_slots(38850, 38850).unwrap();
-        assert_eq!(topaz.chance, 33);
-        assert_eq!(
-            topaz.on_success,
-            Some(CombinationReward {
-                item_id: 38851,
-                count: 1
-            })
+    fn rewards_go_by_type_and_the_first_match_answers() {
+        let d = CombinationItemsData::parse_str(
+            r#"<list>
+            <item one="1" two="2" chance="33">
+                <reward id="10" type="ON_SUCCESS" />
+                <reward id="11" count="4" type="ON_FAILURE" />
+                <reward id="12" type="ON_SOMETHING" />
+            </item>
+            <item one="1" two="2" chance="99" />
+            <item one="3" two="1" chance="50"><reward id="13" type="ON_SUCCESS" /></item>
+            </list>"#,
         );
-        assert_eq!(topaz.on_failure.map(|r| r.item_id), Some(38850));
-        assert!(d.has_first_slot(38850));
-        assert!(d.by_slots(38850, 38851).is_none());
+        let c = d.by_slots(1, 2).unwrap();
+        assert_eq!(c.chance, 33);
+        let reward = |item_id, count| Some(CombinationReward { item_id, count });
+        assert_eq!(c.on_success, reward(10, 1), "one by default");
+        assert_eq!(c.on_failure, reward(11, 4));
+        assert_eq!(d.by_slots(3, 1).unwrap().on_failure, None);
+        // The slots are not interchangeable.
+        assert!(d.by_slots(2, 1).is_none());
+        assert!(d.has_first_slot(3));
+        assert!(!d.has_first_slot(2));
     }
 }

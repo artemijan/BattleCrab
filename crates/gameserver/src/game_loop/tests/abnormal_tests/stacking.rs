@@ -177,9 +177,8 @@ fn a_cast_ends_the_buffs_removed_on_any_action() {
     assert!(!has_buff(&world, CASTER, STEALTH), "any other cast ends it");
 }
 
-/// `startCasting` pays `famePointConsume` from the player's fame and
-/// `clanRepConsume` from the clan's score; short of either, the cast does not
-/// start.
+/// `startCasting` pays `famePointConsume` from the player's fame; short of it,
+/// the cast does not start.
 #[test]
 fn a_cast_pays_its_fame_and_refuses_without_it() {
     const FAMED: i32 = 9408;
@@ -214,6 +213,65 @@ fn a_cast_pays_its_fame_and_refuses_without_it() {
         !world.objects.has_component::<Casting>(&CASTER),
         "the cast does not start"
     );
+}
+
+/// A skill's `clanRepConsume` comes off the clan's score when the cast starts,
+/// with its line. A clan short of it is refused at the request, and once more
+/// at the start, should the score have dropped in between.
+#[test]
+fn a_cast_pays_its_clan_reputation_and_refuses_without_it() {
+    use network::server_packets::sm_ids;
+    const COSTLY: i32 = 9412;
+    const CLAN: i32 = 500;
+    let (mut world, _db, _l) = cc2_world();
+    let mut s = pa_up(COSTLY, 1, 0.0);
+    s.target_type = TargetType::Self_;
+    s.clan_rep_consume = 300;
+    world.data.skill_data.insert_for_test(s);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&CASTER)
+        .unwrap()
+        .0
+        .insert(COSTLY, 1);
+    let mut clan = test_clan(CLAN, CASTER);
+    clan.reputation_score = 500;
+    world.clans.insert(CLAN, clan);
+    world
+        .objects
+        .get_component_mut::<model::Player>(&CASTER)
+        .unwrap()
+        .clan_id = CLAN;
+    drain(&mut out);
+
+    use_magic(&mut world, CID, CASTER, COSTLY, false, false);
+    assert!(world.objects.has_component::<Casting>(&CASTER));
+    assert_eq!(world.clans[&CLAN].reputation_score, 200, "300 are paid");
+    assert!(has_sm(
+        &drain(&mut out),
+        sm_ids::S1_CLAN_REPUTATION_HAS_BEEN_CONSUMED
+    ));
+    crate::game_loop::skills::cast::stop_casting(&mut world, CASTER);
+    drain(&mut out);
+
+    let costly = skill_by_id(&world, COSTLY, 1).unwrap();
+    for at_start in [false, true] {
+        if at_start {
+            crate::game_loop::skills::cast::start_casting(&mut world, CID, CASTER, &costly, CASTER);
+        } else {
+            use_magic(&mut world, CID, CASTER, COSTLY, false, false);
+        }
+        assert!(
+            !world.objects.has_component::<Casting>(&CASTER),
+            "200 do not cover 300 (at the start: {at_start})"
+        );
+        assert_eq!(
+            sm_count(&drain(&mut out), sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW),
+            1
+        );
+        assert_eq!(world.clans[&CLAN].reputation_score, 200, "nothing is taken");
+    }
 }
 
 /// `Player.getSkillList` leaves out `blockActionUseSkill` skills and those

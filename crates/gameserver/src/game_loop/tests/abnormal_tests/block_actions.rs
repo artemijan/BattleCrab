@@ -333,22 +333,27 @@ fn a_stun_broadcasts_magic_skill_canceled_to_stop_the_animation() {
     );
 }
 
-/// A stunned *monster* stops attacking: its AI think is short-circuited while
-/// the flag is up, and resumes once it clears.
+/// A stunned *monster* stops fighting: its AI think is short-circuited while
+/// the flag is up, and it goes back to its victim once it clears.
 #[test]
 fn stunned_monster_stops_acting() {
     let (mut world, _db, _l) = cc_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    let mut swings = |world: &mut World| {
+        drain(&mut out);
+        advance_world(world, 30);
+        drain(&mut out)
+            .iter()
+            .filter(|p| is_for(p, server_packets::opcodes::ATTACK, NPC_OID))
+            .count()
+    };
+
+    hit(&mut world, CASTER, NPC_OID);
+    assert!(swings(&mut world) > 0, "baseline: it fights back");
 
     land(&mut world, STUN_ID, NPC_OID);
-    assert!(
-        abnormal::is_blocked_from_actions(&world, NPC_OID),
-        "the mob is stunned"
-    );
-
-    // Ticking the AI while stunned must not start a chase.
-    advance_ticks(&mut world, 20);
+    assert_eq!(swings(&mut world), 0, "no swing while stunned");
     assert!(
         !world.objects.has_component::<Movement>(&NPC_OID),
         "a stunned mob neither chases nor wanders"
@@ -356,8 +361,8 @@ fn stunned_monster_stops_acting() {
 
     effects::handle_buff_expire(&mut world, NPC_OID, STUN_ID);
     assert!(
-        !abnormal::is_blocked_from_actions(&world, NPC_OID),
-        "and it recovers when the stun ends"
+        swings(&mut world) > 0,
+        "and it fights on when the stun ends"
     );
 }
 
@@ -421,33 +426,55 @@ fn aoe_stun_blocks_the_whole_cluster() {
 /// (`magic_type == 1`).
 #[test]
 fn mute_blocks_magic_and_physical_mute_blocks_the_rest() {
+    const MAGIC: i32 = 91;
+    const PHYSICAL: i32 = 9334;
     let (mut world, _db, _l) = cc2_world();
-    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    drain(&mut out);
+    let mut physical = cc_skill(PHYSICAL, SkillEffect::Root, "PHYSICAL_SELF");
+    physical.magic_type = 0;
+    physical.target_type = TargetType::Self_;
+    physical.effect_point = 100;
+    physical.is_debuff = false;
+    world.data.skill_data.insert_for_test(physical);
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&CASTER)
+        .unwrap()
+        .0
+        .insert(PHYSICAL, 1);
+    // Whether the cast starts; it is dropped again for the next try.
+    let casts = |world: &mut World, skill: i32| {
+        use_magic(world, CID, CASTER, skill, false, false);
+        let started = world.objects.has_component::<Casting>(&CASTER);
+        stop_casting(world, CASTER);
+        started
+    };
 
-    // Silenced: the magic self-buff is refused.
     land(&mut world, MUTE_ID, CASTER);
-    use_magic(&mut world, CID, CASTER, 91, false, false);
     assert!(
-        !world.objects.has_component::<Casting>(&CASTER),
+        !casts(&mut world, MAGIC),
         "a silenced caster can't cast magic"
     );
-
-    // Clear it and confirm the same cast now works.
-    effects::handle_buff_expire(&mut world, CASTER, MUTE_ID);
-    use_magic(&mut world, CID, CASTER, 91, false, false);
     assert!(
-        world.objects.has_component::<Casting>(&CASTER),
-        "and can once the silence ends"
+        casts(&mut world, PHYSICAL),
+        "but the silence leaves a physical skill alone"
     );
-    stop_casting(&mut world, CASTER);
+    effects::handle_buff_expire(&mut world, CASTER, MUTE_ID);
+    assert!(casts(&mut world, MAGIC), "and can once the silence ends");
 
-    // A *physical* mute leaves the magic skill alone.
     land(&mut world, PMUTE_ID, CASTER);
-    use_magic(&mut world, CID, CASTER, 91, false, false);
     assert!(
-        world.objects.has_component::<Casting>(&CASTER),
+        !casts(&mut world, PHYSICAL),
+        "the physical mute refuses a physical skill"
+    );
+    assert!(
+        casts(&mut world, MAGIC),
         "physical mute must not block a magic skill"
+    );
+    effects::handle_buff_expire(&mut world, CASTER, PMUTE_ID);
+    assert!(
+        casts(&mut world, PHYSICAL),
+        "and the physical skill is back when it ends"
     );
 }
 
@@ -485,25 +512,38 @@ fn a_physical_mute_does_not_interrupt_a_cast() {
 }
 
 /// **Raid bosses are immune to the mute interrupt** — Java's `isRaid()` bail,
-/// which is what stops one silence from neutering a raid.
+/// which is what stops one silence from neutering a raid. The mute itself
+/// still lands on it, and gates its next spell.
 #[test]
 fn raid_bosses_ignore_the_mute_interrupt() {
+    const RAID: i32 = NPC_OID;
+    const MOB: i32 = NPC_OID + 1;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    // A raid-flagged NPC.
     register_npc_vitals(&mut world, 20050, "RaidBoss", 40, 5000.0, 500.0);
-    add_test_npc(&mut world, NPC_OID, 20050, "RaidBoss", 40, 100, 0, 0);
-    assert!(
-        world.data.npc_data.get(20050).is_some_and(|t| t.is_raid()),
-        "fixture must actually be a raid for this test to mean anything"
-    );
+    add_test_npc(&mut world, RAID, 20050, "RaidBoss", 40, 100, 0, 0);
+    add_test_npc(&mut world, MOB, 20001, "Monster", 5, 200, 0, 0);
 
-    // The mute still lands as a buff; only the cast-abort side effect is skipped.
-    land(&mut world, MUTE_ID, NPC_OID);
+    let spell = skill_by_id(&world, 91, 1).expect("registered");
+    for oid in [RAID, MOB] {
+        crate::game_loop::npc::cast::start_cast(&mut world, oid, oid, &spell);
+        assert!(
+            world.objects.has_component::<Casting>(&oid),
+            "{oid} is mid-cast"
+        );
+        land(&mut world, MUTE_ID, oid);
+        assert!(
+            abnormal::flags_of(&world, oid) & effect_flag::MUTED != 0,
+            "{oid} is muted"
+        );
+    }
     assert!(
-        abnormal::flags_of(&world, NPC_OID) & effect_flag::MUTED != 0,
-        "the flag still applies"
+        world.objects.has_component::<Casting>(&RAID),
+        "the raid boss casts on"
+    );
+    assert!(
+        !world.objects.has_component::<Casting>(&MOB),
+        "an ordinary monster loses its cast"
     );
 }
 
@@ -602,17 +642,32 @@ fn physical_attack_mute_blocks_attacking_not_casting() {
         "ATTACK_MUTE",
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 5, 0, 0);
+    handle_action(&mut world, CID, &action_body(NPC_OID, 0));
 
     land(&mut world, ATKMUTE_ID, CASTER);
+    handle_attack_request(&mut world, CID, &attack_request_body(NPC_OID));
     assert!(
-        abnormal::is_physical_attack_muted(&world, CASTER),
-        "the auto-attack lock is up"
+        !world.objects.has_component::<Intent>(&CASTER),
+        "the attack is refused"
     );
     assert!(
         !abnormal::is_physical_muted(&world, CASTER),
         "…and it is NOT the skill lock — two distinct flags"
     );
-    assert!(!abnormal::is_muted(&world, CASTER), "…nor the magic one");
+    use_magic(&mut world, CID, CASTER, 91, false, false);
+    assert!(
+        world.objects.has_component::<Casting>(&CASTER),
+        "…nor the magic one"
+    );
+    stop_casting(&mut world, CASTER);
+
+    effects::handle_buff_expire(&mut world, CASTER, ATKMUTE_ID);
+    handle_attack_request(&mut world, CID, &attack_request_body(NPC_OID));
+    assert!(
+        world.objects.has_component::<Intent>(&CASTER),
+        "the same request is taken once the mute ends"
+    );
 }
 
 /// `PhysicalDamageMute.onStart` is `abortAttack()`: the swing in flight is

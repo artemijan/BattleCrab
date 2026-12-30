@@ -172,32 +172,42 @@ fn guts_keeps_its_ungated_effect_and_drops_the_enchant_only_one() {
 }
 
 // ---------------------------------------------------------------------------
-// Scale of the change
+// The attributes, one by one
 // ---------------------------------------------------------------------------
 
-/// A guard on the whole datapack: no loaded skill level may carry an effect
-/// whose declared range excludes it. Rather than re-parse the XML here, this
-/// asserts the *outcome* on the two weapon-mastery skills whose
-/// `TriggerSkillByDamageDealt` is `fromLevel="9" toLevel="45"` — they have levels
-/// below 9, which must come out clean.
-///
-/// What is asserted is that the *count* of effects grows across the boundary by
-/// exactly the trigger — the gate ran.
+/// `forEachNamedParamInfoParam`'s gate over every attribute form: a
+/// `fromLevel`/`toLevel` range, `level` (both bounds at once), a range with
+/// one bound (matches nothing), and the sub-level pair, which only the
+/// enchanted instances meet. Each effect is a `Heal` whose power names it.
 #[test]
-fn weapon_mastery_effect_count_changes_at_its_boundary() {
-    let skills = super::dist::skills_owned();
-    for id in [205, 209] {
-        let below = skills.get(id, 8).map(|s| s.effects.len());
-        let at = skills.get(id, 9).map(|s| s.effects.len());
-        // Both levels must exist for the comparison to mean anything.
-        assert!(
-            below.is_some() && at.is_some(),
-            "skill {id} has levels 8 and 9"
-        );
-        assert_eq!(
-            below.unwrap() + 1,
-            at.unwrap(),
-            "skill {id}: level 9 adds the trigger to level 8's effects"
-        );
-    }
+fn each_level_attribute_gates_its_own_effect() {
+    let skills = super::effect_scope_tests::skills_from_xml(
+        "level_attributes",
+        r#"<list><skill id="9960" toLevel="5" name="Gated">
+            <operateType>A1</operateType>
+            <effects>
+                <effect name="Heal"><power>1</power></effect>
+                <effect name="Heal" fromLevel="2" toLevel="3"><power>2</power></effect>
+                <effect name="Heal" level="4"><power>3</power></effect>
+                <effect name="Heal" fromLevel="3"><power>4</power></effect>
+                <effect name="Heal" fromLevel="5" toLevel="5" fromSubLevel="1001" toSubLevel="1002"><power>5</power></effect>
+                <effect name="Heal" level="5" subLevel="1002"><power>6</power></effect>
+            </effects>
+        </skill></list>"#,
+    );
+    let powers = |level, sub| {
+        super::effect_scope_tests::heal_powers(
+            &skills
+                .get_enchanted(9960, level, sub)
+                .unwrap_or_else(|| panic!("level {level}, sub-level {sub} is built"))
+                .effects,
+        )
+    };
+    assert_eq!(powers(1, 0), [1.0], "below every range");
+    assert_eq!(powers(2, 0), [1.0, 2.0], "the first level of 2-3");
+    assert_eq!(powers(3, 0), [1.0, 2.0], "the last level of 2-3");
+    assert_eq!(powers(4, 0), [1.0, 3.0], "`level` is that level alone");
+    assert_eq!(powers(5, 0), [1.0], "the enchant-only pair stays out");
+    assert_eq!(powers(5, 1001), [1.0, 5.0], "inside the sub-level range");
+    assert_eq!(powers(5, 1002), [1.0, 5.0, 6.0], "`subLevel` alone too");
 }

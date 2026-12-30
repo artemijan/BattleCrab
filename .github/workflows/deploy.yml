@@ -110,6 +110,24 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
 
+      # The browser is the one that belongs to the Playwright version in bun.lock,
+      # so it changes only with that file. A missing browser or build fails the
+      # tests here; on a workstation it only skips them.
+      - name: Website tests
+        working-directory: web/dashboard
+        run: |
+          bun run build
+          ./node_modules/.bin/playwright install --with-deps --no-shell chromium
+          bun run test
+
+      # The API's tests that are #[ignore]d because they need the website built
+      # above. `--workspace` and a filter rather than `-p`: other features would
+      # compile the dependencies again.
+      - name: Dashboard API tests with the built website
+        run: >-
+          cargo nextest run --workspace --locked --profile ci
+          --run-ignored only -E 'package(dashboard_api)'
+
   # Each shard runs a quarter of the suite from the archive. The checkout is
   # needed: the tests read the datapack (dist/), migrations and sources from
   # the workspace, at the same path the archive was built in.

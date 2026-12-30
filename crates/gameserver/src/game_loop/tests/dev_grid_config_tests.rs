@@ -189,23 +189,20 @@ fn the_server_news_is_the_alternative_to_a_clan_notice() {
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     drain(&mut rx);
 
-    fn popups(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
+    let mut popups = |world: &mut World| -> Vec<String> {
         crate::game_loop::client::lobby::enter_world::show_clan_notice_at_login(world, 1, 100);
-        drain(rx)
+        drain(&mut rx)
             .iter()
-            .filter(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-            .count()
-    }
+            .filter_map(|p| decode_npc_html(p))
+            .collect()
+    };
+    let news = dist_page("data/html/servnews.htm", 0);
 
     world.cfg.general.show_server_news = false;
-    assert_eq!(popups(&mut world, &mut rx), 0, "no clan, key off: nothing");
+    assert!(popups(&mut world).is_empty(), "no clan, key off: nothing");
 
     world.cfg.general.show_server_news = true;
-    assert_eq!(
-        popups(&mut world, &mut rx),
-        1,
-        "no clan, key on: servnews.htm"
-    );
+    assert_eq!(popups(&mut world), [news.as_str()], "no clan, key on");
 
     // Now give the player a clan whose notice is enabled: the news must lose.
     const CLAN: i32 = 900;
@@ -217,23 +214,20 @@ fn the_server_news_is_the_alternative_to_a_clan_notice() {
     world
         .clan_notices
         .insert(CLAN, (true, "hello\nthere".to_string()));
-    assert_eq!(
-        popups(&mut world, &mut rx),
-        1,
-        "a clan notice is one popup, not the notice plus the news"
-    );
+    let pages = popups(&mut world);
+    assert_eq!(pages.len(), 1, "one popup, not the notice plus the news");
+    assert!(pages[0].contains("hello<br>there"), "{}", pages[0]);
 
     // A *disabled* notice is the same as no notice, so the news comes back.
     world.clan_notices.insert(CLAN, (false, String::new()));
     assert_eq!(
-        popups(&mut world, &mut rx),
-        1,
+        popups(&mut world),
+        [news.as_str()],
         "a disabled notice falls through to the news"
     );
     world.cfg.general.show_server_news = false;
-    assert_eq!(
-        popups(&mut world, &mut rx),
-        0,
+    assert!(
+        popups(&mut world).is_empty(),
         "…and with the key off, to nothing"
     );
 }

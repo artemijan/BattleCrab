@@ -164,9 +164,19 @@ async fn auth_login_before_protocol_version_closes() {
         .await
         .expect("the server should close the connection");
     assert!(matches!(eof, Ok(None) | Err(_)), "closed without a reply");
-    let forwarded = std::iter::from_fn(|| net_rx.recv_timeout(Duration::from_millis(300)).ok())
-        .any(|ev| matches!(ev, GameEvent::Net(NetEvent::Received { .. })));
-    assert!(!forwarded, "the AuthLogin never reaches the game thread");
+    // `Disconnected` is the connection's last event, so nothing comes after it.
+    loop {
+        match net_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the game thread hears of the close")
+        {
+            GameEvent::Net(NetEvent::Disconnected { .. }) => break,
+            GameEvent::Net(NetEvent::Received { .. }) => {
+                panic!("the AuthLogin reached the game thread")
+            }
+            _ => {}
+        }
+    }
 }
 
 /// A banned address is closed on accept, before the game thread hears of it;
@@ -179,10 +189,14 @@ async fn a_banned_address_is_refused_on_accept() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (net_tx, net_rx) = std::sync::mpsc::channel::<GameEvent>();
+    // The two connections come at once: the flood rule must not be what
+    // refuses the second.
+    let mut network = cfg();
+    network.security.enable_connection_flood_protection = false;
     tokio::spawn(accept_loop(
         listener,
         gameserver::game_loop::channel::net_event_tx(net_tx),
-        Arc::new(cfg()),
+        Arc::new(network),
         Some(ban_db.clone()),
     ));
 
@@ -196,8 +210,6 @@ async fn a_banned_address_is_refused_on_accept() {
         .execute_unprepared("INSERT INTO ip_bans (ip, expires_at) VALUES ('127.0.0.0', 0)")
         .await
         .unwrap();
-    // Past `FastConnectionTime`, so the flood rule is not what refuses it.
-    tokio::time::sleep(Duration::from_millis(400)).await;
     let mut refused = TcpStream::connect(addr).await.unwrap();
     let closed = tokio::time::timeout(Duration::from_secs(2), read_frame(&mut refused, 65535))
         .await
@@ -206,8 +218,9 @@ async fn a_banned_address_is_refused_on_accept() {
         matches!(closed, Ok(None) | Err(_)),
         "closed without a frame"
     );
+    // `Connected` would have been sent before the close.
     assert!(
-        net_rx.recv_timeout(Duration::from_millis(300)).is_err(),
+        net_rx.try_recv().is_err(),
         "the game thread never hears of it"
     );
 }

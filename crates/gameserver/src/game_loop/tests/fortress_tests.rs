@@ -477,6 +477,67 @@ fn a_function_lasts_as_long_as_it_is_paid() {
     assert!(!ended(&mut s.world, 42));
 }
 
+/// `FunctionTask`: at the end of each period the clan warehouse pays the lease
+/// and a new period starts, until it holds less than the lease.
+#[test]
+fn a_function_renews_itself_from_the_clan_warehouse() {
+    let mut s = scene();
+    own(&mut s.world, OWNERS);
+    let shanty = s.world.forts.get_mut(&SHANTY).unwrap();
+    shanty.functions.insert(
+        4,
+        CastleFunc {
+            level: 50,
+            lease: 100,
+            rate_ms: 60_000,
+            end_time: 42,
+        },
+    );
+    s.world
+        .clans
+        .get_mut(&OWNERS)
+        .unwrap()
+        .warehouse
+        .0
+        .add_item(&s.world.data.item_data, 0x2000_0002, ADENA, 250);
+    let held = |world: &World| world.clans[&OWNERS].warehouse.0.count_of(ADENA);
+    drain_db(&mut s.db);
+
+    let before = commons::util::now_millis();
+    let due = FortTimer::Function {
+        func_type: 4,
+        due: 42,
+    };
+    fort::handle_timer(&mut s.world, SHANTY, due);
+    let after = commons::util::now_millis();
+    let renewed = s.world.forts[&SHANTY].functions[&4];
+    assert_eq!((renewed.level, renewed.lease), (50, 100));
+    assert!((before + 60_000..=after + 60_000).contains(&renewed.end_time));
+    assert_eq!(held(&s.world), 150, "one lease paid");
+    let stored = drain_db(&mut s.db);
+    assert!(stored.iter().any(|c| matches!(
+        c,
+        DbCommand::SaveFortFunction { fort_id: SHANTY, func_type: 4, func }
+            if func.end_time == renewed.end_time
+    )));
+    assert!(stored.iter().any(|c| matches!(
+        c,
+        DbCommand::StoreClanWarehouse {
+            clan_id: OWNERS,
+            ..
+        }
+    )));
+
+    // The new period armed its own timer: it pays once more, and the 50
+    // adena left do not cover a third.
+    advance_ticks(&mut s.world, 601);
+    assert!(s.world.forts[&SHANTY].functions.contains_key(&4));
+    assert_eq!(held(&s.world), 50, "the second period paid");
+    advance_ticks(&mut s.world, 601);
+    assert!(!s.world.forts[&SHANTY].functions.contains_key(&4));
+    assert_eq!(held(&s.world), 50, "nothing taken for a lost function");
+}
+
 /// The owner restarts in their fortress, and the death window offers it.
 #[test]
 fn the_owner_rises_in_the_fortress() {
@@ -533,18 +594,14 @@ fn the_map_shows_the_owner_and_the_barracks() {
     assert!(list.windows(name.len()).any(|w| w == name));
 }
 
-/// Two clicks on a town map open it, and a flagpole can be aimed at.
+/// A click on a fortress's flagpole targets it, for the flag to be displayed
+/// on. [`a_town_map_from_afar_is_walked_to_and_read`] has the second click.
 #[test]
-fn a_static_object_can_be_selected() {
+fn a_flagpole_can_be_selected() {
     let mut s = scene();
     let pole = fort::flagpole(&s.world, SHANTY).unwrap();
     stand(&mut s.world, LEADER, (POLE.0 + 40, POLE.1, POLE.2 + 10));
-    let click = |s: &mut Scene, oid| {
-        drain(&mut s.leader);
-        handle_action(&mut s.world, 1, &action_body(oid, 0));
-        drain(&mut s.leader)
-    };
-    click(&mut s, pole);
+    handle_action(&mut s.world, 1, &action_body(pole, 0));
     let selected = s.world.objects.get_component::<TargetRef>(&LEADER).unwrap();
     assert_eq!(selected.0, Some(pole));
 }

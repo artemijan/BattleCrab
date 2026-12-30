@@ -6,7 +6,6 @@
 
 use super::*;
 
-use data::model::components::stats::StatModifiers;
 use data::model::skill::effect_flag;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
@@ -223,27 +222,46 @@ fn riposte_stance_keeps_its_other_effects() {
 }
 
 /// The reflect stat is read off the **defender**, but which of the two applies
-/// is decided by the *incoming skill's* magic flag — a defender holding only
-/// the physical chance is not protected from a magic debuff.
+/// is decided by the *incoming skill's* magic flag: a defender holding only
+/// the physical chance bounces a physical debuff and takes a magic one, and
+/// the other way round.
 #[test]
 fn the_incoming_skill_picks_which_reflect_stat_is_read() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    set_add_modifier(&mut world, PLAYER, Stat::ReflectSkillPhysic, 100.0);
+    const FOE: i32 = 9002;
+    const PHYSICAL: i32 = 0;
+    const MAGIC: i32 = 1;
+    // Who carries the debuff after the cast: (caster, target).
+    let cast = |stat: Stat, magic_type: i32| {
+        let (mut world, _db, _l) = cast_test_world();
+        let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        let _f = ingame_caster(&mut world, CID + 1, FOE, 50, 0);
+        set_add_modifier(&mut world, FOE, stat, 100.0);
+        let skill = model::skill::Skill {
+            id: 9_201,
+            level: 1,
+            magic_type,
+            is_debuff: true,
+            is_continuous: true,
+            activate_rate: 100,
+            abnormal_type: "PA_DOWN".into(),
+            abnormal_level: 1,
+            abnormal_time: 60,
+            effects: vec![SkillEffect::StatModifier(test_stat_modifier_effect())],
+            ..Default::default()
+        };
+        world.data.skill_data.insert_for_test(skill.clone());
+        // Reflect 100 beats a 0, and the land rate (floored at 10) lands on one.
+        world.force_rolls([0; 32]);
+        crate::game_loop::skills::cast::activate_on_target(&mut world, PLAYER, FOE, &skill);
+        let holds = |oid: i32| game_loop::skills::abnormal::has_buff(&world, oid, skill.id);
+        (holds(PLAYER), holds(FOE))
+    };
+    let (reflected, landed) = ((true, false), (false, true));
 
-    let mods = world
-        .objects
-        .get_component::<StatModifiers>(&PLAYER)
-        .unwrap();
-    assert_eq!(
-        mods.add.get(&Stat::ReflectSkillPhysic).copied(),
-        Some(100.0)
-    );
-    assert_eq!(
-        mods.add.get(&Stat::ReflectSkillMagic).copied(),
-        None,
-        "a physical-only defender has no magic reflect chance at all"
-    );
+    assert_eq!(cast(Stat::ReflectSkillPhysic, PHYSICAL), reflected);
+    assert_eq!(cast(Stat::ReflectSkillPhysic, MAGIC), landed);
+    assert_eq!(cast(Stat::ReflectSkillMagic, MAGIC), reflected);
+    assert_eq!(cast(Stat::ReflectSkillMagic, PHYSICAL), landed);
 }
 
 /// `activateSkill`'s reflection branch, as its comment means it: "instant

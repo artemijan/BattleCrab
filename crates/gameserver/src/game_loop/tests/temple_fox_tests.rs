@@ -17,6 +17,17 @@ const KLUCK: i32 = 30895;
 const XENOVIA: i32 = 30912;
 const NATOOLS: i32 = 30894;
 
+/// Kills `npc_id` until the player holds `count` of `item_id`.
+fn hunt(world: &mut World, npc_id: i32, item_id: i32, count: i64) {
+    for _ in 0..500 {
+        if item_count(world, PLAYER, item_id) >= count {
+            return;
+        }
+        kill(world, npc_id);
+    }
+    panic!("500 kills of {npc_id} did not give {count} of {item_id}");
+}
+
 /// 137 waits for 134 and 135; thirty fragments, then the two badges pay.
 #[test]
 fn q137_temple_champion_part1() {
@@ -222,9 +233,7 @@ fn q140_shadow_fox_part2() {
         if quest_cond(&world, PLAYER, Q140) == Some(4) {
             break;
         }
-        while item_count(&world, PLAYER, 10347) < 5 {
-            kill(&mut world, 20791);
-        }
+        hunt(&mut world, 20791, 10347, 5);
         event(&mut world, xenovia, Q140, "30912-14.html");
     }
     assert_eq!(quest_cond(&world, PLAYER, Q140), Some(4));
@@ -279,9 +288,7 @@ fn q134_temple_missionary() {
     event(&mut world, glyvka, Q134, "30067-06.html");
     event(&mut world, rouke, Q134, "31418-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q134), Some(3));
-    while item_count(&world, PLAYER, 10335) < 30 {
-        kill(&mut world, 20234);
-    }
+    hunt(&mut world, 20234, 10335, 30);
     talk(&mut world, rouke, Q134);
     assert_eq!(item_count(&world, PLAYER, 10336), 3, "three tools");
     for _ in 0..50 {

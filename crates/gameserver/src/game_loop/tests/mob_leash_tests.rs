@@ -195,7 +195,11 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     drain(&mut rx);
 
     ai::npc_ai_tick(&mut world);
-    assert_ne!(pos_of(&world, MOB), (0, 0, 0), "raids exempt by default");
+    assert!(
+        !walking_home(&world, MOB, (0, 0)),
+        "raids exempt by default"
+    );
+    assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
 
     // Turn the flag on: 5000 is past the 3000 raid range.
     world.cfg.npc.aggro_distance_check_raids = true;
@@ -228,7 +232,8 @@ fn a_route_walker_is_never_leashed() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_ne!(pos_of(&world, MOB), (0, 0, 0), "walker exempt");
+    assert!(!walking_home(&world, MOB, (0, 0)), "walker exempt");
+    assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
 }
 
 /// `AggroDistanceCheckRestoreLife = False` sends the mob home still wounded.

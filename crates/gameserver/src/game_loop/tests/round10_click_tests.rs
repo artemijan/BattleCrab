@@ -102,17 +102,21 @@ fn an_artefact_click_opens_no_window() {
     );
 }
 
-/// `NpcClick`: an auto-attackable corpse is neither attacked nor talked to.
+/// `NpcClick`: an auto-attackable corpse is neither attacked nor talked to
+/// (a talk turns the player to the NPC first, `MoveToPawn`). Alive, the same
+/// click attacks.
 #[test]
 fn a_dead_monster_is_not_attacked_on_click() {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 50, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     click(&mut world, NPC_OID);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&NPC_OID) {
-        v.cur_hp = 0.0;
-        v.dead = true;
-    }
+    let set_dead = |world: &mut World, dead: bool| {
+        let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
+        v.cur_hp = if dead { 0.0 } else { f64::from(v.max_hp) };
+        v.dead = dead;
+    };
+    set_dead(&mut world, true);
     drain(&mut rx);
 
     click(&mut world, NPC_OID);
@@ -120,6 +124,21 @@ fn a_dead_monster_is_not_attacked_on_click() {
     assert!(
         world.objects.get_component::<Intent>(&PLAYER).is_none(),
         "no attack order on a corpse"
+    );
+    let out = drain(&mut rx);
+    assert!(!has_opcode(&out, server_packets::opcodes::MOVE_TO_PAWN));
+    assert!(!has_opcode(&out, server_packets::opcodes::NPC_HTML_MESSAGE));
+
+    set_dead(&mut world, false);
+    click(&mut world, NPC_OID);
+    assert!(
+        matches!(
+            world.objects.get_component::<Intent>(&PLAYER),
+            Some(Intent(model::PlayerIntent::Attack {
+                target_object_id: NPC_OID
+            }))
+        ),
+        "a living one is attacked"
     );
 }
 

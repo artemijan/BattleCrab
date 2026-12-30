@@ -646,6 +646,15 @@ fn every_class_has_counter_critical_as_a_self_buff() {
 fn closed_awakening_leaves_a_fourth_class_as_it_is() {
     let (mut world, mut rx) = destiny_world();
     world.cfg.character.awakening_enabled = false;
+
+    // The quest first: a held scroll would refuse it as well.
+    let cellphine = spawn(&mut world, CELLPHINE);
+    drain(&mut rx);
+    talk(&mut world, cellphine);
+    assert_eq!(any_html(&mut rx), page("33477-closed.html", cellphine));
+    event(&mut world, cellphine, Q10338, "33477-03.html");
+    assert!(!quest_started(&world, PLAYER, Q10338));
+
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
     let tyrr = spawn(&mut world, TYRR_MASTER);
     drain(&mut rx);

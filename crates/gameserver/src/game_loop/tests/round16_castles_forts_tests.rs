@@ -101,6 +101,17 @@ fn castle_functions_are_saved_and_come_back_after_a_restart() {
         treasury::castle_function(&world, CASTLE, 3).map(|f| f.level),
         Some(40)
     );
+    assert!(
+        world.scheduler.pending_tasks_for_test().contains(
+            &crate::game_loop::scheduler::ScheduledTask::CastleFunctionRenew {
+                castle_id: CASTLE,
+                func_type: 3,
+                charge_warehouse: true,
+                due: func.end_time,
+            }
+        ),
+        "the restored function's renewal is armed for its stored end"
+    );
 }
 
 /// A renewal armed for a period that a costlier level replaced does nothing:

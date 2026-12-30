@@ -223,8 +223,8 @@ fn an_element_resistance_lowers_the_target_cancel_chance() {
 /// `UNTARGETABLE` and `TARGETING_DISABLED` are the two halves of Java's one
 /// gate in `Action`/`AttackRequest`: `(!obj.isTargetable() ||
 /// player.isTargetingDisabled())`. The first sits on the *clicked* object, the
-/// second on the *clicker* — swapping them would look identical in a
-/// single-actor test, so both are asserted from both sides.
+/// second on the *clicker*; each alone refuses the click, and ends with its
+/// buff.
 #[test]
 fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     let (mut world, _db, _l) = cc2_world();
@@ -240,20 +240,36 @@ fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    // What a click on the mob selects, from nothing selected.
+    let click = |world: &mut World| {
+        world
+            .objects
+            .get_component_mut::<TargetRef>(&CASTER)
+            .unwrap()
+            .0 = None;
+        handle_action(world, CID, &action_body(NPC_OID, 0));
+        world.objects.get_component::<TargetRef>(&CASTER).unwrap().0
+    };
 
-    land(&mut world, 9325, NPC_OID);
-    assert!(abnormal::is_untargetable(&world, NPC_OID));
-    assert!(
-        !abnormal::is_targeting_disabled(&world, NPC_OID),
-        "being unclickable does not stop you clicking"
-    );
+    for (skill, bearer, why) in [
+        (9325, NPC_OID, "an untargetable mob cannot be selected"),
+        (
+            9326,
+            CASTER,
+            "a player with targeting disabled selects nothing",
+        ),
+    ] {
+        assert_eq!(click(&mut world), Some(NPC_OID), "selected without {skill}");
+        land(&mut world, skill, bearer);
+        assert_eq!(click(&mut world), None, "{why}");
+        effects::handle_buff_expire(&mut world, bearer, skill);
+    }
+    assert_eq!(click(&mut world), Some(NPC_OID), "and both end");
 
-    land(&mut world, 9326, CASTER);
-    assert!(abnormal::is_targeting_disabled(&world, CASTER));
-    assert!(
-        !abnormal::is_untargetable(&world, CASTER),
-        "being unable to click does not make you unclickable"
-    );
+    // The wrong way round neither stops the click.
+    land(&mut world, 9326, NPC_OID);
+    land(&mut world, 9325, CASTER);
+    assert_eq!(click(&mut world), Some(NPC_OID));
 }
 
 /// `DisableTargeting.onStart`: the bearer drops its own target and its
@@ -528,10 +544,38 @@ fn an_undead_aura_spares_the_living_and_the_caster() {
 /// refuses with its own message rather than the generic invalid-target one.
 #[test]
 fn the_others_target_type_refuses_the_caster_with_its_own_message() {
-    let skills = dist::skills();
-    assert_eq!(
-        skills.get(426, 1).unwrap().target_type,
-        TargetType::Others,
-        "Battle Stance is an OTHERS skill, not an unparsed fallback"
-    );
+    const STANCE: i32 = 9335;
+    let (mut world, _db, _l) = cc2_world();
+    let mut stance = cc_skill(STANCE, SkillEffect::Root, "STANCE");
+    stance.target_type = TargetType::Others;
+    stance.effect_point = 100;
+    stance.is_debuff = false;
+    world.data.skill_data.insert_for_test(stance);
+    let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&CASTER)
+        .unwrap()
+        .0
+        .insert(STANCE, 1);
+    let mut cast_on = |target: i32| {
+        world
+            .objects
+            .get_component_mut::<TargetRef>(&CASTER)
+            .unwrap()
+            .0 = Some(target);
+        drain(&mut out);
+        use_magic(&mut world, CID, CASTER, STANCE, false, false);
+        (
+            world.objects.has_component::<Casting>(&CASTER),
+            has_system_message(
+                &drain(&mut out),
+                server_packets::sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF,
+            ),
+        )
+    };
+
+    assert_eq!(cast_on(CASTER), (false, true), "refused, and told why");
+    assert_eq!(cast_on(VICTIM), (true, false), "another player is fine");
 }

@@ -3,18 +3,25 @@
 
 use super::*;
 
-/// A heal on another player: Heal.java's `power + sqrt(2·mAtk)` amount,
-/// overheal-clamped, SM 1067 to the healed target.
+/// A heal on another player: Heal.java's `power + sqrt(2·mAtk)` amount and
+/// SM 1067 to the healed target; the next one stops at the maximum HP.
 #[test]
 fn heal_on_other_restores_hp_with_formula() {
     let (mut world, ..) = cast_test_world();
     let mut _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    // No magic crit: it would triple the amount.
     world
         .objects
-        .get_component_mut::<Vitals>(&3002)
+        .get_component_mut::<CombatStats>(&3001)
         .unwrap()
-        .cur_hp = 50.0;
+        .m_crit_hit = 0.0;
+    let set_hp = |world: &mut World, cur_hp: f64| {
+        let vitals = world.objects.get_component_mut::<Vitals>(&3002).unwrap();
+        vitals.max_hp = 1_000;
+        vitals.cur_hp = cur_hp;
+    };
+    set_hp(&mut world, 50.0);
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut b_rx);
 
@@ -25,24 +32,11 @@ fn heal_on_other_restores_hp_with_formula() {
 
     advance_ticks(&mut world, 10); // hit 500 ms + cancel 500 ms
 
-    let heal = 83.0
-        + formulas::heal::calc_heal(
-            pcs(&world, 3001).m_atk,
-            false,
-            false,
-            0,
-            formulas::heal::HealCaster::PlayerMage,
-            1.0,
-            1.0,
-        );
+    let heal = 83.0 + (2.0 * pcs(&world, 3001).m_atk).sqrt();
+    let healed = pvit(&world, 3002).cur_hp - 50.0;
     assert!(
-        heal > 50.0,
-        "sanity: heal ({heal}) overflows the missing 50 HP"
-    );
-    assert_eq!(
-        pvit(&world, 3002).cur_hp,
-        100.0,
-        "overheal clamped at max HP"
+        (healed - heal).abs() < 1e-6,
+        "healed {healed}, the formula gives {heal}"
     );
     assert_eq!(
         b_rx.try_recv().unwrap()[0],
@@ -55,6 +49,18 @@ fn heal_on_other_restores_hp_with_formula() {
     assert_eq!(
         b_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
+    );
+
+    // 10 HP short of the maximum: the rest of the heal is lost.
+    set_hp(&mut world, 990.0);
+    advance_ticks(&mut world, 10);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
+    assert!(world.objects.has_component::<Casting>(&3001));
+    advance_ticks(&mut world, 10);
+    assert_eq!(
+        pvit(&world, 3002).cur_hp,
+        1_000.0,
+        "overheal clamped at max HP"
     );
 }
 
@@ -781,29 +787,37 @@ fn package_store_title_round_trips() {
 /// for. Java ignores those requests for 1.5 s, and so does this now.
 #[test]
 fn a_shop_window_suppresses_item_list_refreshes_briefly() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let (mut world, _db, mut rx) = shop_world();
 
     // Not blocked to begin with: a plain request is answered.
-    drain(&mut rx);
     items::handle_request_item_list(&mut world, 1);
     assert!(
         !drain(&mut rx).is_empty(),
         "an unblocked item-list request is answered"
     );
 
-    // Block, as opening a shop/warehouse does.
-    inventory::block_inventory(&mut world, 3001);
+    // The merchant's buy window blocks them.
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body(&format!("npc_{NPC_OID}_Buy 3")));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST)),
+        "the shop opened"
+    );
     items::handle_request_item_list(&mut world, 1);
     assert!(
         drain(&mut rx).is_empty(),
         "the request is dropped while the window is opening"
     );
+    advance_ticks(&mut world, 14);
+    drain(&mut rx);
+    items::handle_request_item_list(&mut world, 1);
+    assert!(drain(&mut rx).is_empty(), "and still is 1.4 s later");
 
     // 1500 ms later the scheduled task lifts it. Java's task clears the flag
     // unconditionally, so a second window opened inside the window is
     // unblocked by the *first* task rather than extending the block.
-    advance_ticks(&mut world, 16); // 1.6 s at 10 ticks/s
+    advance_ticks(&mut world, 2); // 1.6 s in all, at 10 ticks/s
     assert!(
         !world.inventory_blocked.contains(&3001),
         "InventoryEnableTask lifted the block"
@@ -818,8 +832,8 @@ fn a_shop_window_suppresses_item_list_refreshes_briefly() {
 /// **The buy-store setup window is two-phase, and its reference list is
 /// Java's `getUniqueItems(false, true, true)`.** Phase 1 carries the owner and
 /// adena behind a hard 0 count; phase 2 lists one line per item id, leaving
-/// out adena and anything equipped — but a spare copy of an equipped item
-/// still shows.
+/// out adena and anything equipped — but the spare copies of an equipped item
+/// still show, as one line.
 #[test]
 fn buy_manage_window_lists_unique_available_items() {
     use commons::network::PacketReader;
@@ -835,6 +849,7 @@ fn buy_manage_window_lists_unique_available_items() {
         let inv = objects.get_component_mut::<Inventory>(&9800).unwrap();
         inv.add_item(&data.item_data, 9801, 1, 1); // Short Sword, equipped below
         inv.add_item(&data.item_data, 9802, 1, 1); // its spare
+        inv.add_item(&data.item_data, 9804, 1, 1); // and another
         inv.add_item(&data.item_data, 9803, 1458, 5); // Crystal (D)
     }
     items::handle_use_item(&mut world, 1, &use_item_body(9801));
@@ -859,10 +874,19 @@ fn buy_manage_window_lists_unique_available_items() {
     assert_eq!(r.read_u8().unwrap(), 2);
     assert_eq!(r.read_i32().unwrap(), 2, "spare sword + crystals");
     assert_eq!(r.read_i32().unwrap(), 2);
-    r.read_u8().unwrap(); // mask
-    let first_oid = r.read_i32().unwrap();
-    assert!(
-        first_oid == 9802 || first_oid == 9803,
-        "neither adena nor the worn sword lead the list (got {first_oid})"
+    // A plain item's row is 43 bytes (mask, object id, item id, …), then the
+    // suggested price.
+    let lines: Vec<(i32, i32)> = windows[1][10..]
+        .chunks(43 + 8)
+        .map(|line| {
+            let mut r = PacketReader::new(line);
+            assert_eq!(r.read_u8().unwrap(), 0, "no optional blocks");
+            (r.read_i32().unwrap(), r.read_i32().unwrap())
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        vec![(9802, 1), (9803, 1458)],
+        "no adena, no worn sword, and the two spares as one line"
     );
 }

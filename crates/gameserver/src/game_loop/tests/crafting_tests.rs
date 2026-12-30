@@ -746,28 +746,25 @@ fn user_info_advertises_crystallize() {
 /// small one, because the builder cannot reach `World.clans`), the **raid-boss
 /// points**, and the **cursed-weapon stage** that colours a wielder's name.
 ///
-/// Same diff technique as the craft byte — build the packet twice and compare —
-/// so no byte offsets are baked in.
+/// Each is read at its place in its own block, sent alone.
 #[test]
 fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
+    use data::enums::UserInfoType;
     const OID: i32 = 7402;
 
-    let build = |world: &World| {
+    // One block's body, past the packet's 14-byte header and the block's
+    // own length.
+    let block = |world: &World, kind: UserInfoType| -> Vec<u8> {
         let v = crate::game_loop::character::player_info::player_view(world, OID)
             .expect("a live player");
-        network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
+        network::user_info::user_info_of(&v, &world.data, &world.cfg.character, 0, &[kind])[16..]
+            .to_vec()
     };
-    let one_byte_diff = |before: &[u8], after: &[u8]| -> Vec<usize> {
-        assert_eq!(before.len(), after.len(), "same packet shape");
-        (0..before.len())
-            .filter(|&i| before[i] != after[i])
-            .collect()
-    };
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
 
     // --- the large clan crest: Java `getClanCrestLargeId` shows it only for
     // a clan holding a castle or a clan hall ---
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
     world
         .objects
         .get_component_mut::<Player>(&OID)
@@ -778,38 +775,48 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
         c.crest_large_id = 0x0A0B_0C0D;
         c
     });
-    // No castle and no hall: the crest is held back (0).
-    let before = build(&world);
-    world.clans.get_mut(&77).unwrap().castle_id = 3;
+    // CLAN: title, pledge type, clan id, large crest.
+    let clan_and_large_crest = |world: &World| {
+        let body = block(world, UserInfoType::Clan);
+        let mut r = commons::network::PacketReader::new(&body);
+        r.read_sized_string().unwrap();
+        r.read_i16().unwrap();
+        (r.read_i32().unwrap(), r.read_i32().unwrap())
+    };
     assert_eq!(
-        one_byte_diff(&before, &build(&world)).len(),
-        4,
-        "a castle owner's large crest is a dword of its own"
+        clan_and_large_crest(&world),
+        (77, 0),
+        "no castle and no hall: the crest is held back"
     );
+    world.clans.get_mut(&77).unwrap().castle_id = 3;
+    assert_eq!(clan_and_large_crest(&world), (77, 0x0A0B_0C0D));
 
     // --- raid-boss points ---
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    let before = build(&world);
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .raidboss_points = 0x1112_1314;
-    assert_eq!(one_byte_diff(&before, &build(&world)).len(), 4);
+    {
+        let p = world.objects.get_component_mut::<Player>(&OID).unwrap();
+        p.fame = 0x0102_0304;
+        p.raidboss_points = 0x1112_1314;
+    }
+    // VITA_FAME: vitality points, vitality bonus, fame, raid points.
+    let body = block(&world, UserInfoType::VitaFame);
+    let mut r = commons::network::PacketReader::new(&body);
+    r.read_i32().unwrap();
+    r.read_u8().unwrap();
+    assert_eq!(
+        (r.read_i32(), r.read_i32()),
+        (Some(0x0102_0304), Some(0x1112_1314))
+    );
 
-    // --- the cursed-weapon stage ---
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    let before = build(&world);
+    // --- the cursed-weapon stage: the last byte of INVENTORY_LIMIT ---
+    let stage = |world: &World| *block(world, UserInfoType::InventoryLimit).last().unwrap();
     world
         .objects
         .get_component_mut::<Player>(&OID)
         .unwrap()
         .cursed_weapon_equipped_id = 8190;
-    // Equipped but the weapon is not in the world's list yet → still stage 0.
-    assert!(
-        one_byte_diff(&before, &build(&world)).is_empty(),
+    assert_eq!(
+        stage(&world),
+        0,
         "an unknown cursed weapon reports no stage"
     );
     // Load the real Zariche/Akamanah definitions, then mark one wielded.
@@ -824,13 +831,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     cw.nb_kills = 12;
     cw.stage_kills = 3;
     cw.skill_max_level = 10;
-    let diffs = one_byte_diff(&before, &build(&world));
-    assert_eq!(diffs.len(), 1, "the stage is a single byte");
-    let after = build(&world);
-    assert_eq!(
-        after[diffs[0]], 4,
-        "12/3 = stage 4 (`CursedWeapon.getLevel`)"
-    );
+    assert_eq!(stage(&world), 4, "12/3 = stage 4 (`CursedWeapon.getLevel`)");
 }
 
 /// **`RequestRecipeShopManagePrev` (0xC0) re-opens the seller's list.** The

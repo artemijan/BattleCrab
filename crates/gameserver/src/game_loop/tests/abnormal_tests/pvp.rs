@@ -107,36 +107,43 @@ fn the_pvp_bonus_reads_a_different_stat_pair_per_delivery() {
 }
 
 /// The **PvE** branch carries a level-difference penalty the port never had:
-/// `SkillDmgPenaltyForLvLDifferences`, which this dist tunes down to ×0.25.
-/// It only bites on a non-raid NPC at or above `MinNPCLevelForDmgPenalty` (78)
-/// that is 2+ levels above the attacker — and a raid boss is exempt, which is
-/// the clause a "just multiply by the table" port would drop.
+/// `SkillDmgPenaltyForLvLDifferences`. It only bites on a non-raid NPC at or
+/// above `MinNPCLevelForDmgPenalty` that is 2+ levels above the attacker, is
+/// read at `levelDiff - 1` and stays at the last entry past the table's end;
+/// a raid boss is exempt, which is the clause a "just multiply by the table"
+/// port would drop.
 #[test]
 fn the_pve_penalty_bites_on_high_level_mobs_and_spares_raids() {
+    const MOB: i32 = NPC_OID;
+    const BOSS: i32 = NPC_OID + 1;
+    const LOW: i32 = NPC_OID + 2;
     let (mut world, _db, _l) = cc2_world();
+    world.cfg.npc.skill_dmg_penalty_for_lvl_differences = vec![0.8, 0.6, 0.5];
+    world.cfg.npc.min_npc_level_for_dmg_penalty = 78;
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    set_level(&mut world, CASTER, 78);
-    let mob = NPC_OID;
-    let boss = NPC_OID + 1;
     // Synthetic ids so the *level* is ours to set — `add_test_npc` honours its
-    // level argument only for templates it has to invent, and every real dist
-    // id already carries one. Same level on both, so the raid exemption is the
-    // only difference between them.
-    add_test_npc(&mut world, mob, 90001, "Monster", 85, 100, 0, 0);
-    add_test_npc(&mut world, boss, 90002, "RaidBoss", 85, 150, 0, 0);
+    // level argument only for templates it has to invent.
+    add_test_npc(&mut world, MOB, 90001, "Monster", 85, 100, 0, 0);
+    add_test_npc(&mut world, BOSS, 90002, "RaidBoss", 85, 150, 0, 0);
+    add_test_npc(&mut world, LOW, 90003, "Monster", 77, 200, 0, 0);
 
-    let bonus =
-        |world: &World, target: i32| effects::pvp_pve_bonus_for_test(world, CASTER, target, None);
-    assert!(
-        bonus(&world, mob) < 1.0,
-        "a level-85 mob against a level-78 player is penalised, got {}",
-        bonus(&world, mob)
-    );
+    let mut bonus = |attacker_level: i32, target: i32| {
+        set_level(&mut world, CASTER, attacker_level);
+        effects::pvp_pve_bonus_for_test(&world, CASTER, target, None)
+    };
+    for (level, expected) in [(85, 1.0), (84, 1.0), (83, 0.6), (82, 0.5), (78, 0.5)] {
+        assert_eq!(
+            bonus(level, MOB),
+            expected,
+            "level {level} against a level-85 mob"
+        );
+    }
     assert_eq!(
-        bonus(&world, boss),
+        bonus(78, BOSS),
         1.0,
         "a raid boss is exempt from the penalty entirely"
     );
+    assert_eq!(bonus(70, LOW), 1.0, "a mob under level 78 has none");
 }
 
 /// End-to-end: the bonus has to *reach* the damage. A helper that computes the

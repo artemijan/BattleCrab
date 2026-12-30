@@ -290,6 +290,45 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     );
 }
 
+/// The `<endEffects>` are those of the level that was cast: each level of
+/// Shilen's Breath steps down to the one below it.
+#[test]
+fn an_end_effect_is_read_at_the_level_that_was_cast() {
+    let (mut world, _db, _l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let victim = CASTER + 1;
+    let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
+    let mut breath = |level: i32| {
+        let mut skill = cc_skill(9462, SkillEffect::Root, "RIGID");
+        skill.level = level;
+        if level > 1 {
+            skill.end_effects = vec![SkillEffect::CallSkill {
+                skill_id: 9462,
+                skill_level: level - 1,
+                skill_level_scale_to: 0,
+                chance: 100,
+            }];
+        }
+        world.data.skill_data.insert_for_test(skill.clone());
+        skill
+    };
+    breath(1);
+    breath(2);
+    let third = breath(3);
+    let held = |world: &World| {
+        let buffs = world.objects.get_component::<Buffs>(&victim).unwrap();
+        let mut held = buffs.0.iter().filter(|b| b.skill_id == 9462);
+        held.next().map(|b| b.skill_level)
+    };
+
+    effects::apply_skill_effects(&mut world, CASTER, victim, &third);
+    for below in [Some(2), Some(1), None] {
+        effects::handle_buff_expire(&mut world, victim, 9462);
+        advance_ticks(&mut world, data::model::ticks::ms_to_ticks(100));
+        assert_eq!(held(&world), below);
+    }
+}
+
 /// `BuffInfo.onTick` runs the effects only while `_isInUse`: a poison parked
 /// behind a stronger one does no damage on its ticks, and bites again once
 /// it is back in use.

@@ -426,7 +426,7 @@ fn the_pc_cafe_block_is_read_from_the_dist_ini() {
 /// and a negative rate resets to 1.
 #[test]
 fn the_out_of_range_rules_differ_between_the_two_chances() {
-    let dir = std::env::temp_dir().join("l2r_pc_cafe_cfg_test");
+    let dir = std::env::temp_dir().join(format!("l2r_pc_cafe_cfg_{}", std::process::id()));
     let ini = dir.join("config/Custom/PremiumSystem.ini");
     std::fs::create_dir_all(ini.parent().unwrap()).unwrap();
     std::fs::write(
@@ -439,12 +439,11 @@ fn the_out_of_range_rules_differ_between_the_two_chances() {
     .unwrap();
 
     let cfg = data::config::premium::PremiumConfig::load_from(&format!("{}/", dir.display()));
+    std::fs::remove_dir_all(&dir).ok();
     assert_eq!(cfg.pc_cafe_double_points_chance, 1, "reset, not clamped");
     assert_eq!(cfg.pc_cafe_low_exp_kills_chance, 100, "clamped, not reset");
     assert_eq!(cfg.pc_cafe_max_points, 0);
     assert!((cfg.pc_cafe_point_rate - 1.0).abs() < 1e-9);
-
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// The other two `run` call sites: buying premium on the community board, and

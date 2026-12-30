@@ -159,19 +159,12 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
     assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
 }
 
-/// An observer casts nothing: "Observers cannot participate.", then
-/// `ActionFailed`.
+/// A Broadcasting Tower spectator is action-blocked (`setObserving` →
+/// `setBlockActions`), and `useMagic` asks `hasBlockActions()` before
+/// `_observerMode`: `ActionFailed` alone.
 #[test]
-fn an_observer_cannot_cast() {
+fn a_tower_spectator_cannot_cast() {
     let (mut world, mut rx) = two_players();
-    // A known skill: an unknown one is refused (ActionFailed alone) before
-    // `useMagic`'s observer check.
-    world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&A)
-        .unwrap()
-        .0
-        .insert(1177, 1);
     world.objects.add_components(
         &A,
         data::model::components::player::Observing {
@@ -181,12 +174,32 @@ fn an_observer_cannot_cast() {
     drain(&mut rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     let out = drain(&mut rx);
-    // A Broadcasting Tower spectator is action-blocked (`setObserving` →
-    // `setBlockActions`), and `useMagic` asks `hasBlockActions()` before
-    // `_observerMode`: ActionFailed alone. The message is the Olympiad
-    // spectator's, who is not blocked.
     assert_eq!(out.len(), 1);
     assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
+    assert!(!world.objects.has_component::<Casting>(&A));
+}
+
+/// An Olympiad spectator is not blocked, so `useMagic` gets as far as
+/// `_observerMode`: "Observers cannot participate.", then `ActionFailed`.
+#[test]
+fn an_olympiad_spectator_cannot_cast_and_is_told_so() {
+    let (mut world, mut rx) = two_players();
+    world.objects.add_components(
+        &A,
+        data::model::components::player::OlympiadObserver {
+            return_pos: (0, 0, 0),
+            arena: 0,
+        },
+    );
+    drain(&mut rx);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 2);
+    assert_eq!(
+        sysmsg_id(&out[0]),
+        Some(sm_ids::OBSERVERS_CANNOT_PARTICIPATE)
+    );
+    assert_eq!(out[1][0], server_packets::opcodes::ACTION_FAIL);
     assert!(!world.objects.has_component::<Casting>(&A));
 }
 

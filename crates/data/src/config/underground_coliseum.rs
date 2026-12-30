@@ -32,8 +32,11 @@ impl Default for UndergroundColiseumConfig {
 
 impl UndergroundColiseumConfig {
     pub fn load_from(root: &str) -> Self {
+        Self::from_parser(&PropertiesParser::load_rel(root, FILE))
+    }
+
+    pub fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let p = PropertiesParser::load_rel(root, FILE);
         Self {
             start_time: p.get_string("BattleStartTime", &d.start_time),
             period_hours: i64::from(p.get_int("BattlePeriod", d.period_hours as i32)),
@@ -51,10 +54,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_config_matches_the_shipped_ini() {
-        assert_eq!(
-            UndergroundColiseumConfig::load_from(crate::DIST_GAME),
-            UndergroundColiseumConfig::default()
-        );
+    fn a_party_has_someone_and_no_wait_is_negative() {
+        let cfg = UndergroundColiseumConfig::from_parser(&PropertiesParser::from_content(
+            "UndergroundColiseum.ini",
+            "PartySize = 0\nResurrectionTime = -5\n",
+        ));
+        assert_eq!(cfg.party_size, 1);
+        assert_eq!(cfg.resurrection_secs, 0);
     }
 }

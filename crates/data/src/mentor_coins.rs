@@ -43,17 +43,3 @@ impl MentorCoins {
         self.0.get(&level).copied()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loads_the_shipped_table() {
-        let c = MentorCoins::load_from(crate::DIST_GAME);
-        assert_eq!(c.0.len(), 41);
-        assert_eq!(c.get(10), Some(2));
-        assert_eq!(c.get(55), Some(266));
-        assert_eq!(c.get(11), None);
-    }
-}

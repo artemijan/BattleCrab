@@ -196,7 +196,10 @@ fn parse_file(
     correct_prices: bool,
 ) -> Option<MultisellList> {
     let content = std::fs::read_to_string(path).ok()?;
+    Some(parse_str(&content, list_id, items, correct_prices))
+}
 
+fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool) -> MultisellList {
     let mut list = MultisellList {
         list_id,
         is_chance_multisell: false,
@@ -211,7 +214,7 @@ fn parse_file(
     let mut npcs: Option<FxHashSet<i32>> = None;
     let mut in_npc = false;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         match event {
             Event::Start(e) | Event::Empty(e) => {
                 let attr = |key: &str| attr_str(&e, key);
@@ -332,7 +335,7 @@ fn parse_file(
         }
     }
     list.npcs_allowed = npcs;
-    Some(list)
+    list
 }
 
 /// `MultisellData`'s `Config.CORRECT_PRICES` block — the other half of the key
@@ -390,47 +393,113 @@ fn correct_entry_price(entry: &mut MultisellEntry, items: &ItemData, list_id: i3
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
+    use crate::item_data::ADENA_ID;
+    use crate::item_data::template::ItemTemplate;
 
-    fn dist() -> String {
-        crate::DIST_GAME.to_string()
+    const ARROW: i32 = 10;
+    const SWORD: i32 = 20;
+
+    /// Adena and arrows stack, the sword does not and sells for 50.
+    fn items() -> ItemData {
+        let item = |item_id, is_stackable, price| ItemTemplate {
+            item_id,
+            is_stackable,
+            price,
+            ..ItemTemplate::for_test()
+        };
+        ItemData::from_templates(vec![
+            item(ADENA_ID, true, 0),
+            item(ARROW, true, 0),
+            item(SWORD, false, 100),
+        ])
     }
 
+    /// The list's attributes reach its counts, and a line that names no
+    /// tradable item, a count the item cannot have or an impossible chance is
+    /// left out of its entry.
     #[test]
-    fn loads_real_dist_lists() {
-        let root = dist();
-        let items = dist::items();
-        let data = MultisellData::load_from(&root, items, true, true);
-        assert!(data.len() > 100, "loaded {} lists", data.len());
-
-        // 600026.xml (custom CB belt shop): 33 adena→belt entries, npc -1.
-        let belts = data.get(600026).expect("cb belt list 600026");
-        assert_eq!(belts.entries.len(), 33);
-        assert!(belts.is_npc_only(), "the <npcs> tag makes it npc-only");
-        assert!(belts.is_npc_allowed(-1), "the CB sentinel -1 is allowed");
-        assert!(!belts.is_npc_allowed(30001), "an arbitrary merchant is not");
-        let first = &belts.entries[0];
-        assert_eq!(first.ingredients.len(), 1);
-        assert_eq!(first.ingredients[0].id, 57, "adena");
-        assert_eq!(first.ingredients[0].count, 20_000_000);
-        assert_eq!(first.products.len(), 1);
-        assert_eq!(
-            first.products[0].id, 13950,
-            "Low-grade Magic Pouch Mithril Belt"
+    fn a_list_reads_its_attributes_and_skips_invalid_lines() {
+        let list = parse_str(
+            r#"<list isChanceMultisell="true" applyTaxes="TRUE" ingredientMultiplier="2"
+                     productMultiplier="3">
+                <npcs><npc>-1</npc><npc>30001</npc></npcs>
+                <item>
+                    <ingredient id="57" count="10" />
+                    <ingredient id="20" count="1" enchantmentLevel="3" maintainIngredient="true" />
+                    <ingredient id="20" count="2" />
+                    <ingredient id="999" count="1" />
+                    <production id="10" count="4" chance="60" />
+                    <production id="10" count="4" chance="101" />
+                    <production id="10" count="0" />
+                </item>
+                <item>
+                    <ingredient id="-200" count="5" />
+                    <production id="20" count="1" enchantmentLevel="4" />
+                </item>
+            </list>"#,
+            7,
+            &items(),
+            false,
         );
-        assert_eq!(first.products[0].count, 1);
+        assert_eq!(list.list_id, 7);
+        assert!(list.is_chance_multisell && list.apply_taxes);
+        assert!(!list.maintain_enchantment);
+        assert!(list.is_npc_only());
+        assert!(list.is_npc_allowed(-1) && list.is_npc_allowed(30001));
+        assert!(!list.is_npc_allowed(30002));
+
+        let [first, second] = list.entries.as_slice() else {
+            panic!("two entries, got {}", list.entries.len());
+        };
+        let [adena, sword] = first.ingredients.as_slice() else {
+            panic!("two valid ingredients, got {:?}", first.ingredients);
+        };
+        assert_eq!(
+            (sword.id, sword.enchant_level, sword.maintain),
+            (SWORD, 3, true)
+        );
+        assert_eq!(list.ingredient_count(adena), 20);
+        assert_eq!(list.ingredient_count_taxed(adena, 0.1), 22);
+        assert_eq!(
+            list.ingredient_count_taxed(sword, 0.5),
+            2,
+            "only adena is taxed"
+        );
+        assert_eq!(first.products.len(), 1, "got {:?}", first.products);
+        assert_eq!(first.products[0].chance, Some(60.0));
+        assert_eq!(list.product_count(&first.products[0]), 12);
+        assert!(first.stackable, "arrows");
+
+        assert_eq!(second.ingredients[0].id, -200, "a special item is kept");
+        assert_eq!(second.products[0].enchant_level, 4);
+        assert_eq!(second.products[0].chance, None);
+        assert!(!second.stackable, "a sword");
     }
 
+    /// A bare `<list>`: multipliers of one, no tax, and no NPC may open it.
+    /// `CorrectPrices` is applied to each entry as it closes.
     #[test]
-    fn multipliers_default_to_one() {
-        let root = dist();
-        let items = dist::items();
-        let data = MultisellData::load_from(&root, items, true, true);
-        let list = data.get(600026).expect("list");
-        assert_eq!(list.ingredient_multiplier, 1.0);
-        assert_eq!(list.product_multiplier, 1.0);
-        let ing = &list.entries[0].ingredients[0];
-        assert_eq!(list.ingredient_count(ing), 20_000_000);
+    fn a_bare_list_gets_the_defaults() {
+        let parsed = |correct_prices| {
+            parse_str(
+                r#"<list><item>
+                    <ingredient id="57" count="10" />
+                    <production id="20" count="1" />
+                </item></list>"#,
+                1,
+                &items(),
+                correct_prices,
+            )
+        };
+        let list = parsed(false);
+        assert!(!list.is_chance_multisell && !list.apply_taxes);
+        assert!(!list.is_npc_only() && !list.is_npc_allowed(-1));
+        let entry = &list.entries[0];
+        assert_eq!(list.ingredient_count_taxed(&entry.ingredients[0], 0.5), 10);
+        assert_eq!(list.product_count(&entry.products[0]), 1);
+
+        let corrected = parsed(true);
+        assert_eq!(corrected.entries[0].ingredients[0].count, 50);
     }
 }
 
@@ -525,33 +594,5 @@ mod correct_prices_tests {
         correct_entry_price(&mut barter, items, 0);
         assert_eq!(cost(&barter), 1, "not adena: not priced");
         assert!(sell > 1, "…and the price would otherwise have moved");
-    }
-
-    /// On the shipped datapack the key changes nothing — 4971 single-ingredient
-    /// entries and not one underpriced — so this is the counterpart of the
-    /// buy-list assertion: the mechanism is pinned above, the data here.
-    #[test]
-    fn the_shipped_lists_are_the_same_either_way() {
-        let items = dist::items();
-        let root = crate::DIST_GAME;
-        let on = MultisellData::load_from(root, items, true, true);
-        let off = MultisellData::load_from(root, items, true, false);
-        let differing = on
-            .by_id
-            .iter()
-            .flat_map(|(id, list)| {
-                let other = off.by_id.get(id).expect("same lists");
-                list.entries
-                    .iter()
-                    .zip(other.entries.iter())
-                    .filter(|(a, b)| {
-                        a.ingredients
-                            .iter()
-                            .map(|i| (i.id, i.count))
-                            .ne(b.ingredients.iter().map(|i| (i.id, i.count)))
-                    })
-            })
-            .count();
-        assert_eq!(differing, 0);
     }
 }

@@ -422,5 +422,7 @@ fn a_miss_leaves_the_target_out_of_combat_stance() {
     let _b = ingame_caster(&mut world, 2, 3002, 30, 0);
     world.objects.add_components(&3002, AttackState::default());
     combat::handle_attack_hit(&mut world, 3001, 3002, 0, true, false, 0);
-    assert!(!combat::has_attack_stance(&world, 3002));
+    assert!(!combat::has_attack_stance(&world, 3002), "a miss");
+    combat::handle_attack_hit(&mut world, 3001, 3002, 10, false, false, 0);
+    assert!(combat::has_attack_stance(&world, 3002), "a landed hit");
 }

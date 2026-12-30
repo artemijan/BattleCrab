@@ -364,7 +364,7 @@ fn the_race_skills_carry_the_weakness_defence_traits() {
 }
 
 /// **The gate, through the real swing.** `do_auto_attack` against the same mob
-/// deals visibly less once that mob defends the attacker's weapon type — this
+/// deals 60 % once that mob defends 40 % against the attacker's weapon type — this
 /// is what pins `calcAutoAttackDamage`'s `damage *= calcAttackTraitBonus(...)`
 /// to the actual combat path rather than to the helper in isolation.
 ///
@@ -405,42 +405,48 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
                 &[(TraitType::Weapon(WeaponTrait::Sword), pct)],
             );
         }
-        let max = world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .max_hp as f64;
-        world
-            .objects
-            .get_component_mut::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp = max;
+        // Room for a big hit: a swing's damage is a whole number, and on a
+        // small one the rounding would hide the ratio.
+        let max = 10_000_000.0;
+        let v = world.objects.get_component_mut::<Vitals>(&npc_oid).unwrap();
+        v.max_hp = max as i32;
+        v.cur_hp = max;
         // No random spread, and every roll the swing takes forced, so the two
         // swings differ **only** by the trait. Leaving the miss/crit rolls to
         // the RNG made this compare two independently-rolled swings, which is
         // flaky by construction — it failed roughly one full-suite run in ten.
         // Order: miss(1000), shield rate(100), shield perfect(100), crit(100).
-        world
+        let stats = world
             .objects
             .get_component_mut::<CombatStats>(&ATTACKER)
-            .unwrap()
-            .random_dmg = 0;
+            .unwrap();
+        stats.random_dmg = 0;
+        stats.p_atk = 100_000.0;
         world.force_rolls([0, 99, 99, 99]);
         combat::do_auto_attack(&mut world, ATTACKER, npc_oid);
-        advance_ticks(&mut world, 40);
-        max - world
-            .objects
-            .get_component::<Vitals>(&npc_oid)
-            .unwrap()
-            .cur_hp
+        // Up to the hit and no further: nothing else may move the HP.
+        let taken = |world: &World| {
+            max - world
+                .objects
+                .get_component::<Vitals>(&npc_oid)
+                .unwrap()
+                .cur_hp
+        };
+        for _ in 0..40 {
+            advance_ticks(&mut world, 1);
+            if taken(&world) > 0.0 {
+                break;
+            }
+        }
+        taken(&world)
     };
 
     let plain = swing(None);
     let deflected = swing(Some(0.40));
-    assert!(plain > 0.0, "the swing landed: {plain}");
+    assert!(plain > 1000.0, "the swing landed: {plain}");
     assert!(
-        deflected < plain,
-        "the sword resistance softened it: {deflected} vs {plain}"
+        (deflected - plain * 0.60).abs() <= 1.0,
+        "the sword resistance multiplied it by 0.60: {deflected} vs {plain}"
     );
 }
 

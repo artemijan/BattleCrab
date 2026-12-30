@@ -674,82 +674,139 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
 mod tests {
     use super::*;
 
-    const ROOT: &str = crate::DIST_GAME;
+    #[test]
+    fn a_template_takes_every_element_it_names() {
+        let t = parse(
+            r#"<instance id="7" name="Tomb" maxWorlds="5">
+            <time duration="120" empty="0" />
+            <misc isPvP="true" />
+            <removeBuffs type="ALL" />
+            <reenter apply="ON_FINISH">
+                <reset time="30" /><reset day="TUESDAY" hour="6" minute="30" /><reset hour="8" />
+            </reenter>
+            <locations>
+                <enter type="RANDOM">
+                    <location x="1" y="2" z="3" heading="4" /><location x="5" y="6" z="7" />
+                </enter>
+                <exit type="FIXED"><location x="8" y="9" z="10" /><location x="0" y="0" z="0" /></exit>
+            </locations>
+            <conditions>
+                <condition type="Level" onlyLeader="true">
+                    <param name="min" value=" 18 " />
+                </condition>
+                <condition type="Party" />
+            </conditions>
+            <parameters>
+                <param name="mode" value="hard" />
+                <skill name="curse" id="70" level="2" />
+                <location name="throne" x="1" y="1" z="1" heading="9" />
+            </parameters>
+            <doorlist>
+                <door id="100"><openStatus default="open" /></door>
+                <door id="101" />
+            </doorlist>
+            </instance>"#,
+        )
+        .unwrap();
+        assert_eq!((t.id, t.name.as_deref()), (7, Some("Tomb")));
+        assert_eq!(t.max_worlds, 5);
+        assert_eq!((t.duration_min, t.empty_destroy_min), (120, 0));
+        assert!(t.is_pvp && t.remove_buffs);
+        assert_eq!(t.reenter_type, ReenterType::OnFinish);
+        let at = |day, hour, minute| ReenterReset::At { day, hour, minute };
+        assert_eq!(
+            t.reenter,
+            [
+                ReenterReset::After(1_800_000),
+                at(Some(1), 6, 30),
+                at(None, 8, 0)
+            ]
+        );
+        assert_eq!(t.enter_type, EnterType::Random);
+        assert_eq!(t.enter_locations, [(1, 2, 3, 4), (5, 6, 7, 0)]);
+        assert_eq!(t.exit, ExitType::Fixed(8, 9, 10), "the first of two");
+        assert_eq!(t.conditions.len(), 2);
+        assert_eq!(t.conditions[0].kind, "Level");
+        assert!(t.conditions[0].only_leader && !t.conditions[1].only_leader);
+        assert_eq!(t.conditions[0].int_param("min"), Some(18));
+        assert_eq!(t.params.len(), 3);
+        assert_eq!(t.params["mode"], TemplateParam::Value("hard".into()));
+        assert_eq!(t.params["curse"], TemplateParam::Skill(70, 2));
+        assert_eq!(t.params["throne"], TemplateParam::Location(1, 1, 1, 9));
+        let door = |id, open_by_default| TemplateDoor {
+            id,
+            open_by_default,
+        };
+        assert_eq!(t.doors, [door(100, Some(true)), door(101, None)]);
+    }
 
     #[test]
-    fn loads_the_real_instance_templates() {
-        let data = InstanceData::load_from(ROOT);
-        assert!(data.len() >= 5, "the Olympiad arenas + tomb load");
+    fn a_bare_template_never_ends_and_sends_everyone_back() {
+        let t = parse(r#"<instance id="7" name=""><time duration="0" empty="-5" /></instance>"#)
+            .unwrap();
+        assert_eq!(t.name, None);
+        assert_eq!(t.max_worlds, -1);
+        assert_eq!((t.duration_min, t.empty_destroy_min), (-1, -1));
+        assert_eq!(t.enter_type, EnterType::None);
+        assert_eq!(t.exit, ExitType::Origin);
+        assert_eq!(t.reenter_type, ReenterType::None);
+        assert!(!t.is_pvp && !t.remove_buffs);
+        assert!(parse(r#"<instance name="Nameless" />"#).is_none(), "no id");
+    }
 
-        // The Grassy Arena (147): two doors, one default group of two NPCs.
-        let grassy = data.get(147).expect("grassy arena");
+    /// An `<npc>` line's parameters and minions are its own, and one with no
+    /// coordinates stands in the group's territories.
+    #[test]
+    fn a_group_keeps_its_territories_and_its_lines_their_own_children() {
+        let t = parse(
+            r#"<instance id="7"><spawnlist>
+            <group>
+                <territories>
+                    <territory shape="Cuboid" minZ="0" maxZ="9"><node x="0" y="0" /><node x="5" y="5" /></territory>
+                    <banned_territory shape="Cuboid"><node x="1" y="1" /><node x="2" y="2" /></banned_territory>
+                    <territory shape="NPoly"><node x="0" y="0" /></territory>
+                </territories>
+                <npc id="1" count="4" respawnTime="90sec" respawnRandom="1min" />
+                <npc id="2" x="5" y="6" z="7">
+                    <parameters><param name="trap" value="2" /></parameters>
+                    <minions><minion id="3" count="2" /><minion id="4" /></minions>
+                </npc>
+                <npc id="5" x="1" y="1" z="1" spawnAnimation="true" />
+            </group>
+            <group name="later" spawnByDefault="false"><npc id="6" x="1" y="1" z="1" /></group>
+            </spawnlist></instance>"#,
+        )
+        .unwrap();
+        assert!(t.groups[0].spawn_by_default);
+        assert!(!t.groups[1].spawn_by_default);
         assert_eq!(
-            grassy.doors.iter().map(|d| d.id).collect::<Vec<_>>(),
-            [17100001, 17100002]
+            (t.groups[1].name.as_str(), t.groups[1].npcs.len()),
+            ("later", 1)
         );
-        assert_eq!(grassy.groups.len(), 1);
-        assert!(grassy.groups[0].spawn_by_default, "default group");
-        assert_eq!(grassy.groups[0].npcs.len(), 2);
-        assert_eq!(grassy.groups[0].npcs[0].npc_id, 36402);
-        assert_eq!(grassy.groups[0].npcs[0].x, -89400);
 
-        // Frintezza's Last Imperial Tomb (136): a fixed enter location, an
-        // ORIGIN exit, a duration, and its 22-door list.
-        let tomb = data.get(136).expect("last imperial tomb");
-        assert_eq!(tomb.max_worlds, 5);
-        assert_eq!(tomb.enter_type, EnterType::Fixed);
-        assert_eq!(tomb.enter_locations, [(-88015, -141153, -9168, 0)]);
-        assert_eq!(tomb.exit, ExitType::Origin);
-        assert_eq!(tomb.duration_min, 120);
-        assert_eq!(tomb.doors.len(), 22);
-        // A non-default group is present (spawnByDefault="false").
-        assert!(tomb.groups.iter().any(|g| !g.spawn_by_default));
-
-        // Labyrinth of Belis (178): a Level condition, one door forced open,
-        // and the Handymen's 15-second respawn.
-        let belis = data.get(178).expect("labyrinth of belis");
-        assert_eq!(belis.duration_min, 60);
-        assert_eq!(belis.empty_destroy_min, 0);
-        assert_eq!(belis.conditions.len(), 1);
-        assert_eq!(belis.conditions[0].kind, "Level");
-        assert_eq!(belis.conditions[0].int_param("min"), Some(18));
+        let group = &t.groups[0];
+        assert_eq!(group.territories.len(), 1, "one node is no shape");
+        assert_eq!(group.territories[0].max_z, 9);
+        assert_eq!(group.banned_territories.len(), 1);
+        let [roaming, trapped, summoned] = group.npcs.as_slice() else {
+            panic!("three lines, got {}", group.npcs.len());
+        };
+        assert!(roaming.in_territory && !trapped.in_territory);
+        assert_eq!((roaming.count, trapped.count), (4, 1));
         assert_eq!(
-            belis.doors[0],
-            TemplateDoor {
-                id: 16240001,
-                open_by_default: Some(true)
-            }
+            (roaming.respawn_secs, roaming.respawn_random_secs),
+            (90, 60)
         );
-        assert_eq!(belis.doors[1].open_by_default, None);
-        let handyman = belis.groups[0]
-            .npcs
+        assert_eq!(trapped.respawn_secs, 0, "stays dead");
+        assert_eq!(trapped.parameters["trap"], "2");
+        let minions: Vec<_> = trapped
+            .minions
             .iter()
-            .find(|n| n.npc_id == 22997)
-            .expect("handyman");
-        assert_eq!(handyman.respawn_secs, 15);
-        assert_eq!(handyman.count, 1);
-
-        // The Monastery of Silence (151): one line of the trap, four monsters.
-        let monastery = data.get(151).expect("monastery of silence");
-        let trap = monastery
-            .groups
-            .iter()
-            .find(|g| g.name == "solina_trap")
-            .expect("the trap");
-        assert_eq!(trap.npcs.iter().map(|n| n.count).sum::<i32>(), 28);
-
-        // Kimerian (161): territories, a random respawn, and a parameter of
-        // one NPC that is not the template's.
-        let kimerian = data.get(161).expect("kimerian");
-        let group = |name: &str| kimerian.groups.iter().find(|g| g.name == name).unwrap();
-        let fairies = group("2620_fairy_id_1m1");
-        assert_eq!(fairies.territories.len(), 1);
-        assert!(fairies.npcs.iter().all(|n| n.in_territory));
-        let wisp = &group("2620_indun1_wisp1m1").npcs[0];
-        assert_eq!((wisp.respawn_secs, wisp.respawn_random_secs), (90, 60));
-        let trap = &group("2620_indun1_kimerian_trap2m1").npcs[0];
-        assert!(!trap.in_territory);
-        assert_eq!(trap.parameters["trap"], "2");
-        assert!(kimerian.params.is_empty());
+            .map(|m| (m.npc_id, m.count))
+            .collect();
+        assert_eq!(minions, [(3, 2), (4, 1)]);
+        assert!(summoned.parameters.is_empty() && summoned.minions.is_empty());
+        assert!(summoned.spawn_animation && !trapped.spawn_animation);
+        assert!(t.params.is_empty(), "the line's, not the template's");
     }
 }

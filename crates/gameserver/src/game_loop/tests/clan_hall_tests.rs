@@ -59,12 +59,27 @@ fn ownership_overlays_at_boot() {
     assert_eq!(world.clan_halls.get(&22).unwrap().owner_id, 0);
 }
 
-/// The reverse lookup — "which hall does this clan own" — finds the overlaid
-/// owner (the read the admin `//claninfo` panel uses).
+/// `//clan_info` names the hall the clan owns, or "No".
 #[test]
-fn a_clan_can_be_found_by_the_hall_it_owns() {
-    let (mut world, _db, _l) = combat_test_world();
+fn the_clan_info_page_names_the_clans_hall() {
+    const GM: i32 = 7770;
+    let (mut world, ..) = admin_world();
+    world.data.root = DIST.to_string();
     world.data.clan_halls = load_clan_halls(DIST).into();
+    let mut rx = ingame_player_access(&mut world, 1, GM, 100);
+    world.clans.insert(777, test_clan(777, GM));
+    world
+        .objects
+        .get_component_mut::<Player>(&GM)
+        .unwrap()
+        .clan_id = 777;
+    let mut page = |world: &mut World| {
+        drain(&mut rx);
+        on_packet(world, 1, build_admin(&format!("clan_info {GM}")));
+        any_html(&mut rx)
+    };
+    assert!(!page(&mut world).contains("Onyx Hall"));
+
     handle_db_event(
         &mut world,
         DbEvent::ClanHallsLoaded {
@@ -75,13 +90,7 @@ fn a_clan_can_be_found_by_the_hall_it_owns() {
             }],
         },
     );
-
-    let owned = world
-        .clan_halls
-        .values()
-        .find(|h| h.owner_id == 777)
-        .map(|h| h.name.as_str());
-    assert_eq!(owned, Some("Onyx Hall"));
+    assert!(page(&mut world).contains("Onyx Hall"));
 }
 
 // ---------------------------------------------------------------------------
@@ -740,32 +749,57 @@ fn buying_without_the_price_is_refused() {
 }
 
 /// **An expired function renews from the clan warehouse — or is dropped if the
-/// warehouse can't pay.**
+/// warehouse can't pay.** Renewing charges the rent again, moves the end one
+/// rental period on, saves it and arms the next check.
 #[test]
 fn an_expired_function_renews_or_drops() {
-    let (mut world, _db) = function_world();
+    use crate::game_loop::scheduler::ScheduledTask;
+
+    let (mut world, mut db) = function_world();
+    let tpl = *world.data.residence_functions.level(HP_REGEN, 1).unwrap();
     let now = commons::util::now_millis();
     world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 10;
 
-    // Solvent clan → the function renews.
+    // Money for one more period: the function renews when its timer fires.
     world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 20_000);
+    fund_clan(&mut world, 10, tpl.cost_count + 1);
     set_function(&mut world, ONYX, HP_REGEN, 1, now - 1000);
-    handle_function_expiry(&mut world, ONYX, HP_REGEN);
-    assert_eq!(function_level(&world, ONYX, HP_REGEN), 1, "renewed");
-    assert!(
-        world.clan_halls[&ONYX].owner_id == 10,
-        "still owned by the paying clan"
-    );
+    drain_db(&mut db);
+    advance_ticks(&mut world, 1);
 
-    // Now broke → the next expiry drops it.
-    world
-        .clans
-        .get_mut(&10)
-        .unwrap()
-        .warehouse
-        .0
-        .remove_item(ADENA_ID, 100_000);
+    assert_eq!(function_level(&world, ONYX, HP_REGEN), 1, "renewed");
+    assert_eq!(clan_adena(&world, 10), 1, "the clan warehouse paid");
+    let renewed_to = world.clan_hall_functions[&ONYX][&HP_REGEN].expiration;
+    let latest = commons::util::now_millis() + tpl.duration_ms;
+    assert!(
+        (now + tpl.duration_ms..=latest).contains(&renewed_to),
+        "one rental period from now"
+    );
+    assert!(
+        drain_db(&mut db).iter().any(|c| matches!(
+            c,
+            db::DbCommand::SaveResidenceFunction { residence_id: ONYX, func_id: HP_REGEN, level: 1, expiration }
+                if *expiration == renewed_to
+        )),
+        "the new end is saved"
+    );
+    let armed = world
+        .scheduler
+        .pending_tasks_for_test()
+        .into_iter()
+        .filter(|t| {
+            matches!(
+                t,
+                ScheduledTask::ClanHallFunctionExpire {
+                    hall_id: ONYX,
+                    func_id: HP_REGEN
+                }
+            )
+        })
+        .count();
+    assert_eq!(armed, 1, "the next check is armed");
+
+    // One adena left → the next expiry drops it.
     world
         .clan_hall_functions
         .get_mut(&ONYX)
@@ -779,6 +813,7 @@ fn an_expired_function_renews_or_drops() {
         0,
         "dropped — couldn't pay"
     );
+    assert_eq!(clan_adena(&world, 10), 1, "and nothing was taken");
 }
 
 /// Removing a function clears it.
@@ -1130,31 +1165,46 @@ fn the_item_functions_map_to_the_managers_buylists() {
     assert!(buy_lists.get(npc_id * 100 + 3).is_none());
 }
 
-/// **A manager serves a clan-hall buylist** — the item benefit's buy window
-/// reaches the player through the shop path.
+/// **The manager's item benefit opens the buy list of the function's level**
+/// (`npcId * 100 + level - 1`), and a page saying so without the function.
 #[test]
 fn a_manager_serves_its_item_buylist() {
-    let (mut world, _db, _l) = combat_test_world();
-    let npc = NPC_OID + 500;
-    add_test_npc(&mut world, npc, 35447, "Merchant", 70, 100, 100, 0);
-    world
-        .data
-        .buy_lists
-        .insert_for_test(data::buy_list_data::BuyList {
-            list_id: 3544700, // 35447 * 100 + 0 (item level 1)
-            npcs: vec![35447],
-            products: vec![data::buy_list_data::Product::unlimited(6902, 1000, 0)],
-        });
-    let player = 8800;
-    let mut rx = ingame_player(&mut world, 17, player, 120, 100, 0);
+    let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
+    add_quest_items(&mut world, &[(6902, "Hall Ware", false)]);
+    for list_id in [ONYX_MANAGER * 100, ONYX_MANAGER * 100 + 1] {
+        world
+            .data
+            .buy_lists
+            .insert_for_test(data::buy_list_data::BuyList {
+                list_id,
+                npcs: vec![ONYX_MANAGER],
+                products: vec![data::buy_list_data::Product::unlimited(6902, 1000, 0)],
+            });
+    }
+    // The list id of the buy window: after the sub-opcode, type and adena.
+    let list_shown = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .find(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST))
+            .map(|p| i32::from_le_bytes(p[15..19].try_into().unwrap()))
+    };
+    drain(&mut rx);
 
-    crate::game_loop::commerce::shop::show_buy_window(&mut world, 17, player, npc, 3544700);
-
-    // The ExBuySellList packet (0xFE 0xB8) reaches the client.
-    let sent = drain(&mut rx);
+    event(&mut world, npc, "ClanHallManager", "useFunctions items");
+    let out = drain(&mut rx);
+    assert_eq!(list_shown(&out), None, "no item function yet");
     assert!(
-        sent.iter().any(|p| is_ex(p, 0xB8)),
-        "the buy window was sent"
+        out.iter().any(|p| decode_any_html(p).is_some()),
+        "the no-function page"
+    );
+
+    let item_func = world.data.residence_functions.id_of_type("ITEM").unwrap();
+    let far = commons::util::now_millis() + 30 * DAY_MS;
+    set_function(&mut world, ONYX, item_func, 2, far);
+    event(&mut world, npc, "ClanHallManager", "useFunctions items");
+    assert_eq!(
+        list_shown(&drain(&mut rx)),
+        Some(ONYX_MANAGER * 100 + 1),
+        "the level 2 list"
     );
 }
 

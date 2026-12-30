@@ -555,32 +555,47 @@ fn a_blow_reads_the_crit_damage_stats() {
 
 /// …and the stats reach it from the world: `blow_crit_damage` reads the same
 /// `CriticalDamage` family `crit_damage_auto` does, with the halving Java's
-/// blow formula applies to the position and vulnerability halves.
+/// blow formula applies to the position and vulnerability halves, and scales
+/// the sum of the two adds by half the physical-skill crit multiplier.
 #[test]
 fn blow_crit_damage_reads_the_stat_maps() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 0, 0, 0);
+    let blow = |world: &World| {
+        let d = crate::game_loop::combat::blow_crit_damage(world, 3001, NPC_OID, Position::Back);
+        (d.mult, d.p_atk_add)
+    };
+    let assert_close = |got: (f64, f64), want: (f64, f64), why: &str| {
+        assert!(
+            (got.0 - want.0).abs() < 1e-9 && (got.1 - want.1).abs() < 1e-9,
+            "{why}: {got:?}, not {want:?}"
+        );
+    };
+    assert_close(blow(&world), (1.0, 0.0), "no stats, no bonus");
 
-    let bare = crate::game_loop::combat::blow_crit_damage(&world, 3001, NPC_OID, Position::Back);
-    assert!((bare.mult - 1.0).abs() < 1e-9, "no stats, no bonus");
-    assert!((bare.p_atk_add - 0.0).abs() < 1e-9);
+    // The plain multiplier is not halved. With no skill-crit stat the blow's
+    // `calcCritDamage` is 2, so half of it leaves the add as it is.
+    set_mul_modifier(&mut world, 3001, Stat::CriticalDamage, 1.4);
+    set_add_modifier(&mut world, 3001, Stat::CriticalDamageAdd, 25.0);
+    assert_close(blow(&world), (1.4, 25.0), "the attacker's own pair");
 
-    {
-        let mods = world
-            .objects
-            .get_component_mut::<StatModifiers>(&3001)
-            .expect("mods");
-        mods.mul.insert(Stat::CriticalDamage, 1.4);
-        mods.add.insert(Stat::CriticalDamageAdd, 25.0);
-    }
-    let buffed = crate::game_loop::combat::blow_crit_damage(&world, 3001, NPC_OID, Position::Back);
-    assert!(
-        (buffed.mult - 1.4).abs() < 1e-9,
-        "the plain multiplier is not halved"
-    );
-    assert!(
-        buffed.p_atk_add > 0.0,
-        "the additive pair reaches the formula"
+    // Position ×1.4 counts as 1.2 and vulnerability ×1.5 as 1.25; a skill
+    // crit of ×1.5 makes `calcCritDamage` 2.5, and the target's 5 adds on.
+    let mods = world
+        .objects
+        .get_component_mut::<StatModifiers>(&3001)
+        .expect("mods");
+    mods.by_position
+        .insert((Stat::CriticalDamage, Position::Back), 1.4);
+    mods.mul.insert(Stat::PhysicalSkillCriticalDamage, 1.5);
+    let mut target = StatModifiers::default();
+    target.mul.insert(Stat::DefenceCriticalDamage, 1.5);
+    target.add.insert(Stat::DefenceCriticalDamageAdd, 5.0);
+    world.objects.add_components(&NPC_OID, target);
+    assert_close(
+        blow(&world),
+        (1.4 * 1.2 * 1.25, 30.0 * 1.25),
+        "position, vulnerability and skill crit",
     );
 }

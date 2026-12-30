@@ -479,9 +479,25 @@ fn npc_aggro_ignores_hidden_gm() {
 #[test]
 fn unspawnall_and_respawnall() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
+    let _gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
+    // One NPC from a spawn line, one a GM placed.
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 100, 0, 0);
-    drain(&mut gm_rx);
+    register_npc_kind(&mut world, 20002, "Monster");
+    let mut line = crate::game_loop::tests::npc_tests::spawn_line(20002);
+    line.loc = Some(data::spawn_data::FixedLoc {
+        x: 200,
+        y: 0,
+        z: 0,
+        heading: 0,
+    });
+    world
+        .data
+        .spawn_data
+        .spawns
+        .push(crate::game_loop::tests::npc_tests::spawn_line_template(
+            line,
+        ));
+    game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
 
     // Both commands are `confirmDlg="true"` — each is answered "yes".
     on_packet(&mut world, 1, build_admin("unspawnall"));
@@ -494,12 +510,9 @@ fn unspawnall_and_respawnall() {
         ]
         .concat(),
     );
-    assert!(
-        !world.objects.has_component::<model::npc::Npc>(&NPC_OID),
-        "all NPCs despawned"
-    );
+    assert_eq!(npc_count(&mut world, 20001), 0, "all NPCs despawned");
+    assert_eq!(npc_count(&mut world, 20002), 0, "all NPCs despawned");
 
-    // The synthetic test world has an empty spawn table — respawnall reports 0.
     on_packet(&mut world, 1, build_admin("respawnall"));
     on_packet(
         &mut world,
@@ -510,8 +523,8 @@ fn unspawnall_and_respawnall() {
         ]
         .concat(),
     );
-    let msgs = drain(&mut gm_rx);
-    assert!(!msgs.is_empty(), "respawnall answers");
+    assert_eq!(npc_count(&mut world, 20002), 1, "the spawn line is back");
+    assert_eq!(npc_count(&mut world, 20001), 0, "the GM's own is not");
 }
 
 // ---------------------------------------------------------------------------

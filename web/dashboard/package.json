@@ -11,7 +11,7 @@
     "lint": "biome check . && eslint .",
     "lint:tw": "eslint .",
     "format": "biome check --write .",
-    "test": "bun test"
+    "test": "bun test --preload ./tests/testutils/preload.ts"
   },
   "dependencies": {
     "@marsidev/react-turnstile": "^1.6.0",

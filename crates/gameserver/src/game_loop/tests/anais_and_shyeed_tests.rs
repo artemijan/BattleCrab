@@ -120,7 +120,7 @@ fn hours_to_return(world: &World) -> i64 {
 }
 
 #[test]
-fn shyeed_comes_dies_and_leaves() {
+fn shyeed_dies_and_stays_dead_over_a_restart() {
     let (mut world, _rx, _) = raid();
     queen_shyeed::start(&mut world);
     let shyeed = living(&world, SHYEED)[0];
@@ -153,16 +153,24 @@ fn shyeed_comes_dies_and_leaves() {
     queen_shyeed::start(&mut world);
     assert!(living(&world, SHYEED).is_empty());
     assert_eq!(heard(&world), (false, true), "F244");
+}
 
-    // Her time comes; three hours later she leaves, and leaves nothing.
-    global_vars::set(
-        &mut world,
-        "QueenShyeedRespawn",
-        commons::util::now_millis() + 2000,
-    );
+/// Her time comes; three hours later she leaves, and leaves nothing.
+#[test]
+fn shyeed_returns_in_her_time_and_leaves() {
+    let (mut world, _rx, _) = raid();
+    let return_at = |world: &mut World, from_now: i64| {
+        let at = commons::util::now_millis() + from_now;
+        global_vars::set(world, "QueenShyeedRespawn", at);
+    };
+    return_at(&mut world, 10_000);
     queen_shyeed::start(&mut world);
-    std::thread::sleep(std::time::Duration::from_millis(2100));
-    pass(&mut world, 3);
+    // The timer runs on ticks, the saved time is read against the real clock:
+    // by the time the ticks are up it has passed.
+    return_at(&mut world, -1);
+    pass(&mut world, 5);
+    assert!(living(&world, SHYEED).is_empty(), "not yet");
+    pass(&mut world, 6);
     assert_eq!(living(&world, SHYEED).len(), 1);
     assert_eq!(heard(&world), (true, false));
     pass(&mut world, 10_700);

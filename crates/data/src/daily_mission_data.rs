@@ -99,12 +99,11 @@ fn attr_bool(e: &quick_xml::events::BytesStart, key: &str, default: bool) -> boo
 
 impl DailyMissionData {
     pub fn load_from(file_path: &str) -> Self {
-        let full_path = format!("{file_path}{DAILY_MISSION_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("DailyMissionData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
-        Self::parse(&content)
+        Self::parse(&crate::xml::read_required(
+            "DailyMissionData",
+            file_path,
+            DAILY_MISSION_FILE,
+        ))
     }
 
     fn parse(content: &str) -> Self {
@@ -227,23 +226,31 @@ impl DailyMissionData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
 
-    /// 24 level rewards: 3001–3012 main class, 3013–3024 dual class (hidden
-    /// until available).
+    /// Rewards of one id stand together where the id first appeared, and an
+    /// absent flag takes Java's default.
     #[test]
-    fn loads_the_dist_file() {
-        let d = &dist::game_data().daily_missions;
-        let ids: Vec<i32> = d.missions().map(|m| m.id).collect();
-        assert_eq!(ids, (3001..=3024).collect::<Vec<_>>());
-        let m = d.by_id(3001).next().unwrap();
-        assert_eq!(m.handler, MissionHandler::Level);
-        assert_eq!((m.min_level, m.required_completions), (99, 99));
-        assert_eq!(m.rewards, vec![(-200, 300), (-300, 3000), (45811, 1)]);
-        assert!(m.is_one_time && m.is_main_class_only && !m.is_dual_class_only);
-        let dual = d.by_id(3013).next().unwrap();
-        assert!(!dual.is_main_class_only && dual.is_dual_class_only);
-        assert!(!dual.is_displayed_when_not_available);
+    fn rewards_are_grouped_by_id_and_default_their_flags() {
+        let d = DailyMissionData::parse(
+            r#"<list>
+            <reward id="7" requiredCompletion="3"><items><item id="57" count="5" /></items></reward>
+            <reward id="3" isOneTime="false" isMainClassOnly="false" isDualClassOnly="true"
+                isDisplayedWhenNotAvailable="false"></reward>
+            <reward id="7" requiredCompletion="4"></reward>
+            </list>"#,
+        );
+        let order: Vec<(i32, i32)> = d
+            .missions()
+            .map(|m| (m.id, m.required_completions))
+            .collect();
+        assert_eq!(order, [(7, 3), (7, 4), (3, 0)]);
+        let plain = d.by_id(7).next().unwrap();
+        assert_eq!(plain.rewards, [(57, 5)]);
+        assert!(plain.is_one_time && plain.is_main_class_only);
+        assert!(plain.is_displayed_when_not_available && !plain.is_dual_class_only);
+        let dual = d.by_id(3).next().unwrap();
+        assert!(!dual.is_one_time && !dual.is_main_class_only);
+        assert!(!dual.is_displayed_when_not_available && dual.is_dual_class_only);
     }
 
     #[test]

@@ -165,25 +165,34 @@ fn a_player_outside_the_zone_is_untouched() {
     );
 }
 
+/// `scheduleAtFixedRate(task, reuse)`: the sweep runs every second, the 6 s
+/// zone acts on one in six, counted from the sweep that first saw it occupied.
 #[test]
 fn the_zone_fires_on_its_own_reuse_not_every_sweep() {
-    // The sweep runs every second; a 6 s reuse must not mean six casts.
+    const HEAL_ID: i32 = 8502;
     let (mut world, _db, _l) = zone_world();
+    // A heal far below the missing HP: every application shows, no roll can
+    // hide one.
+    world.data.skill_data.insert_for_test(Skill {
+        effect_point: 100,
+        ..zone_skill(HEAL_ID, vec![SkillEffect::Heal { power: 10.0 }], "")
+    });
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    insert_effect_zone(&mut world, params(vec![(BURN_ID, 1)]));
-    let full = hp(&world, PLAYER);
+    let v = world.objects.get_component_mut::<Vitals>(&PLAYER).unwrap();
+    v.max_hp = 1_000_000;
+    v.cur_hp = 1.0;
+    insert_effect_zone(&mut world, params(vec![(HEAL_ID, 1)]));
 
-    sweep(&mut world, 7); // ~7 s → one reuse elapsed
-    let after_one = full - hp(&world, PLAYER);
-    assert!(after_one > 0.0, "at least one tick landed");
+    let mut fired_on = Vec::new();
+    for n in 1..=14 {
+        let before = hp(&world, PLAYER);
+        sweep(&mut world, 1);
+        if hp(&world, PLAYER) > before {
+            fired_on.push(n);
+        }
+    }
 
-    sweep(&mut world, 7); // ~14 s total
-    let after_two = full - hp(&world, PLAYER);
-
-    assert!(
-        after_two < after_one * 3.0,
-        "damage should scale with the 6 s reuse, not the 1 s sweep ({after_one} then {after_two} total)"
-    );
+    assert_eq!(fired_on, [7, 13], "armed on sweep 1, then every 6 s");
 }
 
 #[test]

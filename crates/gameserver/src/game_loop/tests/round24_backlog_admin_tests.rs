@@ -214,18 +214,16 @@ fn a_permanent_admin_spawn_respawns() {
     let pos = position::pos_of(&world, again[0]).unwrap();
     assert_eq!((pos.0, pos.1), (1000, 1000), "on the spawn's point");
 
-    crate::game_loop::npc::death::on_decay(&mut world, again[0]);
     gm_cmd(&mut world, &format!("spawn_once {MOB_ID}"));
-    let once = world.npcs_with_id(MOB_ID).to_vec();
-    // The first spawn's next respawn is still pending; take the one-off.
-    let once = *once.iter().find(|o| !again.contains(o)).unwrap();
+    let both = world.npcs_with_id(MOB_ID).to_vec();
+    assert_eq!(both.len(), 2);
+    let once = *both.iter().find(|o| !again.contains(o)).unwrap();
+    crate::game_loop::npc::death::on_decay(&mut world, once);
+    advance_ticks(&mut world, 600);
     assert_eq!(
-        world
-            .objects
-            .get_component::<RuntimeSpawn>(&once)
-            .unwrap()
-            .respawn_secs,
-        0
+        world.npcs_with_id(MOB_ID),
+        again,
+        "a minute on, only the permanent one stands"
     );
 }
 

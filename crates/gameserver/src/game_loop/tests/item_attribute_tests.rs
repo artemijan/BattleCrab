@@ -304,6 +304,23 @@ fn the_window_blocks_other_item_windows() {
         &drain(&mut rx),
         sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN
     ));
+
+    // A water stone on top: refused, and the window stays the fire stone's.
+    const SECOND_STONE_OID: i32 = STONE_OID + 50;
+    give_item(&mut world, PLAYER, SECOND_STONE_OID, WATER_STONE, 1);
+    drain(&mut rx);
+    items::handle_use_item(&mut world, CID, &use_item_body(SECOND_STONE_OID));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN
+    ));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<EnchantItemAttributeRequest>(&PLAYER)
+            .map(|r| r.stone_oid),
+        Some(STONE_OID)
+    );
 }
 
 /// Removal charges by grade, strips the element and answers the window; with

@@ -31,24 +31,29 @@ impl ExperienceLossData {
     /// `player_maximum_level` is Java's `PlayerConfig.PLAYER_MAXIMUM_LEVEL`,
     /// already incremented.
     pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
+        // With no file every level keeps the default.
+        let content = std::fs::read_to_string(format!("{file_path}{EXPERIENCE_LOSS_FILE}"))
+            .unwrap_or_default();
+        Self::parse_str(&content, player_maximum_level)
+    }
+
+    fn parse_str(content: &str, player_maximum_level: i32) -> Self {
         let size = player_maximum_level.max(1) as usize;
         let mut percent = vec![DEFAULT_PERCENT_LOST; size];
-        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{EXPERIENCE_LOSS_FILE}")) {
-            for event in xml::events(&content) {
-                match event {
-                    Event::Empty(e) | Event::Start(e) if e.name().as_ref() == "experience" => {
-                        let (Some(level), Some(val)) =
-                            (xml::attr_i32(&e, "level"), xml::attr_f64(&e, "val"))
-                        else {
-                            continue;
-                        };
-                        if level < 0 || level >= player_maximum_level {
-                            continue;
-                        }
-                        percent[level as usize] = val;
+        for event in xml::events(content) {
+            match event {
+                Event::Empty(e) | Event::Start(e) if e.name().as_ref() == "experience" => {
+                    let (Some(level), Some(val)) =
+                        (xml::attr_i32(&e, "level"), xml::attr_f64(&e, "val"))
+                    else {
+                        continue;
+                    };
+                    if level < 0 || level >= player_maximum_level {
+                        continue;
                     }
-                    _ => {}
+                    percent[level as usize] = val;
                 }
+                _ => {}
             }
         }
         info!("ExperienceLossData: Loaded {} levels.", percent.len() - 1);
@@ -74,18 +79,23 @@ impl ExperienceLossData {
 mod tests {
     use super::*;
 
-    /// `experienceLoss.xml`: level 1 is `10.0`, level 40 is `5.125`
-    /// (10 − 39·0.125), and levels 100–111 are `0.5`. Under the shipped
-    /// `MaximumPlayerLevel = 110` the table holds 111 slots (0..=110), so the
-    /// level-111 row is never read.
     #[test]
-    fn loads_real_dist_table() {
-        let data = ExperienceLossData::load_from(crate::DIST_GAME);
+    fn a_missing_level_loses_one_percent_and_a_high_one_the_last_slot() {
+        // `PLAYER_MAXIMUM_LEVEL` 4: slots 0 to 3.
+        let data = ExperienceLossData::parse_str(
+            r#"<list>
+            <experience level="1" val="10.0" />
+            <experience level="3" val="5.5" />
+            <experience level="4" val="9.0" />
+            <experience level="-1" val="9.0" />
+            </list>"#,
+            4,
+        );
         assert_eq!(data.percent_lost(1), 10.0);
-        assert_eq!(data.percent_lost(40), 5.125);
-        assert_eq!(data.percent.len(), 111);
-        // Past the bound: Java warns and answers with the last slot.
-        assert_eq!(data.percent_lost(110), 0.5);
-        assert_eq!(data.percent_lost(500), 0.5);
+        assert_eq!(data.percent_lost(2), 1.0, "not in the file");
+        assert_eq!(data.percent_lost(3), 5.5);
+        assert_eq!(data.percent_lost(4), 5.5, "the bound itself is not read");
+        assert_eq!(data.percent_lost(500), 5.5);
+        assert_eq!(data.percent_lost(-1), 1.0);
     }
 }

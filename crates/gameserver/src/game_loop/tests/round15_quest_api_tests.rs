@@ -254,12 +254,19 @@ fn start_quest_timer_keeps_the_pending_timer() {
         "the refused call armed nothing"
     );
 
-    // Cancel, then start again: the new one runs.
+    // Cancel, then start again: only the new one runs, on its own schedule.
     event(&mut world, 1, "timer");
+    advance_ticks(&mut world, 3);
     event(&mut world, 1, "cancel");
     event(&mut world, 1, "timer");
-    advance_ticks(&mut world, 5);
-    assert!(sound_names(&drain(&mut rx)).contains(&"r15_fired".to_string()));
+    advance_ticks(&mut world, 2);
+    assert!(
+        !sound_names(&drain(&mut rx)).contains(&"r15_fired".to_string()),
+        "the cancelled one is silent"
+    );
+    advance_ticks(&mut world, 3);
+    let fired = sound_names(&drain(&mut rx));
+    assert_eq!(fired.iter().filter(|s| *s == "r15_fired").count(), 1);
 }
 
 /// `getRandomPartyMember(player, cond)` drops the members out of range
@@ -321,8 +328,12 @@ fn script_drop_is_protected_for_the_player() {
         .objects
         .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
             if g.item_id == TOKEN {
-                ground = Some((g.owner_id, g.owner_until_tick));
+                ground = Some((g.object_id, g.owner_id, g.owner_until_tick));
             }
         });
-    assert_eq!(ground, Some((PLAYER, world.tick + 150)));
+    let (oid, owner, until) = ground.expect("dropped");
+    assert_eq!((owner, until), (PLAYER, world.tick + 150));
+    // The talker stands at (100, 0).
+    let at = world.objects.get_component::<Position>(&oid).unwrap();
+    assert_eq!((at.x, at.y), (100 + 30, -60));
 }

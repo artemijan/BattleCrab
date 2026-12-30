@@ -432,6 +432,12 @@ fn a_cinematic_boss_spawns_silently() {
     let mut rx = ingame_player(&mut world, 9, 5001, 185708, 114298, -8221);
 
     crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    assert_eq!(npc_count(&mut world, ANTHARAS), 1, "he did spawn");
+    assert_eq!(
+        at(&world, 5001),
+        crate::game_loop::npc::bosses::antharas::ANTHARAS_HOME,
+        "and the player stands right by him"
+    );
     assert!(
         !sound_names(&drain(&mut rx)).contains(&"BS01_A".to_string()),
         "no stock roar for a dormant cinematic boss"

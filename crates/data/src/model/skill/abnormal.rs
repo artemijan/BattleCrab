@@ -620,84 +620,35 @@ const ABNORMAL_TYPE_CLIENT_IDS: &[(&str, i32)] = &[
 
 #[cfg(test)]
 mod abnormal_type_tests {
-    use super::abnormal_type_client_id;
+    use super::{ABNORMAL_TYPE_CLIENT_IDS, abnormal_type_client_id};
+    use std::collections::BTreeMap;
 
-    /// The table is generated from Java's `AbnormalType` enum, so it is checked
-    /// against that enum rather than against a copy of itself.
+    /// The table against a snapshot of Java's `AbnormalType` enum, both ways:
+    /// a hand-kept list drifts silently, and this one had once drifted down to
+    /// **two** entries while every other buff told the client `NONE`.
     ///
-    /// Parsing the reference at test time is the point: a hand-maintained list
-    /// drifts silently, and this one had drifted all the way down to **two**
-    /// entries while every other buff told the client `NONE`.
-    ///
-    /// Skipped (not failed) when the Java tree is not beside this repo, so the
-    /// suite still runs standalone.
+    /// A snapshot rather than the Java source itself, so the test cannot skip
+    /// where there is no Java checkout.
     #[test]
     fn abnormal_type_client_ids_match_java() {
-        // Walk up from this crate looking for the Salvation Java tree beside
-        // the repo. A fixed `../../../` breaks inside a git worktree (this
-        // repo's own workflow), where it resolves under `.claude/worktrees/` —
-        // and the skip-if-absent branch then hides the breakage: the test
-        // passed even with a deliberately wrong entry until this was fixed.
-        //
-        // Upstream moved the enum from `model/skill` to `mechanics/skill`
-        // after the revision this port follows, so both places are tried.
-        const TREE: &str =
-            "gitlab/L2J_Mobius/L2J_Mobius_05.0_Salvation/java/org/l2jmobius/gameserver";
-        const RELS: [&str; 2] = [
-            "model/skill/AbnormalType.java",
-            "mechanics/skill/AbnormalType.java",
-        ];
-        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .flat_map(|dir| RELS.map(|rel| dir.join(TREE).join(rel)))
-            .find_map(|p| std::fs::read_to_string(p).ok());
-        let Some(src) = src else {
-            eprintln!("skipping: no Salvation Java checkout found beside the repo");
-            return;
-        };
-        let body = &src[src.find("NONE(-1)").expect("the enum starts at NONE")
-            ..src
-                .find("private final int _clientId")
-                .expect("the field follows")];
-
-        let mut checked = 0usize;
-        let mut with_id = 0usize;
-        for line in body.lines() {
-            let l = line.trim();
-            let Some(open) = l.find('(') else { continue };
-            let name = &l[..open];
-            if name.is_empty()
-                || !name
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit())
-            {
-                continue;
-            }
-            let Some(close) = l[open..].find(')') else {
-                continue;
-            };
-            let Ok(expected) = l[open + 1..open + close].parse::<i32>() else {
-                continue;
-            };
-            assert_eq!(
-                abnormal_type_client_id(name),
-                expected,
-                "{name} disagrees with Java's AbnormalType"
-            );
-            checked += 1;
-            if expected != -1 {
-                with_id += 1;
-            }
+        let java: BTreeMap<&str, i32> = include_str!("java_abnormal_types.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .map(|l| {
+                let (name, id) = l.split_once(' ').expect("NAME id");
+                (name, id.parse().expect("a number"))
+            })
+            .collect();
+        for (name, id) in &java {
+            assert_eq!(abnormal_type_client_id(name), *id, "{name}");
         }
-        assert!(
-            checked > 500 && with_id > 300,
-            "sanity: parsed {checked} constants, {with_id} with a real id — \
-             a parse that silently matched nothing would pass every assertion above"
-        );
+        for (name, _) in ABNORMAL_TYPE_CLIENT_IDS {
+            assert!(java.contains_key(name), "{name} is no Java AbnormalType");
+        }
         assert_eq!(
             abnormal_type_client_id("NOT_A_REAL_ABNORMAL"),
             -1,
-            "an unmapped name falls through to NONE, as Java's default does"
+            "an unknown name is NONE, Java's default"
         );
     }
 }

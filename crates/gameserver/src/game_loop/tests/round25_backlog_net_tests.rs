@@ -114,15 +114,14 @@ fn a_bypass_runs_only_once_a_page_offered_it() {
     bypass(&mut world, "Link common/crafting_01.htm");
     assert!(drain(&mut rx).is_empty(), "replaced by the next page");
 
-    // A client-window command needs no page.
-    assert_eq!(
-        world
-            .clients
-            .get(&CID)
-            .and_then(|cs| cs.html_actions())
-            .map(|c| c.borrow_mut().validate("_bbshome")),
-        Some(-1)
-    );
+    // A client-window command needs no page: the board opens.
+    world.cfg.community_board.enabled = true;
+    world.data.root = data::DIST_GAME.to_string();
+    bypass(&mut world, "_bbshome");
+    assert!(has_opcode(
+        &drain(&mut rx),
+        server_packets::opcodes::SHOW_BOARD
+    ));
 }
 
 /// A page bound to an NPC is range-checked: once the player is out of

@@ -162,25 +162,38 @@ fn a_granted_toggle_level_stops_the_running_one() {
 
 /// A passive whose `<passiveConditions>` fail is not a started carrier. J,
 /// fixed: Java's `EffectList.addPassive` checks nothing, so its triggers
-/// would listen anyway. Good/Bad of Life (22175) wants HP under 30 %; the
-/// player is at full HP.
+/// would listen anyway. This one wants HP at 30 % or less.
 #[test]
 fn a_passive_with_failing_conditions_is_not_started() {
+    use data::model::skill::condition::SkillCondition;
+    use data::model::skill::{AffectType, PercentType, Vital};
+    const PASSIVE: i32 = 9_2375;
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let passive = dist::skills().get(22175, 1).unwrap().clone();
-    assert!(!passive.passive_conditions.is_empty());
-    world.data.skill_data.insert_for_test(passive);
-    world
+    let passive = Skill {
+        passive_conditions: vec![SkillCondition::RemainVital {
+            vital: Vital::Hp,
+            amount: 30,
+            percent: PercentType::Less,
+            affect: AffectType::Caster,
+        }],
+        ..stat_skill(PASSIVE, 1, OperateType::Passive)
+    };
+    learn_skill(&mut world, PLAYER, &passive);
+    let started = |world: &World| {
+        effects::started_skills(world, PLAYER)
+            .iter()
+            .any(|s| s.id == PASSIVE)
+    };
+
+    assert!(!started(&world), "at full HP the condition fails");
+
+    let v = world
         .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(22175, 1);
-
-    let started = effects::started_skills(&world, PLAYER);
-
-    assert!(!started.iter().any(|s| s.id == 22175));
+        .get_component_mut::<data::model::components::stats::Vitals>(&PLAYER)
+        .unwrap();
+    v.cur_hp = f64::from(v.max_hp) * 0.1;
+    assert!(started(&world), "at 10 % HP it holds");
 }
 
 fn summon_bear(world: &mut World) -> i32 {

@@ -52,6 +52,7 @@ deploy_redact() {
         fi
     done
     printf '%s\n' "$text" | sed -E \
+        -e 's/([0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}(:[0-9A-Fa-f]{1,4}){1,7}|([0-9A-Fa-f]{1,4}:){1,7}:|::[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4})*/<address>/g' \
         -e 's/([0-9]{1,3}\.){3}[0-9]{1,3}/<address>/g' \
         -e 's/[[:alnum:]._%+-]+@[[:alnum:]-]+\.[[:alnum:].-]+/<address>/g' \
         -e 's/[[:alnum:].-]+\.workers\.dev/<address>/g'

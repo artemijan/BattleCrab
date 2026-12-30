@@ -189,29 +189,34 @@ fn a_pvp_flag_cancels_a_1v1() {
 /// Two two-man parties at war: A = 2201 + 2202, B = 2203 + 2204, accepted
 /// and run to the start.
 fn live_party_duel(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
+    live_party_duel_between(world, &[2201, 2202], &[2203, 2204])
+}
+
+/// [`live_party_duel`] between any two parties, each led by its first: they
+/// stand 40 apart in the order given, as clients 1, 2, 3…
+fn live_party_duel_between(
+    world: &mut World,
+    team_a: &[i32],
+    team_b: &[i32],
+) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     let mut rxs = Vec::new();
-    for (cid, oid, x) in [
-        (1u32, 2201, 0),
-        (2, 2202, 40),
-        (3, 2203, 80),
-        (4, 2204, 120),
-    ] {
-        rxs.push(ingame_caster(world, cid, oid, x, 0));
+    for (i, &oid) in team_a.iter().chain(team_b).enumerate() {
+        rxs.push(ingame_caster(world, i as u32 + 1, oid, i as i32 * 40, 0));
         let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
-    make_party(world, &[2201, 2202], LootRule::FindersKeepers);
-    make_party(world, &[2203, 2204], LootRule::FindersKeepers);
+    make_party(world, team_a, LootRule::FindersKeepers);
+    make_party(world, team_b, LootRule::FindersKeepers);
     let mut w = PacketWriter::new();
-    w.write_string("P2203");
+    w.write_string(&format!("P{}", team_b[0]));
     w.write_i32(1);
     duel::handle_request_duel_start(world, 1, &w.into_bytes());
     let mut w = PacketWriter::new();
     w.write_i32(1);
     w.write_i32(0);
     w.write_i32(1);
-    duel::handle_request_duel_answer(world, 3, &w.into_bytes());
+    duel::handle_request_duel_answer(world, team_a.len() as u32 + 1, &w.into_bytes());
     world.force_roll(0);
     advance_ticks(world, 259);
     for rx in &mut rxs {
@@ -239,6 +244,38 @@ fn party_duel_panels_come_before_ready() {
 /// out of the duel; the rest fight on.
 #[test]
 fn a_member_leaving_his_party_leaves_the_party_duel() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _rxs = live_party_duel_between(&mut world, &[2201, 2202, 2205], &[2203, 2204]);
+    let id = *world.duels.keys().next().unwrap();
+    let party = world.objects.get_component::<PartyRef>(&2201).unwrap().0;
+    crate::game_loop::party::remove_party_member(
+        &mut world,
+        party,
+        2205,
+        crate::game_loop::party::LeaveType::Left,
+    );
+
+    let team = |world: &World, oid| world.objects.get_component::<Player>(&oid).unwrap().team;
+    assert!(!world.objects.has_component::<DuelRef>(&2205));
+    assert_eq!(team(&world, 2205), 0);
+    assert_eq!(
+        world.objects.get_component::<Position>(&2205).unwrap().x,
+        80,
+        "back home"
+    );
+    // The next check of the duel finds nothing to end it for.
+    advance_ticks(&mut world, 11);
+    assert!(world.duels.contains_key(&id), "the rest fight on");
+    for (oid, side) in [(2201, 1), (2202, 1), (2203, 2), (2204, 2)] {
+        assert!(world.objects.has_component::<DuelRef>(&oid), "{oid}");
+        assert_eq!(team(&world, oid), side, "{oid}");
+    }
+}
+
+/// `onRemoveFromParty` of a leader: a party of two breaks up when one leaves,
+/// so its leader is out as well, and the whole duel ends with everyone home.
+#[test]
+fn a_party_breaking_up_ends_the_party_duel() {
     let (mut world, _db, _l) = cast_test_world();
     let _rxs = live_party_duel(&mut world);
     let id = *world.duels.keys().next().unwrap();
@@ -294,11 +331,23 @@ fn a_raid_boss_may_drop_a_cursed_weapon() {
 }
 
 /// `attackable.dropItem(player, …)`: the drop is the looter's for 15 s; a
-/// stranger's pickup fails with Java's message and leaves it lying.
+/// stranger's pickup fails with Java's message and leaves it lying. After
+/// that it is his.
 #[test]
 fn a_dropped_cursed_weapon_is_the_looters_for_15_seconds() {
     let (mut world, _db, _db_rx, _l) = test_world();
     cursed_world(&mut world);
+    world
+        .data
+        .item_data
+        .insert_for_test(data::item_data::template::ItemTemplate {
+            item_id: ZARICHE,
+            name: "Zariche".into(),
+            kind: data::item_data::kinds::ItemKind::Weapon,
+            body_part: data::item_data::SLOT_R_HAND,
+            ..data::item_data::template::ItemTemplate::for_test()
+        });
+    world.id_pool = 0x3000_0000..0x3000_0100; // the wielded item's oid
     let _k = ingame_player_access(&mut world, 1, 6201, 0);
     let mut stranger = ingame_player_access(&mut world, 2, 6202, 0);
     add_test_npc(&mut world, MONSTER, 900001, "Monster", 20, 500, 600, 0);
@@ -310,22 +359,31 @@ fn a_dropped_cursed_weapon_is_the_looters_for_15_seconds() {
         .position(|c| c.item_id == ZARICHE)
         .unwrap();
     let ground = world.cursed_weapons[idx].dropped_item_oid;
-    drain(&mut stranger);
-
-    crate::game_loop::items::ground_items::pickup_ground_item(&mut world, 2, 6202, ground);
-    assert!(world.cursed_weapons[idx].is_dropped, "still on the ground");
-    assert!(has_sm(
-        &drain(&mut stranger),
-        sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1
-    ));
-    assert_eq!(
+    let wielded = |world: &World| {
         world
             .objects
             .get_component::<Player>(&6202)
             .unwrap()
-            .cursed_weapon_equipped_id,
-        0
-    );
+            .cursed_weapon_equipped_id
+    };
+
+    // At once, and in the last tick of the 15 s.
+    for wait in [0, 149] {
+        advance_ticks(&mut world, wait);
+        drain(&mut stranger);
+        crate::game_loop::items::ground_items::pickup_ground_item(&mut world, 2, 6202, ground);
+        assert!(world.cursed_weapons[idx].is_dropped, "still on the ground");
+        assert!(has_sm(
+            &drain(&mut stranger),
+            sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1
+        ));
+        assert_eq!(wielded(&world), 0);
+    }
+
+    advance_ticks(&mut world, 1);
+    crate::game_loop::items::ground_items::pickup_ground_item(&mut world, 2, 6202, ground);
+    assert!(!world.cursed_weapons[idx].is_dropped);
+    assert_eq!(wielded(&world), ZARICHE, "anyone's after 15 s");
 }
 
 // ---------------------------------------------------------------------------
@@ -348,15 +406,15 @@ fn macro_commands_are_cut_at_255_characters() {
     assert_eq!(s.chars().count(), 255);
 }
 
-/// `Player.removeSkill`'s cascade runs `deleteShortcut` per slot: one
-/// `ShortcutInit` per slot removed.
+/// `Player.removeSkill`'s cascade runs `deleteShortcut` per slot: every slot
+/// of that skill goes, with one `ShortcutInit` each; another skill's stays.
 #[test]
 fn removing_a_skill_resends_the_panel_per_slot() {
     use data::model::components::player::Shortcuts;
     use data::model::shortcut::{Shortcut, ShortcutType};
     let (mut world, _db, _l) = cast_test_world();
     let mut rx = ingame_caster(&mut world, 1, A, 0, 0);
-    for slot in [0, 1] {
+    for (slot, id) in [(0, 1177), (1, 1177), (2, 1015)] {
         world
             .objects
             .get_component_mut::<Shortcuts>(&A)
@@ -365,7 +423,7 @@ fn removing_a_skill_resends_the_panel_per_slot() {
                 slot,
                 page: 0,
                 kind: ShortcutType::Skill,
-                id: 1177,
+                id,
                 level: 1,
                 sub_level: 0,
                 character_type: 1,
@@ -375,6 +433,11 @@ fn removing_a_skill_resends_the_panel_per_slot() {
     drain(&mut rx);
     crate::game_loop::client::shortcuts::remove_skill_shortcuts(&mut world, A, 1177);
     assert_eq!(drain_count(&mut rx, opcodes::SHORT_CUT_INIT), 2);
+    let left: Vec<(i32, i32)> = player_shortcuts(&world, A)
+        .iter()
+        .map(|sc| (sc.slot, sc.id))
+        .collect();
+    assert_eq!(left, [(2, 1015)]);
 }
 
 // ---------------------------------------------------------------------------

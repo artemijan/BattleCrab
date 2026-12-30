@@ -490,30 +490,34 @@ fn teleport_out_unfreezes_and_tears_down() {
     }
 }
 
+/// A dropped connection leaves the fighter standing for `COMBAT_TIME` (nobody
+/// may log out of an event), and then he is gone from his team. The last one
+/// of a team forfeits the match, which ends 10 s later and not at the fight's
+/// own time.
 #[test]
 fn a_logout_that_empties_a_team_forfeits_the_match() {
+    use crate::game_loop::combat::COMBAT_STANCE_TICKS;
     let (mut world, _oids) = fighting_arena(4);
     let reds = world.events.tvt.red_team.clone();
+    let drop_out = |world: &mut World, player: i32| {
+        let client = crate::game_loop::helpers::client_for_player(world, player).unwrap();
+        on_disconnect(world, client);
+        advance_ticks(world, COMBAT_STANCE_TICKS);
+    };
 
     // First red leaves: red still has a member, no forfeit yet.
-    tvt::on_player_logout(&mut world, reds[0]);
-    assert!(
-        !world
-            .scheduler
-            .pending_tasks_for_test()
-            .contains(&ScheduledTask::TvtEndFight)
-            || world.events.tvt.red_team.len() == 1
-    );
-    // Second red leaves: red empty, blue not → forfeit arms an early EndFight.
-    tvt::on_player_logout(&mut world, reds[1]);
+    drop_out(&mut world, reds[0]);
+    assert_eq!(world.events.tvt.red_team, [reds[1]]);
+    assert!(!world.events.tvt.team_forfeit);
 
+    // Second red leaves: red empty, blue not → forfeit.
+    drop_out(&mut world, reds[1]);
     assert!(world.events.tvt.red_team.is_empty());
-    assert!(
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .contains(&ScheduledTask::TvtEndFight)
-    );
+    assert!(world.events.tvt.team_forfeit);
+    advance_ticks(&mut world, 99);
+    assert_eq!(world.events.tvt.phase, TvtPhase::Fighting);
+    advance_ticks(&mut world, 1);
+    assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
 }
 
 #[test]
@@ -545,7 +549,11 @@ fn a_full_event_with_a_winner_end_to_end() {
 /// bumps the generation so the pending ticks from the old chain go quiet.
 #[test]
 fn each_phase_arms_a_countdown_that_the_end_cancels() {
-    let (mut world, _oids) = started_with_players(4);
+    let (mut world, _oids) = started_with_players(3);
+    // The fourth is the one whose screen is read.
+    let mut rx = ingame_player(&mut world, 9, 300, 83425, 148585, -3406);
+    set_level(&mut world, 300, 85);
+    tvt::on_manager_event(&mut world, 9, 300, "Participate");
     tvt::teleport_to_arena(&mut world);
 
     let countdowns = |world: &World| {
@@ -561,14 +569,25 @@ fn each_phase_arms_a_countdown_that_the_end_cancels() {
     tvt::start_fight(&mut world);
     assert_eq!(countdowns(&world), 15, "the fight adds 10..1");
 
-    // A tick from the live chain shows its number; the seq bump at EndFight
-    // silences whatever is still queued.
-    let seq = world.events.tvt.countdown_seq;
+    // What a "7" of the chain `seq` puts on the screen when it comes due.
+    let mut shown = |world: &mut World, seq: u64| {
+        drain(&mut rx);
+        let task = ScheduledTask::TvtCountdown { seconds: 7, seq };
+        world.scheduler.schedule(world.tick + 1, task);
+        advance_ticks(world, 1);
+        drain(&mut rx)
+            .iter()
+            .filter(|p| is_ex(p, server_packets::opcodes::EX_SHOW_SCREEN_MESSAGE))
+            .filter(|p| contains_utf16(p, "7"))
+            .count()
+    };
+    let live = world.events.tvt.countdown_seq;
+    assert_eq!(shown(&mut world, live), 1);
+
     tvt::end_fight(&mut world);
-    assert_ne!(
-        world.events.tvt.countdown_seq, seq,
-        "ending the fight retires the chain"
-    );
+    assert_eq!(shown(&mut world, live), 0, "the old chain is quiet");
+    let live = world.events.tvt.countdown_seq;
+    assert_eq!(shown(&mut world, live), 1, "the arena still listens");
 }
 
 /// **The in-arena manager buffs and tops the participant up.** Java's
@@ -591,6 +610,27 @@ fn the_arena_manager_buffs_and_heals() {
         .first()
         .expect("an arena manager stands in the instance");
     world.objects.add_components(&player, LastFolkNpc(manager));
+    // The first melody everybody gets, and two classes' Harmonies.
+    const HORN_MELODY: i32 = 15642;
+    const KNIGHT_HARMONY: i32 = 15648;
+    const WARRIOR_HARMONY: i32 = 15649;
+    for (id, kind) in [
+        (HORN_MELODY, "MELODY"),
+        (KNIGHT_HARMONY, "HARMONY"),
+        (WARRIOR_HARMONY, "HARMONY"),
+    ] {
+        world.data.skill_data.insert_for_test(Skill {
+            id,
+            is_continuous: true,
+            abnormal_time: 1200,
+            abnormal_level: 1,
+            abnormal_type: kind.into(),
+            effects: vec![model::skill::effects::SkillEffect::StatModifier(
+                test_stat_modifier_effect(),
+            )],
+            ..Default::default()
+        });
+    }
     // Hurt them.
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&player) {
         v.cur_hp = 1.0;
@@ -621,8 +661,9 @@ fn the_arena_manager_buffs_and_heals() {
         1.0,
         "a fighting participant is refused"
     );
+    assert!(live_buffs(&world, player).is_empty());
 
-    // Out of combat: full top-up.
+    // Out of combat: the buffs of a fighter class and a full top-up.
     world.objects.add_components(
         &player,
         AttackState {
@@ -642,6 +683,9 @@ fn the_arena_manager_buffs_and_heals() {
         .get_component::<PlayerVitals>(&player)
         .unwrap();
     assert_eq!(pv.cur_cp, f64::from(pv.max_cp), "CP topped up");
+    let mut buffs = live_buffs(&world, player);
+    buffs.sort_unstable();
+    assert_eq!(buffs, [HORN_MELODY, WARRIOR_HARMONY]);
 }
 
 // ---------------------------------------------------------------------------

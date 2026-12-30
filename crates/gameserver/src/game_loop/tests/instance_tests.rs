@@ -458,14 +458,26 @@ fn empty_check_destroys_only_when_still_empty() {
 #[test]
 fn broadcast_is_scoped_to_the_instance() {
     let (mut world, _tx, _db, _l) = test_world();
-    let _rx_a = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
+    let mut rx_a = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
     let mut rx_b = ingame_player(&mut world, 2, 200, 1000, 1000, 0);
-    world.objects.add_components(&100, InstanceId(7)); // A alone in instance 7
+    let mut rx_c = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    // A and C share instance 7; B stays in the overworld.
+    world.objects.add_components(&100, InstanceId(7));
+    world.objects.add_components(&300, InstanceId(7));
+    for rx in [&mut rx_a, &mut rx_b, &mut rx_c] {
+        drain(rx);
+    }
 
     broadcast_to_others(&world, 100, &[0xAB, 0xCD]);
 
+    assert_eq!(
+        drain(&mut rx_c),
+        [vec![0xAB, 0xCD]],
+        "the other member of the instance hears it"
+    );
     assert!(
         drain(&mut rx_b).is_empty(),
         "an overworld player receives nothing from an instanced broadcaster"
     );
+    assert!(drain(&mut rx_a).is_empty(), "nor does the sender");
 }

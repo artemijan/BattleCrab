@@ -457,37 +457,23 @@ fn a_spiritshot_doubles_a_summons_magic_damage() {
     );
 }
 
-/// One cast, one shot: the charge does not carry to the next spell.
-#[test]
-fn a_summon_spiritshot_is_spent_by_one_cast() {
+/// A pet with a charged Beast Spiritshot and [`FOE`] selected casts a skill of
+/// `magic_type` to its end, with the auto-use switched off once the cast is
+/// under way so nothing recharges it. Whether the charge is still there.
+fn charge_left_after_a_cast(magic_type: i32) -> bool {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     register_beast_spiritshot(&mut world);
-    crate::game_loop::servitor::recharge_spiritshots(&mut world, pet_oid);
-
-    assert!(
-        crate::game_loop::servitor::uncharge_spiritshot(&mut world, pet_oid),
-        "spent by the first cast"
-    );
-    assert!(
-        !crate::game_loop::servitor::uncharge_spiritshot(&mut world, pet_oid),
-        "and not the second"
-    );
-}
-
-/// A physical skill does not burn a magic shot.
-#[test]
-fn a_physical_skill_does_not_spend_a_spiritshot() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    register_beast_spiritshot(&mut world);
-    crate::game_loop::servitor::recharge_spiritshots(&mut world, pet_oid);
-    add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
-
-    let physical = Skill {
+    add_test_npc(&mut world, FOE, 99_410, "Monster", 1, 60, 0, 0);
+    world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
+    let skill = Skill {
         id: 4080,
+        level: 1,
+        magic_type,
+        target_type: TargetType::Enemy,
+        cast_range: 600,
+        hit_time: 500,
         effects: vec![SkillEffect::MagicalDamage {
             power: 10.0,
             debuff_modifier: 1.0,
@@ -496,16 +482,44 @@ fn a_physical_skill_does_not_spend_a_spiritshot() {
         }],
         ..Default::default()
     };
-    effects::apply_skill_effects(&mut world, pet_oid, FOE, &physical);
+    world.data.skill_data.insert_for_test(skill.clone());
+    assert!(crate::game_loop::servitor::recharge_spiritshots(
+        &mut world, pet_oid
+    ));
 
+    assert!(crate::game_loop::servitor::summon_use_magic(
+        &mut world, OWNER, pet_oid, &skill, false, false
+    ));
+    assert!(world.objects.has_component::<Casting>(&pet_oid));
+    world
+        .objects
+        .get_component_mut::<Player>(&OWNER)
+        .unwrap()
+        .auto_shots
+        .clear();
+    advance_ticks(&mut world, 40);
     assert!(
-        world
-            .objects
-            .get_component::<model::components::combat::ChargedShots>(&pet_oid)
-            .unwrap()
-            .spiritshot,
-        "the magic shot is still charged"
+        !world.objects.has_component::<Casting>(&pet_oid),
+        "the cast is over"
     );
+    assert_eq!(owner_spiritshots(&world), 8, "charged once, two shots");
+    world
+        .objects
+        .get_component::<model::components::combat::ChargedShots>(&pet_oid)
+        .unwrap()
+        .spiritshot
+}
+
+/// One cast, one shot: the charge does not carry to the next spell.
+#[test]
+fn a_summon_spiritshot_is_spent_by_one_cast() {
+    assert!(!charge_left_after_a_cast(1));
+}
+
+/// A physical skill does not burn a magic shot.
+#[test]
+fn a_physical_skill_does_not_spend_a_spiritshot() {
+    assert!(charge_left_after_a_cast(0));
 }
 
 /// **The spiritshot path retires the toggle exactly like the soulshot one.**

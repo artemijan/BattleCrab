@@ -75,25 +75,44 @@ fn peace_zone_mode_two_switches_peace_zones_off_entirely() {
     }
 }
 
-/// Mode **1** exempts a siege participant and nobody else. Both halves are
-/// asserted: a non-participant in mode 1 must keep the peace flag, or the mode
+/// Mode **1** exempts a siege participant and nobody else: a clan registered
+/// for a siege that is running, wherever its member stands. A player of no
+/// clan, or one whose siege has not begun, keeps the peace flag, or the mode
 /// would just be mode 2 with extra steps.
 #[test]
 fn peace_zone_mode_one_exempts_only_siege_participants() {
-    let (mut world, ..) = test_world();
-    world.cfg.general.peace_zone_mode = 1;
-    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    const CLAN: i32 = 500;
+    for (clan, in_progress, expect_peace) in [
+        (0, true, true),
+        (CLAN + 1, true, true),
+        (CLAN, false, true),
+        (CLAN, true, false),
+    ] {
+        let (mut world, ..) = test_world();
+        world.cfg.general.peace_zone_mode = 1;
+        let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+        world
+            .objects
+            .get_component_mut::<Player>(&100)
+            .unwrap()
+            .clan_id = clan;
+        let mut siege = siege_with_attacker(1);
+        siege.add_clan(CLAN, data::model::siege::SiegeClanType::Defender);
+        siege.in_progress = in_progress;
+        world.sieges.insert(1, siege);
 
-    let masked = crate::game_loop::space::zones::apply_zone_config_for_test(
-        &world,
-        100,
-        (0, 0, 0),
-        ZoneKind::Peace.bit(),
-    );
-    assert!(
-        masked & ZoneKind::Peace.bit() != 0,
-        "a player in no siege keeps the peace flag under mode 1"
-    );
+        let masked = crate::game_loop::space::zones::apply_zone_config_for_test(
+            &world,
+            100,
+            (0, 0, 0),
+            ZoneKind::Peace.bit(),
+        );
+        assert_eq!(
+            masked & ZoneKind::Peace.bit() != 0,
+            expect_peace,
+            "clan {clan}, siege in progress: {in_progress}"
+        );
+    }
 }
 
 /// `JailIsPvp` (**False** here) turns the GM prison into a combat zone. The

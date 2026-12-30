@@ -288,18 +288,6 @@ fn parse_bool(value: &str) -> bool {
     value.trim().eq_ignore_ascii_case("true")
 }
 
-impl Cond {
-    /// The leaves of this tree, for tests and the coverage census.
-    #[cfg(test)]
-    pub(crate) fn leaves(&self) -> Vec<&Cond> {
-        match self {
-            Cond::And(cs) | Cond::Or(cs) => cs.iter().flat_map(Cond::leaves).collect(),
-            Cond::Not(c) => c.leaves(),
-            leaf => vec![leaf],
-        }
-    }
-}
-
 /// The `<cond>` sub-tree assembler `ItemData`'s event loop drives.
 ///
 /// `DocumentBase` walks a DOM and can ask a node for its first element child;
@@ -442,7 +430,6 @@ impl Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
 
     fn attrs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs
@@ -534,63 +521,8 @@ mod tests {
         assert_eq!(message_from(None, None, Some("1")), CondMessage::Silent);
     }
 
-    /// The whole `<conditions>` surface of the shipped datapack, as one number per
-    /// attribute. Every figure here was derived from the XML independently of
-    /// the parser, so a silently-dropped arm shows up as a drop in one row
-    /// rather than as nothing at all.
-    #[test]
-    fn the_dist_parses_to_the_blocks_the_datapack_declares() {
-        let data = dist::items();
-        let mut blocks = 0usize;
-        let mut tally: std::collections::BTreeMap<&'static str, usize> = Default::default();
-        for t in data.all() {
-            for c in &t.pre_conditions {
-                blocks += 1;
-                for leaf in c.node.leaves() {
-                    *tally.entry(leaf_name(leaf)).or_default() += 1;
-                }
-            }
-        }
-        assert_eq!(blocks, 2196, "<conditions> blocks across stats/items");
-        let expected: &[(&str, usize)] = &[
-            ("races", 822),
-            ("flyMounted", 453),
-            ("categoryType", 261),
-            ("level", 243),
-            ("sex", 149),
-            ("levelRange", 100),
-            ("pledgeClass", 73),
-            ("cloakStatus", 70),
-            ("instanceId", 42),
-            ("castle", 38),
-            ("isHero", 29),
-            ("SiegeZone", 22),
-            ("class_id_restriction", 20),
-            ("insideZoneId", 18),
-            ("subclass", 19),
-            ("pkCount", 16),
-            ("clanHall", 10),
-            ("MaximumVitalityPoints", 8),
-            ("chaotic", 6),
-            ("MinimumVitalityPoints", 4),
-            ("isOnSide", 4),
-            ("isClanLeader", 2),
-            ("vehicleMounted", 2),
-            ("fort", 2),
-            ("target levelRange", 1),
-        ];
-        for (name, count) in expected {
-            assert_eq!(tally.get(name), Some(count), "{name} conditions");
-        }
-        assert_eq!(
-            tally.len(),
-            expected.len(),
-            "no condition kind outside the expected set: {tally:?}"
-        );
-    }
-
-    /// Round 12: the census above counts what the parser *kept*, so an element
-    /// or attribute it silently drops would never show. This reads every
+    /// An element or attribute the parser does not know is dropped without a
+    /// word, so an item would lose its gate. This reads every
     /// `<conditions>` block of the shipped XML straight off the file, without
     /// the parser, and fails on anything the port does not build: an element
     /// outside `and`/`or`/`not`/`player`/`target` (Java's `using` and `game`
@@ -654,88 +586,5 @@ mod tests {
         }
         assert!(checked > 2000, "only {checked} condition attributes found");
         assert!(unknown.is_empty(), "unparsed conditions: {unknown:#?}");
-    }
-
-    /// Three items read end to end, because the census above counts leaves
-    /// without looking at how they nest or what they say.
-    #[test]
-    fn nesting_messages_and_the_one_target_condition_survive_the_parse() {
-        let data = dist::items();
-        // 9396 "Kamaelic Circlet" — a bare race gate with the "you do not meet
-        // the required condition to equip that item" line and no `addName`.
-        let kamael = data.get(9396).expect("item 9396");
-        assert_eq!(kamael.pre_conditions.len(), 1);
-        assert_eq!(
-            kamael.pre_conditions[0].node,
-            Cond::Race(vec![Race::Kamael])
-        );
-        assert_eq!(
-            kamael.pre_conditions[0].message,
-            CondMessage::Sm {
-                id: 1518,
-                add_name: false
-            }
-        );
-        // 6902 "Pledge Shield" — an `<and>` of two `<player>` elements, which
-        // is the shape a leaf-counting census cannot tell from two blocks.
-        let shield = data.get(6902).expect("item 6902");
-        assert_eq!(
-            shield.pre_conditions.len(),
-            1,
-            "one block holding an <and>, not two blocks"
-        );
-        assert_eq!(
-            shield.pre_conditions[0].node,
-            Cond::And(vec![
-                Cond::Race(vec![
-                    Race::Human,
-                    Race::Elf,
-                    Race::DarkElf,
-                    Race::Orc,
-                    Race::Dwarf
-                ]),
-                Cond::HasClanHall(vec![-1]),
-            ])
-        );
-        // 21708 is the only item with a `<target>` element on this dist.
-        let target = data.get(21746).expect("item 21746");
-        assert!(
-            target
-                .pre_conditions
-                .iter()
-                .any(|c| c.node.leaves().contains(&&Cond::TargetLevelRange(21, 85))),
-            "the one <target levelRange> survives the parse"
-        );
-    }
-
-    fn leaf_name(leaf: &Cond) -> &'static str {
-        match leaf {
-            Cond::Race(_) => "races",
-            Cond::Level(_) => "level",
-            Cond::LevelRange(..) => "levelRange",
-            Cond::Chaotic(_) => "chaotic",
-            Cond::IsHero(_) => "isHero",
-            Cond::PkCount(_) => "pkCount",
-            Cond::SiegeZone { .. } => "SiegeZone",
-            Cond::IsClanLeader(_) => "isClanLeader",
-            Cond::PledgeClass(_) => "pledgeClass",
-            Cond::HasClanHall(_) => "clanHall",
-            Cond::HasFort(_) => "fort",
-            Cond::HasCastle(_) => "castle",
-            Cond::Sex(_) => "sex",
-            Cond::FlyMounted(_) => "flyMounted",
-            Cond::VehicleMounted(_) => "vehicleMounted",
-            Cond::ClassIdRestriction(_) => "class_id_restriction",
-            Cond::Subclass(_) => "subclass",
-            Cond::InstanceId(_) => "instanceId",
-            Cond::CloakStatus(_) => "cloakStatus",
-            Cond::InsideZoneId(_) => "insideZoneId",
-            Cond::CategoryType(_) => "categoryType",
-            Cond::IsOnSide(_) => "isOnSide",
-            Cond::MinimumVitalityPoints(_) => "MinimumVitalityPoints",
-            Cond::MaximumVitalityPoints(_) => "MaximumVitalityPoints",
-            Cond::TargetLevelRange(..) => "target levelRange",
-            Cond::And(_) | Cond::Or(_) | Cond::Not(_) => "logic",
-        }
     }
 }

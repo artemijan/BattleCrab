@@ -295,12 +295,14 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
 #[test]
 fn a_terrain_object_cannot_be_selected() {
     let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let mut out = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world
         .data
         .npc_data
         .insert_for_test(template(43005, "TerrainObject"));
     add_test_npc(&mut world, NPC_OID, 43005, "TerrainObject", 20, 30, 0, 0);
+
+    drain(&mut out);
 
     handle_action(&mut world, CID, &action_body(NPC_OID, 0));
 
@@ -308,5 +310,9 @@ fn a_terrain_object_cannot_be_selected() {
         crate::game_loop::combat::target::current(&world, PLAYER),
         None,
         "nothing selected"
+    );
+    assert!(
+        drain_count(&mut out, server_packets::opcodes::ACTION_FAIL) > 0,
+        "the click is answered"
     );
 }

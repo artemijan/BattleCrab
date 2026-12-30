@@ -86,18 +86,27 @@ impl AutoPotionsConfig {
 mod tests {
     use super::*;
 
+    /// The order of the ids is a preference ranking, so it has to survive the
+    /// parse, and each pool reads its own keys.
     #[test]
-    fn dist_values_load() {
-        let cfg = AutoPotionsConfig::load_from(crate::DIST_GAME);
-        assert!(!cfg.enabled, "AutoPotionsEnabled = false");
-        assert!(!cfg.in_olympiad, "and off during a match");
-        assert_eq!(cfg.minimum_level, 1);
-        assert!(cfg.hp.enabled && cfg.cp.enabled && cfg.mp.enabled);
-        assert_eq!(cfg.hp.percentage, 70);
-        assert_eq!(cfg.mp.percentage, 70);
-        // The order is a preference ranking, so it has to survive the parse.
-        assert_eq!(cfg.hp.item_ids, vec![1540, 1539, 1061, 1060]);
-        assert_eq!(cfg.cp.item_ids, vec![5592, 5591]);
-        assert_eq!(cfg.mp.item_ids, vec![728]);
+    fn each_pool_keeps_its_item_ids_in_file_order() {
+        let cfg = AutoPotionsConfig::from_parser(&PropertiesParser::from_content(
+            "AutoPotions.ini",
+            "AutoHpEnabled = True\nAutoHpPercentage = 70\nAutoHpItemIds = 30, 10,x,20\n\
+             AutoCpPercentage = 60\nAutoCpItemIds = 5,4\n\
+             AutoMpPercentage = 50\nAutoMpItemIds = 9\n",
+        ));
+        assert_eq!(
+            cfg.hp.item_ids,
+            vec![30, 10, 20],
+            "file order, junk skipped"
+        );
+        assert_eq!(cfg.cp.item_ids, vec![5, 4]);
+        assert_eq!(cfg.mp.item_ids, vec![9]);
+        assert_eq!(
+            (cfg.hp.percentage, cfg.cp.percentage, cfg.mp.percentage),
+            (70, 60, 50)
+        );
+        assert!(cfg.hp.enabled && !cfg.cp.enabled && !cfg.mp.enabled);
     }
 }

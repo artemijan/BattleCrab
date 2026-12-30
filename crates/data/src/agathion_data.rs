@@ -123,20 +123,65 @@ impl AgathionData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::item_data::template::ItemTemplate;
+    use crate::model::skill::Skill;
+
+    /// Charms 1 and 2 are items; the skills are 10 (levels 1 and 2) and 20.
+    fn parse(content: &str) -> AgathionData {
+        let item = |item_id| ItemTemplate {
+            item_id,
+            ..ItemTemplate::for_test()
+        };
+        let items = ItemData::from_templates(vec![item(1), item(2)]);
+        let mut skills = SkillData::empty();
+        for (id, level) in [(10, 1), (10, 2), (20, 1)] {
+            skills.insert_for_test(Skill {
+                id,
+                level,
+                ..Default::default()
+            });
+        }
+        let mut data = AgathionData::default();
+        data.parse(content, &items, &skills);
+        data
+    }
 
     #[test]
-    fn the_dist_files_every_charm_and_enchant() {
-        let dist = crate::DIST_GAME;
-        let d = AgathionData::load_from(dist, crate::dist::items(), crate::dist::skills());
-        assert_eq!(d.skills.len(), 380);
-        // Virgo Agathion Charm: the main skill steps every few enchants, the
-        // sub skill every enchant.
-        let virgo = d.skills(48048).unwrap();
-        assert_eq!(virgo.main_skills(0), &[(35057, 1)]);
-        assert_eq!(virgo.sub_skills(0), &[(35045, 1)]);
-        assert_eq!(virgo.main_skills(10), &[(35057, 4)]);
-        assert_eq!(virgo.sub_skills(10), &[(35045, 11)]);
-        assert!(virgo.main_skills(11).is_empty());
-        assert!(d.skills(57).is_none());
+    fn each_enchant_has_its_own_skills() {
+        let data = parse(
+            r#"<list>
+            <agathion id="1" enchant="0" mainSkill="10,1;20,1" subSkill="20,1" />
+            <agathion id="1" enchant="5" mainSkill="10,2" />
+            <agathion id="9" enchant="0" mainSkill="10,1" />
+            </list>"#,
+        );
+        let charm = data.skills(1).unwrap();
+        assert_eq!(charm.main_skills(0), [(10, 1), (20, 1)]);
+        assert_eq!(charm.sub_skills(0), [(20, 1)]);
+        assert_eq!(charm.main_skills(5), [(10, 2)]);
+        assert!(charm.sub_skills(5).is_empty());
+        // An enchant with no line grants nothing, not the step below.
+        assert!(charm.main_skills(4).is_empty());
+        assert!(data.skills(9).is_none(), "no such item");
+    }
+
+    /// Java's two `return`s: a bad main skill files nothing, a bad sub skill
+    /// keeps the main list only for a charm that already had a line.
+    #[test]
+    fn an_unknown_skill_abandons_the_line_where_it_stands() {
+        let data = parse(
+            r#"<list>
+            <agathion id="1" enchant="0" mainSkill="10,1" subSkill="20,1" />
+            <agathion id="1" enchant="1" mainSkill="99,1" subSkill="20,1" />
+            <agathion id="1" enchant="2" mainSkill="10,2" subSkill="99,1" />
+            <agathion id="2" enchant="0" mainSkill="10,1" subSkill="99,1" />
+            </list>"#,
+        );
+        let charm = data.skills(1).unwrap();
+        assert!(charm.main_skills(1).is_empty());
+        assert!(charm.sub_skills(1).is_empty());
+        assert_eq!(charm.main_skills(2), [(10, 2)]);
+        assert!(charm.sub_skills(2).is_empty());
+        assert!(data.skills(2).is_none(), "its first line was the bad one");
     }
 }

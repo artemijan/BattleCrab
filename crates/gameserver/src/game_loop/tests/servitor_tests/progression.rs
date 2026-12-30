@@ -331,12 +331,7 @@ fn a_pets_stats_come_from_the_pet_table_not_the_npc_template() {
         .get_component::<Vitals>(&pet_oid)
         .unwrap()
         .max_hp;
-    let template_hp = world.data.npc_data.get(WOLF_NPC).unwrap().base_hp_max;
-    assert_ne!(
-        max_hp as f64, template_hp,
-        "the NPC template's HP ({template_hp}) must not be what the pet uses"
-    );
-    assert!(max_hp > 0, "and the pet has real HP ({max_hp})");
+    assert_eq!(max_hp, 100, "the pet row's HP, not the template's 300");
 }
 
 /// The point of the whole slice: levelling has to make the pet *stronger*.
@@ -471,10 +466,7 @@ fn a_missing_stat_row_falls_back_to_the_npc_template() {
         .get_component::<Vitals>(&pet_oid)
         .unwrap()
         .max_hp;
-    assert!(
-        max_hp > 0,
-        "fell back to the template instead of zeroing the pet"
-    );
+    assert_eq!(max_hp, 300, "the NPC template's HP");
 }
 
 // ---------------------------------------------------------------------------
@@ -757,13 +749,16 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
 }
 
 /// The gates: too low a level, the wrong species, no pet out, and a dead pet
-/// are each refused — with Java's `evolve_no.htm`, no system message.
+/// are each refused with Java's `evolve_no.htm`. Only the dead pet, which Java
+/// calls an exploit attempt, also earns a warning line and a kick.
 #[test]
 fn the_evolve_gates_refuse_and_change_nothing() {
     let (mut world, ..) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
+    world.data.root = data::DIST_GAME.to_string();
+    let refusal = dist_page("data/html/petmanager/evolve_no.htm", NPC_OID + 30);
 
     let held = |w: &World| {
         w.objects
@@ -775,6 +770,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     // No pet out at all.
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "nothing handed out");
+    assert_eq!(served_html(&mut rx).as_ref(), Some(&refusal), "no pet out");
 
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
@@ -785,6 +781,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "one level short is still short");
     assert!(pet_of(&world, OWNER).is_some(), "and the pet is still out");
+    assert_eq!(served_html(&mut rx).as_ref(), Some(&refusal), "level 54");
 
     // Right level, wrong button: `evolve 3` is the Baby Buffalo line. The
     // buffalo has to *exist* in pet data, or the refusal would come from the
@@ -845,6 +842,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
         0,
         "…and no improved buffalo collar either"
     );
+    assert_eq!(served_html(&mut rx).as_ref(), Some(&refusal), "a wolf");
 
     // Dead pet — Java calls this an exploit attempt.
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet) {
@@ -855,8 +853,14 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     assert_eq!(held(&world), 0, "a dead pet cannot evolve");
     // The exploit attempt punishes: the immediate warning line (S1_2) is
     // the only system message, and the kick lands 5 s later.
+    let pkts = drain(&mut rx);
+    assert!(
+        pkts.iter()
+            .any(|p| decode_npc_html(p).as_ref() == Some(&refusal)),
+        "a dead pet"
+    );
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE),
         vec![server_packets::sm_ids::S1_2]
     );
     advance_ticks(&mut world, 51);

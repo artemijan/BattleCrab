@@ -70,19 +70,35 @@ impl RouteData {
         let Ok(content) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
+        let data = Self::parse_str(&content);
+        info!(
+            "RouteData: Loaded {} walking routes for {} NPCs.",
+            data.routes.len(),
+            data.by_npc.len()
+        );
+        data
+    }
+
+    fn parse_str(content: &str) -> Self {
         let mut routes: Vec<WalkRoute> = Vec::new();
         let mut by_npc: FxHashMap<i32, FxHashMap<(i32, i32, i32), usize>> = FxHashMap::default();
         let mut cur: Option<WalkRoute> = None;
 
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             let e = match event {
                 Event::Start(e) | Event::Empty(e) => e,
                 Event::End(e) => {
                     if e.name().as_ref() == "route"
                         && let Some(r) = cur.take()
-                        && !r.nodes.is_empty()
                     {
-                        routes.push(r);
+                        if r.nodes.is_empty() {
+                            // Its targets walk nothing, rather than the next route.
+                            for points in by_npc.values_mut() {
+                                points.retain(|_, &mut idx| idx < routes.len());
+                            }
+                        } else {
+                            routes.push(r);
+                        }
                     }
                     continue;
                 }
@@ -140,16 +156,7 @@ impl RouteData {
             }
         }
 
-        // Drop attachments whose route was discarded (empty node list).
-        for points in by_npc.values_mut() {
-            points.retain(|_, &mut idx| idx < routes.len());
-        }
         by_npc.retain(|_, points| !points.is_empty());
-        info!(
-            "RouteData: Loaded {} walking routes for {} NPCs.",
-            routes.len(),
-            by_npc.len()
-        );
         Self { routes, by_npc }
     }
 
@@ -198,46 +205,80 @@ fn attr_i(e: &quick_xml::events::BytesStart, key: &str) -> i32 {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
+    /// One npc id walks a different route from each spawn point; a target
+    /// missing a coordinate is skipped, and attribute names match in any case.
+    #[test]
+    fn a_route_is_chosen_by_the_spawn_point() {
+        let d = RouteData::parse_str(
+            r#"<routes>
+                <route name="patrol" repeat="true" repeatStyle="back">
+                    <target id="1" spawnX="10" spawnY="20" spawnZ="30" />
+                    <target id="2" spawnX="10" spawnY="20" />
+                    <point X="1" Y="2" Z="3" delay="4" run="true" string="Halt!" />
+                    <point x="5" y="6" z="7" />
+                </route>
+                <route name="tour" repeat="false" repeatStyle="cycle">
+                    <target id="1" spawnX="11" spawnY="21" spawnZ="31" />
+                    <point X="8" Y="9" Z="10" />
+                </route>
+            </routes>"#,
+        );
+        assert!(d.is_targeted(1));
+        assert!(!d.is_targeted(2), "its target has no z");
+
+        let (idx, patrol) = d.route_for_spawn(1, (10, 20, 30)).expect("patrol");
+        assert_eq!(
+            (idx, patrol.name.as_str(), patrol.repeat),
+            (0, "patrol", true)
+        );
+        let [first, second] = patrol.nodes.as_slice() else {
+            panic!("two nodes, got {}", patrol.nodes.len());
+        };
+        assert_eq!((first.x, first.y, first.z, first.delay), (1, 2, 3, 4));
+        assert!(first.run);
+        assert_eq!(first.chat, "Halt!");
+        assert_eq!((second.x, second.y, second.z, second.delay), (5, 6, 7, 0));
+        assert!(!second.run && second.chat.is_empty());
+
+        let (_, tour) = d.route_for_spawn(1, (11, 21, 31)).expect("tour");
+        assert_eq!(tour.name, "tour");
+        assert!(!tour.repeat);
+        assert!(d.route_for_spawn(1, (0, 0, 0)).is_none());
+    }
 
     #[test]
-    fn loads_real_dist_routes() {
-        let d = RouteData::load_from(DIST);
-        assert_eq!(
-            d.routes.len(),
-            197,
-            "expected the dist's 197 walking routes"
+    fn repeat_styles_follow_javas_names() {
+        for (name, style) in [
+            ("back", RepeatStyle::GoBack),
+            ("cycle", RepeatStyle::GoFirst),
+            ("conveyor", RepeatStyle::TeleportFirst),
+            ("random", RepeatStyle::Random),
+            ("none", RepeatStyle::None),
+        ] {
+            let d = RouteData::parse_str(&format!(
+                r#"<route name="r" repeatStyle="{name}"><point X="1" Y="1" Z="1" /></route>"#
+            ));
+            assert_eq!(d.routes[0].repeat_style, style, "{name}");
+        }
+    }
+
+    /// A route without points is dropped, and so is the target that names it:
+    /// it must not fall to the route that follows.
+    #[test]
+    fn the_target_of_an_empty_route_walks_nothing() {
+        let d = RouteData::parse_str(
+            r#"<routes>
+                <route name="empty" repeatStyle="none">
+                    <target id="1" spawnX="10" spawnY="20" spawnZ="30" />
+                </route>
+                <route name="tour" repeatStyle="none">
+                    <target id="2" spawnX="10" spawnY="20" spawnZ="30" />
+                    <point X="1" Y="1" Z="1" />
+                </route>
+            </routes>"#,
         );
-        // 61 target ids. One, 80000 (`FPC_Giran_Evi`), has no npc template:
-        // Java skips it at load, here it is kept and simply never spawns.
-        assert_eq!(d.attached_npcs(), 61);
-        assert!(d.is_targeted(22857));
-        assert!(!d.is_targeted(20001));
-
-        // Knoriks 22857 walks a different route from each spawn point:
-        // knoriks_01 from (140633, 114472, -3725), knoriks_06 from
-        // (146901, 116472, -3698).
-        let (_, k1) = d
-            .route_for_spawn(22857, (140633, 114472, -3725))
-            .expect("knoriks_01 spawn point");
-        assert_eq!(k1.name, "knoriks_01");
-        assert_eq!(k1.repeat_style, RepeatStyle::GoBack);
-        assert!(k1.repeat);
-        assert_eq!(k1.nodes.len(), 7);
-        let (_, k6) = d
-            .route_for_spawn(22857, (146901, 116472, -3698))
-            .expect("knoriks_06 spawn point");
-        assert_eq!(k6.name, "knoriks_06");
-        assert_eq!(k6.repeat_style, RepeatStyle::GoFirst);
-        assert_eq!(k6.nodes.len(), 29);
-        // A spawn point no target names walks nothing.
-        assert!(d.route_for_spawn(22857, (0, 0, 0)).is_none());
-
-        // `back` 152, `cycle` 23, `conveyor` 4, and 18 `none`.
-        let by = |s: RepeatStyle| d.routes.iter().filter(|r| r.repeat_style == s).count();
-        assert_eq!(by(RepeatStyle::GoBack), 152);
-        assert_eq!(by(RepeatStyle::GoFirst), 23);
-        assert_eq!(by(RepeatStyle::TeleportFirst), 4);
-        assert_eq!(by(RepeatStyle::None), 18);
+        assert_eq!(d.routes.len(), 1);
+        assert!(d.route_for_spawn(2, (10, 20, 30)).is_some());
+        assert!(d.route_for_spawn(1, (10, 20, 30)).is_none());
     }
 }

@@ -696,10 +696,57 @@ fn the_mentoring_skills_and_buffs_are_never_saved() {
     );
 }
 
+/// The Mentor Guide's exchange: an awakened player of level 85 gives one
+/// Mentee Certificate for 40 Diplomas. Whoever misses any of the three gets
+/// the refusal page and keeps what they have.
 #[test]
 fn the_mentor_guide_trades_a_certificate_for_diplomas() {
-    use crate::game_loop::quests::QuestScript;
-    let s = crate::scripts::ai::others::mentor_guide::MentorGuide;
-    assert_eq!(s.first_talk_npcs(), &[33587]);
-    assert_eq!(s.html_dir(), "ai/others/MentorGuide");
+    const GUIDE: i32 = 900_001;
+    const CERTIFICATE: i32 = 33800;
+    const DIPLOMA: i32 = 33805;
+    for (certificates, level, class_id, traded) in [
+        (2, 85, AWAKENED_CLASS, true),
+        (0, 85, AWAKENED_CLASS, false),
+        (2, 84, AWAKENED_CLASS, false),
+        (2, 85, 88, false),
+    ] {
+        let case = format!("{certificates} certificates, level {level}, class {class_id}");
+        let (mut world, _db_rx, _link_rx) = quest_test_world();
+        world
+            .data
+            .categories
+            .insert_for_test("SIXTH_CLASS_GROUP", &[AWAKENED_CLASS]);
+        add_quest_items(
+            &mut world,
+            &[
+                (CERTIFICATE, "Mentee Certificate", false),
+                (DIPLOMA, "Diploma", false),
+            ],
+        );
+        add_test_npc(&mut world, GUIDE, 33587, "Folk", 5, 20, 0, 0);
+        let mut rx = ingame_player(&mut world, MENTOR_CID, MENTOR, 0, 0, 0);
+        set_class_and_level(&mut world, MENTOR, class_id, level);
+        if certificates > 0 {
+            inventory::add_inventory_item(&mut world, MENTOR, CERTIFICATE, certificates);
+        }
+        // The guide's first page, then the button on its third.
+        first_talk(&mut world, MENTOR, GUIDE);
+        drain(&mut rx);
+        handle_request_bypass_to_server(
+            &mut world,
+            MENTOR_CID,
+            &bypass_body("Script MentorGuide exchange"),
+        );
+
+        let (left, diplomas) = if traded {
+            (certificates - 1, 40)
+        } else {
+            (certificates, 0)
+        };
+        assert_eq!(item_count(&world, MENTOR, CERTIFICATE), left, "{case}");
+        assert_eq!(item_count(&world, MENTOR, DIPLOMA), diplomas, "{case}");
+        let page = served_any_html(&mut rx);
+        let refusal = dist_page("data/scripts/ai/others/MentorGuide/33587-04.htm", GUIDE);
+        assert_eq!(page, (!traded).then_some(refusal), "{case}");
+    }
 }

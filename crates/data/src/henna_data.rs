@@ -275,55 +275,62 @@ impl HennaData {
 mod tests {
     use super::*;
 
-    fn load() -> HennaData {
-        HennaData::load_from(&format!("{}/../../dist/game/", env!("CARGO_MANIFEST_DIR")))
-    }
-
-    /// Salvation's fields: `isPremium`, the dye skills and the duration.
-    #[test]
-    fn reads_premium_dyes_and_their_skills() {
-        let data = load();
-        let human = data.get(500).expect("dye_human");
-        assert!(human.is_premium);
-        assert_eq!(human.duration, 10080);
-        assert_eq!(human.skills, [(21358, 1), (21402, 1)]);
-        assert!(!data.get(1).unwrap().is_premium);
-        let premium = (0..=2000)
-            .filter_map(|id| data.get(id))
-            .filter(|h| h.is_premium)
-            .count();
-        assert_eq!(premium, 21);
+    fn parse(content: &str) -> HennaData {
+        let mut data = HennaData::default();
+        data.parse(content);
+        data
     }
 
     #[test]
-    fn loads_real_dist_hennas() {
-        let data = load();
-        // 462 `<henna>` elements, 461 distinct dye ids (a later duplicate
-        // replaces the earlier one, as Java's map put does).
-        assert_eq!(data.len(), 461);
-
-        // dye 1 (dye_s1c3_d): STR +1, CON -3, item 4445, wear 10/37000, cancel 5/7400.
-        let h = data.get(1).expect("henna 1");
-        assert_eq!(h.dye_item_id, 4445);
-        assert_eq!(h.str_, 1);
-        assert_eq!(h.con, -3);
-        assert_eq!(h.dex, 0);
-        assert_eq!(h.wear_count, 10);
-        assert_eq!(h.wear_fee, 37000);
-        assert_eq!(h.cancel_count, 5);
-        assert_eq!(h.cancel_fee, 7400);
-        assert!(h.is_allowed_class(11), "Human Wizard allowed");
-        assert!(
-            !h.is_allowed_class(0),
-            "Human Fighter not in this dye's list"
+    fn a_dye_takes_its_elements_or_their_defaults() {
+        let data = parse(
+            r#"<list>
+            <henna dyeId="5" dyeItemId="50" isPremium="true">
+                <stats str="1" con="-3" luc="2" />
+                <wear count="10" fee="37000" /><cancel count="5" fee="7400" />
+                <duration time="60" />
+                <skill id="70" level="1" /><skill id="71" level="2" />
+                <classId>11</classId><classId>12</classId>
+            </henna>
+            <henna dyeId="1" dyeItemId="10"><stats str="4" /><classId>11</classId></henna>
+            <henna dyeId="2"><classId>11</classId></henna>
+            </list>"#,
         );
+        assert_eq!(data.len(), 2, "a dye needs its item");
+        let dye = data.get(5).unwrap();
+        assert_eq!((dye.str_, dye.con, dye.dex), (1, -3, 0));
+        assert_eq!(dye.base_stat(BaseStat::Luc), 2);
+        assert_eq!((dye.wear_count, dye.wear_fee), (10, 37_000));
+        assert_eq!((dye.cancel_count, dye.cancel_fee), (5, 7_400));
+        assert_eq!(dye.skills, [(70, 1), (71, 2)]);
+        assert!(dye.is_premium);
+        assert_eq!(dye.duration, 60);
+        let plain = data.get(1).unwrap();
+        assert!(!plain.is_premium);
+        assert_eq!(plain.duration, -1, "permanent");
 
-        // dye 366 (dye_luc1_w): LUC +1 and nothing else.
-        let luc = data.get(366).expect("henna 366");
-        assert_eq!((luc.luc, luc.cha, luc.str_), (1, 0, 0));
-        assert_eq!(luc.base_stat(BaseStat::Luc), 1);
+        let dyes = |class| -> Vec<i32> {
+            let list = data.list_for_class(class);
+            list.iter().map(|h| h.dye_id).collect()
+        };
+        assert_eq!(dyes(11), [1, 5], "by dye id");
+        assert_eq!(dyes(12), [5]);
+        assert!(dyes(0).is_empty());
 
-        // The class filter returns only allowed dyes.
-        assert!(data.list_for_class(11).iter().any(|h| h.dye_id == 1));
+        let sums = data.stat_sums(&[Some(5), None, Some(1), Some(999)]);
+        assert_eq!((sums.str_, sums.con, sums.luc), (5, -3, 2));
+    }
+
+    #[test]
+    fn a_later_dye_replaces_the_earlier_one() {
+        let data = parse(
+            r#"<list>
+            <henna dyeId="1" dyeItemId="10"><stats str="1" con="1" /><classId>11</classId></henna>
+            <henna dyeId="1" dyeItemId="20"><stats str="2" /><classId>12</classId></henna>
+            </list>"#,
+        );
+        let dye = data.get(1).unwrap();
+        assert_eq!((dye.dye_item_id, dye.str_, dye.con), (20, 2, 0));
+        assert_eq!(dye.wear_classes, [12]);
     }
 }

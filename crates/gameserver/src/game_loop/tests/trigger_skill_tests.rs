@@ -209,7 +209,9 @@ fn a_hit_below_min_damage_does_not_fire() {
     );
 }
 
-/// `chance == 0` is Java's explicit early bail, distinct from "rolled and lost".
+/// `chance == 0` is Java's explicit early bail, distinct from "rolled and
+/// lost": `Rnd.get(100) > chance` alone would let a roll of 0 through, as it
+/// does for a chance of 1.
 #[test]
 fn a_zero_chance_trigger_never_fires() {
     let (mut world, _db, _l) = trigger_world();
@@ -219,14 +221,23 @@ fn a_zero_chance_trigger_never_fires() {
     know(&mut world, PLAYER);
 
     // 1-damage hits: the dummy has 100 HP, and a corpse fires nothing.
-    for _ in 0..20 {
-        hit(&mut world, 1, false);
-    }
+    world.force_rolls([0; 16]);
+    hit(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "chance 0 never fires");
+
+    install(&mut world, a_trigger(1, false));
+    world.clear_forced_rolls();
+    world.force_rolls([0; 16]);
+    hit(&mut world, 1, false);
+    assert!(
+        triggered(&world, PLAYER),
+        "the same roll wins a chance of 1"
+    );
 }
 
 /// The refresh guard: Java re-casts only when the buff is absent or at a lower
-/// level, so a trigger that is already up is not spammed on every swing.
+/// level, so a trigger that is already up is not renewed by every swing: its
+/// 60 s run out on time, and the next hit after that fires it again.
 #[test]
 fn an_already_active_trigger_is_not_recast() {
     let (mut world, _db, _l) = trigger_world();
@@ -234,17 +245,31 @@ fn an_already_active_trigger_is_not_recast() {
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 5, 40, 0, 0);
     install(&mut world, a_trigger(100, false));
     know(&mut world, PLAYER);
+    let expiry = |world: &World| {
+        world
+            .objects
+            .get_component::<Buffs>(&PLAYER)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == TRIGGERED))
+            .map(|e| e.expires_at_tick)
+    };
 
     hit(&mut world, 1, false);
-    let after_first = pbuffs(&world, PLAYER);
+    let first = expiry(&world);
+    assert_eq!(first, Some(world.tick + 600), "the buff landed for 60 s");
     // 1-damage hits keep the 100 HP dummy alive for all of them.
     for _ in 0..5 {
+        advance_ticks(&mut world, 20);
         hit(&mut world, 1, false);
     }
-    let after_many = pbuffs(&world, PLAYER);
+    assert_eq!(expiry(&world), first, "the hits did not renew it");
+
+    advance_ticks(&mut world, 500);
+    assert_eq!(expiry(&world), None, "it ran out on time");
+    hit(&mut world, 1, false);
     assert_eq!(
-        after_first, after_many,
-        "the buff is not re-applied while it is already up"
+        expiry(&world),
+        Some(world.tick + 600),
+        "once it is gone, a hit fires it again"
     );
 }
 

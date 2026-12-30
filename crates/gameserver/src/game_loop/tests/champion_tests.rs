@@ -549,47 +549,36 @@ const LOOTER_CID: u32 = 3;
 
 /// The two halves of `calculateDrops`' champion arithmetic, end to end on the
 /// fixture mob: the adena amount is multiplied, and `ChampionRewardItems` is
-/// appended on top of whatever was rolled.
+/// appended on top of whatever was rolled. `ChampionAdenasRewardsAmount` rides
+/// only a per-item adena rate; without one the flat `ChampionRewardsAmount`
+/// applies.
 #[test]
 fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, LOOTER_CID, LOOTER, 0, 0);
     world.cfg.champion = champion_on();
-
     let t = world.data.npc_data.get(40001).unwrap().clone();
 
-    // Plain kill: gap gate + chance roll both forced to pass.
-    world.force_rolls([0, 0]);
-    let plain = crate::game_loop::death::roll_drops_for_test(&mut world, &t, LOOTER);
-    let plain_adena = plain
-        .iter()
-        .find(|(id, _)| *id == ADENA)
-        .map(|(_, c)| *c)
-        .expect("the fixture mob drops adena");
+    for (by_id_rate, multiplier) in [(Some(2.0), 10), (None, 5)] {
+        world.cfg.rates.drop_amount_by_id = by_id_rate.map(|r| (ADENA, r)).into_iter().collect();
 
-    // Champion kill: same two rolls, plus the reward-item suppression roll.
-    // The mob (level 1 fixture) is below the level-40 looter, and
-    // `ChampionRewardLowerLvlItemChance = 0`, so nothing suppresses the item.
-    world.force_rolls([0, 0, 50]);
-    let champ = crate::game_loop::death::roll_champion_drops_for_test(&mut world, &t, LOOTER);
-    let champ_adena = champ
-        .iter()
-        .find(|(id, _)| *id == ADENA)
-        .map(|(_, c)| *c)
-        .expect("a champion still drops its adena");
+        // The gap gate and the chance roll both forced to pass. The amount is
+        // fixed (min == max), and mob and looter are both level 5, so the
+        // reward item rolls nothing.
+        world.force_rolls([0, 0]);
+        let plain = crate::game_loop::death::roll_drops_for_test(&mut world, &t, LOOTER);
+        world.force_rolls([0, 0]);
+        let champ = crate::game_loop::death::roll_champion_drops_for_test(&mut world, &t, LOOTER);
 
-    assert!(
-        champ_adena > plain_adena,
-        "the champion adena multiplier applied ({champ_adena} vs {plain_adena})"
-    );
-    assert!(
-        champ.contains(&(6393, 1)),
-        "ChampionRewardItems appended: {champ:?}"
-    );
-    assert!(
-        !plain.contains(&(6393, 1)),
-        "…and only for a champion: {plain:?}"
-    );
+        let [(ADENA, plain_adena)] = plain[..] else {
+            panic!("a plain mob drops its adena alone: {plain:?}");
+        };
+        assert_eq!(
+            champ,
+            [(ADENA, plain_adena * multiplier), (6393, 1)],
+            "per-item adena rate {by_id_rate:?}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

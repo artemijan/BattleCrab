@@ -97,24 +97,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dist_values_load() {
-        let cfg = AutoPlayConfig::load_from(crate::DIST_GAME);
-        assert!(!cfg.enabled, "EnableAutoPlay = False");
-        assert!(cfg.potion && cfg.skill && cfg.item, "all three sub-panels");
-        assert!(!cfg.resume, "a logout stops the loop");
-        assert!(!cfg.assist_leader, "party assist ships off");
-        assert!(!cfg.premium_only, "AutoPlayPremium = False");
-        assert!(
-            cfg.disabled_skills.len() == 1 && cfg.disabled_skills.contains(&42),
-            "DisabledSkillIds = 42"
-        );
-        assert!(cfg.disabled_items.is_empty());
+    fn id_lists_skip_blanks_and_junk() {
+        let cfg = AutoPlayConfig::from_parser(&PropertiesParser::from_content(
+            "AutoPlay.ini",
+            "DisabledSkillIds = 42\nDisabledItemIds =\nIgnoredAutoPickItems = 10, x,, 20\n",
+        ));
+        assert_eq!(cfg.disabled_skills, FxHashSet::from_iter([42]), "one id");
+        assert!(cfg.disabled_items.is_empty(), "an empty value is no id");
         assert_eq!(
             cfg.ignored_pickup_items,
-            FxHashSet::from_iter([8190, 8689]),
-            "IgnoredAutoPickItems = 8190, 8689"
+            FxHashSet::from_iter([10, 20]),
+            "spaces trimmed, junk and blanks skipped"
         );
-        assert!(cfg.login_message.is_empty(), "no announcement configured");
     }
 
     /// The code defaults have to be **Java's**, not `bool::default()` — the

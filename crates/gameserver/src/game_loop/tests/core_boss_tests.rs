@@ -147,23 +147,35 @@ fn the_despawn_is_scheduled_rather_than_immediate() {
     crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
 
     crate::game_loop::npc::bosses::core_boss::on_core_killed(&mut world);
-    assert_eq!(
-        total_minions(&mut world),
-        19,
-        "still standing right after the kill"
-    );
+    advance_ticks(&mut world, 199);
+    assert_eq!(total_minions(&mut world), 19, "standing for 20 s yet");
+
+    advance_ticks(&mut world, 1);
+    assert_eq!(total_minions(&mut world), 0, "then gone");
 }
 
-/// An unrelated NPC is not treated as one of Core's minions.
+/// Only Core's own minions come back a minute after their death; another
+/// monster killed beside them does not.
 #[test]
 fn an_unrelated_npc_is_not_a_core_minion() {
-    assert!(
-        !crate::game_loop::npc::bosses::core_boss::is_core_minion(12077),
-        "a Wolf is not Core's add"
+    const GREMLIN: i32 = 40001;
+    let (mut world, _db, _l) = core_world();
+    crate::game_loop::npc::bosses::core_boss::on_core_spawned(&mut world, CORE_OID);
+    let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
+    let gremlin = CORE_OID + 1;
+    add_test_npc(
+        &mut world, gremlin, GREMLIN, "Monster", 5, 17_500, 109_900, -6_600,
     );
-    assert!(crate::game_loop::npc::bosses::core_boss::is_core_minion(
-        DEATH_KNIGHT
-    ));
+
+    for oid in [knight, gremlin] {
+        crate::game_loop::npc::death::npc_do_die(&mut world, oid, 0);
+    }
+    advance_ticks(&mut world, 599);
+    assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 9, "its corpse is gone");
+    advance_ticks(&mut world, 1);
+
+    assert_eq!(npc_count(&mut world, DEATH_KNIGHT), 10, "it is back");
+    assert_eq!(npc_count(&mut world, GREMLIN), 0, "the other is not");
 }
 
 // ---------------------------------------------------------------------------
@@ -231,20 +243,23 @@ fn dying_resets_the_intro() {
     assert_eq!(count_npc_say(&mut rx), 2, "the intro plays again next life");
 }
 
-/// Core's death lines are said.
+/// Core's death lines are said as it dies, in order: both of them and the
+/// empty one.
 #[test]
 fn core_says_its_death_lines() {
     let (mut world, _db, _l) = core_world();
     let mut rx = ingame_caster(&mut world, 1, 9980, 0, 0);
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 20, 0, 0);
-    while rx.try_recv().is_ok() {}
+    drain(&mut rx);
 
-    crate::game_loop::npc::bosses::core_boss::say_death_lines(&mut world, CORE_OID);
-    assert_eq!(
-        count_npc_say(&mut rx),
-        3,
-        "both death lines and the empty one"
-    );
+    crate::game_loop::npc::death::npc_do_die(&mut world, CORE_OID, 9980);
+
+    let mut said = drain(&mut rx);
+    said.retain(|p| p[0] == 0x30);
+    assert_eq!(said.len(), 3);
+    for (pkt, line) in said.iter().zip([1_000_004, 1_000_005, 18_568]) {
+        assert!(says(std::slice::from_ref(pkt), line), "NpcString {line}");
+    }
 }
 
 /// Core's body leaves two Teleportation Cubics for fifteen minutes, and their

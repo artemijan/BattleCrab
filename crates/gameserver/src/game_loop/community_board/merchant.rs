@@ -18,6 +18,9 @@ pub(super) fn do_multisell(
     command: &str,
     exchange: bool,
 ) {
+    if !world.cfg.community_board.enable_multisells {
+        return;
+    }
     let prefix = if exchange {
         "_bbsexcmultisell;"
     } else {
@@ -43,6 +46,9 @@ pub(super) fn do_multisell(
 /// dist (as it is in the Java datapack — the command is unreachable from the
 /// shipped htmls), so the window is skipped with a warn rather than NPE'ing.
 pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command: &str) {
+    if !world.cfg.community_board.enable_multisells {
+        return;
+    }
     let page = command.strip_prefix("_bbssell;").map(str::trim);
     render_merchant_page(world, client_id, object_id, page);
 

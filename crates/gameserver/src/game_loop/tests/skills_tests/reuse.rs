@@ -378,27 +378,33 @@ fn skill_reuse_cooldown_survives_relog() {
     );
 
     // The save captures it (config default = on) as an absolute systime.
+    let before = commons::util::now_millis();
     let save = build_save_data(&world, 3001).expect("save data");
+    let after = commons::util::now_millis();
     assert_eq!(save.skill_reuses.len(), 1);
     let row = save.skill_reuses[0];
     assert_eq!(
         (row.reuse_key, row.skill_level, row.reuse_delay),
         (1177, 3, 300_000)
     );
+    assert!(
+        (before + 50_000..=after + 50_000).contains(&row.systime_ms),
+        "ends 50 s from the save"
+    );
 
-    // Relog: a fresh bundle from a CharData carrying that row, restored against
-    // the current tick + wall clock.
+    // Relog: a fresh bundle from a CharData carrying that row, restored
+    // against the current tick and a clock 20 s after the save.
     let mut chr = dummy_char(3002, "Relog");
     chr.skill_reuses = vec![row];
     let mut bundle = Player::from_char(&world.data, &chr);
-    bundle.restore_reuses(&chr, world.tick, commons::util::now_millis());
+    bundle.restore_reuses(&chr, world.tick, row.systime_ms - 30_000);
 
     let restored = bundle.reuses.0.get(&1177).expect("cooldown restored");
     assert_eq!((restored.skill_level, restored.total_ms), (3, 300_000));
-    let remaining = restored.until_tick - world.tick;
-    assert!(
-        (498..=500).contains(&remaining),
-        "≈500 ticks left, got {remaining}"
+    assert_eq!(
+        restored.until_tick - world.tick,
+        300,
+        "the 20 s offline counted, 30 s are left"
     );
 
     // With the config off, nothing is persisted (and the DB rows get cleared).

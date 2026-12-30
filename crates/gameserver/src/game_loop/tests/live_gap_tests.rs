@@ -438,19 +438,32 @@ fn op_skill_matches_an_exact_level_on_the_casters_own_book() {
     assert!(refuses(&world, CASTER, &book, CASTER));
 }
 
-/// `OpCompanion` with `PET` wants an actual collar pet, not merely any target.
+/// `OpCompanion` with `PET` wants an actual collar pet: not a player, and not
+/// a servitor either.
 #[test]
 fn op_companion_pet_requires_a_pet_target() {
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
+    use super::servitor_tests::{OWNER, PANTHER, servitor_world, summoned_pet};
+    let (mut world, ..) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let mut scroll = instant(2179, SkillEffect::DispelAll);
     scroll.target_type = TargetType::Target;
     scroll.conditions = vec![SkillCondition::Companion {
         kind: CompanionKind::Pet,
     }];
     assert!(
-        refuses(&world, CASTER, &scroll, CASTER),
+        refuses(&world, OWNER, &scroll, OWNER),
         "a player is not a pet"
+    );
+    let pet = summoned_pet(&mut world);
+    assert!(!refuses(&world, OWNER, &scroll, pet), "the wolf is one");
+
+    let (mut world, ..) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let servitor = game_loop::servitor::summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0)
+        .expect("summoned");
+    assert!(
+        refuses(&world, OWNER, &scroll, servitor),
+        "a servitor is not a pet"
     );
 }
 

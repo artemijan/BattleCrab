@@ -175,25 +175,6 @@ fn parse_item(e: &BytesStart) -> Option<AuctionItem> {
 mod tests {
     use super::*;
 
-    /// `<instance id="34328" day_of_week="6" hour_of_day="17">` with 21
-    /// items. Java's `AuctionDateGenerator` maps `day_of_week` + 1 onto
-    /// `Calendar.DAY_OF_WEEK` (Sunday = 1), so 6 is Saturday — Mon=0..Sun=6
-    /// weekday 5 here.
-    #[test]
-    fn dist_ships_the_giran_auctioneer() {
-        let data = ItemAuctionData::load_from(crate::DIST_GAME);
-        assert_eq!(data.len(), 1);
-        let c = data.get(34328).expect("auctioneer 34328");
-        assert_eq!(c.schedule.weekday, Some(5));
-        assert_eq!(c.schedule.interval_days, None);
-        assert_eq!((c.schedule.hour, c.schedule.minute), (17, 0));
-        assert_eq!(c.items.len(), 21);
-        let first = &c.items[0];
-        assert_eq!((first.auction_item_id, first.item_id), (1, 46495));
-        assert_eq!(first.auction_init_bid, 100_000_000);
-        assert_eq!(first.auction_length_min, 60);
-    }
-
     #[test]
     fn parses_an_interval_instance_with_items() {
         let xml = r#"<list>

@@ -796,50 +796,46 @@ fn a_failed_chance_roll_leaves_the_mob_alone() {
 }
 
 /// The Timak leader calls in one private per successful roll, and stops at
-/// three (Java's `countSpawnedMinions() < 3`).
+/// three (Java's `countSpawnedMinions() < 3`) until one of them falls.
 #[test]
 fn timak_leader_calls_privates_one_at_a_time() {
     const LEADER: i32 = 20767;
-    const PRIVATE_A: i32 = 20768;
-    const PRIVATE_B: i32 = 20769;
+    /// One more kind than may stand at once.
+    const PRIVATES: [i32; 4] = [20768, 20769, 20770, 20771];
     let (mut world, _db, _l) = combat_test_world();
-    {
-        let mut t = data::npc_data::default_template(LEADER);
-        t.type_name = "Monster".into();
-        t.ai_params
-            .insert("SummonPrivateRate".to_string(), "100".to_string());
-        for npc_id in [PRIVATE_A, PRIVATE_B] {
-            t.minions.push(data::npc_data::MinionHolder {
-                npc_id,
-                count: 1,
-                group: "Privates".to_string(),
-            });
-        }
-        world.data.npc_data.insert_for_test(t);
-        for npc_id in [PRIVATE_A, PRIVATE_B] {
-            register_npc_kind(&mut world, npc_id, "Monster");
-        }
+    let mut t = data::npc_data::default_template(LEADER);
+    t.type_name = "Monster".into();
+    t.ai_params
+        .insert("SummonPrivateRate".to_string(), "100".to_string());
+    for npc_id in PRIVATES {
+        t.minions.push(data::npc_data::MinionHolder {
+            npc_id,
+            count: 1,
+            group: "Privates".to_string(),
+        });
+        register_npc_kind(&mut world, npc_id, "Monster");
     }
+    world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, NPC_OID, LEADER, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 8833, 60, 0, 0);
+    // Rate 100 always passes; the second roll picks the bark.
+    let swing = |world: &mut World| {
+        world.clear_forced_rolls();
+        world.force_rolls([0, 0]);
+        quests::notify_attack(world, 8833, NPC_OID, LEADER, None, false, 1.0);
+        PRIVATES.map(|npc_id| npc_count(world, npc_id))
+    };
 
-    // rate 100 always passes; the second roll picks the bark.
-    world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false, 1.0);
-    assert_eq!(npc_count(&mut world, PRIVATE_A), 1, "one private answered");
-    assert_eq!(
-        npc_count(&mut world, PRIVATE_B),
-        0,
-        "only one per swing — not the whole group"
-    );
+    assert_eq!(swing(&mut world), [1, 0, 0, 0], "one, not the whole group");
+    assert_eq!(swing(&mut world), [1, 1, 0, 0], "the next swing, the next");
+    assert_eq!(swing(&mut world), [1, 1, 1, 0]);
+    assert_eq!(swing(&mut world), [1, 1, 1, 0], "three is the limit");
 
-    world.force_rolls([0, 0]);
-    quests::notify_attack(&mut world, 8833, NPC_OID, LEADER, None, false, 1.0);
-    assert_eq!(
-        npc_count(&mut world, PRIVATE_B),
-        1,
-        "the next swing calls the other private"
-    );
+    // One falls (its corpse still counts below): there is room again, and the
+    // first kind not standing is the fallen one's.
+    let fallen = npcs_of(&mut world, PRIVATES[0])[0];
+    mark_dead(&mut world, fallen);
+    assert_eq!(swing(&mut world), [2, 1, 1, 0], "its place is taken");
 }
 
 /// A Grey Elpy runs directly away from whoever hit it, roughly 500 units, and
@@ -933,23 +929,50 @@ fn a_fairy_tree_is_immobile() {
     );
 }
 
-/// The siege Headquarters is exempt from lethal blows — its script marks it,
-/// and the `Lethal` effect honours the mark.
+/// The siege Headquarters is exempt from lethal blows: its script marks it at
+/// its spawn, and the `Lethal` effect honours the mark. Both NPCs are
+/// `Monster`s here, whose HP a lethal takes, so only the mark tells them
+/// apart.
 #[test]
 fn the_siege_headquarters_ignores_a_lethal_blow() {
     const HEADQUARTERS: i32 = 35062;
+    const ORDINARY: i32 = 35999;
+    const ATTACKER: i32 = 8840;
     let (mut world, _db, _l) = combat_test_world();
-    {
-        register_npc_kind(&mut world, HEADQUARTERS, "Npc");
+    let mut rx = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
+    let lethal = Skill {
+        id: 9820,
+        level: 1,
+        magic_level: 99,
+        operate_type: data::model::skill::target::OperateType::Active,
+        effects: vec![data::model::skill::effects::SkillEffect::Lethal {
+            full_lethal: 100.0,
+            half_lethal: 0.0,
+        }],
+        ..Default::default()
+    };
+
+    for (npc_id, struck) in [(ORDINARY, true), (HEADQUARTERS, false)] {
+        register_npc_hp(&mut world, npc_id, "Monster", 80, 1_000.0);
+        let oid =
+            game_loop::npc::spawn::spawn_npc_at(&mut world, npc_id, 50, 0, 0, 0).expect("spawned");
+        let before = hp(&world, oid);
+        assert!(before > 1.0);
+        drain(&mut rx);
+
+        effects::apply_skill_effects(&mut world, ATTACKER, oid, &lethal);
+
+        let left = if struck { 1.0 } else { before };
+        assert_eq!(hp(&world, oid), left, "npc {npc_id}");
+        assert_eq!(
+            has_sm(
+                &drain(&mut rx),
+                server_packets::sm_ids::HIT_WITH_LETHAL_STRIKE
+            ),
+            struck,
+            "npc {npc_id}: the attacker hears of the strike"
+        );
     }
-    let oid =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, HEADQUARTERS, 0, 0, 0, 0).expect("spawned");
-    assert!(
-        world
-            .objects
-            .has_component::<model::components::combat::NotLethalable>(&oid),
-        "the spawn hook marks it non-lethalable"
-    );
 }
 
 // ---------------------------------------------------------------------------
@@ -958,6 +981,11 @@ fn the_siege_headquarters_ignores_a_lethal_blow() {
 
 use crate::game_loop;
 use crate::game_loop::npc::spawn_scripts;
+
+/// Moments of the in-game clock (a game minute is 10 s; night is before
+/// 6:00): midnight, and 6:00 sharp.
+const IN_GAME_NIGHT: i64 = 0;
+const IN_GAME_DAY: i64 = 360 * 10_000;
 
 /// The dist really does ship the two spawn-script families this slice serves.
 #[test]
@@ -1041,30 +1069,30 @@ fn only_the_in_phase_half_of_a_day_night_template_stands() {
 fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
     const DAY_MOB: i32 = 24052;
     const NIGHT_MOB: i32 = 24055;
-    let (mut world, _db, _l) = combat_test_world();
-    register_monster(&mut world, DAY_MOB);
-    register_monster(&mut world, NIGHT_MOB);
-    let mut template = day_night_test_template(DAY_MOB, NIGHT_MOB);
-    for g in &mut template.groups {
-        g.spawn_by_default = true;
+    for (now, stays, goes) in [
+        (IN_GAME_DAY, DAY_MOB, NIGHT_MOB),
+        (IN_GAME_NIGHT, NIGHT_MOB, DAY_MOB),
+    ] {
+        let (mut world, _db, _l) = combat_test_world();
+        world.forced_now_millis = Some(now);
+        register_monster(&mut world, DAY_MOB);
+        register_monster(&mut world, NIGHT_MOB);
+        let mut template = day_night_test_template(DAY_MOB, NIGHT_MOB);
+        for g in &mut template.groups {
+            g.spawn_by_default = true;
+        }
+        world.data.spawn_data.spawns = vec![template];
+
+        crate::game_loop::npc::spawn::spawn_all(&mut world);
+        assert_eq!(
+            npc_count(&mut world, DAY_MOB) + npc_count(&mut world, NIGHT_MOB),
+            2
+        );
+        spawn_scripts::activate_at_boot(&mut world);
+
+        assert_eq!(npc_count(&mut world, stays), 1, "the in-phase half, once");
+        assert_eq!(npc_count(&mut world, goes), 0, "the other half is gone");
     }
-    world.data.spawn_data.spawns = vec![template];
-
-    crate::game_loop::npc::spawn::spawn_all(&mut world);
-    assert_eq!(
-        npc_count(&mut world, DAY_MOB) + npc_count(&mut world, NIGHT_MOB),
-        2
-    );
-    spawn_scripts::activate_at_boot(&mut world);
-
-    let night = data::model::game_time::is_night_at(commons::util::now_millis());
-    let (stays, goes) = if night {
-        (NIGHT_MOB, DAY_MOB)
-    } else {
-        (DAY_MOB, NIGHT_MOB)
-    };
-    assert_eq!(npc_count(&mut world, stays), 1, "the in-phase half, once");
-    assert_eq!(npc_count(&mut world, goes), 0, "the other half is gone");
 }
 
 /// **A phase change under a live player has to be visible.** Placing an NPC
@@ -1130,50 +1158,24 @@ fn the_boot_pass_skips_groups_a_script_owns() {
 fn an_out_of_phase_respawn_is_refused() {
     const DAY_MOB: i32 = 24052;
     const NIGHT_MOB: i32 = 24055;
-    let (mut world, _db, _l) = combat_test_world();
-    register_monster(&mut world, DAY_MOB);
-    register_monster(&mut world, NIGHT_MOB);
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
-    let template_idx = world.data.spawn_data.spawns.len() - 1;
+    for (now, back) in [(IN_GAME_DAY, [1, 0]), (IN_GAME_NIGHT, [0, 1])] {
+        let (mut world, _db, _l) = combat_test_world();
+        world.forced_now_millis = Some(now);
+        register_monster(&mut world, DAY_MOB);
+        register_monster(&mut world, NIGHT_MOB);
+        world.data.spawn_data.spawns = vec![day_night_test_template(DAY_MOB, NIGHT_MOB)];
 
-    // Which half is in phase depends on the wall clock, so ask it.
-    let night = data::model::game_time::is_night_at(commons::util::now_millis());
-    let (in_phase_group, out_of_phase_group) = if night { (1, 0) } else { (0, 1) };
-    let (in_phase_mob, out_of_phase_mob) = if night {
-        (NIGHT_MOB, DAY_MOB)
-    } else {
-        (DAY_MOB, NIGHT_MOB)
-    };
+        // Both halves' respawns come due: group 0 is the day's, 1 the night's.
+        for group in [0, 1] {
+            crate::game_loop::npc::death::handle_npc_respawn(&mut world, 0, group, 0, None);
+        }
 
-    crate::game_loop::npc::death::handle_npc_respawn(
-        &mut world,
-        template_idx,
-        out_of_phase_group,
-        0,
-        None,
-    );
-    assert_eq!(
-        npc_count(&mut world, out_of_phase_mob),
-        0,
-        "the out-of-phase respawn is dropped"
-    );
-
-    crate::game_loop::npc::death::handle_npc_respawn(
-        &mut world,
-        template_idx,
-        in_phase_group,
-        0,
-        None,
-    );
-    assert_eq!(
-        npc_count(&mut world, in_phase_mob),
-        1,
-        "the in-phase one still respawns"
-    );
+        assert_eq!(
+            [DAY_MOB, NIGHT_MOB].map(|npc_id| npc_count(&mut world, npc_id)),
+            back,
+            "only the in-phase one respawns (at {now})"
+        );
+    }
 }
 
 /// `NoRandomActivity`: the template's `disableRandomWalk` overrides the NPC
@@ -1401,8 +1403,8 @@ fn toi_vortex_sells_dimension_stones() {
     );
 }
 
-/// The dye NPC's window opens at all — its `Draw`/`Remove` buttons were wired
-/// long ago, but nothing served the page that carries them.
+/// The dye NPC greets with its own page, and that page's two buttons open the
+/// client's dye windows (Java's `onEvent` cases `Draw` and `Remove`).
 #[test]
 fn symbol_maker_opens_the_dye_window() {
     const MARSDEN: i32 = 31046;
@@ -1413,14 +1415,20 @@ fn symbol_maker_opens_the_dye_window() {
 
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("symbol maker window");
-    assert!(
-        html.contains("Draw") || html.contains("symbol_maker"),
-        "the dye page, not the default chat window: {html}"
-    );
+    let html = served_html(&mut rx).expect("symbol maker window");
+
+    for (event, window) in [
+        ("Draw", server_packets::opcodes::HENNA_EQUIP_LIST),
+        ("Remove", server_packets::opcodes::HENNA_UNEQUIP_LIST),
+    ] {
+        let button = format!("Script SymbolMaker {event}");
+        assert!(html.contains(&button), "the dye page: {html}");
+        handle_request_bypass_to_server(&mut world, 1, &bypass_body(&button));
+        assert!(
+            has_opcode(&drain(&mut rx), window),
+            "{event} opens its window"
+        );
+    }
 }
 
 /// A village guard strolls around its post and keeps the beat going. (`Guard`
@@ -1623,37 +1631,44 @@ fn the_exchange_consumes_the_paired_instance() {
 
 /// **A forged choose on an item-paired row is refused.** Java compares the
 /// client's echoed stats against the paired item and drops the window; an amount
-/// above 1 is refused the same way. Neither takes anything.
+/// above 1 is refused the same way. Neither takes anything, though the player
+/// can pay.
 #[test]
 fn a_mismatched_echo_is_refused() {
-    let (mut world, mut rx) = exchange_world();
-    let oid = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
-        .expect("sealed armour")[0];
-    drain(&mut rx);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
-    );
+    // The row's item is +0: claim +9, then ask for two of it.
+    for (amount, enchant) in [(1, 9), (2, 0)] {
+        let (mut world, mut rx) = exchange_world();
+        let oid = inventory::add_inventory_item(&mut world, 8801, SEALED_BREASTPLATE, 1)
+            .expect("sealed armour")[0];
+        inventory::add_inventory_item(&mut world, 8801, ADENA, 1_000_000);
+        drain(&mut rx);
+        handle_request_bypass_to_server(
+            &mut world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}")),
+        );
+        assert_eq!(rows_of(&world, 8801).len(), 1, "the window is open");
 
-    // The row's item is +0; claim +9.
-    handle_multi_sell_choose(&mut world, 1, &choose_body(EXCHANGE_LIST, 1, 1, 9));
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&8801)
-            .unwrap()
-            .item_by_object_id(oid)
-            .is_some(),
-        "nothing was taken"
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<ActiveMultisell>(&8801)
-            .is_none(),
-        "and the window is dropped"
-    );
+        handle_multi_sell_choose(
+            &mut world,
+            1,
+            &choose_body(EXCHANGE_LIST, 1, amount, enchant),
+        );
+
+        let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
+        assert!(
+            inv.item_by_object_id(oid).is_some(),
+            "x{amount} +{enchant}: the armour was not taken"
+        );
+        assert_eq!(inv.count_of(ADENA), 1_000_000, "nor any adena");
+        assert!(
+            world
+                .objects
+                .get_component::<ActiveMultisell>(&8801)
+                .is_none(),
+            "x{amount} +{enchant}: and the window is dropped"
+        );
+    }
 }
 
 /// **`maintainEnchantment` carries the enchant onto the new item.** List 1005

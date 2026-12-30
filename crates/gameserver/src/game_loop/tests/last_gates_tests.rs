@@ -1,5 +1,5 @@
-//! The ceremony in Ancient Arcan City, the Limit Barrier that Java leaves off,
-//! the guards of the castles, and what an open item window keeps one from. F258.
+//! The ceremony in Ancient Arcan City, the guards of the castles, and what an
+//! open item window keeps one from. F258.
 
 use super::crystal_caverns_tests::stand;
 use super::last_areas_tests::world_of;
@@ -7,10 +7,8 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 
 use super::*;
 use crate::game_loop::npc::spawn::spawn_npc_at;
-use crate::game_loop::skills::abnormal::has_buff;
 use data::model::components::combat::{Immobilized, SeesSilentMove};
 use data::model::components::commerce::EnchantRequest;
-use data::model::components::stats::Vitals;
 use data::model::npc::AggroList;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
@@ -48,22 +46,6 @@ fn arcan_holds_its_ceremony_every_other_half_hour() {
     assert_eq!(heard(&mut rx, 8_888_106), 1);
     pass(&mut world, 1800);
     assert_eq!(cats(&world), 0);
-}
-
-/// Java's `LimitBarrier` is `@Disabled`: no raid boss puts it up (round 5).
-#[test]
-fn no_raid_boss_puts_up_the_limit_barrier() {
-    let (mut world, mut rx) = world_of(99);
-    assert!(world.quests.by_name("LimitBarrier").is_none());
-    let boss = npc_here(&mut world, 29006);
-    hit(&mut world, boss, 1);
-    let v = world.objects.get_component_mut::<Vitals>(&boss).unwrap();
-    v.cur_hp = f64::from(v.max_hp) * 0.59;
-    drain(&mut rx);
-    hit(&mut world, boss, 3);
-    pass(&mut world, 1);
-    assert!(!has_buff(&world, boss, 32203));
-    assert_eq!(heard(&mut rx, 1_083_481), 0);
 }
 
 #[test]

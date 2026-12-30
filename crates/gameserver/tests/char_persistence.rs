@@ -157,6 +157,80 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent
     }
 }
 
+/// Stamps `char_id`'s deletion as long expired, straight into the table: the
+/// next load or count purges the character.
+async fn expire_deletion(url: &str, char_id: i32) {
+    use entities::entity::characters::{Column, Entity};
+    use entities::sea_orm::sea_query::Expr;
+    use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+    let db = commons::db::connect(url, 1).await.unwrap();
+    Entity::update_many()
+        .col_expr(Column::Deletetime, Expr::value(1_i64))
+        .filter(Column::CharId.eq(char_id))
+        .exec(&db)
+        .await
+        .unwrap();
+    db.close().await.unwrap();
+}
+
+/// Stores `save`, if any, and returns the account's characters as they are
+/// read back.
+fn store_and_load(
+    cmd_tx: &tokio::sync::mpsc::UnboundedSender<DbCommand>,
+    event_rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
+    save: Option<db::PlayerSaveData>,
+) -> Vec<data::model::char_data::CharData> {
+    if let Some(save) = save {
+        cmd_tx
+            .send(DbCommand::StorePlayer {
+                save: Box::new(save),
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    loop {
+        if let DbEvent::CharactersLoaded { chars, .. } = recv(event_rx) {
+            return chars;
+        }
+    }
+}
+
+/// Creates a character that carries one stack of each `(item id, count)`.
+fn create_with_items(
+    cmd_tx: &tokio::sync::mpsc::UnboundedSender<DbCommand>,
+    event_rx: &std::sync::mpsc::Receiver<gameserver::game_loop::channel::GameEvent>,
+    name: &str,
+    items: &[(i32, i64)],
+) -> data::model::char_data::CharData {
+    let mut data = new_char(name);
+    data.items = items
+        .iter()
+        .map(|&(item_id, count)| db::NewItem {
+            item_id,
+            count,
+            paperdoll_index: None,
+        })
+        .collect();
+    cmd_tx
+        .send(DbCommand::CreateCharacter { client_id: 1, data })
+        .unwrap();
+    loop {
+        if let DbEvent::CharacterCreated { result, .. } = recv(event_rx) {
+            assert_eq!(result, CreateResult::Ok);
+            break;
+        }
+    }
+    store_and_load(cmd_tx, event_rx, None)
+        .into_iter()
+        .find(|c| c.name == name)
+        .expect("the new character is listed")
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_persist_delete_restore() {
     // Temp database with the migrated schema.
@@ -260,22 +334,6 @@ async fn create_persist_delete_restore() {
     let (request, missing) = selected();
     assert!(request == 9 && missing.is_none());
 
-    // One child table that cannot be read refuses the character: a save of the
-    // rest would replace the rows that were not read. Once it can be, the
-    // character is whole again.
-    use entities::sea_orm::ConnectionTrait;
-    let db = commons::db::connect(&url, 1).await.unwrap();
-    for (from, to, there) in [
-        ("item_variations", "item_variations_away", false),
-        ("item_variations_away", "item_variations", true),
-    ] {
-        db.execute_unprepared(&format!("ALTER TABLE {from} RENAME TO {to}"))
-            .await
-            .unwrap();
-        ask(10, char_id);
-        assert_eq!(selected().1.is_some(), there, "after {from} -> {to}");
-    }
-
     // Mark for deletion (3-day timer) → still listed, now with a delete time.
     let delete_time = commons::util::now_millis() + 3 * 86_400_000;
     cmd_tx
@@ -325,6 +383,218 @@ async fn create_persist_delete_restore() {
         }
         _ => panic!("expected CharCount"),
     }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// One child table that cannot be read refuses the character, in the select
+/// and in the list: a save of the rest would replace the rows that were not
+/// read. Once it can be, the character is whole again, augment included.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unreadable_item_variations_refuse_the_character() {
+    use entities::sea_orm::ConnectionTrait;
+    let test_db = migration::testing::migrated_db("unreadable").await;
+    let url = test_db.url.clone();
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let hero = create_with_items(&cmd_tx, &event_rx, "Hero", &[(80, 1)]);
+    let mut save = save_from(&hero);
+    save.items[0].augment_mineral = 8723;
+    save.items[0].augment_option1 = 14_561;
+    save.items[0].augment_option2 = 16_340;
+    store_and_load(&cmd_tx, &event_rx, Some(save));
+
+    let db = commons::db::connect(&url, 1).await.unwrap();
+    for (from, to, there) in [
+        ("item_variations", "item_variations_away", false),
+        ("item_variations_away", "item_variations", true),
+    ] {
+        db.execute_unprepared(&format!("ALTER TABLE {from} RENAME TO {to}"))
+            .await
+            .unwrap();
+        cmd_tx
+            .send(DbCommand::LoadSelectedCharacter {
+                client_id: 1,
+                request: 10,
+                char_id: hero.object_id,
+            })
+            .unwrap();
+        let selected = match recv(&event_rx) {
+            DbEvent::SelectedCharacterLoaded { chr, .. } => chr,
+            _ => panic!("expected SelectedCharacterLoaded"),
+        };
+        let augments = |items: &[data::model::char_data::ItemRow]| {
+            items
+                .iter()
+                .map(|i| (i.augment_mineral, i.augment_option1, i.augment_option2))
+                .collect::<Vec<_>>()
+        };
+        let whole = there.then(|| vec![(8723, 14_561, 16_340)]);
+        assert_eq!(
+            selected.map(|c| augments(&c.items)),
+            whole,
+            "selected after {from} -> {to}"
+        );
+        let listed = store_and_load(&cmd_tx, &event_rx, None);
+        assert_eq!(
+            listed.first().map(|c| augments(&c.items)),
+            whole,
+            "listed after {from} -> {to}"
+        );
+    }
+    db.close().await.unwrap();
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// `UpdateItemsOnCharStore = False` (`store_items: false`): the save writes the
+/// character and leaves the stored items as they are, whatever the bag in
+/// memory holds. The same save with `true` replaces them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_save_without_items_leaves_the_stored_ones() {
+    let test_db = migration::testing::migrated_db("storeitems").await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&test_db.url);
+    let held = |c: &data::model::char_data::CharData| {
+        let mut rows: Vec<_> = c
+            .items
+            .iter()
+            .map(|i| (i.object_id, i.item_id, i.count, i.enchant_level))
+            .collect();
+        rows.sort_unstable();
+        rows
+    };
+    let loaded = create_with_items(&cmd_tx, &event_rx, "Keeper", &[(57, 100), (80, 1)]);
+    let stored = held(&loaded);
+    assert_eq!(stored.len(), 2);
+
+    // In memory the sword is gone, the adena spent down and a potion found.
+    let mut changed = loaded.clone();
+    changed.items.retain(|i| i.item_id == 57);
+    changed.items[0].count = 40;
+    let mut potion = changed.items[0].clone();
+    potion.object_id = 0x7000_0000;
+    potion.item_id = 1060;
+    potion.count = 3;
+    changed.items.push(potion);
+
+    for (store_items, sp, expected) in [(false, 5, stored), (true, 6, held(&changed))] {
+        let mut save = save_from(&changed);
+        save.store_items = store_items;
+        save.base.sp = sp;
+        let after = store_and_load(&cmd_tx, &event_rx, Some(save));
+        assert_eq!(after[0].sp, sp, "the character itself is stored");
+        assert_eq!(held(&after[0]), expected, "store_items: {store_items}");
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// `deleteCharByObjId`: a purged character's items go with it, and so do the
+/// rows keyed by their object ids (augments, pets), which nothing could reach
+/// any more. Another character of the account keeps all of its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purge_takes_the_items_augments_and_pets_along() {
+    use entities::entity::{item_variations, items, pets};
+    use entities::sea_orm::EntityTrait;
+    let test_db = migration::testing::migrated_db("purgeitems").await;
+    let url = test_db.url.clone();
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+
+    // Each holds a wolf collar with its pet, and an augmented sword.
+    let mut owners = Vec::new();
+    for name in ["Doomed", "Keeper"] {
+        let c = create_with_items(&cmd_tx, &event_rx, name, &[(2375, 1), (80, 1)]);
+        let object_id = |item_id| {
+            c.items
+                .iter()
+                .find(|i| i.item_id == item_id)
+                .unwrap()
+                .object_id
+        };
+        let (collar, sword) = (object_id(2375), object_id(80));
+        let mut save = save_from(&c);
+        for item in save.items.iter_mut().filter(|i| i.object_id == sword) {
+            item.augment_mineral = 8723;
+            item.augment_option1 = 14_561;
+        }
+        save.pets = vec![data::model::rows::PetRow {
+            collar_object_id: collar,
+            name: None,
+            level: 15,
+            cur_hp: 50.0,
+            cur_mp: 10.0,
+            exp: 0,
+            sp: 0,
+            fed: 100,
+            restore: false,
+        }];
+        store_and_load(&cmd_tx, &event_rx, Some(save));
+        owners.push((c.object_id, collar, sword));
+    }
+    let (doomed, keeper) = (owners[0], owners[1]);
+
+    // The object ids each table holds: items, item_variations, pets.
+    let db = commons::db::connect(&url, 1).await.unwrap();
+    let rows = async || {
+        let mut held = [
+            items::Entity::find()
+                .all(&db)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|r| r.object_id)
+                .collect::<Vec<_>>(),
+            item_variations::Entity::find()
+                .all(&db)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|r| r.item_id)
+                .collect(),
+            pets::Entity::find()
+                .all(&db)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|r| r.item_obj_id)
+                .collect(),
+        ];
+        for ids in &mut held {
+            ids.sort_unstable();
+        }
+        held
+    };
+    let expected = |owners: &[(i32, i32, i32)]| {
+        let mut all: Vec<i32> = owners.iter().flat_map(|o| [o.1, o.2]).collect();
+        all.sort_unstable();
+        [
+            all,
+            owners.iter().map(|o| o.2).collect(),
+            owners.iter().map(|o| o.1).collect(),
+        ]
+    };
+    assert_eq!(rows().await, expected(&[doomed, keeper]));
+
+    expire_deletion(&url, doomed.0).await;
+    let left = store_and_load(&cmd_tx, &event_rx, None);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].object_id, keeper.0);
+    assert_eq!(rows().await, expected(&[keeper]));
+    db.close().await.unwrap();
 
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
@@ -395,19 +665,7 @@ async fn login_char_count_excludes_expired_deletions() {
         })
         .unwrap();
     recv(&event_rx); // CharactersLoaded (Pending kept — still counting down)
-    {
-        use entities::entity::characters::{Column, Entity};
-        use entities::sea_orm::sea_query::Expr;
-        use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-        let db = commons::db::connect(&url, 1).await.unwrap();
-        Entity::update_many()
-            .col_expr(Column::Deletetime, Expr::value(1_i64))
-            .filter(Column::CharId.eq(id_of("Doomed")))
-            .exec(&db)
-            .await
-            .unwrap();
-        db.close().await.unwrap();
-    }
+    expire_deletion(&url, id_of("Doomed")).await;
 
     // The login count: 3 rows → 2 (Doomed purged), 1 pending-deletion timestamp.
     cmd_tx
@@ -841,6 +1099,27 @@ async fn quest_states_persist() {
         }
         _ => panic!("expected CharactersLoaded"),
     }
+
+    // A variable of a quest that has no `<state>` row is an orphan: not loaded,
+    // while the quest beside it still is.
+    {
+        use entities::entity::character_quests::{ActiveModel, Entity};
+        use entities::sea_orm::{ActiveValue::Set, EntityTrait};
+        let db = commons::db::connect(&url, 1).await.unwrap();
+        Entity::insert(ActiveModel {
+            char_id: Set(loaded.object_id),
+            name: Set("Q00999_Orphan".into()),
+            var: Set("cond".into()),
+            value: Set(Some("5".into())),
+        })
+        .exec(&db)
+        .await
+        .unwrap();
+        db.close().await.unwrap();
+    }
+    let chars = store_and_load(&cmd_tx, &event_rx, None);
+    assert_eq!(chars[0].quests.keys().collect::<Vec<_>>(), [quest]);
+    assert_eq!(chars[0].quests[quest].cond(), 2);
 
     // Non-repeatable exit (COMPLETED, vars cleared): flushing the quest with an
     // empty var set makes the reconcile drop the old `cond` row and keep only
@@ -2017,19 +2296,7 @@ async fn daily_missions_persist_and_purge_with_the_character() {
     }
 
     // Expire the deletion so the next load purges the character.
-    {
-        use entities::entity::characters::{Column, Entity};
-        use entities::sea_orm::sea_query::Expr;
-        use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-        let db = commons::db::connect(&url, 1).await.unwrap();
-        Entity::update_many()
-            .col_expr(Column::Deletetime, Expr::value(1_i64))
-            .filter(Column::CharId.eq(id))
-            .exec(&db)
-            .await
-            .unwrap();
-        db.close().await.unwrap();
-    }
+    expire_deletion(&url, id).await;
     cmd_tx
         .send(DbCommand::LoadCharacters {
             client_id: 1,
@@ -2420,6 +2687,19 @@ async fn listings_and_sent_attachments_outlive_the_owners_save() {
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
     let (_, rows) = boot_mail_and_listings(&event_rx);
     assert!(rows.is_empty());
+    // The listing joins the two tables, so each is looked at by itself. The
+    // letter's adena stays.
+    {
+        use entities::entity::{commission_items, items};
+        use entities::sea_orm::{EntityTrait, PaginatorTrait};
+        let db = commons::db::connect(&url, 1).await.unwrap();
+        let listings = commission_items::Entity::find().count(&db).await.unwrap();
+        assert_eq!(listings, 0);
+        let left = items::Entity::find().all(&db).await.unwrap();
+        let left: Vec<i32> = left.iter().map(|i| i.object_id).collect();
+        assert_eq!(left, [adena.object_id], "the ore's row went with it");
+        db.close().await.unwrap();
+    }
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
         .await

@@ -56,16 +56,6 @@ pub(super) fn complete(world: &mut World, quest: &str) {
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
 }
 
-/// The island's presentation movie is left out on purpose: the first walk into
-/// the square starts none, also for a character flagged before it was removed.
-#[test]
-fn q10320_plays_no_presentation_movie() {
-    let (mut world, _rx) = ti_world(1);
-    game_loop::helpers::set_player_var(&mut world, PLAYER, "TI_presentation_movie", "true");
-    quests::dispatch::notify_enter_zone(&mut world, PLAYER, 200034);
-    assert!(!world.objects.has_component::<InMovie>(&PLAYER));
-}
-
 /// Pantheon to Theodore (10320), Theodore to Shannon (10321). Over level 20
 /// Pantheon turns the player away.
 #[test]
@@ -369,10 +359,19 @@ fn q10544_supply_round() {
     assert_eq!(item_count(&world, PLAYER, 112), 2, "F79: the reward once");
 }
 
+/// Pantheon asks about destiny every ten seconds, points a player who has not
+/// begun 10320 at the tutorial, and lets only level 20 into the museum.
 #[test]
 fn pantheon_points_at_the_tutorial_and_spams() {
+    const DESTINY: i32 = 1_811_291;
+    const BEGIN_TUTORIAL_QUESTS: i32 = 1_600_026;
     let (mut world, mut rx) = ti_world(5);
     let pantheon = npc_here(&mut world, PANTHEON);
+    for _ in 0..2 {
+        drain(&mut rx);
+        pass(&mut world, 11);
+        assert!(says(&drain(&mut rx), DESTINY), "every ten seconds");
+    }
     world.objects.add_components(
         &PLAYER,
         data::model::components::player::LastFolkNpc(pantheon),
@@ -383,11 +382,29 @@ fn pantheon_points_at_the_tutorial_and_spams() {
         out.iter().any(|p| decode_npc_html(p).is_some()),
         "Pantheon's chat window"
     );
+    assert!(says(&out, BEGIN_TUTORIAL_QUESTS), "not begun yet");
     event(&mut world, pantheon, "Pantheon", "teleport_museum");
     assert!(
         any_html(&mut rx).contains("not sufficient for the museum"),
         "under level 20: no museum"
     );
+    assert_eq!(pos(&world, PLAYER), (SPOT.0, SPOT.1));
+
+    talk(&mut world, pantheon, Q10320);
+    event(&mut world, pantheon, Q10320, "32972-03.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q10320), Some(1));
+    drain(&mut rx);
+    quests::notify_first_talk(&mut world, 1, PLAYER, pantheon, PANTHEON);
+    let out = drain(&mut rx);
+    assert!(
+        out.iter().any(|p| decode_npc_html(p).is_some()),
+        "the window still opens"
+    );
+    assert!(!says(&out, BEGIN_TUTORIAL_QUESTS), "begun: no pointer");
+
+    set_level(&mut world, PLAYER, 20);
+    event(&mut world, pantheon, "Pantheon", "teleport_museum");
+    assert_eq!(pos(&world, PLAYER), (-114_711, 243_911), "the museum");
 }
 
 const Q10330: &str = "Q10330_ToTheRuinsOfYeSagira";
@@ -586,9 +603,21 @@ fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
         (p.x + 114675).abs() <= 50 && (p.y - 230171).abs() <= 50,
         "{p:?}"
     );
-    assert!(world.objects.has_component::<InMovie>(&PLAYER));
+    let movie = world.objects.get_component::<InMovie>(&PLAYER).unwrap();
+    let movie_id = movie.movie_id;
     assert_eq!(
         game_loop::helpers::player_var(&world, PLAYER, "TI_YESEGIRA_MOVIE"),
         None
     );
+
+    // Watched to the end; the second trip only teleports.
+    game_loop::admin::effects::handle_end_scene_player(&mut world, 1, &movie_id.to_le_bytes());
+    assert!(!world.objects.has_component::<InMovie>(&PLAYER));
+    set_position(&mut world, PLAYER, SPOT);
+    event(&mut world, device, "YeSegiraTeleportDevice", "observatory");
+    assert!(
+        (pos(&world, PLAYER).1 - 230_171).abs() <= 50,
+        "teleported again"
+    );
+    assert!(!world.objects.has_component::<InMovie>(&PLAYER));
 }

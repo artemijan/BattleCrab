@@ -909,7 +909,7 @@ fn cursed_kill_skips_normal_pvp_reputation() {
 }
 
 /// The stage boundary levels the weapon's skill: with `stageKills` reached, the
-/// wielder's cursed skill steps up a level.
+/// wielder's cursed skill steps up a level, and stays there until the next.
 #[test]
 fn stage_boundary_levels_the_skill() {
     let (mut world, _db, _db_rx, _l) = test_world();
@@ -925,31 +925,21 @@ fn stage_boundary_levels_the_skill() {
         let cw = &world.cursed_weapons[idx];
         (cw.skill_id, cw.stage_kills)
     };
-    assert!(stage > 1, "fixture assumes a multi-kill stage");
-    // One short of the boundary: still level 1.
+    assert!(stage > 2, "fixture assumes a multi-kill stage");
+    let level = |world: &World| {
+        let book = world.objects.get_component::<SkillBook>(&KILLER_OID);
+        book.unwrap().0.get(&skill_id).copied()
+    };
+    cursed_weapon::give_skill(&mut world, idx, KILLER_OID);
+    assert_eq!(level(&world), Some(1), "as it was picked up");
+
     world.cursed_weapons[idx].nb_kills = stage - 2;
     cursed_weapon::increase_kills(&mut world, idx);
-    let lvl_before = *world
-        .objects
-        .get_component::<SkillBook>(&KILLER_OID)
-        .unwrap()
-        .0
-        .get(&skill_id)
-        .unwrap_or(&1);
-
-    cursed_weapon::increase_kills(&mut world, idx); // hits the boundary
-
-    let lvl_after = *world
-        .objects
-        .get_component::<SkillBook>(&KILLER_OID)
-        .unwrap()
-        .0
-        .get(&skill_id)
-        .expect("skill granted at the stage boundary");
-    assert!(
-        lvl_after > lvl_before,
-        "crossing stageKills levels the cursed skill ({lvl_before} -> {lvl_after})"
-    );
+    assert_eq!(level(&world), Some(1), "one short of the boundary");
+    cursed_weapon::increase_kills(&mut world, idx);
+    assert_eq!(level(&world), Some(2), "on the boundary");
+    cursed_weapon::increase_kills(&mut world, idx);
+    assert_eq!(level(&world), Some(2), "one past it");
 }
 
 /// The wielder dies and the disappear roll misses: the weapon drops at the

@@ -425,107 +425,65 @@ fn weapon_and_attack_trait_bonuses_match_java_across_the_grid() {
 /// the displayed `pAtkSpd` but the skill-timing path did not: it read
 /// `template.base_p_atk_spd` and so gave a physical skill the same cast time
 /// bare-handed as with a weapon.
+///
+/// Both casts go through the client's packet; the time is the one its cast bar
+/// shows. The made-up sword swings at twice the class base (600 against 300),
+/// so the armed cast takes half as long.
 #[test]
 fn a_physical_skill_casts_at_the_weapons_attack_speed() {
-    /// Short Sword — `<stat name="pAtkSpd">379</stat>` in the real item data.
-    const SHORT_SWORD: i32 = 1;
-    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.player_templates = dist::player_templates_owned();
+    const CASTER: i32 = 3001;
+    const SWORD: i32 = 7_702;
+    const SKILL: i32 = 9_700;
 
-    let oid = 3001;
-    let chr = dummy_char(oid, "Swinger");
-    crate::game_loop::client::lobby::enter_world::spawn_into(
-        Player::from_char(&world.data, &chr),
+    fn cast_time(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
+        drain(rx);
+        handle_request_magic_skill_use(world, 1, &magic_skill_use_body(SKILL, false));
+        let packets = drain(rx);
+        let start = packets
+            .iter()
+            .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+            .expect("the cast starts");
+        // Casting bar, caster, target, skill id, level, then the hit time.
+        let hit_time = i32::from_le_bytes(start[21..25].try_into().unwrap());
+        // Let it finish: the next cast and the equip wait for it otherwise.
+        advance_ticks(world, 60);
+        hit_time
+    }
+
+    let (mut world, _db, _l) = combat_test_world();
+    shot_weapon(
         &mut world,
+        SWORD,
+        data::item_data::kinds::CrystalType::None,
+        0,
+        0,
+    );
+    world
+        .data
+        .item_data
+        .insert_stats_for_test(SWORD, vec![(Stat::PhysicalAttackSpeed, 600.0)]);
+    let mut rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
+    learn_skill(
+        &mut world,
+        CASTER,
+        &Skill {
+            id: SKILL,
+            magic_type: 0,
+            target_type: TargetType::Self_,
+            hit_time: 4000,
+            ..cast_test_base_skill()
+        },
     );
 
-    let template_base = {
-        let p = world.objects.get_component::<Player>(&oid).expect("player");
-        world
-            .data
-            .player_templates
-            .get_or_base(p.class_id, p.base_class_id)
-            .expect("class template")
-            .base_p_atk_spd as f64
-    };
+    let bare = cast_time(&mut world, &mut rx);
+    grant_and_equip(&mut world, CASTER, 1, SWORD);
+    let armed = cast_time(&mut world, &mut rx);
 
-    // Bare-handed: no weapon value, so the formula keeps the class base.
-    {
-        let inv = world
-            .objects
-            .get_component::<data::model::inventory::Inventory>(&oid)
-            .expect("inventory");
-        assert_eq!(
-            data::model::stat_finalize::weapon_base_stat(
-                inv,
-                &world.data,
-                data::model::stats::Stat::PhysicalAttackSpeed
-            ),
-            None
-        );
-    }
-
-    // …and with the sword in hand, the weapon's own 379.
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects
-            .get_component_mut::<data::model::inventory::Inventory>(&oid)
-            .expect("inventory");
-        inv.add_item(&data.item_data, 0x5100_0001, SHORT_SWORD, 1);
-        inv.equip_item(
-            &data.item_data,
-            0x5100_0001,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    let weapon_speed = {
-        let inv = world
-            .objects
-            .get_component::<data::model::inventory::Inventory>(&oid)
-            .expect("inventory");
-        data::model::stat_finalize::weapon_base_stat(
-            inv,
-            &world.data,
-            data::model::stats::Stat::PhysicalAttackSpeed,
-        )
-    };
-    assert_eq!(
-        weapon_speed,
-        Some(379.0),
-        "the Short Sword's declared speed"
-    );
-    assert_ne!(
-        weapon_speed,
-        Some(template_base),
-        "the fixture is only meaningful while the two differ"
-    );
-
-    let p = world.objects.get_component::<Player>(&oid).expect("player");
-    let base = world
-        .objects
-        .get_component::<data::model::components::stats::BaseStats>(&oid)
-        .expect("base stats");
-    let mods = world
-        .objects
-        .get_component::<data::model::components::stats::StatModifiers>(&oid)
-        .expect("stat modifiers");
-    let bare =
-        data::model::formulas::timing::calc_atk_spd_multiplier(p, base, mods, &world.data, None);
-    let armed = data::model::formulas::timing::calc_atk_spd_multiplier(
-        p,
-        base,
-        mods,
-        &world.data,
-        weapon_speed,
-    );
+    assert!(armed > 1000, "not on the launch-time floor: {armed}");
+    // Two milliseconds for the truncation of either time.
     assert!(
-        (armed / bare - 379.0 / template_base).abs() < 1e-9,
-        "the multiplier scales by weapon/template ({armed} vs {bare}, base {template_base})"
-    );
-    assert!(
-        armed > bare,
-        "and a 379-speed sword is faster than the {template_base} class base"
+        (bare - 2 * armed).abs() <= 2,
+        "twice the attack speed, half the cast: {bare} bare-handed, {armed} armed"
     );
 }
 

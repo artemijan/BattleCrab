@@ -148,26 +148,63 @@ fn enchant_past_three_adds_crystals() {
     assert_eq!(t.crystal_count_at(5), t.crystal_count + 145 * 7);
 }
 
+/// The per-grade skill gate, one level short and just enough, and the crystal
+/// each grade melts into.
 #[test]
-fn r_grade_needs_level_six() {
-    assert_eq!(CrystalType::R.required_crystallize_level(), 6);
-    assert_eq!(CrystalType::R99.required_crystallize_level(), 6);
-    assert_eq!(CrystalType::S84.required_crystallize_level(), 5);
-    assert_eq!(CrystalType::R.crystal_item_id(), Some(17371));
-}
-
-#[test]
-fn low_skill_is_refused_at_the_estimate() {
+fn each_grade_asks_its_own_skill_level() {
+    const ITEM: i32 = 90_500;
     let (mut world, mut rx) = crystal_world();
-    set_skill(&mut world, 3);
-    let weapon = a_weapon(&world);
-    let oid = give(&mut world, weapon);
-    drain(&mut rx);
-    estimate(&mut world, oid);
-    let out = drain(&mut rx);
-    assert!(has_sm(
-        &out,
-        sm_ids::YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW
-    ));
-    assert!(!world.objects.has_component::<InCrystallize>(&PLAYER));
+    for (grade, level, crystal) in [
+        (CrystalType::D, 1, 1458),
+        (CrystalType::A, 4, 1461),
+        (CrystalType::S84, 5, 1462),
+        (CrystalType::R, 6, 17371),
+        (CrystalType::R99, 6, 17371),
+    ] {
+        world
+            .data
+            .item_data
+            .insert_for_test(data::item_data::template::ItemTemplate {
+                item_id: ITEM,
+                name: format!("{grade:?} blade"),
+                kind: ItemKind::Weapon,
+                crystal_type: grade,
+                crystal_count: 10,
+                ..data::item_data::template::ItemTemplate::for_test()
+            });
+        let oid = give(&mut world, ITEM);
+
+        set_skill(&mut world, level - 1);
+        drain(&mut rx);
+        estimate(&mut world, oid);
+        assert!(
+            has_sm(
+                &drain(&mut rx),
+                sm_ids::YOU_MAY_NOT_CRYSTALLIZE_THIS_ITEM_YOUR_CRYSTALLIZATION_SKILL_LEVEL_IS_TOO_LOW
+            ),
+            "{grade:?} at {}",
+            level - 1
+        );
+        assert!(!world.objects.has_component::<InCrystallize>(&PLAYER));
+
+        set_skill(&mut world, level);
+        estimate(&mut world, oid);
+        let pkt = find_ex_opcode(
+            &mut rx,
+            server_packets::opcodes::EX_GET_CRYSTALIZING_ESTIMATION,
+        )
+        .unwrap_or_else(|| panic!("{grade:?} at {level}"));
+        assert_eq!(
+            i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
+            crystal,
+            "{grade:?}"
+        );
+        // Ready for the next grade.
+        world.objects.remove_component::<InCrystallize>(&PLAYER);
+        world
+            .objects
+            .get_component_mut::<Inventory>(&PLAYER)
+            .unwrap()
+            .remove_item(ITEM, 1);
+    }
 }

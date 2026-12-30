@@ -5,7 +5,7 @@ use super::ai_others_tests::first_talk;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 
 use super::*;
-use crate::game_loop::npc::{death::npc_do_die, npc_id_of, spawn::spawn_npc_at, spawn_scripts};
+use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at, spawn_scripts};
 use crate::game_loop::space::position::pos_of;
 use data::model::components::stats::Vitals;
 use data::model::npc::Npc;
@@ -60,9 +60,17 @@ fn each_of_the_folk_has_its_own_lines() {
     ] {
         let oid = npc_here(&mut world, npc);
         let mut heard = Vec::new();
-        while !lines.iter().any(|&line| says(&heard, line)) {
+        // The die may fall on no line at all, a few times running.
+        for _ in 0..40 {
             heard = listen(&mut world, &mut rx, 15);
+            if lines.iter().any(|&line| says(&heard, line)) {
+                break;
+            }
         }
+        assert!(
+            lines.iter().any(|&line| says(&heard, line)),
+            "{npc} never says a line of its own"
+        );
         let others = [
             1_032_319, 1_032_320, 1_032_321, 1_032_343, 1_032_344, 1_032_345,
         ];
@@ -230,9 +238,9 @@ fn harnak(world: &World) -> usize {
         .unwrap()
 }
 
-/// Nobody kills ten in time: the room calms down. And who glowed is avenged.
+/// Nobody kills ten in time: the room calms down.
 #[test]
-fn the_alarm_dies_down_and_the_glowing_are_avenged() {
+fn the_alarm_dies_down() {
     let (mut world, mut rx) = ti_world(85);
     set_position(&mut world, PLAYER, ROOM);
     for _ in 0..300 {
@@ -246,6 +254,33 @@ fn the_alarm_dies_down_and_the_glowing_are_avenged() {
     assert!((1..60).contains(&avengers), "one in twenty: {avengers}");
     assert!(!says(&listen(&mut world, &mut rx, 40), 1_600_071));
     assert!(all(&mut world, 22939..=22946).is_empty());
-    let noctum = spawn_npc_at(&mut world, 23349, ROOM.0, ROOM.1, ROOM.2, 0).unwrap();
-    assert_eq!(npc_id_of(&world, noctum), Some(23349));
+}
+
+/// Who glowed is avenged: another of its kind comes and goes for the killer.
+/// One that did not glow just dies.
+#[test]
+fn the_glowing_are_avenged() {
+    const NOCTUM: i32 = 23349;
+    let (mut world, _rx) = ti_world(85);
+    set_position(&mut world, PLAYER, ROOM);
+    game_loop::space::visibility::update_region(&mut world, PLAYER);
+    let mut slay = |glow: i32| {
+        let npc = spawn_npc_at(&mut world, NOCTUM, ROOM.0, ROOM.1, ROOM.2, 0).unwrap();
+        world
+            .objects
+            .get_component_mut::<Npc>(&npc)
+            .unwrap()
+            .display_effect = glow;
+        npc_do_die(&mut world, npc, PLAYER);
+        living(&world, NOCTUM)
+    };
+    assert!(slay(0).is_empty(), "no glow, no avenger");
+    let avengers = slay(1);
+    assert_eq!(avengers.len(), 1);
+    assert_eq!(intention(&world, avengers[0]), NpcIntention::Attack);
+    let hated = world.objects.get_component::<AggroList>(&avengers[0]);
+    assert!(
+        hated.unwrap().0.get(&PLAYER).is_some_and(|h| h.hate > 0.0),
+        "it is after the killer"
+    );
 }

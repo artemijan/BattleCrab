@@ -116,49 +116,40 @@ fn read_restart_points(content: &str, out: &mut FxHashMap<i32, CastleRespawnPoin
 mod tests {
     use super::*;
 
-    #[test]
-    fn loads_castle_restart_points_from_dist() {
-        let pts = load_residence_restart_points(crate::DIST_GAME);
-        // All nine castles and 21 fortresses carry an owner_restart_point_list.
-        assert_eq!(pts.len(), 30, "one residence zone each");
-        let shanty = pts.get(&101).expect("Shanty restart points");
-        assert_eq!(shanty.spawn.len(), 3);
-        assert_eq!(shanty.banish.len(), 4);
-        // Gludio (castle 1): first owner_restart_point is -16554,109382,-1799.
-        let gludio = pts.get(&1).expect("Gludio restart points");
-        assert!(
-            gludio.spawn.contains(&(-16554, 109382, -1799)),
-            "gludio_castle owner restart point parsed"
-        );
-    }
-
-    /// The typed lists must stay apart. Gludio's owner list is four points
-    /// **inside** the castle; `other` is Gludin village and `chaotic` the
-    /// outlaw camp north of it. Pooling them (which this loader did until the
-    /// G34 live-reachability pass) meant a defender's "restart at castle"
-    /// picked a village point 8 times out of 9.
+    /// The typed lists must stay apart. Pooling them (which this loader did
+    /// until the G34 live-reachability pass) sent most defenders who asked for
+    /// "restart at castle" to a village.
     #[test]
     fn spawn_types_are_not_pooled() {
-        let pts = load_residence_restart_points(crate::DIST_GAME);
-        let gludio = pts.get(&1).expect("Gludio restart points");
-        assert_eq!(gludio.spawn.len(), 4, "owner_restart_point_list");
-        assert!(!gludio.other.is_empty(), "other_restart_village_list");
-        assert!(!gludio.chaotic.is_empty(), "chao_restart_point_list");
-        for typed in gludio.other.iter().chain(&gludio.chaotic) {
-            assert!(
-                !gludio.spawn.contains(typed),
-                "typed point {typed:?} leaked into the owner list"
-            );
-        }
+        let mut pts = FxHashMap::default();
+        read_restart_points(
+            r#"<list>
+            <zone type="CastleZone"><stat name="castleId" val="1" />
+                <spawn X="1" Y="2" Z="3" />
+                <spawn X="4" Y="0" Z="0" type="other" />
+                <spawn X="5" Y="0" Z="0" type="chaotic" />
+                <spawn X="6" Y="0" Z="0" type="banish" />
+                <spawn X="7" Y="0" Z="0" type="unheard_of" />
+            </zone>
+            <zone type="CastleZone"><spawn X="8" Y="0" Z="0" /></zone>
+            <zone type="FortZone"><stat name="fortId" val="101" />
+                <spawn x="9" y="0" z="0" />
+            </zone>
+            </list>"#,
+            &mut pts,
+        );
+        assert_eq!(pts.len(), 2, "a zone with no residence id is dropped");
+        let castle = &pts[&1];
+        assert_eq!(castle.spawn, [(1, 2, 3)]);
+        assert_eq!(castle.other, [(4, 0, 0)]);
+        assert_eq!(castle.chaotic, [(5, 0, 0)]);
+        assert_eq!(castle.banish, [(6, 0, 0)]);
+
         // `pick` honours the reputation split, and falls back when a castle
         // declares no chaotic points.
-        assert!(gludio.spawn.contains(&gludio.pick(false, 0).unwrap()));
-        assert!(gludio.chaotic.contains(&gludio.pick(true, 0).unwrap()));
-        let lawful_only = CastleRespawnPoints {
-            spawn: vec![(1, 2, 3)],
-            ..Default::default()
-        };
-        assert_eq!(lawful_only.pick(true, 0), Some((1, 2, 3)));
+        assert_eq!(castle.pick(false, 3), Some((1, 2, 3)));
+        assert_eq!(castle.pick(true, 3), Some((5, 0, 0)));
+        assert_eq!(pts[&101].pick(true, 0), Some((9, 0, 0)));
         assert_eq!(CastleRespawnPoints::default().pick(false, 0), None);
     }
 }

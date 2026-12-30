@@ -174,7 +174,16 @@ fn parse_file(
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
+    parse_str(&content, path, out, zones_out);
+}
 
+/// One file's teleporters; `path` is only named in the log.
+fn parse_str(
+    content: &str,
+    path: &std::path::Path,
+    out: &mut FxHashMap<i32, FxHashMap<String, TeleportHolder>>,
+    zones_out: &mut FxHashMap<i32, FxHashMap<String, QuestZones>>,
+) {
     // Per `<npc>` element: the named lists being built plus the alias ids from
     // a nested `<npcs><npc id=…/></npcs>` block (which shares the same lists).
     let mut npc_id: Option<i32> = None;
@@ -187,7 +196,7 @@ fn parse_file(
     let mut zone_lists: FxHashMap<String, QuestZones> = FxHashMap::default();
     let mut current_zones: QuestZones = Vec::new();
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         match event {
             Event::Start(e) | Event::Empty(e) => {
                 let attr = |key: &str| attr_str(&e, key);
@@ -307,36 +316,102 @@ fn parse_file(
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
-
-    #[test]
-    fn loads_real_dist_milia() {
-        let data = TeleporterData::load_from(DIST);
-        // Milia (30006, Talking Island gatekeeper) — 10 NORMAL destinations.
-        let holder = data.holder(30006, "NORMAL").expect("Milia NORMAL list");
-        assert_eq!(holder.teleport_type, TeleportType::Normal);
-        assert!(holder.is_normal_teleport());
-        assert!(!holder.is_noblesse());
-        assert_eq!(holder.locations.len(), 10);
-        // First line: The Village of Gludin, hand-checked from Milia.xml.
-        let gludin = &holder.locations[0];
-        assert_eq!((gludin.x, gludin.y, gludin.z), (-80684, 149770, -3040));
-        assert_eq!(gludin.npc_string_id, 1010004);
-        assert_eq!(gludin.fee_id, ADENA_ID);
-        assert_eq!(gludin.fee_count, 18000);
-        // Unknown list name misses.
-        assert!(data.holder(30006, "HUNTING").is_none());
+    /// The files read in turn, as `load_from` does.
+    fn teleporters(files: &[&str]) -> TeleporterData {
+        let mut data = TeleporterData::empty();
+        for xml in files {
+            parse_str(
+                xml,
+                std::path::Path::new("made_up.xml"),
+                &mut data.teleporters,
+                &mut data.quest_zones,
+            );
+        }
+        data
     }
 
+    const FIRST: &str = r#"<list>
+        <npc id="1">
+            <npcs><npc id="2" /></npcs>
+            <teleport type="NORMAL">
+                <location npcStringId="7" x="10" y="20" z="-30" feeCount="100" castleId="1;2" questZoneId="0" />
+                <location name="Harbor" x="11" y="21" z="-31" feeId="13722" />
+                <location x="12" />
+            </teleport>
+            <teleport type="NORMAL"><location x="0" y="0" z="0" /></teleport>
+            <teleport type="NOBLES_TOKEN" name="noble"><location x="13" y="23" z="-33" /></teleport>
+            <teleport type="NOWHERE"><location x="0" y="0" z="0" /></teleport>
+        </npc>
+        <npc id="3">
+            <teleport type="OTHER"><location x="14" y="24" z="-34" /></teleport>
+        </npc>
+    </list>"#;
+
+    /// A list without a name takes its type's; the first of two same-named
+    /// lists is kept; a location needs its three coordinates.
     #[test]
-    fn loads_every_dist_file() {
-        let data = TeleporterData::load_from(DIST);
-        // The dist ships teleport lists for a few hundred NPCs across the
-        // town/castle/clanhall/fortress/others subdirectories.
-        assert!(
-            data.teleporter_count() > 100,
-            "unexpectedly few teleporters: {}",
-            data.teleporter_count()
+    fn a_teleporter_reads_its_lists() {
+        let data = teleporters(&[FIRST]);
+        let normal = data.holder(1, "NORMAL").expect("the NORMAL list");
+        assert_eq!(normal.teleport_type, TeleportType::Normal);
+        assert!(normal.is_normal_teleport() && !normal.is_noblesse());
+        let [gludin, harbor] = normal.locations.as_slice() else {
+            panic!("two locations, got {:?}", normal.locations);
+        };
+        assert_eq!((gludin.x, gludin.y, gludin.z), (10, 20, -30));
+        assert_eq!((gludin.npc_string_id, gludin.fee_count), (7, 100));
+        assert_eq!(gludin.fee_id, ADENA_ID);
+        assert_eq!(gludin.castle_ids, [1, 2]);
+        assert_eq!(harbor.name.as_deref(), Some("Harbor"));
+        assert_eq!((harbor.npc_string_id, harbor.fee_count), (-1, 0));
+        assert_eq!(harbor.fee_id, 13722);
+        assert!(harbor.castle_ids.is_empty());
+
+        let noble = data.holder(1, "noble").expect("the named list");
+        assert!(noble.is_noblesse() && !noble.is_normal_teleport());
+        assert!(data.holder(1, "NOBLES_TOKEN").is_none());
+        assert!(data.holder(1, "NOWHERE").is_none(), "an unknown type");
+
+        // Zone 0 is a zone; no attribute is none.
+        assert_eq!(data.quest_zone_id(1, "NORMAL", 0), Some(0));
+        assert_eq!(data.quest_zone_id(1, "NORMAL", 1), None);
+        assert_eq!(data.quest_zone_id(1, "NORMAL", 2), None);
+    }
+
+    /// An `<npcs>` alias gets the whole set of its npc, and only of that one.
+    #[test]
+    fn an_alias_shares_its_npcs_lists() {
+        let data = teleporters(&[FIRST]);
+        assert_eq!(data.teleporter_count(), 3);
+        for list in ["NORMAL", "noble"] {
+            assert!(data.holder(2, list).is_some(), "{list}");
+            assert!(data.holder(3, list).is_none(), "{list}");
+        }
+        assert_eq!(data.quest_zone_id(2, "NORMAL", 0), Some(0));
+        assert!(data.holder(2, "OTHER").is_none(), "npc 3's");
+    }
+
+    /// An npc in two files keeps the lists of both; a same-named list is the
+    /// later file's.
+    #[test]
+    fn a_later_file_adds_to_an_npcs_lists() {
+        let data = teleporters(&[
+            FIRST,
+            r#"<npc id="1">
+                <teleport type="HUNTING"><location x="40" y="0" z="0" /></teleport>
+                <teleport type="NOBLES_ADENA" name="noble"><location x="41" y="0" z="0" questZoneId="5" /></teleport>
+            </npc>"#,
+        ]);
+        assert!(data.holder(1, "NORMAL").is_some());
+        assert!(data.holder(1, "HUNTING").is_some());
+        let noble = data.holder(1, "noble").expect("the later list");
+        assert_eq!(noble.teleport_type, TeleportType::NoblesAdena);
+        assert_eq!(noble.locations[0].x, 41);
+        assert_eq!(data.quest_zone_id(1, "noble", 0), Some(5));
+        assert_eq!(
+            data.holder(2, "noble").map(|h| h.teleport_type),
+            Some(TeleportType::NoblesToken),
+            "the alias is not in the later file"
         );
     }
 }

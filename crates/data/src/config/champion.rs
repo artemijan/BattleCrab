@@ -217,50 +217,24 @@ fn parse_reward_items(raw: &str) -> Vec<ItemHolder> {
 mod tests {
     use super::*;
 
-    fn dist(rel: &str) -> String {
-        format!("{}/../../dist/game/{rel}", env!("CARGO_MANIFEST_DIR"))
-    }
-
     #[test]
-    fn loads_the_dist_file() {
-        let p = PropertiesParser::load(dist(CHAMPION_MONSTERS_CONFIG_FILE));
-        let c = ChampionConfig::from_parser(&p);
-        assert!(!c.enable, "ChampionEnable = False on this dist");
-        assert!(!c.passive, "ChampionPassive = False");
-        assert_eq!(c.frequency, 5);
-        assert_eq!(c.title, "Champion");
-        assert!(c.aura);
-        assert_eq!((c.min_level, c.max_level), (20, 85));
-        assert_eq!(c.hp, 8);
-        assert_eq!(c.hp_regen, 1.0);
-        assert_eq!(c.rewards_exp_sp, 8.0);
-        assert_eq!(c.rewards_chance, 8.0);
-        assert_eq!(c.rewards_amount, 1.0);
-        assert_eq!(c.adenas_rewards_chance, 1.0);
-        assert_eq!(c.adenas_rewards_amount, 1.0);
-        assert_eq!(c.atk, 1.0);
-        assert_eq!(c.spd_atk, 1.0);
-        assert_eq!(c.reward_items, vec![(6393, 1)]);
-        assert_eq!(c.reward_lower_level_item_chance, 0);
-        assert_eq!(c.reward_higher_level_item_chance, 100);
-        assert!(!c.enable_vitality);
-        assert!(!c.enable_in_instances);
-    }
-
-    #[test]
-    fn parses_multiple_reward_items() {
-        // The format the ini's own comment documents.
-        assert_eq!(
-            parse_reward_items("6393,1;57,5000"),
-            vec![(6393, 1), (57, 5000)]
-        );
-    }
-
-    #[test]
-    fn skips_empty_and_malformed_reward_segments() {
-        // A trailing `;` is the common hand-edit; it must not cost the whole list.
-        assert_eq!(parse_reward_items("6393,1;"), vec![(6393, 1)]);
-        assert_eq!(parse_reward_items("nonsense;57,10"), vec![(57, 10)]);
+    fn reward_items_parse_and_skip_broken_segments() {
+        for (raw, expected, why) in [
+            (
+                "6393,1;57,5000",
+                vec![(6393, 1), (57, 5000)],
+                "several pairs",
+            ),
+            ("6393,1;", vec![(6393, 1)], "a trailing `;` costs nothing"),
+            (
+                "nonsense;57,10",
+                vec![(57, 10)],
+                "a broken segment is skipped",
+            ),
+            ("", vec![], "an empty list"),
+        ] {
+            assert_eq!(parse_reward_items(raw), expected, "{why}: {raw:?}");
+        }
     }
 
     #[test]

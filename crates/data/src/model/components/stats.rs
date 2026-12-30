@@ -432,6 +432,9 @@ pub struct StatModifiers {
     /// `AttributeFinalizer`). Set by `rebuild_modifiers`, before the effects
     /// merge, since `AttackAttributeAdd` reads the element values.
     pub item_elements: crate::model::attributes::ItemElementBase,
+    /// `getCurrentHpPercent()` as of this recalculation, which a live buff's
+    /// `<hpPercent>` is tested against (Frenzy 176). Set by `with_stat_ctx`.
+    pub hp_percent: i32,
 }
 
 impl StatModifiers {

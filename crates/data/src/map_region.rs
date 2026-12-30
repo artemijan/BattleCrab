@@ -114,7 +114,8 @@ impl MapRegionData {
                 );
             }
         }
-        let respawn_zones = parse_respawn_zones(&format!("{file_path}{RESPAWN_ZONE_FILE}"));
+        let respawn_zones = std::fs::read_to_string(format!("{file_path}{RESPAWN_ZONE_FILE}"))
+            .map_or_else(|_| Vec::new(), |content| parse_respawn_zones(&content));
         info!(
             "MapRegionData: Loaded {} map regions, {} respawn zones.",
             regions.len(),
@@ -342,9 +343,19 @@ fn parse_file(
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
+    parse_str(&content, out, chaotic_points, banned_races, towns);
+}
+
+fn parse_str(
+    content: &str,
+    out: &mut Vec<MapRegion>,
+    chaotic_points: &mut FxHashMap<String, Vec<(i32, i32, i32)>>,
+    banned_races: &mut FxHashMap<String, FxHashMap<Race, String>>,
+    towns: &mut FxHashMap<String, String>,
+) {
     let mut cur: Option<MapRegion> = None;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let e = match event {
             Event::Start(e) | Event::Empty(e) => e,
             Event::End(e) => {
@@ -423,11 +434,8 @@ fn parse_file(
 /// Parse the `type="RespawnZone"` entries of `respawn.xml`. Same geometry rules
 /// as `zone_data`/`spawn_data` (`<node X= Y=/>` + `minZ`/`maxZ`, all NPoly in
 /// this dist), plus the per-race `<race name= point=/>` region map.
-fn parse_respawn_zones(path: &str) -> Vec<RespawnZone> {
+fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
     let mut out = Vec::new();
-    let Ok(content) = std::fs::read_to_string(path) else {
-        return out;
-    };
 
     struct Pending {
         name: String,
@@ -442,7 +450,7 @@ fn parse_respawn_zones(path: &str) -> Vec<RespawnZone> {
     }
     let mut cur: Option<Pending> = None;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         let e = match event {
             Event::Start(e) | Event::Empty(e) => e,
             Event::End(e) => {
@@ -519,82 +527,132 @@ fn parse_respawn_zones(path: &str) -> Vec<RespawnZone> {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
-
-    #[test]
-    fn loads_real_dist_and_maps_giran() {
-        let data = MapRegionData::load_from(DIST);
-        // Giran town center must resolve to the Giran region.
-        let region = data.region_at(83000, 148000).expect("region at Giran");
-        assert_eq!(region.name, "giran_castle_town");
-        // Its first ordinary respawn point (hand-checked from the XML). Giran
-        // town proper isn't inside any RespawnZone at this z, so this is the
-        // pure map-tile path. (z picked inside the town peace-zone band.)
-        assert_eq!(
-            data.town_respawn(83000, 148000, -3350, Race::Human, 0),
-            Some((82480, 149087, -3350))
+    /// Two map tiles side by side, `west` (20, 18) and `east` (21, 18), and the
+    /// default region on none. `east` bans dark elves to `west`; a respawn zone
+    /// in the west tile sends humans and dark elves east.
+    fn regions() -> MapRegionData {
+        let mut data = MapRegionData::empty();
+        parse_str(
+            r#"<list>
+                <region name="talking_island_town" town="Talking Village" locId="910" bbs="1">
+                    <respawnPoint X="1" Y="1" Z="1" />
+                </region>
+                <region name="west" town="West Town" locId="920" bbs="2">
+                    <respawnPoint X="10" Y="1" Z="1" />
+                    <respawnPoint X="11" Y="1" Z="1" />
+                    <respawnPoint X="12" Y="1" Z="1" isChaotic="true" />
+                    <respawnPoint X="13" Y="1" Z="1" isOther="true" isChaotic="true" />
+                    <respawnPoint X="14" Y="1" Z="1" isBanish="true" />
+                    <map X="20" Y="18" />
+                </region>
+                <region name="east" town="East Town" locId="930" bbs="3">
+                    <respawnPoint X="20" Y="1" Z="1" />
+                    <banned race="DARK_ELF" point="west" />
+                    <map X="21" Y="18" />
+                </region>
+            </list>"#,
+            &mut data.regions,
+            &mut data.chaotic_points,
+            &mut data.banned_races,
+            &mut data.towns,
         );
+        data.respawn_zones = parse_respawn_zones(
+            r#"<list>
+                <zone name="other" type="PeaceZone" shape="Cuboid" minZ="-100" maxZ="100">
+                    <node X="5000" Y="0" /><node X="6000" Y="1000" />
+                    <race name="HUMAN" point="east" />
+                </zone>
+                <zone name="ruins" type="RespawnZone" shape="NPoly" minZ="-100" maxZ="100">
+                    <node X="0" Y="0" /><node X="1000" Y="0" />
+                    <node X="1000" Y="1000" /><node X="0" Y="1000" />
+                    <race name="HUMAN" point="east" />
+                    <race name="DARK_ELF" point="east" />
+                    <race name="ELF" point="nowhere" />
+                </zone>
+            </list>"#,
+        );
+        data
     }
 
+    const WEST: (i32, i32, i32) = (5500, 500, 0);
+    const EAST: (i32, i32, i32) = (40_000, 500, 0);
+    const RUINS: (i32, i32, i32) = (500, 500, 0);
+    const OFF_THE_MAP: (i32, i32, i32) = (-800_000, -800_000, 0);
+
+    /// The x of the town point: 1 for the default region, 10 and 11 for
+    /// `west`, 20 for `east`.
+    fn town(data: &MapRegionData, (x, y, z): (i32, i32, i32), race: Race, pick: usize) -> i32 {
+        data.town_respawn(x, y, z, race, pick)
+            .expect("a respawn point")
+            .0
+    }
+
+    /// Outside every respawn zone the map tile decides; `pick` walks the
+    /// region's ordinary points, and off the map the default region answers.
     #[test]
-    fn unknown_position_falls_back_to_talking_island() {
-        let data = MapRegionData::load_from(DIST);
-        let (x, y, _z) = data
-            .town_respawn(-800_000, -800_000, -3000, Race::Human, 0)
-            .expect("default respawn");
-        // talking_island_town's first respawn point is on Talking Island.
-        assert!(
-            x > -130_000 && x < 0 && y > 200_000,
-            "unexpected default respawn: {x},{y}"
+    fn the_map_tile_names_the_respawn_town() {
+        let d = regions();
+        assert_eq!(MapRegionData::tile_of(EAST.0, EAST.1), (21, 18));
+        assert_eq!(
+            town(&d, WEST, Race::Human, 0),
+            10,
+            "a PeaceZone is not asked"
         );
+        assert_eq!(town(&d, WEST, Race::Human, 1), 11);
+        assert_eq!(town(&d, WEST, Race::Human, 2), 10, "two ordinary points");
+        assert_eq!(town(&d, EAST, Race::Human, 0), 20);
+        assert_eq!(town(&d, OFF_THE_MAP, Race::Human, 0), 1);
     }
 
     #[test]
     fn a_respawn_zone_beats_the_map_tile_it_sits_on() {
-        let data = MapRegionData::load_from(DIST);
-        // (66276, 82714) is on map tile (22,20), which oren_castle_town
-        // claims, but it sits inside RespawnZone `giran_castle_town_22_20_4`
-        // (z band [-3966, -2466]), which sends every race to
-        // giran_castle_town.
-        let (x, y, z) = data
-            .town_respawn(66276, 82714, -3200, Race::Elf, 0)
-            .expect("respawn");
-        let giran = data.region_by_name("giran_castle_town").unwrap();
-        assert!(
-            giran.respawn_points.contains(&(x, y, z)),
-            "the death should respawn in Giran, got {x},{y}"
-        );
-
-        // Sanity: the raw map tile really is Oren's, so without the
-        // RespawnZone override this position would have gone there.
-        assert_eq!(
-            data.region_at(66276, 82714).map(|r| r.name.as_str()),
-            Some("oren_castle_town")
-        );
+        let d = regions();
+        assert_eq!(town(&d, RUINS, Race::Human, 0), 20);
+        let above = (RUINS.0, RUINS.1, 200);
+        assert_eq!(town(&d, above, Race::Human, 0), 10, "outside its z band");
+        // A race it does not list, or a region that does not exist.
+        assert_eq!(town(&d, RUINS, Race::Orc, 0), 1);
+        assert_eq!(town(&d, RUINS, Race::Elf, 0), 1);
     }
 
     #[test]
-    fn respawn_zone_redirects_dark_elf_out_of_elf_territory() {
-        let data = MapRegionData::load_from(DIST);
-        // `elf_town_21_18` maps DARK_ELF → darkelf_town (per-race redirect),
-        // everyone else → elf_town. Pick a point inside that polygon/z band.
-        let (ex, ey, _z) = data
-            .town_respawn(40000, 31000, -3000, Race::Elf, 0)
-            .expect("elf respawn");
-        let (dx, dy, _z2) = data
-            .town_respawn(40000, 31000, -3000, Race::DarkElf, 0)
-            .expect("de respawn");
-        assert!(
-            data.region_by_name("elf_town")
-                .unwrap()
-                .respawn_points
-                .contains(&(ex, ey, _z))
-        );
-        assert!(
-            data.region_by_name("darkelf_town")
-                .unwrap()
-                .respawn_points
-                .contains(&(dx, dy, _z2))
+    fn a_banned_race_is_sent_to_the_other_region() {
+        let d = regions();
+        assert_eq!(town(&d, EAST, Race::DarkElf, 0), 10, "by map tile");
+        assert_eq!(town(&d, RUINS, Race::DarkElf, 0), 10, "by respawn zone");
+    }
+
+    /// `getNearestKarmaRespawn`: the region's chaotic point, or an ordinary
+    /// one where it has none.
+    #[test]
+    fn a_chaotic_player_gets_the_chaotic_points() {
+        let d = regions();
+        let chaotic = |(x, y, z): (i32, i32, i32), pick| {
+            d.chaotic_respawn(x, y, z, Race::Human, pick).map(|p| p.0)
+        };
+        assert_eq!(chaotic(WEST, 0), Some(12));
+        assert_eq!(chaotic(WEST, 1), Some(12), "an isOther point is not one");
+        assert_eq!(chaotic(EAST, 0), Some(20));
+    }
+
+    /// `/loc` follows the zone's HUMAN point whatever the race, then that
+    /// region's ban; the board code and the town name have their own defaults
+    /// off the map.
+    #[test]
+    fn a_position_names_its_region() {
+        let d = regions();
+        let loc = |(x, y, z): (i32, i32, i32), race| d.loc_id_at(x, y, z, race);
+        assert_eq!(loc(WEST, Race::Human), 920);
+        assert_eq!(loc(RUINS, Race::Elf), 930);
+        assert_eq!(loc(RUINS, Race::DarkElf), 920);
+        assert_eq!(loc(OFF_THE_MAP, Race::Human), 0);
+
+        assert_eq!(d.bbs_at(EAST.0, EAST.1), 3);
+        assert_eq!(d.bbs_at(OFF_THE_MAP.0, OFF_THE_MAP.1), 1);
+        assert_eq!(d.closest_town_name(EAST.0, EAST.1), "East Town");
+        assert_eq!(
+            d.closest_town_name(OFF_THE_MAP.0, OFF_THE_MAP.1),
+            "Aden Castle Town"
         );
     }
 }

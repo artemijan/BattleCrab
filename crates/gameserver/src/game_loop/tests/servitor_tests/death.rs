@@ -341,39 +341,68 @@ fn a_decayed_servitor_does_not_take_the_pet_path() {
 // Pet regen (slice 17)
 // ---------------------------------------------------------------------------
 
-/// Dying to a clan-war enemy quarters the exp penalty (Java
-/// `calculateDeathExpPenalty`'s `atWarWith(killer.getActingPlayer())`). That
-/// must hold when the killing blow came from the enemy's **summon**, or the
-/// victim pays four times the exp they should.
-///
-/// This behaviour was only ever covered *accidentally*, by a resolution
-/// shadowed part-way down `player_do_die`. It is pinned here because
-/// accidental coverage is invisible when it breaks.
-#[test]
-fn dying_to_a_war_enemys_summon_still_quarters_the_penalty() {
+/// What a level 20 player loses when [`OWNER`] kills them, by hand or
+/// `by_summon`, with their clans at a mutual war or not, and with one of the
+/// two (`academy`) an academy member.
+fn exp_lost_to_owner(by_summon: bool, at_war: bool, academy: Option<i32>) -> i64 {
+    use data::model::clan::{ClanWar, ClanWarState};
+
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let victim = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-
-    // The exp penalty is measured; give the victim something to lose. The exp
-    // has to sit *above* level 20's own threshold — the penalty is capped at
-    // what the character has earned since it (`exp - exp_for_level(level)`),
-    // so a level set without matching exp loses nothing at all.
-    let exp_of = |w: &World| w.objects.get_component::<Player>(&victim).unwrap().exp;
-    let at_level_20 = world.data.experience.exp_for_level(20);
-    for oid in [OWNER, victim] {
+    let _rx2 = ingame_caster(&mut world, CID + 7, VICTIM, 60, 0);
+    let killer = if by_summon {
+        summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap()
+    } else {
+        OWNER
+    };
+    // The exp has to sit above level 20's own threshold: without delevelling
+    // the loss is capped at what was earned since it.
+    let exp = world.data.experience.exp_for_level(20) + 50_000;
+    for (oid, clan_id) in [(OWNER, 701), (VICTIM, 702)] {
+        world.clans.insert(clan_id, test_clan(clan_id, oid));
         let p = world.objects.get_component_mut::<Player>(&oid).unwrap();
         p.level = 20;
-        p.exp = at_level_20 + 1_000_000;
+        p.exp = exp;
+        p.clan_id = clan_id;
+        if academy == Some(oid) {
+            p.lvl_joined_academy = 10;
+        }
+    }
+    if at_war {
+        world
+            .clan_wars
+            .push(ClanWar::new(701, 702, ClanWarState::Mutual, 0));
     }
 
-    let before = exp_of(&world);
-    crate::game_loop::death::player_do_die(&mut world, victim, servitor);
-    let lost_to_summon = before - exp_of(&world);
+    crate::game_loop::death::player_do_die(&mut world, VICTIM, killer);
+    exp - world.objects.get_component::<Player>(&VICTIM).unwrap().exp
+}
 
-    assert!(lost_to_summon > 0, "the victim lost exp ({lost_to_summon})");
+const VICTIM: i32 = OWNER + 7;
+
+/// Dying to a clan-war enemy quarters the exp penalty (Java
+/// `calculateDeathExpPenalty`'s `atWarWith(killer.getActingPlayer())`). The
+/// fixture's level 20 is 100,000 exp wide and costs 1 %.
+#[test]
+fn dying_to_a_war_enemy_quarters_the_penalty() {
+    assert_eq!(exp_lost_to_owner(false, false, None), 1000);
+    assert_eq!(exp_lost_to_owner(false, true, None), 250);
+}
+
+/// The same when the killing blow came from the enemy's **summon**, or the
+/// victim pays four times the exp they should.
+#[test]
+fn dying_to_a_war_enemys_summon_still_quarters_the_penalty() {
+    assert_eq!(exp_lost_to_owner(true, false, None), 1000);
+    assert_eq!(exp_lost_to_owner(true, true, None), 250);
+}
+
+/// `Player.atWarWith` is false when either side is an academy member: the war
+/// spares neither of them anything.
+#[test]
+fn an_academy_member_gets_no_war_discount_on_the_penalty() {
+    assert_eq!(exp_lost_to_owner(false, true, Some(VICTIM)), 1000);
+    assert_eq!(exp_lost_to_owner(false, true, Some(OWNER)), 1000);
 }
 
 /// `ConditionPlayerCanResurrect`'s summon leg, which the port used to answer
@@ -421,10 +450,35 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
         ..test_buff()
     });
     world.objects.add_components(&pet, buffs);
-    assert!(
-        check_cast(&world, OWNER, res, pet).is_err(),
+    assert_eq!(
+        refusal_sms(&check_cast(&world, OWNER, res, pet)),
+        [server_packets::sm_ids::REJECT_RESURRECTION],
         "a resurrection-blocked servitor stays down"
     );
+    world.objects.add_components(&pet, Buffs::default());
+
+    // A prompt open on the owner: only one for a pet stands in the way, one
+    // for the owner's own revival does not.
+    let mut propose = |is_pet: bool| {
+        world
+            .objects
+            .get_component_mut::<Player>(&OWNER)
+            .unwrap()
+            .revive_request = Some(data::model::ReviveRequest {
+            reviver: OWNER,
+            restore_percent: 0.0,
+            hp_percent: 0,
+            mp_percent: 0,
+            cp_percent: 0,
+            is_pet,
+        });
+        check_cast(&world, OWNER, res, pet)
+    };
+    assert_eq!(
+        refusal_sms(&propose(true)),
+        [server_packets::sm_ids::RESURRECTION_HAS_ALREADY_BEEN_PROPOSED]
+    );
+    assert!(propose(false).is_ok(), "a prompt for the owner themselves");
 }
 
 /// `transferItemsToOwner` moves the items themselves, so an enchant survives

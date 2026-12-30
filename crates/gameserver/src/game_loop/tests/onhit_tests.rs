@@ -205,10 +205,10 @@ fn a_ranged_weapon_absorbs_hp_too() {
     assert_eq!(hp(&world, ATTACKER), 30.0, "a bow feeds the vampire too");
 }
 
-/// `VampiricAttackWorkWithSkills` is **False** on this dist, so a *skill* hit
-/// absorbs nothing however big the buff.
+/// `VampiricAttackWorkWithSkills` decides whether a *skill* hit feeds: with it
+/// off, one absorbs nothing however big the buff.
 #[test]
-fn a_skill_hit_absorbs_nothing_on_this_dists_config() {
+fn a_skill_hit_absorbs_only_when_the_config_lets_it() {
     let (mut world, mob) = onhit_world();
     world.cfg.character.vampiric_attack_works_with_skills = false;
     add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);

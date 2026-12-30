@@ -151,67 +151,106 @@ fn buff_block_refuses_buffs_and_lets_debuffs_through() {
 /// `PASSIVE` — Java `Monster.isAggressive()` is
 /// `getTemplate().isAggressive() && !isAffected(EffectFlag.PASSIVE)`, so a
 /// pacified mob stops aggroing whatever its template says. Veil (106) and
-/// Requiem (1049) are the learnable sources.
+/// Requiem (1049) are the learnable sources. The mob's own aggro scan runs
+/// here: a player in its range is let be until the buff drops.
 #[test]
 fn the_passive_flag_pacifies_an_aggressive_monster() {
-    let (mut world, _db, _l) = cc2_world();
+    const WATCHER: i32 = 45_000;
+    let (mut world, _db, _l) = combat_test_world();
     world
         .data
         .skill_data
         .insert_for_test(cc_skill(PACIFY_ID, SkillEffect::Passive, "PASSIVE"));
+    let mut t = data::npc_data::default_template(WATCHER);
+    t.type_name = "Monster".into();
+    t.level = 20;
+    t.base_hp_max = 500.0;
+    t.is_aggressive = true;
+    t.aggro_range = 450;
+    t.collision_radius = 10.0;
+    world.data.npc_data.insert_for_test(t);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    add_test_npc(&mut world, NPC_OID, WATCHER, "Monster", 20, 100, 0, 0);
+    ai_intention_test(&mut world, NPC_OID, NpcIntention::Active);
 
-    assert!(
-        !abnormal::is_pacified(world.objects.object(&NPC_OID).unwrap()),
-        "not pacified to begin with"
-    );
-    land(&mut world, PACIFY_ID, NPC_OID);
-    assert!(
-        abnormal::is_pacified(world.objects.object(&NPC_OID).unwrap()),
-        "the mob is pacified while the buff is up"
-    );
+    // On itself: the caster of a debuff would be hated for it.
+    land_skill_on_target(&mut world, PACIFY_ID, NPC_OID);
+    // Past the calm of a struck monster, which would hold it back as well.
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&NPC_OID)
+        .unwrap()
+        .global_aggro = 0;
+    advance_world(&mut world, 60);
+    assert!(has_buff(&world, NPC_OID, PACIFY_ID), "still up");
+    assert_eq!(hate_on(&world, NPC_OID, CASTER), 0.0, "pacified");
+
     effects::handle_buff_expire(&mut world, NPC_OID, PACIFY_ID);
+    advance_world(&mut world, 20);
     assert!(
-        !abnormal::is_pacified(world.objects.object(&NPC_OID).unwrap()),
+        hate_on(&world, NPC_OID, CASTER) > 0.0,
         "and aggressive again when it drops"
     );
 }
 
 /// `PHYSICAL_SHIELD_ANGLE_ALL` (Aegis) widens Java's `degreeside` from 120° to
 /// 360°, which in practice means the back-attack exemption in `calcShldUse`
-/// simply stops applying — a shield can block a backstab.
+/// simply stops applying — a shield can block a backstab. The real check runs
+/// here, on a shield that always blocks, with the attacker behind its bearer.
 #[test]
 fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
+    use super::skill_shield_tests::gear;
+    use data::item_data::{SLOT_L_HAND, kinds::ItemKind, template::ItemStats};
+    use data::model::formulas::physical::{SHIELD_NONE, SHIELD_SUCCEED};
+    const SHIELD: i32 = 7700;
     let (mut world, _db, _l) = cc2_world();
+    world.id_pool = 0x3000_0000..0x3000_0100;
     world.data.skill_data.insert_for_test(cc_skill(
         9327,
         SkillEffect::PhysicalShieldAngleAll,
         "SHIELD_ANGLE",
     ));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    assert!(!abnormal::shields_from_all_angles(&world, CASTER));
-    land(&mut world, 9327, CASTER);
-    assert!(
-        abnormal::shields_from_all_angles(&world, CASTER),
-        "the 360° arc is up while the stance holds"
+    world
+        .data
+        .item_data
+        .insert_for_test(gear(SHIELD, ItemKind::Armor, SLOT_L_HAND));
+    world.data.item_data.set_item_stats_for_test(
+        SHIELD,
+        ItemStats {
+            shield_def: Some(128),
+            shield_rate: Some(100),
+            ..Default::default()
+        },
     );
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let _behind = ingame_caster(&mut world, VICTIM_CID, VICTIM, -50, 0);
+    grant_and_equip(&mut world, CASTER, CID, SHIELD);
+    // Facing +x, away from the attacker.
+    world
+        .objects
+        .get_component_mut::<Position>(&CASTER)
+        .unwrap()
+        .heading = 0;
 
-    // The formula's own behaviour, which the flag feeds: a back attack is
-    // unblockable, and that is the *only* thing the flag changes.
-    use data::model::formulas::physical::{SHIELD_NONE, SHIELD_SUCCEED, calc_shield_use};
+    // Two zeros: the block roll, then the perfect-block one, which 0 fails.
+    // Java returns before either when the attacker is outside the arc.
+    let attacked = |world: &mut World| {
+        world.clear_forced_rolls();
+        world.force_rolls([0, 0]);
+        let shield = combat::roll_shield_use(world, VICTIM, CASTER);
+        (shield, world.forced_rolls_len())
+    };
     assert_eq!(
-        calc_shield_use(90.0, 1.0, false, true, 0, 99),
-        SHIELD_NONE,
+        attacked(&mut world),
+        (SHIELD_NONE, 2),
         "from behind, no block"
     );
-    // `perfect_roll` 0 keeps it an ordinary block: the perfect-block test is
-    // `100 − 2×con_bonus < perfect_roll`, i.e. 98 < 0 here.
+    world.clear_forced_rolls();
+    land(&mut world, 9327, CASTER);
     assert_eq!(
-        calc_shield_use(90.0, 1.0, false, false, 0, 0),
-        SHIELD_SUCCEED,
-        "from the front, the same roll blocks"
+        attacked(&mut world),
+        (SHIELD_SUCCEED, 0),
+        "blocked from behind"
     );
 }
 
@@ -251,6 +290,7 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
     use data::model::stats::{Stat, StatModifierType};
     let (mut world, _db, _l) = cc2_world();
     world.data.combat_caps.max_buff_count = 2; // small enough to observe
+    world.data.combat_caps.max_dance_count = 1;
     let mut boost = cc_skill(9361, SkillEffect::Root, "SLOT_BOOST");
     boost.effects = vec![SkillEffect::StatModifier(
         model::skill::effects::StatModifierEffect {
@@ -267,11 +307,15 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
     boost.effect_point = 100;
     boost.is_debuff = false;
     world.data.skill_data.insert_for_test(boost);
-    // Three ordinary buffs, so the cap is what decides how many survive.
-    for id in 9371..9374 {
+    // Four ordinary buffs, so the cap is what decides how many survive, and
+    // two dances, whose cap is their own.
+    for id in 9371..9377 {
         let mut b = cc_skill(id, SkillEffect::Root, &format!("B{id}"));
         b.effect_point = 100;
         b.is_debuff = false;
+        if id >= 9375 {
+            b.magic_type = 3;
+        }
         world.data.skill_data.insert_for_test(b);
     }
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -280,7 +324,11 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
         world
             .objects
             .get_component::<Buffs>(&CASTER)
-            .map(|b| b.0.len())
+            .map(|b| {
+                b.0.iter()
+                    .filter(|b| b.slot == model::skill::BuffSlot::Buff)
+                    .count()
+            })
             .unwrap_or(0)
     };
 
@@ -300,6 +348,20 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
         4,
         "Divine Inspiration's slots are real, not cosmetic"
     );
+
+    land(&mut world, 9375, CASTER);
+    land(&mut world, 9376, CASTER);
+    assert!(
+        !has_buff(&world, CASTER, 9375) && has_buff(&world, CASTER, 9376),
+        "still one dance at a time"
+    );
+    assert_eq!(buff_count(&world), 4, "and it takes no buff's slot");
+
+    // The slots go with the boost: the next buff finds the cap at 2.
+    effects::handle_buff_expire(&mut world, CASTER, 9361);
+    land(&mut world, 9374, CASTER);
+    assert_eq!(buff_count(&world), 2, "given back");
+    assert!(has_buff(&world, CASTER, 9374));
 }
 
 /// `DispelBySlotMyself` (Flames of Invincibility 1427) strips the bearer's own

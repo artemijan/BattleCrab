@@ -225,6 +225,46 @@ fn monster_kill_uses_the_player_rates() {
     assert_eq!(ground_item_count(&world), 1);
 }
 
+/// `onDieDropItem`'s first gate: a clean victim whose clan is at war with the
+/// killer's drops nothing. It shows on a symbol totem's kill: the totem is an
+/// NPC, which rolls the player rates, and `asPlayer()` is its summoner.
+#[test]
+fn war_deaths_never_drop_items() {
+    use data::model::clan::{ClanWar, ClanWarState};
+    use data::model::components::summons::SummonerRef;
+
+    for at_war in [false, true] {
+        let (mut world, _db, _l) = drop_world();
+        let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
+        let _k = ingame_caster(&mut world, KILLER_CID, KILLER, 50, 0);
+        for (clan, leader) in [(10, VICTIM), (20, KILLER)] {
+            world.clans.insert(clan, test_clan(clan, leader));
+            world
+                .objects
+                .get_component_mut::<Player>(&leader)
+                .unwrap()
+                .clan_id = clan;
+        }
+        if at_war {
+            world
+                .clan_wars
+                .push(ClanWar::new(20, 10, ClanWarState::Mutual, 0));
+        }
+        add_test_npc(&mut world, NPC_OID, 20001, "EffectPoint", 5, 40, 0, 0);
+        world.objects.add_components(&NPC_OID, SummonerRef(KILLER));
+        register_loot(&mut world, 1);
+        give(&mut world, VICTIM, LOOT_ITEM, 1, 0x6000_0000);
+
+        crate::game_loop::death::player_do_die(&mut world, VICTIM, NPC_OID);
+
+        assert_eq!(
+            ground_item_count(&world),
+            usize::from(!at_war),
+            "at war: {at_war}"
+        );
+    }
+}
+
 /// The drop count is capped by the configured limit.
 #[test]
 fn drop_count_is_capped_by_the_limit() {

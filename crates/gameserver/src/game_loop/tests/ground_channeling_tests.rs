@@ -101,10 +101,11 @@ fn volcano_parses_as_a_channeling_ground_cast() {
 // ---------------------------------------------------------------------------
 
 /// The full flow: ex 0x41 → cast starts → ticks burn the mob standing at the
-/// ground point, drain the caster's MP per tick, and never touch the caster
-/// or a mob outside the circle.
+/// ground point, drain the caster's MP per tick, and never touch a mob outside
+/// the circle. (The caster is `the_ground_sweep_excludes_the_caster`'s: here
+/// the burned mob legitimately fights back.)
 #[test]
-fn ground_channel_burns_the_point_not_the_caster() {
+fn ground_channel_burns_the_point_and_drains_mp() {
     let (mut world, _db, _l) = cast_test_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let skill = volcano_like(9200);
@@ -129,7 +130,6 @@ fn ground_channel_burns_the_point_not_the_caster() {
     let mp_before = mp_of(&world, CASTER);
     let hp_before = hp(&world, in_fire);
     let outside_before = hp(&world, outside);
-    let caster_hp_before = hp(&world, CASTER);
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9200, false));
     assert!(
         world.objects.has_component::<Casting>(&CASTER),
@@ -159,9 +159,6 @@ fn ground_channel_burns_the_point_not_the_caster() {
         mp_of(&world, CASTER) < mp_before,
         "each tick drains mpPerChanneling"
     );
-    // (No caster-HP assertion here: the burned mob legitimately fights back,
-    // so "the volcano doesn't self-hit" is pinned at the sweep level below.)
-    let _ = caster_hp_before;
 }
 
 /// The ground sweep never contains the caster — Java's world sweep skips its

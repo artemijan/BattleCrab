@@ -401,7 +401,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) return undefined as T;
 
   const text = await response.text();
-  const body = text ? JSON.parse(text) : null;
+  // biome-ignore lint/suspicious/noExplicitAny: the caller names the type.
+  let body: any = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch (error) {
+    // A proxy's own error page is no JSON: the status says enough.
+    if (response.ok) throw error;
+  }
 
   if (!response.ok) {
     const error = body?.error;

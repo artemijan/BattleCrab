@@ -360,7 +360,8 @@ fn tutorial_buttons_reach_the_targetless_handlers() {
 }
 
 /// **A help link whose item id does not parse sends nothing** (Java's
-/// `Integer.parseInt` throws inside the handler's `try`).
+/// `Integer.parseInt` throws inside the handler's `try`); the same link with
+/// a number gets its page.
 #[test]
 fn a_help_link_with_a_bad_item_id_sends_nothing() {
     let (mut world, ..) = test_world();
@@ -368,6 +369,8 @@ fn a_help_link_with_a_bad_item_id_sends_nothing() {
     drain(&mut rx);
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("player_help 1.htm#x"));
     assert!(htmls(&drain(&mut rx)).is_empty());
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("player_help 1.htm#7"));
+    assert_eq!(htmls(&drain(&mut rx)).len(), 1);
 }
 
 fn drop_mob_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -482,6 +485,13 @@ fn a_tower_seat_is_charged_with_its_message() {
         .registered_on_event = false;
     observe(&mut world);
     let pkts = drain(&mut rx);
-    assert!(sm_ids_of(&pkts).contains(&server_packets::sm_ids::S1_ADENA_DISAPPEARED));
+    assert!(
+        pkts.contains(&server_packets::system_message_with(
+            server_packets::sm_ids::S1_ADENA_DISAPPEARED,
+            &[server_packets::SmParam::Long(80)],
+        )),
+        "80 Adena disappeared"
+    );
+    assert_eq!(adena_of(&world, 3001), 920);
     assert!(world.objects.has_component::<Observing>(&3001));
 }

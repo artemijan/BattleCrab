@@ -89,12 +89,21 @@ fn geoedit_panel_resolves_every_cell_button() {
         !html.contains("%N%") && !html.contains("%W%"),
         "compass tokens replaced"
     );
-    // The walled column (local x == 10 → geo x 20*2048 + 10) renders blocked,
-    // everything else open.
-    assert!(
-        html.contains("L2UI_CH3.minibar_food"),
-        "open cells use the passable background"
-    );
+    // The GM stands in local column 6, so the walled one (local x == 10) is
+    // four cells east. It renders blocked, its neighbours open.
+    let background = |x: i32| {
+        let button = html
+            .find(&format!("admin_ge {x} {gy}\""))
+            .expect("the cell's button");
+        let (_, value) = html[..button]
+            .rsplit_once("background=\"")
+            .expect("the cell's background");
+        value.split('"').next().unwrap()
+    };
+    assert_eq!(background(gx + 4), "L2UI_CH3.minibar_arrow", "the wall");
+    for x in [gx, gx + 3, gx + 5] {
+        assert_eq!(background(x), "L2UI_CH3.minibar_food", "open cell {x}");
+    }
 }
 
 /// The `(screen dx, dy) → (geoX, geoY)` map of a rendered `//geoedit` panel.

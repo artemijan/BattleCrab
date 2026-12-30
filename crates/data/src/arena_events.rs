@@ -209,28 +209,32 @@ fn parse_coliseum(content: &str) -> Vec<ColiseumArena> {
 mod tests {
     use super::*;
 
+    /// A `<point>` belongs to the last list opened, and every child to the
+    /// last arena.
     #[test]
-    fn the_shipped_arenas_load() {
-        let data = ArenaEventsData::load_from(crate::DIST_GAME);
-        assert_eq!(data.krateis.len(), 3);
-        let first = &data.krateis[0];
-        assert_eq!((first.id, first.manager), (1, 32504));
-        assert_eq!((first.min_players, first.max_players), (2, 25));
-        assert_eq!(first.battle.len(), 25);
-        assert_eq!(first.wait.len(), 5);
-        assert_eq!((first.min_points, first.point_per_player), (10, 3));
-        assert_eq!((first.door_rotation_secs, first.respawn_secs), (25, 10));
-        assert!(first.buffs.contains(&(1086, 2)));
-        assert_eq!(first.rewards[0].item_id, 13067);
-
-        assert_eq!(data.coliseum.len(), 5);
-        for arena in &data.coliseum {
-            assert_eq!((arena.towers.len(), arena.rooms.len()), (2, 4));
-            assert_eq!(arena.rewards[0].item_id, -300);
-        }
-        assert_eq!(
-            data.coliseum[0].rooms[0].doors,
-            vec![17_160_037, 17_160_038]
+    fn points_go_to_the_list_they_stand_in() {
+        let arenas = parse_krateis(
+            r#"<list>
+            <arena id="1">
+                <doorA list="5, 6" />
+                <waitLocations><point x="1" y="0" z="0" /></waitLocations>
+                <battleLocations>
+                    <point x="2" y="0" z="0" /><point x="3" y="0" z="0" />
+                </battleLocations>
+                <watcherLocations><point x="4" y="0" z="0" /></watcherLocations>
+                <otherLocations><point x="5" y="0" z="0" /></otherLocations>
+            </arena>
+            <arena id="2">
+                <battleLocations><point x="6" y="0" z="0" /></battleLocations>
+            </arena>
+            </list>"#,
         );
+        assert_eq!(arenas.len(), 2);
+        assert_eq!(arenas[0].doors_a, [5, 6]);
+        assert_eq!(arenas[0].wait, [(1, 0, 0)]);
+        assert_eq!(arenas[0].battle, [(2, 0, 0), (3, 0, 0)]);
+        assert_eq!(arenas[0].watchers, [(4, 0, 0)]);
+        assert_eq!(arenas[1].battle, [(6, 0, 0)]);
+        assert!(arenas[1].wait.is_empty());
     }
 }

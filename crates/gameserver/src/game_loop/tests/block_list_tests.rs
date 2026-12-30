@@ -321,24 +321,37 @@ fn a_whisper_to_a_blocker_is_refused_indistinguishably() {
 #[test]
 fn mail_is_refused_by_an_offline_addressees_block_list() {
     let (mut world, ..) = test_world();
+    world.id_pool = 0x5000_0000..0x5000_0100;
+    insert_adena_template(&mut world);
     let mut rx_a = ingame_player(&mut world, 1, 2001, 0, 0, 0);
+    give_to_player(&mut world, 57, 1_000, 0x5000_0200, 2001);
     // 2002 never logs in: it exists only in the name table and the block map.
     world.char_ids_by_name.insert("p2002".into(), 2002);
     world.block_lists.entry(2002).or_default().insert(2001);
     drain(&mut rx_a);
 
-    assert!(
-        block_list::is_in_block_list(&world, 2002, 2001),
-        "an offline character's list is still readable"
-    );
-    assert!(
-        block_list::is_in_block_list_by_id(&world, 2002, 2001),
-        "the static lookup reads an offline owner's stored list"
-    );
-    // Message-refusal mode is a live flag, so an offline player cannot be in
-    // it: for them the stored list is the whole answer.
-    assert!(!world.objects.has_component::<AdminFlags>(&2002),);
-    assert!(!block_list::is_in_block_list_by_id(&world, 2002, 2003));
+    // `RequestSendPost`: receiver, no COD, subject, text, no items, no price.
+    let mut w = PacketWriter::new();
+    w.write_string("P2002");
+    w.write_i32(0);
+    w.write_string("hi");
+    w.write_string("there");
+    w.write_i32(0);
+    w.write_i64(0);
+    let mail = ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &w.into_bytes());
+
+    on_packet(&mut world, 1, mail.clone());
+    assert!(has_sm(
+        &drain(&mut rx_a),
+        sm_ids::C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1
+    ));
+    assert!(world.mail.inbox(2002).is_empty());
+    assert_eq!(count_of_item(&world, 2001, 57), 1_000, "no fee charged");
+
+    // A list naming somebody else lets the same mail through.
+    world.block_lists.insert(2002, [2003].into_iter().collect());
+    on_packet(&mut world, 1, mail);
+    assert_eq!(world.mail.inbox(2002).len(), 1);
 }
 
 /// For an owner who is online the static lookup is `isBlocked`: message-refusal

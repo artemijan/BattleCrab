@@ -109,7 +109,7 @@ function sortValue(c: ConnectedClient, key: SortKey): string | number {
     case "connected":
       return c.connectedMs;
     case "idle":
-      // Most recent packet = least idle; never-spoke counts as idlest.
+      // Most recent packet = least idle; never-spoke counts from connecting.
       return -(c.traffic.lastPacketMs ?? c.connectedMs);
   }
 }

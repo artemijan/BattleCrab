@@ -150,15 +150,33 @@ fn the_voiced_split_is_chat_generals() {
 #[test]
 fn offline_is_unregistered_without_its_switches() {
     let (mut world, ..) = test_world();
-    world.cfg.offline_trade.enable_offline_command = false;
     let mut rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
-    drain(&mut rx);
-    say(&mut world, ".offline");
-    assert!(
-        !ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::PRIVATE_STORE_ALREADY_CLOSED),
-        "no handler behind it"
-    );
+    for (command, trade, craft, registered) in [
+        (false, true, true, false),
+        (true, false, false, false),
+        (true, true, false, true),
+        (true, false, true, true),
+    ] {
+        let cfg = &mut world.cfg.offline_trade;
+        cfg.enable_offline_command = command;
+        cfg.trade_enable = trade;
+        cfg.craft_enable = craft;
+        drain(&mut rx);
+        say(&mut world, ".offline");
+        let out = drain(&mut rx);
+        let case = format!("command {command}, trade {trade}, craft {craft}");
+        // Without a store open the handler answers just this.
+        assert_eq!(
+            has_sm(&out, server_packets::sm_ids::PRIVATE_STORE_ALREADY_CLOSED),
+            registered,
+            "answered: {case}"
+        );
+        assert_eq!(
+            has_opcode(&out, server_packets::opcodes::SAY2),
+            !registered,
+            "said aloud: {case}"
+        );
+    }
 }
 
 /// J, fixed: Java's banking add sends no `InventoryUpdate`; here the new

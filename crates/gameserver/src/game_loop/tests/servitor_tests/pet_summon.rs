@@ -177,30 +177,50 @@ fn a_pet_declares_the_pet_summon_type() {
 // ---------------------------------------------------------------------------
 
 /// The collar can't be stored inside the pet it summons — it would become
-/// unreachable the moment the pet is unsummoned.
+/// unreachable the moment the pet is unsummoned. The gate is the object id
+/// (`checkItemManipulation`): a second collar of the same kind goes in.
 #[test]
 fn the_collar_cannot_be_given_to_its_own_pet() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    // Without its own template the collar is refused before the gate.
+    let mut tmpl = data::item_data::template::ItemTemplate::default();
+    tmpl.item_id = WOLF_COLLAR;
+    tmpl.name = "Wolf Collar".into();
+    world.data.item_data.insert_for_test(tmpl);
     let collar = give_collar(&mut world);
-    register_food(&mut world, 100);
+    let spare = collar + 1;
+    {
+        let World { data, objects, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&OWNER)
+            .unwrap()
+            .add_item(&data.item_data, spare, WOLF_COLLAR, 1);
+    }
     park_collar(&mut world, collar);
-    let _ = summon_pet(&mut world, OWNER).unwrap();
+    summon_pet(&mut world, OWNER).unwrap();
 
-    let mut body = Vec::new();
-    body.extend_from_slice(&collar.to_le_bytes());
-    body.extend_from_slice(&1i64.to_le_bytes());
-    crate::game_loop::servitor::handle_give_item_to_pet(&mut world, CID, &body);
-
-    assert_eq!(
-        world
+    let give = |world: &mut World, object_id: i32| {
+        // Past the transaction flood window.
+        world.tick += 100;
+        let body = [&object_id.to_le_bytes()[..], &1i64.to_le_bytes()[..]].concat();
+        crate::game_loop::servitor::handle_give_item_to_pet(world, CID, &body);
+        let in_bag = world
             .objects
             .get_component::<PetInventory>(&OWNER)
             .unwrap()
             .0
-            .count_of(WOLF_COLLAR),
-        0
-    );
+            .count_of(WOLF_COLLAR);
+        let still_held = world
+            .objects
+            .get_component::<Inventory>(&OWNER)
+            .unwrap()
+            .by_object_id(object_id)
+            .is_some();
+        (in_bag, still_held)
+    };
+    assert_eq!(give(&mut world, collar), (0, true), "the pet's own collar");
+    assert_eq!(give(&mut world, spare), (1, false), "another one goes in");
 }
 
 /// A pet is reported with the pet discriminator, not the servitor one — the
@@ -224,15 +244,28 @@ fn a_pet_reports_the_pet_summon_type_in_the_party_window() {
 /// the Summoner's kit. Pinned so a later "fix" has to be deliberate.
 #[test]
 fn a_pet_is_not_a_summon_target() {
+    use crate::game_loop::skills::cast::target::{SILENT_REFUSAL, resolve_cast_target};
+
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
+    summoned_pet(&mut world);
+    let heal = Skill {
+        id: 9425,
+        level: 1,
+        target_type: TargetType::Summon,
+        ..Default::default()
+    };
+    let resolve = |world: &World| {
+        let caster = world.objects.get_component::<Player>(&OWNER).unwrap();
+        let pos = world.objects.get_component::<Position>(&OWNER).unwrap();
+        resolve_cast_target(world, caster, pos, None, &heal, false, false)
+    };
 
     assert!(pet_of(&world, OWNER).is_some(), "the pet is out");
-    assert!(
-        first_servitor(&world, OWNER).is_none(),
-        "but it is not what a SUMMON-target skill resolves to (pet {pet_oid})"
-    );
+    assert_eq!(resolve(&world), Err(SILENT_REFUSAL), "and is no target");
+
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    assert_eq!(resolve(&world), Ok(servitor), "a servitor beside it is");
 }
 
 /// The exchange counter: a ticket becomes a collar, and without the ticket
@@ -508,31 +541,47 @@ fn a_second_collar_click_is_refused_while_a_pet_is_out() {
         "the same pet is still out, not a second one"
     );
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE),
+        has_system_message(
+            &drain(&mut rx),
+            server_packets::sm_ids::YOU_ALREADY_HAVE_A_PET
+        ),
         "and the owner is told they already have one"
     );
 }
 
-/// A seated player cannot summon (`YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING`).
+/// A seated player cannot summon (`YOU_CANNOT_MOVE_WHILE_SITTING`); on their
+/// feet the same click works.
 #[test]
 fn a_seated_player_cannot_use_a_collar() {
     let (mut world, _db, _l) = servitor_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
     world
         .objects
         .get_component_mut::<Player>(&OWNER)
         .unwrap()
         .sitting = true;
+    drain(&mut rx);
 
     items::use_equipable_item(&mut world, CID, OWNER, collar);
     advance_ticks(&mut world, 60);
 
     assert!(pet_of(&world, OWNER).is_none(), "refused while seated");
+    assert!(has_system_message(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING
+    ));
+
+    world
+        .objects
+        .get_component_mut::<Player>(&OWNER)
+        .unwrap()
+        .sitting = false;
+    items::use_equipable_item(&mut world, CID, OWNER, collar);
+    advance_ticks(&mut world, 60);
+    assert!(pet_of(&world, OWNER).is_some(), "standing, it works");
 }
 
 /// The pet window's bar: `PetSummonInfo` carries the pet's sp, level, exp,

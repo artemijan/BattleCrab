@@ -205,9 +205,20 @@ fn my_birthday_reports_the_creation_date() {
 
     cmd(&mut world, 1, 126);
 
+    let text = |s: &str| server_packets::SmParam::Text(s.into());
+    let mut messages = drain(&mut rx);
+    messages.retain(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
-        vec![server_packets::sm_ids::C1_S_BIRTHDAY_IS_S3_S4_S2]
+        messages,
+        vec![server_packets::system_message_with(
+            server_packets::sm_ids::C1_S_BIRTHDAY_IS_S3_S4_S2,
+            &[
+                server_packets::SmParam::PlayerName("P3001".into()),
+                text("2026"),
+                text("7"),
+                text("5"),
+            ],
+        )]
     );
 }
 

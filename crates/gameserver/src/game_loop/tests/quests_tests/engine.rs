@@ -137,29 +137,55 @@ fn request_stop_move_clears_movement_and_pending_path() {
 }
 
 /// `ExSendSelectedQuestZoneID` stores the selected zone id on the player
-/// (default -1 → the client's choice), read later by quest teleports.
+/// (default -1, none), and a gatekeeper's list then starts with the
+/// destination in that zone, under the quest icon.
 #[test]
 fn ex_send_selected_quest_zone_id_sets_field() {
-    let (mut world, ..) = test_world();
-    let _rx = ingame_player(&mut world, 1, 5001, 10, 20, 30);
+    let (mut world, mut rx) = teleporter_world(0);
+    // Quest zones only come from the file, so the list is loaded from one.
+    let root = std::env::temp_dir().join(format!("l2r_quest_zone_{}", std::process::id()));
+    let dir = root.join("data/teleporters");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("gatekeeper.xml"),
+        r#"<list><npc id="30001"><teleport type="NORMAL">
+            <location npcStringId="1010004" x="1000" y="2000" z="-30" questZoneId="6"/>
+            <location npcStringId="1010005" x="3000" y="4000" z="-30" questZoneId="7"/>
+        </teleport></npc></list>"#,
+    )
+    .unwrap();
+    world.data.teleporters =
+        data::teleporter_data::TeleporterData::load_from(&format!("{}/", root.display())).into();
+    std::fs::remove_dir_all(&root).unwrap();
+
+    // `(icon, index in the list)` of each button, top to bottom.
+    let mut buttons = |world: &mut World| -> Vec<(String, String)> {
+        drain(&mut rx);
+        handle_request_bypass_to_server(
+            world,
+            1,
+            &bypass_body(&format!("npc_{NPC_OID}_showTeleports")),
+        );
+        any_html(&mut rx)
+            .split("<button ")
+            .filter_map(|b| {
+                let icon = b.split("icon=\"").nth(1)?.split('"').next()?;
+                let index = b.split("_teleport NORMAL ").nth(1)?.split('"').next()?;
+                Some((icon.to_string(), index.to_string()))
+            })
+            .collect()
+    };
+    let row = |icon: &str, index: &str| (icon.to_string(), index.to_string());
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .quest_zone_id,
-        -1
+        buttons(&mut world),
+        [row("teleport", "0"), row("teleport", "1")],
+        "no zone selected"
     );
 
     handle_ex_send_selected_quest_zone_id(&mut world, 1, &int_body(7));
-
     assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&5001)
-            .unwrap()
-            .quest_zone_id,
-        7
+        buttons(&mut world),
+        [row("quest", "1"), row("teleport", "0")]
     );
 }
 

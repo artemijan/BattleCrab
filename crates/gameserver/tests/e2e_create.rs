@@ -180,6 +180,10 @@ impl LoginClient {
 /// longer than the fixed wait after `start_game` (seen as "PlayOk: 6 != 7").
 /// The flow is retried until it is, for up to 10 s. This is also the wait for
 /// the game server's boot: the tests log in as soon as both servers listen.
+///
+/// "Account in use" is retried the same way: after a client disconnects, the
+/// login server refuses its account until the game server's `PlayerLogout`
+/// has arrived.
 async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i32, i32, i32, i32) {
     for _ in 0..400 {
         if let Some(keys) = try_login(addr, user, password).await {
@@ -187,10 +191,11 @@ async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i3
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    panic!("PlayOk: the game server never became available");
+    panic!("PlayOk: the game server never became available, or never let go of the account");
 }
 
-/// One pass of [`do_login`]: `None` on `PlayFail`.
+/// One pass of [`do_login`]: `None` on `PlayFail` and on an account still in
+/// game.
 async fn try_login(
     addr: std::net::SocketAddr,
     user: &str,
@@ -223,6 +228,10 @@ async fn try_login(
     body.extend_from_slice(&encrypt_credentials(&c.modulus, user, password));
     c.send(&body).await;
     let reply = c.recv().await;
+    // LoginFail, REASON_ACCOUNT_IN_USE.
+    if reply[..2] == [0x01, 0x07] {
+        return None;
+    }
     assert_eq!(reply[0], 0x03, "LoginOk");
     let login_ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
     let login_ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
@@ -571,10 +580,8 @@ async fn create_and_enter(
     let created = g.recv().await;
     assert_eq!(created[0], 0x0F, "class {class_id}: CharCreateOk");
     drop(g);
-    // Let the logout reach the login server, or it refuses the same account
-    // as still in game.
-    tokio::time::sleep(Duration::from_millis(300)).await;
 
+    // `do_login` waits for the logout to reach the login server.
     let mut g = enter_lobby(login_addr, game_addr, &account).await;
     let sel = g.recv().await;
     assert_eq!(sel[0], 0x09, "CharSelectionInfo on relogin");
@@ -681,6 +688,7 @@ async fn full_login_to_character_create() {
 
     // Connect to the game server and authenticate.
     let mut g = GameClient::connect(game_addr).await;
+    let connected_at = tokio::time::Instant::now();
     let mut w = PacketWriter::new();
     w.write_u8(0x2B); // AuthLogin
     w.write_bytes(&u16str(&account));
@@ -759,8 +767,12 @@ async fn full_login_to_character_create() {
 
     // Reconnecting (fresh session) shows the persisted character in the list.
     drop(g);
-    tokio::time::sleep(Duration::from_millis(300)).await; // let the logout propagate
+    // `do_login` waits for the logout to reach the login server.
     let (lo1, lo2, po1, po2) = do_login(login_addr, &account, "pw").await;
+    // The listener refuses a second connection from one address within
+    // `FastConnectionTime` of the first.
+    let window = data::config::SecurityConfig::default().fast_connection_time;
+    tokio::time::sleep_until(connected_at + Duration::from_millis(window as u64)).await;
     let mut g2 = GameClient::connect(game_addr).await;
     let mut w = PacketWriter::new();
     w.write_u8(0x2B);
@@ -1096,284 +1108,4 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
             .unwrap(),
     );
     assert_eq!(rhand_item_id, 177, "Mage Staff equipped in RHand");
-}
-
-// ---------------------------------------------------------------------------
-// In-game check of the drop algorithm.
-//
-// **A tool, not a regression test** — it prints, it does not assert, and it is
-// `#[ignore]`d so nothing runs it by accident. It exists because the drop
-// algorithm is the one piece of reward maths whose output a player sees
-// directly, and a unit test can only show that the port agrees with a
-// transcription of Java, not that the loot actually reaches the chat window.
-//
-// It boots the real login and game servers on the real datapack **and the dist
-// config**, drives a scripted GM client through login → character create →
-// enter world, then repeatedly spawns a monster, nukes it down and prints what
-// the client is told it picked up. Run it with:
-//
-//   cargo test -p gameserver --test e2e_create drop_check -- --ignored --nocapture
-//
-// (`cargo test` rather than nextest: nextest's 120 s per-test timeout kills it
-// mid-run, and there is nothing to parallelise.)
-// ---------------------------------------------------------------------------
-
-/// Decode a `SystemMessage` (0x62) into `(id, item ids, longs)`.
-fn parse_sm(pkt: &[u8]) -> (i16, Vec<i32>, Vec<i64>, Vec<String>) {
-    let id = i16::from_le_bytes([pkt[1], pkt[2]]);
-    let count = pkt[3];
-    let (mut items, mut longs, mut texts) = (Vec::new(), Vec::new(), Vec::new());
-    let mut p = 4;
-    for _ in 0..count {
-        let ty = pkt[p];
-        p += 1;
-        match ty {
-            0 | 12 => {
-                let start = p;
-                while p + 1 < pkt.len() && !(pkt[p] == 0 && pkt[p + 1] == 0) {
-                    p += 2;
-                }
-                let units: Vec<u16> = pkt[start..p]
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
-                    .collect();
-                texts.push(String::from_utf16_lossy(&units));
-                p += 2;
-            }
-            1 | 2 | 5 => p += 4,
-            3 => {
-                items.push(i32::from_le_bytes(pkt[p..p + 4].try_into().unwrap()));
-                p += 4;
-            }
-            4 => p += 8,
-            6 => {
-                longs.push(i64::from_le_bytes(pkt[p..p + 8].try_into().unwrap()));
-                p += 8;
-            }
-            7 => p += 12,
-            _ => break,
-        }
-    }
-    (id, items, longs, texts)
-}
-
-#[tokio::test]
-#[ignore = "scratch in-game harness, run explicitly"]
-async fn drop_check() {
-    let test_db = migration::testing::migrated_db("drop").await;
-    let db_url = test_db.url.clone();
-    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
-
-    let (login_addr, gs_addr) = start_login().await;
-    // The **dist** config: DropMaxOccurrences = 1, adena's per-id ×50/×30, and
-    // AutoLoot = True, which is what puts the drops in the chat window.
-    let mut cfg = data::config::Config::load_from("").combat();
-    cfg.flood_protector
-        .disable(data::config::flood_protector::FloodAction::CharacterSelect);
-    println!(
-        "config: occurrences={} adena chance x{:?} amount x{:?} autoloot={}",
-        cfg.rates.drop_max_occurrences_normal,
-        cfg.rates.drop_chance_by_id.get(&57),
-        cfg.rates.drop_amount_by_id.get(&57),
-        cfg.character.auto_loot,
-    );
-    let game_addr = start_game(
-        gs_addr,
-        db_url.clone(),
-        cfg,
-        data::GameData::load(),
-        data::config::SecurityConfig::default(),
-    )
-    .await;
-    tokio::time::sleep(Duration::from_millis(600)).await;
-
-    let account = format!("drop{}", std::process::id() % 100000);
-    let (lo1, lo2, po1, po2) = do_login(login_addr, &account, "pw").await;
-    let mut g = GameClient::connect(game_addr).await;
-    let mut w = PacketWriter::new();
-    w.write_u8(0x2B);
-    w.write_bytes(&u16str(&account));
-    w.write_i32(po2);
-    w.write_i32(po1);
-    w.write_i32(lo1);
-    w.write_i32(lo2);
-    g.send(&w.into_bytes()).await;
-    assert_eq!(g.recv().await[0], 0x0A, "LOGIN_SUCCESS");
-    assert_eq!(g.recv().await[0], 0x09, "CharSelectionInfo");
-
-    g.send(&[0x13]).await;
-    assert_eq!(g.recv().await[0], 0x0D, "NewCharacterSuccess");
-    let name = format!("Drop{}", std::process::id() % 10000);
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0C);
-    w.write_bytes(&u16str(&name));
-    w.write_i32(1);
-    w.write_i32(0);
-    w.write_i32(10); // Human Mystic
-    for _ in 0..6 {
-        w.write_i32(0);
-    }
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    g.send(&w.into_bytes()).await;
-    assert_eq!(g.recv().await[0], 0x0F, "CharCreateOk");
-    drop(g);
-    tokio::time::sleep(Duration::from_millis(300)).await;
-
-    // GM rights, so the scripted client can spawn and kill on command.
-    {
-        use sea_orm::EntityTrait;
-        use sea_orm::sea_query::Expr;
-        let db = commons::db::connect(&db_url, 1).await.unwrap();
-        entities::entity::characters::Entity::update_many()
-            .col_expr(
-                entities::entity::characters::Column::Accesslevel,
-                Expr::value(100),
-            )
-            .exec(&db)
-            .await
-            .unwrap();
-        db.close().await.unwrap();
-    }
-
-    let (lo1, lo2, po1, po2) = do_login(login_addr, &account, "pw").await;
-    let mut g = GameClient::connect(game_addr).await;
-    let mut w = PacketWriter::new();
-    w.write_u8(0x2B);
-    w.write_bytes(&u16str(&account));
-    w.write_i32(po2);
-    w.write_i32(po1);
-    w.write_i32(lo1);
-    w.write_i32(lo2);
-    g.send(&w.into_bytes()).await;
-    assert_eq!(g.recv().await[0], 0x0A, "LOGIN_SUCCESS on relogin");
-    assert_eq!(g.recv().await[0], 0x09, "CharSelectionInfo");
-    let mut w = PacketWriter::new();
-    w.write_u8(0x12); // CharacterSelect
-    w.write_i32(0);
-    w.write_i16(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    g.send(&w.into_bytes()).await;
-    assert_eq!(g.recv().await[0], 0x0B, "CharSelected");
-    g.send(&[0x11]).await; // EnterWorld
-    assert_eq!(g.recv().await[0], 0x32, "UserInfo");
-    tokio::time::sleep(Duration::from_millis(400)).await;
-
-    // A GM bypass, the way the admin panel's buttons send commands.
-    async fn admin(g: &mut GameClient, command: &str) {
-        let mut w = PacketWriter::new();
-        w.write_u8(0x23); // RequestBypassToServer
-        w.write_bytes(&u16str(command));
-        g.send(&w.into_bytes()).await;
-    }
-
-    // Goblin (20003), level 5, 84 HP: the dist's usual drop shape — three rare
-    // items, adena mid-list at 70 %, then the commons — and low enough level
-    // that a fresh character is inside the drop level-gap window.
-    const MOB: i32 = 20003;
-    const KILLS: usize = 15;
-    let mut adena_kills = 0usize;
-    let mut item_kills = 0usize;
-    let mut both = 0usize;
-    let mut nothing = 0usize;
-    let mut items_seen: std::collections::BTreeMap<i32, usize> = Default::default();
-
-    // Invulnerable, so the goblin's own swings cannot interrupt the casts
-    // (`calcAtkBreak`) and turn this into a test of cast interruption.
-    admin(&mut g, "admin_invul").await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
-
-    for round in 0..KILLS {
-        // Full MP, so the nuke below is always affordable.
-        admin(&mut g, "admin_heal").await;
-        admin(&mut g, &format!("admin_spawn {MOB}")).await;
-
-        // The spawn announces itself to the client as `NpcInfo` (0x0C); its
-        // object id is the first int, which is how a real client learns what to
-        // click on.
-        let mut mob_oid = None;
-        let deadline = tokio::time::Instant::now() + Duration::from_millis(800);
-        while mob_oid.is_none() {
-            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-            if left.is_zero() {
-                break;
-            }
-            let Ok(pkt) = tokio::time::timeout(left, g.recv()).await else {
-                break;
-            };
-            if pkt[0] == 0x0C {
-                mob_oid = Some(i32::from_le_bytes(pkt[1..5].try_into().unwrap()));
-            }
-        }
-        let Some(mob_oid) = mob_oid else {
-            println!("kill {round:2}: no NpcInfo for the spawn");
-            continue;
-        };
-
-        // Kill it the way a GM checking a drop table would: `//kill_monster`,
-        // which deals `maxHp + 1` **as damage** and so registers the GM as the
-        // damage dealer the reward split reads. (Before that fix this printed
-        // nothing at all, and the harness had to nuke each mob down by hand.)
-        admin(&mut g, "admin_kill_monster 600").await;
-
-        let (mut adena, mut items) = (0i64, Vec::new());
-        let mut seen_ids: Vec<i16> = Vec::new();
-        let mut messages: Vec<String> = Vec::new();
-        let mut died = false;
-        let deadline = tokio::time::Instant::now() + Duration::from_millis(1200);
-        while tokio::time::Instant::now() < deadline {
-            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-            let Ok(pkt) = tokio::time::timeout(left, g.recv()).await else {
-                break;
-            };
-            // `Die` (0x00) for the mob we just killed.
-            if pkt[0] == 0x00 && i32::from_le_bytes(pkt[1..5].try_into().unwrap()) == mob_oid {
-                died = true;
-                continue;
-            }
-            if pkt[0] != 0x62 {
-                continue;
-            }
-            let (id, item_ids, longs, texts) = parse_sm(&pkt);
-            seen_ids.push(id);
-            messages.extend(texts);
-            match id {
-                28 => adena += longs.first().copied().unwrap_or(0),
-                29 | 30 => {
-                    if let Some(&item) = item_ids.first() {
-                        items.push(item);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        for item in &items {
-            *items_seen.entry(*item).or_default() += 1;
-        }
-        match (adena > 0, !items.is_empty()) {
-            (true, true) => {
-                both += 1;
-                adena_kills += 1;
-                item_kills += 1;
-            }
-            (true, false) => adena_kills += 1,
-            (false, true) => item_kills += 1,
-            (false, false) => nothing += 1,
-        }
-        println!("kill {round:2}: died={died} adena {adena:6}  items {items:?}  sm {seen_ids:?}");
-    }
-
-    println!("\n--- {KILLS} kills of npc {MOB} ---");
-    println!("adena dropped in {adena_kills}");
-    println!("an item dropped in {item_kills}");
-    println!("both together in  {both}");
-    println!("nothing at all in {nothing}");
-    println!("items: {items_seen:?}");
-    test_db.remove().await;
 }

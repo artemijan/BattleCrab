@@ -202,7 +202,11 @@ impl FakePlayerData {
         let Ok(content) = std::fs::read_to_string(format!("{root}{FAKE_PLAYER_CHAT_FILE}")) else {
             return;
         };
-        for event in xml::events(&content) {
+        self.parse_chat(&content);
+    }
+
+    fn parse_chat(&mut self, content: &str) {
+        for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
@@ -233,22 +237,28 @@ impl FakePlayerData {
 mod tests {
     use super::*;
 
+    /// The two lists are split as Java's `String.split(";")` splits them:
+    /// trailing empty pieces go, others stay.
     #[test]
-    fn the_chat_table_loads() {
+    fn chat_rows_split_their_texts_and_name_a_search() {
         let mut d = FakePlayerData::default();
-        d.load_chat(crate::DIST_GAME);
-        assert_eq!(d.chat().len(), 19);
-        let first = &d.chat()[0];
-        assert_eq!(first.fpc_name, "ALL");
-        assert_eq!(first.search, ChatSearch::Equals);
-        assert_eq!(first.search_text, vec!["hi"]);
-        assert_eq!(
-            first.answers,
-            vec!["hello", "hi", "hi there", "hello there"]
+        d.parse_chat(
+            r#"<list>
+            <fakePlayerChat fpcName="ALL" searchMethod="EQUALS" searchText="hi" answers="hello;hi;;" />
+            <fakePlayerChat fpcName="Evi" searchMethod="STARTS_WITH" searchText=";a" answers="b" />
+            <fakePlayerChat fpcName="Evi" searchMethod="CONTAINS" searchText="where;go" answers="" />
+            <fakePlayerChat fpcName="Evi" searchMethod="equals" searchText="x" answers="y" />
+            </list>"#,
         );
-        let contains = &d.chat()[17];
-        assert_eq!(contains.search, ChatSearch::Contains);
-        assert_eq!(contains.search_text, vec!["where", "you", "go", "?"]);
+        let chat = d.chat();
+        let methods: Vec<ChatSearch> = chat.iter().map(|c| c.search).collect();
+        use ChatSearch::*;
+        assert_eq!(methods, [Equals, StartsWith, Contains, Other]);
+        assert_eq!(chat[0].fpc_name, "ALL");
+        assert_eq!(chat[0].answers, ["hello", "hi"]);
+        assert_eq!(chat[1].search_text, ["", "a"]);
+        assert_eq!(chat[2].search_text, ["where", "go"]);
+        assert_eq!(chat[2].answers, [""]);
     }
 
     #[test]

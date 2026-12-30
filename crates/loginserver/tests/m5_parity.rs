@@ -119,7 +119,10 @@ async fn reply_characters_lands_in_server_list() {
     w.write_u8(3);
     w.write_u8(0);
     gs.send(w.into_bytes()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    common::wait_until("the character count arrives", async || {
+        server.controller.chars_on_servers("charuser").await.0
+    })
+    .await;
 
     // RequestServerList → char count block present.
     let mut w = PacketWriter::new();
@@ -169,7 +172,15 @@ async fn server_list_waits_for_all_connected_gameservers() {
     w.write_u8(3);
     w.write_u8(0);
     gs1.send(w.into_bytes()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    common::wait_until("server 1's count arrives", async || {
+        server
+            .controller
+            .chars_on_servers("twogs")
+            .await
+            .1
+            .is_some()
+    })
+    .await;
 
     // The client asks for the server list while server 2 hasn't replied. The
     // login must wait (its 500 ms window), not send with only server 1's count.
@@ -223,7 +234,11 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
     w.write_u8(1);
     w.write_string("cheating");
     gs.send(w.into_bytes()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    // The last thing the packet does is to ban the address.
+    common::wait_until("the address is banned", async || {
+        server.controller.is_banned("127.0.0.1").await
+    })
+    .await;
 
     let value = common::account_data_value(&server.db, "hacker", "ban_temp").await;
     assert_eq!(value, Some(ban_until.to_string()), "ban_temp row written");
@@ -276,12 +291,10 @@ async fn bans_from_a_game_server_are_recorded() {
     w.write_u8(0);
     gs.send(w.into_bytes()).await;
     // The last thing the packets do is to ban the address.
-    for _ in 0..200 {
-        if server.controller.is_banned("10.0.0.9").await {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-    }
+    common::wait_until("the address is banned", async || {
+        server.controller.is_banned("10.0.0.9").await
+    })
+    .await;
 
     let records = audit.finish(commons::audit::Category::GmAudit);
     let events: Vec<_> = records
@@ -320,7 +333,7 @@ async fn change_password_roundtrip() {
     w.write_i16(1);
     w.write_string("pwuser");
     gs.send(w.into_bytes()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    common::wait_for_player_in_game(&server).await;
 
     // Wrong current password → error message.
     let mut w = PacketWriter::new();
@@ -368,12 +381,27 @@ async fn player_tracert_updates_accounts() {
     w.write_string("10.0.0.5");
     w.write_string("10.0.0.1");
     w.write_string("192.168.0.1");
-    w.write_string("0.0.0.0");
+    w.write_string("10.1.1.1");
     w.write_string("0.0.0.0");
     gs.send(w.into_bytes()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    common::wait_until("the route is stored", async || {
+        common::account(&server.db, "traceuser")
+            .await
+            .pc_ip
+            .is_some()
+    })
+    .await;
 
     let account = common::account(&server.db, "traceuser").await;
     assert_eq!(account.pc_ip.as_deref(), Some("10.0.0.5"));
-    assert_eq!(account.hop1.as_deref(), Some("10.0.0.1"));
+    let hops = [account.hop1, account.hop2, account.hop3, account.hop4];
+    assert_eq!(
+        hops.each_ref().map(Option::as_deref),
+        [
+            Some("10.0.0.1"),
+            Some("192.168.0.1"),
+            Some("10.1.1.1"),
+            Some("0.0.0.0")
+        ]
+    );
 }

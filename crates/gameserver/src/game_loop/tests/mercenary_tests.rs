@@ -255,26 +255,47 @@ fn the_guard_row_caps_how_many_can_be_posted() {
     );
 }
 
-/// Only the owning clan, and only with `CS_MERCENARIES`.
+/// Only the owning clan, and only with `CS_MERCENARIES`: a member without it is
+/// refused whatever else their rank allows, and one with it alone may post.
 #[test]
-fn an_outsider_cannot_post_mercenaries() {
-    let (mut world, mut rx) = merc_world(5);
-    // Not in the owning clan any more.
-    if let Some(p) = world.objects.get_component_mut::<Player>(&LORD) {
-        p.clan_id = 0;
+fn posting_needs_the_owning_clan_and_the_privilege() {
+    use data::model::clan::CS_MERCENARIES;
+    for (who, clan_id, privs, may) in [
+        ("an outsider", 0, CS_MERCENARIES, false),
+        ("a member without it", CLAN, !CS_MERCENARIES, false),
+        ("a member with it", CLAN, CS_MERCENARIES, true),
+    ] {
+        let (mut world, mut rx) = merc_world(5);
+        // The leader has every privilege, so somebody else leads.
+        world.clans.get_mut(&CLAN).unwrap().leader_id = LORD + 1;
+        if let Some(p) = world.objects.get_component_mut::<Player>(&LORD) {
+            p.clan_id = clan_id;
+            p.clan_privs = privs;
+        }
+        drain(&mut rx);
+
+        place(&mut world);
+
+        let out = drain(&mut rx);
+        assert_eq!(
+            has_opcode(&out, server_packets::opcodes::CONFIRM_DLG),
+            may,
+            "{who}: the prompt"
+        );
+        assert_eq!(
+            has_sm(
+                &out,
+                server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_POSITION_MERCENARIES
+            ),
+            !may,
+            "{who}: the refusal"
+        );
+        assert_eq!(
+            world.mercenaries.get(&CASTLE).map_or(0, |v| v.len()),
+            usize::from(may),
+            "{who}: the posting"
+        );
     }
-    drain(&mut rx);
-
-    let obj = ticket_oid(&world);
-    use_mercenary_ticket(&mut world, CID, LORD, obj, TICKET);
-
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .all(|p| p[0] != server_packets::opcodes::CONFIRM_DLG),
-        "no prompt for someone with no authority"
-    );
-    assert!(world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()));
 }
 
 /// `castle.getSiege().isInProgress()` — postings are a between-sieges activity.
@@ -335,9 +356,10 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     assert_eq!(placed.z, spot.z, "at the posted height");
 }
 
-/// A change of ownership wipes the former lord's postings — the rows, the
-/// tickets on the ground, and the map entry (`deleteTickets` +
-/// `removeSiegeGuards`).
+/// A change of ownership in a siege wipes the former lord's postings — the
+/// tickets on the ground and the map entry (`deleteTickets` +
+/// `removeSiegeGuards`; the database rows are in
+/// `a_capture_clears_the_old_owners_castle`).
 #[test]
 fn a_change_of_ownership_clears_the_postings() {
     let (mut world, _rx) = merc_world(5);
@@ -350,8 +372,19 @@ fn a_change_of_ownership_clears_the_postings() {
         "the ticket is on the ground"
     );
 
-    crate::game_loop::siege::clear_castle_mercenaries(&mut world, CASTLE);
+    // The bell would already have cleared the tickets, so the siege is put
+    // under way by hand.
+    let mut siege = siege_with_attacker(CASTLE);
+    siege.add_clan(CLAN, model::siege::SiegeClanType::Owner);
+    siege.in_progress = true;
+    world.sieges.insert(CASTLE, siege);
+    world.clans.insert(
+        SIEGE_FIXTURE_ATTACKER,
+        test_clan(SIEGE_FIXTURE_ATTACKER, LORD + 1),
+    );
+    crate::game_loop::siege::capture(&mut world, CASTLE, SIEGE_FIXTURE_ATTACKER);
 
+    assert_eq!(world.clans[&SIEGE_FIXTURE_ATTACKER].castle_id, CASTLE);
     assert!(
         world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()),
         "postings gone"

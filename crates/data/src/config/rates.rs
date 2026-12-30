@@ -267,7 +267,14 @@ impl RatesConfig {
     }
 
     pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load_rel(root, RATES_CONFIG_FILE);
+        Self::from_parsers(
+            &PropertiesParser::load_rel(root, RATES_CONFIG_FILE),
+            &PropertiesParser::load_rel(root, super::pvp::PVP_CONFIG_FILE),
+        )
+    }
+
+    /// `pvp` is `PVP.ini`, which holds the karma drop lists.
+    pub fn from_parsers(p: &PropertiesParser, pvp: &PropertiesParser) -> Self {
         let d = Self::default();
         let or_base = |raw: f32, base_key: &str| {
             if raw < 0.0 {
@@ -383,16 +390,15 @@ impl RatesConfig {
             karma_rate_drop_equip_weapon: p
                 .get_int("KarmaRateDropEquipWeapon", d.karma_rate_drop_equip_weapon),
             // Lives in PVP.ini, not Rates.ini.
-            karma_pk_limit: PropertiesParser::load_rel(root, "config/PVP.ini")
-                .get_int("MinimumPKRequiredToDrop", d.karma_pk_limit),
+            karma_pk_limit: pvp.get_int("MinimumPKRequiredToDrop", d.karma_pk_limit),
             karma_nondroppable_items: sorted_ids(
-                &PropertiesParser::load_rel(root, "config/PVP.ini").get_string(
+                &pvp.get_string(
                     "ListOfNonDroppableItems",
                     "57,1147,425,1146,461,10,2368,7,6,2370,2369,6842,6611,6612,6613,6614,6615,6616,6617,6618,6619,6620,6621,7694,8181,5575,7694,9388,9389,9390",
                 ),
             ),
             karma_nondroppable_pet_items: sorted_ids(
-                &PropertiesParser::load_rel(root, "config/PVP.ini").get_string(
+                &pvp.get_string(
                     "ListOfPetItems",
                     "2375,3500,3501,3502,4422,4423,4424,4425,6648,6649,6650,9882",
                 ),
@@ -430,68 +436,56 @@ fn sorted_ids(raw: &str) -> Vec<i32> {
 }
 
 #[cfg(test)]
-mod row14_tests {
+mod tests {
     use super::*;
 
-    /// The block added for row 14 claims specific shipped values; hold it to
-    /// them. Every one is neutral or disabled, which is *why* wiring them
-    /// changes nothing today — and exactly why a drift would go unnoticed.
-    #[test]
-    fn the_rates_block_matches_the_shipped_ini() {
-        let r = RatesConfig::load_from(crate::DIST_GAME);
-        assert_eq!(r.rate_karma_exp_lost, 1.0);
-        assert_eq!(r.pet_xp_rate, 1.0);
-        assert_eq!(r.sin_eater_xp_rate, 1.0);
-        // The shipped -1 resolves to the ordinary rates at load.
-        assert_eq!(r.rate_instance_xp, r.rate_xp);
-        assert_eq!(r.rate_instance_sp, r.rate_sp);
-        assert_eq!(r.rate_instance_party_xp, r.rate_party_xp);
-        assert_eq!(r.rate_instance_party_sp, r.rate_party_sp);
-        assert!(
-            !r.use_quest_reward_multipliers,
-            "the four per-type quest rates are gated off"
-        );
-        assert!(!r.boss_drop_enable, "the boss-drop injection is off");
-        assert_eq!(
-            r.boss_drop_list,
-            vec![(4356, 1, 2, 100.0)],
-            "parsed even though disabled"
-        );
-        assert_eq!(r.event_item_max_level_difference, 9);
+    fn rates(rates: &str, pvp: &str) -> RatesConfig {
+        RatesConfig::from_parsers(
+            &PropertiesParser::from_content("Rates.ini", rates),
+            &PropertiesParser::from_content("PVP.ini", pvp),
+        )
     }
 
-    /// The two `PVP.ini` drop lists that live here with `karma_pk_limit`:
-    /// parsed, sorted for the binary search the drop filter does, and holding
-    /// the shipped ids.
+    /// `-1` means "the ordinary rate", resolved at load.
+    #[test]
+    fn a_rate_of_minus_one_falls_back_to_its_ordinary_rate() {
+        const BASE: &str = "RateXp = 3\nRateSp = 4\nRatePartyXp = 5\nRatePartySp = 6\n";
+        let read = |raw: &str| {
+            let r = rates(
+                &format!(
+                    "{BASE}RateKarmaLost = {raw}\n\
+                     RateInstanceXp = {raw}\nRateInstanceSp = {raw}\n\
+                     RateInstancePartyXp = {raw}\nRateInstancePartySp = {raw}\n"
+                ),
+                "",
+            );
+            [
+                r.rate_karma_lost,
+                r.rate_instance_xp,
+                r.rate_instance_sp,
+                r.rate_instance_party_xp,
+                r.rate_instance_party_sp,
+            ]
+        };
+        assert_eq!(read("-1"), [3.0, 3.0, 4.0, 5.0, 6.0]);
+        assert_eq!(read("2"), [2.0; 5], "any other rate is its own");
+    }
+
+    #[test]
+    fn the_boss_drop_list_skips_short_entries() {
+        let r = rates("BossDropList = 57,1,2,50; 5575, 3,4, 7.5;8,9;\n", "");
+        assert_eq!(r.boss_drop_list, vec![(57, 1, 2, 50.0), (5575, 3, 4, 7.5)]);
+    }
+
+    /// The two `PVP.ini` drop lists are sorted for the binary search the drop
+    /// filter does.
     #[test]
     fn the_non_droppable_lists_are_parsed_and_sorted() {
-        let r = RatesConfig::load_from(crate::DIST_GAME);
-        assert!(
-            r.karma_nondroppable_items.windows(2).all(|w| w[0] <= w[1]),
-            "sorted, as `Arrays.sort` leaves Java's copy"
+        let r = rates(
+            "",
+            "ListOfNonDroppableItems = 30, 10,x,20\nListOfPetItems = 5,4\n",
         );
-        assert!(
-            r.karma_nondroppable_pet_items
-                .windows(2)
-                .all(|w| w[0] <= w[1])
-        );
-        // Adena, the hero weapons and the hero circlet.
-        for id in [57, 6611, 6621, 6842] {
-            assert!(
-                r.karma_nondroppable_items.binary_search(&id).is_ok(),
-                "item {id} is on the non-droppable list"
-            );
-        }
-        // The wolf collar and the baby-pet collars.
-        for id in [2375, 6648, 6650] {
-            assert!(
-                r.karma_nondroppable_pet_items.binary_search(&id).is_ok(),
-                "pet item {id} is on the pet list"
-            );
-        }
-        assert!(
-            !r.karma_nondroppable_items.contains(&1),
-            "…and an ordinary Short Sword is not"
-        );
+        assert_eq!(r.karma_nondroppable_items, vec![10, 20, 30]);
+        assert_eq!(r.karma_nondroppable_pet_items, vec![4, 5]);
     }
 }

@@ -52,11 +52,7 @@ impl ActionData {
         let mut action_ids = Vec::new();
         let mut rows: FxHashMap<i32, ActionRow> = FxHashMap::default();
         let mut skill_actions: FxHashMap<i32, i32> = FxHashMap::default();
-        let full_path = format!("{file_path}{ACTION_DATA_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("ActionData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
+        let content = crate::xml::read_required("ActionData", file_path, ACTION_DATA_FILE);
         for event in xml::events(&content) {
             match event {
                 Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "action" => {

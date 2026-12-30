@@ -43,8 +43,7 @@ fn world_with_gated_item(
 ) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
     let (mut world, db, _l) = cast_test_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    gated_item(&mut world, ITEM, SLOT_HEAD, node, 1518);
-    let _ = msg_id;
+    gated_item(&mut world, ITEM, SLOT_HEAD, node, msg_id);
     let World { objects, data, .. } = &mut world;
     objects
         .get_component_mut::<Inventory>(&PLAYER)
@@ -134,7 +133,7 @@ fn an_and_block_needs_every_leaf() {
 /// backwards.
 #[test]
 fn pk_count_is_a_maximum_not_a_minimum() {
-    let (mut world, _rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
+    let (mut world, mut rx, _db) = world_with_gated_item(Cond::PkCount(0), 1685);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(is_equipped(&world, ITEM_OID), "0 kills passes `<= 0`");
 
@@ -142,6 +141,10 @@ fn pk_count_is_a_maximum_not_a_minimum() {
     set_player(&mut world, |p| p.pk_kills = 1);
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(!is_equipped(&world, ITEM_OID), "one kill is one too many");
+    assert!(
+        has_system_message(&drain(&mut rx), 1685),
+        "refused with this block's message id"
+    );
 }
 
 /// A clan leader satisfies **any** `pledgeClass`, and `-1` means leaders only —

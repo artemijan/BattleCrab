@@ -53,42 +53,38 @@ fn admin_command_access_denied_for_insufficient_level() {
     );
 }
 
-/// An unknown command answers "does not exist"; a known-but-unimplemented
-/// command (gated in AdminCommands.xml, no body yet — G13.C) answers the
-/// not-implemented path. Both for a master GM.
+/// What a command outside `AdminCommands.xml` answers depends on the GM: the
+/// highest access level is granted every unlisted command (Java
+/// `AdminData.hasAccess`), so it reaches the dispatch and is "not implemented
+/// yet"; for anyone lower it "does not exist". A listed command runs.
 #[test]
-fn admin_unknown_vs_unimplemented() {
+fn admin_unknown_and_known_commands_answer_differently() {
     let (mut world, ..) = admin_world();
-    let mut rx = ingame_player_access(&mut world, 1, 5004, 100);
-    drain(&mut rx);
+    let mut master_rx = ingame_player_access(&mut world, 1, 5004, 100);
+    let mut admin_rx = ingame_player_access(&mut world, 2, 5005, 70);
+    drain(&mut master_rx);
+    drain(&mut admin_rx);
 
-    // Not in AdminCommands.xml → "does not exist".
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("totally_made_up"),
-        ]
-        .concat(),
-    );
+    on_packet(&mut world, 1, build_admin("totally_made_up"));
     assert_eq!(
-        count_system_messages(&drain(&mut rx)),
-        1,
-        "does-not-exist line"
+        texts(&drain(&mut master_rx)),
+        ["Admin command 'totally_made_up' is not implemented yet."]
+    );
+    on_packet(&mut world, 2, build_admin("totally_made_up"));
+    assert_eq!(
+        texts(&drain(&mut admin_rx)),
+        ["The command 'totally_made_up' does not exist!"]
     );
 
     // In AdminCommands.xml (admin_fakechat, level 100): a bare `//fakechat`
-    // answers its usage in one line (Java throws in `substring(15)`; J,
-    // fixed). (The command has to be one
-    // **without** `confirmDlg`, or the reply is a ConfirmDlg rather than a
-    // system message.)
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("fakechat")].concat(),
+    // answers its usage (Java throws in `substring(15)`; J, fixed). The
+    // command has to be one without `confirmDlg`, or the reply is a
+    // ConfirmDlg rather than a system message.
+    on_packet(&mut world, 1, build_admin("fakechat"));
+    assert_eq!(
+        texts(&drain(&mut master_rx)),
+        ["Usage: //fakechat playername fpcname message"]
     );
-    assert_eq!(count_system_messages(&drain(&mut rx)), 1, "usage line");
 }
 
 /// A GM's name/title color comes from the access-level table; a normal player
@@ -278,6 +274,9 @@ fn admin_kill_slays_targeted_player() {
 #[test]
 fn admin_kill_on_a_monster_awards_its_drops() {
     let (mut world, ..) = admin_world();
+    // The fixture's empty experience table caps every exp gain at nothing.
+    world.data.experience =
+        data::ExperienceData::from_table(vec![0, 0, 1000, 5000, 20_000], 4).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7103, 100);
     drain(&mut gm_rx);
 
@@ -355,7 +354,16 @@ fn admin_kill_on_a_monster_awards_its_drops() {
         damage_dealt > 0.0,
         "the admin kill registered as damage from the GM"
     );
-    let _ = before;
+    let gained = world
+        .objects
+        .get_component::<Player>(&7103)
+        .expect("gm")
+        .exp
+        - before;
+    assert_eq!(
+        gained, 100,
+        "the whole exp of the monster, at its own level"
+    );
     let adena = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&7103)

@@ -7,7 +7,7 @@ use crate::game_loop::character::inventory;
 
 use rustc_hash::FxHashMap;
 
-use crate::game_loop::activities::monster_race::{self, add_bet, calculate_odds, roll_speeds};
+use crate::game_loop::activities::monster_race::{self, calculate_odds, roll_speeds};
 use crate::game_loop::scheduler::ScheduledTask;
 use data::model::monster_race::RaceState;
 use network::server_packets;
@@ -46,26 +46,52 @@ fn calculate_odds_is_pari_mutuel() {
     assert_eq!(odds[2], 0.0); // no bets on lane 3
 }
 
+/// `MonRaceInfo`: the two codes and the count, then per lane the racer, its
+/// track line and collision, and the twenty speed steps — which are sent only
+/// while the race is being set up (`code1 == 0`).
 #[test]
-fn add_bet_accumulates_per_lane() {
-    let mut bets = FxHashMap::default();
-    add_bet(&mut bets, 3, 100);
-    add_bet(&mut bets, 3, 150);
-    add_bet(&mut bets, 5, 50);
-    assert_eq!(bets.get(&3), Some(&250));
-    assert_eq!(bets.get(&5), Some(&50));
-}
-
-#[test]
-fn mon_race_info_has_the_expected_wire_shape() {
+fn mon_race_info_writes_each_lane_in_javas_order() {
+    use commons::network::PacketReader;
     let monsters: [(i32, i32, f64, f64); 8] =
-        std::array::from_fn(|i| (1000 + i as i32, 30 + i as i32, 8.0, 4.0));
-    let speeds = [[70i32; 20]; 8];
-    let pkt = server_packets::mon_race_info(0, 15322, &monsters, &speeds);
+        std::array::from_fn(|i| (1000 + i as i32, 30 + i as i32, 8.0 + i as f64, 4.0));
+    let speeds: [[i32; 20]; 8] =
+        std::array::from_fn(|lane| std::array::from_fn(|step| (lane * 20 + step) as i32));
 
-    assert_eq!(pkt[0], server_packets::opcodes::MON_RACE_INFO);
-    // header (op + 2 codes + count) + 8 * (8 ints + 2 doubles + 1 int + 20 bytes)
-    assert_eq!(pkt.len(), 13 + 8 * (32 + 16 + 4 + 20));
+    for code1 in [0, -1] {
+        let pkt = server_packets::mon_race_info(code1, 15322, &monsters, &speeds);
+        assert_eq!(pkt[0], server_packets::opcodes::MON_RACE_INFO);
+        let mut r = PacketReader::new(&pkt[1..]);
+        assert_eq!(r.read_i32_array::<3>(), Some([code1, 15322, 8]));
+        for (lane, steps) in speeds.iter().enumerate() {
+            let y = 181_875 + 58 * (7 - lane as i32);
+            assert_eq!(
+                r.read_i32_array::<8>(),
+                Some([
+                    1000 + lane as i32,
+                    1_000_030 + lane as i32,
+                    14_107,
+                    y,
+                    -3_566,
+                    12_080,
+                    y,
+                    -3_566,
+                ]),
+                "lane {lane}: racer, display id, start and finish"
+            );
+            assert_eq!(r.read_f64(), Some(8.0 + lane as f64), "collision height");
+            assert_eq!(r.read_f64(), Some(4.0), "collision radius");
+            assert_eq!(r.read_i32(), Some(120));
+            for (step, &speed) in steps.iter().enumerate() {
+                let want = if code1 == 0 { speed } else { 0 };
+                assert_eq!(
+                    r.read_u8().map(i32::from),
+                    Some(want),
+                    "lane {lane}, step {step}"
+                );
+            }
+        }
+        assert_eq!(r.read_u8(), None, "nothing after the last lane");
+    }
 }
 
 // --- The 1-second race-cycle state machine (slice 3b) ---
@@ -218,6 +244,13 @@ fn buying_a_ticket_charges_adena_pools_the_bet_and_mints_it() {
     assert_eq!(ticket.custom_type2, 5); // 500 / 100
     assert_eq!(race_adena(&world, 100), 9_500); // 10000 - 500
     assert_eq!(world.monster_race.bets.get(&3), Some(&500));
+
+    // A second ticket on the lane (tier 1, 100 adena) adds to its pool.
+    for step in ["BuyTicket 3", "BuyTicket 11", "BuyTicket 21"] {
+        monster_race::race_bypass(&mut world, 1, 100, 600, step);
+    }
+    assert_eq!(race_adena(&world, 100), 9_400);
+    assert_eq!(world.monster_race.bets.get(&3), Some(&600));
 }
 
 #[test]

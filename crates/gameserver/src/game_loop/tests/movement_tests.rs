@@ -1355,27 +1355,41 @@ fn sitting_down_keeps_the_selected_target() {
 }
 
 /// **The seated regen bonus is the point of sitting**: `MoveType::Sitting`
-/// wins over standing/running, and it is the largest multiplier.
+/// wins over standing, and a regen tick restores 1.5 / 1.1 times as much HP.
 #[test]
 fn sitting_selects_the_seated_regen_multiplier() {
+    use crate::game_loop::stats::regen::{move_type_of, run_regen_tick};
     use data::model::stats::MoveType;
     let (mut world, ..) = cast_test_world();
+    // The fixture's template regenerates nothing.
+    let mut t = world.data.player_templates.get(0).unwrap().clone();
+    t.hp_regen_table = vec![10.0; 90];
+    world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let hp_gain = |world: &mut World| {
+        world
+            .objects
+            .get_component_mut::<Vitals>(&3001)
+            .unwrap()
+            .cur_hp = 1.0;
+        run_regen_tick(world);
+        hp_of(world, 3001) - 1.0
+    };
 
-    assert_eq!(
-        crate::game_loop::stats::regen::move_type_of(&world, 3001),
-        MoveType::Standing
-    );
+    assert_eq!(move_type_of(&world, 3001), MoveType::Standing);
+    let standing = hp_gain(&mut world);
+    assert!(standing > 0.0, "the fixture regenerates");
+
     crate::game_loop::character::sit_stand::sit_down(&mut world, 3001);
     assert_eq!(
-        crate::game_loop::stats::regen::move_type_of(&world, 3001),
+        move_type_of(&world, 3001),
         MoveType::Sitting,
         "the seated branch wins"
     );
+    let seated = hp_gain(&mut world);
     assert!(
-        crate::game_loop::stats::regen::movement_regen_multiplier(MoveType::Sitting)
-            > crate::game_loop::stats::regen::movement_regen_multiplier(MoveType::Standing),
-        "and it regenerates faster than standing"
+        (seated / standing - 1.5 / 1.1).abs() < 1e-6,
+        "standing {standing}, seated {seated}"
     );
 }
 

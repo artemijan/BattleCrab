@@ -259,9 +259,17 @@ fn leaving_an_alliance_clears_the_stored_ally_crest() {
     install_clan(&mut world, 5000, &[3001]);
     install_clan(&mut world, 5001, &[3003]);
     ally(&mut world, &[5000, 5001]);
+    for clan in [5000, 5001] {
+        world.clans.get_mut(&clan).unwrap().ally_crest_id = 77;
+    }
     drain_db(&mut db_rx);
 
     clans::handle_ally_leave(&mut world, 2);
+    assert_eq!(world.clans[&5001].ally_crest_id, 0, "the leaver's is gone");
+    assert_eq!(
+        world.clans[&5000].ally_crest_id, 77,
+        "the alliance keeps it"
+    );
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::UpdateClanAllyCrestSelf {

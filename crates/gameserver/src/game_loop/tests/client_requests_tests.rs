@@ -109,25 +109,56 @@ fn in_zone_waiting_hides_on_zero() {
     }
 }
 
+/// The halls in id order with their owners' names and kinds; the auction
+/// manager's place and whether an auction is on, zeros before he is spawned.
 #[test]
 fn clan_hall_and_auction_status_answer() {
+    const AUCTION_MANAGER: i32 = 34328;
     let (mut world, mut rx) = one_player();
+    let mut clan = test_clan(77, 501);
+    clan.members = vec![clan_member(501, "Lordy")];
+    world.clans.insert(77, clan);
+    let mut siegeable = hall(23, 0, (0, 0, 0));
+    siegeable.hall_type = model::clan_hall::ClanHallType::Siegeable;
+    world.clan_halls.insert(23, siegeable);
+    world.clan_halls.insert(22, hall(22, 77, (0, 0, 0)));
     on_packet(&mut world, 1, ex_packet(exop::REQUEST_ALL_AGIT_INFO, &[]));
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| is_ex(p, server_packets::opcodes::EX_SHOW_AGIT_INFO))
+        drain(&mut rx).contains(&server_packets::ex_show_agit_info(&[
+            (22, "Clan77".into(), "Lordy".into(), 0),
+            (23, String::new(), String::new(), 1),
+        ]))
     );
-    on_packet(
+
+    let mut status = |world: &mut World| {
+        world.tick += 10;
+        on_packet(world, 1, ex_packet(exop::REQUEST_ITEM_AUCTION_STATUS, &[]));
+        drain(&mut rx)
+    };
+    let answer = |pos, running| server_packets::ex_item_auction_status(pos, running);
+    assert!(status(&mut world).contains(&answer((0, 0, 0), false)));
+
+    let spot = (1050, 1000, -3000);
+    add_test_npc(
         &mut world,
-        1,
-        ex_packet(exop::REQUEST_ITEM_AUCTION_STATUS, &[]),
+        NPC_OID,
+        AUCTION_MANAGER,
+        "Folk",
+        10,
+        spot.0,
+        spot.1,
+        spot.2,
     );
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| is_ex(p, server_packets::opcodes::EX_ITEM_AUCTION_STATUS))
+    world.item_auctions.enabled = true;
+    assert!(status(&mut world).contains(&answer(spot, false)));
+    world.item_auctions.instances.insert(
+        AUCTION_MANAGER,
+        model::item_auction::InstanceRuntime {
+            current: Some(1),
+            next: None,
+        },
     );
+    assert!(status(&mut world).contains(&answer(spot, true)));
 }
 
 #[test]

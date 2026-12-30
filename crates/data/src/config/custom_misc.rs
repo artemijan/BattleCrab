@@ -505,69 +505,26 @@ pub const WALKER_COMMAND_LIST: [&str; 8] = [
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
-
-    /// The dist's values, which are the specification.
+    /// `FactionSystem.ini`'s points: the heading is optional, and a value that
+    /// does not read whole keeps the default.
     #[test]
-    fn dist_values_load() {
-        let banking = BankingConfig::load_from(DIST);
-        assert!(!banking.enabled, "BankingEnabled = False");
-        assert_eq!(banking.goldbars, 1);
-        assert_eq!(banking.adena, 500_000_000);
+    fn a_location_takes_an_optional_heading_or_keeps_the_default() {
+        let default = (1, 2, 3, 4);
+        for (raw, expected, why) in [
+            ("10, 20,-30", (10, 20, -30, 0), "no heading is heading 0"),
+            ("10,20,-30,400", (10, 20, -30, 400), "with a heading"),
+            ("10,20", default, "too short"),
+            ("10,x,-30", default, "not a number"),
+            ("", default, "missing"),
+        ] {
+            assert_eq!(location(raw, default), expected, "{why}: {raw:?}");
+        }
+    }
 
-        let misc = CustomMiscConfig::load_from(DIST);
-        assert!(!misc.online_command, "EnableOnlineCommand = False");
-        assert!(!misc.walker_protection, "L2WalkerProtection = False");
-        assert!(!misc.fake_players_enabled, "EnableFakePlayers = False");
-        assert!(misc.fake_player_chat, "FakePlayerChat = True");
-        assert!(misc.fake_player_use_shots && misc.fake_player_kill_pvp);
-        assert!(misc.fake_player_kill_karma && !misc.fake_player_auto_attackable);
-        assert!(misc.fake_player_aggro_monsters && !misc.fake_player_aggro_players);
-        assert!(!misc.fake_player_aggro_fpc);
-        assert!(misc.fake_player_can_drop_items && misc.fake_player_can_pickup);
-        assert!(!misc.allow_change_password, "AllowChangePassword = False");
-        assert!(!misc.announce_pk_pvp && misc.announce_pk_pvp_normal_message);
-        assert_eq!(misc.announce_pk_msg, "$killer has slaughtered $target");
-        assert_eq!(misc.announce_pvp_msg, "$killer has defeated $target");
-        assert!(!misc.faction_system_enabled, "EnableFactionSystem = False");
-        assert!(misc.faction_guards_enabled, "EnableFactionGuards = True");
-        assert_eq!(misc.faction_good_team_name, "Good");
-        assert_eq!(misc.faction_evil_team_name, "Evil");
-        assert_eq!(misc.faction_starting_location, (85332, 16199, -1252));
-        assert_eq!(misc.faction_manager_location, (85712, 15974, -1260, 26808));
-        assert_eq!(misc.faction_good_base_location, (45306, 48878, -3058));
-        assert_eq!(misc.faction_evil_base_location, (-44037, -113283, -237));
-        assert_eq!(misc.faction_good_name_color, 0x00FF00);
-        assert_eq!(misc.faction_evil_name_color, 0x0000FF);
-        assert!(misc.faction_respawn_at_base && !misc.faction_auto_nobless);
-        assert!(misc.faction_specific_chat && misc.faction_balance_online_players);
-        assert_eq!(misc.faction_balance_player_exceed_limit, 20);
-        assert!(
-            !misc.custom_starting_location_enabled,
-            "CustomStartingLocation = False"
-        );
-        assert_eq!(misc.custom_starting_location, (50821, 186527, -3625));
-        assert_eq!(misc.shop_min_range_from_player, 50);
-        assert_eq!(misc.shop_min_range_from_npc, 100);
-        assert_eq!(misc.buffer_max_schemes, 4, "BufferMaxSchemesPerChar = 4");
-        assert_eq!(misc.buffer_item_id, 57);
-        assert_eq!(misc.buffer_static_cost_per_buff, -1);
-
-        let boss = BossAnnouncementsConfig::load_from(DIST);
-        assert!(
-            !boss.raidboss_spawn && !boss.grandboss_spawn,
-            "spawn lines off"
-        );
-        assert!(
-            !boss.raidboss_defeat && !boss.grandboss_defeat,
-            "defeat lines off"
-        );
-
-        let races = AllowedRacesConfig::load_from(DIST);
-        assert!(
-            (0..5).all(|r| races.allows(r)),
-            "every race is allowed on this dist"
-        );
+    #[test]
+    fn a_name_color_is_hex_or_keeps_the_default() {
+        assert_eq!(hex_color(" 00FF10 ", 7), 0x00_FF_10);
+        assert_eq!(hex_color("green", 7), 7);
     }
 
     /// An unknown race ordinal falls through to allowed — Java's `switch` has

@@ -247,40 +247,60 @@ impl EnsoulData {
 mod tests {
     use super::*;
 
-    fn dist() -> EnsoulData {
-        EnsoulData::load_from(crate::DIST_GAME)
+    fn parse(content: &str) -> EnsoulData {
+        let mut data = EnsoulData::default();
+        data.parse(content);
+        data
     }
 
+    /// Java files a fee on its `first`/`secondary`/`third` child, replacing
+    /// what the grade held; a block with none of them is never filed.
     #[test]
-    fn the_dist_loads_every_option_stone_and_grade() {
-        let d = dist();
-        assert_eq!(d.options.len(), 742);
-        assert_eq!(d.stones.len(), 104);
-        // Eleven blocks, ten grades: C's two blocks file once.
-        assert_eq!(d.fees.len(), 10);
-
-        let might = d.option(1).unwrap();
-        assert_eq!((might.skill_id, might.skill_level), (13856, 1));
-        let stone = d.stone(46444).unwrap();
-        assert_eq!(stone.slot_type, 1);
-        assert_eq!(stone.options, vec![1, 16, 31, 46, 61, 76, 91]);
-        assert_eq!(d.stone_for_option(1, 16), 46444);
-        assert_eq!(d.stone_for_option(2, 16), 0, "wrong slot type");
-    }
-
-    /// The second `C` block replaces the first, so C keeps only the practice
-    /// gemstone fee for the first slot and loses everything else.
-    #[test]
-    fn the_second_c_block_replaces_the_first() {
-        let d = dist();
-        assert_eq!(d.ensoul_fee(CrystalType::C, 0), Some((36722, 10)));
+    fn a_second_block_of_a_grade_replaces_the_first() {
+        let d = parse(
+            r#"<list>
+            <fee crystalType="C">
+                <first itemId="1" count="10" /><third itemId="1" count="30" />
+                <reNormal itemId="1" count="5" />
+            </fee>
+            <fee crystalType="B">
+                <first itemId="2" count="20" /><third itemId="2" count="40" />
+                <reThird itemId="2" count="19" /><remove itemId="3" count="1" />
+            </fee>
+            <fee crystalType="C"><first itemId="4" count="7" /></fee>
+            <fee crystalType="A"><reNormal itemId="1" count="5" /></fee>
+            </list>"#,
+        );
+        assert_eq!(d.ensoul_fee(CrystalType::C, 0), Some((4, 7)));
         assert_eq!(d.ensoul_fee(CrystalType::C, 2), None);
         assert_eq!(d.resoul_fee(CrystalType::C, 0), None);
-        // A grade with a single block keeps all of it.
-        assert_eq!(d.ensoul_fee(CrystalType::B, 0), Some((2132, 112)));
-        assert_eq!(d.ensoul_fee(CrystalType::B, 1), None, "B has no secondary");
-        assert_eq!(d.resoul_fee(CrystalType::B, 2), Some((2132, 19)));
-        assert_eq!(d.ensoul_fee(CrystalType::D, 0), None, "D has no block");
-        assert_eq!(d.ensoul_fee(CrystalType::R, 3), None, "past the array");
+
+        assert_eq!(d.ensoul_fee(CrystalType::B, 0), Some((2, 20)));
+        assert_eq!(d.ensoul_fee(CrystalType::B, 1), None, "no secondary");
+        assert_eq!(d.ensoul_fee(CrystalType::B, 2), Some((2, 40)));
+        assert_eq!(d.ensoul_fee(CrystalType::B, 3), None, "past the array");
+        assert_eq!(d.resoul_fee(CrystalType::B, 2), Some((2, 19)));
+        assert_eq!(d.removal_fee(CrystalType::B), [(3, 1)]);
+
+        assert!(!d.has_fee_block(CrystalType::A));
+    }
+
+    /// An `<option>` inside a `<stone>` is a reference, outside it an ability.
+    #[test]
+    fn a_stone_is_found_by_its_slot_type_and_option() {
+        let d = parse(
+            r#"<list>
+            <option id="1" name="Might" skillId="70" skillLevel="2" />
+            <stone id="12" slotType="1"><option id="1" /><option id="2" /></stone>
+            <stone id="11" slotType="1"><option id="2" /></stone>
+            <stone id="13" slotType="2"><option id="3" /></stone>
+            </list>"#,
+        );
+        assert_eq!(d.option(1).unwrap().skill_id, 70);
+        assert!(d.option(2).is_none(), "a reference declares nothing");
+        assert_eq!(d.stone(12).unwrap().options, [1, 2]);
+        assert_eq!(d.stone_for_option(1, 1), 12);
+        assert_eq!(d.stone_for_option(1, 2), 11, "the lowest id of two");
+        assert_eq!(d.stone_for_option(1, 3), 0, "wrong slot type");
     }
 }

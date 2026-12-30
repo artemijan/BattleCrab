@@ -416,43 +416,42 @@ mod datapack_path_tests {
     use super::datapack_path;
 
     #[test]
-    fn joins_relative_paths_onto_the_root() {
-        assert_eq!(
-            datapack_path("dist/game/", "data/html"),
-            "dist/game/data/html"
-        );
-    }
-
-    #[test]
-    fn strips_the_leading_dot_slash_the_inis_actually_use() {
-        // The shipped values are written this way; `{root}./data/...` would
-        // only work by accident of path normalisation.
-        assert_eq!(
-            datapack_path("dist/game/", "./data/geodata/"),
-            "dist/game/data/geodata/"
-        );
-    }
-
-    #[test]
-    fn keeps_parent_traversal_so_backup_path_still_escapes_the_datapack() {
-        // BackupPath is `../backup/`, i.e. dist/backup — trimming this the way
-        // `./` is trimmed would silently relocate backups inside the datapack.
-        assert_eq!(
-            datapack_path("dist/game/", "../backup/"),
-            "dist/game/../backup/"
-        );
-    }
-
-    #[test]
-    fn leaves_absolute_paths_alone() {
-        assert_eq!(
-            datapack_path("dist/game/", "/srv/l2/geodata"),
-            "/srv/l2/geodata"
-        );
-    }
-
-    #[test]
-    fn an_empty_root_is_the_working_directory() {
-        assert_eq!(datapack_path("", "./data/geodata/"), "data/geodata/");
+    fn an_ini_path_joins_onto_the_datapack_root() {
+        for (root, value, expected, why) in [
+            (
+                "dist/game/",
+                "data/html",
+                "dist/game/data/html",
+                "a relative path is under the root",
+            ),
+            (
+                "dist/game/",
+                "./data/geodata/",
+                "dist/game/data/geodata/",
+                "the leading `./` the inis use is stripped",
+            ),
+            // Trimming `../` like `./` would silently move the backups inside
+            // the datapack.
+            (
+                "dist/game/",
+                "../backup/",
+                "dist/game/../backup/",
+                "`../` still leaves the datapack",
+            ),
+            (
+                "dist/game/",
+                "/srv/l2/geodata",
+                "/srv/l2/geodata",
+                "an absolute path is left alone",
+            ),
+            (
+                "",
+                "./data/geodata/",
+                "data/geodata/",
+                "an empty root is the working directory",
+            ),
+        ] {
+            assert_eq!(datapack_path(root, value), expected, "{why}");
+        }
     }
 }

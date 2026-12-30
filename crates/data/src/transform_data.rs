@@ -290,6 +290,10 @@ impl TransformData {
             }
         }
         info!("TransformData: Loaded {} transforms.", by_id.len());
+        Self::from_transforms(by_id)
+    }
+
+    fn from_transforms(by_id: FxHashMap<i32, Transform>) -> Self {
         let skill_ids = by_id
             .values()
             .flat_map(|t: &Transform| t.male.all_skill_ids().chain(t.female.all_skill_ids()))
@@ -632,15 +636,6 @@ mod tests {
         assert_eq!(t.female.items, vec![(1835, false)]);
     }
 
-    /// The dist's fortress forms carry a one-item whitelist.
-    #[test]
-    fn the_dist_frog_whitelists_adena() {
-        let data = TransformData::load_from(crate::DIST_GAME);
-        let frog = data.get(111).expect("transform 111");
-        assert_eq!(frog.male.items, vec![(57, true)]);
-        assert_eq!(frog.female.items, vec![(57, true)]);
-    }
-
     /// A template with no `<base>` must report `None`, not a zero-filled block:
     /// `Some(all zeroes)` would make `p_atk` 0 for every form that carries no
     /// base, which is a silent nerf rather than "no override".
@@ -657,79 +652,84 @@ mod tests {
         assert!(t.male.actions.is_empty(), "absent <actions> stays empty");
         assert!(t.kind.weapon_overrides_base(), "COMBAT lets the weapon win");
     }
-}
-
-#[cfg(test)]
-mod salvation_tests {
-    use super::*;
-
-    fn dist() -> TransformData {
-        TransformData::load_from(crate::DIST_GAME)
+    fn transforms(files: &[&str]) -> TransformData {
+        TransformData::from_transforms(
+            files
+                .iter()
+                .map(|xml| parse(xml).expect("parses"))
+                .map(|t| (t.id, t))
+                .collect(),
+        )
     }
 
-    /// `<levels>` gives a transformed player the form's own level modifier,
-    /// `<defense>`/`<magicDefense>` its per-slot base defence; a stance keeps
-    /// `(level + 89) / 100`, and a form without a row for the level reads 1.
+    /// `<levels>` gives a transformed player the form's own level modifier (1
+    /// for a level without a row), `<defense>`/`<magicDefense>` its per-slot
+    /// base defence. A stance and an untransformed player keep
+    /// `(level + 89) / 100`.
     #[test]
     fn transform_levels_and_slot_defence() {
         use crate::model::inventory::PaperdollSlot;
-        let data = dist();
-        let one = data.get(1).unwrap();
-        let male = one.template(false);
-        assert_eq!(male.level_mods.get(&85), Some(&1.74));
+        let data = transforms(&[
+            r#"<list><transform id="1" type="COMBAT">
+                <Male>
+                    <common><defense chest="31" /><magicDefense neck="13" /></common>
+                    <levels><level val="21" levelMod="2.5" /></levels>
+                </Male>
+                <Female />
+            </transform></list>"#,
+            r#"<list><transform id="2" type="MODE_CHANGE">
+                <Male><levels><level val="21" levelMod="2.5" /></levels></Male>
+            </transform></list>"#,
+        ]);
+        assert_eq!(data.level_mod(1, false, 21), 2.5);
+        assert_eq!(data.level_mod(1, false, 31), 1.0, "no row for the level");
         assert_eq!(
-            male.base_def_by_slot.get(&(PaperdollSlot::Chest as usize)),
-            Some(&31)
+            data.level_mod(1, true, 21),
+            1.0,
+            "the female block has none"
         );
-        assert_eq!(
-            male.base_def_by_slot.get(&(PaperdollSlot::Neck as usize)),
-            Some(&13)
-        );
-        assert_eq!(data.level_mod(1, false, 99), 1.88);
-        assert_eq!(data.level_mod(0, false, 99), 1.88, "(99 + 89) / 100");
-        assert_eq!(data.level_mod(1, false, 85), 1.74);
-        assert_eq!(data.level_mod(0, false, 85), 1.74);
-        assert_eq!(data.level_mod(1, false, 50), male.level_mods[&50]);
-        // Transform 312 is a stance (MODE_CHANGE).
-        assert_eq!(data.level_mod(312, false, 50), 1.39);
-        // A form without `<levels>`: Java's `getLevelMod` default of 1.
-        let bare = data
-            .by_id
-            .keys()
-            .copied()
-            .find(|&id| {
-                let tf = data.get(id).unwrap();
-                !tf.kind.is_stance() && tf.template(false).level_mods.is_empty()
-            })
-            .unwrap();
-        assert_eq!(data.level_mod(bare, false, 50), 1.0);
+        assert_eq!(data.level_mod(2, false, 21), 1.1, "a stance");
+        assert_eq!(data.level_mod(0, false, 21), 1.1, "not transformed");
+
+        let male = data.get(1).unwrap().template(false);
+        let slot = |s: PaperdollSlot| male.base_def_by_slot.get(&(s as usize)).copied();
+        assert_eq!(slot(PaperdollSlot::Chest), Some(31));
+        assert_eq!(slot(PaperdollSlot::Neck), Some(13));
+        assert_eq!(slot(PaperdollSlot::Legs), None);
     }
 
-    /// Round 8: `normal_attackable` and `<additionalSkills>` are read. The
-    /// Paladin's Vanguard stance (312) grants Aggression 18 at once and 19
-    /// from level 44; the Rabbit (105) cannot swing.
+    /// `normal_attackable` and `<additionalSkills>`: a row joins the form's
+    /// skills from its `minLevel` on, after the plain ones, and counts as a
+    /// transform skill unless a skill tree teaches it.
     #[test]
     fn additional_skills_and_normal_attackable_load() {
-        let data = dist();
-        assert!(!data.get(105).unwrap().can_attack);
-        assert!(!data.get(20008).unwrap().can_attack);
-        let vanguard = data.get(312).unwrap();
-        assert!(vanguard.can_attack);
-        let male = vanguard.template(false);
-        assert_eq!(male.additional_skills.len(), 212);
-        assert_eq!(male.additional_skills[0], (28, 19, 44));
-        assert_eq!(male.additional_skills[211], (957, 37, 85));
-        let aggression_at = |level: i32| {
-            male.skills_at(level)
-                .filter(|&(id, _)| id == 28)
-                .last()
-                .map(|(_, lvl)| lvl)
-        };
-        assert_eq!(aggression_at(43), Some(18));
-        assert_eq!(aggression_at(44), Some(19));
-        assert!(
-            data.is_transform_skill(957),
-            "additional ids are transform skills"
-        );
+        let mut data = transforms(&[
+            r#"<list><transform id="1" type="MODE_CHANGE">
+                <Male>
+                    <skills><skill id="28" level="18" /></skills>
+                    <additionalSkills>
+                        <skill id="28" level="19" minLevel="44" />
+                        <skill id="957" level="1" minLevel="85" />
+                    </additionalSkills>
+                </Male>
+                <Female><skills><skill id="30" level="1" /></skills></Female>
+            </transform></list>"#,
+            r#"<list><transform id="2" type="NON_COMBAT" normal_attackable="0"><Male /></transform></list>"#,
+        ]);
+        assert!(data.get(1).unwrap().can_attack);
+        assert!(!data.get(2).unwrap().can_attack);
+
+        let male = data.get(1).unwrap().template(false);
+        let at = |level: i32| male.skills_at(level).collect::<Vec<_>>();
+        assert_eq!(at(43), [(28, 18)]);
+        assert_eq!(at(44), [(28, 18), (28, 19)]);
+        assert_eq!(at(85), [(28, 18), (28, 19), (957, 1)]);
+
+        for id in [28, 30, 957] {
+            assert!(data.is_transform_skill(id), "skill {id}");
+        }
+        data.forget_learnable(&std::collections::BTreeSet::from([28]));
+        assert!(!data.is_transform_skill(28), "a tree teaches it");
+        assert!(data.is_transform_skill(957));
     }
 }

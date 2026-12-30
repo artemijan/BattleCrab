@@ -15,6 +15,9 @@
 //! The first test is the general rule; the second is the round trip that
 //! actually broke.
 
+#[macro_use]
+mod common;
+
 use entities::sea_orm::sea_query::{ColumnType, TableCreateStatement};
 use entities::sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseBackend, DatabaseConnection,
@@ -38,6 +41,16 @@ fn affinity(declared: &str) -> &'static str {
         "NUMERIC"
     }
 }
+
+/// Columns read through `entities::value::LooseF64`, which takes an INTEGER as
+/// well: whole and fractional values live side by side in them.
+const LOOSE: [(&str, &str); 5] = [
+    ("characters", "curHp"),
+    ("characters", "curCp"),
+    ("characters", "curMp"),
+    ("pets", "curHp"),
+    ("pets", "curMp"),
+];
 
 /// The columns this entity reads as `f64`.
 fn double_columns<E: EntityTrait>(entity: E) -> Vec<String> {
@@ -69,47 +82,45 @@ async fn declared_types(db: &DatabaseConnection, table: &str) -> Vec<(String, St
     .collect()
 }
 
+/// Holds the `f64` columns of one entity to REAL affinity. Returns their number.
+async fn check<E: EntityTrait>(db: &DatabaseConnection, entity: E, table: &str) -> usize {
+    let doubles = double_columns(entity);
+    let types = declared_types(db, table).await;
+    for name in &doubles {
+        if LOOSE.contains(&(table, name.as_str())) {
+            continue;
+        }
+        let (_, declared) = types
+            .iter()
+            .find(|(column, _)| column == name)
+            .unwrap_or_else(|| panic!("`{table}` has no column `{name}`"));
+        assert_eq!(
+            affinity(declared),
+            "REAL",
+            "`{table}`.`{name}` is `f64` in the entity but declared `{declared}` — an \
+             integral value would be stored as INTEGER and fail to decode"
+        );
+    }
+    doubles.len()
+}
+
 /// Every `f64` column in every entity, checked against the schema the
-/// migrations build. `grandboss_data` is the one that was wrong; the other two
-/// float columns (`npc_respawns`, `mdt_history`) were always `double`, and this
-/// keeps a fourth from being added as `decimal`.
+/// migrations build. `grandboss_data` is the one that was wrong; this keeps
+/// another from being added as `decimal`.
 #[tokio::test]
 async fn f64_columns_have_real_affinity() {
     let db = migrated_in_memory().await;
-
+    let mut checked = 0;
     macro_rules! check_all {
         ($($module:ident),* $(,)?) => {{
-            let mut checked = 0;
             $(
                 let entity = entities::entity::$module::Entity;
-                let table = entity.table_name();
-                let doubles = double_columns(entity);
-                if !doubles.is_empty() {
-                    let types = declared_types(&db, table).await;
-                    for name in doubles {
-                        let declared = types
-                            .iter()
-                            .find(|(c, _)| *c == name)
-                            .unwrap_or_else(|| panic!("`{table}` has no column `{name}`"));
-                        assert_eq!(
-                            affinity(&declared.1),
-                            "REAL",
-                            "`{table}`.`{name}` is `f64` in the entity but declared `{}`, \
-                             which gives it {} affinity — an integral value would be stored \
-                             as INTEGER and fail to decode",
-                            declared.1,
-                            affinity(&declared.1),
-                        );
-                        checked += 1;
-                    }
-                }
+                checked += check(&db, entity, entity.table_name()).await;
             )*
-            checked
         }};
     }
-
-    let checked = check_all!(grandboss_data, npc_respawns, mdt_history);
-    assert_eq!(checked, 5, "expected 5 f64 columns across the three tables");
+    every_entity!(check_all);
+    assert!(checked > 0, "no f64 column found, so nothing was checked");
 }
 
 /// The round trip that broke: a grand boss killed by players has `0.0` written

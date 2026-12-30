@@ -145,7 +145,8 @@ fn window_items_open_their_window() {
 }
 
 /// The Harvester does nothing with the manor off, and wants a dead monster
-/// as its target with it on.
+/// as its target with it on: only then is its Harvesting skill cast, which
+/// finds this corpse was never sown by the player.
 #[test]
 fn harvester_needs_a_dead_monster() {
     let (mut world, mut rx) = item_world();
@@ -156,8 +157,31 @@ fn harvester_needs_a_dead_monster() {
     );
     world.cfg.general.allow_manor = true;
     items::handle_use_item(&mut world, 1, &use_item_body(BOX_OID));
-    assert!(has_sm(&drain(&mut rx), sm_ids::INVALID_TARGET));
-    assert_eq!(count(&world, 5125), 1);
+    assert!(has_sm(&drain(&mut rx), sm_ids::INVALID_TARGET), "no target");
+
+    add_test_npc(
+        &mut world, NPC_OID, 990_100, "Monster", 1, 43000, -47700, -792,
+    );
+    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    drain(&mut rx);
+    items::handle_use_item(&mut world, 1, &use_item_body(BOX_OID));
+    assert!(
+        has_sm(&drain(&mut rx), sm_ids::INVALID_TARGET),
+        "a live monster"
+    );
+    assert!(!world.objects.has_component::<Casting>(&PLAYER));
+
+    mark_dead(&mut world, NPC_OID);
+    items::handle_use_item(&mut world, 1, &use_item_body(BOX_OID));
+    assert!(
+        world.objects.has_component::<Casting>(&PLAYER),
+        "a corpse: the skill is cast"
+    );
+    advance_ticks(&mut world, 20);
+    let out = drain(&mut rx);
+    assert!(!has_sm(&out, sm_ids::INVALID_TARGET));
+    assert!(has_sm(&out, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_HARVEST));
+    assert_eq!(count(&world, 5125), 1, "the tool is kept");
 }
 
 const CARDINAL: i32 = 97;

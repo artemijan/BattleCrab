@@ -375,7 +375,7 @@ fn kill_sweep(world: &World, center: i32, gm_oid: i32, radius: i32, players: boo
 /// registers no damage has no damage dealer: this used to call `npc_do_die`
 /// straight and a GM got neither exp nor drops off it — the corpse of a mob
 /// with a full drop table came up empty, which is exactly the case a GM runs
-/// `//kill` to check. Found by driving the real server (`e2e_create::drop_check`).
+/// `//kill` to check. Found by driving the real server.
 ///
 /// A non-champion NPC's invul flag (`npc.setInvul`, kept on its `AdminFlags`)
 /// is cleared for the blow and put back after it, as Java's last branch does.

@@ -941,23 +941,25 @@ pub(crate) fn handle_buff_finish_of(
     }
     // Read before the removal — the buff has to still be there to know whether
     // this call is the one that actually took it off.
-    let Some(effector) = world
+    let Some((effector, skill_level, sub_level)) = world
         .objects
         .get_component::<Buffs>(&player_object_id)
         .and_then(|b| {
             b.0.iter()
                 .find(|b| b.skill_id == skill_id && effector.is_none_or(|e| e == b.effector_oid))
         })
-        .map(|b| b.effector_oid)
+        .map(|b| (b.effector_oid, b.skill_level, b.sub_level))
     else {
         return;
     };
-    let end_effects = world
+    // The `<endEffects>` of the skill as it was cast (`info.getSkill()`): Shilen's
+    // Breath steps down to a different level from each of its own.
+    let ending = world
         .data
         .skill_data
-        .get(skill_id, 1)
-        .map(|s| s.end_effects.clone())
-        .unwrap_or_default();
+        .get_enchanted(skill_id, skill_level, sub_level)
+        .filter(|s| !s.end_effects.is_empty())
+        .cloned();
     // The finishing buff's row, for its own line, and the rest, to catch a
     // hidden buff the removal brings back into use.
     let (finishing, others): (Vec<BuffMessageRow>, Vec<BuffMessageRow>) =
@@ -1029,11 +1031,11 @@ pub(crate) fn handle_buff_finish_of(
     // rigid and this fires skill 6091 for the paralysis its own description
     // promises. Applied after the removal, so a called skill that re-buffs the
     // same target cannot race it.
-    if !end_effects.is_empty() && finish != FinishType::Suppressed {
+    if let Some(ending) = ending.filter(|_| finish != FinishType::Suppressed) {
         let called = Skill {
             self_continuous: false,
-            effects: end_effects,
-            ..skills::skill_by_id(world, skill_id, 1).unwrap_or_default()
+            effects: ending.end_effects.clone(),
+            ..ending
         };
         apply_skill_effects(world, player_object_id, player_object_id, &called);
     }

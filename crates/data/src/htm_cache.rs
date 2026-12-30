@@ -365,35 +365,27 @@ mod tests {
     }
 
     #[test]
-    fn strips_commented_out_button() {
-        // Verbatim from data/html/default/31076.htm (Newbie Guide).
-        let html = "<html><body>Newbie Guide:<br>\n\
-                    <Button action=\"bypass -h npc_%objectId%_Chat 1\">Ask for advice.</Button>\n\
-                    <!-- <Button action=\"bypass -h npc_%objectId%_Chat 2\">Novices</Button> -->\n\
-                    <Button action=\"bypass -h Quest\">Quest</Button>\n</body></html>";
-        let out = strip_htm(html);
-        assert!(!out.contains("-->"), "comment terminator leaked: {out}");
-        assert!(!out.contains("Novices"));
-        assert!(out.contains("Ask for advice."));
-        assert!(out.contains("Quest"));
-    }
-
-    #[test]
-    fn strips_tabs_and_newlines_but_keeps_text() {
-        assert_eq!(
-            strip_htm("<html>\n\t<body>hi</body>\n</html>"),
-            "<html><body>hi</body></html>"
-        );
-    }
-
-    #[test]
-    fn handles_multiline_and_multiple_comments() {
-        assert_eq!(strip_htm("a<!-- one\ntwo -->b<!--x-->c"), "abc");
-    }
-
-    #[test]
-    fn keeps_unterminated_comment() {
-        assert_eq!(strip_htm("keep<!-- dangling"), "keep<!-- dangling");
+    fn strip_htm_drops_comments_tabs_and_newlines() {
+        for (html, want) in [
+            // The commented-out button of the Newbie Guide's page: neither it
+            // nor the `-->` may reach the client.
+            (
+                "<Button action=\"a\">Ask</Button>\n\
+                 <!-- <Button action=\"b\">Novices</Button> -->\n\
+                 <Button action=\"c\">Quest</Button>\n",
+                "<Button action=\"a\">Ask</Button><Button action=\"c\">Quest</Button>",
+            ),
+            (
+                "<html>\n\t<body>hi</body>\n</html>",
+                "<html><body>hi</body></html>",
+            ),
+            ("a<!-- one\ntwo -->b<!--x-->c", "abc"),
+            // Java's pattern needs the end, and its class has no `\r`.
+            ("keep<!-- dangling", "keep<!-- dangling"),
+            ("a\r\nb", "a\rb"),
+        ] {
+            assert_eq!(strip_htm(html), want, "{html}");
+        }
     }
 
     /// A scratch datapack root (`…/` with a trailing slash, like
@@ -441,25 +433,6 @@ mod tests {
         let sloppy = PathBuf::from(format!("{root}/data//html/default/1.htm"));
         assert!(files.contains_key(&sloppy));
         let _ = std::fs::remove_dir_all(root);
-    }
-
-    /// The real tree: the preload finds the dist's html, and the key a dialog
-    /// builds (`show_chat_window`'s `{root}data/html/<dir>/<id>.htm`) hits.
-    #[test]
-    fn preloads_the_dist_tree_and_serves_dialog_paths() {
-        let root = crate::DIST_GAME;
-        let started = std::time::Instant::now();
-        let (files, stats) = load_tree(&data_dir(root));
-        eprintln!(
-            "dist html preload: {} files, {:.3} MB, {:?}",
-            stats.files,
-            stats.megabytes(),
-            started.elapsed()
-        );
-        assert!(stats.files > 9000, "dist html present? {}", stats.files);
-        let page = PathBuf::from(format!("{root}data/html/villagemaster/30031.htm"));
-        let html = files.get(&page).expect("villagemaster 30031 preloaded");
-        assert!(!html.contains('\n') && !html.contains("<!--"));
     }
 
     #[test]

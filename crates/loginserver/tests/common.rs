@@ -120,6 +120,26 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
     }
 }
 
+/// Waits for `done`, for work that another task does after a packet. Fails when
+/// it has not happened after five seconds.
+pub async fn wait_until(what: &str, done: impl AsyncFn() -> bool) {
+    for _ in 0..200 {
+        if done().await {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("never happened: {what}");
+}
+
+/// Waits until game server 1 has reported one player in game.
+pub async fn wait_for_player_in_game(server: &TestServer) {
+    wait_until("a player in game", async || {
+        server.controller.status_snapshot().await[0].players == 1
+    })
+    .await;
+}
+
 /// The game account `login`.
 pub async fn account(db: &DatabaseConnection, login: &str) -> accounts::Model {
     accounts::Entity::find()

@@ -128,19 +128,108 @@ fn a_known_quest_state_is_left_alone() {
     assert!(!bundle.quests.0.contains_key("NoSuchQuest"));
 }
 
-/// `NoQuests` empties the registry. Despite the name it is **not**
+/// An NPC no real script knows.
+const BOOT_NPC: i32 = 900_261;
+
+std::thread_local! {
+    /// How often [`SpawnCounter`] was told of a spawn, on this thread.
+    static SPAWNS_HEARD: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+}
+
+/// A script that only counts the spawns of [`BOOT_NPC`].
+struct SpawnCounter;
+
+impl crate::game_loop::quests::QuestScript for SpawnCounter {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "SpawnCounter"
+    }
+    fn html_dir(&self) -> &'static str {
+        ""
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn spawn_npcs(&self) -> &[i32] {
+        &[BOOT_NPC]
+    }
+    fn on_talk(&self, _ctx: &mut crate::game_loop::quests::QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_spawn(&self, _ctx: &mut crate::game_loop::quests::QuestCtx) {
+        SPAWNS_HEARD.with(|n| n.set(n.get() + 1));
+    }
+}
+
+fn install_spawn_counter(world: &mut World) {
+    world.quests = Arc::new(crate::game_loop::quests::QuestRegistry::new(vec![
+        Arc::new(SpawnCounter),
+    ]));
+}
+
+/// Boot the real game loop on a world of one static NPC, stop it before its
+/// first tick, and tell how many spawns the installed script heard of.
+fn spawns_heard_at_boot(no_quests: bool) -> i32 {
+    let mut data = GameData::for_test();
+    let mut template = data::npc_data::default_template(BOOT_NPC);
+    template.type_name = "Monster".into();
+    data.npc_data.insert_for_test(template);
+    // The day half of the shared fixture, as an ordinary always-there group.
+    let mut spawn = day_night_test_template(BOOT_NPC, BOOT_NPC);
+    spawn.ai = None;
+    spawn.groups.truncate(1);
+    spawn.groups[0].name = None;
+    spawn.groups[0].spawn_by_default = true;
+    data.spawn_data.spawns.push(spawn);
+
+    let mut cfg = data::config::CombatConfig::default();
+    cfg.general.no_quests = no_quests;
+
+    let (_events_tx, events_rx) = std::sync::mpsc::channel();
+    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (login_ready_tx, _login_ready_rx) = tokio::sync::oneshot::channel();
+    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (path_tx, _path_rx) = std::sync::mpsc::channel();
+    let shutdown = crate::game_loop::Shutdown::new();
+    shutdown.request();
+
+    SPAWNS_HEARD.with(|n| n.set(0));
+    crate::game_loop::run(
+        shutdown,
+        crate::game_loop::GameThreadChannels {
+            events_rx,
+            link_tx,
+            login_ready_tx,
+            db_tx,
+            data,
+            geo: Arc::new(geo::GeoEngine::empty()),
+            path_tx,
+            path_finding: 0,
+            path_cfg: Default::default(),
+            geoedit_path: String::new(),
+            max_characters_per_account: 7,
+            delete_days: 3,
+            starting_adena: 0,
+            cfg,
+            security: Default::default(),
+            install_scripts: install_spawn_counter,
+            heartbeat: Default::default(),
+        },
+    );
+    SPAWNS_HEARD.with(std::cell::Cell::get)
+}
+
+/// `NoQuests` empties the registry at boot. Despite the name it is **not**
 /// quests-only: Java returns from `executeScriptList()` before loading
-/// anything, so AI and event scripts go with them.
+/// anything, so AI and event scripts go with them. The script here is an AI
+/// one (id -1) that listens to the boot spawns.
 #[test]
 fn no_quests_registers_nothing() {
-    let full = crate::scripts::build_registry();
-    assert!(
-        !full.names().is_empty(),
-        "sanity: the real registry has scripts"
-    );
-    let empty = crate::game_loop::quests::QuestRegistry::new(Vec::new());
-    assert!(empty.names().is_empty());
-    // The switch replaces one with the other; nothing else about the world
-    // changes, which is what makes it safe as a dev switch.
-    assert!(empty.by_name(full.names()[0]).is_none());
+    assert_eq!(spawns_heard_at_boot(false), 1, "the script is at work");
+    assert_eq!(spawns_heard_at_boot(true), 0, "no script is left");
 }

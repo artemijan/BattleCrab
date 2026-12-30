@@ -282,9 +282,9 @@ fn mage_mob_casts_at_its_target_and_deals_damage() {
         "the client must see MagicSkillUse so the mob plays its cast animation"
     );
 }
-fn npc_movement(world: &mut World) {
+fn set_moving(world: &mut World, oid: i32) {
     world.objects.add_components(
-        &NPC_OID,
+        &oid,
         Movement(model::movement::MoveData {
             start_x: 100,
             start_y: 0,
@@ -301,9 +301,9 @@ fn npc_movement(world: &mut World) {
         }),
     );
 }
-fn npc_cast(world: &mut World) {
+fn set_casting(world: &mut World, oid: i32) {
     world.objects.add_components(
-        &NPC_OID,
+        &oid,
         Casting(model::CastState {
             skill_id: NUKE,
             skill_level: 1,
@@ -321,9 +321,9 @@ fn npc_cast(world: &mut World) {
     );
 }
 #[test]
-fn fighter_mob_without_the_roll_does_not_cast_while_moving() {
-    // A non-MAGE only casts when standing still. Give it a nuke and set it
-    // moving: `hasSkillChance` is never even rolled.
+fn a_fighter_mob_does_not_cast_while_moving() {
+    // A non-MAGE only casts when standing still. Its skill chance is certain,
+    // so the movement alone decides.
     let (mut world, _db, _l) = mob_world(&[npc_skill(
         NUKE,
         "Nuke",
@@ -337,15 +337,73 @@ fn fighter_mob_without_the_roll_does_not_cast_while_moving() {
     {
         let mut t = world.data.npc_data.get(MAGE_NPC).unwrap().clone();
         t.ai_type = AiType::Fighter;
+        t.min_skill_chance = 100;
+        t.max_skill_chance = 100;
         world.data.npc_data.insert_for_test(t);
     }
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    npc_movement(&mut world);
+    set_moving(&mut world, NPC_OID);
 
     let cast_started = crate::game_loop::npc::cast::try_cast(&mut world, NPC_OID, PLAYER);
 
     assert!(!cast_started, "a moving non-mage must not cast");
+
+    world.objects.remove_component::<Movement>(&NPC_OID);
+    assert!(
+        crate::game_loop::npc::cast::try_cast(&mut world, NPC_OID, PLAYER),
+        "standing still, the same mob casts"
+    );
+}
+
+/// `thinkAttack`'s two situational rungs, ahead of the range-matched skills:
+/// an IMMOBILIZE skill for a target on the move, a COT one (a mute) for a
+/// target in the middle of a cast. Otherwise the mob uses the skill its range
+/// calls for.
+#[test]
+fn a_mob_immobilizes_a_moving_target_and_mutes_a_casting_one() {
+    const HOLD: i32 = 8403;
+    const SILENCE: i32 = 8404;
+    // The player stands 100 off: the short-range nuke's rung comes first.
+    let jab = Skill {
+        cast_range: 140,
+        ..nuke()
+    };
+    let hold = npc_skill(
+        HOLD,
+        "Hold",
+        vec![SkillEffect::BlockActions {
+            allowed_skills: Vec::new(),
+        }],
+    );
+    let silence = npc_skill(SILENCE, "Silence", vec![SkillEffect::Mute]);
+    let chosen = |prepare: fn(&mut World)| {
+        let (mut world, _db, _l) = mob_world(&[jab.clone(), hold.clone(), silence.clone()]);
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        engage(&mut world);
+        prepare(&mut world);
+        assert!(crate::game_loop::npc::cast::try_cast(
+            &mut world, NPC_OID, PLAYER
+        ));
+        world
+            .objects
+            .get_component::<Casting>(&NPC_OID)
+            .expect("cast started")
+            .0
+            .skill_id
+    };
+
+    assert_eq!(chosen(|_| {}), NUKE, "an idle target: by range");
+    assert_eq!(
+        chosen(|world| set_moving(world, PLAYER)),
+        HOLD,
+        "a running target is held"
+    );
+    assert_eq!(
+        chosen(|world| set_casting(world, PLAYER)),
+        SILENCE,
+        "a casting target is muted"
+    );
 }
 
 /// A running MAGE must not cast either. The ladder guard in `try_cast` is
@@ -369,7 +427,7 @@ fn mage_mob_does_not_cast_while_running() {
     )]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    npc_movement(&mut world);
+    set_moving(&mut world, NPC_OID);
 
     crate::game_loop::npc::cast::try_cast(&mut world, NPC_OID, PLAYER);
 
@@ -421,7 +479,7 @@ fn a_mob_with_a_cast_in_flight_does_not_chase() {
     }
 
     // A cast in flight, exactly as `start_cast` leaves it.
-    npc_cast(&mut world);
+    set_casting(&mut world, NPC_OID);
 
     ai::npc_ai_tick(&mut world);
 
@@ -864,7 +922,7 @@ fn a_casting_mob_does_not_swing() {
     let (mut world, _db, _l) = mob_world(&[]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    npc_cast(&mut world);
+    set_casting(&mut world, NPC_OID);
 
     advance_world(&mut world, 30);
 

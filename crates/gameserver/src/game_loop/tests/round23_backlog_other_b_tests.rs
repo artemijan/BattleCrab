@@ -48,14 +48,26 @@ fn drop_search_amounts_print_like_java_doubles() {
     assert_eq!(fmt_amount(12_500_000.0), "1.25E7");
 }
 
-/// Charge and soul decay tokens come from one world-wide counter, so a
-/// relogged player's new task never shares a token with the old session's.
+/// The decay timers' tokens come from one world-wide counter: the ten-minute
+/// soul decay armed before a relog finds the new session's timer, not its own,
+/// and leaves the new souls alone.
 #[test]
-fn decay_tokens_never_repeat() {
+fn a_decay_timer_from_before_a_relog_does_not_touch_the_new_session() {
+    use crate::game_loop::skills::effects::souls::increase_souls;
+    let souls = |world: &World| world.objects.get_component::<Player>(&3001).unwrap().souls;
     let (mut world, ..) = test_world();
-    let a = world.next_decay_task_seq();
-    let b = world.next_decay_task_seq();
-    assert_ne!(a, b);
+    let _old = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    increase_souls(&mut world, 3001, 3);
+
+    advance_ticks(&mut world, 3000);
+    let _new = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    assert_eq!(souls(&world), 0, "a fresh session");
+    increase_souls(&mut world, 3001, 2);
+
+    advance_ticks(&mut world, 3001);
+    assert_eq!(souls(&world), 2, "the old session's timer came and went");
+    advance_ticks(&mut world, 3000);
+    assert_eq!(souls(&world), 0, "its own ten minutes are up");
 }
 
 /// A Broadcasting Tower spectator has its actions blocked
@@ -133,23 +145,43 @@ fn restored_subclass_rows_are_clamped() {
 
 /// `NpcTalkBlockingTime`: after a talk, a non-GM's walk is refused with the
 /// "one moment" message until the block runs out; with the key at 0 nothing
-/// is refused.
+/// is refused, and a GM never is.
 #[test]
 fn a_talk_blocks_the_next_walk_while_the_key_is_set() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    update_not_move_until(&mut world, 3001);
-    assert!(!refuse_move_after_talk(&world, 1, 3001), "key 0: no block");
+    use data::model::components::player::NotMoveUntil;
+    const TALKER: i32 = 3001;
+    const GM: i32 = 3002;
+    let (mut world, ..) = admin_world();
+    let mut rx = ingame_player_access(&mut world, 1, TALKER, 0);
+    let mut gm_rx = ingame_player_access(&mut world, 2, GM, 100);
+    // Asks to walk; whether the "one moment" line came back.
+    let mut refused = |world: &mut World, client: u32| {
+        let rx = if client == 1 { &mut rx } else { &mut gm_rx };
+        drain(rx);
+        handle_move_to_location(world, client, &move_body((100, 0, 0), (0, 0, 0), 1));
+        ids_after_opcode(&drain(rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE,
+        )
+    };
+    update_not_move_until(&mut world, TALKER);
+    assert!(!refused(&mut world, 1), "key 0: no block");
 
     world.cfg.character.player_movement_block_time_ms = 60_000;
-    update_not_move_until(&mut world, 3001);
-    drain(&mut rx);
-    assert!(refuse_move_after_talk(&world, 1, 3001));
+    update_not_move_until(&mut world, TALKER);
+    update_not_move_until(&mut world, GM);
+    world.objects.remove_component::<Movement>(&TALKER);
+    assert!(refused(&mut world, 1));
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE
-        )
+        !world.objects.has_component::<Movement>(&TALKER),
+        "the walk did not start"
     );
+    assert!(!refused(&mut world, 2), "a GM walks on");
+
+    // The minute is over.
+    world
+        .objects
+        .add_components(&TALKER, NotMoveUntil(commons::util::now_millis() - 1));
+    assert!(!refused(&mut world, 1), "the block ran out");
 }
 
 /// `//strict_find_dualbox` counts two characters together only when their

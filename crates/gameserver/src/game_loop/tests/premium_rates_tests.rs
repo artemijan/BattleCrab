@@ -294,18 +294,32 @@ fn the_premium_panel_shows_normal_status_and_the_upgrade_rates() {
     assert!(html.contains("x6"), "effective premium rate shown: {html}");
 }
 
-/// **With premium it reports Premium status and an expiry date.**
+/// **With premium it reports Premium status and the date it ends.**
 #[test]
 fn the_premium_panel_reports_status_and_expiry_when_active() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    grant_premium(&mut world, PLAYER);
+    world.cfg.premium.enabled = true;
+    let account = world
+        .objects
+        .get_component::<Player>(&PLAYER)
+        .unwrap()
+        .account
+        .to_lowercase();
+    // 2100-01-01 00:00 UTC.
+    world.premium.insert(account, 4_102_444_800_000);
     drain(&mut rx);
 
     say(&mut world, ".premium");
     let html = voiced_html(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
-    assert!(html.contains("Premium"), "active status: {html}");
-    assert!(html.contains("Expires"), "expiry row present: {html}");
+    assert!(
+        html.contains("Account Status: <font color=\"LEVEL\">Premium<"),
+        "active status: {html}"
+    );
+    assert!(
+        html.contains("Expires: <font color=\"00A5FF\">01.01.2100 00:00<"),
+        "the end date: {html}"
+    );
 }
 
 /// **With the system off the line is said aloud, not handled** — Java only

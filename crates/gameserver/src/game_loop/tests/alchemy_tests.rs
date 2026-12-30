@@ -83,7 +83,7 @@ fn a_recipe_turns_its_ingredients_into_what_it_promises() {
 
 /// F261: a recipe above the known level was converted all the same.
 #[test]
-fn an_unknown_recipe_and_a_fight_stop_the_alchemist() {
+fn an_unknown_recipe_a_fight_and_a_store_stop_the_alchemist() {
     let (mut world, mut rx) = alchemist();
     give_item(&mut world, ME, 9801, GREATER_WINDY, 5);
     give_item(&mut world, ME, 9802, AIR_STONE, 1000);
@@ -100,6 +100,20 @@ fn an_unknown_recipe_and_a_fight_stop_the_alchemist() {
     world.force_rolls([79, 80]);
     let (failed, made, spoiled, _) = convert(&mut world, &mut rx, 2, 3);
     assert_eq!((failed, made, spoiled), (0, 1, 1));
+
+    let stance = |stance_until_tick| data::model::components::combat::AttackState {
+        attack_end_tick: 0,
+        stance_until_tick,
+        swing_seq: 0,
+        finish_cancelled: false,
+        auto_attacking: false,
+    };
+    let fighting = stance(world.tick + 100);
+    world.objects.add_components(&ME, fighting);
+    let (failed, .., out) = convert(&mut world, &mut rx, 1, 3);
+    assert_eq!(failed, 1);
+    assert!(has_sm(&out, sm_ids::YOU_CANNOT_USE_ALCHEMY_DURING_BATTLE));
+    world.objects.add_components(&ME, stance(0));
 
     let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
     p.store_type = 1;

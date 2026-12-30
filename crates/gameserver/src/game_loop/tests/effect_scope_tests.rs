@@ -14,6 +14,46 @@ use data::model::stats::Stat;
 const CASTER: i32 = 9501;
 const CID: u32 = 1;
 
+/// Run `load` on a throwaway datapack root (ending in `/`, as the loaders
+/// expect) that holds `xml` as the only file of `dir`. `name` keeps two tests'
+/// roots apart.
+pub(super) fn with_datapack_file<T>(
+    name: &str,
+    dir: &str,
+    xml: &str,
+    load: impl FnOnce(&str) -> T,
+) -> T {
+    let root = std::env::temp_dir().join(format!("l2r_{name}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join(dir)).unwrap();
+    std::fs::write(root.join(dir).join("test.xml"), xml).unwrap();
+    let out = load(&format!("{}/", root.display()));
+    let _ = std::fs::remove_dir_all(&root);
+    out
+}
+
+/// The skills of one made-up `<list>`, through the real loader.
+pub(super) fn skills_from_xml(name: &str, xml: &str) -> data::skill_data::SkillData {
+    with_datapack_file(
+        name,
+        data::skill_data::SKILLS_DIR,
+        xml,
+        data::skill_data::SkillData::load_from,
+    )
+}
+
+/// The `Heal` powers of an effect list, in order: a fixture that gives each
+/// effect its own power can name exactly which ones loaded.
+pub(super) fn heal_powers(effects: &[SkillEffect]) -> Vec<f64> {
+    effects
+        .iter()
+        .map(|e| match e {
+            SkillEffect::Heal { power } => *power,
+            other => panic!("not a Heal: {other:?}"),
+        })
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // Parsing
 // ---------------------------------------------------------------------------
@@ -88,87 +128,101 @@ fn critical_blow_self_buffs_its_own_blow_rate() {
     );
 }
 
-/// Scopes the port can't act on (`startEffects`, `endEffects`) are parsed as
-/// `Other` and dropped rather than silently merged into the general list —
-/// which would apply them at the wrong time. (`channelingEffects` graduated
-/// to `Skill.channeling_effects` in the G19 ground/channeling slice.)
+/// Java keeps one effect list per `EffectScope`: every block fills its own
+/// list and no other, and a block that names no scope fills none.
 #[test]
-fn unsupported_scopes_are_dropped_not_merged() {
-    let skills = dist::skills_owned();
-    // Anchor 1170 is the one learnable `<endEffects>` carrier.
-    let anchor = skills.get(1170, 1).expect("Anchor loads");
-    let general_and_self = anchor.effects.len() + anchor.self_effects.len();
-    // Its end-effects must not have leaked into either live list. Asserting on
-    // the *absence* of a merge rather than an exact count keeps this robust if
-    // its ordinary effects change.
-    assert!(
-        anchor.pve_effects.is_empty() && anchor.pvp_effects.is_empty(),
-        "no stray scope contents on Anchor"
+fn each_scope_loads_into_its_own_list() {
+    let skills = skills_from_xml(
+        "effect_scopes",
+        r#"<list><skill id="9952" toLevel="1" name="Scoped">
+            <operateType>A2</operateType>
+            <effects><effect name="Heal"><power>1</power></effect></effects>
+            <selfEffects><effect name="Heal"><power>2</power></effect></selfEffects>
+            <pveEffects><effect name="Heal"><power>3</power></effect></pveEffects>
+            <pvpEffects><effect name="Heal"><power>4</power></effect></pvpEffects>
+            <channelingEffects><effect name="Heal"><power>5</power></effect></channelingEffects>
+            <startEffects><effect name="Heal"><power>6</power></effect></startEffects>
+            <endEffects><effect name="Heal"><power>7</power></effect></endEffects>
+            <unknownEffects><effect name="Heal"><power>8</power></effect></unknownEffects>
+        </skill></list>"#,
     );
-    assert!(
-        general_and_self > 0,
-        "sanity: Anchor still loads its ordinary effects"
-    );
+    let s = skills.get(9952, 1).expect("the snippet loads");
+    for (scope, effects, power) in [
+        ("effects", &s.effects, 1.0),
+        ("selfEffects", &s.self_effects, 2.0),
+        ("pveEffects", &s.pve_effects, 3.0),
+        ("pvpEffects", &s.pvp_effects, 4.0),
+        ("channelingEffects", &s.channeling_effects, 5.0),
+        ("startEffects", &s.start_effects, 6.0),
+        ("endEffects", &s.end_effects, 7.0),
+    ] {
+        assert_eq!(heal_powers(effects), [power], "<{scope}>");
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Application
 // ---------------------------------------------------------------------------
 
-/// A self-effect lands on the **caster**, not the target — the whole point of
-/// the scope.
+/// `Skill.activateSkill`'s SELF scope at the end of a real cast: the general
+/// effect lands on the target, the self effect on the **caster**. A re-cast
+/// takes the held copy off first (`stopSkillEffects(REMOVED, id)`), so the new
+/// one lands even where the stacking would weigh it against a stronger copy.
 #[test]
 fn a_self_effect_lands_on_the_caster() {
+    const TARGET: i32 = 9502;
+    const SELF_SCOPED: i32 = 9950;
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let target = 9502;
-    let _t = ingame_caster(&mut world, 2, target, 40, 0);
-
+    let _t = ingame_caster(&mut world, 2, TARGET, 40, 0);
     let skill = Skill {
-        id: 9950,
+        id: SELF_SCOPED,
         name: "SelfScoped".into(),
-        target_type: TargetType::Target,
-        abnormal_time: 60,
         abnormal_type: "SELFSCOPE".into(),
-        // Nothing on the target; a flag buff on the caster.
-        effects: Vec::new(),
         self_effects: vec![SkillEffect::BlockMove],
-        ..Default::default()
+        ..skill_by_id(&world, 1068, 1).expect("the fixture's Might")
     };
-    world.data.skill_data.insert_for_test(skill.clone());
-
-    // Apply the self scope the way the cast path does.
-    let self_skill = Skill {
-        effects: skill.self_effects.clone(),
-        ..skill.clone()
+    learn_skill(&mut world, CASTER, &skill);
+    world
+        .objects
+        .add_components(&CASTER, TargetRef(Some(TARGET)));
+    let cast = |world: &mut World| {
+        handle_request_magic_skill_use(world, CID, &magic_skill_use_body(SELF_SCOPED, false));
+        advance_ticks(world, 30);
     };
-    effects::apply_skill_effects(&mut world, CASTER, CASTER, &self_skill);
+    let immobilized =
+        |world: &World, oid| abnormal::flags_of(world, oid) & effect_flag::IMMOBILIZED != 0;
 
-    assert_ne!(
-        abnormal::flags_of(&world, CASTER) & effect_flag::IMMOBILIZED,
-        0,
+    cast(&mut world);
+    assert!(has_buff(&world, TARGET, SELF_SCOPED), "the target's half");
+    assert!(!immobilized(&world, TARGET), "without the self effect");
+    assert!(
+        immobilized(&world, CASTER),
         "the caster got the self-effect"
     );
-    assert_eq!(
-        abnormal::flags_of(&world, target) & effect_flag::IMMOBILIZED,
-        0,
-        "and the target did not"
-    );
-}
 
-/// `Default for Skill` — added so struct literals stop breaking every time a
-/// field is added (this slice added three). The non-obvious defaults are the
-/// two Java sentinels that gates test for explicitly.
-#[test]
-fn skill_default_uses_javas_sentinels() {
-    let d = Skill::default();
-    assert_eq!(
-        d.activate_rate, -1,
-        "\"no declared rate\" — never reflected, always lands"
-    );
-    assert_eq!(d.reuse_delay_group, -1, "\"no group\"");
-    assert_eq!(d.abnormal_type, "NONE");
-    assert!(d.effects.is_empty() && d.self_effects.is_empty());
+    // The held copy outranks the skill: weighed against it, the re-cast's
+    // would be refused.
+    world
+        .objects
+        .get_component_mut::<Buffs>(&CASTER)
+        .unwrap()
+        .0
+        .iter_mut()
+        .find(|b| b.skill_id == SELF_SCOPED)
+        .unwrap()
+        .abnormal_level = 9;
+    cast(&mut world);
+    let held: Vec<i32> = world
+        .objects
+        .get_component::<Buffs>(&CASTER)
+        .unwrap()
+        .0
+        .iter()
+        .filter(|b| b.skill_id == SELF_SCOPED)
+        .map(|b| b.abnormal_level)
+        .collect();
+    assert_eq!(held, [skill.abnormal_level], "one copy, the fresh one");
 }
 
 /// A skill with no scoped effects is unaffected — the overwhelming majority of
@@ -180,27 +234,4 @@ fn an_ordinary_skill_has_no_scoped_effects() {
     let dw = skills.get(1242, 1).expect("Death Whisper loads");
     assert!(!dw.effects.is_empty(), "its general effects load");
     assert!(dw.self_effects.is_empty() && dw.pve_effects.is_empty() && dw.pvp_effects.is_empty());
-}
-
-/// Buffs applied through the self scope go through the ordinary buff pipeline,
-/// so they show up in `Buffs` like anything else.
-#[test]
-fn self_scope_buffs_use_the_normal_pipeline() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-
-    let skill = Skill {
-        id: 9951,
-        name: "SelfBuff".into(),
-        abnormal_time: 60,
-        abnormal_type: "SELFBUFF".into(),
-        effects: vec![SkillEffect::BlockMove],
-        ..Default::default()
-    };
-    effects::apply_skill_effects(&mut world, CASTER, CASTER, &skill);
-
-    assert!(
-        has_buff(&world, CASTER, 9951),
-        "it lands as an ordinary timed buff"
-    );
 }

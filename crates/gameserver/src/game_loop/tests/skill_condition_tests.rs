@@ -685,49 +685,77 @@ fn can_summon_is_refused_while_spawn_protected() {
 }
 
 /// `CanSummonPet` — the collar gate, with the refusal that belongs to each
-/// blocked state.
+/// blocked state: a line for a pet already out, a trade or store, and combat;
+/// silence for teleporting and mounted.
 #[test]
 fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
+    use data::model::components::commerce::{EnchantRequest, Trade};
+    use data::model::components::summons::SummonRef;
     let (mut world, ..) = dist_world();
     let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let conds = [SkillCondition::CanSummonPet];
+    let skill = Skill {
+        conditions: vec![SkillCondition::CanSummonPet],
+        ..Default::default()
+    };
+    // `None`: allowed. `Some(ids)`: refused with these lines.
+    let refusal = |world: &World| {
+        let r = crate::game_loop::skills::conditions::check_cast(world, CASTER, &skill, CASTER);
+        r.is_err().then(|| refusal_sms(&r))
+    };
+    let set_player = |world: &mut World, change: fn(&mut Player)| {
+        change(world.objects.get_component_mut::<Player>(&CASTER).unwrap());
+    };
+    let trading = [sm_ids::YOU_CANNOT_SUMMON_DURING_A_TRADE_OR_WHILE_USING_A_PRIVATE_STORE];
+    assert_eq!(refusal(&world), None, "clear");
 
-    assert!(check_for_test(&world, CASTER, CASTER, &conds), "clear");
+    // A pet already out.
+    add_test_npc(&mut world, NPC_OID, 12077, "Pet", 1, 50, 0, 0);
+    world.objects.add_components(
+        &CASTER,
+        SummonRef {
+            servitors: Vec::new(),
+            pet: Some(NPC_OID),
+        },
+    );
+    assert_eq!(
+        refusal(&world),
+        Some(vec![
+            sm_ids::YOU_MAY_NOT_SUMMON_MULTIPLE_PETS_AT_THE_SAME_TIME
+        ]),
+        "a pet is out"
+    );
+    world.objects.remove_component::<SummonRef>(&CASTER);
 
-    // Mid-trade.
-    world
-        .objects
-        .add_components(&CASTER, data::model::components::commerce::Trade::default());
-    assert!(!check_for_test(&world, CASTER, CASTER, &conds));
-    world
-        .objects
-        .remove_component::<data::model::components::commerce::Trade>(&CASTER);
-    assert!(check_for_test(&world, CASTER, CASTER, &conds));
-
-    // With an enchant window open.
-    use data::model::components::commerce::EnchantRequest;
+    // Mid-trade, with an enchant window open, with a private store.
+    world.objects.add_components(&CASTER, Trade::default());
+    assert_eq!(refusal(&world), Some(trading.to_vec()), "trading");
+    world.objects.remove_component::<Trade>(&CASTER);
     world
         .objects
         .add_components(&CASTER, EnchantRequest::default());
-    assert!(!check_for_test(&world, CASTER, CASTER, &conds));
+    assert_eq!(refusal(&world), Some(trading.to_vec()), "enchanting");
     world.objects.remove_component::<EnchantRequest>(&CASTER);
+    set_player(&mut world, |p| p.store_type = 1);
+    assert_eq!(refusal(&world), Some(trading.to_vec()), "a store");
+    set_player(&mut world, |p| p.store_type = 0);
 
-    // Teleporting, and mounted.
-    world
-        .objects
-        .get_component_mut::<Player>(&CASTER)
-        .expect("player")
-        .teleporting = true;
-    assert!(!check_for_test(&world, CASTER, CASTER, &conds));
-    {
-        let p = world
-            .objects
-            .get_component_mut::<Player>(&CASTER)
-            .expect("player");
+    // Teleporting, and mounted: no line.
+    set_player(&mut world, |p| p.teleporting = true);
+    assert_eq!(refusal(&world), Some(Vec::new()), "teleporting");
+    set_player(&mut world, |p| {
         p.teleporting = false;
         p.mount_type = 1;
-    }
-    assert!(!check_for_test(&world, CASTER, CASTER, &conds), "mounted");
+    });
+    assert_eq!(refusal(&world), Some(Vec::new()), "mounted");
+    set_player(&mut world, |p| p.mount_type = 0);
+    assert_eq!(refusal(&world), None, "clear again");
+
+    combat::refresh_attack_stance(&mut world, CASTER);
+    assert_eq!(
+        refusal(&world),
+        Some(vec![sm_ids::YOU_CANNOT_SUMMON_DURING_COMBAT]),
+        "in combat"
+    );
 }
 
 /// A clan the residence condition can read: id and level only.

@@ -148,6 +148,13 @@ fn adler_sends_the_finished_home() {
 #[test]
 fn a_hidden_npc_is_shown_to_a_gm_alone() {
     let (mut world, mut rx) = hardy(50);
+    const GM: i32 = 7_903;
+    let mut gm_rx = ingame_player(&mut world, 2, GM, SPOT.0, SPOT.1, SPOT.2);
+    world
+        .objects
+        .get_component_mut::<Player>(&GM)
+        .unwrap()
+        .access_level = 100;
     let bloom = npc_here(&mut world, 18616);
     let described = |rx: &mut Rx| {
         drain(rx)
@@ -155,8 +162,10 @@ fn a_hidden_npc_is_shown_to_a_gm_alone() {
             .any(|p| p[0] == 0x0C && p[1..5] == bloom.to_le_bytes())
     };
     drain(&mut rx);
+    drain(&mut gm_rx);
     game_loop::npc::introduce_npc(&mut world, bloom);
-    assert!(!described(&mut rx));
+    assert!(!described(&mut rx), "hidden from a player");
+    assert!(described(&mut gm_rx), "but not from a GM");
     step(&mut world, PLAYER, (SPOT.0 + 20_000, SPOT.1, SPOT.2));
     game_loop::space::visibility::update_region(&mut world, PLAYER);
     world.objects.remove_component::<HiddenNpc>(&bloom);
@@ -566,6 +575,13 @@ fn a_wave_unbeaten_for_eight_minutes() {
     make_party(&mut world, &[PLAYER, MATE], LootRule::FindersKeepers);
     world.clans.get_mut(&77).unwrap().castle_id = 1;
     let (id, _) = down(&mut world, &mut rx, warden);
+    // One victim is sure to outlive the fight, to show the way out.
+    let victim = alive(&world, id, 36562)[0];
+    let flags = AdminFlags {
+        invul: true,
+        ..Default::default()
+    };
+    world.objects.add_components(&victim, flags);
     pass(&mut world, 122);
     for _ in 0..2 {
         // Out of everyone's way, so that nobody kills them.
@@ -590,19 +606,13 @@ fn a_wave_unbeaten_for_eight_minutes() {
     }
     pass(&mut world, 7);
     assert_eq!(quest_cond(&world, PLAYER, Q727), Some(2));
-    let victim = alive(&world, id, 36562)
-        .into_iter()
-        .chain(alive(&world, id, 36563))
-        .next();
-    if let Some(victim) = victim {
-        let at = pos_of(&world, victim).unwrap();
-        step(&mut world, PLAYER, at);
-        drain(&mut rx);
-        first_talk(&mut world, victim);
-        assert!(any_html(&mut rx).contains("exit"));
-        event(&mut world, victim, RUNE, "exit");
-        assert_eq!(instance_of(&world, PLAYER), 0);
-    }
+    let at = pos_of(&world, victim).unwrap();
+    step(&mut world, PLAYER, at);
+    drain(&mut rx);
+    first_talk(&mut world, victim);
+    assert!(any_html(&mut rx).contains("exit"));
+    event(&mut world, victim, RUNE, "exit");
+    assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
 #[test]
@@ -633,6 +643,14 @@ fn a_teleport_zone_of_the_open_world() {
     // One that names an instance does nothing out here.
     game_loop::death::handle_appearing(&mut world, 1);
     let spot = (129_500, -50_000, -2000);
+    assert!(
+        world
+            .data
+            .zone_data
+            .zones_at(spot.0, spot.1, spot.2)
+            .any(|z| z.teleport.is_some_and(|t| t.template_id != 0)),
+        "an instance's teleport zone covers the spot"
+    );
     step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, spot, 0.0));
 }

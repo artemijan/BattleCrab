@@ -64,11 +64,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dist_values_load() {
-        let cfg = SellBuffsConfig::load_from(crate::DIST_GAME);
-        assert!(cfg.enabled, "SellBuffEnable = True");
-        assert_eq!(cfg.payment_id, 57);
-        assert_eq!((cfg.min_price, cfg.max_price), (100_000, 100_000_000));
-        assert_eq!(cfg.max_buffs, 20, "the dist raises Java's default of 15");
+    fn a_negative_buff_limit_is_none_at_all() {
+        for (raw, expected) in [("12", 12), ("-1", 0)] {
+            let cfg = SellBuffsConfig::from_parser(&PropertiesParser::from_content(
+                "SellBuffs.ini",
+                &format!("MaxBuffs = {raw}\n"),
+            ));
+            assert_eq!(cfg.max_buffs, expected, "MaxBuffs = {raw}");
+        }
     }
 }

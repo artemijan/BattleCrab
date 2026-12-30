@@ -593,9 +593,21 @@ mod tests {
         assert_eq!(parsed, value);
     }
 
-    /// A malformed directive string must not take the server down at boot.
+    /// A malformed directive string must not take the server down at boot: it logs
+    /// at the default level.
     #[test]
-    fn a_broken_filter_falls_back_instead_of_panicking() {
-        let _ = env_filter("this is not=a=valid=filter");
+    fn a_broken_filter_falls_back_to_info() {
+        for (directives, level) in [
+            ("debug", LevelFilter::DEBUG),
+            ("error", LevelFilter::ERROR),
+            ("this is not=a=valid=filter", LevelFilter::INFO),
+            ("error,gameserver=loud", LevelFilter::INFO),
+        ] {
+            assert_eq!(
+                env_filter(directives).max_level_hint(),
+                Some(level),
+                "{directives}"
+            );
+        }
     }
 }

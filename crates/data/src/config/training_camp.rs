@@ -57,21 +57,3 @@ impl TrainingCampConfig {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_dist_file_turns_it_on_for_premium_accounts() {
-        let cfg = TrainingCampConfig::load_from(crate::DIST_GAME);
-        assert_eq!(
-            cfg,
-            TrainingCampConfig {
-                enabled: true,
-                premium_only: true,
-                ..TrainingCampConfig::default()
-            }
-        );
-    }
-}

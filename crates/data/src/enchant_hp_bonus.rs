@@ -32,15 +32,15 @@ impl EnchantHpBonusData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let full_path = format!("{file_path}{ENCHANT_HP_BONUS_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("EnchantHpBonusData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
+        let what = "EnchantHpBonusData";
+        Self::parse_str(&xml::read_required(what, file_path, ENCHANT_HP_BONUS_FILE))
+    }
+
+    fn parse_str(content: &str) -> Self {
         let mut by_grade: FxHashMap<CrystalType, Vec<i32>> = FxHashMap::default();
         let mut current: Option<CrystalType> = None;
         let mut text = String::new();
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             match event {
                 Event::Start(e) if e.name().as_ref() == "enchantHP" => {
                     // The file declares `grade="S80"` **twice**. Java stores
@@ -122,36 +122,30 @@ impl EnchantHpBonusData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::DIST_GAME;
-    use crate::item_data::SLOT_FULL_ARMOR;
+    use crate::item_data::{SLOT_CHEST, SLOT_FULL_ARMOR};
 
-    /// The shipped table, read back at a few grades and levels.
     #[test]
-    fn real_dist_enchant_hp_bonus_loads() {
-        let d = EnchantHpBonusData::load_from(DIST_GAME);
-
-        // No enchant, no bonus — the `<= 0` gate, not a zero row.
-        assert_eq!(d.bonus(CrystalType::B, 0, 0), 0.0);
-        // The B-grade ladder climbs with the enchant level.
-        let b4 = d.bonus(CrystalType::B, 4, 0);
-        let b12 = d.bonus(CrystalType::B, 12, 0);
-        assert!(b4 > 0.0, "a +4 B-grade piece is worth something");
-        assert!(b12 > b4, "and a +12 one more ({b4} → {b12})");
-
-        // Past the table's end the top row stands in, rather than panicking or
-        // reading zero.
-        assert_eq!(d.bonus(CrystalType::B, 30, 0), b12);
-
-        // A one-piece suit is worth 1.5x the same figure.
-        assert_eq!(
-            d.bonus(CrystalType::B, 12, SLOT_FULL_ARMOR),
-            (b12 * 1.5).trunc()
+    fn the_bonus_follows_the_grade_the_level_and_the_suit() {
+        let d = EnchantHpBonusData::parse_str(
+            r#"<list>
+            <enchantHP grade="B"><bonus>5</bonus><bonus>11</bonus><bonus>21</bonus></enchantHP>
+            <enchantHP grade="S"><bonus>1</bonus><bonus>2</bonus></enchantHP>
+            <enchantHP grade="S"><bonus>8</bonus></enchantHP>
+            </list>"#,
         );
-
-        // `getCrystalTypePlus` — S80 reads the S row.
-        assert_eq!(
-            d.bonus(CrystalType::S80, 6, 0),
-            d.bonus(CrystalType::S, 6, 0)
-        );
+        for (what, grade, enchant, body_part, want) in [
+            ("no enchant", CrystalType::B, 0, SLOT_CHEST, 0.0),
+            ("+1 is the first row", CrystalType::B, 1, SLOT_CHEST, 5.0),
+            ("+3", CrystalType::B, 3, SLOT_CHEST, 21.0),
+            ("past the last row", CrystalType::B, 30, SLOT_CHEST, 21.0),
+            // 31.5, truncated as Java's `(int)` does.
+            ("a one-piece suit", CrystalType::B, 3, SLOT_FULL_ARMOR, 31.0),
+            // The second block replaces the first.
+            ("a repeated grade", CrystalType::S, 2, SLOT_CHEST, 8.0),
+            ("S80 reads the S rows", CrystalType::S80, 1, SLOT_CHEST, 8.0),
+            ("a grade with no rows", CrystalType::D, 5, SLOT_CHEST, 0.0),
+        ] {
+            assert_eq!(d.bonus(grade, enchant, body_part), want, "{what}");
+        }
     }
 }

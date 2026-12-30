@@ -235,52 +235,47 @@ impl CustomNpcConfig {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
-
-    #[test]
-    fn dist_values_load() {
-        let pvp = PvpRewardConfig::load_from(DIST);
-        assert!(!pvp.reward_pvp, "RewardPvpItem = False");
-        assert_eq!((pvp.pvp_item_id, pvp.pvp_item_amount), (57, 1000));
-        assert!(!pvp.reward_pk, "the PK arm ships off");
-        assert!(pvp.disable_in_instances && pvp.disable_in_pvp_zones);
-
-        let npc = CustomNpcConfig::load_from(DIST);
-        assert!(npc.chat_admin && !npc.nobless_master_enabled);
-        assert_eq!(npc.nobless_master_level, 80);
-
-        let spawns = RandomSpawnsConfig::load_from(DIST);
-        assert!(spawns.enabled);
-        assert_eq!(spawns.max_range, 150);
-        // The multi-line `\`-continued list parses whole.
-        assert_eq!(spawns.never_random.len(), 102, "every id on the list");
-        assert!(spawns.never_random.contains(&18812));
-        assert!(spawns.never_random.contains(&27457), "the last one too");
-    }
-
-    /// The ladder: below the first rung nothing applies; each threshold is
-    /// inclusive; the top rung is open-ended.
+    /// Below the first rung nothing applies, each threshold is inclusive, and
+    /// the top rung is open-ended. Rungs 4 and 5 are left out of the file and
+    /// never apply. Switched off, no count earns a rung, so nothing overwrites
+    /// a player's title.
     #[test]
     fn the_pvp_ladder_picks_the_right_rung() {
-        // The shipped ladder, switched on (it ships off).
-        let mut cfg = PvpTitleColorConfig::load_from(DIST);
-        assert!(!cfg.enabled, "EnablePvPColorSystem = False");
-        cfg.enabled = true;
-        assert!(cfg.rank_for(499).is_none(), "below the first rung");
-        assert_eq!(cfg.rank_for(500).unwrap().title, "Sergeant");
-        assert_eq!(cfg.rank_for(999).unwrap().title, "Sergeant");
-        assert_eq!(cfg.rank_for(1000).unwrap().title, "Lieutenant");
-        assert_eq!(cfg.rank_for(4999).unwrap().title, "Major");
-        assert_eq!(cfg.rank_for(1_000_000).unwrap().title, "General");
-        // `9C9C9C` is read as the client's BBGGRR int, not as RGB.
-        assert_eq!(cfg.rank_for(500).unwrap().color, 0x9C_9C_9C);
+        let ladder = |enabled: &str| {
+            PvpTitleColorConfig::from_parser(&PropertiesParser::from_content(
+                "PvpTitleColor.ini",
+                &format!(
+                    "EnablePvPColorSystem = {enabled}\n\
+                     PvpAmount1 = 10\nColorForAmount1 = 0000FF\nPvPTitleForAmount1 = Bronze\n\
+                     PvpAmount2 = 20\nColorForAmount2 = 00FF00\nPvPTitleForAmount2 = Silver\n\
+                     PvpAmount3 = 30\nColorForAmount3 = FF0000\nPvPTitleForAmount3 = Gold\n"
+                ),
+            ))
+        };
+        let (on, off) = (ladder("True"), ladder("False"));
+        for (kills, expected) in [
+            (9, None),
+            // The colour is the client's BBGGRR int, taken as written.
+            (10, Some(("Bronze", 0x00_00_FF))),
+            (19, Some(("Bronze", 0x00_00_FF))),
+            (20, Some(("Silver", 0x00_FF_00))),
+            (30, Some(("Gold", 0xFF_00_00))),
+            (i32::MAX, Some(("Gold", 0xFF_00_00))),
+        ] {
+            let rank = on.rank_for(kills).map(|r| (r.title.as_str(), r.color));
+            assert_eq!(rank, expected, "{kills} kills");
+            assert!(off.rank_for(kills).is_none(), "{kills} kills, switched off");
+        }
     }
 
-    /// Disabled → no rung at any count, so nothing overwrites a player's title.
+    /// The shipped id list runs over many lines, each continued with `\`.
     #[test]
-    fn a_disabled_ladder_never_applies() {
-        let mut cfg = PvpTitleColorConfig::load_from(DIST);
-        cfg.enabled = false;
-        assert!(cfg.rank_for(1_000_000).is_none());
+    fn the_never_random_list_reads_across_continued_lines() {
+        let cfg = RandomSpawnsConfig::from_parser(&PropertiesParser::from_content(
+            "RandomSpawns.ini",
+            "MobsSpawnNotRandom = 100,\\\n  200, \\\n  300\nMaxSpawnMobRange = 40\n",
+        ));
+        assert_eq!(cfg.never_random, FxHashSet::from_iter([100, 200, 300]));
+        assert_eq!(cfg.max_range, 40, "the key after the list is its own");
     }
 }

@@ -162,8 +162,9 @@ fn a_living_player_gets_no_proposal() {
 // The answer
 // ---------------------------------------------------------------------------
 
-/// Accepting revives with the skill's own percentages and restores its share of
-/// the lost XP.
+/// Accepting the dialog revives with the skill's own HP/MP/CP percentages, as
+/// the proposal carried them, and gives back the proposal's share of the lost
+/// XP.
 #[test]
 fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let (mut world, _db, _l) = cast_test_world();
@@ -172,29 +173,49 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     kill(&mut world, CORPSE, 10_000);
-    let max_hp = world
+    revive_request(&mut world, REVIVER, CORPSE, 40, 50, 30, 20, 1016, 0);
+    let request = world
         .objects
-        .get_component::<Vitals>(&CORPSE)
+        .get_component::<Player>(&CORPSE)
         .unwrap()
-        .max_hp as f64;
+        .revive_request
+        .expect("proposed");
+    assert!((40.0..=90.0).contains(&request.restore_percent));
 
-    // Force a known restore percent by driving `do_revive_with` directly; the
-    // WIT-scaled path is covered by the formula test above.
-    do_revive_with(&mut world, CORPSE, 50, 30, 0, 40.0);
+    let dialog = network::server_packets::sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT;
+    on_packet(
+        &mut world,
+        TCID,
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(i32::from(dialog), 1, 0),
+        ]
+        .concat(),
+    );
 
     assert!(!is_dead(&world, CORPSE), "back up");
-    let v = world.objects.get_component::<Vitals>(&CORPSE).unwrap();
-    assert!(
-        (v.cur_hp - max_hp * 0.5).abs() < 1e-6,
-        "50% HP, not the config default"
+    let v = pvit(&world, CORPSE);
+    let cp = pcp(&world, CORPSE);
+    let share = |cur: f64, max: i32| (cur * 100.0 / f64::from(max)).round() as i32;
+    assert_eq!(
+        (
+            share(v.cur_hp, v.max_hp),
+            share(v.cur_mp, v.max_mp),
+            share(cp.cur_cp, cp.max_cp)
+        ),
+        (50, 30, 20),
+        "the skill's HP, MP and CP, not the config defaults"
     );
     let p = world.objects.get_component::<Player>(&CORPSE).unwrap();
     assert_eq!(
         p.exp,
-        level_floor(&world, CORPSE) + BASE_EXP + 4_000,
-        "40% of the 10 000 lost XP is given back"
+        level_floor(&world, CORPSE)
+            + BASE_EXP
+            + (10_000.0 * request.restore_percent / 100.0).round() as i64,
+        "the proposal's share of the 10 000 lost XP is given back"
     );
     assert_eq!(p.lost_exp_on_death, 0, "and the debt is cleared");
+    assert_eq!(p.revive_request, None, "and the proposal is used up");
 }
 
 /// `restoreExp` is `PlayerStat.addExp`: exp given back across a threshold

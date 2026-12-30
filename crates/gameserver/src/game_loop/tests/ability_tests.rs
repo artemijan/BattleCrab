@@ -143,8 +143,27 @@ fn a_row_needs_its_points_spent_in_the_tree() {
     assert!(!world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
 }
 
+/// A plain subclass has no ability tree, while the dual class has; and with
+/// every point spent nothing more is learned.
 #[test]
 fn a_plain_subclass_or_no_points_learns_nothing() {
+    for (dual, learned) in [(false, None), (true, Some(1))] {
+        let (mut world, _rx) = ability_world(90, SIGEL_PHOENIX_KNIGHT);
+        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        p.subclasses = vec![model::SubClass {
+            class_id: SIGEL_PHOENIX_KNIGHT,
+            class_index: 1,
+            level: 90,
+            exp: 0,
+            sp: 0,
+            vitality_points: 0,
+            dual,
+        }];
+        p.class_index = 1;
+        learn(&mut world, &[(SHIELD, 1)]);
+        assert_eq!(knows(&world, SHIELD), learned, "dual class: {dual}");
+    }
+
     let (mut world, _rx) = ability_world(85, SIGEL_PHOENIX_KNIGHT);
     // One point at 85; spending it leaves none.
     learn(&mut world, &[(SHIELD, 1)]);

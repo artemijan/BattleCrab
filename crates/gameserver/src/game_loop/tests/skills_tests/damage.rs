@@ -874,46 +874,46 @@ fn skill_power_add_raises_a_skills_power() {
 
 /// **A nuke carries the caster's random-damage spread**, exactly as a swing
 /// does: `calcMagicDam`'s tail multiplies by
-/// `attacker.getRandomDamageMultiplier()`. Every class template declares
-/// `baseRndDam = 10`, so the same cast on the same target must land on more
-/// than one number — before this the port's magic damage was identical every
-/// time.
+/// `attacker.getRandomDamageMultiplier()`, `1 + Rnd.get(-r, r) / 100`. The
+/// same cast with the lowest, the middle and the highest roll.
 #[test]
 fn magic_damage_varies_with_the_casters_random_spread() {
-    use data::model::formulas;
-    use data::model::formulas::magic::MagicFailure;
-
-    // The formula's own term first: ±10 % around the deterministic value.
-    let at = |random_mul: f64| {
-        formulas::magic::calc_magic_dam(
-            100.0,
-            60.0,
-            12.0,
-            false,
-            2.0,
-            1.0,
-            MagicFailure::None,
-            random_mul,
-        )
+    const HP: i32 = 100_000;
+    // The damage of one Wind Strike whose spread roll is `pick(r)`, and `r`.
+    let nuke = |pick: fn(i32) -> i32| -> (f64, i32) {
+        let (mut world, ..) = cast_test_world();
+        let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _b = ingame_caster(&mut world, 2, 3002, 100, 0);
+        let v = world.objects.get_component_mut::<Vitals>(&3002).unwrap();
+        v.max_hp = HP;
+        v.cur_hp = f64::from(HP);
+        let r = pcs(&world, 3001).random_dmg;
+        handle_action(&mut world, 1, &action_body(3002, 0));
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+        // Launch at 35 ticks, finish at 40. The finish rolls the magic crit
+        // (d1000), `MagicFailures` (d100), then the spread.
+        advance_ticks(&mut world, 39);
+        let before = hp_of(&world, 3002) + pcp(&world, 3002).cur_cp;
+        world.clear_forced_rolls();
+        world.force_rolls([999, 0, pick(r)]);
+        advance_ticks(&mut world, 1);
+        let after = hp_of(&world, 3002) + pcp(&world, 3002).cur_cp;
+        (before - after, r)
     };
-    let base = at(1.0);
-    assert!((at(1.1) - base * 1.1).abs() < 1e-9, "the high end");
-    assert!((at(0.9) - base * 0.9).abs() < 1e-9, "the low end");
 
-    // …and it reaches the cast path: 40 nukes from a caster with the template
-    // spread must not all be the same number.
-    let (mut world, _db, _l) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut seen = std::collections::BTreeSet::new();
-    for _ in 0..40 {
-        seen.insert(
-            crate::game_loop::skills::effects::random_damage_multiplier_of(&mut world, 3001)
-                .to_bits(),
-        );
-    }
+    let (low, r) = nuke(|_| 0);
+    let (middle, _) = nuke(|r| r);
+    let (high, _) = nuke(|r| 2 * r);
+    assert!(r > 0, "the template has a spread");
+    assert!(middle > 1.0, "the nuke lands: {middle}");
+    let spread = f64::from(r) / 100.0;
     assert!(
-        seen.len() > 1,
-        "the caster's spread produced one value in 40 rolls"
+        (low - middle * (1.0 - spread)).abs() < 1e-6,
+        "the low end: {low} of {middle}"
+    );
+    assert!(
+        (high - middle * (1.0 + spread)).abs() < 1e-6,
+        "the high end: {high} of {middle}"
     );
 }
 

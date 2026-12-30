@@ -621,7 +621,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
 fn a_member_surrender_forfeits_the_whole_party_duel() {
     use data::model::components::social::PartyRef;
     let (mut world, ..) = test_world();
-    let _ra = ingame_caster(&mut world, 1, 2001, 0, 0);
+    let mut ra = ingame_caster(&mut world, 1, 2001, 0, 0);
     let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);
     let _rb = ingame_caster(&mut world, 3, 2003, 100, 0);
     for oid in [2001, 2002, 2003] {
@@ -663,6 +663,13 @@ fn a_member_surrender_forfeits_the_whole_party_duel() {
 
     // The NON-leader 2002 gives up — team A (2001+2002) loses as one.
     duel::handle_request_duel_surrender(&mut world, 2);
+    assert_eq!(world.duels[&duel_id].winner_team, 2);
+    drain(&mut ra);
     advance_ticks(&mut world, TO_DECIDED_END);
     assert!(world.duels.is_empty(), "the surrender ended the duel");
+    let won = server_packets::system_message_with(
+        server_packets::sm_ids::C1_S_PARTY_HAS_WON_THE_DUEL,
+        &[server_packets::SmParam::PlayerName(name_of(&world, 2003))],
+    );
+    assert!(drain(&mut ra).contains(&won), "team B's leader is named");
 }

@@ -148,8 +148,8 @@ fn mark_101_shows_from_level_76() {
     assert!(!has_opcode(&drain(&mut rx), TUTORIAL_SHOW_QUESTION_MARK));
 }
 
-/// Orven turns away a first class (`-12`) and a low level (`-11`), and
-/// offers the quest to a level-76 Gladiator.
+/// Orven turns away a first class (`-12`), a low level and another race
+/// (`-11`), and offers the quest to a level-76 Gladiator.
 #[test]
 fn orven_gates_on_level_race_and_class_group() {
     let (mut world, mut rx) = destiny_world();
@@ -163,7 +163,13 @@ fn orven_gates_on_level_race_and_class_group() {
     talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
 
-    set_level_class(&mut world, PLAYER, 76, GLADIATOR);
+    const ELF: i32 = 1;
+    const TEMPLE_KNIGHT: i32 = 20;
+    set_level_race_class(&mut world, PLAYER, 76, ELF, TEMPLE_KNIGHT);
+    talk(&mut world, orven, Q10341);
+    assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
+
+    set_level_race_class(&mut world, PLAYER, 76, HUMAN, GLADIATOR);
     talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-01.htm", orven));
 }

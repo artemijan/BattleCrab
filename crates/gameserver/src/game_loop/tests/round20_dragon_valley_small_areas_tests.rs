@@ -135,26 +135,61 @@ fn theorns_light_wins_high_and_darkness_low() {
     }
 }
 
-/// A Teleport Crystal away from the three spots it knows shows no page
-/// (Java's `super.onFirstTalk`, null).
+/// A Teleport Crystal shows the page of the spot it stands on; away from the
+/// three it knows it shows none (Java's `super.onFirstTalk`, null).
 #[test]
 fn a_crystal_elsewhere_has_no_page() {
     let (mut world, mut rx) = ti_world(85);
-    let crystal = npc_here(&mut world, 32652);
-    drain(&mut rx);
-    first_talk(&mut world, crystal);
-    assert!(any_html(&mut rx).is_empty());
+    for (spot, page) in [
+        ((173_147, -173_762, 3480), Some("32652-01.htm")),
+        ((181_941, -174_614, 3480), Some("32652-02.htm")),
+        (SPOT, None),
+    ] {
+        step(&mut world, PLAYER, spot);
+        let (x, y, z) = spot;
+        let crystal =
+            crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 32652, x + 50, y, z, 0).unwrap();
+        drain(&mut rx);
+        first_talk(&mut world, crystal);
+        let expected = page.map(|page| {
+            dist_page(
+                &format!("data/scripts/ai/areas/MithrilMines/MithrilMinesTeleporter/{page}"),
+                crystal,
+            )
+        });
+        assert_eq!(served_any_html(&mut rx), expected, "at {spot:?}");
+    }
 }
 
-/// The ghost knows two places only; a third button neither refuses nor takes
-/// the pass.
+/// The ghost knows two places only: `teleport1` takes a pass and the player
+/// goes; a third button neither refuses nor takes the pass.
 #[test]
 fn the_ghost_knows_two_places() {
+    const GHOST: i32 = 31920;
+    const USED_GRAVE_PASS: i32 = 7261;
     let (mut world, mut rx) = ti_world(85);
-    let ghost = npc_here(&mut world, 31920);
-    drain(&mut rx);
-    event(&mut world, ghost, "ElmoredenServantsGhost", "teleport3");
-    assert!(any_html(&mut rx).is_empty());
+    let ghost = npc_here(&mut world, GHOST);
+    let press = |world: &mut World, rx: &mut Rx, button: &str| {
+        drain(rx);
+        event(world, ghost, "ElmoredenServantsGhost", button);
+        !any_html(rx).is_empty()
+    };
+    assert!(
+        press(&mut world, &mut rx, "teleport1"),
+        "refused without a pass"
+    );
+    assert_eq!(pos(&world, PLAYER), (SPOT.0, SPOT.1));
+
+    give_item(&mut world, PLAYER, 999_505, USED_GRAVE_PASS, 2);
+    assert!(!press(&mut world, &mut rx, "teleport3"));
+    assert_eq!(item_count(&world, PLAYER, USED_GRAVE_PASS), 2);
+    assert_eq!(pos(&world, PLAYER), (SPOT.0, SPOT.1));
+
+    let template = world.data.npc_data.get(GHOST).unwrap();
+    let to = ["TelPos_X1", "TelPos_Y1"].map(|axis| template.ai_param_i32(axis, 0));
+    assert!(!press(&mut world, &mut rx, "teleport1"));
+    assert_eq!(item_count(&world, PLAYER, USED_GRAVE_PASS), 1);
+    assert_eq!(pos(&world, PLAYER), (to[0], to[1]));
 }
 
 /// Lykus: any `trade…` but `trade1` polishes every shield.

@@ -105,31 +105,42 @@ mod tests {
     use super::*;
     use crate::model::movement::Position;
 
+    /// Percent points on a base of 100: the height past 50, the night, and
+    /// where the attacker stands.
     #[test]
-    fn loads_real_dist_values_and_combines() {
-        let data = HitConditionBonusData::load_from(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../dist/game/"
-        ));
-        assert_eq!(data.back_bonus, 10.0);
-        assert_eq!(data.side_bonus, 5.0);
-        assert_eq!(data.high_bonus, 3.0);
-        assert_eq!(data.dark_bonus, -10.0);
-        // Level ground, front: ×1.0. Back + high ground: ×1.13. Low ground
-        // from the side: ×1.02.
-        assert!((data.condition_bonus(0, 0, Position::Front, false) - 1.0).abs() < 1e-9);
-        assert!((data.condition_bonus(60, 0, Position::Back, false) - 1.13).abs() < 1e-9);
-        assert!((data.condition_bonus(-60, 0, Position::Side, false) - 1.02).abs() < 1e-9);
-    }
-
-    /// Java adds `darkBonus` for the whole in-game night, before the position
-    /// term — a flat −10 on the 100 base, so every swing in the dark is 10
-    /// points less likely to land.
-    #[test]
-    fn night_costs_ten_points_of_hit_chance() {
-        let data = HitConditionBonusData::default();
-        assert!((data.condition_bonus(0, 0, Position::Front, true) - 0.9).abs() < 1e-9);
-        assert!((data.condition_bonus(60, 0, Position::Back, true) - 1.03).abs() < 1e-9);
-        assert!((data.condition_bonus(-60, 0, Position::Side, true) - 0.92).abs() < 1e-9);
+    fn height_night_and_position_add_up() {
+        let data = HitConditionBonusData {
+            front_bonus: 1.0,
+            side_bonus: 2.0,
+            back_bonus: 4.0,
+            high_bonus: 8.0,
+            low_bonus: -16.0,
+            dark_bonus: -32.0,
+        };
+        // (attacker's height over the target, position, night, percent)
+        for (dz, position, night, want) in [
+            (0, Position::Front, false, 101.0),
+            (50, Position::Side, false, 102.0),
+            (51, Position::Side, false, 110.0),
+            (-50, Position::Back, false, 104.0),
+            (-51, Position::Back, false, 88.0),
+            (0, Position::Front, true, 69.0),
+            (51, Position::Back, true, 80.0),
+        ] {
+            let got = data.condition_bonus(1000 + dz, 1000, position, night);
+            assert!(
+                (got * 100.0 - want).abs() < 1e-9,
+                "{dz} {position:?} night {night}: {got}"
+            );
+        }
+        let pitch_black = HitConditionBonusData {
+            dark_bonus: -200.0,
+            ..data
+        };
+        assert_eq!(
+            pitch_black.condition_bonus(0, 0, Position::Front, true),
+            0.0,
+            "never below nothing"
+        );
     }
 }

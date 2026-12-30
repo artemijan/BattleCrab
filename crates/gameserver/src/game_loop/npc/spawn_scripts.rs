@@ -39,7 +39,7 @@ const NIGHT_GROUP: &str = "nightTime";
 /// Java `onSpawnActivate` — the templates activate at boot, so the half that
 /// matches the current phase is placed and the other stays empty.
 pub(crate) fn activate_at_boot(world: &mut World) {
-    let night = data::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(world.now_millis());
     let placed = apply_phase(world, night, true);
     tracing::info!(
         "DayNightSpawns: {} phase active, {placed} NPCs placed.",
@@ -183,7 +183,7 @@ pub(crate) fn respawn_is_in_phase(world: &World, spawn_idx: usize, group_idx: us
     if template.ai.as_deref() != Some(DAY_NIGHT_AI) {
         return (world.script_hooks.may_stand)(world, template.name.as_deref());
     }
-    let night = data::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(world.now_millis());
     match template
         .groups
         .get(group_idx)

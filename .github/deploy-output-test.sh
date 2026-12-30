@@ -39,6 +39,24 @@ for private in "player Bob" "journal line" "journal error" "game.example.net"; d
     grep -qF "$private" "$tmp/output.log" || fail "the full output lacks: $private"
 done
 
+[[ -n "$(find "$tmp/output.log" -perm 0600)" ]] || fail "other users can read the full output"
+
+# `redacts TEXT EXPECTED NAME=VALUE...`: how TEXT is printed with these settings.
+redacts() {
+    local text="$1" expected="$2" printed
+    shift 2
+    printed="$(env "$@" bash -c 'source ./deploy-output.sh; deploy_redact "$0"' "$text")"
+    [[ "$printed" == "$expected" ]] || fail "\"$text\" is printed as \"$printed\""
+}
+redacts "no answer on port 2222" "no answer on port <SSH_PORT>" SSH_PORT=2222
+redacts "cannot open postgres://db.example.net/l2" "cannot open <DB_URL>" \
+    DB_URL=postgres://db.example.net/l2
+redacts "no answer from 2001:db8::7" "no answer from <address>" DB_URL=
+redacts "published https://site.operator.workers.dev/" "published https://<address>/" DB_URL=
+# One or two characters would match inside other words, three do not stay.
+redacts "port 22 of 2200, user abc" "port 22 of 2200, user <SERVICE_USER>" \
+    SSH_PORT=22 SERVICE_USER=abc
+
 terminal="$(run GITHUB_ACTIONS=)"
 for text in "operator@game.example.net:/home/operator/app" "player Bob" "journal error"; do
     [[ "$terminal" == *"$text"* ]] || fail "a workstation does not show: $text"
@@ -49,13 +67,16 @@ for start in 'deploy-lib.sh' 'deploy-web.sh'; do
     grep -q '^ *deploy_output_start ' "$start" || fail "$start does not call deploy_output_start"
 done
 
-# Settings that are no credentials may be variables in GitHub. Credentials may
-# not: it prints the values of variables with every step.
-for name in REMOTE_HOST LOGIN_HOST GAME_HOST DASHBOARD_HOST LOGIN_PRIVATE_ADDRESS \
-    GAME_PRIVATE_ADDRESS REMOTE_USER REMOTE_PATH SSH_KNOWN_HOSTS SERVICE_USER SSH_PORT \
-    DASHBOARD_SMTP_HOST DASHBOARD_SMTP_USERNAME CLOUDFLARE_ACCOUNT_ID; do
-    grep -qF "$name: \${{ vars.$name || secrets.$name }}" .github/workflows/deploy.yml ||
-        fail "deploy.yml ignores the variable $name"
+# Settings that are no credentials may be variables in GitHub: every one that
+# deploy_redact hides and deploy.yml reads. Credentials may not: GitHub prints
+# the values of variables with every step.
+names="$(sed 's/\\$//' deploy-output.sh | sed -n '/for name in /,/; do$/p' |
+    tr -s ' ;' '\n\n' | grep -E '^[A-Z_]+$')"
+[[ "$names" == *REMOTE_HOST*SERVICE_USER* ]] || fail "deploy_redact's list of names was not found"
+for name in $names; do
+    only_secret="$(grep -F "secrets.$name }}" .github/workflows/deploy.yml |
+        grep -vF "vars.$name || secrets.$name }}" || true)"
+    [[ -z "$only_secret" ]] || fail "deploy.yml ignores the variable $name"
 done
 if grep -nE 'vars\.[A-Z_]*(PASSWORD|SECRET|TOKEN|WEBHOOK|SSH_KEY)' .github/workflows/deploy.yml; then
     fail "deploy.yml takes a credential from a variable"

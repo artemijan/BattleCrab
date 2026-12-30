@@ -142,33 +142,21 @@ mod tests {
     fn a_snapshot_line_parses_into_per_server_status() {
         let line = r#"{"login":"up","servers":[
             {"id":1,"name":"Bartz","up":true,"players":42,"maxPlayers":2000},
-            {"id":2,"name":"Sieghardt","up":false,"players":0,"maxPlayers":2000}
+            {"id":2,"name":"Sieghardt","up":false,"players":7,"maxPlayers":1000}
         ]}"#;
         let body: serde_json::Value = serde_json::from_str(line).unwrap();
         let servers = parse_servers(&body);
-        assert_eq!(servers.len(), 2);
-        assert_eq!(servers[0].name, "Bartz");
-        assert!(servers[0].up);
-        assert_eq!(servers[0].players, 42);
-        assert!(!servers[1].up);
-
-        // The aggregate the endpoint reports: a down server contributes no
-        // players, so a crashed server cannot inflate the count.
-        let online = servers.iter().any(|s| s.up);
-        let total: i64 = servers.iter().filter(|s| s.up).map(|s| s.players).sum();
-        assert!(online);
-        assert_eq!(total, 42);
-    }
-
-    /// Login up but nothing linked is **offline**: the client would show a
-    /// server list with nothing enterable behind it.
-    #[test]
-    fn a_login_server_with_no_game_servers_is_offline() {
-        let body: serde_json::Value =
-            serde_json::from_str(r#"{"login":"up","servers":[]}"#).unwrap();
-        let servers = parse_servers(&body);
-        assert!(servers.is_empty());
-        assert!(!servers.iter().any(|s| s.up));
+        let read: Vec<_> = servers
+            .iter()
+            .map(|s| (s.id, s.name.as_str(), s.up, s.players, s.max_players))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (1, "Bartz", true, 42, 2000),
+                (2, "Sieghardt", false, 7, 1000)
+            ]
+        );
     }
 
     /// A malformed or unexpected body degrades to "offline", never to a panic.

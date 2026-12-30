@@ -4,8 +4,6 @@ use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
 use super::tauti_tests::give_quest;
 use super::*;
 
-use crate::game_loop::quests::QuestScript;
-
 const Q129: &str = "Q00129_PailakaDevilsLegacy";
 const Q144: &str = "Q00144_PailakaInjuredDragon";
 const Q645: &str = "Q00645_GhostsOfBatur";
@@ -61,13 +59,25 @@ fn q663_a_streak_runs_over_successive_deals() {
     assert!(q663_var(&world, "winCount").is_none());
 }
 
-/// 146: the chooser names The Zero Hour by Java's NpcString block 640.
+/// 146: the chooser names The Zero Hour by Java's NpcString block 640, where
+/// a quest is otherwise named by its own number (109 beside it). Kahman lists
+/// 146, too hard for a level 20 ("01"), and the finished 109 ("03").
 #[test]
 fn q146_names_itself_by_block_640() {
-    use crate::scripts::quests::q00146_the_zero_hour::Q00146TheZeroHour;
-    assert_eq!(Q00146TheZeroHour.npc_string_id(), 640);
-    use crate::scripts::quests::q00015_sweet_whispers::Q00015SweetWhispers;
-    assert_eq!(Q00015SweetWhispers.npc_string_id(), 15);
+    let (mut world, mut rx) = dist_world(20);
+    complete(&mut world, "Q00109_InSearchOfTheNest");
+    let kahman = npc_here(&mut world, 31554);
+    drain(&mut rx);
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body(&format!("npc_{kahman}_Script")));
+    let page = any_html(&mut rx);
+    assert!(
+        page.contains("Script Q00146_TheZeroHour\"><fstring>64001</fstring>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("Script Q00109_InSearchOfTheNest\"><fstring>10903</fstring>"),
+        "{page}"
+    );
 }
 
 /// 129: the supporter answers a finished quest with his first page, as in

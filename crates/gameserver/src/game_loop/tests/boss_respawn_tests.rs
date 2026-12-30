@@ -368,27 +368,30 @@ fn killing_a_boss_banks_its_absolute_respawn_time() {
     );
 }
 
+/// Only `dbSave` spawns are DB-owned; a normal mob dying must not touch the
+/// table (there are tens of thousands of them). The same spawn line is killed
+/// with the flag and without.
 #[test]
 fn an_ordinary_monster_death_writes_no_respawn_row() {
-    // Only dbSave spawns are DB-owned; a normal mob dying must not touch the
-    // table (there are tens of thousands of them).
-    let (mut world, mut db, _l) = boss_world();
-    add_test_npc(&mut world, NPC_OID, 40001, "Monster", 5, 100, 0, 0);
-    let _ = drain_db(&mut db);
-    {
-        let v = world.objects.get_component_mut::<Vitals>(&NPC_OID).unwrap();
-        v.cur_hp = 0.0;
-        v.dead = true;
-    }
-    crate::game_loop::npc::death::handle_npc_decay(&mut world, NPC_OID);
+    for db_save in [true, false] {
+        let (mut world, mut db, _l) = boss_world();
+        world.data.spawn_data.spawns.last_mut().unwrap().groups[0].npcs[0].db_save = db_save;
+        game_loop::npc::spawn::spawn_all(&mut world);
+        crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
+        let oid = live_boss(&mut world).expect("placed");
+        drain_db(&mut db);
 
-    let cmds = drain_db(&mut db);
-    assert!(
-        !cmds
-            .iter()
-            .any(|c| matches!(c, db::DbCommand::StoreNpcRespawn { .. })),
-        "a plain monster must not write to npc_respawns"
-    );
+        crate::game_loop::npc::death::npc_do_die(&mut world, oid, 0);
+        crate::game_loop::npc::death::handle_npc_decay(&mut world, oid);
+
+        assert_eq!(
+            drain_db(&mut db)
+                .iter()
+                .any(|c| matches!(c, db::DbCommand::StoreNpcRespawn { .. })),
+            db_save,
+            "dbSave = {db_save}"
+        );
+    }
 }
 
 #[test]

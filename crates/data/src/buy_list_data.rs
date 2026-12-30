@@ -184,19 +184,13 @@ fn load_dir(
             warn!("BuyListData: non-numeric buylist file {}", path.display());
             continue;
         };
-        if let Some(list) = parse_file(&path, list_id, items, correct_prices) {
-            by_id.insert(list_id, list);
+        if let Ok(content) = std::fs::read_to_string(&path) {
+            by_id.insert(list_id, parse_str(&content, list_id, items, correct_prices));
         }
     }
 }
 
-fn parse_file(
-    path: &std::path::Path,
-    list_id: i32,
-    items: &ItemData,
-    correct_prices: bool,
-) -> Option<BuyList> {
-    let content = std::fs::read_to_string(path).ok()?;
+fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool) -> BuyList {
     let mut list = BuyList {
         list_id,
         ..Default::default()
@@ -205,7 +199,7 @@ fn parse_file(
     let mut in_npcs = false;
     let mut in_npc = false;
 
-    for event in xml::events(&content) {
+    for event in xml::events(content) {
         match event {
             Event::Start(e) | Event::Empty(e) => {
                 let attr = |key: &str| attr_str(&e, key);
@@ -285,7 +279,7 @@ fn parse_file(
             _ => {}
         }
     }
-    Some(list)
+    list
 }
 
 /// `BuyListData`'s `Config.CORRECT_PRICES` block: a product an npc sells may
@@ -325,106 +319,87 @@ fn corrected_price(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
+    use crate::item_data::template::ItemTemplate;
+
+    /// Items 1, 2 and 3, worth 100, 1000 and 1001.
+    fn items() -> ItemData {
+        ItemData::from_templates(
+            [(1, 100), (2, 1000), (3, 1001)]
+                .into_iter()
+                .map(|(item_id, price)| ItemTemplate {
+                    item_id,
+                    price,
+                    ..ItemTemplate::for_test()
+                })
+                .collect(),
+        )
+    }
 
     #[test]
-    fn loads_real_dist_files() {
-        let root = crate::DIST_GAME;
-        let items = dist::items();
-        let data = BuyListData::load_from(root, items, true, true);
-        // 560 regular merchant lists + 333 custom (GM shop) lists.
-        assert_eq!(data.len(), 893);
-
-        // custom/0009916.xml: GM-shop "Currency" list (`//buy 9916`). No
-        // <npcs> block — only the admin path, which skips the npc check,
-        // can open it.
-        let gm = data.get(9916).expect("GM currency buylist 9916");
-        assert!(gm.npcs.is_empty());
-        assert!(gm.product(57).is_some(), "adena line");
-
-        // 3000101.xml: Lector's (30001) list, `<list baseTax="20">`.
-        let list = data.get(3000101).expect("buylist 3000101");
-        assert!(list.is_npc_allowed(30001));
-        assert!(!list.is_npc_allowed(31319));
-        let p = list.product(7).expect("Apprentice's Rod line");
-        assert_eq!(p.base_tax, 20, "list-level baseTax applied");
-
-        // CorrectPrices floors an npc-served list at the sell value…
-        for list in data.by_id.values().filter(|l| !l.npcs.is_empty()) {
-            for p in &list.products {
-                let Some(t) = items.get(p.item_id) else {
-                    continue;
-                };
-                assert!(
-                    p.price >= t.sell_price(),
-                    "buylist {} item {}",
-                    list.list_id,
-                    p.item_id
-                );
-            }
-        }
-        // …and leaves the GM shop alone, which is the only reason `//buy`
-        // hands out free gear. 9964 is the weapon shop; every line is 0.
-        let gm_weapons = data.get(9964).expect("GM weapon buylist 9964");
-        assert!(gm_weapons.npcs.is_empty());
-        assert_eq!(gm_weapons.product(893).expect("line 893").price, 0);
-        assert!(
-            items.get(893).expect("item 893").sell_price() > 0,
-            "the floor would have been non-zero had it applied"
+    fn a_line_takes_the_lists_tax_and_the_items_price() {
+        let list = parse_str(
+            r#"<list baseTax="20"><npcs><npc>30001</npc></npcs>
+            <item id="1" />
+            <item id="2" price="600" baseTax="5" count="3" restock_delay="60" />
+            <item id="3" price="10" />
+            <item id="99" price="10" />
+            </list>"#,
+            7,
+            &items(),
+            true,
         );
+        assert_eq!(list.list_id, 7);
+        assert!(list.is_npc_allowed(30001));
+        assert!(!list.is_npc_allowed(30002));
+        assert_eq!(list.products.len(), 3, "99 is no item");
 
-        // No price attribute means the item's *reference* price, not "no
-        // sale" — Java resolves it in `Product`'s constructor. 3079 of the
-        // npc-served lines rely on this (18351 on Salvation).
-        let cooper = data.get(3082900).expect("buylist 3082900");
-        let canine = cooper.product(2505).expect("Iron Canine line");
-        assert_eq!(canine.price, items.get(2505).expect("item 2505").price);
-        assert!(canine.price > 0);
-        for list in data.by_id.values() {
-            for p in &list.products {
-                assert!(p.price >= 0, "buylist {} item {}", list.list_id, p.item_id);
-            }
-        }
+        let bare = list.product(1).unwrap();
+        assert_eq!((bare.price, bare.base_tax), (100, 20));
+        assert!(!bare.has_limited_stock());
 
-        // Limited stock: 3144 lines across 199 files, every one with a
-        // restock delay, and the minutes→ms conversion applied.
-        let mut limited = 0;
-        let mut limited_files = rustc_hash::FxHashSet::default();
-        for list in data.by_id.values() {
-            for p in &list.products {
-                if p.has_limited_stock() {
-                    limited += 1;
-                    limited_files.insert(list.list_id);
-                    assert!(
-                        p.restock_delay_ms > 0,
-                        "buylist {} item {} has stock but no restock delay",
-                        list.list_id,
-                        p.item_id
-                    );
-                }
-            }
-        }
-        // 3144 lines on the dist; one is a repeat that `LinkedHashMap.put`
-        // folds into the first.
-        assert_eq!(limited, 3143, "limited-stock product lines");
-        assert_eq!(limited_files.len(), 199, "files declaring limited stock");
-        let hall = data.get(3538400).expect("buylist 3538400");
-        let soe = hall.product(1829).expect("Scroll of Escape: Clan Hall");
-        assert_eq!(soe.max_count, 5);
-        assert_eq!(soe.restock_delay_ms, 60 * 60_000, "60 minutes, in ms");
-        let shield = hall.product(6902).expect("Pledge Shield");
-        assert!(!shield.has_limited_stock(), "no count attribute");
-        assert_eq!(shield.max_count, -1);
+        let limited = list.product(2).unwrap();
+        assert_eq!((limited.price, limited.base_tax), (600, 5));
+        assert!(limited.has_limited_stock());
+        assert_eq!(limited.max_count, 3);
+        assert_eq!(limited.restock_delay_ms, 3_600_000, "minutes to ms");
+
+        // `CorrectPrices`: half of 1001.
+        assert_eq!(list.product(3).unwrap().price, 500);
     }
-}
 
-#[cfg(test)]
-mod correct_prices_tests {
-    use super::*;
-    use crate::dist;
+    /// A repeated item keeps the first line's place and takes the last line's
+    /// values; `count="0"` is an empty stock, not an unlimited one.
+    #[test]
+    fn a_repeated_line_replaces_the_first_in_place() {
+        let list = parse_str(
+            r#"<list><item id="1" price="60" /><item id="2" price="900" />
+            <item id="1" price="70" count="0" restock_delay="1" /></list>"#,
+            7,
+            &items(),
+            true,
+        );
+        let ids: Vec<i32> = list.products.iter().map(|p| p.item_id).collect();
+        assert_eq!(ids, [1, 2]);
+        assert_eq!(list.products[0].price, 70);
+        assert!(list.products[0].has_limited_stock());
+    }
 
-    /// The floor itself, which the shipped datapack never exercises: an
-    /// npc-served line below the item's sell value is raised to it.
+    /// A list with no `<npcs>` is the GM shop's: nobody serves it, and its
+    /// free lines stay free.
+    #[test]
+    fn a_gm_list_is_free_and_served_by_nobody() {
+        let list = parse_str(
+            r#"<list><item id="2" price="0" /></list>"#,
+            7,
+            &items(),
+            true,
+        );
+        assert_eq!(list.product(2).unwrap().price, 0);
+        assert!(!list.is_npc_allowed(30001));
+    }
+
+    /// The floor itself: an npc-served line below the item's sell value is
+    /// raised to it.
     #[test]
     fn the_floor_applies_only_to_a_declared_price_on_an_npc_served_list() {
         // Corrected: npc-served, declared, and under the sell value.
@@ -439,31 +414,5 @@ mod correct_prices_tests {
         assert_eq!(corrected_price(900, 500, true, true, 1, 1), 900);
         // And the key switches the whole thing off.
         assert_eq!(corrected_price(100, 500, true, false, 1, 1), 100);
-    }
-
-    /// …and on the shipped data the key changes nothing, which is worth
-    /// asserting rather than assuming: it is why the catalogue tests do not
-    /// have to care which way it is set.
-    #[test]
-    fn the_shipped_catalogue_is_the_same_either_way() {
-        let items = dist::items();
-        let root = crate::DIST_GAME;
-        let on = BuyListData::load_from(root, items, true, true);
-        let off = BuyListData::load_from(root, items, true, false);
-        let differing = on
-            .by_id
-            .iter()
-            .flat_map(|(id, list)| {
-                let other = off.by_id.get(id).expect("same lists");
-                list.products
-                    .iter()
-                    .zip(other.products.iter())
-                    .filter(|(a, b)| a.price != b.price)
-            })
-            .count();
-        assert_eq!(
-            differing, 0,
-            "no npc-served line on this dist undercuts its item's sell value"
-        );
     }
 }

@@ -216,43 +216,25 @@ mod tests {
         assert_eq!(c.filter("good").as_deref(), Some("^_^"));
     }
 
-    /// The whole shipped list resolves — `WORLD` included.
-    ///
-    /// This test used to assert the opposite, on the belief that "WORLD has no
-    /// Interlude variant". Java's `ChatType` has `WORLD(25)`, the channel has a
-    /// live handler in the datapack, and the dist ships it enabled; the missing
-    /// variant was the port's, not the chronicle's. The wrong claim survived
-    /// here because the assertion tested the port against itself — a *count*
-    /// derived from the same map that was dropping the name.
+    /// Every name resolves, `WORLD` included, and one with no `ChatType` is
+    /// skipped rather than fatal: the deviation from Java, which throws an
+    /// uncaught `IllegalArgumentException` out of `Enum.valueOf`.
     #[test]
-    fn every_shipped_ban_channel_resolves() {
+    fn ban_channels_resolve_by_name_and_unknown_ones_are_skipped() {
         let c = cfg(
-            "BanChatChannels = GENERAL;SHOUT;WORLD;TRADE;HERO_VOICE;WHISPER\n",
+            "BanChatChannels = GENERAL;SHOUT; WORLD ;NOT_A_CHANNEL;;TRADE;HERO_VOICE;WHISPER\n",
             "",
         );
-        for ty in [
-            ChatType::General,
-            ChatType::Shout,
-            ChatType::World,
-            ChatType::Trade,
-            ChatType::HeroVoice,
-            ChatType::Whisper,
-        ] {
-            assert!(c.ban_chat_channels.contains(&ty), "missing {ty:?}");
-        }
-        assert_eq!(c.ban_chat_channels.len(), 6, "and nothing was dropped");
-        assert!(!c.ban_chat_channels.contains(&ChatType::Party));
-    }
-
-    /// A name with no `ChatType` really is skipped rather than fatal — the
-    /// deviation from Java, which throws an uncaught `IllegalArgumentException`
-    /// out of `Enum.valueOf`. Kept as its own case so that behaviour stays
-    /// covered now that the shipped list no longer exercises it.
-    #[test]
-    fn an_unknown_channel_name_is_skipped_not_fatal() {
-        let c = cfg("BanChatChannels = GENERAL;NOT_A_CHANNEL;TRADE\n", "");
-        assert_eq!(c.ban_chat_channels.len(), 2);
-        assert!(c.ban_chat_channels.contains(&ChatType::General));
-        assert!(c.ban_chat_channels.contains(&ChatType::Trade));
+        assert_eq!(
+            c.ban_chat_channels,
+            FxHashSet::from_iter([
+                ChatType::General,
+                ChatType::Shout,
+                ChatType::World,
+                ChatType::Trade,
+                ChatType::HeroVoice,
+                ChatType::Whisper,
+            ])
+        );
     }
 }

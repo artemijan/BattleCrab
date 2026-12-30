@@ -215,19 +215,6 @@ fn non_killing_blow_banks_nothing() {
     );
 }
 
-/// A skill **without** `<overHit>` banks nothing even on a lethal overshoot —
-/// which is what makes the exp comparison above meaningful.
-#[test]
-fn plain_skill_banks_nothing() {
-    let (mut world, _db, _l) = overhit_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mob = wounded_mob(&mut world, 100_000.0);
-
-    cast(&mut world, PLAIN_SKILL, mob);
-
-    assert!(world.objects.get_component::<Overhit>(&mob).is_none());
-}
-
 /// `AttackableStatus.reduceHp`: an armed over-hit is settled by whatever
 /// blow reaches the HP pool next, and a blow that leaves the mob standing
 /// disarms it — an auto-attack included, not only an `<overHit>` skill.

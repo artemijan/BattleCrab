@@ -65,39 +65,44 @@ fn every_learnable_summon_skill_parses() {
 // Follow / attack (slice 2)
 // ---------------------------------------------------------------------------
 
-/// The Summoner support kit — 18 learnable skills, all of which resolved to
-/// `INVALID_TARGET` before `TargetType::Summon` existed. Servitor Heal is the
-/// representative case: it must reach the servitor, not the caster.
+/// `targethandlers/Summon.java` through a whole cast: Servitor Heal reaches
+/// the caster's own servitor whatever is selected, and never the caster.
 #[test]
 fn a_summon_target_skill_reaches_the_servitor() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let _bystander = ingame_caster(&mut world, 2, OWNER + 1, 50, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    world
-        .objects
-        .get_component_mut::<Vitals>(&servitor)
-        .unwrap()
-        .cur_hp = 10.0;
-
+    for oid in [OWNER, OWNER + 1, servitor] {
+        world
+            .objects
+            .get_component_mut::<Vitals>(&oid)
+            .unwrap()
+            .cur_hp = 10.0;
+    }
     let skill = Skill {
         id: 1127,
         level: 1,
+        operate_type: data::model::skill::target::OperateType::Active,
         target_type: TargetType::Summon,
+        effect_point: 100,
+        cast_range: 400,
+        effect_range: 900,
         effects: vec![SkillEffect::Heal { power: 100.0 }],
         ..Default::default()
     };
-    world.data.skill_data.insert_for_test(skill.clone());
+    learn_skill(&mut world, OWNER, &skill);
+    world
+        .objects
+        .add_components(&OWNER, TargetRef(Some(OWNER + 1)));
 
-    effects::apply_skill_effects(&mut world, OWNER, servitor, &skill);
-    assert!(
-        world
-            .objects
-            .get_component::<Vitals>(&servitor)
-            .unwrap()
-            .cur_hp
-            > 10.0,
-        "the servitor was healed"
-    );
+    handle_request_magic_skill_use(&mut world, CID, &magic_skill_use_body(1127, false));
+    advance_ticks(&mut world, 30);
+
+    // Regeneration may add a little to either player; the heal is worth 100.
+    assert!(hp(&world, servitor) > 50.0, "the servitor was healed");
+    assert!(hp(&world, OWNER) < 50.0, "not the caster");
+    assert!(hp(&world, OWNER + 1) < 50.0, "nor the selected player");
 }
 
 /// Target resolution picks the caster's own servitor without needing it
@@ -107,8 +112,25 @@ fn summon_targeting_finds_the_casters_own_servitor() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, 20001, "Monster", 5, 50, 0, 0);
+    let skill = Skill {
+        id: 1127,
+        level: 1,
+        target_type: TargetType::Summon,
+        ..Default::default()
+    };
 
-    assert_eq!(first_servitor(&world, OWNER), Some(servitor));
+    let caster = world.objects.get_component::<Player>(&OWNER).unwrap();
+    let pos = *world.objects.get_component::<Position>(&OWNER).unwrap();
+    for selected in [None, Some(FOE), Some(OWNER)] {
+        assert_eq!(
+            crate::game_loop::skills::cast::resolve_cast_target(
+                &world, caster, &pos, selected, &skill, false, false
+            ),
+            Ok(servitor),
+            "with {selected:?} selected"
+        );
+    }
 }
 
 /// With no summon out there is nothing to target — the skill must fail rather

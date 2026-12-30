@@ -109,6 +109,15 @@ fn the_shipped_configs_load_without_a_single_warning() {
         let _ = ServerConfig::load_from(DIST);
         let _ = OlympiadConfig::load_from(DIST);
         let _ = PvpConfig::load_from(DIST);
+        let _ = AttributeSystemConfig::load_from(DIST);
+        let _ = BalthusKnightsConfig::load_from(DIST);
+        let _ = CaptchaConfig::load_from(DIST);
+        let _ = CeremonyOfChaosConfig::load_from(DIST);
+        let _ = GraciaSeedsConfig::load_from(DIST);
+        let _ = SecondaryAuthConfig::load_from(DIST);
+        let _ = network::NetworkConfig::load_from(DIST);
+        let _ = TrainingCampConfig::load_from(DIST);
+        let _ = UndergroundColiseumConfig::load_from(DIST);
     });
 
     let warnings = captured.lock().unwrap().clone();

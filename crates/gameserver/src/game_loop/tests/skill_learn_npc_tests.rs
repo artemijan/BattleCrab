@@ -202,11 +202,39 @@ fn revelations_need_an_awakened_85() {
 }
 
 /// `RequestAcquireSkillInfo`: a class skill answers `ExAcquireSkillInfo`, a
-/// trainer tree `AcquireSkillInfo` with its items.
+/// trainer tree `AcquireSkillInfo` with its items. Away from any trainer only
+/// the class skill is still answered.
 #[test]
 fn acquire_skill_info_answers_per_type() {
     let (mut world, mut rx, _trandon) = npc_world(85, PHOENIX_KNIGHT, TRANDON);
+    // Any skill of the class tree, and what its packet opens with.
+    let (class_skill, class_level, class_info) = world
+        .data
+        .skill_trees
+        .complete_entries(PHOENIX_KNIGHT)
+        .into_iter()
+        .find(|s| {
+            world
+                .data
+                .skill_data
+                .get(s.skill_id, s.skill_level)
+                .is_some()
+        })
+        .map(|s| {
+            let mut head = vec![server_packets::opcodes::EX];
+            head.extend(server_packets::opcodes::EX_ACQUIRE_SKILL_INFO.to_le_bytes());
+            head.extend(s.skill_id.to_le_bytes());
+            head.extend(s.skill_level.to_le_bytes());
+            head.extend(s.level_up_sp.to_le_bytes());
+            (s.skill_id, s.skill_level, head)
+        })
+        .expect("the class learns something");
     drain(&mut rx);
+    handle_request_acquire_skill_info(&world, 1, class_skill, class_level, 0);
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 1);
+    assert!(out[0].starts_with(&class_info), "ExAcquireSkillInfo");
+
     handle_request_acquire_skill_info(&world, 1, SUB_PATK, 1, 6);
     let out = drain(&mut rx);
     let info = out
@@ -226,6 +254,10 @@ fn acquire_skill_info_answers_per_type() {
     world.objects.remove_component::<LastFolkNpc>(&PLAYER);
     handle_request_acquire_skill_info(&world, 1, SUB_PATK, 1, 6);
     assert!(drain(&mut rx).is_empty());
+    handle_request_acquire_skill_info(&world, 1, class_skill, class_level, 0);
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 1);
+    assert!(out[0].starts_with(&class_info), "CLASS needs no trainer");
 }
 
 /// A fisherman's `FishSkillList` sends the FISHING tree.

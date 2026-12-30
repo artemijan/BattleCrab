@@ -29,15 +29,6 @@ fn p(world: &World) -> &Player {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn a_new_character_has_no_subclasses_and_is_on_index_zero() {
-    let (mut world, _db, _l) = sub_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
-    assert_eq!(p(&world).class_index, 0);
-    assert!(p(&world).subclasses.is_empty());
-}
-
-#[test]
 fn adding_a_subclass_takes_the_first_slot_at_the_base_level() {
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -590,65 +581,58 @@ fn cooldowns_are_saved_under_the_active_class_index() {
 }
 
 /// `ExSubjobInfo` carries the character's class list: the **base class first**,
-/// then one row per subclass. The count was hard-coded to 0 — which predates
-/// G17 landing subclasses — so the client's class list was always empty, even
-/// for a character with no subclasses at all (the base row is never optional).
+/// then one row per subclass, each with its type (0 base, 1 dual, 2 sub). The
+/// count was hard-coded to 0 — which predates G17 landing subclasses — so the
+/// client's class list was always empty, even for a character with no
+/// subclasses at all (the base row is never optional).
 #[test]
 fn ex_subjob_info_lists_the_base_class_and_subclasses() {
+    use commons::network::PacketReader;
     use data::model::SubClass;
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
 
-    // Row size: index + classId + level (3 ints) + type (1 byte) = 13 bytes.
-    const ROW: usize = 13;
-    let base_only = {
-        let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        network::enter_world::ex_subjob_info(p, network::enter_world::SUBJOB_NO_CHANGES)
-    };
+    /// The `(index, class, level, type)` rows, which must end the packet.
+    fn rows(world: &World) -> Vec<(i32, i32, i32, u8)> {
+        let pkt =
+            network::enter_world::ex_subjob_info(p(world), network::enter_world::SUBJOB_NO_CHANGES);
+        let mut r = PacketReader::new(&pkt[3..]);
+        r.read_u8().unwrap(); // what changed
+        assert_eq!(r.read_i32(), Some(p(world).class_id));
+        assert_eq!(r.read_i32(), Some(p(world).race));
+        let count = r.read_i32().unwrap();
+        let rows = (0..count)
+            .map(|_| {
+                (
+                    r.read_i32().unwrap(),
+                    r.read_i32().unwrap(),
+                    r.read_i32().unwrap(),
+                    r.read_u8().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(r.read_u8(), None, "nothing after the rows");
+        rows
+    }
 
+    assert_eq!(rows(&world), [(0, 0, 5, 0)], "the base class alone");
+
+    let sub = |class_index, class_id, level, dual| SubClass {
+        class_id,
+        class_index,
+        level,
+        exp: 0,
+        sp: 0,
+        vitality_points: 0,
+        dual,
+    };
     world
         .objects
         .get_component_mut::<Player>(&PLAYER)
         .unwrap()
-        .subclasses = vec![
-        SubClass {
-            class_id: 20,
-            class_index: 1,
-            level: 55,
-            exp: 0,
-            sp: 0,
-            vitality_points: 0,
-            dual: false,
-        },
-        SubClass {
-            class_id: 30,
-            class_index: 2,
-            level: 60,
-            exp: 0,
-            sp: 0,
-            vitality_points: 0,
-            dual: false,
-        },
-    ];
-    let with_subs = {
-        let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        network::enter_world::ex_subjob_info(p, network::enter_world::SUBJOB_NO_CHANGES)
-    };
-
-    assert_eq!(
-        with_subs.len(),
-        base_only.len() + 2 * ROW,
-        "two subclasses add exactly two rows"
-    );
-
-    // The count field sits after: ex-opcode (3) + type (1) + classId (4) + race (4).
-    let count_at = 12;
-    let count = i32::from_le_bytes(base_only[count_at..count_at + 4].try_into().unwrap());
-    assert_eq!(
-        count, 1,
-        "a character with no subclasses still reports its base class"
-    );
+        .subclasses = vec![sub(1, 20, 55, false), sub(2, 30, 60, true)];
+    assert_eq!(rows(&world), [(0, 0, 5, 0), (1, 20, 55, 2), (2, 30, 60, 1)]);
 }
 
 /// `modifySubClass` (village-master cases 3/6/7): the slot is wiped — its

@@ -36,28 +36,8 @@ impl KarmaLossData {
     /// `player_maximum_level` is Java's `PlayerConfig.PLAYER_MAXIMUM_LEVEL`,
     /// already incremented.
     pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
-        let full_path = format!("{file_path}{KARMA_LOSS_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("KarmaLossData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
-        let mut modifiers = vec![1.0; player_maximum_level.max(1) as usize];
-        for event in xml::events(&content) {
-            match event {
-                Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "modifier" => {
-                    let (Some(level), Some(val)) =
-                        (xml::attr_i32(&e, "level"), xml::attr_f64(&e, "val"))
-                    else {
-                        continue;
-                    };
-                    if level < 0 || level >= player_maximum_level {
-                        continue;
-                    }
-                    modifiers[level as usize] = val;
-                }
-                _ => {}
-            }
-        }
+        let content = crate::xml::read_required("KarmaLossData", file_path, KARMA_LOSS_FILE);
+        let modifiers = parse_str(&content, player_maximum_level);
         info!("KarmaLossData: Loaded {} modifiers.", modifiers.len() - 1);
         Self { modifiers }
     }
@@ -86,18 +66,54 @@ impl KarmaLossData {
     }
 }
 
+/// The table's slots: 1.0 for a level the file does not list, and no row at or
+/// past `player_maximum_level`.
+fn parse_str(content: &str, player_maximum_level: i32) -> Vec<f64> {
+    let mut modifiers = vec![1.0; player_maximum_level.max(1) as usize];
+    for event in xml::events(content) {
+        match event {
+            Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "modifier" => {
+                let (Some(level), Some(val)) =
+                    (xml::attr_i32(&e, "level"), xml::attr_f64(&e, "val"))
+                else {
+                    continue;
+                };
+                if level < 0 || level >= player_maximum_level {
+                    continue;
+                }
+                modifiers[level as usize] = val;
+            }
+            _ => {}
+        }
+    }
+    modifiers
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::dist;
+    use super::*;
 
-    /// `karmaLoss.xml` rows 1 (`0.77`), 40 (`13.16`) and 110 (`4249.78`),
-    /// verbatim; past the table's end the last slot stands in.
+    /// A level without a row reads 1.0, a row at or past the bound is dropped,
+    /// and a level past the table gets its last slot.
     #[test]
-    fn real_dist_karma_table_loads() {
-        let d = dist::karma();
-        assert_eq!(d.modifier(1), 0.77);
-        assert_eq!(d.modifier(40), 13.16);
-        assert_eq!(d.modifier(110), 4249.78);
-        assert_eq!(d.modifier(150), 4249.78);
+    fn a_level_outside_the_table_gets_its_nearest_slot() {
+        let d = KarmaLossData {
+            modifiers: parse_str(
+                r#"<list>
+                    <modifier level="1" val="0.5" />
+                    <modifier level="2" />
+                    <modifier level="3" val="8.25" />
+                    <modifier level="4" val="99" />
+                    <modifier level="-1" val="99" />
+                </list>"#,
+                4,
+            ),
+        };
+        assert_eq!(d.modifier(1), 0.5);
+        assert_eq!(d.modifier(2), 1.0, "no value in its row");
+        assert_eq!(d.modifier(3), 8.25);
+        assert_eq!(d.modifier(4), 8.25, "level 4 is past the bound");
+        assert_eq!(d.modifier(150), 8.25);
+        assert_eq!(d.modifier(-5), 1.0);
     }
 }

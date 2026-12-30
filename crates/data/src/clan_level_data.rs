@@ -33,18 +33,18 @@ pub struct ClanLevelData {
 
 impl ClanLevelData {
     pub fn load_from(file_path: &str) -> Self {
-        let full_path = format!("{file_path}{CLAN_LEVEL_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("ClanLevelData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
+        let content = crate::xml::read_required("ClanLevelData", file_path, CLAN_LEVEL_FILE);
+        Self::parse_str(&content)
+    }
+
+    fn parse_str(content: &str) -> Self {
         let mut d = Self {
             exp: vec![0; EXPECTED_CLAN_LEVEL_DATA],
             common_members: vec![0; EXPECTED_CLAN_LEVEL_DATA],
             elite_members: vec![0; EXPECTED_CLAN_LEVEL_DATA],
             max_level: 0,
         };
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             match event {
                 Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "clan" => {
                     let level = xml::attr_i32(&e, "level").unwrap_or(0);
@@ -113,19 +113,23 @@ impl ClanLevelData {
 mod tests {
     use super::ClanLevelData;
 
-    /// Rows 0, 5 and 15 of the shipped table, verbatim.
     #[test]
-    fn loads_the_dist_table() {
-        let d = ClanLevelData::load_from(crate::DIST_GAME);
-        assert_eq!(d.max_level(), 15);
-        assert_eq!(d.level_exp(0), 35_000);
-        assert_eq!(d.common_member_limit(0), 10);
-        assert_eq!(d.elite_member_limit(0), 0);
-        assert_eq!(d.level_exp(5), 965_000);
-        assert_eq!(d.member_limit(5, 0), 42);
+    fn the_main_pledge_and_the_others_have_their_own_caps() {
+        let d = ClanLevelData::parse_str(
+            r#"<list>
+            <clan level="0" exp="100" commonMembers="10" eliteMembers="0" />
+            <clan level="5" exp="900" commonMembers="40" eliteMembers="8" />
+            <clan level="16" exp="1" commonMembers="99" eliteMembers="99" />
+            </list>"#,
+        );
+        assert_eq!(d.max_level(), 5, "16 is past the table");
+        assert_eq!((d.level_exp(0), d.level_exp(5)), (100, 900));
+        assert_eq!(d.member_limit(5, 0), 40);
         assert_eq!(d.member_limit(5, 100), 8);
-        assert_eq!(d.level_exp(15), 0);
-        assert_eq!(d.member_limit(15, 0), 171);
-        assert_eq!(d.member_limit(16, 0), 0);
+        // Outside the table every column answers 0.
+        for level in [-1, 16] {
+            assert_eq!(d.level_exp(level), 0);
+            assert_eq!(d.member_limit(level, 0), 0);
+        }
     }
 }

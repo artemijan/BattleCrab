@@ -185,6 +185,8 @@ struct Robot {
     script: Arc<dyn QuestScript>,
     clicked: FxHashSet<(i32, String)>,
     trail: Vec<String>,
+    /// The quest's finish sound was heard.
+    finished: bool,
 }
 
 impl Robot {
@@ -215,6 +217,7 @@ impl Robot {
             script,
             clicked: FxHashSet::default(),
             trail: Vec::new(),
+            finished: false,
         }
     }
 
@@ -484,9 +487,32 @@ impl Robot {
             .objects
             .remove_component::<data::model::components::space::InMovie>(&PLAYER);
         self.world.objects.add_components(&PLAYER, LastFolkNpc(npc));
-        drain(&mut self.rx);
+        self.listen();
         handle_request_bypass_to_server(&mut self.world, 1, &bypass_body(command));
-        any_html(&mut self.rx)
+        self.listen()
+            .iter()
+            .find_map(|p| decode_any_html(p))
+            .unwrap_or_default()
+    }
+
+    /// What came for the player, noting the sound of a finished quest.
+    fn listen(&mut self) -> Vec<Vec<u8>> {
+        let out = drain(&mut self.rx);
+        self.finished |= sound_names(&out)
+            .iter()
+            .any(|name| name == server_packets::quest_sounds::FINISH);
+        out
+    }
+
+    /// The quest is no longer under way: done, or only dropped. A repeatable
+    /// quest is forgotten when it ends, so there the finish sound tells.
+    fn outcome(&mut self) -> Result<(), String> {
+        self.listen();
+        if self.state() == Some(state::COMPLETED) || self.finished {
+            return Ok(());
+        }
+        let tail = self.trail.len().saturating_sub(6);
+        Err(format!("dropped, not finished; {:?}", &self.trail[tail..]))
     }
 
     fn talk_round(&mut self) {
@@ -568,7 +594,7 @@ impl Robot {
         for _ in 0..90 {
             self.talk_round();
             if begun && !self.started() {
-                return Ok(());
+                return self.outcome();
             }
             begun |= self.started();
             if self.state() == Some(state::COMPLETED) {
@@ -577,7 +603,7 @@ impl Robot {
             if begun {
                 self.hunt();
                 if !self.started() {
-                    return Ok(());
+                    return self.outcome();
                 }
             }
             if begun {

@@ -399,47 +399,119 @@ fn parse_f64(s: String) -> Option<f64> {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
-
-    #[test]
-    fn loads_variations_and_fees() {
-        let d = VariationData::load_from(DIST);
-        // The full dist has 211 warrior + 211 mage optionGroups across its
-        // life stones; every `<variation>` must parse.
-        assert!(
-            d.variation_count() > 100,
-            "loaded {} variations",
-            d.variation_count()
+    /// Life stone 100 for both weapon types, 101 with one warrior group only,
+    /// and the fee of weapons 500 and 501.
+    fn variations() -> VariationData {
+        let mut data = VariationData::empty();
+        data.parse(
+            r#"<list>
+                <variations>
+                    <variation mineralId="100">
+                        <optionGroup weaponType="warrior" order="0">
+                            <optionCategory chance="30"><option id="1" chance="100" /></optionCategory>
+                            <optionCategory chance="70">
+                                <optionRange from="10" to="12" chance="25" />
+                                <option id="12" chance="50" />
+                            </optionCategory>
+                        </optionGroup>
+                        <optionGroup weaponType="warrior" order="1">
+                            <optionCategory chance="100"><option id="20" chance="100" /></optionCategory>
+                        </optionGroup>
+                        <optionGroup weaponType="mage" order="0">
+                            <optionCategory chance="100"><option id="30" chance="100" /></optionCategory>
+                        </optionGroup>
+                        <optionGroup weaponType="mage" order="1">
+                            <optionCategory chance="100"><option id="40" chance="100" /></optionCategory>
+                        </optionGroup>
+                    </variation>
+                    <variation mineralId="101">
+                        <optionGroup weaponType="warrior" order="0">
+                            <optionCategory chance="100"><option id="50" chance="100" /></optionCategory>
+                        </optionGroup>
+                    </variation>
+                </variations>
+                <itemGroups>
+                    <itemGroup id="1"><item id="500" /><item id="501" /></itemGroup>
+                </itemGroups>
+                <fees>
+                    <fee itemGroup="1" itemId="2130" itemCount="4" cancelFee="9000">
+                        <mineral id="100" />
+                        <mineralRange from="200" to="202" />
+                    </fee>
+                    <fee itemGroup="2" itemId="2130" itemCount="1" cancelFee="1">
+                        <mineral id="300" />
+                    </fee>
+                </fees>
+            </list>"#,
         );
-        // Lv.46 life stone (8723) is the first variation.
-        assert!(d.has_variation(8723), "known life stone loaded");
-        assert!(!d.has_variation(1), "non-mineral absent");
-        // Gemstone-D fee for a whitelisted weapon (2551) + Lv.46 mineral (8723).
-        let fee = d.fee(2551, 8723).expect("fee for augmented weapon 2551");
-        assert_eq!(fee.item_id, 2130, "gemstone D");
-        assert!(fee.item_count > 0);
-        assert!(d.cancel_fee(2551, 8723).unwrap() > 0);
+        data
     }
 
+    /// Draws `values` in turn.
+    fn rolls(values: &[f64]) -> impl FnMut() -> f64 + '_ {
+        let mut values = values.iter().copied();
+        move || values.next().expect("a roll too many")
+    }
+
+    /// Each group rolls a category, then an option in it, both by walking the
+    /// chances; the weapon type picks the pair of groups.
     #[test]
     fn generate_produces_two_options_from_the_right_groups() {
-        let d = VariationData::load_from(DIST);
-        // A deterministic low roll always lands in the first category / option.
-        let mut low = || 0.0_f64;
-        let (o1, o2) = d.generate(8723, false, &mut low).expect("warrior augment");
-        // order=0 warrior first optionRange starts at id 1; order=1 first
-        // category's first optionRange starts at 7281 (per Variations.xml).
-        assert_eq!(o1, 1, "order 0 first option");
-        assert_eq!(o2, 7281, "order 1 first option");
-        // Mage route rolls a different option pool (order 0 starts at 3641).
-        let (m1, _m2) = d.generate(8723, true, &mut low).expect("mage augment");
-        assert_eq!(m1, 3641, "mage order 0 first option");
+        let d = variations();
+        let warrior =
+            |category, option| d.generate(100, false, &mut rolls(&[category, option, 0.0, 0.0]));
+        assert_eq!(warrior(0.25, 0.0), Some((1, 20)), "25 <= 30");
+        assert_eq!(warrior(0.5, 0.0), Some((10, 20)), "past the first category");
+        assert_eq!(warrior(0.5, 0.4), Some((11, 20)), "40 - 25 <= 25");
+        assert_eq!(warrior(0.5, 0.9), Some((12, 20)), "90 - 25 - 25 <= 50");
+        assert_eq!(d.generate(100, true, &mut rolls(&[0.0; 4])), Some((30, 40)));
+
+        assert!(!d.has_variation(1));
+        assert_eq!(d.generate(1, false, &mut rolls(&[0.0; 4])), None, "unknown");
+        assert!(d.has_variation(101));
+        assert_eq!(
+            d.generate(101, false, &mut rolls(&[0.0; 4])),
+            None,
+            "no order 1"
+        );
+        assert_eq!(
+            d.generate(101, true, &mut rolls(&[0.0; 4])),
+            None,
+            "no mage groups"
+        );
     }
 
+    /// Java `put`s a category's options by id: 12 is in the range and on its
+    /// own, and keeps one entry with the later chance.
     #[test]
-    fn generate_unknown_mineral_is_none() {
-        let d = VariationData::load_from(DIST);
-        let mut rng = || 0.5_f64;
-        assert!(d.generate(1, false, &mut rng).is_none());
+    fn a_repeated_option_keeps_its_later_chance() {
+        let d = variations();
+        let group = d.variations[&100].warrior[0].as_ref().expect("order 0");
+        assert_eq!(
+            group.categories[1].options,
+            [(10, 25.0), (11, 25.0), (12, 50.0)]
+        );
+    }
+
+    /// A fee covers every weapon of its item group with every mineral it
+    /// lists; one for an unknown group covers nothing.
+    #[test]
+    fn a_fee_covers_its_item_group_and_minerals() {
+        let d = variations();
+        for item in [500, 501] {
+            for mineral in [100, 200, 201, 202] {
+                let fee = d.fee(item, mineral).expect("covered");
+                assert_eq!(
+                    (fee.item_id, fee.item_count, fee.cancel_fee),
+                    (2130, 4, 9000)
+                );
+            }
+            assert!(d.fee(item, 203).is_none());
+            assert!(d.fee(item, 300).is_none(), "the unknown group's");
+        }
+        assert!(d.has_fee_data(500) && !d.has_fee_data(502));
+        assert_eq!(d.cancel_fee(500, 100), Some(9000));
+        assert_eq!(d.cancel_fee(500, 999), Some(9000), "any of the item's fees");
+        assert_eq!(d.cancel_fee(502, 100), None);
     }
 }

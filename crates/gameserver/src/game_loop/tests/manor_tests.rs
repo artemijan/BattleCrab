@@ -524,16 +524,23 @@ fn manor_button_deactivated_when_disabled() {
     let (mut world, mut rx) = chamberlain_world();
     world.cfg.general.allow_manor = false; // the dist default
     own_castle(&mut world, 1);
+    drain(&mut rx);
 
     handle_request_bypass_to_server(
         &mut world,
         1,
         &bypass_body("npc_701_Script CastleChamberlain manor"),
     );
-    // No manor/console html is served — the manor branch returns nothing.
+    let out = drain(&mut rx);
     assert!(
-        served_html(&mut rx).is_none(),
+        !out.iter().any(|p| decode_any_html(p).is_some()),
         "a disabled manor serves no console page"
+    );
+    assert_eq!(
+        out.iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Manor system is deactivated."]
     );
 }
 
@@ -786,6 +793,16 @@ fn mode_cycle_skips_unowned_castle() {
     assert!(
         world.manor.seed_production(1, false).is_empty(),
         "an unowned castle's manor is not rolled"
+    );
+    assert_eq!(
+        world.manor.seed_production(1, true).len(),
+        1,
+        "and its next-period setup stays put"
+    );
+    assert_eq!(
+        world.manor.mode(),
+        ManorMode::Maintenance,
+        "while the period itself moves on"
     );
 }
 
@@ -1250,36 +1267,59 @@ fn approving_charges_the_manor_cost() {
     );
 }
 
-/// **A castle that can neither pay nor store loses the period and is warned.**
+/// **A castle whose clan warehouse has no room for the crops loses the period
+/// and is warned, though its vault could pay.** A crop whose mature stack is
+/// already in the warehouse needs no slot.
 #[test]
-fn a_castle_that_cannot_pay_or_store_loses_its_setup() {
-    let (mut world, mut rx) = settlement_world(0, 0, 7);
-    world.manor.set_crop_procure(
-        1,
-        true,
-        vec![CropProcure {
-            crop_id: 91001,
-            amount: 100,
-            price: 7,
-            start_amount: 100,
-            reward_type: 1,
-        }],
-    );
-    // Vault can't cover the 700, and the warehouse is at its ceiling.
-    world.cfg.character.warehouse_slots_clan = 0;
-    world.manor.set_mode(ManorMode::Modifiable);
-    drain(&mut rx);
+fn a_castle_with_a_full_clan_warehouse_loses_its_setup() {
+    // The warehouse has one slot, taken by an item; the vault holds 1,000 for
+    // a 700-adena period.
+    let approve = |stored_item: i32| {
+        let (mut world, mut rx) = settlement_world(0, 0, 7);
+        world.manor.set_crop_procure(
+            1,
+            true,
+            vec![CropProcure {
+                crop_id: 91001,
+                amount: 100,
+                price: 7,
+                start_amount: 100,
+                reward_type: 1,
+            }],
+        );
+        crate::game_loop::siege::treasury::add_to_treasury_no_tax(&mut world, 1, 1_000);
+        world.cfg.character.warehouse_slots_clan = 1;
+        let catalog = &world.data.item_data;
+        world
+            .clans
+            .get_mut(&500)
+            .unwrap()
+            .warehouse
+            .0
+            .add_item(catalog, 990_001, stored_item, 1);
+        world.manor.set_mode(ManorMode::Modifiable);
+        drain(&mut rx);
 
-    crate::game_loop::manor::advance_manor_mode(&mut world);
+        crate::game_loop::manor::advance_manor_mode(&mut world);
 
-    assert!(
-        world.manor.crop_procure(1, true).is_empty(),
-        "the unaffordable setup is cleared"
+        (
+            world.manor.crop_procure(1, true).len(),
+            crate::game_loop::siege::treasury::treasury(&world, 1),
+            sm_ids_of(&drain(&mut rx)).contains(
+                &sm_ids::YOU_DO_NOT_HAVE_ENOUGH_FUNDS_IN_THE_CLAN_WAREHOUSE_FOR_THE_MANOR_TO_OPERATE,
+            ),
+        )
+    };
+
+    assert_eq!(
+        approve(ADENA_ID),
+        (0, 1_000, true),
+        "no slot left: setup cleared, nothing charged, leader warned"
     );
-    assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_FUNDS_IN_THE_CLAN_WAREHOUSE_FOR_THE_MANOR_TO_OPERATE),
-        "and the leader is warned"
+    assert_eq!(
+        approve(MATURE_ID),
+        (1, 300, false),
+        "the crop joins its stack: setup kept and charged"
     );
 }
 
@@ -1405,9 +1445,64 @@ fn buy_seed_refused_when_it_would_exceed_the_weight_limit() {
     );
 }
 
-/// **The manor autosave is armed at boot and re-arms itself**, which is how the
-/// owner's setup reaches the database at all with `AltManorSaveAllActions` off
-/// (this dist). With it on, Java never schedules the timer.
+/// **The manor autosave writes every castle and re-arms itself**, which is how
+/// the owner's setup reaches the database at all with `AltManorSaveAllActions`
+/// off (this dist).
+#[test]
+fn the_manor_autosave_writes_every_castle_and_re_arms() {
+    use crate::game_loop::scheduler::ScheduledTask;
+
+    let (mut world, _rx, mut db) = chamberlain_world_db();
+    world.cfg.general.allow_manor = true;
+    world.cfg.general.alt_manor_save_all_actions = false;
+    world.cfg.general.alt_manor_save_period_rate = 2;
+    world.castles = vec![castle_row(1, "Gludio"), castle_row(2, "Dion")];
+    world.manor.set_next_seed_production(
+        2,
+        vec![SeedProduction {
+            seed_id: 90001,
+            amount: 500,
+            price: 3,
+            start_amount: 500,
+        }],
+    );
+    world
+        .scheduler
+        .schedule(world.tick + 1, ScheduledTask::ManorAutosave);
+    drain_db(&mut db);
+
+    advance_ticks(&mut world, 1);
+
+    let stored: Vec<(i32, Vec<(i32, bool)>)> = drain_db(&mut db)
+        .into_iter()
+        .filter_map(|c| match c {
+            db::DbCommand::StoreManor {
+                castle_id,
+                production,
+                ..
+            } => Some((
+                castle_id,
+                production
+                    .iter()
+                    .map(|row| (row.seed_id, row.next_period))
+                    .collect(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stored, vec![(1, vec![]), (2, vec![(90001, true)])]);
+    let timers: Vec<u64> = world
+        .scheduler
+        .pending_for_test()
+        .into_iter()
+        .filter(|(_, t)| matches!(t, ScheduledTask::ManorAutosave))
+        .map(|(due, _)| due)
+        .collect();
+    assert_eq!(timers, vec![world.tick + 2 * 36_000], "again in two hours");
+}
+
+/// **The manor autosave is armed at boot** only with `AltManorSaveAllActions`
+/// off. With it on, Java never schedules the timer.
 #[test]
 fn manor_autosave_is_armed_only_when_per_action_saving_is_off() {
     use crate::game_loop::scheduler::ScheduledTask;
@@ -1914,11 +2009,23 @@ fn an_over_the_cap_seed_purchase_is_answered_with_action_failed() {
         &buy_seed_body(1, &[(5016, 6), (5017, 6)]),
     );
 
-    assert_eq!(inv_count(&world, 5016), 0);
     assert!(has_opcode(
         &drain(&mut rx),
         server_packets::opcodes::ACTION_FAIL
     ));
+    assert_eq!(adena_of(&world, 100), 1_000, "nothing is paid");
+    for seed_id in [5016, 5017] {
+        assert_eq!(inv_count(&world, seed_id), 0);
+        assert_eq!(
+            world.manor.seed_product(1, seed_id, false).unwrap().amount,
+            500,
+            "the stock is untouched"
+        );
+    }
+    // `DefaultPunish = KICK`, five seconds after the act.
+    assert!(world.clients.contains_key(&1));
+    advance_ticks(&mut world, 51);
+    assert!(!world.clients.contains_key(&1), "the buyer is kicked");
 }
 
 /// Audit 3.4/3.9: **with per-action saving on, a trade writes the manor whose
@@ -2141,28 +2248,35 @@ fn a_raid_boss_is_unavailable_for_seeding() {
 }
 
 /// Audit 4.3: **the sow chance never drops below 1 %**: a mob far above the
-/// seed's band still takes on the luckiest roll.
+/// seed's band still takes on the luckiest roll, and on no other.
 #[test]
 fn a_far_out_of_band_sow_still_has_its_one_percent() {
     use crate::game_loop::skills::effects::gathering::apply_sow;
     use data::model::npc::Npc;
 
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    add_stackable_item(&mut world, 5016, 10);
-    inventory::add_inventory_item(&mut world, 100, 5016, 1);
-    add_sowable_mob(&mut world, 45001, 80);
-    {
-        let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
-        npc.seed_id = 5016;
-        npc.seeder_object_id = 100;
+    for (roll, sown) in [(0, true), (1, false)] {
+        let (mut world, _rx) = chamberlain_world();
+        world.cfg.general.allow_manor = true;
+        world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
+        add_stackable_item(&mut world, 5016, 10);
+        inventory::add_inventory_item(&mut world, 100, 5016, 1);
+        add_sowable_mob(&mut world, 45001, 80);
+        {
+            let npc = world.objects.get_component_mut::<Npc>(&NPC_OID).unwrap();
+            npc.seed_id = 5016;
+            npc.seeder_object_id = 100;
+        }
+        world.force_roll(roll);
+
+        apply_sow(&mut world, 100, NPC_OID);
+
+        assert_eq!(
+            world.objects.get_component::<Npc>(&NPC_OID).unwrap().seeded,
+            sown,
+            "roll {roll}"
+        );
+        assert_eq!(inv_count(&world, 5016), 0, "the seed is spent either way");
     }
-    world.force_roll(0);
-
-    apply_sow(&mut world, 100, NPC_OID);
-
-    assert!(world.objects.get_component::<Npc>(&NPC_OID).unwrap().seeded);
 }
 
 /// A dead level-`level` corpse at [`NPC_OID`] that player 100 (level 10) sowed

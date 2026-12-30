@@ -5,81 +5,18 @@
  * drawn as a gap, that game-only charts stay off the login server's tab, that
  * "Load older" really sends the server's cursor back, and that a search cut
  * short by its budget is presented as unfinished rather than as the end.
- *
- * Requires a built frontend (`bun run build`) and Google Chrome. Skips with a
- * clear message rather than failing when either is missing.
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Browser } from "playwright";
+import { describe, expect } from "bun:test";
 
-const DIST = new URL("../dist", import.meta.url).pathname;
-const distBuilt = await Bun.file(`${DIST}/index.html`).exists();
+import { type Call, type Stub, apiError, ok, openPage, see, textOf } from "./testutils/api";
+import { browserTest } from "./testutils/browser";
+import { ADMIN } from "./testutils/fixtures";
 
-let browser: Browser | null = null;
-let server: ReturnType<typeof Bun.serve> | null = null;
+const openAdmin = (path: string, stubs: Record<string, Stub>) =>
+  openPage(path, { account: ADMIN, viewport: { width: 1200, height: 1400 }, stubs });
 
-beforeAll(async () => {
-  if (!distBuilt) return;
-  const { chromium } = await import("playwright");
-  try {
-    browser = await chromium.launch({ channel: "chrome" });
-  } catch {
-    browser = null;
-    return;
-  }
-  server = Bun.serve({
-    port: 0,
-    async fetch(request) {
-      const url = new URL(request.url);
-      const path = url.pathname === "/" ? "/index.html" : url.pathname;
-      const file = Bun.file(DIST + path);
-      return new Response((await file.exists()) ? file : Bun.file(`${DIST}/index.html`));
-    },
-  });
-});
-
-afterAll(async () => {
-  await browser?.close();
-  server?.stop();
-});
-
-function skip(): boolean {
-  if (!distBuilt) {
-    console.warn("skipped: run `bun run build` first");
-    return true;
-  }
-  if (!browser || !server) {
-    console.warn("skipped: Google Chrome not available");
-    return true;
-  }
-  return false;
-}
-
-const ADMIN = { email: "admin@example.com", isVerified: true, isAdmin: true };
-
-type Handler = (url: URL) => unknown;
-
-/** Opens `path` with `/auth/me` as an admin and each other call answered by
- *  the first handler whose key the path ends with. Every API request URL is
- *  recorded, for asserting what the page asked for. */
-async function open(path: string, handlers: Record<string, Handler>) {
-  const page = await browser!.newPage({ viewport: { width: 1200, height: 1400 } });
-  const requests: URL[] = [];
-  await page.route("**/api/v1/**", (route) => {
-    const url = new URL(route.request().url());
-    requests.push(url);
-    const json = (status: number, body: unknown) =>
-      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (url.pathname.endsWith("/auth/me")) return json(200, ADMIN);
-    for (const [suffix, handler] of Object.entries(handlers)) {
-      if (url.pathname.endsWith(suffix)) return json(200, handler(url));
-    }
-    return json(404, { error: { code: "not_found", message: "unstubbed" } });
-  });
-  await page.goto(`http://localhost:${server!.port}${path}`, { waitUntil: "load" });
-  await page.waitForTimeout(500);
-  return { page, requests };
-}
+const SERIES = "GET /admin/monitor/series";
+const SEARCH = "GET /admin/logs/search";
 
 const SERVICES = {
   services: [
@@ -109,9 +46,9 @@ const SERVICES = {
 };
 
 /** Series over the requested range: 12 buckets with a two-bucket hole. */
-function series(url: URL) {
-  const from = Number(url.searchParams.get("from"));
-  const to = Number(url.searchParams.get("to"));
+function series({ query }: Call) {
+  const from = Number(query.get("from"));
+  const to = Number(query.get("to"));
   const bucketMs = 300_000;
   const ts: number[] = [];
   for (let t = Math.ceil(from / bucketMs) * bucketMs; t < to && ts.length < 12; t += bucketMs) {
@@ -152,103 +89,88 @@ function series(url: URL) {
   };
 }
 
+const openMonitor = () =>
+  openAdmin("/admin/monitor", {
+    "GET /admin/monitor/services": ok(SERVICES),
+    [SERIES]: (call) => ok(series(call)),
+  });
+
 describe("monitoring page", () => {
-  test("server cards, rates, and a hole in the data drawn as a hole", async () => {
-    if (skip()) return;
-    const { page, requests } = await open("/admin/monitor", {
-      "/admin/monitor/services": () => SERVICES,
-      "/admin/monitor/series": series,
-    });
-    const body = (await page.textContent("body")) ?? "";
-    const packetsPath = await page.evaluate(() => {
-      const panel = [...document.querySelectorAll("h3")].find((h) => h.textContent === "Packets");
-      return panel?.closest("div.p-4")?.querySelector("path")?.getAttribute("d") ?? "";
-    });
-    const titles = await page.$$eval("h3", (hs) => hs.map((h) => h.textContent));
-    await page.close();
+  browserTest("each server's tab has its own cards, rates and charts", async () => {
+    const { page, calls } = await openMonitor();
+    const asked = (service: string) =>
+      calls(SERIES).some((call) => call.query.get("service") === service);
+    const titles = page.locator("h3");
 
-    expect(body).toContain("Up 2h 5m");
-    expect(body).toContain("Down");
-    expect(body).toContain("Connection refused");
-    // 300 000 packets over a 300 s bucket is 1 000/s; CPU 30 s over 300 s is 10%.
-    expect(body).toContain("1k/s");
-    expect(body).toContain("10%");
-    // Mean tick: 6 000 000 µs over 3 000 ticks = 2 ms.
-    expect(body).toContain("2 ms");
+    const packets = page
+      .locator("div.p-4")
+      .filter({ has: page.getByRole("heading", { name: "Packets", exact: true }) })
+      .locator("svg path")
+      .first();
+    // Attached, not visible: a flat line has no height.
+    await packets.waitFor({ state: "attached" });
     // Two runs, not one line bridging the missing buckets.
-    expect(packetsPath.match(/M/g)?.length).toBe(2);
-    expect(titles).toContain("Game loop — mean tick (budget 100 ms)");
-    expect(requests.some((u) => u.searchParams.get("service") === "game_server")).toBe(true);
-  });
+    expect((await packets.getAttribute("d"))?.match(/M/g)).toHaveLength(2);
 
-  test("the login server tab drops game-only charts and asks for the login server", async () => {
-    if (skip()) return;
-    const { page, requests } = await open("/admin/monitor", {
-      "/admin/monitor/services": () => SERVICES,
-      "/admin/monitor/series": series,
-    });
+    await see(page, "Up 2h 5m");
+    const game = await textOf(page);
+    expect(game).toContain("Down");
+    expect(game).toContain("Connection refused");
+    // 300 000 packets over a 300 s bucket is 1 000/s; CPU 30 s over 300 s is 10%.
+    expect(game).toContain("1k/s");
+    expect(game).toContain("10%");
+    // Mean tick: 6 000 000 µs over 3 000 ticks = 2 ms.
+    expect(game).toContain("2 ms");
+    expect(game).toContain("Character select");
+    expect(game).toContain("Heap");
+    const gameTitles = await titles.allTextContents();
+    expect(gameTitles).toContain("Game loop — mean tick (budget 100 ms)");
+    expect(gameTitles).toContain("Players in world");
+    expect(asked("game_server")).toBe(true);
+    expect(asked("login_server")).toBe(false);
+
     await page.getByRole("tab", { name: "Login server" }).click();
-    await page.waitForTimeout(400);
-    const titles = await page.$$eval("h3", (hs) => hs.map((h) => h.textContent ?? ""));
-    const legend = (await page.textContent("main")) ?? "";
-    await page.close();
-
-    expect(requests.some((u) => u.searchParams.get("service") === "login_server")).toBe(true);
-    expect(titles.some((t) => t.startsWith("Game loop"))).toBe(false);
-    expect(titles).not.toContain("Players in world");
-    expect(legend).not.toContain("Character select");
-    expect(legend).not.toContain("Heap");
-    expect(legend).toContain("Handshaking");
-    expect(legend).toContain("Logged in");
+    await see(page, "Handshaking");
+    expect(asked("login_server")).toBe(true);
+    const loginTitles = await titles.allTextContents();
+    expect(loginTitles).toContain("Packets");
+    expect(loginTitles.filter((title) => title.startsWith("Game loop"))).toEqual([]);
+    expect(loginTitles).not.toContain("Players in world");
+    const login = await textOf(page, "main");
+    expect(login).toContain("Logged in");
+    expect(login).not.toContain("Character select");
+    expect(login).not.toContain("Heap");
   });
 
-  test("a legend entry explains its line on hover and on keyboard focus", async () => {
-    if (skip()) return;
-    const { page } = await open("/admin/monitor", {
-      "/admin/monitor/services": () => SERVICES,
-      "/admin/monitor/series": series,
-    });
+  browserTest("a legend entry explains its line on hover and on keyboard focus", async () => {
+    const { page } = await openMonitor();
     const tip = page.getByRole("tooltip");
+    const entry = (text: string) => page.getByRole("listitem").filter({ hasText: text });
+    await entry("Character select").waitFor();
     expect(await tip.count()).toBe(0);
 
-    await page.getByRole("listitem").filter({ hasText: "Character select" }).hover();
-    const hovered = (await tip.textContent()) ?? "";
+    await entry("Character select").hover();
+    await see(tip, "character-selection screen");
     await page.mouse.move(0, 0);
-    const afterLeave = await tip.count();
+    await tip.waitFor({ state: "detached" });
 
-    await page.getByRole("listitem").filter({ hasText: "Offline shops" }).focus();
-    const focused = (await tip.textContent()) ?? "";
-    await page.close();
-
-    expect(hovered).toContain("character-selection screen");
-    expect(afterLeave).toBe(0);
-    expect(focused).toContain("unattended private stores");
+    await entry("Offline shops").focus();
+    await see(tip, "unattended private stores");
   });
 
-  test("monitoring disabled server-side says so instead of showing empty charts", async () => {
-    if (skip()) return;
-    const page = await browser!.newPage();
-    await page.route("**/api/v1/**", (route) => {
-      const url = new URL(route.request().url());
-      if (url.pathname.endsWith("/auth/me"))
-        return route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(ADMIN),
-        });
-      return route.fulfill({
-        status: 503,
-        contentType: "application/json",
-        body: JSON.stringify({
-          error: { code: "unavailable", message: "server monitoring is disabled" },
-        }),
-      });
+  browserTest("monitoring disabled server-side says so instead of showing charts", async () => {
+    const disabled = apiError("unavailable", 503);
+    const { page } = await openAdmin("/admin/monitor", {
+      "GET /admin/monitor/services": disabled,
+      [SERIES]: disabled,
     });
-    await page.goto(`http://localhost:${server!.port}/admin/monitor`, { waitUntil: "load" });
-    await page.waitForTimeout(1500);
-    const body = (await page.textContent("body")) ?? "";
-    await page.close();
-    expect(body).toContain("monitoring is disabled");
+    // One for the servers' state and one in place of the charts.
+    const alerts = page.getByRole("alert");
+    await alerts.nth(1).waitFor();
+    for (const alert of await alerts.allTextContents()) {
+      expect(alert).toContain("MonitorTargets is empty");
+    }
+    expect(await page.locator("h3").count()).toBe(0);
   });
 });
 
@@ -280,13 +202,12 @@ function hit(i: number) {
 }
 
 describe("logs page", () => {
-  test("searches with the chosen filters, pages with the cursor, and flags truncation", async () => {
-    if (skip()) return;
-    const { page, requests } = await open("/admin/logs", {
-      "/admin/logs/streams": () => STREAMS,
-      "/admin/logs/search": (url) =>
-        url.searchParams.get("cursor") === "page2"
-          ? {
+  browserTest("searches with the filters, pages with the cursor, flags truncation", async () => {
+    const { page, calls } = await openAdmin("/admin/logs", {
+      "GET /admin/logs/streams": ok(STREAMS),
+      [SEARCH]: ({ query }) =>
+        query.get("cursor") === "page2"
+          ? ok({
               hits: [hit(3)],
               cursor: "page3",
               stopped: "maxBytes",
@@ -294,8 +215,8 @@ describe("logs page", () => {
               scannedBytes: 1024,
               filesScanned: ["game_server.2026-08-13.json"],
               skippedOversized: 0,
-            }
-          : {
+            })
+          : ok({
               hits: [hit(1), hit(2)],
               cursor: "page2",
               stopped: "limit",
@@ -303,42 +224,42 @@ describe("logs page", () => {
               scannedBytes: 2048,
               filesScanned: ["game_server.2026-08-14.json"],
               skippedOversized: 0,
-            },
+            }),
     });
+    await see(page, "every search is recorded");
 
     await page.getByLabel("Text (case-insensitive)").fill("kaboom");
     await page.getByLabel("Minimum level").selectOption("warn");
     await page.getByRole("button", { name: "Search" }).click();
-    await page.waitForTimeout(400);
-    const firstPage = (await page.textContent("main")) ?? "";
-    await page.getByRole("button", { name: "Load older" }).click();
-    await page.waitForTimeout(400);
-    const afterOlder = (await page.textContent("main")) ?? "";
-    const keepSearching = await page.getByRole("button", { name: "Keep searching" }).count();
-    await page.close();
+    await see(page, "event 1");
+    const firstPage = await textOf(page, "main");
+    expect(firstPage).toContain("span=");
+    // "limit" only ends a page: nothing was left unsearched.
+    expect(firstPage).not.toContain("have not been searched yet");
 
-    const searches = requests.filter((u) => u.pathname.endsWith("/admin/logs/search"));
-    expect(searches.length).toBe(2);
-    const first = searches[0]!.searchParams;
+    await page.getByRole("button", { name: "Load older" }).click();
+    await see(page, "event 3");
+    const both = await textOf(page, "main");
+    expect(both.indexOf("event 2")).toBeGreaterThan(-1);
+    expect(both.indexOf("event 2")).toBeLessThan(both.indexOf("event 3"));
+    expect(both).toContain("older lines have not been searched yet");
+    expect(await page.getByRole("button", { name: "Keep searching" }).count()).toBe(1);
+
+    const searches = calls(SEARCH).map((call) => call.query);
+    expect(searches).toHaveLength(2);
+    const first = searches[0]!;
     expect(first.get("service")).toBe("game_server");
     expect(first.get("stream")).toBe("diagnostic");
     expect(first.get("q")).toBe("kaboom");
     expect(first.get("level")).toBe("warn");
     expect(Number(first.get("to")) - Number(first.get("from"))).toBe(86_400_000);
-    expect(searches[1]!.searchParams.get("cursor")).toBe("page2");
-
-    expect(firstPage).toContain("every search is recorded");
-    expect(firstPage).toContain("event 1");
-    expect(firstPage).toContain("span=");
-    expect(afterOlder.indexOf("event 2")).toBeLessThan(afterOlder.indexOf("event 3"));
-    expect(afterOlder).toContain("older lines have not been searched yet");
-    expect(keepSearching).toBe(1);
+    expect(first.has("cursor")).toBe(false);
+    expect(searches[1]!.get("cursor")).toBe("page2");
   });
 
-  test("a server that did not answer is named, not silently missing", async () => {
-    if (skip()) return;
-    const { page } = await open("/admin/logs", {
-      "/admin/logs/streams": () => ({
+  browserTest("a server that did not answer is named, not silently missing", async () => {
+    const { page } = await openAdmin("/admin/logs", {
+      "GET /admin/logs/streams": ok({
         streams: STREAMS.streams.filter((s) => s.service === "game_server"),
         sources: [
           { service: "game_server", up: true, error: null },
@@ -346,19 +267,16 @@ describe("logs page", () => {
         ],
       }),
     });
-    await page.waitForTimeout(300);
-    const status = (await page.textContent("main")) ?? "";
-    await page.close();
-    expect(status).toContain("Login server did not answer");
-    expect(status).toContain("Connection refused");
-    expect(status).not.toContain("Game server did not answer");
+    const note = await page.getByRole("status").innerText();
+    expect(note).toContain("Login server did not answer");
+    expect(note).toContain("Connection refused");
+    expect(note).not.toContain("Game server");
   });
 
-  test("audit streams disable the level filter and never send one", async () => {
-    if (skip()) return;
-    const { page, requests } = await open("/admin/logs", {
-      "/admin/logs/streams": () => STREAMS,
-      "/admin/logs/search": () => ({
+  browserTest("audit streams disable the level filter and never send one", async () => {
+    const { page, calls } = await openAdmin("/admin/logs", {
+      "GET /admin/logs/streams": ok(STREAMS),
+      [SEARCH]: ok({
         hits: [],
         cursor: null,
         stopped: null,
@@ -368,49 +286,47 @@ describe("logs page", () => {
         skippedOversized: 0,
       }),
     });
-    await page.getByLabel("Minimum level").selectOption("error");
+    const level = page.getByLabel("Minimum level");
+    await level.selectOption("error");
+    expect(await level.isDisabled()).toBe(false);
     await page.getByLabel("Log", { exact: true }).selectOption("audit:chat");
-    const disabled = await page.getByLabel("Minimum level").isDisabled();
     await page.getByRole("button", { name: "Search" }).click();
-    await page.waitForTimeout(400);
-    const body = (await page.textContent("main")) ?? "";
-    await page.close();
+    await see(page, "No matching lines");
 
-    expect(disabled).toBe(true);
-    const search = requests.find((u) => u.pathname.endsWith("/admin/logs/search"))!;
-    expect(search.searchParams.get("stream")).toBe("audit:chat");
-    expect(search.searchParams.has("level")).toBe(false);
-    expect(body).toContain("No matching lines");
+    expect(await level.isDisabled()).toBe(true);
+    expect(calls(SEARCH)).toHaveLength(1);
+    const { query } = calls(SEARCH)[0]!;
+    expect(query.get("stream")).toBe("audit:chat");
+    expect(query.has("level")).toBe(false);
   });
 
-  test("the admin tabs mark the current section, including account detail pages", async () => {
-    if (skip()) return;
-    const current = async (path: string) => {
-      const { page } = await open(path, {
-        "/admin/logs/streams": () => STREAMS,
-        "/admin/accounts/bob%40example.com": () => ({
-          master: {
-            email: "bob@example.com",
-            isVerified: true,
-            accessLevel: 0,
-            createdTime: "2026-08-01 10:00:00",
-            lastActive: 0,
-            gameAccounts: 0,
-            characters: 0,
-          },
-          gameAccounts: [],
-          characters: [],
-        }),
-      });
-      const tabs = await page.$$eval(
-        'nav[aria-label="Admin sections"] [aria-current="page"]',
-        (as) => as.map((a) => a.textContent),
-      );
-      await page.close();
-      return tabs;
+  browserTest("the admin tabs mark the current section, with its detail pages", async () => {
+    const stubs = {
+      "GET /admin/logs/streams": ok(STREAMS),
+      "GET /admin/accounts/bob@example.com": ok({
+        master: {
+          email: "bob@example.com",
+          isVerified: true,
+          accessLevel: 0,
+          createdTime: "2026-08-01 10:00:00",
+          lastActive: 0,
+          gameAccounts: 0,
+          characters: 0,
+        },
+        gameAccounts: [],
+        characters: [],
+      }),
     };
-    expect(await current("/admin/logs")).toEqual(["Logs"]);
-    // Not a prefix of /admin/accounts/…, yet still the Accounts section.
-    expect(await current("/admin/accounts/bob%40example.com")).toEqual(["Accounts"]);
+    for (const [path, section] of [
+      ["/admin/logs", "Logs"],
+      // Not a prefix of /admin/accounts/…, yet still the Accounts section.
+      ["/admin/accounts/bob%40example.com", "Accounts"],
+    ] as const) {
+      const { page } = await openAdmin(path, stubs);
+      const nav = page.getByRole("navigation", { name: "Admin sections" });
+      await nav.waitFor();
+      const current = await nav.locator('[aria-current="page"]').allTextContents();
+      expect(current, path).toEqual([section]);
+    }
   });
 });

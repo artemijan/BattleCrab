@@ -93,13 +93,12 @@ mod tests {
     }
 
     #[test]
-    fn rss_is_either_unavailable_or_plausible() {
-        // Passes on both macOS (None) and Linux (a real number).
-        if let Some(bytes) = rss_bytes() {
-            assert!(
-                bytes > 1024 * 1024,
-                "RSS of {bytes} bytes is implausibly small"
-            );
-        }
+    #[cfg_attr(not(target_os = "linux"), ignore = "memory is only read on Linux")]
+    fn rss_is_a_plausible_number_of_bytes() {
+        let bytes = rss_bytes().expect("/proc/self/statm");
+        assert!(
+            bytes > 1024 * 1024,
+            "RSS of {bytes} bytes is implausibly small"
+        );
     }
 }

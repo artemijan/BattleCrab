@@ -1036,19 +1036,41 @@ fn monument_hero_claims_rewards() {
     drain(&mut rx);
 }
 
-/// **A non-hero is refused the hero rewards** — the circlet menu serves the
-/// "not a hero" page and grants nothing.
+/// **A non-hero is refused the hero rewards** — the weapon and the circlet
+/// buttons each serve their "not a hero" page and grant nothing.
 #[test]
 fn monument_non_hero_is_refused() {
     let (mut world, _db, _l, mut rx) = monument_world();
     // Not pushed into `olympiad.heroes` → not a hero.
-    add_quest_items(&mut world, &[(30392, "Infinity Shaper", false)]);
+    add_quest_items(
+        &mut world,
+        &[
+            (30392, "Infinity Shaper", false),
+            (6842, "Hero Circlet", false),
+        ],
+    );
+    let page = |file: &str| {
+        dist_page(
+            &format!("data/scripts/ai/others/MonumentOfHeroes/MonumentOfHeroes-{file}.html"),
+            701,
+        )
+    };
+    drain(&mut rx);
+
     handle_request_bypass_to_server(
         &mut world,
         1,
         &bypass_body("npc_701_Script MonumentOfHeroes give_30392"),
     );
     assert_eq!(inv_count(&world, 30392), 0, "F259: no weapon either");
+    drain(&mut rx);
+
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body("npc_701_Script MonumentOfHeroes heroWeapon"),
+    );
+    assert_eq!(any_html(&mut rx), page("weaponNo"));
 
     handle_request_bypass_to_server(
         &mut world,
@@ -1056,14 +1078,7 @@ fn monument_non_hero_is_refused() {
         &bypass_body("npc_701_Script MonumentOfHeroes heroCirclet"),
     );
     assert_eq!(inv_count(&world, 6842), 0, "a non-hero gets no circlet");
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("a page was served");
-    assert!(
-        html.contains("circletNo") || !html.is_empty(),
-        "the not-a-hero circlet page is served"
-    );
+    assert_eq!(any_html(&mut rx), page("circletNo"));
 }
 
 // ---------------------------------------------------------------------------
@@ -1186,14 +1201,15 @@ fn monument_hero_list_sends_ex_hero_list() {
         .into_iter()
         .find(|p| is_ex(p, 0x7A))
         .expect("ExHeroList (0xFE 0x7A) was sent");
-    // Layout: opcode(1) + subop(2) → the hero count at offset 3.
-    let count = i32::from_le_bytes(pkt[3..7].try_into().unwrap());
-    assert_eq!(count, 1, "one hero is listed");
-    // The name is written UTF-16LE, so 'A' (0x41 0x00) appears in the row.
-    assert!(
-        pkt.windows(2).any(|w| w == [0x41, 0x00]),
-        "the hero's name is in the packet"
-    );
+    let mut r = commons::network::PacketReader::new(&pkt[3..]);
+    assert_eq!(r.read_i32(), Some(1), "one hero is listed");
+    assert_eq!(r.read_string().as_deref(), Some("Aragorn"));
+    assert_eq!(r.read_i32(), Some(88), "the class");
+    assert_eq!(r.read_string().as_deref(), Some(""), "no clan");
+    assert_eq!(r.read_i32(), Some(0), "no clan crest");
+    assert_eq!(r.read_string().as_deref(), Some(""), "no alliance");
+    assert_eq!(r.read_i32(), Some(0), "no alliance crest");
+    assert_eq!(r.read_i32(), Some(3), "how many times a hero");
 }
 
 #[test]
@@ -1227,17 +1243,16 @@ fn hero_diary_window_renders_with_the_deed_list() {
     crate::game_loop::olympiad::show_hero_diary(&mut world, 1, "?class=88&page=1");
 
     let pkts = drain(&mut rx);
-    // An NpcHtmlMessage went out carrying the hero's name (UTF-16LE 'A').
-    assert!(
-        pkts.iter().any(|p| p.windows(2).any(|w| w == [0x41, 0x00])),
-        "the diary window was sent with the hero name"
-    );
-    // Java's `new NpcHtmlMessage()`: no NPC object id.
-    let html = pkts
+    let pkt = pkts
         .iter()
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
         .expect("the diary page");
-    assert_eq!(&html[1..5], &[0, 0, 0, 0]);
+    // Java's `new NpcHtmlMessage()`: no NPC object id.
+    assert_eq!(&pkt[1..5], &[0, 0, 0, 0]);
+    let html = decode_npc_html(pkt).unwrap();
+    for text in ["Aragorn", "For Gondor", "Gained Hero status"] {
+        assert!(html.contains(text), "{text}: {html}");
+    }
 
     // The hero's words are text: no button, and no page token filled in.
     world.olympiad.hero_info.get_mut(&100).unwrap().message =
@@ -1458,28 +1473,29 @@ fn the_round_length_follows_the_configured_period() {
 /// `OlympiadMaxWeeklyMatches`.** Both were constants in `model::olympiad`.
 #[test]
 fn start_points_and_weekly_cap_follow_the_config() {
-    use data::model::olympiad::NobleStats;
-    let n = NobleStats::fresh(2, "N".into(), 42);
-    assert_eq!(
-        n.points, 42,
-        "the record is created with the configured points"
-    );
+    let (mut world, _tx, _db, _l) = test_world();
+    world.cfg.olympiad.start_points = 42;
+    world.cfg.olympiad.max_weekly_matches = 2;
+    open_games(&mut world);
+    let mut rx = make_noble(&mut world, 1, 100);
 
-    let mut state = model::olympiad::OlympiadState::default();
-    state
-        .nobles
-        .insert(700, NobleStats::fresh(2, "N".into(), 10));
-    state.nobles.get_mut(&700).unwrap().comp_done_week = 4;
-    assert_eq!(
-        state.remaining_weekly_matches(700, 30),
-        26,
-        "the shipped cap of 30"
-    );
-    assert_eq!(
-        state.remaining_weekly_matches(700, 5),
-        1,
-        "and it is the caller's number, not a constant"
-    );
+    let registers_after = |world: &mut World, matches_done: i32| {
+        if let Some(noble) = world.olympiad.nobles.get_mut(&100) {
+            noble.comp_done_week = matches_done;
+        }
+        let taken = crate::game_loop::olympiad::register(world, 100, CompetitionType::NonClassed);
+        world.olympiad.remove_registration(100);
+        taken
+    };
+    assert!(registers_after(&mut world, 0));
+    assert_eq!(world.olympiad.nobles[&100].points, 42);
+    assert!(registers_after(&mut world, 1), "one of the two is left");
+    drain(&mut rx);
+    assert!(!registers_after(&mut world, 2), "both are fought");
+    assert!(got_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THE_MAXIMUM_MATCHES_YOU_CAN_PARTICIPATE_IN_1_WEEK_IS_30
+    ));
 }
 
 /// R12b: `Hero.computeNewHeroes` takes the old hero's hero items — worn ones

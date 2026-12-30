@@ -456,7 +456,7 @@ fn the_coliseum_pages_and_teleports() {
     let (mut world, _, who, mut rx, curator) = coliseum();
     for (command, word) in [
         ("listTeams 1", "1. (Participating Team: Team)"),
-        ("bestTeam 1", "html"),
+        ("bestTeam 1", "No team currently has consecutive wins."),
         ("Chat 0", "Arena Manager"),
     ] {
         drain(&mut rx[0]);
@@ -481,6 +481,17 @@ fn the_coliseum_pages_and_teleports() {
             "{command}: {pages:?}"
         );
     }
+    world
+        .events
+        .underground_coliseum
+        .best_teams
+        .insert(1, ("Aces".to_string(), 7));
+    press(&mut world, 1, who[0], curator, "bestTeam 1");
+    let page = served_html(&mut rx[0]).unwrap();
+    assert!(
+        page.contains("The greatest team has 7 consecutive wins and it is called Aces."),
+        "{page}"
+    );
     let helper = spawn_npc_at(&mut world, 32491, -81_896, -49_589, -10_352, 0).unwrap();
     press(&mut world, 1, who[0], helper, "coliseum 4");
     assert!((pos_of(&world, who[0]).unwrap().0 + 79_250).abs() < 200);

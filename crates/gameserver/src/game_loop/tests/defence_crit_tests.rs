@@ -13,8 +13,6 @@ use data::model::formulas::physical::calc_auto_attack_crit;
 use data::model::movement::Position;
 use data::model::stats::Stat;
 
-const DIST: &str = data::DIST_GAME;
-
 /// `MaxPCritRate`'s default.
 const CAP: f64 = 500.0;
 
@@ -115,45 +113,63 @@ fn real_dist_carriers_parse() {
     );
 }
 
-/// Light Armor Mastery is **armor-conditioned** — Java gates it on
-/// `<armorType>LIGHT</armorType>`, and this port folds conditioned passives
-/// only when the gear matches. So a naked character correctly gets *nothing*,
-/// and the modifier has to be checked at the parsed-effect level instead.
-///
-/// (My first version of this test expected it to fold with no armour equipped
-/// and failed — the gate is right, the expectation was not.)
+/// Light Armor Mastery's shape: a passive whose defence-crit modifier Java
+/// gates on `<armorType>LIGHT</armorType>`. It folds only while the matching
+/// armour is worn, not on a naked character nor under heavy armour.
 #[test]
-fn light_armor_mastery_is_armor_conditioned() {
-    let skills = dist::skills_owned();
-    let effect = skills
-        .get(233, 1)
-        .expect("Light Armor Mastery loads")
-        .stat_modifier_effects()
-        .into_iter()
-        .find(|m| m.stat == Stat::DefenceCriticalRate)
-        .expect("it carries the defence-crit modifier");
+fn an_armor_conditioned_passive_folds_only_with_that_armor() {
+    use data::item_data::kinds::{ArmorType, ItemKind};
+    use data::model::inventory::PaperdollSlot;
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    const MASTERY: i32 = 90_233;
+    const LIGHT_SUIT: i32 = 90_601;
+    const HEAVY_SUIT: i32 = 90_602;
 
-    assert_eq!(effect.amount, 15.0);
-    assert_ne!(effect.armor_condition, 0, "gated on wearing light armour");
-
-    // A naked character gets no modifier at all — the gate doing its job.
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
+    data.skill_data.insert_for_test(Skill {
+        id: MASTERY,
+        name: "Test Light Mastery".into(),
+        operate_type: OperateType::Passive,
+        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+            stat: Stat::DefenceCriticalRate,
+            amount: 15.0,
+            armor_condition: ArmorType::Light.mask_bit(),
+            ..test_stat_modifier_effect()
+        })],
+        ..Default::default()
+    });
+    for (item_id, armor_type) in [
+        (LIGHT_SUIT, ArmorType::Light),
+        (HEAVY_SUIT, ArmorType::Heavy),
+    ] {
+        data.item_data
+            .insert_for_test(data::item_data::template::ItemTemplate {
+                item_id,
+                name: "Test Suit".into(),
+                kind: ItemKind::Armor,
+                body_part: data::item_data::SLOT_FULL_ARMOR,
+                ..data::item_data::template::ItemTemplate::for_test()
+            });
+        data.item_data.set_armor_type_for_test(item_id, armor_type);
+    }
 
-    let mut chr = dummy_char(9702, "Light");
-    chr.skills = vec![(233, 1, 0)];
-    let bundle = Player::from_char(&world.data, &chr);
-    assert_eq!(
-        bundle.stat_modifiers.mul.get(&Stat::DefenceCriticalRate),
-        None,
-        "no light armour equipped, so the passive contributes nothing"
-    );
+    let folded = |suit: Option<i32>| {
+        let mut chr = dummy_char(9702, "Light");
+        chr.skills = vec![(MASTERY, 1, 0)];
+        chr.items = suit
+            .map(|id| item_row(9703, id, 1, PaperdollSlot::Chest))
+            .into_iter()
+            .collect();
+        Player::from_char(&data, &chr)
+            .stat_modifiers
+            .mul
+            .get(&Stat::DefenceCriticalRate)
+            .copied()
+    };
+    assert_eq!(folded(None), None, "naked");
+    assert_eq!(folded(Some(HEAVY_SUIT)), None, "heavy armour");
+    let light = folded(Some(LIGHT_SUIT)).expect("light armour lets it fold");
+    assert!((light - 1.15).abs() < 1e-9, "+15% (got {light})");
 }
 
 /// Pa'agrio's Eye 1364 is **not** armor-conditioned, so it folds

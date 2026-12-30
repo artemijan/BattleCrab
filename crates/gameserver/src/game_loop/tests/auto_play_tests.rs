@@ -308,7 +308,7 @@ fn ignored_loot_is_left_on_the_ground() {
 // ---------------------------------------------------------------------------
 
 use data::model::components::player::AutoUseSettings;
-use data::model::components::skills::{Buffs, SkillBook};
+use data::model::components::skills::SkillBook;
 use data::model::inventory::Inventory;
 
 const SHOT: i32 = 1835;
@@ -434,7 +434,7 @@ fn the_potion_drinks_below_the_threshold() {
 }
 
 /// A peace zone stops supply items **and** buffs (Java's "fixes start area
-/// issue" break in the buff loop).
+/// issue" break in the buff loop); outside it the same pass does both.
 #[test]
 fn a_peace_zone_stops_items_and_buffs() {
     let (mut world, _rx) = use_world();
@@ -442,6 +442,10 @@ fn a_peace_zone_stops_items_and_buffs() {
     world.data.skill_data.insert_for_test(Skill {
         id: BUFF_SKILL,
         name: "Wind Walk".into(),
+        abnormal_time: 600,
+        effects: vec![model::skill::effects::SkillEffect::StatModifier(
+            test_stat_modifier_effect(),
+        )],
         ..Default::default()
     });
     world
@@ -465,43 +469,65 @@ fn a_peace_zone_stops_items_and_buffs() {
         .unwrap()
         .mask |= data::zone_data::ZoneKind::Peace.bit();
 
-    use_items::tick(&mut world);
-    assert_eq!(
+    let shots = |world: &World| {
         world
             .objects
             .get_component::<Inventory>(&PLAYER)
-            .map_or(0, |i| i.count_of(SHOT)),
-        2,
-        "no shots in town"
-    );
+            .map_or(0, |i| i.count_of(SHOT))
+    };
+    let buffing = |world: &World| {
+        world.objects.has_component::<Casting>(&PLAYER)
+            || all_buff_ids(world, PLAYER).contains(&BUFF_SKILL)
+    };
+
+    use_items::tick(&mut world);
+    assert_eq!(shots(&world), 2, "no shots in town");
+    assert!(!buffing(&world), "nor buffs");
+
+    world
+        .objects
+        .get_component_mut::<model::components::space::ZoneFlags>(&PLAYER)
+        .unwrap()
+        .mask &= !data::zone_data::ZoneKind::Peace.bit();
+    use_items::tick(&mut world);
+    assert_eq!(shots(&world), 1, "a shot outside");
+    // The buff is cast on this pass or, behind the shot, on one of the next.
+    for _ in 0..20 {
+        advance_ticks(&mut world, 5);
+        use_items::tick(&mut world);
+    }
     assert!(
-        !world.objects.has_component::<Casting>(&PLAYER)
-            && world
-                .objects
-                .get_component::<Buffs>(&PLAYER)
-                .is_none_or(|b| b.0.is_empty()),
-        "nor buffs"
+        all_buff_ids(&world, PLAYER).contains(&BUFF_SKILL),
+        "and the buff"
     );
 }
 
-/// A buff already up is skipped, and a skill the player has forgotten leaves
-/// the list.
+/// A skill the player has forgotten leaves its list, buff or attack; a known
+/// one stays.
 #[test]
-fn a_running_buff_is_skipped_and_unknown_skills_forgotten() {
+fn unknown_skills_are_forgotten() {
+    const KNOWN_BUFF: i32 = 1068;
+    const KNOWN_ATTACK: i32 = 16;
     let (mut world, _rx) = use_world();
+    let book = world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap();
+    book.0.insert(KNOWN_BUFF, 1);
+    book.0.insert(KNOWN_ATTACK, 1);
     set(&mut world, |s| s.active = true);
     world.objects.add_components(
         &PLAYER,
         AutoUseSettings {
-            buffs: vec![BUFF_SKILL],
-            skills: vec![ATTACK_SKILL],
+            buffs: vec![BUFF_SKILL, KNOWN_BUFF],
+            skills: vec![ATTACK_SKILL, KNOWN_ATTACK],
             ..Default::default()
         },
     );
 
-    // Neither skill is known → both lists self-clean.
     use_items::tick(&mut world);
-    assert!(auto_use(&world).buffs.is_empty(), "unknown buff forgotten");
+    assert_eq!(auto_use(&world).buffs, [KNOWN_BUFF]);
+    assert_eq!(auto_use(&world).skills, [KNOWN_ATTACK]);
 }
 
 fn play(world: &mut World, text: &str) {

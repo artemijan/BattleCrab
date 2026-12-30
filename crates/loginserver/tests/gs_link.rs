@@ -7,7 +7,10 @@ mod common;
 
 use std::time::Duration;
 
-use common::{HandshakedClient, login, start_server, start_server_with, test_config};
+use common::{
+    HandshakedClient, TestServer, login, start_server, start_server_with, test_config,
+    wait_for_player_in_game, wait_until,
+};
 use commons::crypt::NewCrypt;
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
 use loginserver::context::Timeouts;
@@ -39,27 +42,39 @@ impl SimGameServer {
     }
 }
 
+/// Connects and reads `InitLS`: the link and the login server's RSA modulus. A
+/// connection hung up on at once is tried again, since the login server gives a
+/// closed link's slot back just after it closes the socket.
+async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint) {
+    for _ in 0..200 {
+        let (read, write) = TcpStream::connect(gs_addr).await.unwrap().into_split();
+        let mut gs = SimGameServer {
+            read,
+            write,
+            crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
+        };
+        let Some(init) = gs.recv().await else {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+            continue;
+        };
+        // Protocol rev + RSA modulus (BigInteger.toByteArray()).
+        let mut r = PacketReader::new(&init);
+        assert_eq!(r.read_u8().unwrap(), 0x00, "InitLS opcode");
+        assert_eq!(r.read_i32().unwrap(), 0x0106, "protocol rev");
+        let key_len = r.read_i32().unwrap() as usize;
+        let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
+        return (gs, modulus);
+    }
+    panic!("no InitLS: the login server refuses every connection");
+}
+
 /// Connect + key exchange + GameServerAuth, exactly like `LoginServerThread`.
 async fn register_game_server(
     gs_addr: std::net::SocketAddr,
     desired_id: u8,
     port: u16,
 ) -> SimGameServer {
-    let stream = TcpStream::connect(gs_addr).await.unwrap();
-    let (read, write) = stream.into_split();
-    let mut gs = SimGameServer {
-        read,
-        write,
-        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
-    };
-
-    // InitLS: protocol rev + RSA modulus (BigInteger.toByteArray()).
-    let init = gs.recv().await.expect("no InitLS");
-    let mut r = PacketReader::new(&init);
-    assert_eq!(r.read_u8().unwrap(), 0x00, "InitLS opcode");
-    assert_eq!(r.read_i32().unwrap(), 0x0106, "protocol rev");
-    let key_len = r.read_i32().unwrap() as usize;
-    let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
+    let (mut gs, modulus) = open_link(gs_addr).await;
 
     // BlowFishKey: RSA-encrypt a fresh 16-byte key into a 64-byte block.
     let mut new_key = [0u8; 16];
@@ -107,13 +122,19 @@ async fn register_game_server(
     gs
 }
 
-async fn set_status_normal(gs: &mut SimGameServer) {
+/// Reports game server 1 as open to everybody, and waits until it counts.
+async fn set_status_normal(server: &TestServer, gs: &mut SimGameServer) {
     let mut w = PacketWriter::new();
     w.write_u8(0x06);
     w.write_i32(1);
     w.write_i32(0x01); // SERVER_LIST_STATUS
     w.write_i32(0x02); // STATUS_NORMAL
     gs.send(w.into_bytes()).await;
+    wait_until("the server is up", async || {
+        let list = server.controller.server_list_data("127.0.0.1".into(), 0);
+        list.await[0].up
+    })
+    .await;
 }
 
 /// Server list, then server 1 → `PlayOk`. Returns the session key, the loginOk
@@ -145,8 +166,7 @@ async fn select_server(client: &mut HandshakedClient, login_ok: &[u8]) -> [i32; 
 async fn full_end_to_end_login_through_gs() {
     let server = start_server(test_config()).await;
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-    set_status_normal(&mut gs).await;
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await; // let status apply
+    set_status_normal(&server, &mut gs).await;
 
     // Client logs in and requests the server list.
     let (mut client, reply) = login(server.addr, "player1", "pw").await;
@@ -214,8 +234,7 @@ async fn mixed_case_account_authenticates_at_game_server() {
     // mixed-case login never reaches character selection.
     let server = start_server(test_config()).await;
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-    set_status_normal(&mut gs).await;
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    set_status_normal(&server, &mut gs).await;
 
     // Log in with a mixed-case username.
     let (mut client, reply) = login(server.addr, "TestUser", "pw").await;
@@ -283,7 +302,7 @@ async fn account_on_gs_gets_kicked_on_relogin() {
     w.write_i16(1);
     w.write_string("dualgs");
     gs.send(w.into_bytes()).await;
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    wait_for_player_in_game(&server).await;
 
     // Account exists (create via first login on another name path): create directly.
     let (_c, reply) = login(server.addr, "dualgs", "pw").await;
@@ -355,19 +374,7 @@ async fn wrong_hexid_rejected() {
 /// Connect and send `key` as the session Blowfish key, the first half of the
 /// handshake. The link still uses the static key afterwards.
 async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
-    let stream = TcpStream::connect(gs_addr).await.unwrap();
-    let (read, write) = stream.into_split();
-    let mut gs = SimGameServer {
-        read,
-        write,
-        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
-    };
-    let init = gs.recv().await.expect("no InitLS");
-    let mut r = PacketReader::new(&init);
-    r.read_u8();
-    r.read_i32();
-    let key_len = r.read_i32().unwrap() as usize;
-    let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
+    let (mut gs, modulus) = open_link(gs_addr).await;
 
     let c = BigUint::from_bytes_be(key).modpow(&BigUint::from(65537u32), &modulus);
     let cb = c.to_bytes_be();
@@ -406,8 +413,6 @@ async fn a_key_of_a_bad_length_is_refused_and_frees_the_slot() {
     for len in [3, 60] {
         let mut gs = connect_with_key(server.gs_addr, &vec![0x11; len]).await;
         assert_not_authed(&mut gs, &format!("a key of {len} bytes")).await;
-        // The slot is given back just after the socket closes.
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     register_game_server(server.gs_addr, 1, 7777).await;
 }
@@ -462,7 +467,10 @@ async fn a_forged_list_length_does_not_lock_the_server_out() {
         let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
         gs.send(forged).await;
         assert!(gs.recv().await.is_none(), "the link is closed");
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        wait_until("the server is unlinked", async || {
+            !server.controller.status_snapshot().await[0].up
+        })
+        .await;
     }
     register_game_server(server.gs_addr, 1, 7777).await;
 }
@@ -484,8 +492,7 @@ async fn a_known_server_needs_no_accept_new_game_server() {
 async fn a_logout_does_not_undo_a_login_under_way() {
     let server = start_server(test_config()).await;
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-    set_status_normal(&mut gs).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    set_status_normal(&server, &mut gs).await;
     let (mut client, reply) = login(server.addr, "owner", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
     let _ = gs.recv().await; // drain RequestCharacters
@@ -543,7 +550,7 @@ async fn a_link_that_does_not_register_is_closed() {
         assert!(closed.is_none(), "{case}");
     }
 
-    tokio::time::sleep(limit).await;
+    // The registered link is the oldest, so the limit is over for it too.
     let (_client, reply) = login(server.addr, "player", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
     let request = gs.recv().await.expect("the registered server is linked");

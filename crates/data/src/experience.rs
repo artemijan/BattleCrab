@@ -66,12 +66,12 @@ impl ExperienceData {
     /// `Player.ini` value **already incremented**, as
     /// [`crate::config::CharacterConfig::maximum_player_level`] stores it.
     pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
-        let full_path = format!("{file_path}{EXPERIENCE_FILE}");
-        let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
-            let cwd = std::env::current_dir().unwrap();
-            panic!("ExperienceData: cannot read {full_path}: {e}, CWD: {cwd:?}")
-        });
-        let mut reader = Reader::from_str(&content);
+        let content = crate::xml::read_required("ExperienceData", file_path, EXPERIENCE_FILE);
+        Self::parse_str(&content, player_maximum_level)
+    }
+
+    fn parse_str(content: &str, player_maximum_level: i32) -> Self {
+        let mut reader = Reader::from_str(content);
         let mut table_max_level = 0i32;
         let mut table_max_pet_level = 0i32;
         let mut max_level = 0i32;
@@ -187,61 +187,43 @@ impl ExperienceData {
 mod tests {
     use super::*;
 
-    const DIST: &str = crate::DIST_GAME;
+    /// Levels 1 to 4, the row above them and one row too many.
+    const TABLE: &str = r#"<table maxLevel="4" maxPetLevel="3">
+        <experience level="1" tolevel="0" />
+        <experience level="2" tolevel="10" />
+        <experience level="3" tolevel="30" trainingRate="0.4" />
+        <experience level="4" tolevel="60" trainingRate="0.5" />
+        <experience level="5" tolevel="100" trainingRate="0.6" />
+        <experience level="6" tolevel="999" trainingRate="0.9" />
+        </table>"#;
 
-    /// The dist's own numbers: `experience.xml` declares `maxLevel="110"` and
-    /// carries rows up to 111, `Player.ini` says `MaximumPlayerLevel = 110`.
-    /// Java's arithmetic — `(110 + 1)` clamped to `(110 + 1)` — makes the cap
-    /// 111, which is level **110** to a player.
+    /// `MAX_LEVEL` is the smaller of the table's maximum plus one and the
+    /// configured one; pets stop at the table's, but no more than one above the
+    /// owner's; no row above the cap is read.
     #[test]
-    fn the_dist_table_is_clamped_to_the_configured_maximum() {
-        let data = ExperienceData::load_from(DIST);
-        assert_eq!(data.max_level, 111, "MAX_LEVEL = min(110 + 1, 110 + 1)");
-        assert_eq!(data.max_pet_level, 111, "min(110 + 1, 111 + 1)");
-
-        // Row 111 is the cap's own threshold, verbatim from the file.
-        let at_cap = data.exp_for_level(111);
-        assert_eq!(at_cap, 46_239_023_912_827_500);
-        assert_eq!(data.exp_for_level(110), 32_274_410_352_357_300);
-        assert_eq!(data.exp_for_level(999), at_cap);
+    fn the_cap_is_the_lower_of_the_table_and_the_config() {
+        // (configured, max level, max pet level, exp past the cap)
+        for (configured, max_level, max_pet_level, top) in [
+            (5, 5, 4, 100),
+            (200, 5, 4, 100),
+            (3, 3, 4, 30),
+            (2, 2, 3, 10),
+        ] {
+            let d = ExperienceData::parse_str(TABLE, configured);
+            assert_eq!(d.max_level, max_level, "configured {configured}");
+            assert_eq!(d.max_pet_level, max_pet_level, "configured {configured}");
+            assert_eq!(d.exp_for_level(i32::from(d.max_level)), top);
+            assert_eq!(d.exp_for_level(999), top, "configured {configured}");
+            assert_eq!(d.exp_for_level(2), 10);
+        }
     }
 
-    /// The table's own `maxLevel + 1` is a ceiling too: with the config set
-    /// higher, rows above 111 would still be dropped (there are none), and the
-    /// cap stays 111.
-    #[test]
-    fn the_table_keeps_its_own_maximum_when_the_config_allows() {
-        let data = ExperienceData::load_from_with(DIST, 200);
-        assert_eq!(data.max_level, 111, "110 + 1, unclamped");
-        assert!(
-            data.exp_for_level(111) > data.exp_for_level(110),
-            "and the top row is loaded"
-        );
-    }
-
-    /// A lower `MaximumPlayerLevel` moves both halves: the cap and how much of
-    /// the table is read.
-    #[test]
-    fn a_lower_maximum_player_level_truncates_the_table() {
-        let data = ExperienceData::load_from_with(DIST, 41);
-        assert_eq!(data.max_level, 41, "a level-40 server");
-        assert_eq!(
-            data.max_pet_level, 42,
-            "pets may stand one above the owner's cap"
-        );
-        let at_cap = data.exp_for_level(41);
-        assert_eq!(data.exp_for_level(42), at_cap, "nothing above 41 loaded");
-        assert!(at_cap > data.exp_for_level(40));
-    }
-
-    /// `trainingRate`: 0 up to level 18, 0.4 from 19, and the top row
-    /// answers past the table.
     #[test]
     fn training_rates_come_with_the_table() {
-        let d = ExperienceData::load_from(DIST);
-        assert_eq!(d.training_rate(18), 0.0);
-        assert_eq!(d.training_rate(19), 0.4);
-        assert_eq!(d.training_rate(500), d.training_rate(110));
+        let d = ExperienceData::parse_str(TABLE, 5);
+        assert_eq!(d.training_rate(2), 0.0, "a row without the column");
+        assert_eq!(d.training_rate(3), 0.4);
+        assert_eq!(d.training_rate(500), 0.6, "the last row past the table");
         assert_eq!(ExperienceData::empty().training_rate(40), 0.0);
     }
 }

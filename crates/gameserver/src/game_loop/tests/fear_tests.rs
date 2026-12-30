@@ -259,9 +259,9 @@ fn fear_never_moves_a_raid_boss() {
     );
 }
 
-/// The siege-defence exemption: `Defender`/`FortCommander`/`SiegeFlag` (and the
-/// `SIEGE_WEAPON` race) are all `Attackable`, so without Java's explicit
-/// carve-out a fear would scatter a castle's stationed defenders off the wall.
+/// The siege-defence exemption: `Defender`/`FortCommander`/`SiegeFlag` are all
+/// `Attackable`, so without Java's explicit carve-out a fear would scatter a
+/// castle's stationed defenders off the wall.
 #[test]
 fn fear_never_moves_siege_defenders() {
     let (mut world, _db, _l) = cast_test_world();
@@ -276,6 +276,28 @@ fn fear_never_moves_siege_defenders() {
         add_test_npc(&mut world, oid, 90010 + i as i32, type_name, 40, 100, 0, 0);
         land_skill_on_target(&mut world, 9604, oid);
         assert!(dest(&world, oid).is_none(), "{type_name} holds its post");
+    }
+}
+
+/// `getRace() != Race.SIEGE_WEAPON`: a siege golem is an `Attackable` too, and
+/// is not to be pushed around. The same monster without the race runs.
+#[test]
+fn fear_never_moves_a_siege_weapon() {
+    let (mut world, _db, _l) = cast_test_world();
+    world.data.skill_data.insert_for_test(fear_skill(9611));
+    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+
+    for (oid, npc_id, race) in [
+        (NPC_OID, 90015, Some(data::enums::Race::SiegeWeapon as i32)),
+        (NPC_OID + 1, 90016, None),
+    ] {
+        let mut t = data::npc_data::default_template(npc_id);
+        t.type_name = "Monster".into();
+        t.race = race;
+        world.data.npc_data.insert_for_test(t);
+        add_test_npc(&mut world, oid, npc_id, "Monster", 40, 100, 0, 0);
+        land_skill_on_target(&mut world, 9611, oid);
+        assert_eq!(dest(&world, oid).is_none(), race.is_some(), "race {race:?}");
     }
 }
 
@@ -305,50 +327,39 @@ fn fear_does_not_move_a_non_attackable_npc() {
 /// it runs. Without that gate the next think tick re-issues a chase and the mob
 /// simply walks back to its victim — the flee would be invisible.
 ///
-/// `onEvtArrived` then puts it back on `Active`.
+/// `onEvtArrived` then puts it back on `Active` and thinks at once, which picks
+/// up the hate again.
 #[test]
 fn feared_mob_stops_thinking_until_it_arrives() {
     let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9606));
+    let mut skill = fear_skill(9606);
+    // The next beat (40 s) comes long after the end of the first leg.
+    skill.effects = vec![SkillEffect::Fear { ticks: 60 }];
+    world.data.skill_data.insert_for_test(skill);
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 90030, "Monster", 40, 100, 0, 0);
     // Aggroed onto the caster: this is what would drag it back mid-flight.
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&NPC_OID)
-        .unwrap()
-        .intention = NpcIntention::Attack;
-    world
-        .objects
-        .get_component_mut::<AggroList>(&NPC_OID)
-        .unwrap()
-        .0
-        .entry(CASTER)
-        .or_default()
-        .hate = 100.0;
+    ai_intention_test(&mut world, NPC_OID, NpcIntention::Attack);
+    add_hate(&mut world, NPC_OID, CASTER, 100.0, 0.0);
 
     land_skill_on_target(&mut world, 9606, NPC_OID);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&NPC_OID)
-            .unwrap()
-            .intention,
-        NpcIntention::MoveTo,
-        "the fear takes the mob off its attack intention"
-    );
-    let fleeing_to = dest(&world, NPC_OID).expect("and starts it running");
-    assert!(
-        fleeing_to.0 > 100,
-        "away from the caster at the origin, got {fleeing_to:?}"
-    );
+    let (run_x, _) = dest(&world, NPC_OID).expect("the fear starts it running");
+    assert!(run_x > 100, "away from the caster, got {run_x}");
 
-    // Run out the leg with the AI ticking. The mob must not have turned
-    // around: `think_attack` never got to re-target it.
-    advance_moving(&mut world, ONE_BEAT);
-    assert!(
-        pos(&world, NPC_OID).0 > 100,
-        "the mob fled instead of chasing back"
+    // 500 units at an NPC's walk are some 85 ticks.
+    let mut ticks = 0;
+    while world.objects.has_component::<Movement>(&NPC_OID) {
+        assert_eq!(intention(&world, NPC_OID), NpcIntention::MoveTo);
+        assert!(ticks < 200, "the leg ends");
+        advance_moving(&mut world, 1);
+        ticks += 1;
+    }
+    let x = pos(&world, NPC_OID).0;
+    assert!((x - run_x).abs() <= 2, "ran the whole leg: {x} of {run_x}");
+    assert_eq!(
+        intention(&world, NPC_OID),
+        NpcIntention::Attack,
+        "arrived, it goes for its hated target again"
     );
 }
 
