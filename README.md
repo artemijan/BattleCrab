@@ -85,4 +85,4 @@ the [conventions](docs/CONVENTIONS.md) first.
 
 ## License
 
-See [LICENSE.md](LICENSE.md).
+[MIT](LICENSE.md).
