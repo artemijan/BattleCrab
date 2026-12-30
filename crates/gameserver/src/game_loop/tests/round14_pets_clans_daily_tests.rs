@@ -1,4 +1,4 @@
-//! Round 14 parity: pet templates, crests, the recruitment board's boot load,
+//! Round 14 parity: crests, the recruitment board's boot load,
 //! the duel status broadcast and clan hall defaults.
 
 use super::*;
@@ -6,51 +6,6 @@ use super::*;
 use crate::game_loop::combat::duel;
 use data::model::clan::{CREST_TYPE_ALLY, CREST_TYPE_PLEDGE, CREST_TYPE_PLEDGE_LARGE, Crest};
 use data::model::clan_entry::PledgeRecruitInfo;
-
-// ---------------------------------------------------------------------------
-// PetData / PetLevelData
-// ---------------------------------------------------------------------------
-
-/// `(long) set.getDouble("exp")`: the rows whose `exp` carries a fraction
-/// (every species' top rows) read their value, not 0, so the exp ladder keeps
-/// climbing to the top of the table.
-#[test]
-fn pet_exp_rows_with_a_fraction_load() {
-    let d = data::dist::pets();
-    for npc_id in [12077, 12313, 12528] {
-        let t = d.get(npc_id).expect("pet loads");
-        let (min, max) = (t.min_level(), t.max_level());
-        for level in (min + 1)..=max {
-            assert!(
-                t.exp_for_level(level) > t.exp_for_level(level - 1),
-                "pet {npc_id}: level {level}'s exp {} climbs past level {}'s {}",
-                t.exp_for_level(level),
-                level - 1,
-                t.exp_for_level(level - 1)
-            );
-        }
-    }
-    let wolf = d.get(12077).unwrap();
-    assert_eq!(
-        wolf.exp_for_level(wolf.max_level()),
-        35_216_482_660,
-        "the Wolf's top row, `35216482660.8` truncated"
-    );
-}
-
-/// `PetData`'s field defaults: a species with no `hungry_limit` is hungry
-/// below 1% of its food bar (not never), and one with no `load` carries
-/// 20000.
-#[test]
-fn pet_defaults_follow_java() {
-    let d = data::dist::pets();
-    let fox = d.get(16043).expect("Fox Shaman loads");
-    assert_eq!(fox.hungry_limit, 1);
-    let rudolph = d.get(1538).expect("Baby Rudolph loads");
-    assert_eq!((rudolph.hungry_limit, rudolph.load), (1, 20_000));
-    let wolf = d.get(12077).unwrap();
-    assert_eq!(wolf.hungry_limit, 55, "a declared limit still wins");
-}
 
 // ---------------------------------------------------------------------------
 // ClanHallData

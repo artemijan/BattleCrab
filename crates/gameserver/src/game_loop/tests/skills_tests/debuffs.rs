@@ -226,47 +226,42 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
     assert_eq!(hp(&world, npc_oid), before, "the burst rolls its own crit");
 }
 
-/// G19 `AttackTrait` effect: "Detect Beast Weakness" (80, real dist data,
-/// self-target, `abnormalTime` 600 s) lands as an icon-only buff — before
-/// this slice the effect name wasn't recognized, so the whole "Detect
-/// <Category> Weakness" family (Insect/Beast/Animal/Dragon/Plant, Eye of
-/// Hunter/Slayer) fell through the empty-effects guard and never landed at
-/// all (no icon, nothing). It's a peculiar effect to port: even on the real
-/// Java server it's functionally inert (see the doc comment on
-/// `SkillEffect::AttackTrait` — `Formulas.calcWeaknessBonus` needs a
-/// matching NPC-side `DefenceTrait`, and nothing in this datapack ever sets
-/// one), so this test only checks that the buff *lands and expires*
-/// correctly, not any damage change.
+/// `AttackTrait.onStart` / `onExit`: a buff that carries nothing else still
+/// lands, its trait stands on the wearer at 1 + 30 % while it is up, and the
+/// trait leaves with it (`hasAttackTrait` is false again).
 #[test]
-fn attack_trait_lands_as_an_icon_only_buff() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
+fn an_attack_trait_buff_installs_and_removes_its_trait() {
+    use data::model::components::stats::AttackTraits;
+    use data::model::skill::effects::SkillEffect;
+    use data::model::skill::traits::{TraitType, WeaknessTrait};
+    const CASTER: i32 = 5701;
+    const BUFF: i32 = 9_480;
 
-    let mut rx = ingame_player_access(&mut world, 1, 5701, 0);
-    drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5701)
-        .unwrap()
-        .0
-        .insert(80, 1);
-    world
-        .objects
-        .get_component_mut::<Vitals>(&5701)
-        .unwrap()
-        .cur_mp = 200.0;
+    let beast = TraitType::Weakness(WeaknessTrait::Beast);
+    let trait_of = |world: &World| {
+        world
+            .objects
+            .get_component::<AttackTraits>(&CASTER)
+            .and_then(|t| t.values.get(&beast).copied())
+    };
+    let (mut world, ..) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
+    let mut buff = synthetic_buff(BUFF, 1, "DETECT_WEAKNESS", 1, 0);
+    buff.is_continuous = true;
+    buff.effects = vec![SkillEffect::AttackTrait {
+        traits: vec![(beast, 0.30)],
+    }];
+    world.data.skill_data.insert_for_test(buff);
+    assert_eq!(trait_of(&world), None);
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(80, false));
-    advance_world(&mut world, 30); // hitTime 1500 ms
-    assert_eq!(
-        pbuffs(&world, 5701),
-        1,
-        "Detect Beast Weakness lands as one buff"
-    );
+    land_skill_on_target(&mut world, BUFF, CASTER);
+    assert!(has_buff(&world, CASTER, BUFF));
+    let up = trait_of(&world).expect("the trait stands");
+    assert!((up - 1.30).abs() < 1e-9, "{up}");
 
-    world.tick += 6000; // abnormalTime 600 s
-    apply_due_tasks(&mut world);
-    assert_eq!(pbuffs(&world, 5701), 0, "expires after abnormalTime");
+    effects::handle_buff_expire(&mut world, CASTER, BUFF);
+    assert!(!has_buff(&world, CASTER, BUFF));
+    assert_eq!(trait_of(&world), None, "gone with the buff");
 }
 
 /// G19 `DamageBlock` effect: Celestial Shield (1418, real dist data,

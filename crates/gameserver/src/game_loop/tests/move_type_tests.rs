@@ -331,113 +331,51 @@ fn stat_by_move_type_applies_only_in_its_own_state() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Real dist data
-// ---------------------------------------------------------------------------
-
-/// The four learnable `StatByMoveType` skills parse to move-type-qualified
-/// modifiers with the real values. Vital Force and Clear Mind carry *only*
-/// this effect, so before this slice they parsed to an empty effect list and
-/// were dropped whole — passives that did precisely nothing.
+/// A learned passive reaches the stat maps through `Player::from_char` alone:
+/// `PER` in `mul`, `DIFF` in `add`, a move-type entry in `by_move_type` and in
+/// neither of the others. A skill that is not a passive gives nothing.
 #[test]
-fn real_dist_stat_by_move_type_skills_parse() {
-    let skills = dist::skills();
-
-    let qualified = |id: i32, level: i32| -> Vec<(Stat, MoveType, f64)> {
-        skills
-            .get(id, level)
-            .unwrap_or_else(|| panic!("skill {id} loads"))
-            .effects
-            .iter()
-            .filter_map(|e| match e {
-                SkillEffect::StatModifier(m) => match m.qualifier {
-                    Some(model::stats::StatQualifier::MoveType(mt)) => Some((m.stat, mt, m.amount)),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .collect()
-    };
-
-    // Vital Force 148 lvl 1: +1.9 HP *and* MP regen, while RUNNING.
-    assert_eq!(
-        qualified(148, 1),
-        vec![
-            (Stat::RegenerateHpRate, MoveType::Running, 1.9),
-            (Stat::RegenerateMpRate, MoveType::Running, 1.9),
-        ]
-    );
-    // Clear Mind 1297 lvl 1: MP regen, split across two *different* states.
-    assert_eq!(
-        qualified(1297, 1),
-        vec![
-            (Stat::RegenerateMpRate, MoveType::Walking, 3.2),
-            (Stat::RegenerateMpRate, MoveType::Standing, 2.6),
-        ]
-    );
-    // Acrobatic Move 225: the one non-regen use — evasion while RUNNING.
-    assert_eq!(
-        qualified(225, 1),
-        vec![(Stat::EvasionRate, MoveType::Running, 4.0)]
-    );
-    // Esprit 171 — the same shape as Vital Force but its own values (2.5/1.8,
-    // not 1.9/1.9), alongside a `DefenceTrait` that must survive the parse too.
-    assert_eq!(
-        qualified(171, 1),
-        vec![
-            (Stat::RegenerateHpRate, MoveType::Running, 2.5),
-            (Stat::RegenerateMpRate, MoveType::Running, 1.8),
-        ]
-    );
-    assert!(
-        skills
-            .get(171, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::DefenceTrait { .. })),
-        "Esprit keeps its DefenceTrait"
-    );
-}
-
-/// Learning Vital Force as a passive folds its move-type entries through the
-/// ordinary `Player::from_char` passive path — no separate plumbing — and they
-/// land in `by_move_type` rather than `add`.
-#[test]
-fn vital_force_passive_folds_into_by_move_type() {
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
-
-    let bare = Player::from_char(&world.data, &dummy_char(4201, "Bare"));
-    assert_eq!(
-        bare.stat_modifiers
-            .move_type_value(Stat::RegenerateHpRate, MoveType::Running),
-        0.0
-    );
-
-    let mut chr = dummy_char(4202, "Vital");
-    chr.skills = vec![(148, 1, 0)]; // Vital Force
-    let bundle = Player::from_char(&world.data, &chr);
-    assert_eq!(
-        bundle
-            .stat_modifiers
-            .move_type_value(Stat::RegenerateHpRate, MoveType::Running),
-        1.9,
-        "the passive's RUNNING entry folded in"
-    );
-    assert!(
-        !bundle
-            .stat_modifiers
-            .add
-            .contains_key(&Stat::RegenerateHpRate),
-        "and did not leak into the unconditional add map"
-    );
+fn a_learned_passive_folds_into_the_map_of_its_kind() {
+    const SKILL: i32 = 9760;
+    const STAT: Stat = Stat::RegenerateHpRate;
+    use OperateType::{Active, Passive};
+    use StatModifierType::{Diff, Per};
+    let running = Some(model::stats::StatQualifier::MoveType(MoveType::Running));
+    // (what, operate type, mode, qualifier, (add, mul, while running))
+    let rows = [
+        ("PER", Passive, Per, None, (None, Some(1.5), 0.0)),
+        ("DIFF", Passive, Diff, None, (Some(50.0), None, 0.0)),
+        ("RUNNING", Passive, Diff, running, (None, None, 50.0)),
+        ("not a passive", Active, Diff, None, (None, None, 0.0)),
+    ];
+    let (mut world, ..) = test_world();
+    for (what, operate_type, mode, qualifier, want) in rows {
+        world.data.skill_data.insert_for_test(Skill {
+            id: SKILL,
+            level: 1,
+            operate_type,
+            effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+                stat: STAT,
+                mode,
+                amount: 50.0,
+                armor_condition: 0,
+                weapon_condition: 0,
+                qualifier,
+                two_handed: false,
+                hp_percent: 0,
+            })],
+            ..Default::default()
+        });
+        let mut chr = dummy_char(4202, "Learned");
+        chr.skills = vec![(SKILL, 1, 0)];
+        let mods = Player::from_char(&world.data, &chr).stat_modifiers;
+        let folded = (
+            mods.add.get(&STAT).copied(),
+            mods.mul.get(&STAT).copied(),
+            mods.move_type_value(STAT, MoveType::Running),
+        );
+        assert_eq!(folded, want, "{what}");
+    }
 }
 
 /// `Config.HP_REGEN_MULTIPLIER` and its MP/CP siblings scale player regen.

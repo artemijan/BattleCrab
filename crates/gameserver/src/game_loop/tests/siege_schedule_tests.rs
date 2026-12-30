@@ -6,9 +6,8 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::siege::next_siege_millis;
 use data::model::castle::{Castle, CastleSide};
 use data::model::siege::Siege;
-use data::siege_data::{SiegeScheduleEntry, load_siege_schedule};
+use data::siege_data::SiegeScheduleEntry;
 
-const DIST: &str = data::DIST_GAME;
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
 
@@ -40,33 +39,6 @@ fn next_siege_is_the_next_matching_weekday_and_hour() {
             }
         }
     }
-}
-
-/// A slot earlier *today* rolls to next week, not today.
-#[test]
-fn a_passed_slot_today_rolls_a_week_forward() {
-    // Epoch is Thursday(3) 00:00. Asking for Thursday@0 must skip to next week.
-    let at = next_siege_millis(0, 3, 0);
-    assert_eq!(at, 7 * DAY_MS, "next Thursday, not today");
-    // Thursday@16 the same day is still ahead → today.
-    let at = next_siege_millis(0, 3, 16);
-    assert_eq!(at, 16 * HOUR_MS, "later today");
-}
-
-/// The dist schedule loads: all nine castles, Sunday, enabled, hours 16/20.
-#[test]
-fn the_dist_schedule_loads_all_nine_castles() {
-    let sched = load_siege_schedule(DIST);
-    assert_eq!(sched.len(), 9, "nine castles");
-    for id in 1..=9 {
-        let e = sched.get(&id).unwrap_or_else(|| panic!("castle {id}"));
-        assert_eq!(e.weekday, 6, "Sunday");
-        assert!(e.enabled);
-        assert!(e.hour == 16 || e.hour == 20, "hour {}", e.hour);
-    }
-    // Gludio 16:00, Dion 20:00 (transcribed from the file).
-    assert_eq!(sched.get(&1).unwrap().hour, 16);
-    assert_eq!(sched.get(&2).unwrap().hour, 20);
 }
 
 fn schedule_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {

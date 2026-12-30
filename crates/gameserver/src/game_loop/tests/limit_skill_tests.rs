@@ -6,28 +6,48 @@ use data::model::components::skills::Buffs;
 use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
+/// How long the fixture's Limits last, in seconds.
+const LIMIT_SECS: i32 = 70;
 
+/// The pair buffs and the Limits under the ids `skills::limits` names, with
+/// durations of the test's own. Protection of Faith has no tracker among its
+/// `<effects>`: its one sits in `<endEffects>`, where the loader drops it.
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
     let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    for id in [
-        CELESTIAL_PROTECTION,
-        PROTECTION_OF_FAITH,
-        NINE_AEGIS,
-        BATTLE_RHAPSODY,
+    let timed = |id, level, abnormal_time, effect| Skill {
+        id,
+        level,
+        is_continuous: true,
+        abnormal_time,
+        abnormal_level: 1,
+        effects: vec![effect],
+        ..Default::default()
+    };
+    let plain = SkillEffect::StatModifier(test_stat_modifier_effect());
+    for (id, seconds, effect) in [
+        (CELESTIAL_PROTECTION, 12, SkillEffect::TrackLimitedSkill),
+        (PROTECTION_OF_FAITH, 20, plain),
+        (NINE_AEGIS, 20, SkillEffect::TrackLimitedSkill),
+        (BATTLE_RHAPSODY, 40, SkillEffect::TrackLimitedSkill),
     ] {
-        let skill = dist::skills().get(id, 1).unwrap().clone();
-        world.data.skill_data.insert_for_test(skill);
+        world.data.skill_data.insert_for_test(Skill {
+            abnormal_type: format!("TEST_{id}"),
+            ..timed(id, 1, seconds, effect)
+        });
     }
     for id in [LIMIT_OF_AEORE, LIMIT_OF_SIGEL, LIMIT_OF_ISS] {
         for level in 1..=3 {
-            let skill = dist::skills().get(id, level).unwrap().clone();
-            world.data.skill_data.insert_for_test(skill);
+            world.data.skill_data.insert_for_test(Skill {
+                is_debuff: true,
+                ..timed(id, level, LIMIT_SECS, SkillEffect::LimitSkill)
+            });
         }
     }
     (world, rx)
 }
 
+/// The level `skill_id` is held at and the ticks it has left (10 a second).
 fn held(world: &World, skill_id: i32) -> Option<(i32, u64)> {
     world
         .objects
@@ -41,28 +61,13 @@ fn cast(world: &mut World, skill_id: i32) {
     effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
 }
 
-#[test]
-fn the_carriers_parse() {
-    let has = |id: i32, f: fn(&SkillEffect) -> bool| {
-        dist::skills().get(id, 1).unwrap().effects.iter().any(f)
-    };
-    assert!(has(CELESTIAL_PROTECTION, |e| matches!(
-        e,
-        SkillEffect::TrackLimitedSkill
-    )));
-    assert!(has(LIMIT_OF_AEORE, |e| matches!(
-        e,
-        SkillEffect::LimitSkill
-    )));
-}
-
-/// Celestial Protection back to back: 10 s, then 5 s at Aeore 1 and 2, and
-/// none at all once the Limit reaches 3.
+/// Celestial Protection back to back: its full time, then 5 s at Aeore 1 and
+/// 2, and none at all once the Limit reaches 3.
 #[test]
 fn celestial_protection_wears_down_to_nothing() {
     let (mut world, _rx) = world();
     cast(&mut world, CELESTIAL_PROTECTION);
-    assert_eq!(held(&world, CELESTIAL_PROTECTION), Some((1, 100)));
+    assert_eq!(held(&world, CELESTIAL_PROTECTION), Some((1, 120)));
     assert_eq!(held(&world, LIMIT_OF_AEORE), None);
 
     effects::handle_buff_expire(&mut world, PLAYER, CELESTIAL_PROTECTION);
@@ -71,7 +76,11 @@ fn celestial_protection_wears_down_to_nothing() {
     world.tick += 100;
     cast(&mut world, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, CELESTIAL_PROTECTION), Some((1, 50)));
-    assert_eq!(held(&world, LIMIT_OF_AEORE), Some((1, 600)), "re-applied");
+    assert_eq!(
+        held(&world, LIMIT_OF_AEORE),
+        Some((1, LIMIT_SECS as u64 * 10)),
+        "re-applied"
+    );
     effects::handle_buff_expire(&mut world, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, LIMIT_OF_AEORE).map(|h| h.0), Some(2));
 
@@ -89,19 +98,16 @@ fn celestial_protection_wears_down_to_nothing() {
     assert_eq!(held(&world, LIMIT_OF_AEORE).map(|h| h.0), Some(3));
 }
 
-/// Nine Aegis raises Limit of Sigel. Level 1's 24 s "cut" leaves the 15 s
-/// buff alone (F37); level 2 cuts it to 6 s. Protection of Faith's own tracker
-/// is END-scope, so its ending raises nothing.
+/// Nine Aegis raises Limit of Sigel. Level 1's 24 s "cut" leaves the 20 s
+/// buff alone (F37); level 2 cuts it to 6 s. Protection of Faith never started
+/// a tracker, so its ending raises nothing.
 #[test]
 fn sigel_cuts_nine_aegis() {
     let (mut world, _rx) = world();
     cast(&mut world, PROTECTION_OF_FAITH);
+    assert_eq!(held(&world, PROTECTION_OF_FAITH), Some((1, 200)));
     effects::handle_buff_expire(&mut world, PLAYER, PROTECTION_OF_FAITH);
-    assert_eq!(
-        held(&world, PROTECTION_OF_FAITH),
-        None,
-        "the END scope lands nothing"
-    );
+    assert_eq!(held(&world, PROTECTION_OF_FAITH), None);
     assert_eq!(held(&world, LIMIT_OF_SIGEL), None);
 
     cast(&mut world, NINE_AEGIS);
@@ -111,10 +117,23 @@ fn sigel_cuts_nine_aegis() {
     assert_eq!(held(&world, LIMIT_OF_ISS), None);
 
     cast(&mut world, NINE_AEGIS);
-    assert_eq!(held(&world, NINE_AEGIS).map(|h| h.1), Some(150));
+    assert_eq!(held(&world, NINE_AEGIS).map(|h| h.1), Some(200));
     effects::handle_buff_expire(&mut world, PLAYER, NINE_AEGIS);
     cast(&mut world, NINE_AEGIS);
     assert_eq!(held(&world, NINE_AEGIS).map(|h| h.1), Some(60));
+}
+
+/// The other side of F37: a buff longer than 24 s is cut to 24 s at level 1.
+#[test]
+fn iss_cuts_a_longer_battle_rhapsody() {
+    let (mut world, _rx) = world();
+    cast(&mut world, BATTLE_RHAPSODY);
+    assert_eq!(held(&world, BATTLE_RHAPSODY), Some((1, 400)));
+    effects::handle_buff_expire(&mut world, PLAYER, BATTLE_RHAPSODY);
+    assert_eq!(held(&world, LIMIT_OF_ISS).map(|h| h.0), Some(1));
+
+    cast(&mut world, BATTLE_RHAPSODY);
+    assert_eq!(held(&world, BATTLE_RHAPSODY), Some((1, 240)));
 }
 
 /// F35: the Limit level is the bearer's own, not whatever another bearer

@@ -35,37 +35,6 @@ fn passes(world: &World, target: i32, cond: C) -> bool {
     check_for_test(world, CASTER, target, &[cond])
 }
 
-/// The real skill data now builds these instead of dropping them.
-#[test]
-fn dist_carriers_build_their_conditions() {
-    let skills = dist::skills();
-    let conds = |id: i32| skills.get(id, 1).expect("skill").conditions.clone();
-
-    assert!(conds(2003).contains(&C::NotOnAirShip), "Squash Seed");
-    assert!(conds(5110).contains(&C::InsideSiegeZone), "Cannon Fodder");
-    assert!(
-        conds(6642)
-            .iter()
-            .any(|c| matches!(c, C::CheckCastRange { .. })),
-        "Dash"
-    );
-    assert!(
-        conds(5413).contains(&C::OpNeedAgathion),
-        "an agathion trick"
-    );
-    assert!(
-        conds(2444).iter().any(|c| matches!(
-            c,
-            C::CheckClass {
-                class_id: Some(_),
-                affect: AffectType::Caster,
-                is_within: false
-            }
-        )),
-        "Fighter's Will — not for the mage classes"
-    );
-}
-
 /// `OpNeedAgathion`: a player caster with an agathion out.
 #[test]
 fn op_need_agathion_wants_one_out() {
@@ -395,28 +364,6 @@ fn add_servitor(world: &mut World, oid: i32, owner: i32) {
             next_consume_tick: u64::MAX,
             summon_points: 0,
         },
-    );
-}
-
-/// `OpBlink`: BACK is course 0 and FRONT course 180 (added to `π + heading`),
-/// and the range is padded by 15. The port had the two directions swapped.
-#[test]
-fn op_blink_reads_javas_course_and_padding() {
-    let skills = dist::skills();
-    let conds = |id: i32| skills.get(id, 1).expect("skill").conditions.clone();
-    assert!(
-        conds(1448).contains(&C::Blink {
-            angle: 0,
-            range: 415
-        }),
-        "Blink: BACK 400"
-    );
-    assert!(
-        conds(628).contains(&C::Blink {
-            angle: 180,
-            range: 515
-        }),
-        "Warp: FRONT 500"
     );
 }
 

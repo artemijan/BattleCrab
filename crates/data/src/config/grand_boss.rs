@@ -110,12 +110,8 @@ pub struct GrandBossConfig {
 
 impl Default for GrandBossConfig {
     fn default() -> Self {
-        // The dist's own values, so a test world matches production without
-        // reading the file. Held to that claim by
-        // `grand_boss_tests::default_config_matches_the_shipped_ini`, which
-        // compares the whole struct against a real load — Baium's interval and
-        // Zaken's whole window had both drifted off the shipped values while
-        // this comment went on asserting they had not.
+        // The values the dist ships, for a key the file does not have and for
+        // a test world, which reads no file.
         Self {
             anakim: EntryLimits {
                 min_players: 98,

@@ -2,6 +2,7 @@
 //! and spending them on an energy attack.
 
 use super::*;
+use data::model::skill::effects::SkillEffect;
 
 /// Sonic Focus (8) level 1 plus Sonic Mastery (992) level 1 — the
 /// `FocusEnergy` passive that raises `MAX_MOMENTUM` (base 0) to 1 while a
@@ -124,76 +125,71 @@ fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
     assert_eq!(charges(&world), 0, "the second one still expires on time");
 }
 
-/// G19 `EnergyAttack` effect: Sonic Blaster (6, real dist data, level 1:
-/// power 369, criticalChance 15, `chargeConsume` 2 — a *skill-level* tag)
-/// spends Force for bonus physical damage — previously silently dropped, so
-/// every "Sonic"/"Force" attack skill (Double Sonic Slash, Sonic Blaster,
-/// Sonic Buster, Force Burst/Storm/Blaster, …) did nothing on cast.
+/// `EnergyDamage.instant`: `charge = min(chargeConsume, player.getCharges())`
+/// Force is spent and each one adds 10 % to
+/// `77 * ((pAtk * levelMod) + power) / pDef`. A caster short of Force still
+/// hits, for what it has.
 #[test]
 fn energy_attack_spends_charges_for_bonus_damage() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    let mut a_rx = ingame_player_access(&mut world, 1, 5511, 0);
-    drain(&mut a_rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5511)
-        .unwrap()
-        .0
-        .insert(6, 1);
-    // Pre-set Force rather than grinding Sonic Focus casts (level 1 only
-    // grants 1, below Sonic Blaster's own chargeConsume of 2) — this effect
-    // only cares about the charges already on hand, not how they got there.
-    world
-        .objects
-        .get_component_mut::<Player>(&5511)
-        .unwrap()
-        .charges = 5;
-    // `EquipWeapon` DUAL/SWORD/BLUNT/DUALBLUNT (the `EnergySaved` 2 is already
-    // satisfied by the 5 charges above).
-    arm(&mut world, 5511, 2);
-
-    let npc_oid = NPC_OID + 2;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 50, 0, 0, 100_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(20001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-    let npc_hp_before = pvit(&world, npc_oid).cur_hp;
-    let p_atk = pcs(&world, 5511).p_atk;
-    let p_def = combat::combatant(&world, npc_oid).unwrap().p_def;
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut a_rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(6, false));
-    advance_world(&mut world, 40); // hitTime 1900 ms
-
-    assert_eq!(
+    const CASTER: i32 = 5511;
+    let npc = NPC_OID + 2;
+    // (damage, charges left) of one uncritical hit, cast with `charges` Force.
+    let hit = |charges: i32| -> (f64, i32) {
+        let (mut world, ..) = combat_test_world();
+        let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
+        add_test_npc(&mut world, npc, 40001, "Monster", 5, 20, 0, 0);
+        {
+            let p = world.objects.get_component_mut::<Player>(&CASTER).unwrap();
+            p.level = 11; // levelMod (11 + 89) / 100 = 1
+            p.charges = charges;
+        }
         world
             .objects
-            .get_component::<Player>(&5511)
+            .get_component_mut::<model::components::stats::CombatStats>(&CASTER)
             .unwrap()
-            .charges,
-        3,
-        "5 - chargeConsume(2)"
-    );
-    // `77 * ((pAtk * levelMod) + power) / pDef * energyChargesBoost(1 + 2×0.1)`,
-    // times 2 on a crit. The crit roll isn't pinned here: `advance_world`
-    // also runs the spawned NPC's periodic AI think tick, which draws from
-    // the same `forced_rolls` queue as the cast's own crit check, so which
-    // one actually consumes a pushed value depends on tick timing rather
-    // than cast order — tolerate either outcome instead of fighting that.
-    let level = world.objects.get_component::<Player>(&5511).unwrap().level;
-    let level_mod = formulas::physical::level_mod(level);
-    let base = (77.0 * ((p_atk * level_mod) + 369.0) / p_def.max(1.0)) * 1.2;
-    let actual_damage = npc_hp_before - pvit(&world, npc_oid).cur_hp;
-    assert!(
-        (actual_damage - base).abs() < 1e-6 || (actual_damage - base * 2.0).abs() < 1e-6,
-        "Sonic Blaster damage with the Force bonus: {actual_damage} (expected {base} or {} on a crit)",
-        base * 2.0
-    );
+            .p_atk = 200.0;
+        world
+            .objects
+            .get_component_mut::<model::components::stats::CombatStats>(&npc)
+            .unwrap()
+            .p_def = 100.0;
+        {
+            let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+            v.max_hp = 1_000_000;
+            v.cur_hp = 1_000_000.0;
+        }
+        let skill = Skill {
+            id: 9_206,
+            level: 1,
+            effects: vec![SkillEffect::EnergyDamage {
+                power: 300.0,
+                critical_chance: 0.0,
+                p_def_mod: 1.0,
+                charge_consume: 2,
+                ignore_shield_defence: true,
+            }],
+            ..Default::default()
+        };
+        world.clear_forced_rolls();
+        world.force_rolls([50; 12]);
+        effects::apply_skill_effects(&mut world, CASTER, npc, &skill);
+        (
+            1_000_000.0 - hp_of(&world, npc),
+            world
+                .objects
+                .get_component::<Player>(&CASTER)
+                .unwrap()
+                .charges,
+        )
+    };
+
+    // 77 * (200 + 300) / 100 = 385, plus 10 % a charge.
+    for (charges, damage, left) in [(5, 462.0, 3), (1, 423.5, 0), (0, 385.0, 0)] {
+        let (dealt, remaining) = hit(charges);
+        assert!(
+            (dealt - damage).abs() < 1e-6,
+            "{charges} charges: {dealt}, expected {damage}"
+        );
+        assert_eq!(remaining, left, "charges left of {charges}");
+    }
 }

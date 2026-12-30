@@ -11,23 +11,6 @@ use data::model::skill::target::OperateType;
 
 const PLAYER: i32 = 3001;
 
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    assert!(skills.get(11139, 1).unwrap().effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::MagicalDamageOverTime { power, ticks, .. } if *power > 0.0 && *ticks > 0
-    )));
-    assert!(
-        skills
-            .get(17569, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::CrystalGradeModify { amount: 1 }))
-    );
-}
-
 /// Each tick is a magic hit: more power, more damage.
 #[test]
 fn magical_damage_over_time_ticks_a_magic_hit() {

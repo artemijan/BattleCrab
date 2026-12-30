@@ -1236,9 +1236,36 @@ fn give_cp_template(world: &mut World) {
     world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
 }
 
+/// Akamanah's own skill (3629) as a passive with its two kinds of `MaxCp` pump
+/// and made-up amounts: `PER 200` (Java `mergeMul`, `amount/100 + 1` → ×3) and
+/// `DIFF 70`. Goes in after [`load_curse_data`].
+fn insert_curse_skill(world: &mut World) {
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::target::OperateType;
+    use data::model::stats::{Stat, StatModifierType};
+    let pump = |mode, amount| {
+        SkillEffect::StatModifier(StatModifierEffect {
+            stat: Stat::MaxCp,
+            mode,
+            amount,
+            ..test_stat_modifier_effect()
+        })
+    };
+    world.data.skill_data.insert_for_test(Skill {
+        id: 3629,
+        level: 1,
+        operate_type: OperateType::Passive,
+        effects: vec![
+            pump(StatModifierType::Per, 200.0),
+            pump(StatModifierType::Diff, 70.0),
+        ],
+        ..Default::default()
+    });
+}
+
 /// The cursed weapon's own skill (Akamanah 3629 / Zariche 3603) is a *passive*
-/// whose effects include two `MaxCp` pumps — `PER 1050` (Java `mergeMul`
-/// `amount/100 + 1` → ×11.5) and `DIFF 1300`. Java applies them in
+/// whose effects include two `MaxCp` pumps, a percent and a flat one
+/// ([`insert_curse_skill`]). Java applies them in
 /// `giveSkill()`'s `addSkill` and unmerges them in `removeSkill()`
 /// (`EffectList.stopSkillEffects`), so the CP bar swells while cursed and is
 /// exactly back to normal once the weapon is gone.
@@ -1254,6 +1281,7 @@ fn give_cp_template(world: &mut World) {
 fn cursed_weapon_moves_max_cp_and_gives_it_back() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_curse_data(&mut world);
+    insert_curse_skill(&mut world);
     give_cp_template(&mut world);
     world.id_pool = 0x3000_0000..0x3000_0100;
     let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
@@ -1264,11 +1292,11 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
     let idx = cw_idx(&world, AKAMANAH);
     admin::cursed_weapons::activate(&mut world, idx, PICKER_OID);
 
-    let expected = (11.5 * f64::from(base_cp) + 1300.0) as i32;
+    let expected = (3.0 * f64::from(base_cp) + 70.0) as i32;
     let cursed_cp = pcp(&world, PICKER_OID).max_cp;
     assert_eq!(
         cursed_cp, expected,
-        "Akamanah 3629 L1 pumps MaxCp ×11.5 +1300 the moment it is taken"
+        "the skill pumps MaxCp ×3 +70 the moment the weapon is taken"
     );
     assert_eq!(
         pcp(&world, PICKER_OID).cur_cp as i32,
@@ -1296,6 +1324,7 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
 fn death_drop_takes_the_cursed_cp_back() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_curse_data(&mut world);
+    insert_curse_skill(&mut world);
     give_cp_template(&mut world);
     world.id_pool = 0x3000_0000..0x3000_0100;
     let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
@@ -1327,7 +1356,7 @@ fn death_drop_takes_the_cursed_cp_back() {
 /// Java can't hit this — `giveSkill` uses `addSkill(…, false)`, so 3629 never
 /// reaches `character_skills`. This port persists the whole `SkillBook`, so a
 /// row that escaped (an older build, or a crash between `//cw_remove` and the
-/// next flush) came back on every login and re-armed the `MaxCp` ×11.5 +1300
+/// next flush) came back on every login and re-armed the `MaxCp`
 /// pump with no weapon anywhere to explain it. `EnterWorld`'s stray-weapon
 /// sweep now scrubs the skills too.
 #[test]
@@ -1336,6 +1365,7 @@ fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
 
     let (mut world, _db, _db_rx, _l) = test_world();
     load_curse_data(&mut world);
+    insert_curse_skill(&mut world);
     give_cp_template(&mut world);
     world.id_pool = 0x3000_0000..0x3000_0100;
     let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
@@ -1354,7 +1384,7 @@ fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
     passive_skills::refresh_conditioned_passives(&mut world, PICKER_OID);
     assert_eq!(
         pcp(&world, PICKER_OID).max_cp,
-        (11.5 * f64::from(base_cp) + 1300.0) as i32,
+        (3.0 * f64::from(base_cp) + 70.0) as i32,
         "the stale row really does re-arm the cursed CP pump"
     );
     assert!(

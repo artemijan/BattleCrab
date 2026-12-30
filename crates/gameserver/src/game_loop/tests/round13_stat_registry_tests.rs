@@ -50,32 +50,6 @@ fn set_hp(world: &mut World, cur: f64) {
         .cur_hp = cur;
 }
 
-/// Battle Roar 121 and the other `heal` carriers parse into the stat half and
-/// the heal; a `MaxHp` without `<heal>` builds no heal.
-#[test]
-fn the_heal_carriers_parse() {
-    let skills = dist::skills();
-    let heal_of = |id: i32| {
-        skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id}"))
-            .effects
-            .iter()
-            .find_map(|e| match e {
-                SkillEffect::MaxVitalHeal { stat, per, amount } => Some((*stat, *per, *amount)),
-                _ => None,
-            })
-    };
-    // Battle Roar 121 Lv. 1: `MaxHp` +10 % PER, heal.
-    let (stat, per, amount) = heal_of(121).expect("Battle Roar heals");
-    assert_eq!((stat, per), (Stat::MaxHp, true));
-    assert!(amount > 0.0);
-    // Insane Crusher 762: `MaxCp` −90 % PER, heal.
-    assert_eq!(heal_of(762), Some((Stat::MaxCp, true, -90.0)));
-    // Might 1068 has no `MaxHp` heal.
-    assert_eq!(heal_of(1068), None);
-}
-
 /// `MaxHp.continuousInstant`: a cast lands the buff, raises the max, then
 /// adds `max × amount / 100` of the raised max to the current HP.
 #[test]
@@ -174,33 +148,36 @@ fn a_negative_max_cp_heal_takes_cp_away() {
 }
 
 /// Single Note 19442 writes bare `<value>` rows where `<amount>` belongs.
-/// Java reads `getDouble("amount", 0)` — three zero pumps — and the `TRIAD`
-/// buff lands, which is what the Triad-state skills check. The port dropped
-/// the amount-less effects and with them the whole buff.
+/// Java reads `getDouble("amount", 0)`, a zero pump, and the `TRIAD` buff
+/// lands, which is what the Triad-state skills check. The port dropped the
+/// amount-less effects and with them the whole buff.
 #[test]
 fn an_amount_less_stat_buff_still_lands() {
-    let skills = dist::skills();
-    let note = skills.get(19442, 1).expect("Single Note").clone();
-    let pumps: Vec<_> = note
-        .effects
-        .iter()
-        .filter_map(|e| match e {
-            SkillEffect::StatModifier(m) => Some((m.stat, m.amount)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        pumps,
-        vec![
-            (Stat::PhysicalAttack, 0.0),
-            (Stat::PhysicalAttackSpeed, 0.0),
-            (Stat::MagicAttackSpeed, 0.0),
-        ]
+    const NOTE: i32 = 9835;
+    let skills = super::effect_scope_tests::skills_from_xml(
+        "amount_less_buff",
+        r#"<list><skill id="9835" toLevel="1" name="Note">
+            <operateType>A2</operateType>
+            <abnormalTime>4</abnormalTime>
+            <abnormalType>TRIAD</abnormalType>
+            <effects>
+                <effect name="PhysicalAttack"><value level="1">3</value><mode>PER</mode></effect>
+            </effects>
+        </skill></list>"#,
     );
+    let note = skills.get(NOTE, 1).expect("the note loads").clone();
 
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.data.skill_data.insert_for_test(note.clone());
+    let p_atk = |w: &World| {
+        w.objects
+            .get_component::<CombatStats>(&PLAYER)
+            .unwrap()
+            .p_atk
+    };
+    let before = p_atk(&world);
+
     assert!(effects::apply_continuous_effects(
         &mut world, PLAYER, PLAYER, &note, None
     ));
@@ -208,7 +185,8 @@ fn an_amount_less_stat_buff_still_lands() {
         world
             .objects
             .get_component::<Buffs>(&PLAYER)
-            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 19442)),
+            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == NOTE)),
         "the TRIAD buff is on"
     );
+    assert_eq!(p_atk(&world), before, "a zero pump changes nothing");
 }

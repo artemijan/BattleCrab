@@ -208,15 +208,19 @@ fn a_full_hp_mob_broadcasts_nothing() {
     );
 }
 
-/// The regen values come from the datapack, so check a real one.
+/// `<vitals hpRegen mpRegen>`: both rates reach the template, each its own.
 #[test]
-fn real_dist_templates_carry_regen() {
-    let data = dist::npcs();
-    let with_regen = data.all().filter(|t| t.base_hp_reg > 0.0).count();
-    assert!(
-        with_regen > 10_000,
-        "expected >10k templates with a positive hpRegen, got {with_regen}"
+fn a_template_reads_both_regen_rates() {
+    let data = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
+        "npc_regen",
+        data::npc_data::NPCS_DIR,
+        r#"<list><npc id="43002" level="20" type="Monster" name="Regen">
+            <stats><vitals hp="1000" hpRegen="8.5" mp="500" mpRegen="3.25" /></stats>
+        </npc></list>"#,
+        data::npc_data::NpcData::load_from,
     );
+    let t = data.get(43002).expect("the made-up mob");
+    assert_eq!((t.base_hp_reg, t.base_mp_reg), (8.5, 3.25));
 }
 
 /// Round 8: `RegenHPFinalizer` / `RegenMPFinalizer` end in

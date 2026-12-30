@@ -5,7 +5,7 @@ use crate::game_loop::space::sayune;
 use data::model::components::space::SayuneRequest;
 use data::sayune_data::SayuneData;
 use data::spawn_data::Territory;
-use data::zone_data::{Zone, ZoneData, ZoneKind};
+use data::zone_data::{Zone, ZoneKind};
 use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 9801;
@@ -85,37 +85,6 @@ fn press_jump(world: &mut World) {
 
 fn fly(world: &mut World, location_id: i32) {
     sayune::handle_request_fly_move(world, CID, &location_id.to_le_bytes());
-}
-
-/// The datapack: map 12 is a straight path, map 14 opens on a junction with
-/// three choices, and every Sayune zone in the dist names a map.
-#[test]
-fn the_real_sayune_maps_and_zones_load() {
-    let data = SayuneData::load_from(data::DIST_GAME);
-    let straight = data.map(12).expect("map 12");
-    assert_eq!(straight.inner.len(), 13);
-    assert!(straight.inner.iter().all(|e| !e.selector));
-    assert_eq!(straight.inner[0].xyz(), (-112860, 256154, -1232));
-
-    let junction = data.map(14).expect("map 14");
-    let start = &junction.inner[0];
-    assert!(start.selector);
-    let choices: Vec<i32> = start.inner.iter().map(|e| e.id).collect();
-    assert_eq!(choices, [-1, 1, 5]);
-    assert_eq!(start.inner[2].inner.len(), 6, "the Arms of Timiniel path");
-
-    let zones = ZoneData::load_from(data::DIST_GAME);
-    let sayune: Vec<&Zone> = zones
-        .zones
-        .iter()
-        .filter(|z| z.kind == ZoneKind::Sayune)
-        .collect();
-    assert_eq!(sayune.len(), 84);
-    assert!(sayune.iter().all(|z| z.sayune_map_id != -1));
-    let at = zones
-        .sayune_zone_at(-113211, 256454, -1500)
-        .expect("Sayune_12");
-    assert_eq!(zones.zones[at].sayune_map_id, 12);
 }
 
 /// `SayuneZone.onEnter`: an Awakened player gets the zone flag and the jump

@@ -324,18 +324,27 @@ fn the_raid_point_rate_is_applied() {
     assert_eq!(points_of(&world, PLAYER), 300);
 }
 
-/// The real datapack carries non-zero raid points — a fixture can't catch a
-/// parse regression on `<acquire raidPoints>`.
+/// `<acquire raidPoints>` is read, and an NPC without it is worth none.
 #[test]
-fn the_real_datapack_parses_raid_points() {
-    let npcs = dist::npcs();
-    let with_points = (1..=30000)
-        .filter(|id| npcs.get(*id).is_some_and(|t| t.raid_points > 0.0))
-        .count();
-    assert!(
-        with_points > 100,
-        "expected many raid-point NPCs, got {with_points}"
+fn raid_points_are_read_from_the_acquire_tag() {
+    use data::npc_data::{NPCS_DIR, NpcData};
+
+    let xml = r#"<list>
+        <npc id="41300" level="60" type="RaidBoss" name="Worth">
+            <acquire exp="1000" sp="100" raidPoints="321.5" />
+        </npc>
+        <npc id="41301" level="60" type="RaidBoss" name="Worthless">
+            <acquire exp="1000" sp="100" />
+        </npc>
+    </list>"#;
+    let npcs = super::effect_scope_tests::with_datapack_file(
+        "raid_points",
+        NPCS_DIR,
+        xml,
+        NpcData::load_from,
     );
+    assert_eq!(npcs.get(41_300).unwrap().raid_points, 321.5);
+    assert_eq!(npcs.get(41_301).unwrap().raid_points, 0.0);
 }
 
 /// `SkillCaster.callSkill`'s per-target check: a skill aimed **at** the boss

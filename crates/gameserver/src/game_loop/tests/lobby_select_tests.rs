@@ -308,6 +308,7 @@ fn a_ban_since_the_list_is_seen() {
     answer_select(&mut world, 1, Some(hero));
     assert_eq!(out.try_recv().unwrap(), server_packets::server_close());
     assert!(world.clients.get(&1).is_none());
+    assert_eq!(world.objects.count::<Player>(), 0, "nobody entered");
 }
 
 /// Five crystals for OWNER's bag, from somebody who found them away.

@@ -145,22 +145,18 @@ fn teleport_action_moves_player_and_hides_board() {
     let mut rx = ingame_player(&mut world, 1, 7004, 0, 0, 0);
     drain(&mut rx);
 
-    // A destination on the `CommunityTeleportList`.
-    let key = "Giran";
-    assert!(
-        world
-            .cfg
-            .community_board
-            .available_teleports
-            .contains_key(key),
-        "the destination is in the whitelist"
-    );
-    handle_parse_command(&mut world, 1, &format!("_bbsteleport;{key}"));
+    let board = &mut world.cfg.community_board;
+    board.enable_teleports = true;
+    board.teleport_price = 0;
+    board
+        .available_teleports
+        .insert("Test Town".into(), (-12_000, 34_000, -3_000));
+    handle_parse_command(&mut world, 1, "_bbsteleport;Test Town");
 
     let pos = *world.objects.get_component::<Position>(&7004).unwrap();
     assert_eq!(
         (pos.x, pos.y),
-        (82698, 148638),
+        (-12_000, 34_000),
         "player teleported to the destination x/y"
     );
 
@@ -463,16 +459,92 @@ use crate::game_loop::community_board;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::ActiveMultisell;
 use data::model::inventory::Inventory;
+use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
+
+/// The board's exchange list: entry 1 is an [`ORE`] for one adena, entry 2 two
+/// [`TRINKET`]s for [`TRINKET_COST`].
+const BOARD_LIST: i32 = 900_100;
+const TRINKET: i32 = 9_100;
+const TRINKET_COST: i64 = 1_500;
+
+/// Register an exchange list `npc` may open (-1: the community board). An
+/// entry is what it takes and what it gives, as `(item id, count)`.
+fn insert_multisell(
+    world: &mut World,
+    list_id: i32,
+    npc: i32,
+    entries: &[(&[(i32, i64)], (i32, i64))],
+) {
+    let entries = entries
+        .iter()
+        .map(|&(takes, (id, count))| MultisellEntry {
+            ingredients: takes
+                .iter()
+                .map(|&(id, count)| Ingredient {
+                    id,
+                    count,
+                    enchant_level: 0,
+                    maintain: false,
+                })
+                .collect(),
+            products: vec![Product {
+                id,
+                count,
+                chance: None,
+                enchant_level: 0,
+            }],
+            stackable: true,
+        })
+        .collect();
+    world.data.multisells.insert_for_test(MultisellList {
+        list_id,
+        is_chance_multisell: false,
+        apply_taxes: false,
+        maintain_enchantment: false,
+        ingredient_multiplier: 1.0,
+        product_multiplier: 1.0,
+        entries,
+        npcs_allowed: Some([npc].into_iter().collect()),
+    });
+}
+
+/// Player `player` with `adena` before a board that has [`BOARD_LIST`].
+fn exchange_world(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    enable_board(&mut world);
+    world.cfg.community_board.enable_multisells = true;
+    insert_adena_template(&mut world);
+    add_quest_items(
+        &mut world,
+        &[(ORE, "Ore", false), (TRINKET, "Trinket", false)],
+    );
+    insert_multisell(
+        &mut world,
+        BOARD_LIST,
+        -1,
+        &[
+            (&[(ADENA_ID, 1)], (ORE, 1)),
+            (&[(ADENA_ID, TRINKET_COST)], (TRINKET, 2)),
+        ],
+    );
+    world.id_pool = 0x7000_0000..0x7000_1000;
+    let mut rx = ingame_player(&mut world, 1, player, 0, 0, 0);
+    if adena > 0 {
+        inventory::add_inventory_item(&mut world, player, ADENA_ID, adena);
+    }
+    drain(&mut rx);
+    (world, rx)
+}
+
+fn open_board_list(world: &mut World) {
+    handle_parse_command(world, 1, &format!("_bbsmultisell;{BOARD_LIST},_bbstop"));
+}
 
 #[test]
 fn merchant_multisell_opens_the_exchange_window() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    load_real_multisell_data(&mut world, DIST);
-    let mut rx = ingame_player(&mut world, 1, 7205, 0, 0, 0);
-    drain(&mut rx);
+    let (mut world, mut rx) = exchange_world(7205, 0);
 
-    handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
+    open_board_list(&mut world);
     let pkts = drain(&mut rx);
 
     // `_bbstop` names no page file, so the board is not re-rendered...
@@ -493,86 +565,80 @@ fn merchant_multisell_opens_the_exchange_window() {
             .objects
             .get_component::<ActiveMultisell>(&7205)
             .map(|a| a.list_id),
-        Some(600026),
+        Some(BOARD_LIST),
         "the open list is tracked on the player"
     );
 }
 
+/// The entry id counts from 1, and the amount multiplies both the price and
+/// the product.
 #[test]
 fn multisell_choose_exchanges_adena_for_the_product() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    load_real_multisell_data(&mut world, DIST);
-    world.id_pool = 0x7000_0000..0x7000_1000;
-    let mut rx = ingame_player(&mut world, 1, 7206, 0, 0, 0);
-    // 600026 entry 1: 20,000,000 adena → 1 Low-grade Magic Pouch Mithril Belt (13950).
-    inventory::add_inventory_item(&mut world, 7206, ADENA_ID, 20_000_000);
+    let (mut world, mut rx) = exchange_world(7206, 3 * TRINKET_COST + 7);
+    open_board_list(&mut world);
     drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
-    drain(&mut rx);
-
-    let body = multisell_choose_body(600026, 1, 1);
-    handle_multi_sell_choose(&mut world, 1, &body);
-    let pkts = drain(&mut rx);
+    handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(BOARD_LIST, 2, 3));
 
     let inv = world.objects.get_component::<Inventory>(&7206).unwrap();
-    assert_eq!(inv.count_of(ADENA_ID), 0, "adena was spent");
-    assert_eq!(inv.count_of(13950), 1, "the belt was granted");
+    assert_eq!(inv.count_of(ADENA_ID), 7, "three times the price was spent");
+    assert_eq!(inv.count_of(TRINKET), 6, "three times two trinkets");
+    assert_eq!(inv.count_of(ORE), 0, "entry 1's product");
     assert!(
-        pkts.iter().any(|p| p[0] == server_packets::opcodes::EX && {
-            let sub = i16::from_le_bytes([p[1], p[2]]);
-            sub == server_packets::opcodes::EX_MULTISELL_RESULT
-        }),
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_MULTISELL_RESULT)),
         "an ExMultiSellResult ack is sent"
     );
 }
 
 #[test]
 fn multisell_choose_refused_without_enough_adena() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    load_real_multisell_data(&mut world, DIST);
-    world.id_pool = 0x7000_0000..0x7000_1000;
-    let mut rx = ingame_player(&mut world, 1, 7207, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 7207, ADENA_ID, 19_999_999); // one short
+    let short = 3 * TRINKET_COST - 1;
+    let (mut world, mut rx) = exchange_world(7207, short);
+    open_board_list(&mut world);
     drain(&mut rx);
 
-    handle_parse_command(&mut world, 1, "_bbsmultisell;600026,_bbstop");
-    drain(&mut rx);
-
-    let body = multisell_choose_body(600026, 1, 1);
-    handle_multi_sell_choose(&mut world, 1, &body);
-    drain(&mut rx);
+    handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(BOARD_LIST, 2, 3));
 
     let inv = world.objects.get_component::<Inventory>(&7207).unwrap();
     assert_eq!(
         inv.count_of(ADENA_ID),
-        19_999_999,
+        short,
         "adena untouched on a shortfall"
     );
-    assert_eq!(inv.count_of(13950), 0, "no belt granted");
+    assert_eq!(inv.count_of(TRINKET), 0, "nothing granted");
 }
 
+/// A choose needs the list it names to be the open one: none open, or another
+/// one, and nothing is exchanged.
 #[test]
 fn multisell_choose_ignored_for_a_stale_list() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    load_real_multisell_data(&mut world, DIST);
-    world.id_pool = 0x7000_0000..0x7000_1000;
-    let mut rx = ingame_player(&mut world, 1, 7208, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 7208, ADENA_ID, 50_000_000);
-    drain(&mut rx);
+    const OTHER_LIST: i32 = BOARD_LIST + 1;
+    let (mut world, _rx) = exchange_world(7208, 10 * TRINKET_COST);
+    insert_multisell(
+        &mut world,
+        OTHER_LIST,
+        -1,
+        &[(&[(ADENA_ID, 1)], (TRINKET, 1))],
+    );
+    let adena = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&7208)
+            .unwrap()
+            .count_of(ADENA_ID)
+    };
 
-    // No multisell opened → a forged choose is dropped, nothing charged.
-    let body = multisell_choose_body(600026, 1, 1);
-    handle_multi_sell_choose(&mut world, 1, &body);
+    handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(BOARD_LIST, 2, 1));
+    assert_eq!(adena(&world), 10 * TRINKET_COST, "no list open");
 
-    let inv = world.objects.get_component::<Inventory>(&7208).unwrap();
-    assert_eq!(
-        inv.count_of(ADENA_ID),
-        50_000_000,
-        "no exchange without an open list"
+    open_board_list(&mut world);
+    handle_multi_sell_choose(&mut world, 1, &multisell_choose_body(OTHER_LIST, 1, 1));
+    assert_eq!(adena(&world), 10 * TRINKET_COST, "another list is open");
+    assert!(
+        !world.objects.has_component::<ActiveMultisell>(&7208),
+        "the forged choose closes the open one"
     );
 }
 
@@ -1171,8 +1237,8 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
     );
 }
 
-/// `SpecialItemType.CLAN_REPUTATION` as a multisell ingredient — the Clan
-/// Traders' list 1235, the only special ingredient the dist actually uses.
+/// `SpecialItemType.CLAN_REPUTATION` as a multisell ingredient, as the Clan
+/// Traders ask for it — the only special ingredient the dist actually uses.
 ///
 /// Java's refusal *order* is the part worth pinning: membership, then
 /// leadership, then balance. A non-leader in a broke clan is told they are not
@@ -1180,19 +1246,29 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
 /// the clan's balance to any member who clicked.
 #[test]
 fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
-    use data::model::clan::{Clan, ClanMember};
-
     const PLAYER: i32 = 7290;
-    /// 1235 entry 1: 696 reputation + 1,392,000 adena → Apella Helm.
-    const LIST: i32 = 1235;
-    const HELM: i32 = 7860;
-    const REP_COST: i32 = 696;
-    const ADENA_COST: i64 = 1_392_000;
+    const LIST: i32 = 900_200;
+    const TRADER: i32 = 81_010;
+    /// `SpecialItemType.CLAN_REPUTATION`'s client id.
+    const REPUTATION: i32 = -200;
+    const HELM: i32 = 9_200;
+    const REP_COST: i32 = 30;
+    const ADENA_COST: i64 = 400;
     const CLAN: i32 = 4242;
 
     let build = |rep: i32, in_clan: bool, leader: bool| {
         let (mut world, ..) = test_world();
-        load_real_multisell_data(&mut world, DIST);
+        insert_adena_template(&mut world);
+        add_quest_items(&mut world, &[(HELM, "Clan Helm", false)]);
+        insert_multisell(
+            &mut world,
+            LIST,
+            TRADER,
+            &[(
+                &[(REPUTATION, i64::from(REP_COST)), (ADENA_ID, ADENA_COST)],
+                (HELM, 1),
+            )],
+        );
         world.id_pool = 0x7100_0000..0x7100_1000;
         let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
         inventory::add_inventory_item(&mut world, PLAYER, ADENA_ID, ADENA_COST);
@@ -1200,46 +1276,19 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
             world.clans.insert(
                 CLAN,
                 Clan {
-                    id: CLAN,
-                    name: "Test".into(),
-                    leader_id: PLAYER,
-                    level: 5,
                     reputation_score: rep,
-                    castle_id: 0,
-                    members: vec![ClanMember {
-                        level: 40,
-                        ..clan_member(PLAYER, "P")
-                    }],
-                    skills: Default::default(),
-                    sub_pledge_skills: Default::default(),
-                    warehouse: Default::default(),
-                    char_penalty_expiry_time: 0,
-                    dissolving_expiry_time: 0,
-                    rank_privs: Default::default(),
-                    new_leader_id: 0,
-                    sub_pledges: Default::default(),
-                    ally_id: 0,
-                    ally_name: String::new(),
-                    ally_penalty_expiry_time: 0,
-                    ally_penalty_type: 0,
-                    blood_oath_count: 0,
-                    crest_id: 0,
-                    crest_large_id: 0,
-                    ally_crest_id: 0,
-                    variables: Default::default(),
-                    mastery_skill_tasks: Vec::new(),
-                    blood_alliance_count: 0,
+                    members: vec![clan_member_p(PLAYER)],
+                    ..test_clan(CLAN, PLAYER)
                 },
             );
             let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
             p.clan_id = CLAN;
             p.clan_leader = leader;
         }
-        // List 1235 is npc-only (it names the two Clan Traders and no `-1`
-        // sentinel), so it has to be opened from one — opening it from the
-        // community board is correctly refused.
+        // The list names its trader and no `-1` sentinel, so it has to be
+        // opened from them.
         const TRADER_OID: i32 = 0x7100_2000;
-        add_test_npc(&mut world, TRADER_OID, 32024, "Merchant", 70, 0, 0, 0);
+        add_test_npc(&mut world, TRADER_OID, TRADER, "Merchant", 70, 0, 0, 0);
         // Open the window through the real path so the prepared rows — which
         // the entry id indexes — are built the way the client saw them.
         multisell::separate_and_send(&mut world, 1, PLAYER, Some(TRADER_OID), LIST, false);
@@ -1513,11 +1562,17 @@ fn region_board_renders_the_castles() {
 #[test]
 fn a_restricted_multisell_opens_without_its_npc_only_for_a_gm() {
     const PLAYER: i32 = 7291;
-    /// 1235 names the two Clan Traders and no `-1` sentinel.
-    const LIST: i32 = 1235;
+    const LIST: i32 = 900_201;
 
     let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
+    insert_adena_template(&mut world);
+    add_quest_items(&mut world, &[(TRINKET, "Trinket", false)]);
+    insert_multisell(
+        &mut world,
+        LIST,
+        81_010,
+        &[(&[(ADENA_ID, 1)], (TRINKET, 1))],
+    );
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
 

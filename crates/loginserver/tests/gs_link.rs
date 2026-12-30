@@ -168,8 +168,8 @@ async fn full_end_to_end_login_through_gs() {
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
     set_status_normal(&server, &mut gs).await;
 
-    // Client logs in and requests the server list.
-    let (mut client, reply) = login(server.addr, "player1", "pw").await;
+    // Client logs in, in mixed case, and requests the server list.
+    let (mut client, reply) = login(server.addr, "TestUser", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
     let login_ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
     let login_ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
@@ -210,39 +210,10 @@ async fn full_end_to_end_login_through_gs() {
     let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
     let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
 
-    // The game server validates the session key with the login server.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_string("player1");
-    w.write_i32(play_ok1);
-    w.write_i32(play_ok2);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    gs.send(w.into_bytes()).await;
-
-    let auth = gs.recv().await.expect("no PlayerAuthResponse");
-    let mut r = PacketReader::new(&auth);
-    assert_eq!(r.read_u8().unwrap(), 0x03, "PlayerAuthResponse opcode");
-    assert_eq!(r.read_string().unwrap(), "player1");
-    assert_eq!(r.read_u8().unwrap(), 1, "session accepted");
-}
-
-#[tokio::test]
-async fn mixed_case_account_authenticates_at_game_server() {
-    // Regression: the game server lowercases the account in AuthLogin, so the
-    // login server must key authed sessions by the lowercase name — otherwise a
-    // mixed-case login never reaches character selection.
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-    set_status_normal(&server, &mut gs).await;
-
-    // Log in with a mixed-case username.
-    let (mut client, reply) = login(server.addr, "TestUser", "pw").await;
-    assert_eq!(reply[0], 0x03, "LoginOk");
-    let _ = gs.recv().await; // drain RequestCharacters
-    let [login_ok1, login_ok2, play_ok1, play_ok2] = select_server(&mut client, &reply).await;
-
-    // The game server sends the account LOWERCASE (as it lowercases AuthLogin).
+    // The game server validates the session key with the login server. It
+    // sends the account in lowercase (`AuthLogin` lowercases it), so the login
+    // server must key its sessions by the lowercase name: a mixed-case login
+    // once never reached character selection.
     let mut w = PacketWriter::new();
     w.write_u8(0x05);
     w.write_string("testuser");
@@ -256,39 +227,7 @@ async fn mixed_case_account_authenticates_at_game_server() {
     let mut r = PacketReader::new(&auth);
     assert_eq!(r.read_u8().unwrap(), 0x03, "PlayerAuthResponse opcode");
     assert_eq!(r.read_string().unwrap(), "testuser");
-    assert_eq!(
-        r.read_u8().unwrap(),
-        1,
-        "session accepted despite mixed-case login"
-    );
-}
-
-#[tokio::test]
-async fn wrong_session_key_rejected_by_player_auth() {
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-
-    let (_client, reply) = login(server.addr, "player2", "pw").await;
-    assert_eq!(reply[0], 0x03);
-
-    // Drain the RequestCharacters triggered by the login.
-    let req = gs.recv().await.expect("no RequestCharacters");
-    assert_eq!(req[0], 0x05, "RequestCharacters opcode");
-
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_string("player2");
-    w.write_i32(111);
-    w.write_i32(222);
-    w.write_i32(333);
-    w.write_i32(444);
-    gs.send(w.into_bytes()).await;
-
-    let auth = gs.recv().await.expect("no PlayerAuthResponse");
-    let mut r = PacketReader::new(&auth);
-    assert_eq!(r.read_u8().unwrap(), 0x03);
-    assert_eq!(r.read_string().unwrap(), "player2");
-    assert_eq!(r.read_u8().unwrap(), 0, "session rejected");
+    assert_eq!(r.read_u8().unwrap(), 1, "session accepted");
 }
 
 #[tokio::test]

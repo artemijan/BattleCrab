@@ -96,29 +96,10 @@ fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
 /// if (activateRate == -1) return true;
 /// ```
 ///
-/// Three learnable skills on this dist sit in the gap an `isBad()` gate opens,
-/// and the first assertion pins them **off the real dist** so the fixture below
-/// can't drift away from what it is modelling.
+/// Veil (106) sits in the gap an `isBad()` gate opens: a debuff with an
+/// `activateRate` and no `<effectPoint>`.
 #[test]
 fn a_continuous_skill_rolls_to_land_even_when_its_effect_point_is_not_negative() {
-    // Veil is a mesmerize (`isDebuff`, trait DERANGEMENT) that declares no
-    // `<effectPoint>` at all; the two heals declare a positive one. All three
-    // carry an `activateRate`, so all three roll in Java.
-    let skills = dist::skills();
-    for (id, rate) in [(106, 70), (1217, 0), (1219, 0)] {
-        let skill = skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id} on the dist"));
-        assert_eq!(
-            skill.activate_rate, rate,
-            "skill {id} carries an activateRate"
-        );
-        assert!(
-            !skill.is_bad(),
-            "skill {id}'s effectPoint is not negative — an `isBad()` gate would skip its roll"
-        );
-    }
-
     const TARGET: i32 = 4713;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -132,6 +113,7 @@ fn a_continuous_skill_rolls_to_land_even_when_its_effect_point_is_not_negative()
     veil.lvl_bonus_rate = 0;
     veil.magic_level = 40;
     veil.abnormal_time = 120;
+    assert!(!veil.is_bad(), "an `isBad()` gate would skip its roll");
     world.data.skill_data.insert_for_test(veil.clone());
 
     // `baseMod = (magicLevel - targetLevel + 3) * 0 + 70 + 30 = 100`, clamped to

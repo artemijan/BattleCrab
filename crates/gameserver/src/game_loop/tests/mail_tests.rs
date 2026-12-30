@@ -1560,14 +1560,16 @@ fn an_offline_gm_cannot_be_mailed() {
 
 #[test]
 fn a_tradable_quest_item_can_be_attached() {
-    // Rusted Bronze Sword (1141): a quest item without `is_tradable=false`.
+    const RELIC: i32 = 999_001;
     let (mut world, mut a_rx, _b, _db) = mail_world();
+    add_quest_items(&mut world, &[(RELIC, "Relic", true)]);
+    assert!(world.data.item_data.get(RELIC).unwrap().is_tradable());
     give_adena(&mut world, 3001, 10_000);
-    let rusted = inventory::add_inventory_item(&mut world, 3001, 1141, 1).unwrap()[0];
+    let relic = inventory::add_inventory_item(&mut world, 3001, RELIC, 1).unwrap()[0];
     drain(&mut a_rx);
     send(
         &mut world,
-        send_post_body("P3002", false, "x", "", &[(rusted, 1)], 0),
+        send_post_body("P3002", false, "x", "", &[(relic, 1)], 0),
     );
     let inbox = world.mail.inbox(3002);
     assert_eq!(inbox.len(), 1);

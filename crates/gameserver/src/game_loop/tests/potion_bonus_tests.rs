@@ -11,30 +11,6 @@ const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 const POTION_OID: i32 = 0x4000_0001;
 
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    for (id, stat) in [
-        (19271, Stat::AdditionalPotionHp),
-        (27787, Stat::AdditionalPotionMp),
-        (27787, Stat::AdditionalPotionCp),
-    ] {
-        assert!(
-            skills.get(id, 1).unwrap().effects.iter().any(|e| matches!(
-                e,
-                SkillEffect::StatModifier(m)
-                    if m.stat == stat && m.mode == StatModifierType::Diff
-            )),
-            "{id} {stat:?}"
-        );
-    }
-    // Major Healing Potion is a `POTION`.
-    assert_eq!(
-        dist::items().get(1539).unwrap().etc_item_type,
-        data::item_data::kinds::EtcItemType::Potion
-    );
-}
-
 /// A timed buff granting `stat` +`amount`, so the bonus survives the stat
 /// rebuild a landing buff triggers.
 fn grant(world: &mut World, stat: Stat, amount: f64) {

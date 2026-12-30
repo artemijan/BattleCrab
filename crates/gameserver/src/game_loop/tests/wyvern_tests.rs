@@ -10,15 +10,34 @@ use network::server_packets::sm_ids;
 
 const CRYSTAL_B: i32 = 1460;
 
+/// A wyvern whose `speed_on_ride` is 150 from level 1 up, and a class
+/// `RunSpdBoost` of 10: Java's `SpeedFinalizer.getBaseSpeed` adds the two.
+fn register_wyvern(world: &mut World) {
+    let row = data::pet_data::PetLevel {
+        max_meal: 100,
+        consume_meal_in_normal: 1,
+        consume_meal_in_battle: 1,
+        ride_run_spd: 150.0,
+        ..Default::default()
+    };
+    let wyvern = data::pet_data::PetTemplate {
+        npc_id: 12621,
+        levels: [(1, row)].into_iter().collect(),
+        ..Default::default()
+    };
+    world.data.pet_data.insert_for_test(wyvern);
+    world.data.combat_caps.run_spd_boost = 10.0;
+}
+
 /// **`//ride_wyvern` produces a flying mount moving at the wyvern's
 /// `speed_on_ride`, and dismounting mid-air is refused.** The speed is the
-/// ride row's 250 plus the class `RunSpdBoost` 35 (Java `SpeedFinalizer
-/// .getBaseSpeed`); hanging above z 10000 the dismount is blocked until the
-/// rider lands (Java `Player.dismount`).
+/// ride row's plus the class `RunSpdBoost` ([`register_wyvern`]); hanging
+/// above z 10000 the dismount is blocked until the rider lands (Java
+/// `Player.dismount`).
 #[test]
 fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
     let (mut world, ..) = admin_world();
-    world.data.pet_data = dist::pets_owned();
+    register_wyvern(&mut world);
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
     drain(&mut gm_rx);
 
@@ -35,8 +54,8 @@ fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
             .get_component::<Speeds>(&8920)
             .unwrap()
             .run_spd,
-        285.0,
-        "speed_on_ride 250 + RunSpdBoost 35 replaces the class run speed"
+        160.0,
+        "speed_on_ride 150 + RunSpdBoost 10 replaces the class run speed"
     );
     assert!(
         drain(&mut gm_rx)
@@ -84,7 +103,7 @@ fn admin_ride_wyvern_flies_at_ride_speed_and_gates_dismount() {
             .get_component::<Speeds>(&8920)
             .unwrap()
             .run_spd,
-        285.0,
+        160.0,
         "class speed restored"
     );
 }
@@ -337,7 +356,7 @@ fn wyvern_manager_gates_on_ownership_and_seal_of_strife() {
 fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     let (mut world, mut rx) = wyvern_manager_world();
     world.cfg.feature.allow_ride_wyvern_always = true;
-    world.data.pet_data = dist::pets_owned();
+    register_wyvern(&mut world);
     own_castle(&mut world, 1);
 
     // Not riding a strider → wyvernmanager-05 with the placeholders filled.
@@ -346,10 +365,14 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
         1,
         &bypass_body("npc_701_Script WyvernManager RideWyvern"),
     );
-    let html = served_html(&mut rx).expect("the strider-requirement page");
-    assert!(
-        html.contains("Strider of at least level 55") && html.contains("25 Crystals"),
-        "wyvernmanager-05 with %strider_level%/%wyvern_fee% replaced, got: {html}"
+    let page = |file: &str| dist_page(&format!("data/scripts/ai/others/WyvernManager/{file}"), 701);
+    assert_eq!(
+        served_html(&mut rx),
+        Some(
+            page("wyvernmanager-05.html")
+                .replace("%strider_level%", "55")
+                .replace("%wyvern_fee%", "25")
+        )
     );
 
     // Riding a level-55 strider but without the fee → wyvernmanager-06.
@@ -403,8 +426,8 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     );
     assert_eq!(
         world.objects.get_component::<Speeds>(&100).unwrap().run_spd,
-        285.0,
-        "wyvern ride speed applied (250 + 35 boost, under the 300 cap)"
+        160.0,
+        "wyvern ride speed applied (150 + 10 boost)"
     );
     let pkts = drain(&mut rx);
     assert!(
@@ -414,7 +437,7 @@ fn wyvern_manager_exchanges_strider_and_crystals_for_wyvern() {
     assert!(
         pkts.iter()
             .filter_map(|p| decode_npc_html(p))
-            .any(|h| h.contains("You have ridden the wyvern")),
+            .any(|h| h == page("wyvernmanager-04.html")),
         "wyvernmanager-04 (success) served"
     );
 }

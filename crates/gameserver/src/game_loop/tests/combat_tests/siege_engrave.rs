@@ -79,33 +79,6 @@ fn cast_imprint(world: &mut World) {
     advance_ticks(world, IMPRINT_CAST_TICKS);
 }
 
-/// The skill data itself: the three castle-taking pieces all parse.
-#[test]
-fn imprint_of_light_parses_as_an_engraving() {
-    use data::model::skill::condition::SkillCondition;
-    use data::model::skill::effects::SkillEffect;
-
-    let skills = dist::skills();
-    let imprint = skills.get(IMPRINT_OF_LIGHT, 1).expect("Imprint of Light");
-    assert_eq!(imprint.target_type, TargetType::HolyThing);
-    assert!(
-        imprint
-            .conditions
-            .iter()
-            .any(|c| matches!(c, SkillCondition::PossessHolything))
-    );
-    assert!(imprint.effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::TakeCastle {
-            side: CastleSide::Light
-        }
-    )));
-    assert_eq!(
-        skills.get(5110, 1).expect("Cannon Fodder").target_type,
-        TargetType::Artillery
-    );
-}
-
 /// The whole path: the leader's finished cast hands the castle to their clan
 /// on the Imprint's side, and the siege roles flip.
 #[test]
@@ -350,22 +323,44 @@ fn starting_an_imprint_warns_the_defenders() {
     assert!(world.clans[&700].castle_id != 3, "nothing engraved yet");
 }
 
-/// `Castle.setSide` → `ExCastleState` to everyone and `spawnSideNpcs`: Giran's
-/// Chamberlain of Light and Proclaimer stand while it is on the light side,
-/// the Chamberlain of Darkness when it turns. `CastleSideEffect` repeats every
-/// castle's side to a player entering a castle town.
+/// `Castle.setSide` → `ExCastleState` to everyone and `spawnSideNpcs`: the
+/// castle's own NPCs of the light side stand while it is on that side, the dark
+/// one's when it turns. `CastleSideEffect` repeats every castle's side to a
+/// player entering a castle town.
 #[test]
 fn a_castle_side_has_its_npcs_and_its_banner() {
     use crate::game_loop::siege::side;
-    const CHAMBERLAIN_OF_LIGHT: i32 = 35184;
-    const PROCLAIMER: i32 = 36611;
-    const CHAMBERLAIN_OF_DARKNESS: i32 = 36655;
+    const CHAMBERLAIN_OF_LIGHT: i32 = 81_001;
+    const PROCLAIMER: i32 = 81_002;
+    const CHAMBERLAIN_OF_DARKNESS: i32 = 81_003;
+    const ANOTHER_CASTLES: i32 = 81_004;
+    /// One of the towns the script names.
     const GIRAN_TOWN_ZONE: i32 = 11020;
 
     let (mut world, _db, _l) = quest_test_world();
     world.data.castle_siege_guards =
-        data::castle_siege_guards::CastleSiegeGuards::load_from(data::DIST_GAME).into();
-    for id in [CHAMBERLAIN_OF_LIGHT, PROCLAIMER, CHAMBERLAIN_OF_DARKNESS] {
+        crate::game_loop::tests::effect_scope_tests::with_datapack_file(
+            "castle_sides",
+            "data/residences/castles",
+            r#"<list>
+            <castle id="3"><spawns>
+                <npc id="81001" x="100" y="0" z="0" heading="0" castleSide="LIGHT" />
+                <npc id="81002" x="200" y="0" z="0" heading="0" castleSide="LIGHT" />
+                <npc id="81003" x="100" y="0" z="0" heading="0" castleSide="DARK" />
+            </spawns></castle>
+            <castle id="4"><spawns>
+                <npc id="81004" x="300" y="0" z="0" heading="0" castleSide="LIGHT" />
+            </spawns></castle>
+        </list>"#,
+            data::castle_siege_guards::CastleSiegeGuards::load_from,
+        )
+        .into();
+    for id in [
+        CHAMBERLAIN_OF_LIGHT,
+        PROCLAIMER,
+        CHAMBERLAIN_OF_DARKNESS,
+        ANOTHER_CASTLES,
+    ] {
         register_npc(&mut world, id, "Folk", 70);
     }
     world.castles = vec![castle_row(3, "Giran")];
@@ -387,6 +382,11 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
     assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 1);
     assert_eq!(standing(&world, PROCLAIMER), 1);
     assert_eq!(standing(&world, CHAMBERLAIN_OF_DARKNESS), 0);
+    assert_eq!(
+        standing(&world, ANOTHER_CASTLES),
+        0,
+        "castle 4 did not turn"
+    );
     assert!(drain(&mut rx).contains(&state(1)), "light, to all online");
 
     // The same side again changes nothing and says nothing.

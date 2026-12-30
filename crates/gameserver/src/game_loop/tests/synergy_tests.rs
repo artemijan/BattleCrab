@@ -40,21 +40,6 @@ fn tick(world: &mut World) {
     effects::handle_dam_over_time_tick(world, PLAYER, PLAYER, 1928, 1, chain);
 }
 
-#[test]
-fn sigel_force_parses() {
-    assert!(dist::skills().get(1928, 1).unwrap().effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::Synergy {
-            party_buff_skill_id: 1955,
-            min_slot: 2,
-            skill_level_scale_to: 3,
-            ticks: 5,
-            required_slots,
-            optional_slots,
-        } if *required_slots == ["SYNERGY_SIGEL", "SYNERGY_EOLH"] && optional_slots.len() == 7
-    )));
-}
-
 /// Both required slots and two optional ones cast Party Solidarity at level
 /// 1; a third optional one swaps it out on the next tick and in at level 2
 /// on the one after; with the required Eolh gone nothing changes.

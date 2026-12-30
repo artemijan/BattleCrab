@@ -29,32 +29,25 @@ fn scatter_on(world: &mut World) {
     world.cfg.character.max_offset_on_teleport = 50;
 }
 
-/// `Teleport.instant` is `teleToLocation(loc, true, null)`: the Scroll of
-/// Escape lands within `MaxOffsetOnTeleport` of its point, not on it.
+/// `Teleport.instant` is `teleToLocation(loc, true, null)`: a destination scroll
+/// lands within `MaxOffsetOnTeleport` of its point, not on it.
 #[test]
 fn a_teleport_scroll_lands_scattered_around_its_point() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     scatter_on(&mut world);
-    // Skill 2213 level 1: Talking Island.
-    let scroll = dist::skills().get(2213, 1).unwrap().clone();
-    assert!(scroll.effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::Teleport {
-            x: -114558,
-            y: 253605,
-            ..
-        }
-    )));
+    let scroll = instant(SkillEffect::Teleport {
+        x: 3000,
+        y: -4000,
+        z: 0,
+    });
     // `Rnd.get(-50, 50)` on x, then on y: +50, +50 (70 from the point, past
     // the collision floor, so nothing re-rolls).
     // Only the scatter's two: the magic crit is rolled by the damage and
     // heal handlers alone.
     world.force_rolls([100, 100]);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
-    let (x, y) = xy(&world, PLAYER);
-    assert!((x + 114558).abs() <= 50 && (y - 253605).abs() <= 50);
-    assert_eq!((x, y), (-114558 + 50, 253605 + 50));
+    assert_eq!(xy(&world, PLAYER), (3000 + 50, -4000 + 50));
     assert_eq!(world.forced_rolls_len(), 0, "both rolls were spent");
 }
 

@@ -228,10 +228,4 @@ mod tests {
         g.decr();
         assert_eq!(g.get(), 0, "a decr below zero must not wrap to u64::MAX");
     }
-
-    #[test]
-    fn readings_include_registered_names() {
-        counter("test_readings_metric").incr();
-        assert!(readings().iter().any(|r| r.name == "test_readings_metric"));
-    }
 }

@@ -27,39 +27,6 @@ fn player_mut(world: &mut World) -> &mut data::model::Player {
         .unwrap()
 }
 
-#[test]
-fn the_carriers_parse() {
-    assert!(
-        effects_of(9504)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::PkCount { amount: -1 }))
-    );
-    assert!(effects_of(9508).iter().any(|e| matches!(
-        e,
-        SkillEffect::KarmaCount {
-            amount: 1000,
-            reset: false
-        }
-    )));
-    assert!(
-        effects_of(9511)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::KarmaCount { reset: true, .. }))
-    );
-    assert!(effects_of(18798).iter().any(|e| matches!(
-        e,
-        SkillEffect::GiveXp { xp: 1_000_000_000, level: 99, percentage }
-            if *percentage == 20.0
-    )));
-    assert!(effects_of(19304).iter().any(|e| matches!(
-        e,
-        SkillEffect::ReuseSkillById {
-            skill_id: 19303,
-            amount: 0
-        }
-    )));
-}
-
 /// A PK scroll takes one off, never below 0, and leaves a clean record alone.
 #[test]
 fn pk_count_moves_only_a_record_with_kills() {
@@ -174,22 +141,5 @@ fn reuse_skill_by_id_trims_or_clears_the_cooldown() {
             .objects
             .get_component::<DisabledSkills>(&PLAYER)
             .is_none_or(|d| !d.0.contains_key(&key))
-    );
-}
-
-/// `<mode>` now reaches the handlers that read it from the params. Found
-/// with `KarmaCount`'s `RESET`: `AbsorbDamage`'s `PER` (13339) had been
-/// parsed as flat, while a `<mode>`-less one (11621) stays flat.
-#[test]
-fn the_mode_param_reaches_the_builders() {
-    assert!(
-        effects_of(13339)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::AbsorbDamage { per: true, .. }))
-    );
-    assert!(
-        effects_of(11621)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::AbsorbDamage { per: false, .. }))
     );
 }

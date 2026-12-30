@@ -124,8 +124,12 @@ impl ElementalAttributeData {
         let Ok(content) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
+        Self::parse_str(&content, item_data)
+    }
+
+    fn parse_str(content: &str, item_data: &ItemData) -> Self {
         let mut items = FxHashMap::default();
-        for event in xml::events(&content) {
+        for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
@@ -211,5 +215,37 @@ impl ElementalAttributeData {
 
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::item_data::template::ItemTemplate;
+
+    /// The power is 0 when a row gives none, and a row whose item does not
+    /// exist is skipped.
+    #[test]
+    fn a_row_needs_an_item_and_may_leave_its_power_out() {
+        let items = ItemData::from_templates(
+            [1, 2]
+                .map(|item_id| ItemTemplate {
+                    item_id,
+                    ..ItemTemplate::for_test()
+                })
+                .into(),
+        );
+        let data = ElementalAttributeData::parse_str(
+            r#"<list>
+                <item id="1" elemental="FIRE" type="STONE"/>
+                <item id="2" elemental="WATER" type="JEWEL" power="7"/>
+                <item id="3" elemental="WATER" type="JEWEL"/>
+            </list>"#,
+            &items,
+        );
+        let power = |id| data.get(id).map(|i| i.power);
+        assert_eq!([1, 2, 3].map(power), [Some(0), Some(7), None]);
+        assert_eq!([1, 2, 3].map(|id| data.max_element_level(id)), [3, 9, -1]);
+        assert_eq!(data.item_element(1), Some(Element::Fire));
     }
 }

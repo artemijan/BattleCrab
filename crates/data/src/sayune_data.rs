@@ -104,3 +104,41 @@ impl SayuneData {
         self.maps.get(&id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A path inside a `<choice>` belongs to that choice, and the points after
+    /// a `<selector>` to the map.
+    #[test]
+    fn points_nest_under_the_element_that_holds_them() {
+        let data = SayuneData::parse(
+            r#"<list><map id="7">
+                <selector id="1" x="10" y="20" z="30">
+                    <choice id="2" x="11" y="21" z="31"><loc id="3" x="12" y="22" z="32"/></choice>
+                    <choice id="4" x="13" y="23" z="33"/>
+                </selector>
+                <loc id="5" x="14" y="24" z="34"/>
+            </map></list>"#,
+        );
+        let point = |selector, id, x, inner| SayuneEntry {
+            selector,
+            id,
+            x,
+            y: x + 10,
+            z: x + 20,
+            inner,
+        };
+        let fork = vec![
+            point(false, 2, 11, vec![point(false, 3, 12, vec![])]),
+            point(false, 4, 13, vec![]),
+        ];
+        let map = data.map(7).unwrap();
+        assert_eq!(
+            map.inner,
+            [point(true, 1, 10, fork), point(false, 5, 14, vec![])]
+        );
+        assert!(data.map(8).is_none());
+    }
+}

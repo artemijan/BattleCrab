@@ -276,67 +276,45 @@ fn standing_up_sends_change_wait_type_and_revive() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Real dist data
-// ---------------------------------------------------------------------------
-
-/// Fake Death 60 carries **only** these two effects, so with both unported it
-/// parsed to an empty effect list and the whole skill was dropped — it cast and
-/// did nothing whatsoever. Its MP upkeep is the same `power`/`ticks` shape as
-/// `ManaDamOverTime` (10 MP per tick at 5 ticks ≈ the datapack comment's
-/// "10 MP per second").
+/// The buff itself carries both halves: a skill of `FakeDeath` and
+/// `SilentMove` lands, though neither is a stat, lays the player down and hides
+/// them, and both flags go with it.
 #[test]
-fn real_dist_fake_death_parses_both_halves() {
-    let skills = dist::skills();
-    let skill = skills.get(60, 1).expect("Fake Death loads");
+fn a_fake_death_skill_sets_both_flags_while_it_lasts() {
+    const FEIGN: i32 = 9850;
+    let both = effect_flag::FAKE_DEATH | effect_flag::SILENT_MOVE;
+    let (mut world, _db, _l) = stealth_world();
+    let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    let feign = Skill {
+        id: FEIGN,
+        is_continuous: true,
+        effect_point: 100,
+        abnormal_time: 600,
+        effects: vec![
+            SkillEffect::FakeDeath {
+                power: 1.0,
+                ticks: 5,
+            },
+            SkillEffect::SilentMove,
+        ],
+        ..cast_test_base_skill()
+    };
+    world.data.skill_data.insert_for_test(feign.clone());
+    drain(&mut out);
 
+    assert!(effects::apply_continuous_effects(
+        &mut world, PLAYER, PLAYER, &feign, None
+    ));
+    assert_eq!(abnormal::flags_of(&world, PLAYER) & both, both);
     assert!(
-        skill.effects.iter().any(|e| matches!(e, SkillEffect::FakeDeath { power, ticks } if *power == 10.0 && *ticks == 5)),
-        "FakeDeath with the real power/ticks: {:?}",
-        skill.effects
-    );
-    assert!(
-        skill
-            .effects
+        drain(&mut out)
             .iter()
-            .any(|e| matches!(e, SkillEffect::SilentMove)),
-        "and its SilentMove half"
+            .any(|p| p.first() == Some(&server_packets::opcodes::CHANGE_WAIT_TYPE)),
+        "the player lies down"
     );
-    let flags = skill.effect_flags();
-    assert_ne!(flags & effect_flag::FAKE_DEATH, 0);
-    assert_ne!(flags & effect_flag::SILENT_MOVE, 0);
-}
 
-/// The other three learnable `SilentMove` skills all contribute the flag.
-/// These *did* land before (they carry other, ported effects) — the stealth
-/// simply never happened, which is a quieter failure than Fake Death's.
-#[test]
-fn real_dist_silent_move_skills_contribute_the_flag() {
-    let skills = dist::skills();
-    // Silent Move 221, Dance of Shadows 366, Stealth 411.
-    for id in [221, 366, 411] {
-        let skill = skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id} loads"));
-        assert!(
-            skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::SilentMove)),
-            "skill {id} carries SilentMove: {:?}",
-            skill.effects
-        );
-        assert_ne!(
-            skill.effect_flags() & effect_flag::SILENT_MOVE,
-            0,
-            "skill {id} contributes the flag"
-        );
-        // The pre-existing effects must survive the new arm.
-        assert!(
-            skill.effects.len() > 1,
-            "skill {id} keeps its other effects too"
-        );
-    }
+    effects::handle_buff_expire(&mut world, PLAYER, FEIGN);
+    assert_eq!(abnormal::flags_of(&world, PLAYER) & both, 0);
 }
 
 /// The sit/stand action on a fake-dead player is `SitStand`'s

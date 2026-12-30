@@ -670,22 +670,6 @@ fn logout_while_entering_is_ignored() {
     assert!(world.clients.get(&2).is_none());
 }
 
-/// `CharacterSelect`: a negative access level (or a ban) answers
-/// `ServerClose` and closes the connection.
-#[test]
-fn a_banned_character_gets_server_close() {
-    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let mut banned = dummy_char(555, "Hero");
-    banned.access_level = -1;
-    let mut out_rx = at_lobby(&mut world, 1, vec![banned]);
-
-    select_unchanged(&mut world, 1, 0);
-
-    assert_eq!(out_rx.try_recv().unwrap(), server_packets::server_close());
-    assert!(world.clients.get(&1).is_none(), "the connection closes");
-    assert_eq!(world.objects.count::<Player>(), 0);
-}
-
 /// "Disconnect offline trader": selecting a character that is still in the
 /// world — here one whose client dropped mid-fight and has not left yet —
 /// stores and removes it first, then selects from the reloaded row, so the

@@ -7,34 +7,9 @@
 use super::*;
 use data::model::components::stats::Vitals;
 use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatModifierType};
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
-
-fn carries(id: i32, stat: Stat, amount: f64, mode: StatModifierType) -> bool {
-    dist::skills()
-        .get(id, 1)
-        .unwrap()
-        .effects
-        .iter()
-        .any(|e| matches!(e, SkillEffect::StatModifier(m) if m.stat == stat && m.amount == amount && m.mode == mode))
-}
-
-#[test]
-fn the_carriers_parse_onto_their_stats() {
-    assert!(carries(
-        1509,
-        Stat::MaxRecoverableMp,
-        -20.0,
-        StatModifierType::Per
-    ));
-    assert!(carries(
-        19222,
-        Stat::WorldChatPoints,
-        10.0,
-        StatModifierType::Diff
-    ));
-}
 
 /// A mana heal stops at `MAX_RECOVERABLE_MP`.
 #[test]

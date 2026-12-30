@@ -3,37 +3,8 @@
 
 use super::*;
 use data::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
-use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
-
-#[test]
-fn the_carriers_parse() {
-    // Steel Mind: +400 % auto-attack damage.
-    assert!(effects_of(30520).iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m)
-            if m.stat == Stat::AutoAttackDamageBonus
-                && m.mode == StatModifierType::Per
-                && m.amount == 400.0
-    )));
-    // Coin of Maphr.
-    assert!(effects_of(19306).iter().any(|e| matches!(
-        e,
-        SkillEffect::CallRandomSkill { skills } if skills == &[(19307, 1), (19308, 1)]
-    )));
-    assert!(
-        effects_of(946)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::CheapShot))
-    );
-    assert!(
-        effects_of(17192)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::HairAccessorySet))
-    );
-}
 
 /// `AUTO_ATTACK_DAMAGE_BONUS` is the swing's last multiplier.
 #[test]

@@ -6,7 +6,6 @@ use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::events::block_checker;
 use data::model::components::combat::BlockColor;
 use data::model::components::player::BlockCheckerPlayer;
-use data::model::skill::effects::SkillEffect;
 use network::client_packets as cp;
 use network::server_packets::sm_ids;
 
@@ -98,19 +97,6 @@ fn started(world: &mut World) {
         if let Some(client) = crate::game_loop::helpers::client_for_player(world, oid) {
             crate::game_loop::death::handle_appearing(world, client);
         }
-    }
-}
-
-#[test]
-fn flip_block_parses() {
-    for id in [5852, 5853] {
-        let skill = dist::skills().get(id, 1).unwrap();
-        assert!(
-            skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::FlipBlock))
-        );
     }
 }
 

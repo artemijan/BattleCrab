@@ -69,29 +69,6 @@ fn two_players() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) 
     (world, rx)
 }
 
-#[test]
-fn the_carriers_parse() {
-    assert!(
-        effects_of(10319)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::DuelistFury))
-    );
-    assert!(effects_of(16389).iter().any(|e| matches!(
-        e,
-        SkillEffect::ModifyVital {
-            mode: VitalModify::Set,
-            hp: 1,
-            mp: 1,
-            cp: 1
-        }
-    )));
-    assert!(effects_of(15226).iter().any(|e| matches!(
-        e,
-        SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals }
-            if *power == 500.0 && *abnormals == ["PD_DOWN"]
-    )));
-}
-
 /// The bearer takes no damage from an attacker without Faceoff, and the
 /// attacker reads "blocked"; Faceoff gets through.
 #[test]

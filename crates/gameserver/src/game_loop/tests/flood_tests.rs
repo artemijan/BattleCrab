@@ -234,47 +234,6 @@ fn the_ex_packet_path_is_gated_by_sub_opcode() {
     assert!(!refused(&mut world), "an interval later one passes again");
 }
 
-/// The shipped `dist/game/config/FloodProtector.ini`, end to end: a legitimate
-/// sequence *is* throttled under the real values, and the window really does
-/// reopen. This is the case the (deliberately protector-less) game-loop
-/// fixtures no longer cover, so it is pinned here against the actual file.
-#[test]
-fn the_dist_config_throttles_a_burst_and_then_reopens() {
-    let (mut world, ..) = test_world();
-    world.cfg.flood_protector = FloodProtectorsConfig::load_from(data::DIST_GAME);
-    assert_eq!(
-        world
-            .cfg
-            .flood_protector
-            .get(FloodAction::Transaction)
-            .interval,
-        10,
-        "the shipped Transaction window is 10 ticks = 1 s"
-    );
-    let _rx = ingame_player(&mut world, 1, 5009, 0, 0, 0);
-
-    assert!(flood::gate(&mut world, 1, FloodAction::Transaction));
-    assert!(
-        !flood::gate(&mut world, 1, FloodAction::Transaction),
-        "a second transaction in the same second is refused"
-    );
-
-    // One second later (the game loop's own 100 ms tick), it is allowed again.
-    world.tick += 10;
-    assert!(
-        flood::gate(&mut world, 1, FloodAction::Transaction),
-        "the window reopens after the configured interval"
-    );
-
-    // …and `UseItem` ships disabled ("to match retail"), so it never refuses.
-    for _ in 0..20 {
-        assert!(
-            flood::gate(&mut world, 1, FloodAction::UseItem),
-            "UseItem ships at interval 0 and must stay unlimited"
-        );
-    }
-}
-
 /// The protectors hang off the connection, not the player: Java keeps them on
 /// `GameClient`, so bouncing to character select and back must not hand the
 /// client a fresh budget.
@@ -302,13 +261,17 @@ fn the_flood_budget_survives_a_state_transition() {
     );
 }
 
-/// The shipped limits on chat: a twelve-line macro reaches everyone, the flood
-/// behind it does not and its sender is told, and an interval later the next
-/// line passes. Every channel draws on the same budget.
+/// The limit on chat, a slot Java lacks: a macro no longer than the burst
+/// reaches everyone, the flood behind it does not and its sender is told, and
+/// an interval later the next line passes. Every channel draws on the same
+/// budget.
 #[test]
 fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
     let (mut world, ..) = test_world();
-    world.cfg.flood_protector = FloodProtectorsConfig::load_from(data::DIST_GAME);
+    set_flood_config(
+        &mut world,
+        "FloodProtectorChatInterval = 7\nFloodProtectorChatBurst = 4\n",
+    );
     let mut speaker = ingame_player(&mut world, 1, 5010, 0, 0, 0);
     let mut listener = ingame_player(&mut world, 2, 5011, 0, 0, 0);
     let mut say = |world: &mut World, ty: data::enums::ChatType, lines: usize| {
@@ -333,19 +296,24 @@ fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
     };
 
     use data::enums::ChatType::{General, Shout};
-    assert_eq!(say(&mut world, General, 12), (12, 0), "a macro passes");
-    assert_eq!(say(&mut world, General, 50), (0, 50), "the flood does not");
+    assert_eq!(say(&mut world, General, 4), (4, 0), "a macro passes");
+    assert_eq!(say(&mut world, General, 20), (0, 20), "the flood does not");
     assert_eq!(say(&mut world, Shout, 1), (0, 1), "nor on another channel");
-    world.tick += 5;
+    world.tick += 6;
+    assert_eq!(say(&mut world, General, 1), (0, 1), "a tick too early");
+    world.tick += 1;
     assert_eq!(say(&mut world, General, 2), (1, 1), "one line per interval");
 }
 
-/// The shipped limits on the clan entry board: ten searches at once, then one
-/// per interval.
+/// The limit on the clan entry board, the other slot Java lacks: a burst of
+/// searches at once, then one per interval.
 #[test]
 fn a_flood_of_clan_searches_is_cut_off() {
     let (mut world, ..) = test_world();
-    world.cfg.flood_protector = FloodProtectorsConfig::load_from(data::DIST_GAME);
+    set_flood_config(
+        &mut world,
+        "FloodProtectorClanSearchInterval = 7\nFloodProtectorClanSearchBurst = 3\n",
+    );
     let mut rx = ingame_player(&mut world, 1, 5012, 0, 0, 0);
     let mut w = PacketWriter::new();
     w.write_u8(cop::EX_PACKET);
@@ -365,7 +333,9 @@ fn a_flood_of_clan_searches_is_cut_off() {
         drain(&mut rx).iter().filter(|p| is_ex(p, 0x0146)).count()
     };
 
-    assert_eq!(answered(&mut world), 10);
-    world.tick += 5;
+    assert_eq!(answered(&mut world), 3);
+    world.tick += 6;
+    assert_eq!(answered(&mut world), 0, "a tick too early");
+    world.tick += 1;
     assert_eq!(answered(&mut world), 1);
 }

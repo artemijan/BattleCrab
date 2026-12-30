@@ -179,6 +179,7 @@ const DISPEL_AND_GATHERING: &[Row] = &[
     ("StealAbnormal", "rate=25 max=5", "StealAbnormal { slot: Buff, rate: 25, max: 5 }"),
     ("DispelAll", "", "DispelAll"),
     // Its mode defaults to DEBUFF, not DIFF.
+    ("AbnormalTimeChange", "", r#"AbnormalTimeChange { slots: [], time: -1, debuff: true }"#),
     ("AbnormalTimeChange", "slot=STUN;ROOT", r#"AbnormalTimeChange { slots: ["STUN", "ROOT"], time: -1, debuff: true }"#),
     ("AbnormalTimeChange", "slot=STUN time=30 mode=DIFF", r#"AbnormalTimeChange { slots: ["STUN"], time: 30, debuff: false }"#),
     ("Spoil", "", "Spoil"),
@@ -411,6 +412,7 @@ const TRIGGERS: &[Row] = &[
     ("TriggerSkillByKill", "skillId=9 skillLevel=1", "TriggerSkillByKill { chance: 100, skill_id: 9, skill_level: 1, victim_type: Creature }"),
     ("TriggerSkillByKill", "chance=5 skillId=9 skillLevel=1 victimType=Player", "TriggerSkillByKill { chance: 5, skill_id: 9, skill_level: 1, victim_type: Player }"),
     ("TriggerSkillByAvoid", "skillId=9 skillLevel=1", "TriggerSkillByAvoid { chance: 100, skill_id: 9, skill_level: 1, target_type: Target, skill_level_scale_to: 0 }"),
+    ("TriggerSkillByAvoid", "chance=5 skillId=9 skillLevel=2 targetType=SELF skillLevelScaleTo=4", "TriggerSkillByAvoid { chance: 5, skill_id: 9, skill_level: 2, target_type: Self_, skill_level_scale_to: 4 }"),
 ];
 
 #[test]

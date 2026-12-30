@@ -432,16 +432,45 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     );
 }
 
-/// The shipped data carries the tag: a Salvation monster with a party reward.
+/// `<mpReward value type ticks affects/>`: `PER` is a percentage, anything
+/// else flat, and `PARTY` shares it.
 #[test]
-fn the_datapack_mp_reward_is_parsed() {
-    let data = data::npc_data::NpcData::load_from(data::DIST_GAME);
-    let with: Vec<_> = data.all().filter_map(|t| t.mp_reward).collect();
-    assert_eq!(with.len(), 890);
-    assert!(
-        with.iter()
-            .any(|r| r.percent && r.party && r.value == 20 && r.ticks == 10)
+fn an_mp_reward_is_read_from_its_tag() {
+    use data::npc_data::{MpReward, NPCS_DIR, NpcData};
+    let data = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
+        "mp_reward",
+        NPCS_DIR,
+        r#"<list>
+            <npc id="90401" level="5" type="Monster" name="Shared">
+                <mpReward value="20" type="PER" ticks="10" affects="PARTY" />
+            </npc>
+            <npc id="90402" level="5" type="Monster" name="Alone">
+                <mpReward value="35" type="DIFF" ticks="4" affects="SOLO" />
+            </npc>
+            <npc id="90403" level="5" type="Monster" name="None" />
+        </list>"#,
+        NpcData::load_from,
     );
+    let reward = |id: i32| data.get(id).expect("npc").mp_reward;
+    assert_eq!(
+        reward(90401),
+        Some(MpReward {
+            value: 20,
+            percent: true,
+            ticks: 10,
+            party: true,
+        })
+    );
+    assert_eq!(
+        reward(90402),
+        Some(MpReward {
+            value: 35,
+            percent: false,
+            ticks: 4,
+            party: false,
+        })
+    );
+    assert_eq!(reward(90403), None);
 }
 
 /// Without `AltGameViewNpc` (the default), a shift-click on an NPC is just a
@@ -755,23 +784,29 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     world.data.root = data::DIST_GAME.to_string();
     world.cfg.rates.death_drop_chance_multiplier = 1.0;
     world.cfg.rates.death_drop_amount_multiplier = 1.0;
-    // The real item catalogue, so the rows carry real `<set name="icon">`
-    // values (the synthetic test data has none).
-    world.data.item_data = dist::items_owned();
+    world.data.item_data = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
+        "drop_page_icons",
+        data::item_data::ITEMS_DIR,
+        r#"<list>
+            <item id="90501" type="EtcItem" name="Trinket"><set name="icon" val="icon.test_trinket" /></item>
+            <item id="90502" type="EtcItem" name="Bauble"><set name="icon" val="icon.test_bauble" /></item>
+        </list>"#,
+        data::ItemData::load_from,
+    )
+    .into();
     let mut t = data::npc_data::default_template(30001);
     t.name = "Test Mob".into();
     t.type_name = "Monster".into();
-    // Adena (57) has a real `<set name="icon">` in the dist item data.
     t.drop_list_death = vec![
         data::npc_data::DropHolder {
-            item_id: 57,
+            item_id: 90501,
             min: 1,
             max: 1,
             chance: 0.0123,
             lucky: false,
         },
         data::npc_data::DropHolder {
-            item_id: 57,
+            item_id: 90502,
             min: 10,
             max: 20,
             chance: 1.5,
@@ -806,11 +841,9 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
         r.read_string().unwrap()
     };
     assert!(html.contains("Test Mob"), "%name% substituted");
-    let adena_icon = world.data.item_data.icon(57).to_string();
-    assert_ne!(adena_icon, "icon.etc_question_mark_i00", "dist has an icon");
     assert!(
-        html.contains(&adena_icon),
-        "the item's own icon is used, got: {html}"
+        html.contains("icon.test_trinket") && html.contains("icon.test_bauble"),
+        "each item's own icon is used, got: {html}"
     );
     assert!(
         html.contains("0.0123%"),
@@ -959,51 +992,61 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
 }
 
 /// `bypasshandlers/ChatLink` end to end against the real datapack: talking to
-/// Trader Lector (30001, a `Merchant`) shows `merchant/30001.htm`, and its
-/// "I want to trade some equipment" button (`Chat 1`) walks to
-/// `merchant/30001-1.htm` — the page carrying the `Buy` buttons. Before the
-/// `Chat` verb was handled, that button silently dropped and the shop was
-/// unreachable.
+/// A `Merchant` shows `merchant/<id>.htm`, and a `Chat N` button of it walks
+/// to `merchant/<id>-<N>.htm`. Before the `Chat` verb was handled, that button
+/// silently dropped and the page with the `Buy` buttons was unreachable.
 #[test]
 fn chat_bypass_walks_merchant_dialog_pages() {
     let (mut world, ..) = test_world();
-    world.data.root = data::DIST_GAME.to_string();
-    add_test_npc(&mut world, NPC_OID, 30001, "Merchant", 70, 100, 0, 0);
+    let root = std::env::temp_dir().join(format!("l2r_merchant_pages_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let pages = root.join("data/html/merchant");
+    std::fs::create_dir_all(&pages).unwrap();
+    for (file, body) in [
+        (
+            "81020.htm",
+            r#"Landing<br><a action="bypass -h npc_%objectId%_Chat 2">Trade</a>"#,
+        ),
+        ("81020-1.htm", "First page"),
+        (
+            "81020-2.htm",
+            r#"Second page<br><a action="bypass -h npc_%objectId%_Buy 8102001">Buy</a>"#,
+        ),
+    ] {
+        std::fs::write(
+            pages.join(file),
+            format!("<html><body>{body}</body></html>"),
+        )
+        .unwrap();
+    }
+    world.data.root = format!("{}/", root.display());
+    add_test_npc(&mut world, NPC_OID, 81020, "Merchant", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     // Landing page (`Npc.showChatWindow(player, 0)`), via the NPC click.
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    let landing = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("landing page");
-    assert!(
-        landing.contains("Trader Lector"),
-        "merchant/30001.htm: {landing}"
-    );
-    assert!(
-        landing.contains(&format!("npc_{NPC_OID}_Chat 1")),
-        "trade button carries the objectId"
-    );
-
-    // The trade button: page 1 is the buy-list menu.
+    let landing = drain(&mut rx).iter().find_map(|p| decode_npc_html(p));
+    // The trade button: the page it names.
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Chat 1")),
+        &bypass_body(&format!("npc_{NPC_OID}_Chat 2")),
     );
-    let page1 = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("page 1");
+    let page = drain(&mut rx).iter().find_map(|p| decode_npc_html(p));
+    let _ = std::fs::remove_dir_all(&root);
+
+    let landing = landing.expect("landing page");
+    assert!(landing.contains("Landing"), "{landing}");
     assert!(
-        page1.contains("What would you like to trade?"),
-        "merchant/30001-1.htm: {page1}"
+        landing.contains(&format!("npc_{NPC_OID}_Chat 2")),
+        "trade button carries the objectId: {landing}"
     );
+    let page = page.expect("page 2");
+    assert!(page.contains("Second page"), "{page}");
     assert!(
-        page1.contains(&format!("npc_{NPC_OID}_Buy 3000101")),
-        "warrior buy list reachable"
+        page.contains(&format!("npc_{NPC_OID}_Buy 8102001")),
+        "buy button carries the objectId: {page}"
     );
 }
 
@@ -1326,14 +1369,17 @@ fn a_territory_spawn_avoids_its_banned_territory() {
 /// maximum, and `NpcInfo` left its HP out.
 #[test]
 fn an_npc_spawns_at_its_whole_maximum() {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let mob = game_loop::npc::spawn::spawn_npc_at(&mut world, 20003, 0, 0, 0, 0).expect("spawned");
+    let (mut world, ..) = test_world();
+    let mut t = data::npc_data::default_template(90303);
+    t.type_name = "Monster".into();
+    (t.base_hp_max, t.base_mp_max) = (127.6, 40.6);
+    // No CON or MEN: the maximums are the template's own.
+    (t.base_con, t.base_men) = (0, 0);
+    world.data.npc_data.insert_for_test(t);
+    let mob = game_loop::npc::spawn::spawn_npc_at(&mut world, 90303, 0, 0, 0, 0).expect("spawned");
     let v = world.objects.get_component::<Vitals>(&mob).unwrap();
-    assert_eq!(
-        (v.cur_hp, v.cur_mp),
-        (f64::from(v.max_hp), f64::from(v.max_mp))
-    );
+    assert_eq!((v.max_hp, v.max_mp), (127, 40));
+    assert_eq!((v.cur_hp, v.cur_mp), (127.0, 40.0));
 }
 
 // ---------------------------------------------------------------------------
@@ -1553,85 +1599,71 @@ fn action_refuses_bad_ids_and_other_instances() {
     assert_eq!(target(&world), Some(3002), "the same click lands at home");
 }
 
-/// Boot-shaped smoke test over the real datapack: every spawnable line
-/// places an NPC, fixed spawns land at retail coordinates, and the
-/// region index stays consistent with the NPC registry.
+/// `SpawnData.init`: every spawnable line places its `count` NPCs at its
+/// point; a line with no template, one of a type Java's parser skips, one of a
+/// group a script owns and a `dbSave` one (left to `DBSpawnManager`) place
+/// none. The region index holds each NPC once, in its own cell.
 #[test]
-fn spawns_real_dist_content() {
+fn the_boot_pass_places_every_spawnable_line() {
     use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn::spawn_all};
+    use data::model::components::space::RegionCell;
     use data::model::npc::Npc;
     use data::model::region::region_of;
+    use data::spawn_data::FixedLoc;
 
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let data = dist::game_data_owned();
-    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
+    const GUIDE: i32 = 90311;
+    const CROWD: i32 = 90312;
+    const PET: i32 = 90313;
+    const UNKNOWN: i32 = 90314;
+    let (mut world, ..) = test_world();
+    register_npc_kind(&mut world, GUIDE, "Folk");
+    register_npc_kind(&mut world, CROWD, "Folk");
+    register_npc_kind(&mut world, PET, "Pet");
+    let line = |npc_id: i32, count: i32, (x, y, z, heading): (i32, i32, i32, i32)| {
+        let mut def = spawn_line(npc_id);
+        def.count = count;
+        def.loc = Some(FixedLoc { x, y, z, heading });
+        def
+    };
+    let mut boss = line(CROWD, 1, (0, 0, 0, 0));
+    boss.db_save = true;
+    let mut night = spawn_line_template(line(CROWD, 1, (0, 0, 0, 0)));
+    night.groups[0].spawn_by_default = false;
+    world.data.spawn_data.spawns = vec![
+        spawn_line_template(line(UNKNOWN, 1, (0, 0, 0, 0))),
+        spawn_line_template(line(PET, 1, (0, 0, 0, 0))),
+        spawn_line_template(boss),
+        night,
+        spawn_line_template(line(GUIDE, 1, (47_984, 186_832, -3480, 42_000))),
+        spawn_line_template(line(CROWD, 3, (-5000, 12_000, 100, 7))),
+    ];
 
-    let placed = spawn_all(&mut world);
-    // Scripts add their own as the lines go in: each cocoon of the Fairy
-    // Settlement its six guards, and some a Cocoon Destroyer (19294);
-    // Burnstein of the Atelia Fortress his spies (23589); Sakum of the
-    // Wastelands his commandos (19126) and the deco guards (19163).
-    let (mut cocoons, mut destroyers, mut spies, mut wastelands) = (0, 0, 0, 0);
-    world.objects.for_each_mut::<&Npc>(|n| match n.npc_id {
-        32919 | 32920 => cocoons += 1,
-        19294 => destroyers += 1,
-        23589 => spies += 1,
-        19126 | 19127 | 19163 => wastelands += 1,
-        _ => {}
-    });
-    assert!(cocoons > 0);
-    assert_eq!(spies, 18);
+    assert_eq!(spawn_all(&mut world), 4);
+    assert_eq!(world.objects.count::<Npc>(), 4);
+    assert_eq!(world.pending_boss_spawns, [(2, 0, 0)]);
+    assert_eq!(world.npcs_with_id(CROWD).len(), 3);
+
+    let &[guide] = world.npcs_with_id(GUIDE) else {
+        panic!("one guide");
+    };
+    let pos = world.objects.get_component::<Position>(&guide).unwrap();
     assert_eq!(
-        placed + 6 * cocoons + destroyers + spies + wastelands,
-        world.objects.count::<Npc>()
+        (pos.x, pos.y, pos.z, pos.heading),
+        (47_984, 186_832, -3480, 42_000)
     );
-    assert!(placed > 20_000, "expected >20k placed NPCs, got {placed}");
+    let cell = world.objects.get_component::<RegionCell>(&guide).unwrap();
+    assert_eq!(cell.0, region_of(47_984, 186_832, -3480));
 
-    // old/21_23.xml: <npc id="30878" x="47984" y="186832" z="-3480" heading="42000"/>.
-    let mut candidates: Vec<i32> = Vec::new();
-    world.objects.for_each_mut::<&Npc>(|n| {
-        if n.npc_id == 30878 {
-            candidates.push(n.object_id);
-        }
-    });
-    let giran_guide_id = candidates
-        .into_iter()
-        .find(|oid| {
-            world
-                .objects
-                .get_component::<data::model::components::space::Position>(oid)
-                .is_some_and(|p| p.x == 47984)
-        })
-        .expect("Giran npc 30878 at retail coords");
-    let pos = world
-        .objects
-        .get_component::<data::model::components::space::Position>(&giran_guide_id)
-        .unwrap();
-    assert_eq!((pos.y, pos.z, pos.heading), (186832, -3480, 42000));
-    let region = world
-        .objects
-        .get_component::<data::model::components::space::RegionCell>(&giran_guide_id)
-        .unwrap();
-    assert_eq!(region.0, region_of(47984, 186832, -3480));
-
-    // Region index covers every NPC exactly once.
-    let indexed: usize = world.npc_regions.values().map(Vec::len).sum();
-    assert_eq!(indexed, world.objects.count::<Npc>());
+    let mut indexed: Vec<i32> = Vec::new();
     for (region, ids) in world.npc_regions.iter() {
         for id in ids {
-            let cell = world
-                .objects
-                .get_component::<data::model::components::space::RegionCell>(id)
-                .unwrap();
+            let cell = world.objects.get_component::<RegionCell>(id).unwrap();
             assert_eq!(cell.0, region);
+            indexed.push(*id);
         }
     }
-
-    // Monsters got distinct object ids starting at the NPC base.
-    let mut ids: Vec<i32> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<&Npc>(|n| ids.push(n.object_id));
-    assert!(ids.iter().all(|&id| id >= FIRST_NPC_OBJECT_ID));
+    // Distinct object ids from the NPC base up, each indexed once.
+    indexed.sort_unstable();
+    let ids: Vec<i32> = (FIRST_NPC_OBJECT_ID..FIRST_NPC_OBJECT_ID + 4).collect();
+    assert_eq!(indexed, ids);
 }

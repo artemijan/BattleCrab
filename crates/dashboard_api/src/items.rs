@@ -132,32 +132,69 @@ fn unescape(text: &str) -> String {
 mod tests {
     use super::*;
 
-    /// Against the real datapack, so the regexes are tested on the actual
-    /// shape of the files rather than a hand-made fixture.
+    /// The tag shapes the item files have: a plain item, one whose
+    /// `additionalName` sits between `name` and `type` (skipping those dropped
+    /// 14k+ items), a quest item, and one with no icon.
     #[test]
-    fn reads_the_real_datapack() {
-        let catalog = Catalog::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game"));
+    fn reads_the_item_files() {
+        let root = std::env::temp_dir().join(format!("dashboard_items_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("data/stats/items");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("items.xml"),
+            r#"<list>
+    <item id="901" name="Sword &amp; Board" type="Weapon">
+        <set name="icon" val="icon.Weapon_Test_i00" />
+    </item>
+    <item id="902" name="Test Mace" additionalName="Acumen" type="Weapon">
+        <set name="icon" val="icon.weapon_test_i01" />
+    </item>
+    <item id="903" name="Old Letter" type="EtcItem">
+        <set name="icon" val="icon.etc_test_i00" />
+        <set name="is_questitem" val="true" />
+    </item>
+    <item id="904" name="Bare Shirt" type="Armor">
+        <set name="weight" val="10" />
+    </item>
+</list>"#,
+        )
+        .unwrap();
+        let catalog = Catalog::load(root.to_str().unwrap());
+        let _ = std::fs::remove_dir_all(&root);
 
-        let arcana = catalog.get(12000).expect("item 12000 exists");
-        assert_eq!(arcana.name, "Common Item - Arcana Mace");
-        assert_eq!(arcana.kind, "Weapon");
-        assert_eq!(arcana.icon.as_deref(), Some("icon.weapon_arcana_mace_i00"));
-
-        // Adena, the one row every database has.
-        let adena = catalog.get(57).expect("item 57 exists");
-        assert_eq!(adena.kind, "EtcItem");
-        assert!(!adena.quest);
-
-        // A quest item: `is_questitem` puts it on its own tab.
-        let book = catalog.get(1001).expect("item 1001 exists");
-        assert_eq!(book.name, "Book of Aklantoth - Part 4");
-        assert!(book.quest);
-
-        // A soul-crystal weapon: `additionalName` sits between `name` and
-        // `type` in the tag, and skipping it silently dropped 14k+ items.
-        let acumen = catalog.get(6608).expect("item 6608 exists");
-        assert_eq!(acumen.name, "Arcana Mace - Acumen");
-        assert_eq!(acumen.icon.as_deref(), Some("icon.weapon_arcana_mace_i01"));
+        let row = |id: i32| {
+            let item = catalog.get(id).unwrap_or_else(|| panic!("item {id}"));
+            (
+                item.name.as_str(),
+                item.kind.as_str(),
+                item.icon.as_deref(),
+                item.quest,
+            )
+        };
+        assert_eq!(
+            row(901),
+            (
+                "Sword & Board",
+                "Weapon",
+                Some("icon.weapon_test_i00"),
+                false
+            )
+        );
+        assert_eq!(
+            row(902),
+            (
+                "Test Mace - Acumen",
+                "Weapon",
+                Some("icon.weapon_test_i01"),
+                false
+            )
+        );
+        assert_eq!(
+            row(903),
+            ("Old Letter", "EtcItem", Some("icon.etc_test_i00"), true)
+        );
+        assert_eq!(row(904), ("Bare Shirt", "Armor", None, false));
     }
 
     #[test]

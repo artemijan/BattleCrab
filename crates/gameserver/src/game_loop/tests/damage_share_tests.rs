@@ -1,27 +1,54 @@
 //! `MpShield` and `TransferDamageToPlayer` — the two shares
 //! `PlayerStatus.reduceHp` takes off a hit before the CP/HP pools.
 //!
-//! Arcane Shield (1556) pays part of the hit from MP; Shield of Faith (528)
-//! sends part of it to the party mate whose buff set it.
+//! Arcane Shield pays part of the hit from MP; Shield of Faith sends part of it
+//! to the party mate whose buff set it. Both are made-up skills here, so the
+//! percentages are this file's own.
 
 use super::*;
 use data::model::components::combat::TransferDamageTo;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::party::LootRule;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 const RIVAL: i32 = 3003;
 const MOB: i32 = NPC_OID;
+/// The id `PlayerStatus.reduceHp` stops when the shield drains the last MP.
+const ARCANE_SHIELD: i32 = 1556;
+const SHIELD_OF_FAITH: i32 = 90_528;
+
+/// A minute-long buff that adds `amount` to `stat`, beside `effects`.
+fn share_buff(id: i32, stat: Stat, amount: f64, mut effects: Vec<SkillEffect>) -> Skill {
+    effects.push(SkillEffect::StatModifier(StatModifierEffect {
+        stat,
+        amount,
+        ..Default::default()
+    }));
+    Skill {
+        id,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: format!("SHARE_{id}"),
+        effects,
+        ..Default::default()
+    }
+}
 
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = cast_test_world();
-    let skills = dist::skills();
-    for id in [1556, 528] {
-        world
-            .data
-            .skill_data
-            .insert_for_test(skills.get(id, 1).unwrap().clone());
+    for buff in [
+        share_buff(ARCANE_SHIELD, Stat::ManaShieldPercent, 60.0, vec![]),
+        share_buff(
+            SHIELD_OF_FAITH,
+            Stat::TransferDamageToPlayer,
+            80.0,
+            vec![SkillEffect::TransferDamageToPlayer],
+        ),
+    ] {
+        world.data.skill_data.insert_for_test(buff);
     }
     let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, 20001, "Monster", 5, 50, 0, 0);
@@ -38,16 +65,16 @@ fn pools(world: &World, oid: i32) -> (f64, f64) {
     (v.cur_hp, v.cur_mp)
 }
 
-/// Arcane Shield (`MpShield 70`): MP pays `amount − 70 %` of the hit, Java's
+/// Arcane Shield (`MpShield 60`): MP pays `amount − 60 %` of the hit, Java's
 /// own arithmetic, and HP takes nothing.
 #[test]
 fn arcane_shield_pays_the_hit_from_mp() {
     let (mut world, mut rx) = world();
-    land(&mut world, PLAYER, PLAYER, 1556);
+    land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
     set_pools(&mut world, PLAYER, 5000.0, 1000.0);
     drain(&mut rx);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
-    assert_eq!(pools(&world, PLAYER), (5000.0, 970.0));
+    assert_eq!(pools(&world, PLAYER), (5000.0, 960.0));
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::ARCANE_SHIELD_DECREASED_YOUR_MP_BY_S1_INSTEAD_OF_HP
@@ -59,7 +86,7 @@ fn arcane_shield_pays_the_hit_from_mp() {
 #[test]
 fn arcane_shield_breaks_when_mp_runs_out() {
     let (mut world, mut rx) = world();
-    land(&mut world, PLAYER, PLAYER, 1556);
+    land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
     set_pools(&mut world, PLAYER, 5000.0, 10.0);
     drain(&mut rx);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
@@ -72,7 +99,7 @@ fn arcane_shield_breaks_when_mp_runs_out() {
             .unwrap()
             .max_hp,
     );
-    assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 20.0, 0.0));
+    assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 30.0, 0.0));
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING
@@ -84,18 +111,18 @@ fn arcane_shield_breaks_when_mp_runs_out() {
             .unwrap()
             .0
             .iter()
-            .any(|b| b.skill_id == 1556)
+            .any(|b| b.skill_id == ARCANE_SHIELD)
     );
 }
 
-/// Shield of Faith (`TransferDamageToPlayer 90`), cast by a party mate: 90 %
+/// Shield of Faith (`TransferDamageToPlayer 80`), cast by a party mate: 80 %
 /// of the hit goes to the caster, and the link ends with the buff.
 #[test]
 fn shield_of_faith_sends_its_share_to_the_caster() {
     let (mut world, _rx) = world();
     let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);
     make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
-    land(&mut world, OTHER, PLAYER, 528);
+    land(&mut world, OTHER, PLAYER, SHIELD_OF_FAITH);
     assert_eq!(
         world
             .objects
@@ -106,10 +133,10 @@ fn shield_of_faith_sends_its_share_to_the_caster() {
     set_pools(&mut world, PLAYER, 5000.0, 0.0);
     set_pools(&mut world, OTHER, 5000.0, 0.0);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
-    assert_eq!(pools(&world, PLAYER).0, 4990.0);
-    assert_eq!(pools(&world, OTHER).0, 4910.0);
+    assert_eq!(pools(&world, PLAYER).0, 4980.0);
+    assert_eq!(pools(&world, OTHER).0, 4920.0);
 
-    effects::handle_buff_expire(&mut world, PLAYER, 528);
+    effects::handle_buff_expire(&mut world, PLAYER, SHIELD_OF_FAITH);
     assert!(!world.objects.has_component::<TransferDamageTo>(&PLAYER));
     // The buff's end recomputes the max pools, so measure from here.
     let (hp, other_hp) = (pools(&world, PLAYER).0, pools(&world, OTHER).0);
@@ -126,7 +153,7 @@ fn the_casters_cp_pays_first_and_only_once() {
     let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);
     let _rival = ingame_caster(&mut world, 3, RIVAL, 0, 80);
     make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
-    land(&mut world, OTHER, PLAYER, 528);
+    land(&mut world, OTHER, PLAYER, SHIELD_OF_FAITH);
     set_pools(&mut world, PLAYER, 5000.0, 0.0);
     set_pools(&mut world, OTHER, 5000.0, 0.0);
     {
@@ -152,8 +179,8 @@ fn the_casters_cp_pays_first_and_only_once() {
             .cur_cp,
         0.0
     );
-    assert_eq!(pools(&world, OTHER).0, 4960.0, "90 − 50 CP");
-    assert_eq!(pools(&world, PLAYER).0, 4990.0);
+    assert_eq!(pools(&world, OTHER).0, 4970.0, "80 − 50 CP");
+    assert_eq!(pools(&world, PLAYER).0, 4980.0);
 }
 
 /// Round 9: `if ((fullValue > 0) && !isDOT)` — a DoT tick says nothing, a

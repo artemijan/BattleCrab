@@ -303,9 +303,8 @@ impl FloodProtectorsConfig {
     /// whole interactions (deposit → withdraw → assert) from a single game
     /// tick, which the shipped 1-second `Transaction` window would refuse, and
     /// silently throttled fixtures are how a real assertion gets weakened to
-    /// make a test pass again. The protector's own behaviour — including a
-    /// legitimate sequence being throttled under the *dist* config — is covered
-    /// by `game_loop::tests::flood_tests`, which turns it back on explicitly.
+    /// make a test pass again. The protector's own behaviour is covered by
+    /// `game_loop::tests::flood_tests`, which turns it back on explicitly.
     pub fn disabled() -> Self {
         Self {
             by_action: [FloodProtectorConfig::default(); FloodAction::COUNT],

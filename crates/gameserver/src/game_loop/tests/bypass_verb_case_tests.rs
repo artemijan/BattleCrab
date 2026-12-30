@@ -13,29 +13,22 @@
 //! info pages, craft and skill-enchant help: 73 files).
 
 use super::*;
-use data::multisell_data::MultisellData;
+use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 
 const DIST: &str = data::DIST_GAME;
 
-/// Galladucci — the Giran luxury shop's weapon trader. `merchant/30097.htm`:
-/// `bypass -h npc_%objectId%_multisell 300974001`.
-const GALLADUCCI_ID: i32 = 30097;
-/// Sibi Manager, the Happy Hours event NPC. `events/HappyHours/34262.htm`:
-/// `bypass -h npc_%objectId%_Multisell 3426200` (and 3426201/3426202).
-const SIBI_MANAGER_ID: i32 = 34262;
+/// A made-up merchant and the one list it may open.
+const TRADER_ID: i32 = 99_097;
+const TRADER_LIST: i32 = 990_971;
 /// Any fisherman: the manual pages hang off `Link`.
 const FISHERMAN_ID: i32 = 30845;
 
 const NPC_OID: i32 = 5101;
 const PLAYER_OID: i32 = 3101;
 
-/// The real item catalog and multisell lists — the lists are the thing under
-/// test's payload, so a synthetic pair would prove nothing about the dist.
-fn shop_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
+/// A player beside NPC `npc_id`, on the shipped htmls.
+fn npc_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.multisells =
-        MultisellData::load_from(DIST, &world.data.item_data, true, true).into();
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
@@ -54,47 +47,48 @@ fn opened_list(pkts: &[Vec<u8>]) -> Option<i32> {
 }
 
 // ---------------------------------------------------------------------------
-// Both spellings the dist uses
+// A registered handler verb, in any spelling
 // ---------------------------------------------------------------------------
-
-/// The Giran luxury shop's button and the Happy Hours ones, verbatim as the
-/// client sends them.
-#[test]
-fn the_shop_and_event_buttons_open_their_exchange_windows() {
-    for (npc_id, command, expected) in [
-        (GALLADUCCI_ID, "multisell 300974001", 300974001),
-        (SIBI_MANAGER_ID, "Multisell 3426200", 3426200),
-        (SIBI_MANAGER_ID, "Multisell 3426201", 3426201),
-        (SIBI_MANAGER_ID, "Multisell 3426202", 3426202),
-    ] {
-        let (mut world, _db_rx, mut rx) = shop_world(npc_id);
-        handle_request_bypass_to_server(
-            &mut world,
-            1,
-            &bypass_body(&format!("npc_{NPC_OID}_{command}")),
-        );
-        assert_eq!(
-            opened_list(&drain(&mut rx)),
-            Some(expected),
-            "npc {npc_id}: [{command}] should open the exchange window"
-        );
-    }
-}
 
 /// `BypassHandler` is a lower-cased map lookup, so the spelling in the html is
 /// free. Both dist spellings must land, and so must anything in between.
 #[test]
 fn a_registered_handler_verb_routes_whatever_its_casing() {
+    let (mut world, _db_rx, mut rx) = npc_world(TRADER_ID);
+    // Leather Cap for Cloth Cap, both from `quest_test_world`.
+    world.data.multisells.insert_for_test(MultisellList {
+        list_id: TRADER_LIST,
+        is_chance_multisell: false,
+        apply_taxes: false,
+        maintain_enchantment: false,
+        ingredient_multiplier: 1.0,
+        product_multiplier: 1.0,
+        entries: vec![MultisellEntry {
+            ingredients: vec![Ingredient {
+                id: 41,
+                count: 1,
+                enchant_level: 0,
+                maintain: false,
+            }],
+            products: vec![Product {
+                id: 42,
+                count: 1,
+                chance: None,
+                enchant_level: 0,
+            }],
+            stackable: false,
+        }],
+        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([TRADER_ID])),
+    });
     for spelling in ["multisell", "Multisell", "MULTISELL", "MuLtIsElL"] {
-        let (mut world, _db_rx, mut rx) = shop_world(GALLADUCCI_ID);
         handle_request_bypass_to_server(
             &mut world,
             1,
-            &bypass_body(&format!("npc_{NPC_OID}_{spelling} 300974001")),
+            &bypass_body(&format!("npc_{NPC_OID}_{spelling} {TRADER_LIST}")),
         );
         assert_eq!(
             opened_list(&drain(&mut rx)),
-            Some(300974001),
+            Some(TRADER_LIST),
             "[{spelling}] is the same handler as `multisell`"
         );
     }
@@ -146,7 +140,7 @@ fn an_npc_instance_verb_stays_case_sensitive() {
 /// own buttons come back inert).
 #[test]
 fn an_npc_scoped_link_serves_the_whitelisted_page() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     handle_request_bypass_to_server(
         &mut world,
         1,
@@ -172,7 +166,7 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
 /// window opens blank rather than serving an arbitrary file.
 #[test]
 fn an_npc_scoped_link_refuses_a_page_outside_the_whitelist() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     handle_request_bypass_to_server(
         &mut world,
         1,
@@ -207,7 +201,7 @@ fn html_packet(pkts: &[Vec<u8>]) -> Option<String> {
 /// unhandled, so every "Next Page" button in the book was dead.
 #[test]
 fn player_help_opens_a_help_page() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
     drain(&mut rx);
 
@@ -222,7 +216,7 @@ fn player_help_opens_a_help_page() {
 /// That is what lets the book page through its own links.
 #[test]
 fn player_help_marks_the_dialog_item_bound() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
     drain(&mut rx);
 
@@ -250,7 +244,7 @@ fn player_help_marks_the_dialog_item_bound() {
 /// Java's traversal guard: a path with `..` is refused outright.
 #[test]
 fn player_help_refuses_a_traversal_path() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
     drain(&mut rx);
 
@@ -270,7 +264,7 @@ fn player_help_refuses_a_traversal_path() {
 /// 254 of the dist's folk htmls carry. Unowned castle → the no-clan page.
 #[test]
 fn territory_status_answers_for_an_unowned_castle() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     drain(&mut rx);
@@ -299,7 +293,7 @@ fn territory_status_answers_for_an_unowned_castle() {
 /// rate and kingdom in.
 #[test]
 fn territory_status_names_the_lord_of_an_owned_castle() {
-    let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     // The NPC sits at (0,0,0); `findNearestCastle` picks whichever that is.

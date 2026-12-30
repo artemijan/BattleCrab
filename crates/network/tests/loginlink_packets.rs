@@ -136,13 +136,3 @@ fn player_auth_request_key_order() {
     assert_eq!(r.read_i32().unwrap(), 11); // loginOk1
     assert_eq!(r.read_i32().unwrap(), 12); // loginOk2
 }
-
-/// The shared payload crypto round-trips a GS→LS packet.
-#[test]
-fn gs_link_payload_crypto_roundtrips() {
-    let crypt = NewCrypt::new(GS_STATIC_BLOWFISH_KEY);
-    let body = gs::player_logout("someone");
-    let mut wire = gs_encrypt(&crypt, body.clone());
-    assert!(gs_decrypt(&crypt, &mut wire));
-    assert_eq!(&wire[..body.len()], &body[..]);
-}

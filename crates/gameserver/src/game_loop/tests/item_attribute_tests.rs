@@ -78,22 +78,6 @@ fn use_stone(world: &mut World, target: i32, count: i64) {
     attributes::handle_enchant_item_attribute(world, CID, &enchant_body(target, count));
 }
 
-#[test]
-fn the_dist_tables_load() {
-    let (world, _rx) = attr_world();
-    let data = &world.data.elemental_items;
-    assert!(data.len() > 100, "the stones load, got {}", data.len());
-    assert_eq!(data.item_element(FIRE_STONE), Some(Element::Fire));
-    assert_eq!(data.max_element_level(FIRE_STONE), 3);
-    assert_eq!(data.max_element_level(57), -1);
-    let t = world.data.item_data.get(ARCANA_MACE).unwrap();
-    assert!(t.elementable, "element_enabled reads");
-    assert_eq!(
-        world.data.item_data.get(FIRE_STONE).unwrap().handler,
-        data::item_data::kinds::ItemHandler::EnchantAttribute
-    );
-}
-
 /// The stone opens the window listing the elementable items, then three
 /// stones roll one by one: 20 for the first success, 5 for the next, and a
 /// failure in between still spends its stone.

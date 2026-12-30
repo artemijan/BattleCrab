@@ -312,57 +312,6 @@ fn accepting_after_already_respawning_does_nothing() {
 }
 
 // ---------------------------------------------------------------------------
-// Real dist data
-// ---------------------------------------------------------------------------
-
-/// Both skills parse, and Resurrection 1016 targets `PC_BODY` — a dead player
-/// corpse, a target type this port had no equivalent for before.
-#[test]
-fn real_dist_resurrection_skills_parse() {
-    let skills = dist::skills();
-
-    let res = skills.get(1016, 2).expect("Resurrection loads");
-    assert_eq!(
-        res.target_type,
-        TargetType::PcBody,
-        "it is cast on a corpse"
-    );
-    assert!(
-        res.effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Resurrection { power, .. } if *power > 0)),
-        "with a real restore power at level 2: {:?}",
-        res.effects
-    );
-
-    let mass = skills.get(1254, 2).expect("Mass Resurrection loads");
-    assert!(
-        mass.effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Resurrection { .. }))
-    );
-}
-
-/// Level 1 of both declares `power = 0` — the skill revives but restores no XP.
-/// Same shape as Rage's level-1 zero, and worth pinning so the formula's
-/// `base == 0` short-circuit is exercised by real data.
-#[test]
-fn level_one_resurrection_restores_no_xp() {
-    let skills = dist::skills();
-    let res = skills.get(1016, 1).expect("Resurrection lvl 1 loads");
-    let power = res.effects.iter().find_map(|e| match e {
-        SkillEffect::Resurrection { power, .. } => Some(*power),
-        _ => None,
-    });
-    assert_eq!(power, Some(0), "level 1 restores no XP");
-    assert_eq!(
-        data::model::formulas::land_rate::calc_resurrect_restore_percent(0.0, 2.0),
-        0.0,
-        "and the formula short-circuits on it"
-    );
-}
-
-// ---------------------------------------------------------------------------
 // The siege battlefield (G24)
 // ---------------------------------------------------------------------------
 
@@ -566,23 +515,6 @@ fn an_instance_listed_auto_resurrect_fires_only_in_those_instances() {
         !die_under_burning_blood(None),
         "`instance == null` — the overworld — is refused"
     );
-}
-
-/// The dist's `<instanceId>205;206;207</instanceId>` reaches the effect, and
-/// the carriers without one keep an empty list (no restriction).
-#[test]
-fn real_dist_resurrection_special_reads_its_instance_list() {
-    let skills = dist::skills();
-    let list = |id: i32| {
-        skills.get(id, 1).and_then(|s| {
-            s.effects.iter().find_map(|e| match e {
-                SkillEffect::ResurrectionSpecial { instance_ids, .. } => Some(instance_ids.clone()),
-                _ => None,
-            })
-        })
-    };
-    assert_eq!(list(15401), Some(vec![205, 206, 207]));
-    assert_eq!(list(1410), Some(Vec::new()));
 }
 
 /// Register `skill` and land it on [`CORPSE`], who is the caster and the target

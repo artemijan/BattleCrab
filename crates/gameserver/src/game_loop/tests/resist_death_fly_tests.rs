@@ -6,30 +6,10 @@ use data::model::components::stats::StatModifiers;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::OperateType;
-use data::model::stats::{Stat, StatModifierType};
+use data::model::stats::Stat;
 
 const ATTACKER: i32 = 3001;
 const VICTIM: i32 = 3002;
-
-#[test]
-fn the_carriers_parse() {
-    // The Half-kill/Lethal Strike Resistance talisman's active: a flat +30.
-    assert!(effects_of(13367).iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m)
-            if m.stat == Stat::InstantKillResist && m.mode == StatModifierType::Diff && m.amount == 30.0
-    )));
-    assert!(
-        effects_of(10022)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::IgnoreDeath))
-    );
-    assert!(
-        effects_of(1672)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::FlyAway { radius: 300 }))
-    );
-}
 
 fn two_players() -> (
     World,
@@ -136,27 +116,34 @@ fn ignore_death_floors_a_killing_blow_at_one_hp() {
     assert!(!crate::game_loop::helpers::is_dead(&world, NPC_OID));
 }
 
-/// Gust throws a creature to the effector's radius + its own + 300 away,
-/// straight out from the effector.
+/// `FlyAway` throws a creature to the effector's radius + its own + the
+/// effect's radius away, straight out from the effector. The victim stands on
+/// a 3-4-5 slope, 50 away.
 #[test]
 fn fly_away_throws_to_the_radius_along_the_line() {
     let (mut world, _a, _b) = two_players();
-    let r = |w: &World, oid: i32| {
-        crate::game_loop::combat::combatant(w, oid).map_or(0.0, |c| c.collision_radius)
+    crate::game_loop::space::position::set_position(&mut world, VICTIM, (30, 40, 0));
+    let collision = |oid: i32| {
+        crate::game_loop::combat::combatant(&world, oid)
+            .unwrap()
+            .collision_radius
     };
-    let n_radius = r(&world, ATTACKER) + r(&world, VICTIM) + 300.0;
-    let gust = dist::skills().get(1672, 1).unwrap().clone();
-    let fly: Vec<_> = gust
-        .effects
-        .iter()
-        .filter(|e| matches!(e, SkillEffect::FlyAway { .. }))
-        .cloned()
-        .collect();
+    let (own, theirs) = (collision(ATTACKER), collision(VICTIM));
+    assert!(own > 0.0 && theirs > 0.0);
+    let n_radius = own + theirs + 450.0;
     let skill = Skill {
-        effects: fly,
-        ..gust
+        id: 9822,
+        level: 1,
+        operate_type: OperateType::Active,
+        effects: vec![SkillEffect::FlyAway { radius: 450 }],
+        ..Default::default()
     };
+
     effects::apply_skill_effects(&mut world, ATTACKER, VICTIM, &skill);
+
     let at = crate::game_loop::space::position::maybe_position(&world, VICTIM).unwrap();
-    assert_eq!((at.x, at.y), (n_radius as i32, 0));
+    assert_eq!(
+        (at.x, at.y),
+        ((n_radius * 0.6) as i32, (n_radius * 0.8) as i32)
+    );
 }

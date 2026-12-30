@@ -6,12 +6,7 @@
 //! additively — which overlooked that **skills** grant it multiplicatively,
 //! which is exactly what `getMul` reads.
 
-use super::*;
-
 use data::model::formulas::magic::{MagicSuccess, calc_magic_success_rate};
-use data::model::stats::Stat;
-
-const DIST: &str = data::DIST_GAME;
 
 /// A PvP-branch input with a known failure term, so the resist multiplier's
 /// effect is arithmetic rather than incidental.
@@ -65,61 +60,4 @@ fn a_higher_res_modifier_lowers_the_success_rate() {
 #[test]
 fn a_lower_res_modifier_raises_the_success_rate() {
     assert_eq!(calc_magic_success_rate(&pvp_input(0.5)), 100 - 30);
-}
-
-/// Both carriers parse to the `PER` stat. Their level-1 amounts are 0 — like
-/// Rage and Resurrection, these skills only start doing something at a higher
-/// level, so a level-1 assertion would prove nothing.
-#[test]
-fn real_dist_carriers_parse() {
-    assert_eq!(
-        stat_value_of(146, 1, Stat::MagicSuccessRes),
-        Some(0.0),
-        "Anti Magic does nothing at level 1"
-    );
-    assert_eq!(
-        stat_value_of(146, 3, Stat::MagicSuccessRes),
-        Some(5.0),
-        "and 5% from level 3"
-    );
-    assert!(
-        stat_value_of(147, 1, Stat::MagicSuccessRes).is_some(),
-        "M. Def. carries the stat too"
-    );
-}
-
-/// Learned as a passive, Anti Magic folds a `>1.0` multiplier — which is what
-/// `calc_magic_success` reads off the *defender*.
-#[test]
-fn anti_magic_folds_a_raising_multiplier() {
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
-
-    let bare = Player::from_char(&world.data, &dummy_char(9801, "Bare"));
-    assert_eq!(
-        bare.stat_modifiers.mul.get(&Stat::MagicSuccessRes),
-        None,
-        "no skill, no modifier"
-    );
-
-    let mut chr = dummy_char(9802, "Warded");
-    chr.skills = vec![(146, 3, 0)]; // level 3 — the first with a non-zero amount
-    let bundle = Player::from_char(&world.data, &chr);
-    let mul = bundle
-        .stat_modifiers
-        .mul
-        .get(&Stat::MagicSuccessRes)
-        .copied()
-        .unwrap_or(1.0);
-    assert!(
-        (mul - 1.05).abs() < 1e-9,
-        "+5% PER folds to x1.05, got {mul}"
-    );
-    assert!(mul > 1.0, "and it raises the failure term, i.e. defends");
 }

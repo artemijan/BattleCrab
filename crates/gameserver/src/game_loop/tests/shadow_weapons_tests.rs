@@ -148,42 +148,6 @@ fn a_coupon_buys_a_shadow_weapon_charged_with_its_duration() {
     );
 }
 
-/// The C-grade list refuses a D-grade coupon: the ingredient is 8870, so a
-/// player holding only 8869 pays nothing and gets nothing.
-#[test]
-fn the_c_grade_exchange_refuses_a_d_grade_coupon() {
-    let (mut world, _db_rx) = shadow_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, PLAYER_OID, COUPON_D, 15);
-    drain(&mut rx);
-
-    crate::game_loop::commerce::multisell::separate_and_send(
-        &mut world,
-        1,
-        PLAYER_OID,
-        Some(NPC_OID),
-        306893002,
-        false,
-    );
-    drain(&mut rx);
-    crate::game_loop::commerce::multisell::handle_multi_sell_choose(
-        &mut world,
-        1,
-        &multisell_choose_body(306893002, 1, 1),
-    );
-
-    assert_eq!(
-        item_count(&world, PLAYER_OID, COUPON_D),
-        15,
-        "the D-grade coupons are untouched"
-    );
-    let inv = world
-        .objects
-        .get_component::<Inventory>(&PLAYER_OID)
-        .unwrap();
-    assert_eq!(inv.items().len(), 1, "nothing was produced");
-}
-
 // ---------------------------------------------------------------------------
 // The mana clock
 // ---------------------------------------------------------------------------

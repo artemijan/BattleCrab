@@ -28,6 +28,9 @@ export function VerifyEmail() {
       // The cached account still says unverified (and may hold the old
       // address), which would leave the "confirm your email" banner up on a
       // page the user is about to navigate to.
+      // Cancelled first: a session request still under way would be waited for
+      // rather than made again, and it was answered before the confirmation.
+      await queryClient.cancelQueries({ queryKey: ["me"] });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       // Must return something. The endpoint answers 204, so the client resolves
       // to `undefined` — which TanStack Query treats as a failed query, and the

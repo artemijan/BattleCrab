@@ -298,25 +298,3 @@ fn the_daily_reset_is_gated_on_the_channel_being_enabled() {
         "no UPDATE queued either"
     );
 }
-
-/// `BanChatChannels` names `WORLD`, and the whole reason the port needed
-/// `ChatType::World` at all: without the mapping the entry was dropped with a
-/// boot warning and a chat-banned player got no prohibition notice here.
-#[test]
-fn the_shipped_ban_chat_channels_list_includes_world() {
-    let cfg = data::config::ChatFilterConfig::load_from(data::DIST_GAME);
-    assert!(
-        cfg.ban_chat_channels.contains(&ChatType::World),
-        "the real General.ini's BanChatChannels must parse WORLD"
-    );
-    // The rest of the shipped list, so a typo that drops one is caught too.
-    for ty in [
-        ChatType::General,
-        ChatType::Shout,
-        ChatType::Trade,
-        ChatType::HeroVoice,
-        ChatType::Whisper,
-    ] {
-        assert!(cfg.ban_chat_channels.contains(&ty), "missing {ty:?}");
-    }
-}

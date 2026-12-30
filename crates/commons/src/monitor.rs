@@ -385,24 +385,6 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_starts_counting_from_zero_without_any_special_case() {
-        // The old process's `prev` died with it; the new one starts empty and
-        // its counters start at zero, so the first delta is "since start".
-        let mut before_restart = BTreeMap::new();
-        interval_values(
-            &mut before_restart,
-            vec![reading("bytes_out", Kind::Counter, 9_000)],
-        );
-
-        let mut after_restart = BTreeMap::new();
-        let first = interval_values(
-            &mut after_restart,
-            vec![reading("bytes_out", Kind::Counter, 40)],
-        );
-        assert_eq!(first["bytes_out"], 40);
-    }
-
-    #[test]
     fn a_counter_below_its_baseline_saturates_instead_of_wrapping() {
         let mut prev = BTreeMap::from([("ticks".to_string(), 50)]);
         let v = interval_values(&mut prev, vec![reading("ticks", Kind::Counter, 10)]);

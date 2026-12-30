@@ -4,7 +4,6 @@
 use super::*;
 use crate::game_loop::skills::trap;
 use data::model::components::summons::Trap;
-use data::model::skill::effects::SkillEffect;
 use network::server_packets::{opcodes, sm_ids};
 
 const OWNER: i32 = 3001;
@@ -79,41 +78,6 @@ fn has_sm(rx: &mut UnboundedReceiver<bytes::Bytes>, id: i16) -> bool {
     drain(rx)
         .iter()
         .any(|p| p.first() == Some(&0x62) && sm_id(p) == id)
-}
-
-#[test]
-fn the_trap_skills_parse() {
-    let skills = dist::skills();
-    assert!(
-        skills
-            .get(FIRE_TRAP, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::SummonTrap {
-                    npc_id: 13037,
-                    despawn_ms: 0
-                }
-            ))
-    );
-    assert!(
-        skills
-            .get(470, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::TrapDetect { power: 18 }))
-    );
-    assert!(
-        skills
-            .get(471, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::TrapRemove { power: 18 }))
-    );
 }
 
 /// A laid trap is shown to its owner and their party, not to a stranger; it

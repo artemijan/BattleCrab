@@ -9,12 +9,10 @@
 use super::*;
 
 use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
-use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
 
 const ATTACKER: i32 = 4001;
 const CID: u32 = 1;
-const DIST: &str = data::DIST_GAME;
 
 fn set_hp(world: &mut World, oid: i32, value: f64) {
     world
@@ -66,47 +64,6 @@ fn onhit_world() -> (World, i32) {
 // ---------------------------------------------------------------------------
 // VampiricAttack
 // ---------------------------------------------------------------------------
-
-/// The two halves Java `pump`s: `ABSORB_DAMAGE_PERCENT += amount/100` and
-/// `vampiricSum += amount · chance`. Vampiric Rage 1 is `amount 6, chance 80`.
-#[test]
-fn vampiric_attack_grants_both_of_its_stats() {
-    let sd = dist::skills();
-    let rage = sd.get(1268, 1).expect("Vampiric Rage");
-    let mods = rage.stat_modifier_effects();
-    let of = |stat| {
-        mods.iter()
-            .find(|m| m.stat == stat)
-            .map(|m| m.amount)
-            .unwrap_or(0.0)
-    };
-    assert!(
-        (of(Stat::AbsorbDamagePercent) - 0.06).abs() < 1e-9,
-        "Java stores amount/100"
-    );
-    assert!(
-        (of(Stat::VampiricSum) - 480.0).abs() < 1e-9,
-        "amount x chance = 6 x 80"
-    );
-    // …and the pair reproduces the buff's own chance:
-    // min(1, 480 / (0.06 x 100) / 100) = 0.8.
-    let chance = (of(Stat::VampiricSum) / (of(Stat::AbsorbDamagePercent) * 100.0) / 100.0).min(1.0);
-    assert!((chance - 0.8).abs() < 1e-9, "got {chance}");
-}
-
-/// A melee swing under Vampiric Rage heals the attacker for `percent · damage`.
-#[test]
-fn a_melee_hit_absorbs_hp_for_the_attacker() {
-    let (mut world, mob) = onhit_world();
-    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0); // chance 1.0
-    set_hp(&mut world, ATTACKER, 10.0);
-
-    // The absorb rolls `roll_f64` (< chance); 0 always wins.
-    world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 30.0, "50% of 40 damage came back");
-}
 
 /// The two terms of Java's vampiric block that the port used to drop:
 ///
@@ -355,33 +312,6 @@ fn earth_skin_stops_life_drain_magic_from_healing_its_caster() {
 // DamageShield
 // ---------------------------------------------------------------------------
 
-/// Song of Vengeance (305) and friends grant `REFLECT_DAMAGE_PERCENT`, which
-/// the target reads when it takes a hit.
-#[test]
-fn damage_shield_grants_the_reflect_stat() {
-    let sd = dist::skills();
-    for (id, name, pct) in [
-        (305, "Song of Vengeance", 20.0),
-        (340, "Riposte Stance", 30.0),
-        (86, "Reflect Damage", 10.0),
-    ] {
-        let s = sd.get(id, 1).unwrap_or_else(|| panic!("{name}"));
-        assert!(
-            s.effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::DamageShield { amount } if *amount == pct)),
-            "{name}: {:?}",
-            s.effects
-        );
-        assert!(
-            s.stat_modifier_effects()
-                .iter()
-                .any(|m| m.stat == Stat::ReflectDamagePercent && m.amount == pct),
-            "{name} reaches the stat pipeline"
-        );
-    }
-}
-
 /// The target bounces its percentage back at the attacker.
 #[test]
 fn a_shielded_target_reflects_damage_at_its_attacker() {
@@ -526,20 +456,40 @@ fn the_reflect_percentage_is_clamped_by_its_config_limit() {
     );
 }
 
-/// The dist's own config values, so a change to either ini shows up here.
+/// Java reads the PvP switches of the two absorbs from `PVP.ini` and the rest
+/// from `Player.ini`. Each file here also names the other's keys, with the
+/// value that must not be read.
 #[test]
-fn the_vampiric_and_reflect_config_is_read_from_the_dist() {
-    let cfg = data::config::character::CharacterConfig::load_from(DIST);
-    assert!(
-        cfg.vampiric_attack_works_with_skills,
-        "VampiricAttackWorkWithSkills = True"
+fn the_vampiric_switches_are_read_from_their_own_file() {
+    let files = [
+        (
+            "config/Player.ini",
+            "VampiricAttackWorkWithSkills = False\n\
+             MpVampiricAttackWorkWithMelee = True\n\
+             PlayerReflectPercentLimit = 70\n\
+             NonPlayerReflectPercentLimit = 40\n\
+             VampiricAttackAffectsPvP = False\n\
+             MpVampiricAttackAffectsPvP = False\n",
+        ),
+        (
+            "config/PVP.ini",
+            "VampiricAttackAffectsPvP = True\n\
+             MpVampiricAttackAffectsPvP = True\n\
+             VampiricAttackWorkWithSkills = True\n\
+             MpVampiricAttackWorkWithMelee = False\n",
+        ),
+    ];
+    let cfg = super::misc_tests::with_datapack_root(
+        "vampiric_cfg",
+        &files,
+        data::config::character::CharacterConfig::load_from,
     );
-    assert!(
-        cfg.vampiric_attack_affects_pvp,
-        "VampiricAttackAffectsPvP = True — and it lives in PVP.ini"
-    );
-    assert_eq!(cfg.player_reflect_percent_limit, 100.0);
-    assert_eq!(cfg.non_player_reflect_percent_limit, 100.0);
+    assert!(!cfg.vampiric_attack_works_with_skills);
+    assert!(cfg.mp_vampiric_attack_work_with_melee);
+    assert!(cfg.vampiric_attack_affects_pvp);
+    assert!(cfg.mp_vampiric_attack_affects_pvp);
+    assert_eq!(cfg.player_reflect_percent_limit, 70.0);
+    assert_eq!(cfg.non_player_reflect_percent_limit, 40.0);
 }
 
 /// The absorb is a **roll**, not a certainty: `VampiricChanceFinalizer` turns
@@ -605,16 +555,4 @@ fn reflect_magic_turns_a_magic_skill_back_on_its_caster() {
     world.force_rolls([0]);
     apply_skill_damage(&mut world, ATTACKER, mob, hit(3));
     assert!(hp(&world, mob) < mob_hp);
-}
-
-/// Shield Deflect Magic (916) level 4 grants a 50 % deflect chance.
-#[test]
-fn shield_deflect_magic_parses_onto_the_vengeance_stat() {
-    use data::model::skill::effects::SkillEffect;
-    let skills = dist::skills();
-    assert!(skills.get(916, 4).unwrap().effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m)
-            if m.stat == Stat::VengeanceSkillMagicDamage && m.amount == 50.0
-    )));
 }

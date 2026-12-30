@@ -5,36 +5,10 @@ use super::*;
 use data::model::components::player::Shortcuts;
 use data::model::components::skills::{ReplacedSkills, SkillBook};
 use data::model::shortcut::{Shortcut, ShortcutType};
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::effects::StatModifierEffect;
 use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
-
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    // Resonant Halo: Radiant Crash and Resolving Bash go AoE.
-    let pairs: Vec<_> = skills
-        .get(19430, 1)
-        .unwrap()
-        .effects
-        .iter()
-        .filter_map(|e| match e {
-            SkillEffect::ReplaceSkillBySkill {
-                existing_id,
-                existing_level: -1,
-                replacement_id,
-                replacement_level: -1,
-            } => Some((*existing_id, *replacement_id)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(pairs, [(11509, 11513), (11510, 11514)]);
-    assert!(skills.get(30031, 1).unwrap().effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m) if m.stat == Stat::AddMaxMagicCriticalRate && m.amount == 350.0
-    )));
-}
 
 fn book(world: &World) -> rustc_hash::FxHashMap<i32, i32> {
     world

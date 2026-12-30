@@ -5,56 +5,10 @@ use super::*;
 use data::model::components::stats::StatModifiers;
 use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatQualifier};
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
-
-#[test]
-fn the_carriers_parse() {
-    // Battle Ditty: one qualified +10 per element.
-    let ditty: Vec<_> = effects_of(11615)
-        .into_iter()
-        .filter_map(|e| match e {
-            SkillEffect::StatModifier(m) => match m.qualifier {
-                Some(StatQualifier::StrongestAttackAttribute(el)) => Some((el, m.stat, m.amount)),
-                _ => None,
-            },
-            _ => None,
-        })
-        .collect();
-    assert_eq!(ditty.len(), 6);
-    assert!(
-        ditty
-            .iter()
-            .all(|(el, stat, amount)| *stat == el.attribute_stat(false) && *amount == 10.0)
-    );
-    // Superior Light Armor Mastery: DEX's Java ordinal, light armor only.
-    assert!(effects_of(10503).iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m)
-            if m.stat == Stat::StatBonusSkillCritical && m.amount == 2.0 && m.armor_condition != 0
-    )));
-    assert!(effects_of(10703).iter().any(|e| matches!(
-        e,
-        SkillEffect::Disarmor { slot } if *slot == data::item_data::slot_mask("chest")
-    )));
-    assert!(
-        effects_of(1473)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::ConvertItem))
-    );
-    assert!(
-        effects_of(19504)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Compelling))
-    );
-    assert!(
-        effects_of(11272)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::BlinkSwap))
-    );
-}
 
 /// The bonus goes to the strongest attack element folded so far, or FIRE
 /// when none is positive.

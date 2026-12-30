@@ -871,78 +871,71 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     );
 }
 
-/// G19 `MpConsumePerLevel` effect: the fighter-toggle upkeep half of
-/// "Accuracy" (256, real dist data — `<effects>` carries both a real
-/// `+3 Accuracy` `StatModifier`, already landing before this slice, and an
-/// `MpConsumePerLevel` that previously fell through unrecognised, so the
-/// toggle was a free buff). Toggling it on lands the stat *and* starts a
-/// periodic MP drain; running the MP pool dry switches the toggle back off
-/// (Java's `false`-return-cancels-a-toggle path, SM 140) and reverts the
-/// stat, exactly like the DoT/ManaDamOverTime tick chain this effect shares.
+/// G19 `MpConsumePerLevel` effect, the fighter-toggle upkeep beside a stat
+/// bonus. Toggling it on lands the stat *and* starts a periodic MP drain;
+/// running the MP pool dry switches the toggle back off (Java's
+/// `false`-return-cancels-a-toggle path, SM 140) and reverts the stat, exactly
+/// like the DoT/ManaDamOverTime tick chain this effect shares.
 #[test]
 fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
+    use model::skill::effects::{SkillEffect, StatModifierEffect};
+    use model::stats::{Stat, StatModifierType};
+    const PLAYER: i32 = 5101;
+    const STANCE: i32 = 92_560;
+    let (mut world, ..) = combat_test_world();
+    // 4 effect ticks of 500 ms: an upkeep of `8 × 4 × 0.5` = 16 MP every 2 s
+    // (20 game ticks), out of the caster's 50.
+    world.cfg.character.effect_tick_ratio_ms = 500;
+    let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    let toggle = Skill {
+        id: STANCE,
+        level: 1,
+        operate_type: OperateType::Toggle,
+        abnormal_type: "TEST_STANCE".into(),
+        effects: vec![
+            SkillEffect::StatModifier(StatModifierEffect {
+                stat: Stat::AccuracyCombat,
+                mode: StatModifierType::Diff,
+                amount: 7.0,
+                ..Default::default()
+            }),
+            SkillEffect::MpConsumePerLevel {
+                power: 8.0,
+                ticks: 4,
+            },
+        ],
+        ..Default::default()
+    };
+    learn_skill(&mut world, PLAYER, &toggle);
+    let base_accuracy = pcs(&world, PLAYER).accuracy;
+    // Accuracy gained, MP, buffs up.
+    let state = |world: &World| {
+        (
+            pcs(world, PLAYER).accuracy - base_accuracy,
+            pvit(world, PLAYER).cur_mp,
+            pbuffs(world, PLAYER),
+        )
+    };
+    assert_eq!(state(&world), (0, 50.0, 0));
 
-    let mut rx = ingame_player_access(&mut world, 1, 5101, 0);
+    // Toggle on: instant (no cast bar), the stat lands at once and no MP goes.
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(STANCE, false));
+    assert_eq!(state(&world), (7, 50.0, 1), "switched on");
+
+    advance_world(&mut world, 19);
+    assert_eq!(state(&world), (7, 50.0, 1), "before the first upkeep");
+    advance_world(&mut world, 1);
+    assert_eq!(state(&world), (7, 34.0, 1), "the first upkeep");
     drain(&mut rx);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&5101)
-        .unwrap()
-        .0
-        .insert(256, 1);
-    let base_accuracy = pcs(&world, 5101).accuracy;
-    let mp_before = pvit(&world, 5101).cur_mp;
+    advance_world(&mut world, 59);
+    assert_eq!(state(&world), (7, 2.0, 1), "three paid, still on");
 
-    // Toggle on: instant (no cast bar) — `+3 Accuracy` lands immediately.
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(256, false));
-    assert_eq!(pbuffs(&world, 5101), 1, "toggle landed as one buff");
-    assert_eq!(
-        pcs(&world, 5101).accuracy,
-        base_accuracy + 3,
-        "Accuracy +3 (DIFF) applied"
-    );
-    assert_eq!(
-        pvit(&world, 5101).cur_mp,
-        mp_before,
-        "no MP deducted at cast time (pre-existing gap, not this slice)"
-    );
-
-    // One upkeep tick: `power(0.4) * ticksMultiplier(5 × 666 / 1000 = 3.33) ≈ 1.332` MP.
-    advance_world(&mut world, 40); // interval = (5 × 666) / 100 = 33 ticks
-    let mp_after_one_tick = pvit(&world, 5101).cur_mp;
-    assert!(
-        (mp_before - mp_after_one_tick - 1.332).abs() < 1e-6,
-        "first tick drained ~1.332 MP: {mp_before} -> {mp_after_one_tick}"
-    );
-    assert_eq!(
-        pbuffs(&world, 5101),
-        1,
-        "toggle still up (MP not exhausted yet)"
-    );
-
-    // Drain the rest of the pool: the toggle self-deactivates the moment a
-    // tick's drain would exceed current MP (Java's `false` return).
-    drain(&mut rx);
-    advance_world(
-        &mut world,
-        40 * (mp_after_one_tick / 1.332).ceil() as u64 + 40,
-    );
-    assert_eq!(
-        pbuffs(&world, 5101),
-        0,
-        "toggle switched itself off once MP ran dry"
-    );
-    assert_eq!(
-        pcs(&world, 5101).accuracy,
-        base_accuracy,
-        "Accuracy reverted"
-    );
-    let packets = drain(&mut rx);
+    // The fourth costs more than what is left: Java's `false` return.
+    advance_world(&mut world, 1);
+    assert_eq!(state(&world), (0, 2.0, 0), "switched itself off");
     assert!(
         has_system_message(
-            &packets,
+            &drain(&mut rx),
             server_packets::sm_ids::YOUR_SKILL_WAS_DEACTIVATED_DUE_TO_LACK_OF_MP
         ),
         "deactivation SystemMessage sent"

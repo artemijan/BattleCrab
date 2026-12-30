@@ -50,64 +50,31 @@ fn pvp_flag_starts_blinks_and_expires() {
     );
 }
 
-/// `updatePvPStatus(target)`: attacking a clean player flags for
-/// `PVP_NORMAL_TIME`; attacking an already-flagged/PK player flags for the
-/// shorter `PVP_PVP_TIME` (`checkIfPvP`). Attacking a PK doesn't flag at all.
+/// `updatePvPStatus(target)`: attacking a PK raises no flag. (The timers
+/// against the other targets: `pvp_kill_tests`.)
 #[test]
-fn pvp_flag_duration_depends_on_target_state() {
+fn attacking_a_pk_raises_no_flag() {
     use crate::game_loop::combat::pvp;
     use model::components::combat::PvpState;
     let (mut world, ..) = test_world();
     let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 50, 0, 0);
-    let start = world.tick;
-
-    // A attacks a clean B → 120 s.
-    pvp::update_pvp_status_target(&mut world, 5001, 5002);
-    assert_eq!(
+    let flag = |world: &World| world.objects.get_component::<PvpState>(&5001).unwrap().flag;
+    let set_reputation = |world: &mut World, reputation: i32| {
         world
             .objects
-            .get_component::<PvpState>(&5001)
+            .get_component_mut::<Player>(&5002)
             .unwrap()
-            .expires_tick,
-        start + 1200
-    );
+            .reputation = reputation;
+    };
 
-    // B (clean) attacks the now-flagged A → 60 s (checkIfPvP true).
-    world.tick = start + 10;
-    pvp::update_pvp_status_target(&mut world, 5002, 5001);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PvpState>(&5002)
-            .unwrap()
-            .expires_tick,
-        start + 10 + 600,
-        "PVP time vs a flagged target"
-    );
-
-    // Attacking a PK doesn't flag the attacker (target freely attackable).
-    world
-        .objects
-        .get_component_mut::<Player>(&5002)
-        .unwrap()
-        .reputation = -1;
-    world
-        .objects
-        .get_component_mut::<PvpState>(&5001)
-        .unwrap()
-        .flag = 0;
-    world
-        .objects
-        .get_component_mut::<PvpState>(&5001)
-        .unwrap()
-        .expires_tick = 0;
+    set_reputation(&mut world, -1);
     pvp::update_pvp_status_target(&mut world, 5001, 5002);
-    assert_eq!(
-        world.objects.get_component::<PvpState>(&5001).unwrap().flag,
-        0,
-        "no flag for attacking a PK"
-    );
+    assert_eq!(flag(&world), 0, "a PK is freely attackable");
+
+    set_reputation(&mut world, 0);
+    pvp::update_pvp_status_target(&mut world, 5001, 5002);
+    assert_eq!(flag(&world), 1, "the same player, clean");
 }
 
 /// `isAutoAttackable` relation for players: a clean player needs Ctrl (not

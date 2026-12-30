@@ -1,8 +1,6 @@
 //! `ArmorSetData` — the set bonuses a player gets for wearing matching armor.
 //!
-//! Driven against the **real dist data** rather than fixtures, because the
-//! whole point of the port is the 37 sets a player can actually assemble here,
-//! and a synthetic set would not prove the parser reads them.
+//! Most tests wear dist sets, for a set whose skills open every gate.
 //!
 //! Set 1 (Mithril) is the workhorse: `minimumPieces=3`, required
 //! Helmet 47 (head) / Mithril Breastplate 58 (chest) / Mithril Gaiters 59
@@ -214,47 +212,47 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
 }
 
 /// `<stats>` — flat base-stat bonuses, folded into `BaseStats` the way a henna
-/// is. Set 13 is STR +4 / CON −1 over items 398 / 418 / 2431.
+/// is, each `type` into its own stat, and only while the set is complete.
 #[test]
 fn a_complete_set_adds_its_flat_base_stats() {
     let (mut world, _db, _l) = armor_set_world();
+    world.data.armor_sets = super::effect_scope_tests::with_datapack_file(
+        "set_base_stats",
+        data::armor_set_data::ARMOR_SET_DIR,
+        &format!(
+            r#"<list><set id="1" minimumPieces="3">
+                <requiredItems>
+                    <item id="{HELMET}"/><item id="{BREASTPLATE}"/><item id="{GAITERS}"/>
+                </requiredItems>
+                <stats>
+                    <stat type="STR" val="4"/><stat type="DEX" val="5"/>
+                    <stat type="CON" val="-1"/><stat type="INT" val="6"/>
+                    <stat type="WIT" val="7"/><stat type="MEN" val="8"/>
+                    <stat type="LUC" val="9"/><stat type="CHA" val="10"/>
+                </stats>
+            </set></list>"#
+        ),
+        data::armor_set_data::ArmorSetData::load_from,
+    )
+    .into();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    let base = |w: &World| {
+        let b = w.objects.get_component::<BaseStats>(&PLAYER).unwrap();
+        [b.str_, b.dex, b.con, b.int_, b.wit, b.men, b.luc, b.cha]
+    };
+    let before = base(&world);
 
-    let set = world.data.armor_sets.get(13).expect("set 13 loaded");
-    assert_eq!(set.stats.str_, 4.0, "set 13 is the STR +4 one");
-    assert_eq!(set.stats.con, -1.0);
-    let pieces = set.required_items.clone();
-    assert_eq!(pieces.len(), 3);
+    equip(&mut world, &mut rx, HELMET);
+    equip(&mut world, &mut rx, BREASTPLATE);
+    assert_eq!(base(&world), before, "an incomplete set adds nothing");
 
-    let before = *world
-        .objects
-        .get_component::<BaseStats>(&PLAYER)
-        .expect("base stats");
+    equip(&mut world, &mut rx, GAITERS);
+    let after = base(&world);
+    let added: [i32; 8] = std::array::from_fn(|i| after[i] - before[i]);
+    assert_eq!(added, [4, 5, -1, 6, 7, 8, 9, 10]);
 
-    for id in &pieces[..2] {
-        equip(&mut world, &mut rx, *id);
-    }
-    assert_eq!(
-        world
-            .objects
-            .get_component::<BaseStats>(&PLAYER)
-            .unwrap()
-            .str_,
-        before.str_,
-        "an incomplete set contributes nothing"
-    );
-
-    equip(&mut world, &mut rx, pieces[2]);
-    let after = *world.objects.get_component::<BaseStats>(&PLAYER).unwrap();
-    assert_eq!(after.str_, before.str_ + 4, "STR +4 on completion");
-    assert_eq!(after.con, before.con - 1, "and the CON −1 that pays for it");
-
-    unequip(&mut world, &mut rx, pieces[2]);
-    assert_eq!(
-        *world.objects.get_component::<BaseStats>(&PLAYER).unwrap(),
-        before,
-        "breaking the set restores the base"
-    );
+    unequip(&mut world, &mut rx, GAITERS);
+    assert_eq!(base(&world), before, "breaking the set restores the base");
 }
 
 /// Java grants set skills with `addSkill(skill, false)` — `store = false`, so
@@ -333,32 +331,6 @@ fn a_worn_set_survives_a_relog() {
             && !bundle.skills.0.contains_key(&SKILL_PLUS_SIX),
         "stale set-skill rows are dropped when the set isn't worn"
     );
-}
-
-/// Pin what the dist actually loads. `armor_set_world`'s `is_empty` check would
-/// pass on a parser that read one set out of 312; these numbers are the ones
-/// the reachability census was computed against, so a change here means the
-/// census needs redoing, not just the assertion.
-#[test]
-fn the_dist_armor_sets_load_as_censused() {
-    let (world, _db, _l) = armor_set_world();
-    let sets = &world.data.armor_sets;
-    assert_eq!(sets.len(), 312, "every <set> in data/stats/armorsets");
-
-    let mithril = sets.get(1).expect("set 1");
-    assert_eq!(mithril.minimum_pieces, 3);
-    assert_eq!(mithril.required_items, vec![BREASTPLATE, GAITERS, HELMET]);
-    assert_eq!(mithril.optional_items, vec![HOPLON]);
-    assert_eq!(mithril.skills.len(), 4);
-
-    // The by-item index has to reach a set from any of its pieces, the shield
-    // included — Java builds it from `concat(required, optional)`.
-    for piece in [HELMET, BREASTPLATE, GAITERS, HOPLON] {
-        assert!(
-            sets.sets_for_item(piece).contains(&1),
-            "item {piece} indexes back to set 1"
-        );
-    }
 }
 
 /// `EnableCloak`: the Dynasty Breastplate set's passive (3412) opens the cloak

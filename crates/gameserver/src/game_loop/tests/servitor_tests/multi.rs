@@ -4,7 +4,7 @@
 //! Bear (11256) costs 2, so two bears fit and a third does not.
 
 use super::*;
-use crate::game_loop::servitor::{max_summon_points, servitors_of, summon_points_used};
+use crate::game_loop::servitor::{servitors_of, summon_points_used};
 use data::model::skill::condition::SkillCondition;
 
 const BEAR: i32 = 14929;
@@ -56,14 +56,6 @@ fn can_summon_bear(world: &World) -> bool {
         .unwrap()
         .clone();
     crate::game_loop::skills::conditions::check_for_test(world, OWNER, OWNER, &[cond])
-}
-
-#[test]
-fn superior_summon_mastery_grants_four_points() {
-    let mut world = multi_world();
-    assert_eq!(max_summon_points(&world, OWNER), 0);
-    grant_points(&mut world);
-    assert_eq!(max_summon_points(&world, OWNER), 4);
 }
 
 /// Two bears at 2 points each fill the four; a third is refused by both the

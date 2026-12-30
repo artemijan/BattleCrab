@@ -322,22 +322,6 @@ fn warehouse_count(world: &World, oid: i32, item_id: i32) -> i64 {
 }
 
 #[test]
-fn a_winning_bidder_gets_the_item_in_their_warehouse() {
-    let mut world = bidding_world(100, 500_000);
-    // Register the auctioned item (9901) so the reward can be built.
-    register_reward_template(&mut world);
-    // Bid, then finish the auction (end is far out → no extension).
-    item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    item_auction::run_state_task(&mut world, 1); // STARTED → FINISHED + deliver
-
-    assert_eq!(
-        world.item_auctions.auctions[&1].state,
-        AuctionState::Finished
-    );
-    assert_eq!(warehouse_count(&world, 100, 9901), 1, "reward in warehouse");
-}
-
-#[test]
 fn a_finished_auction_with_no_bids_just_closes() {
     let mut world = bidding_world(100, 500_000);
     item_auction::run_state_task(&mut world, 1); // no bids

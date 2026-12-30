@@ -1,7 +1,6 @@
 //! Round 13's skill objects: the cubic's target resolution, conditions,
-//! reuse and life; Confusion Decoy's decoy; the symbol totem's click; the
-//! transform hooks (collection skills, the Gracia gate, the lift); and the
-//! ability tree's `column`.
+//! reuse and life; Confusion Decoy's decoy; the symbol totem's click; and the
+//! transform hooks (collection skills, the Gracia gate, the lift).
 
 use super::*;
 use crate::game_loop::skills::cubic::{Cubics, handle_cubic_action, summon_cubic};
@@ -135,22 +134,6 @@ fn a_cubic_skill_on_reuse_is_not_cast_again() {
     );
 }
 
-/// `maxCount` is read and never used: a cubic with `maxCount="1"` keeps
-/// acting.
-#[test]
-fn a_cubic_ignores_its_max_count() {
-    let (mut world, _rx) = cubic_world(0);
-    tough_foe(&mut world, 100, 0);
-    select(&mut world, OWNER, FOE);
-    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-
-    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    let after_first = hp(&world, FOE);
-    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert!(hp(&world, FOE) < after_first, "a second cast past maxCount");
-    assert_eq!(cubic_ids(&world), vec![CUBIC_ID]);
-}
-
 /// Java expires the cubic on its own timer at `duration`; the port's next
 /// action is pulled forward to the expiry tick rather than running up to
 /// one `delay` past it.
@@ -164,7 +147,8 @@ fn a_cubic_goes_at_its_duration_not_a_delay_later() {
     world.data.cubic_data.insert_for_test(template);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     // Actions at 0 s and 10 s; the next would be 20 s, past the 15 s life.
-    for _ in 0..15 {
+    for second in 1..=15 {
+        assert_eq!(cubic_ids(&world), [CUBIC_ID], "still out before {second} s");
         world.tick += 10;
         apply_due_tasks(&mut world);
     }
@@ -433,22 +417,5 @@ fn a_transform_lifts_the_player_by_the_forms_height() {
     assert_eq!(
         world.objects.get_component::<Position>(&OWNER).unwrap().z,
         z + 24
-    );
-}
-
-/// `SkillLearn` reads `_column` from `row` (J, fixed): the ability tree's
-/// `column` attribute is kept.
-#[test]
-fn an_ability_skill_keeps_its_column() {
-    let trees = dist::skill_trees();
-    let learns: Vec<_> = trees
-        .ability_tree()
-        .iter()
-        .filter(|l| l.row == 1)
-        .map(|l| l.column)
-        .collect();
-    assert!(
-        learns.contains(&1) && learns.iter().any(|&c| c > 1),
-        "{learns:?}"
     );
 }

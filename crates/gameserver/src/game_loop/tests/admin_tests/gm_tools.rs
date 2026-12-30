@@ -58,28 +58,67 @@ fn goto_takes_an_area_then_a_player() {
     );
 }
 
+/// Seven made-up commands, out of alphabetical order, with one access level
+/// that may use them all.
+fn seven_commands() -> data::AdminData {
+    let root = std::env::temp_dir().join(format!("l2r_seven_commands_{}", std::process::id()));
+    std::fs::create_dir_all(root.join("config")).unwrap();
+    std::fs::write(
+        root.join(data::admin_data::ACCESS_LEVELS_FILE),
+        r#"<list><access level="100" name="Master" isGM="true"/></list>"#,
+    )
+    .unwrap();
+    let rows: String = ["zeta", "commands", "mid", "alpha", "kappa", "help", "beta"]
+        .iter()
+        .map(|c| format!(r#"<admin command="{c}" accessLevel="100" description="About {c}."/>"#))
+        .collect();
+    std::fs::write(
+        root.join(data::admin_data::ADMIN_COMMANDS_FILE),
+        format!("<list>{rows}</list>"),
+    )
+    .unwrap();
+    let admin = data::AdminData::load_from(&format!("{}/", root.display()));
+    let _ = std::fs::remove_dir_all(&root);
+    admin
+}
+
+/// The `//commands` a page lists, in its order.
+fn listed_commands(html: &str) -> Vec<&str> {
+    html.split("<font color=\"LEVEL\">//")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("</font>"))
+        .map(|(command, _)| command)
+        .collect()
+}
+
 #[test]
 fn commands_pages_five_rights_in_file_order_from_the_first() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
+    world.data.admin = seven_commands().into();
     let mut rx = gm(&mut world, 1, 9603);
 
     on_packet(&mut world, 1, build_admin("commands"));
     let html = last_admin_html(&drain(&mut rx)).unwrap();
-    assert!(
-        html.contains("//admin</font>"),
+    assert_eq!(
+        listed_commands(&html),
+        ["zeta", "commands", "mid", "alpha", "kappa"],
         "F159: the first page by default"
     );
-    assert!(html.contains("//admin4</font>") && !html.contains("//admin5</font>"));
-    assert!(
-        html.contains("Open main Admin menu."),
-        "with its description"
-    );
+    assert!(html.contains("About zeta."), "with its description");
     assert!(html.contains("admin_commands page=1"), "a pager");
 
     on_packet(&mut world, 1, build_admin("commands page=1"));
     let html = last_admin_html(&drain(&mut rx)).unwrap();
-    assert!(html.contains("//admin5</font>") && !html.contains("//admin4</font>"));
+    assert_eq!(listed_commands(&html), ["help", "beta"]);
+
+    on_packet(&mut world, 1, build_admin("commands page=9"));
+    let html = last_admin_html(&drain(&mut rx)).unwrap();
+    assert_eq!(
+        listed_commands(&html),
+        ["help", "beta"],
+        "past the end is the last page"
+    );
 
     on_packet(&mut world, 1, build_admin("help"));
     assert!(last_admin_html(&drain(&mut rx)).is_some());
@@ -138,15 +177,22 @@ fn region_draws_the_surrounding_boxes_and_clear_erases() {
     );
 }
 
+/// One Start and one Stop button for every event the engine registers.
 #[test]
 fn event_menu_lists_start_and_stop_per_event() {
+    use crate::game_loop::events::EVENT_NAMES;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut rx = gm(&mut world, 1, 9607);
     on_packet(&mut world, 1, build_admin("event_menu"));
     let html = last_admin_html(&drain(&mut rx)).unwrap();
-    assert!(html.contains("admin_event_start_menu TvT"));
-    assert!(html.contains("admin_event_stop_menu TvT"));
+    assert!(!EVENT_NAMES.is_empty());
+    for button in ["admin_event_start_menu", "admin_event_stop_menu"] {
+        assert_eq!(html.matches(button).count(), EVENT_NAMES.len(), "{button}");
+        for name in EVENT_NAMES {
+            assert!(html.contains(&format!("{button} {name}\"")), "{name}");
+        }
+    }
 }
 
 /// F164: `//setolypoints N` sets N (Java stored old − N) and refuses above

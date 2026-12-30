@@ -88,16 +88,27 @@ fn admin_unknown_and_known_commands_answer_differently() {
 }
 
 /// A GM's name/title color comes from the access-level table; a normal player
-/// keeps the client defaults.
+/// keeps the client defaults, whatever the table says about level 0.
 #[test]
 fn access_level_colors_applied() {
-    let (world, ..) = admin_world();
-    // Level 70 "Admin": nameColor/titleColor 0FF000 in AccessLevels.xml.
+    let (mut world, ..) = admin_world();
+    for (level, name_color, title_color) in [(65, 0x12_3456, 0x65_4321), (0, 0x11_1111, 0x22_2222)]
+    {
+        world
+            .data
+            .admin
+            .insert_level_for_test(data::admin_data::AccessLevel {
+                level,
+                name_color,
+                title_color,
+                ..Default::default()
+            });
+    }
     let mut chr = dummy_char(6001, "Gm");
-    chr.access_level = 70;
+    chr.access_level = 65;
     let gm = Player::from_char(&world.data, &chr);
-    assert_eq!(gm.player.name_color, 0x0F_F000);
-    assert_eq!(gm.player.title_color, 0x0F_F000);
+    assert_eq!(gm.player.name_color, 0x12_3456);
+    assert_eq!(gm.player.title_color, 0x65_4321);
 
     // Level 0 keeps the client defaults (real-capture parity).
     let user = Player::from_char(&world.data, &dummy_char(6002, "Joe"));

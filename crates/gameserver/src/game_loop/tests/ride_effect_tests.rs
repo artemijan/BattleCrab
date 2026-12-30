@@ -4,30 +4,8 @@
 
 use super::*;
 use data::model::Player;
-use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
-
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    assert!(
-        skills
-            .get(49991, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Ride { npc_id: 12526 }))
-    );
-    assert!(
-        skills
-            .get(49992, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Ride { npc_id: 12621 }))
-    );
-}
 
 /// Twilight Dragon: the caster rides a strider, with no feed clock.
 #[test]

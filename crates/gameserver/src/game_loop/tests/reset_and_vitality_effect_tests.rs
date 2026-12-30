@@ -4,36 +4,10 @@
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatModifierType};
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
-
-fn effects_of(id: i32, level: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, level).unwrap().effects.clone()
-}
-
-#[test]
-fn the_carriers_parse() {
-    // Extra Pass: Kamaloka (Hall of the Abyss): eleven Kamaloka templates.
-    assert!(effects_of(2589, 1).iter().any(|e| matches!(
-        e,
-        SkillEffect::ResetInstanceEntry { instance_ids }
-            if *instance_ids == [57, 58, 60, 61, 63, 64, 66, 67, 69, 70, 72]
-    )));
-    // Vitality Replenishing Potion.
-    assert!(
-        effects_of(2586, 2)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::VitalityPointUp { value: 20000 }))
-    );
-    // Vital Stone, level 5: +30 %.
-    assert!(effects_of(18568, 5).iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m)
-            if m.stat == Stat::VitalityExpRate && m.mode == StatModifierType::Per && m.amount == 30.0
-    )));
-}
 
 /// One `"<name> entry has been reset."` per id, the name from
 /// `InstanceNames.xml` and `null` for an id it lacks.

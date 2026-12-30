@@ -78,24 +78,41 @@ fn attack_traits_merge_onto_an_identity_of_one() {
     );
 }
 
-/// The dist's own "Detect &lt;Category&gt; Weakness" line parses its traits.
+/// `AttackTrait.onStart`/`onExit`: a "Detect ... Weakness" buff gives its bearer
+/// every trait it names for as long as it lasts.
 #[test]
-fn the_detect_weakness_skills_parse_their_traits() {
-    let sd = dist::skills();
-    let beast = sd.get(80, 1).expect("Detect Beast Weakness");
+fn an_attack_trait_buff_brings_its_traits_and_takes_them_back() {
+    const DETECT: i32 = 9851;
+    let beast = TraitType::Weakness(WeaknessTrait::Beast);
+    let dragon = TraitType::Weakness(WeaknessTrait::Dragon);
+    let mut world = two_players();
+    merge_defence_traits(&mut world, TARGET, &[(beast, -0.15), (dragon, 0.25)]);
+    let bonus = |world: &World| calc_weakness_bonus(world, ATTACKER, TARGET, TraitType::None);
+    assert_eq!(bonus(&world), 1.0);
+
+    let detect = Skill {
+        id: DETECT,
+        is_continuous: true,
+        effect_point: 100,
+        abnormal_time: 600,
+        effects: vec![SkillEffect::AttackTrait {
+            traits: vec![(beast, 0.30), (dragon, 0.50)],
+        }],
+        ..cast_test_base_skill()
+    };
+    world.data.skill_data.insert_for_test(detect.clone());
+    assert!(effects::apply_continuous_effects(
+        &mut world, ATTACKER, ATTACKER, &detect, None
+    ));
+    // (1.30 + 0.15) x (1.50 - 0.25).
     assert!(
-        beast.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::AttackTrait { traits }
-                if traits.contains(&(TraitType::Weakness(WeaknessTrait::Beast), 0.30))
-        )),
-        "{:?}",
-        beast.effects
+        (bonus(&world) - 1.45 * 1.25).abs() < 1e-9,
+        "got {}",
+        bonus(&world)
     );
-    // Eye of Slayer carries four at once.
-    let slayer = sd.get(360, 1).expect("Eye of Slayer");
-    let count = attack_traits(slayer).expect("an AttackTrait effect").len();
-    assert_eq!(count, 4, "BEAST/GIANT/CONSTRUCT/DRAGON");
+
+    effects::handle_buff_expire(&mut world, ATTACKER, DETECT);
+    assert_eq!(bonus(&world), 1.0, "gone with the buff");
 }
 
 // ---------------------------------------------------------------------------
@@ -305,63 +322,6 @@ fn the_auto_attack_trait_bonus_multiplies_weapon_and_weakness() {
 // ---------------------------------------------------------------------------
 // End to end
 // ---------------------------------------------------------------------------
-
-/// The gate: the same **auto-attack**, against the same target, lands for less
-/// once that target is defending the attacker's weapon type.
-#[test]
-fn an_auto_attack_is_softened_by_the_targets_weapon_defence() {
-    let mut world = two_players();
-    world.data.item_data = dist::items_owned();
-    let npc_oid = 0x4000_0333;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-
-    let bonus_before = calc_attack_trait_bonus(&world, ATTACKER, npc_oid);
-    merge_defence_traits(
-        &mut world,
-        npc_oid,
-        &[(TraitType::Weapon(WeaponTrait::Bow), 0.40)],
-    );
-    {
-        let World { objects, data, .. } = &mut world;
-        let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
-        let oid = inv.add_item(&data.item_data, 0x5300_0004, 13, 1);
-        inv.equip_item(
-            &data.item_data,
-            oid,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    let bonus_after = calc_attack_trait_bonus(&world, ATTACKER, npc_oid);
-
-    assert_eq!(bonus_before, 1.0);
-    assert!(
-        (bonus_after - 0.60).abs() < 1e-9,
-        "the mob now takes 60 % from a bow: {bonus_after}"
-    );
-}
-
-/// The race skills that make all of this reachable: `Undead` (4416) sits on
-/// **13 547** NPC templates and carries negative `*_WEAKNESS` defence traits —
-/// which is precisely what the Hunter's line is for.
-#[test]
-fn the_race_skills_carry_the_weakness_defence_traits() {
-    let sd = dist::skills();
-    let undead = sd.get(4416, 2).expect("Undead lvl 2");
-    let traits = defence_traits(undead).expect("a DefenceTrait effect");
-    assert!(
-        traits
-            .iter()
-            .any(|(t, v)| matches!(t, TraitType::Weakness(_)) && *v < 0.0),
-        "a negative weakness = a vulnerability: {traits:?}"
-    );
-}
 
 /// **The gate, through the real swing.** `do_auto_attack` against the same mob
 /// deals 60 % once that mob defends 40 % against the attacker's weapon type — this

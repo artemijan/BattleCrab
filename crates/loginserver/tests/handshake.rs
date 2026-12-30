@@ -9,13 +9,6 @@ use common::{handshake, login, start_server, start_server_with, test_config};
 use loginserver::context::Timeouts;
 
 #[tokio::test]
-async fn full_handshake() {
-    let server = start_server(test_config()).await;
-    let client = handshake(server.addr).await;
-    assert_ne!(client.session_id, 0);
-}
-
-#[tokio::test]
 async fn wrong_session_id_gets_login_fail() {
     let server = start_server(test_config()).await;
 

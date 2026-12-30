@@ -190,15 +190,14 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     // appear in the refund tab (the partial stack under a fresh object id).
     let potion_oid = obj_of(&world, 9003);
     world.tick += 20; // past the Transaction flood protector
-    shop::handle_request_sell_item(
-        &mut world,
-        1,
-        &sell_body(3, &[(sword_oid, 9002, 1), (potion_oid, 9003, 4)]),
-    );
+    let sale = sell_body(3, &[(sword_oid, 9002, 1), (potion_oid, 9003, 4)]);
+    on_packet(&mut world, 1, [vec![cop::REQUEST_SELL_ITEM], sale].concat());
     assert_eq!(adena_of(&world, 3001), 1220);
     assert_eq!(count_of_item(&world, 3001, 9002), 0);
     assert_eq!(count_of_item(&world, 3001, 9003), 6);
-    let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
+    let pkts = drain(&mut rx);
+    assert!(pkts.iter().any(|p| p[0] == 0x21), "InventoryUpdate");
+    let (_, refund) = parse_sell_window(&sell_window_of(&pkts));
     assert_eq!(refund, vec![(9002, 1, 0, 100), (9003, 4, 1, 120)]);
     let refund_items = shop::refund_items_of(&world, 3001);
     assert_eq!(refund_items[0].object_id, sword_oid, "identity kept");
@@ -289,91 +288,4 @@ fn refund_stacks_merge() {
     let refund = shop::refund_items_of(&world, 3001);
     assert_eq!(refund.len(), 1, "one entry");
     assert_eq!(refund[0].count, 13, "holding every potion sold");
-}
-
-/// `RequestSellItem` (0x37) sells inventory items to the targeted merchant for
-/// reference-price/2 adena each.
-#[test]
-fn request_sell_item_pays_adena() {
-    let (mut world, _db_rx, mut rx) = shop_world();
-    world
-        .data
-        .item_data
-        .insert_for_test(data::item_data::template::ItemTemplate {
-            trade_flags: Default::default(),
-            pre_conditions: Vec::new(),
-            is_oly_restricted: false,
-            is_event_restricted: false,
-            for_npc: false,
-            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-            change_weapon_id: 0,
-            ensoul_normal_slots: 0,
-            ensoul_special_slots: 0,
-            elementable: false,
-            attributes: Default::default(),
-            time: -1,
-            duration: -1,
-            immediate_effect: false,
-            ex_immediate_effect: false,
-            default_action: data::item_data::kinds::ActionType::Other,
-            item_id: 5000,
-            name: "Trophy".into(),
-            kind: data::item_data::kinds::ItemKind::Etc,
-            body_part: 0,
-            weight: 0,
-            is_stackable: true,
-            is_infinite: false,
-            type1: 4,
-            type2: 5,
-            is_quest_item: false,
-            is_sellable: true,
-            is_freightable: false,
-            price: 200, // sells for 100 each
-            handler: data::item_data::kinds::ItemHandler::None,
-            crystal_type: data::item_data::kinds::CrystalType::None,
-            blessed: false,
-            is_dragon_weapon: false,
-            crystal_count: 0,
-            attack_radius: 40,
-            attack_angle: 0,
-            mp_consume: 0,
-            reduced_mp_consume: 0,
-            reduced_mp_consume_chance: 0,
-            reduced_soulshot: 0,
-            reduced_soulshot_chance: 0,
-            capsuled_items: Vec::new(),
-            extractable_count_min: 0,
-            extractable_count_max: 0,
-            item_skills: Vec::new(),
-            typed_skills: Vec::new(),
-            equip_reuse_delay_ms: 0,
-            reuse_delay: 0,
-            shared_reuse_group: 0,
-            enchant_options: Default::default(),
-            is_appearanceable: false,
-            etc_item_type: data::item_data::kinds::EtcItemType::Other,
-            enchant_enabled: false,
-            enchant_limit: 0,
-            is_magic_weapon: false,
-            is_force_equip: false,
-        });
-    inventory::add_inventory_item(&mut world, 3001, 5000, 10).expect("trophies");
-    let oid = item_oid(&world, 3001, 5000);
-    drain(&mut rx);
-
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_SELL_ITEM);
-    w.write_i32(3); // list id
-    w.write_i32(1); // one line
-    w.write_i32(oid);
-    w.write_i32(5000);
-    w.write_i64(4);
-    on_packet(&mut world, 1, w.into_bytes());
-
-    assert_eq!(count_of_item(&world, 3001, 5000), 6, "4 sold");
-    assert_eq!(adena_of(&world, 3001), 1000 + 400, "paid 4 × (200/2)");
-    assert!(
-        drain(&mut rx).iter().any(|p| p[0] == 0x21),
-        "InventoryUpdate sent"
-    );
 }

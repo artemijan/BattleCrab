@@ -405,11 +405,17 @@ fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
     assert_eq!(ensoul_result(&drain(&mut rx)), None, "no result");
 }
 
-/// No grade on the dist has a removal fee, so extraction is a no-op there.
+/// `if (removalFee.isEmpty()) return`: a weapon whose own grade has no removal
+/// fee keeps its options, whatever another grade pays.
 #[test]
 fn extraction_does_nothing_without_a_removal_fee() {
+    use data::item_data::kinds::CrystalType;
     let (mut world, mut rx) = ensoul_world();
+    let ensoul = &mut world.data.ensoul;
+    ensoul.insert_removal_fee_for_test(CrystalType::S, Vec::new());
+    ensoul.insert_removal_fee_for_test(CrystalType::R99, vec![(57, 100)]);
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
+    give(&mut world, GEMS_OID, 57, 100);
     world
         .objects
         .get_component_mut::<Inventory>(&PLAYER)
@@ -423,6 +429,7 @@ fn extraction_does_nothing_without_a_removal_fee() {
         &extraction_body(MACE_OID, 1, 1),
     );
     assert_eq!(slots(&world, MACE_OID).0, [MIGHT, 0]);
+    assert_eq!(count(&world, 57), 100, "nothing is paid");
     assert!(drain(&mut rx).is_empty());
 }
 

@@ -275,19 +275,19 @@ fn admin_spawn_rejects_unknown_npc() {
 #[test]
 fn admin_spawn_creates_npc_at_gm() {
     let (mut world, ..) = admin_world();
-    world.data.npc_data = dist::npcs_owned();
+    register_npc_kind(&mut world, 81040, "Merchant");
     let mut gm_rx = ingame_player_access(&mut world, 1, 7604, 100);
     drain(&mut gm_rx);
     set_position(&mut world, 7604, (100, 200, 300));
 
     let npc_oid = world.next_npc_object_id;
-    on_packet(&mut world, 1, build_admin("spawn 30001")); // Lector, a Merchant (non-monster)
+    on_packet(&mut world, 1, build_admin("spawn 81040"));
     assert_eq!(world.next_npc_object_id, npc_oid + 1, "one NPC spawned");
     let npc = world
         .objects
         .get_component::<model::npc::Npc>(&npc_oid)
         .expect("npc entity exists");
-    assert_eq!(npc.npc_id, 30001);
+    assert_eq!(npc.npc_id, 81040);
     let pos = world.objects.get_component::<Position>(&npc_oid).unwrap();
     assert_eq!((pos.x, pos.y, pos.z), (100, 200, 300), "spawned at the GM");
     assert!(
@@ -302,14 +302,14 @@ fn admin_spawn_creates_npc_at_gm() {
 #[test]
 fn admin_spawnat_creates_npc_at_coords() {
     let (mut world, ..) = admin_world();
-    world.data.npc_data = dist::npcs_owned();
+    register_npc_kind(&mut world, 81040, "Merchant");
     let mut gm_rx = ingame_player_access(&mut world, 1, 8912, 100);
     drain(&mut gm_rx);
     let npc_oid = world.next_npc_object_id;
     on_packet(
         &mut world,
         1,
-        build_admin("spawnat 30001 -84000 244000 -3700"),
+        build_admin("spawnat 81040 -84000 244000 -3700"),
     );
     assert_eq!(world.next_npc_object_id, npc_oid + 1, "one NPC spawned");
     let pos = world.objects.get_component::<Position>(&npc_oid).unwrap();

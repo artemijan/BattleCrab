@@ -3,7 +3,7 @@
 use super::*;
 
 use data::model::components::space::{Position, ZoneFlags};
-use data::zone_data::{DamageZoneParams, MotherTreeParams, Zone, ZoneData, ZoneKind, ZoneRules};
+use data::zone_data::{DamageZoneParams, MotherTreeParams, Zone, ZoneKind, ZoneRules};
 use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 9801;
@@ -60,23 +60,6 @@ fn running_siege(world: &mut World, castle_id: i32) {
         s.in_progress = true;
         s
     });
-}
-
-// §2.1 — `DamageZone.setParameter` reads `dmgHPSec`; the port read
-// `damageHPPerSec`, so the two zones that set it hit for the default 200.
-#[test]
-fn a_damage_zone_reads_its_dmg_hp_sec() {
-    let data = ZoneData::load_from(data::DIST_GAME);
-    let hp = |name: &str| {
-        data.zones
-            .iter()
-            .find(|z| z.name == name)
-            .and_then(|z| z.damage.as_ref())
-            .map(|d| d.hp_per_tick)
-    };
-    assert_eq!(hp("cruma_boss_damage_zone"), Some(18));
-    assert_eq!(hp("19_26_tolles_destruction1"), Some(2000));
-    assert_eq!(hp("devil_damage_001"), Some(200), "the default");
 }
 
 // §2.2 — every castle keeps a `Siege` record all the time; a trap waits for

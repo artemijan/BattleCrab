@@ -303,6 +303,8 @@ fn the_pin_gates_character_select() {
 fn the_last_wrong_pin_bans_at_the_login_server() {
     let (mut world, mut db_rx, mut link, mut rx) = sa_world();
     world.cfg.secondary_auth.max_attempts = 2;
+    world.cfg.secondary_auth.ban_time = 7;
+    world.cfg.secondary_auth.recovery_link = "http://recover.test".into();
     secondary_auth::on_loaded(
         &mut world,
         9,
@@ -323,13 +325,13 @@ fn the_last_wrong_pin_bans_at_the_login_server() {
     assert!(sent.iter().any(|c| matches!(
         c,
         LoginLinkCommand::TempBan { account, ip, until_millis }
-            if account == "acct" && ip == "127.0.0.1" && *until_millis == 1_000_000 + 480 * 60_000
+            if account == "acct" && ip == "127.0.0.1" && *until_millis == 1_000_000 + 7 * 60_000
     )));
     assert!(sent.iter().any(|c| matches!(
         c,
         LoginLinkCommand::SendMail { account, mail_id, args }
             if account == "acct" && mail_id == "SATempBan"
-                && args == &["127.0.0.1", "2", "480", "http://www.google.com"]
+                && args == &["127.0.0.1", "2", "7", "http://recover.test"]
     )));
 }
 

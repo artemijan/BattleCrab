@@ -11,7 +11,8 @@
 //!    attack-versus-cast asymmetry (ATTACK gives up, everything else waits),
 //! 4. a walk destination free of the collision radii (they belong to the range
 //!    *test*), and the raw offset in the `MoveToPawn` packet,
-//! 5. `moveToPawn`'s own 1 s re-path throttle,
+//! 5. `moveToPawn`'s own 1 s re-path throttle (its cadence is tested in
+//!    `chase_reaim_tests`),
 //! 6. the follow task's 3D range test and its 3000-unit bail,
 //! 7. `moveToLocation`'s `offset -= |dz|` slope compensation, and
 //! 8. a shift-cast refusal measured *without* the collision radii, unlike the
@@ -494,57 +495,6 @@ fn a_height_difference_shortens_the_walk_offset() {
         destination(300),
         805,
         "300 units up: offset 500 - 300 = 200, so the walk ends 195 out"
-    );
-}
-
-/// `moveToPawn`'s own throttle: "prevent possible extra calls to this
-/// function, also don't send movetopawn packets too often". While already
-/// walking toward the same pawn at the same offset, a re-path waits out
-/// `_moveToPawnTimeout` — one second, i.e. 10 ticks at 100 ms apiece.
-///
-/// The port used to re-path on every 5th tick instead, which is Java's *follow
-/// task* period — but the follow task's calls land on this same throttle, so
-/// the real cadence is 1 s, not 500 ms.
-#[test]
-fn a_chase_re_paths_once_a_second_not_twice() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 28;
-    // Far enough that the walk cannot finish inside the window under test.
-    spawn_gremlin(&mut world, npc_oid, 1000);
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-    assert_eq!(
-        drain(&mut rx)
-            .iter()
-            .filter(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN)
-            .count(),
-        1,
-        "the first chase paths immediately (nothing is moving yet)"
-    );
-
-    // Ticks 1..=9 of the 1 s window: the think runs every tick and the target
-    // stays out of reach, but the throttle holds every one of them.
-    advance_world(&mut world, 9);
-    assert_eq!(
-        drain(&mut rx)
-            .iter()
-            .filter(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN)
-            .count(),
-        0,
-        "no re-path inside the 1 s window — a 500 ms cadence would have sent one here"
-    );
-
-    advance_world(&mut world, 1);
-    assert_eq!(
-        drain(&mut rx)
-            .iter()
-            .filter(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN)
-            .count(),
-        1,
-        "and exactly one the tick the window expires"
     );
 }
 

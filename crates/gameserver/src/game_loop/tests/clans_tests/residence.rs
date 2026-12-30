@@ -3,8 +3,6 @@
 
 use super::*;
 
-const DIST_RES: &str = data::DIST_GAME;
-
 /// Build a clan that owns `castle` with a single online member `leader`.
 #[cfg(test)]
 fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
@@ -51,31 +49,6 @@ fn residence_learn() -> data::pledge_skill_tree::PledgeSkillLearn {
         residence_ids: vec![3],
         level_up_sp: 0,
     }
-}
-
-/// **Residential skills load per residence**: Gludio's territory (81) grants
-/// Gludio Territory Benefaction (848), and an unknown residence grants nothing
-/// (Java `getAvailableResidentialSkills`). Salvation's tree gives castles none.
-#[test]
-fn residential_skills_load_per_residence() {
-    let trees = data::pledge_skill_tree::PledgeSkillTreeData::load_from(DIST_RES);
-    assert!(
-        trees.available_residential_skills(1).is_empty(),
-        "castles grant none"
-    );
-    let ids: Vec<i32> = trees
-        .available_residential_skills(81)
-        .iter()
-        .map(|l| l.skill_id)
-        .collect();
-    assert!(
-        ids == [848],
-        "territory 81 grants Gludio Territory Benefaction: {ids:?}"
-    );
-    assert!(
-        trees.available_residential_skills(999).is_empty(),
-        "an unknown residence grants nothing"
-    );
 }
 
 /// **A castle-owning clan's member gets the castle's residential skills on

@@ -275,7 +275,7 @@ fn the_armed_cooldown_is_the_scaled_one() {
 }
 
 // ---------------------------------------------------------------------------
-// Buff lifecycle + the dist data
+// Buff lifecycle
 // ---------------------------------------------------------------------------
 
 /// The rates ride the *buff*, not the cast: landing the buff merges them and
@@ -314,100 +314,6 @@ fn the_rates_arrive_and_leave_with_the_buff() {
     effects::handle_buff_expire(&mut world, CASTER, 9517);
     assert_eq!(mp_consume_for(&world, CASTER, &victim), 200);
     assert_eq!(reuse_time_for(&world, CASTER, &victim), 6_000);
-}
-
-/// The dist's real carriers parse with the right bucket and percentage —
-/// including the per-level `amount` and the `magicType` that is *not* the
-/// carrying skill's own.
-#[test]
-fn the_dist_carriers_parse_their_buckets_and_amounts() {
-    let sd = dist::skills();
-
-    // Arcane Wisdom: -30 % on magic (1). The skill itself is a passive.
-    let aw = sd.get(336, 1).expect("Arcane Wisdom");
-    assert!(
-        aw.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::MagicMpCost {
-                magic_type: 1,
-                amount
-            } if *amount == -30.0
-        )),
-        "{:?}",
-        aw.effects
-    );
-
-    // Zealot: -50 % on *physical* (0) — the bucket is the effect's, not the
-    // skill's.
-    let zealot = sd.get(420, 1).expect("Zealot");
-    assert!(
-        zealot.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::MagicMpCost {
-                magic_type: 0,
-                amount
-            } if *amount == -50.0
-        )),
-        "{:?}",
-        zealot.effects
-    );
-
-    // Quick Recovery: a per-level Reuse, -10/-15/-20, on magic (1).
-    for (level, pct) in [(1, -10.0), (2, -15.0), (3, -20.0)] {
-        let qr = sd.get(164, level).expect("Quick Recovery");
-        assert!(
-            qr.effects.iter().any(|e| matches!(
-                e,
-                SkillEffect::Reuse {
-                    magic_type: 1,
-                    amount
-                } if *amount == pct
-            )),
-            "level {level}: {:?}",
-            qr.effects
-        );
-    }
-
-    // Song of Renewal is the physical-bucket counterpart, on the same effect —
-    // proof the bucket is read per effect rather than guessed from the family.
-    let renewal = sd.get(349, 1).expect("Song of Renewal");
-    assert!(
-        renewal.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::Reuse {
-                magic_type: 0,
-                amount
-            } if *amount == -20.0
-        )),
-        "{:?}",
-        renewal.effects
-    );
-
-    // Seal of Suspension is the penalty direction: +200 % reuse.
-    let seal = sd.get(1248, 1).expect("Seal of Suspension");
-    assert!(
-        seal.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::Reuse { amount, .. } if *amount == 200.0
-        )),
-        "{:?}",
-        seal.effects
-    );
-}
-
-/// `<staticReuse>` is parsed (1 297 skills declare it), which is what makes the
-/// bypass above reachable from real data.
-#[test]
-fn static_reuse_is_read_from_the_dist() {
-    let sd = dist::skills();
-    let statics = (1..=30_000)
-        .filter_map(|id| sd.get(id, 1))
-        .filter(|s| s.static_reuse)
-        .count();
-    assert!(
-        statics > 100,
-        "the dist's static-reuse skills are recognised, found {statics}"
-    );
 }
 
 // ---------------------------------------------------------------------------

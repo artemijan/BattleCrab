@@ -2,37 +2,52 @@
 //! (`Item.applyEnchantStats` / `clearEnchantStats`).
 
 use super::*;
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemTemplate;
 use data::model::stats::Stat;
+use data::option_data::OptionEntry;
+use std::collections::BTreeMap;
 
-const POWER_SHIRT: i32 = 23085; // +0: option 24965 (M. Def. +8); +1: 24966 (+9)
+const SHIRT: i32 = 50001;
 const PLAYER: i32 = 8920;
 
-fn world_with_dist() -> (World, UnboundedReceiver<bytes::Bytes>) {
+/// Options that add M. Def.: `(id, amount)`. The first two are the shirt's at
+/// +0 and +1, the third is an augment's.
+const M_DEF: [(i32, f64); 3] = [(101, 8.0), (102, 13.0), (103, 5.0)];
+/// What the shirt shows at +7.
+const AT_7: [i32; 3] = [111, 112, 113];
+
+/// A shirt with an option at +0, another at +1, three at +7 and none elsewhere.
+fn shirt_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.skill_data = dist::skills_owned();
-    world.data.options = data::option_data::OptionData::load_from(data::DIST_GAME).into();
-    data::enchant_item_options::attach(
-        data::DIST_GAME,
-        &mut world.data.item_data,
-        &world.data.options,
-    );
+    for (id, amount) in M_DEF {
+        world.data.options.insert_for_test(OptionEntry {
+            id,
+            effects: vec![data::model::skill::effects::StatModifierEffect {
+                stat: Stat::MagicalDefence,
+                mode: data::model::stats::StatModifierType::Diff,
+                amount,
+                ..test_stat_modifier_effect()
+            }],
+            ..Default::default()
+        });
+    }
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: SHIRT,
+        kind: ItemKind::Armor,
+        type2: data::item_data::TYPE2_SHIELD_ARMOR,
+        body_part: data::item_data::SLOT_UNDERWEAR,
+        enchant_options: BTreeMap::from([(0, [101, 0, 0]), (1, [102, 0, 0]), (7, AT_7)]),
+        ..ItemTemplate::for_test()
+    });
     world.id_pool = 0x4a00_0000..0x4a00_0100;
     let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     (world, rx)
 }
 
 fn give_shirt(world: &mut World, enchant: i32) -> i32 {
-    inventory::add_inventory_item(world, PLAYER, POWER_SHIRT, 1).unwrap();
-    let oid = world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .items()
-        .iter()
-        .find(|i| i.item_id == POWER_SHIRT)
-        .unwrap()
-        .object_id;
+    inventory::add_inventory_item(world, PLAYER, SHIRT, 1).unwrap();
+    let oid = item_oid(world, PLAYER, SHIRT);
     world
         .objects
         .get_component_mut::<Inventory>(&PLAYER)
@@ -48,7 +63,7 @@ fn mdef_add(world: &World) -> f64 {
 /// Worn, the shirt carries its level's option; taken off, it is gone.
 #[test]
 fn a_worn_item_carries_its_levels_options() {
-    let (mut world, _rx) = world_with_dist();
+    let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 0);
     let base = mdef_add(&world);
 
@@ -63,13 +78,13 @@ fn a_worn_item_carries_its_levels_options() {
 /// level's.
 #[test]
 fn an_enchant_change_swaps_the_options() {
-    let (mut world, _rx) = world_with_dist();
+    let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 0);
     let base = mdef_add(&world);
     items::use_equipable_item(&mut world, 1, PLAYER, shirt);
 
     items::reequip_at_enchant(&mut world, 1, PLAYER, shirt, 1);
-    assert_eq!(mdef_add(&world) - base, 9.0, "+1's option, not both");
+    assert_eq!(mdef_add(&world) - base, 13.0, "+1's option, not both");
 
     // A level with no line carries nothing.
     items::reequip_at_enchant(&mut world, 1, PLAYER, shirt, 15);
@@ -79,7 +94,7 @@ fn an_enchant_change_swaps_the_options() {
 /// Destroying the worn item clears what it applied.
 #[test]
 fn destroying_the_worn_item_clears_its_options() {
-    let (mut world, _rx) = world_with_dist();
+    let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 0);
     let base = mdef_add(&world);
     items::use_equipable_item(&mut world, 1, PLAYER, shirt);
@@ -92,7 +107,7 @@ fn destroying_the_worn_item_clears_its_options() {
 /// any enchant level that has a line — worn or not.
 #[test]
 fn the_item_block_shows_the_levels_options() {
-    let (mut world, _rx) = world_with_dist();
+    let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 7);
     let mut item = *world
         .objects
@@ -100,13 +115,13 @@ fn the_item_block_shows_the_levels_options() {
         .unwrap()
         .by_object_id(shirt)
         .unwrap();
-    let template = world.data.item_data.get(POWER_SHIRT).unwrap();
+    let template = world.data.item_data.get(SHIRT).unwrap();
     let mut w = commons::network::PacketWriter::new();
     network::enter_world::write_item_entry(&mut w, &item, template, false);
     let bytes = w.into_bytes();
     assert_eq!(bytes[0], 0x04, "mask");
     let mut tail = Vec::new();
-    for id in [24972, 24978, 24982] {
+    for id in AT_7 {
         tail.extend_from_slice(&i32::to_le_bytes(id));
     }
     assert!(bytes.ends_with(&tail), "the three ids close the block");
@@ -121,17 +136,17 @@ fn the_item_block_shows_the_levels_options() {
 /// augment must still apply once.
 #[test]
 fn a_reequip_does_not_stack_the_augment() {
-    let (mut world, _rx) = world_with_dist();
+    let (mut world, _rx) = shirt_world();
     let shirt = give_shirt(&mut world, 20); // no enchant line at +20 or +21
     world
         .objects
         .get_component_mut::<Inventory>(&PLAYER)
         .unwrap()
-        .set_augmentation(shirt, 0, 24965, 0);
+        .set_augmentation(shirt, 0, 103, 0);
     let base = mdef_add(&world);
     items::use_equipable_item(&mut world, 1, PLAYER, shirt);
-    assert_eq!(mdef_add(&world) - base, 8.0);
+    assert_eq!(mdef_add(&world) - base, 5.0);
 
     items::reequip_at_enchant(&mut world, 1, PLAYER, shirt, 21);
-    assert_eq!(mdef_add(&world) - base, 8.0);
+    assert_eq!(mdef_add(&world) - base, 5.0);
 }

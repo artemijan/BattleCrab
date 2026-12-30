@@ -605,20 +605,6 @@ fn a_flat_cp_heal_restores_power_and_says_so() {
     ));
 }
 
-/// Blessing of Eva (1506) restores 9000 CP.
-#[test]
-fn blessing_of_eva_carries_a_flat_cp_heal() {
-    let skills = dist::skills();
-    assert!(
-        skills
-            .get(1506, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::CpHeal { power } if *power == 9000.0))
-    );
-}
-
 /// A static (`magicType 2`) heal-family skill: no m.atk, shot or crit terms.
 fn static_skill(id: i32, effect: SkillEffect) -> Skill {
     let mut s = cc_skill(id, effect, "NONE");

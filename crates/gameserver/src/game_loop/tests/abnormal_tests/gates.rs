@@ -1,5 +1,5 @@
 //! The refusal flags: debuff, control and buff block, the passive flag, the
-//! shield angle, irreplacable buffs, and the abnormal slot cap.
+//! shield angle, and the abnormal slot cap.
 
 use super::*;
 
@@ -251,28 +251,6 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
         attacked(&mut world),
         (SHIELD_SUCCEED, 0),
         "blocked from behind"
-    );
-}
-
-/// `isStayAfterDeath()` is **one getter over three tags** —
-/// `_stayAfterDeath || _irreplaceableBuff || _isNecessaryToggle` — and the port
-/// read only the first. On this dist **30 learnable skills** declare
-/// `<irreplaceableBuff>` with no `<stayAfterDeath>` of their own (the whole
-/// Transform Grail Apostle / Unicorn / Lilim Knight / Golem Guardian family),
-/// so every one of them was being stripped on death when Java keeps it.
-///
-/// Asserted against the real dist and against a skill where the *new* tag is
-/// the only source, so the assertion can only pass because of the fold.
-#[test]
-fn irreplacable_buffs_survive_death_like_stay_after_death_ones() {
-    const TRANSFORM_GRAIL_APOSTLE: i32 = 541;
-    let sd = dist::skills();
-    assert!(
-        sd.get(TRANSFORM_GRAIL_APOSTLE, 1)
-            .expect("Transform Grail Apostle 1")
-            .stay_after_death,
-        "declares <irreplaceableBuff> and no <stayAfterDeath>, so it survives \
-         death only if the getter's three tags are folded"
     );
 }
 

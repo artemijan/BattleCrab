@@ -317,10 +317,16 @@ fn broadcast_is_scoped_to_surrounding_regions() {
 #[test]
 fn a_non_combat_transform_is_refused_a_walk_to_cast() {
     use model::Player;
+    const NON_COMBAT: i32 = 4245;
+    const COMBAT: i32 = 4246;
 
     let refused_for = |transform_id: i32| -> bool {
         let (mut world, ..) = cast_test_world();
-        world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
+        for (id, kind) in [(NON_COMBAT, "NON_COMBAT"), (COMBAT, "COMBAT")] {
+            world.data.transforms.insert_xml_for_test(&format!(
+                r#"<list><transform id="{id}" type="{kind}"><Male></Male><Female></Female></transform></list>"#
+            ));
+        }
         let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         // A target far enough that the cast needs a walk.
         let _target_rx = ingame_caster(&mut world, 2, 3002, 5000, 0);
@@ -343,13 +349,12 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
         )
     };
 
-    // Transform 101 is NON_COMBAT on this dist; 1 is COMBAT.
     assert!(
-        refused_for(101),
+        refused_for(NON_COMBAT),
         "a non-combat form is refused the walk-to-cast"
     );
     assert!(
-        !refused_for(1),
+        !refused_for(COMBAT),
         "a COMBAT form walks as normal — the gate reads the flag, not merely 'is transformed'"
     );
     assert!(!refused_for(0), "and an untransformed player is unaffected");

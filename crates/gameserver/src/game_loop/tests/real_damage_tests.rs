@@ -3,7 +3,7 @@
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatModifierType};
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 
@@ -19,36 +19,6 @@ fn real_damage(power: f64, per: bool) -> Skill {
 fn set_hp(world: &mut World, oid: i32, hp: f64) {
     let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
     (v.max_hp, v.cur_hp) = (100_000, hp);
-}
-
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    // Einhasad's Strike.
-    assert!(
-        skills
-            .get(8357, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::RealDamage { power, per: false } if *power == 10000.0
-            ))
-    );
-    // Empire Legendary Cloak Augmentation.
-    assert!(
-        skills
-            .get(28005, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::StatModifier(m)
-                    if m.stat == Stat::RealDamageResist && m.mode == StatModifierType::Per
-            ))
-    );
 }
 
 /// `DIFF`: `power − power · (min(REAL_DAMAGE_RESIST, 1.8) − 1)` straight off

@@ -1,70 +1,8 @@
-//! Parity round 11: the typed stat effects of `build/stats.rs`, checked
-//! against L2J_Mobius 368d1d560b0.
+//! Parity round 11: a passive pumps the typed stat effects as a buff does,
+//! checked against L2J_Mobius 368d1d560b0.
 
 use super::*;
-use data::model::skill::effects::{SkillEffect, StatModifierEffect};
-use data::model::stats::{Stat, StatModifierType};
-
-fn modifiers(id: i32, level: i32) -> Vec<StatModifierEffect> {
-    dist::skills()
-        .get(id, level)
-        .unwrap_or_else(|| panic!("skill {id} level {level} loads"))
-        .effects
-        .iter()
-        .filter_map(|e| match e {
-            SkillEffect::StatModifier(m) => Some(*m),
-            _ => None,
-        })
-        .collect()
-}
-
-/// `MpVampiricAttack` reads `params.getDouble("chance", 100)` at this
-/// revision. Weapon Mastery (250) declares no `chance`, so its sum is
-/// `amount × 100` and `MpVampiricChanceFinalizer`'s
-/// `min(1, sum / (percent·100) / 100)` comes out at 1: every qualifying hit
-/// drains. The port defaulted to 30 (a later revision's "Classic" value).
-#[test]
-fn weapon_mastery_mp_drain_defaults_to_a_certain_chance() {
-    let mods = modifiers(250, 1);
-    let percent = mods
-        .iter()
-        .find(|m| m.stat == Stat::AbsorbManaDamagePercent)
-        .map(|m| m.amount)
-        .expect("the absorb percentage");
-    let sum = mods
-        .iter()
-        .find(|m| m.stat == Stat::MpVampiricSum)
-        .map(|m| m.amount)
-        .expect("the chance sum");
-    assert!(percent > 0.0);
-    let chance = (sum / (percent * 100.0) / 100.0).min(1.0);
-    assert_eq!(chance, 1.0, "sum {sum} over percent {percent}");
-}
-
-/// `TwoHandedSwordBonus` pumps all of its eleven pairs. The two-handed sword
-/// special abilities use three the port did not read: Haste (3840,
-/// `pAtkSpeed` PER 5), Critical Damage (3844, `pCritDamage` DIFF 340 onto
-/// `CRITICAL_DAMAGE_ADD`) and Critical Chance (3845, `pCritRate` DIFF 54.4).
-/// All three loaded with no effect at all.
-#[test]
-fn two_handed_sword_specials_pump_their_pairs() {
-    let sword = data::item_data::kinds::WeaponType::Sword.mask_bit();
-    for (id, stat, mode, amount) in [
-        (3840, Stat::PhysicalAttackSpeed, StatModifierType::Per, 5.0),
-        (3844, Stat::CriticalDamageAdd, StatModifierType::Diff, 340.0),
-        (3845, Stat::CriticalRate, StatModifierType::Diff, 54.4),
-    ] {
-        let mods = modifiers(id, 1);
-        assert!(
-            mods.iter().any(|m| m.stat == stat
-                && m.mode == mode
-                && m.amount == amount
-                && m.weapon_condition == sword
-                && m.two_handed),
-            "skill {id}: {mods:?}"
-        );
-    }
-}
+use data::model::stats::Stat;
 
 /// A passive pumps its `VampiricAttack` like a buff does. The passive path
 /// kept only plain `StatModifier` effects, so the 69 passives carrying

@@ -181,12 +181,3 @@ fn expiry_clears_the_forced_target() {
     assert_eq!(forced(&world, A), None);
     assert_eq!(intention(&world, A), NpcIntention::Active);
 }
-
-/// Curse Discord is the one carrier: a 20-second `DISTRUST` debuff.
-#[test]
-fn curse_discord_carries_distrust() {
-    let skills = dist::skills();
-    let s = skills.get(1163, 1).unwrap();
-    assert!(matches!(s.effects.as_slice(), [SkillEffect::Distrust]));
-    assert_eq!(s.abnormal_time, 20);
-}

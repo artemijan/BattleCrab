@@ -1,5 +1,26 @@
 use super::*;
 
+/// Run `run` on a throwaway datapack root (ending in `/`, as the loaders
+/// expect) that holds `files`, each a path from the root and its text. `name`
+/// keeps two tests' roots apart.
+pub(super) fn with_datapack_root<T>(
+    name: &str,
+    files: &[(&str, &str)],
+    run: impl FnOnce(&str) -> T,
+) -> T {
+    let root = std::env::temp_dir().join(format!("l2r_root_{name}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = run(&format!("{}/", root.display()));
+    let _ = std::fs::remove_dir_all(&root);
+    out
+}
+
 /// The generic `Link <file>` bypass: whitelisted pages are served from
 /// `data/html/` through a plain `NpcHtmlMessage` anchored at the last
 /// clicked NPC; non-whitelisted or path-escaping requests answer an empty
@@ -10,47 +31,46 @@ fn link_bypass_serves_whitelisted_html_only() {
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world.objects.add_components(&3001, LastFolkNpc(NPC_OID));
+    let pages = [
+        (
+            "data/html/common/crafting_01.htm",
+            "<html>craft at %objectId%</html>",
+        ),
+        ("data/html/teleporter/30006.htm", "<html>teleports</html>"),
+        ("data/html/merchant/30001.htm", "<html>not listed</html>"),
+    ];
+    with_datapack_root("link", &pages, |root| {
+        world.data.root = root.to_string();
+        let mut link = |world: &mut World, page: &str| {
+            drain(&mut rx);
+            handle_request_bypass_to_server(world, 1, &bypass_body(&format!("Link {page}")));
+            drain(&mut rx)
+        };
+        let html = |out: &[Vec<u8>]| {
+            out.iter()
+                .find_map(|p| decode_npc_html(p))
+                .expect("html window")
+        };
 
-    // Whitelisted page (real dist file).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link common/crafting_01.htm"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("html window");
-    assert!(
-        html.contains("Create ingredient item"),
-        "served the real page: {html}"
-    );
+        let out = link(&mut world, "common/crafting_01.htm");
+        assert_eq!(html(&out), format!("<html>craft at {NPC_OID}</html>"));
 
-    // A teleporter page needs a teleporter targeted.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link teleporter/30006.htm"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("empty html window");
-    assert!(html.is_empty(), "no teleporter targeted");
+        // A teleporter page needs a teleporter targeted.
+        let out = link(&mut world, "teleporter/30006.htm");
+        assert_eq!(html(&out), "", "no teleporter targeted");
+        add_test_npc(&mut world, NPC_OID + 1, 30006, "Teleporter", 5, 100, 0, 0);
+        handle_action(&mut world, 1, &action_body(NPC_OID + 1, 0));
+        let out = link(&mut world, "teleporter/30006.htm");
+        assert_eq!(html(&out), "<html>teleports</html>");
 
-    add_test_npc(&mut world, NPC_OID + 1, 30006, "Teleporter", 5, 100, 0, 0);
-    handle_action(&mut world, 1, &action_body(NPC_OID + 1, 0));
-    drain(&mut rx);
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link teleporter/30006.htm"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("html window");
-    assert!(!html.is_empty(), "served with the teleporter targeted");
+        // Non-whitelisted page: empty html window, not the file.
+        let out = link(&mut world, "merchant/30001.htm");
+        assert_eq!(html(&out), "", "not in the whitelist");
 
-    // Non-whitelisted page: empty html window, not the file.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link merchant/30001.htm"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("empty html window");
-    assert!(html.is_empty());
-
-    // Path traversal: dropped outright.
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Link ../config/Server.ini"));
-    assert!(drain(&mut rx).is_empty());
+        // Path traversal: dropped outright.
+        let out = link(&mut world, "../html/common/crafting_01.htm");
+        assert!(out.is_empty(), "no answer at all");
+    });
 }
 
 /// Stored CP survives a relog. Java `Player.restore` reads `curCp` next to

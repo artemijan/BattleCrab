@@ -20,11 +20,10 @@ fn column<'a>(records: &'a [serde_json::Value], field: &str) -> Vec<&'a str> {
 }
 
 #[test]
-fn the_shipped_config_records_a_gm_command_with_its_target() {
+fn a_gm_command_is_recorded_with_its_target_while_gm_audit_is_on() {
     let audit = Recording::start("gm-command");
     let (mut world, ..) = admin_world();
-    let shipped = data::config::GeneralConfig::load_from(data::DIST_GAME);
-    world.cfg.general.gm_audit = shipped.gm_audit;
+    world.cfg.general.gm_audit = true;
     let _gm = ingame_player_access(&mut world, 1, GM, 100);
     let _player = ingame_player_access(&mut world, 2, PLAYER, 0);
     crate::game_loop::combat::target::set_target(&mut world, 1, GM, Some(PLAYER));
@@ -32,6 +31,9 @@ fn the_shipped_config_records_a_gm_command_with_its_target() {
     on_packet(&mut world, 1, build_admin("heal 100"));
     // Somebody who is no GM does nothing, so nothing is recorded.
     on_packet(&mut world, 2, build_admin("heal 100"));
+    // Nor is a GM's command with `GMAudit` off.
+    world.cfg.general.gm_audit = false;
+    on_packet(&mut world, 1, build_admin("heal 200"));
 
     let records = audit.finish(Category::GmAudit);
     assert_eq!(records.len(), 1, "{records:?}");

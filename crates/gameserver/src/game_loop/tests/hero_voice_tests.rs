@@ -93,17 +93,14 @@ fn a_non_hero_is_refused_unless_gm() {
     );
 }
 
-/// `canUseHeroVoice()` — the one chat channel this dist rate-limits. A second
-/// line inside the 100-tick window is refused with Java's literal
-/// `sendMessage` line (SM `S1_2`, not a prohibition SystemMessage) and
-/// reaches nobody; once the window rolls over the channel opens again.
+/// `canUseHeroVoice()`: a second line inside `FloodProtectorHeroVoiceInterval`
+/// is refused with Java's literal `sendMessage` line (SM `S1_2`, not a
+/// prohibition SystemMessage) and reaches nobody; once the window rolls over
+/// the channel opens again.
 #[test]
-fn the_ten_second_window_refuses_a_second_line() {
+fn a_second_line_inside_the_flood_window_is_refused() {
     let (mut world, ..) = test_world();
-    // The fixture ships with every protector off (see `test_world`); this test
-    // is *about* the protector, so load the real dist config back in.
-    world.cfg.flood_protector =
-        data::config::flood_protector::FloodProtectorsConfig::load_from(data::DIST_GAME);
+    super::flood_tests::set_flood_config(&mut world, "FloodProtectorHeroVoiceInterval = 40\n");
     let (mut rx, mut listener_rx) = two_players(&mut world);
     crate::game_loop::admin::hero::set_hero(&mut world, 2001, true);
     drain(&mut rx);
@@ -117,6 +114,7 @@ fn the_ten_second_window_refuses_a_second_line() {
     );
     drain(&mut rx);
 
+    world.tick += 39;
     chat::handle_say2(&mut world, 1, &hero_body("too soon"));
     assert!(
         drain(&mut listener_rx).is_empty(),
@@ -125,16 +123,16 @@ fn the_ten_second_window_refuses_a_second_line() {
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::S1_2],
-        "refused with Java's literal ten-second line"
+        "refused with Java's literal line"
     );
 
-    world.tick += 100;
+    world.tick += 1;
     chat::handle_say2(&mut world, 1, &hero_body("second"));
     assert!(
         drain(&mut listener_rx)
             .iter()
             .any(|p| p[0] == opcodes::SAY2),
-        "the window rolls over after FloodProtectorHeroVoiceInterval ticks"
+        "the window rolls over after the configured ticks"
     );
 }
 

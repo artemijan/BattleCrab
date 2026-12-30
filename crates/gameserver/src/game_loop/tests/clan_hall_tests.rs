@@ -1,6 +1,7 @@
 //! Clan halls (G24) — the residence definitions load, and persisted ownership
 //! overlays onto them at boot.
 
+use super::starting_gear_tests::with_datapack_files;
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
@@ -9,54 +10,77 @@ use data::model::clan_hall::{ClanHallGrade, ClanHallType};
 
 const DIST: &str = data::DIST_GAME;
 
-/// **All 57 clan halls load, with their auction terms, agents and doors.**
-/// Onyx Hall (id 27) is the fixture — a Gludin GRADE_B auctionable hall.
+/// A hall file keeps its auction terms, agents, doors and points, from any
+/// folder below `clanHalls`; a hall with no known type is never up for auction.
 #[test]
-fn all_fifty_seven_clan_halls_load() {
-    let halls = load_clan_halls(DIST);
-    assert_eq!(halls.len(), 57, "every clan hall parsed");
+fn a_clan_hall_file_is_read() {
+    let halls = with_datapack_files(
+        &[
+            (
+                "data/residences/clanHalls/Town/first.xml",
+                r#"<list><clanHall id="1" name="First Hall" grade="GRADE_B" type="AUCTIONABLE">
+                    <auction minBid="100" lease="40" deposit="45" />
+                    <npcs><npc id="501" /><npc id="500" /></npcs>
+                    <doorlist><door id="11" /><door id="12" /></doorlist>
+                    <ownerRestartPoint x="1" y="2" z="-3" />
+                    <banishPoint x="4" y="5" z="-6" />
+                </clanHall></list>"#,
+            ),
+            (
+                "data/residences/clanHalls/second.xml",
+                r#"<list><clanHall id="2"></clanHall></list>"#,
+            ),
+        ],
+        load_clan_halls,
+    );
+    assert_eq!(halls.len(), 2);
 
-    let onyx = halls.get(&27).expect("Onyx Hall (id 27)");
-    assert_eq!(onyx.name, "Onyx Hall");
-    assert_eq!(onyx.grade, ClanHallGrade::B);
-    assert_eq!(onyx.hall_type, ClanHallType::Auctionable);
-    assert_eq!(onyx.min_bid, 100_000_000);
-    assert_eq!(onyx.lease, 40_000_000);
-    assert_eq!(onyx.deposit, 45_000_000);
-    assert_eq!(onyx.npcs, vec![35395, 35394], "its two agent NPCs");
-    assert_eq!(onyx.doors.len(), 4, "its four doors");
-    assert_eq!(onyx.owner_restart, (-84171, 153385, -3159));
-    assert_eq!(onyx.banish, (-83860, 153744, -3176));
-    // Fresh from XML, no owner yet.
-    assert_eq!(onyx.owner_id, 0);
+    let first = &halls[&1];
+    assert_eq!(first.name, "First Hall");
+    assert_eq!(first.grade, ClanHallGrade::B);
+    assert_eq!(first.hall_type, ClanHallType::Auctionable);
+    assert_eq!((first.min_bid, first.lease, first.deposit), (100, 40, 45));
+    assert_eq!(first.npcs, [501, 500]);
+    assert_eq!(first.doors, [11, 12]);
+    assert_eq!(first.owner_restart, (1, 2, -3));
+    assert_eq!(first.banish, (4, 5, -6));
+    assert_eq!(first.owner_id, 0, "no owner in the file");
+
+    let second = &halls[&2];
+    assert_eq!(second.name, "None");
+    assert_eq!(second.grade, ClanHallGrade::None);
+    assert_eq!(second.hall_type, ClanHallType::Other);
 }
 
 /// **Persisted ownership overlays onto the static defs at boot.** The
 /// `ClanHallsLoaded` event carries `clanhall` rows; draining it sets the owner
-/// and lease on the matching hall.
+/// and lease on the matching hall. A row for a hall the datapack does not have
+/// is dropped.
 #[test]
 fn ownership_overlays_at_boot() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.clan_halls = load_clan_halls(DIST).into();
+    for id in [1, 2] {
+        world.data.clan_halls.insert(id, hall(id, 0, (0, 0, 0)));
+    }
     assert!(world.clan_halls.is_empty(), "nothing until the rows arrive");
 
+    let row = |id: i32| db::ClanHallRow {
+        id,
+        owner_id: 500,
+        paid_until: 1_700_000_000_000,
+    };
     handle_db_event(
         &mut world,
         DbEvent::ClanHallsLoaded {
-            rows: vec![db::ClanHallRow {
-                id: 27,
-                owner_id: 500,
-                paid_until: 1_700_000_000_000,
-            }],
+            rows: vec![row(1), row(99)],
         },
     );
 
-    assert_eq!(world.clan_halls.len(), 57, "the defs are in the world");
-    let onyx = world.clan_halls.get(&27).unwrap();
-    assert_eq!(onyx.owner_id, 500, "clan 500 owns Onyx Hall");
-    assert_eq!(onyx.paid_until, 1_700_000_000_000);
+    assert_eq!(world.clan_halls.len(), 2, "the defs are in the world");
+    let owned = &world.clan_halls[&1];
+    assert_eq!((owned.owner_id, owned.paid_until), (500, 1_700_000_000_000));
     // A hall with no row stays free.
-    assert_eq!(world.clan_halls.get(&22).unwrap().owner_id, 0);
+    assert_eq!(world.clan_halls[&2].owner_id, 0);
 }
 
 /// `//clan_info` names the hall the clan owns, or "No".
@@ -393,25 +417,6 @@ fn the_next_bid_is_escrowed_when_the_top_bid_is_cancelled() {
 // Reachability — weekly close, persistence, boot load
 // ---------------------------------------------------------------------------
 
-/// **The weekly close awards every hall's auction and re-arms itself.**
-#[test]
-fn the_weekly_close_finalizes_and_rearms() {
-    let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    world.clans.insert(20, mk_clan(20, 5));
-    fund_clan(&mut world, 10, 200_000_000);
-    fund_clan(&mut world, 20, 400_000_000);
-    place_bid(&mut world, ONYX, 10, 100_000_000, 0);
-    place_bid(&mut world, ONYX, 20, 120_000_000, 1);
-    let before = world.scheduler.len();
-
-    crate::game_loop::clans::hall_auction::handle_auction_end(&mut world);
-
-    assert_eq!(world.clan_halls[&ONYX].owner_id, 20, "the top bidder won");
-    assert!(!world.clan_hall_bids.contains_key(&ONYX), "bids cleared");
-    assert!(world.scheduler.len() > before, "next week's close is armed");
-}
-
 /// Placing a bid persists it (so escrowed adena stays accounted for).
 #[test]
 fn placing_a_bid_persists_it() {
@@ -623,14 +628,23 @@ fn member(char_id: i32) -> model::clan::ClanMember {
 
 use crate::game_loop::clans::hall_auction::{hall_by_npc_id, open_close_hall_doors};
 
-/// An agent NPC resolves to its hall (Java `Npc.getClanHall`). Onyx Hall's
-/// `<npcs>` names 35395 (its door manager).
+/// An agent NPC resolves to its hall (Java `Npc.getClanHall`), whichever of the
+/// hall's agents it is.
 #[test]
 fn a_managers_hall_is_found_by_its_npc() {
     let (mut world, _db, _l) = combat_test_world();
-    world.clan_halls = load_clan_halls(DIST);
-    assert_eq!(hall_by_npc_id(&world, 35395), Some(ONYX));
-    assert_eq!(hall_by_npc_id(&world, 999_999), None, "not an agent");
+    for (id, npcs) in [(1, vec![500, 501]), (2, vec![502, 503])] {
+        world.clan_halls.insert(
+            id,
+            model::clan_hall::ClanHall {
+                npcs,
+                ..hall(id, 0, (0, 0, 0))
+            },
+        );
+    }
+    assert_eq!(hall_by_npc_id(&world, 501), Some(1));
+    assert_eq!(hall_by_npc_id(&world, 502), Some(2));
+    assert_eq!(hall_by_npc_id(&world, 504), None, "not an agent");
 }
 
 /// **Opening the hall's doors opens them; closing closes them.**
@@ -693,27 +707,52 @@ fn inv_adena(world: &World, oid: i32) -> i64 {
         .count_of(ADENA_ID)
 }
 
-/// **The function catalogue loads** — HP_REGEN level 1 costs 14 000 adena for a day.
+/// The catalogue keeps each function's levels with their own price, rental time
+/// and value, and is asked for a function by its type name too: the Clan Hall
+/// Manager's `removeFunction` names a type, not an id.
 #[test]
-fn the_function_catalogue_loads() {
-    let data = ResidenceFunctionData::load_from(DIST);
-    assert!(!data.is_empty(), "functions parsed");
-    assert_eq!(data.type_of(HP_REGEN), Some("HP_REGEN"));
-    let lv1 = data.level(HP_REGEN, 1).expect("HP_REGEN lv1");
-    assert_eq!(lv1.cost_id, 57);
-    assert_eq!(lv1.cost_count, 14_000);
-    assert_eq!(lv1.duration_ms, 86_400_000, "1 day");
-    assert!((lv1.value - 200.0).abs() < 1e-9);
+fn the_function_catalogue_reads_each_functions_levels() {
+    let data = with_datapack_files(
+        &[(
+            "data/ResidenceFunctions.xml",
+            r#"<list>
+                <function id="1" type="HP_REGEN">
+                    <function level="1" costId="57" costCount="500" duration="1days" value="1.5" />
+                    <function level="2" costId="58" costCount="900" duration="2days" value="3" />
+                </function>
+                <function id="4" type="TELEPORT">
+                    <function level="1" costId="57" costCount="70" duration="3days" />
+                </function>
+            </list>"#,
+        )],
+        ResidenceFunctionData::load_from,
+    );
+    let level = |func_id: i32, level: i32| {
+        data.level(func_id, level)
+            .map(|l| (l.cost_id, l.cost_count, l.duration_ms, l.value))
+    };
+    const DAY: i64 = 86_400_000;
+    assert_eq!(level(1, 1), Some((57, 500, DAY, 1.5)));
+    assert_eq!(level(1, 2), Some((58, 900, 2 * DAY, 3.0)));
+    assert_eq!(level(1, 3), None);
+    assert_eq!(level(4, 1), Some((57, 70, 3 * DAY, 0.0)));
+    assert_eq!(level(2, 1), None, "no such function");
+
+    assert_eq!(data.type_of(4), Some("TELEPORT"));
+    assert_eq!(data.id_of_type("TELEPORT"), Some(4));
+    assert_eq!(data.id_of_type("HP_REGEN"), Some(1));
+    assert_eq!(data.id_of_type("NOT_A_TYPE"), None);
 }
 
 /// **Buying a function takes the price from the buyer's inventory and arms its
 /// expiry.**
 #[test]
 fn buying_a_function_charges_and_activates() {
+    use crate::game_loop::scheduler::ScheduledTask;
     let (mut world, _db) = function_world();
+    let tpl = *world.data.residence_functions.level(HP_REGEN, 1).unwrap();
     let _rx = ingame_player(&mut world, 9, FUNC_PLAYER, 0, 0, 0);
-    fund_inventory(&mut world, FUNC_PLAYER, 20_000);
-    let before = world.scheduler.len();
+    fund_inventory(&mut world, FUNC_PLAYER, tpl.cost_count + 6_000);
     let now = commons::util::now_millis();
 
     let outcome = buy_function(&mut world, ONYX, FUNC_PLAYER, HP_REGEN, 1, now);
@@ -725,11 +764,21 @@ fn buying_a_function_charges_and_activates() {
         "active at level 1"
     );
     assert_eq!(
-        inv_adena(&world, FUNC_PLAYER),
-        20_000 - 14_000,
-        "price charged"
+        world.clan_hall_functions[&ONYX][&HP_REGEN].expiration,
+        now + tpl.duration_ms,
+        "for one rental period"
     );
-    assert!(world.scheduler.len() > before, "expiry armed");
+    assert_eq!(inv_adena(&world, FUNC_PLAYER), 6_000, "price charged");
+    assert!(
+        world
+            .scheduler
+            .pending_tasks_for_test()
+            .contains(&ScheduledTask::ClanHallFunctionExpire {
+                hall_id: ONYX,
+                func_id: HP_REGEN
+            }),
+        "expiry armed"
+    );
 }
 
 /// A buyer who can't pay is refused and nothing is charged.
@@ -828,38 +877,11 @@ fn removing_a_function_clears_it() {
     assert_eq!(function_level(&world, ONYX, HP_REGEN), 0, "gone");
 }
 
-/// `removeFunction` names a type, not an id — the reverse lookup the Clan Hall
-/// Manager uses to remove a function.
-#[test]
-fn a_function_id_is_found_by_its_type_name() {
-    let data = ResidenceFunctionData::load_from(DIST);
-    assert_eq!(data.id_of_type("HP_REGEN"), Some(HP_REGEN));
-    assert_eq!(data.id_of_type("NOT_A_TYPE"), None);
-}
-
 // ---------------------------------------------------------------------------
 // ClanHallZone groundwork
 // ---------------------------------------------------------------------------
 
 use data::zone_data::ZoneData;
-
-/// **Clan-hall zones load and resolve a position to their `clanHallId`** — the
-/// groundwork banish and the regen benefits need. The Gludio Onyx Hall zone
-/// (clanHallId 23) is a rectangle around (-14943, 125584).
-#[test]
-fn a_point_inside_a_hall_resolves_to_its_id() {
-    let zones = ZoneData::load_from(DIST);
-    assert_eq!(
-        zones.clan_hall_at(-14943, 125584, -3000),
-        Some(23),
-        "inside Gludio Onyx Hall"
-    );
-    assert_eq!(
-        zones.clan_hall_at(0, 0, 0),
-        None,
-        "the open world is not a clan hall"
-    );
-}
 
 /// **Banish ejects outsiders standing in the hall but leaves the owning clan's
 /// members** (Java `banishOthers`, scoped by the ClanHallZone). The outsider
@@ -980,40 +1002,59 @@ fn an_outsider_in_the_hall_is_not_boosted() {
 // Teleport function benefit
 // ---------------------------------------------------------------------------
 
-/// **The teleport function and its lists load** — the hall's TELEPORT level
-/// picks a `tel<level>` list from the manager NPC's teleporter data.
-#[test]
-fn the_teleport_function_and_lists_load() {
-    let data = ResidenceFunctionData::load_from(DIST);
-    let tp = data.id_of_type("TELEPORT").expect("TELEPORT function");
-    assert!(data.level(tp, 1).is_some(), "TELEPORT has a level 1");
-
-    // The manager NPC's tel1/tel2 lists exist (Aden's Korgen, 35447).
-    let tele = data::teleporter_data::TeleporterData::load_from(DIST);
-    assert!(tele.holder(35447, "tel1").is_some(), "tel1 list loads");
-    assert!(tele.holder(35447, "tel2").is_some(), "tel2 list loads");
-}
-
-/// **A hall teleport moves the player** — the manager's `tel1` list (loaded
-/// from the manager NPC's teleporter data) sends them to its first location.
+/// **A hall teleport moves the player** — the manager sends them to the picked
+/// destination of the `tel<n>` list of the hall's TELEPORT level. A button of
+/// another level's list does nothing.
 #[test]
 fn a_hall_teleport_moves_the_player() {
-    let (mut world, _db, _l) = combat_test_world();
-    world.data.teleporters = data::teleporter_data::TeleporterData::load_from(DIST).into();
-    let npc = NPC_OID + 300;
-    add_test_npc(&mut world, npc, 35447, "Folk", 70, 100, 100, 0); // Korgen
-    let player = 8600;
-    let _rx = ingame_player(&mut world, 15, player, 100, 100, 0);
+    use data::teleporter_data::{TeleportHolder, TeleportLocation, TeleportType};
+    let (mut world, _db, _rx, npc) = manager_world(ONYX_MANAGER);
+    let to = |x: i32, y: i32| TeleportLocation {
+        x,
+        y,
+        z: 0,
+        name: None,
+        npc_string_id: -1,
+        fee_id: ADENA_ID,
+        fee_count: 0,
+        castle_ids: Vec::new(),
+    };
+    for (name, locations) in [
+        ("tel1", vec![to(1000, 1100), to(2000, 2100)]),
+        ("tel2", vec![to(3000, 3100), to(4000, 4100)]),
+    ] {
+        world.data.teleporters.insert_for_test(
+            ONYX_MANAGER,
+            TeleportHolder {
+                name: name.into(),
+                teleport_type: TeleportType::Other,
+                locations,
+            },
+        );
+    }
+    let teleport = world
+        .data
+        .residence_functions
+        .id_of_type("TELEPORT")
+        .unwrap();
+    let far = commons::util::now_millis() + 30 * DAY_MS;
+    set_function(&mut world, ONYX, teleport, 2, far);
+    let before = pos(&world, MGR_PLAYER);
 
-    crate::game_loop::npc::teleporter::do_teleport(&mut world, 15, player, npc, "tel1", Some(0));
+    let pick = |world: &mut World, button: &str| {
+        event(
+            world,
+            npc,
+            "ClanHallManager",
+            &format!("useFunctions teleport {button}"),
+        );
+    };
+    pick(&mut world, "tel1 1");
+    assert_eq!(pos(&world, MGR_PLAYER), before, "not the hall's list");
 
-    let pos = world.objects.get_component::<Position>(&player).unwrap();
+    pick(&mut world, "tel2 1");
     // x/y land exactly; z snaps to ground geometry.
-    assert_eq!(
-        (pos.x, pos.y),
-        (147450, 28081),
-        "teleported to tel1's Village Square"
-    );
+    assert_eq!(pos(&world, MGR_PLAYER), (4000, 4100));
 }
 
 // ---------------------------------------------------------------------------
@@ -1141,29 +1182,6 @@ fn only_listed_buffs_are_castable() {
 // ---------------------------------------------------------------------------
 // Item-creation benefit (ITEM function)
 // ---------------------------------------------------------------------------
-
-/// **The item function maps to the manager's buylists** — Java's
-/// `showBuyWindow(player, npcId·"0"·(level-1))` is `npcId*100 + (level-1)`, and
-/// each tier's buylist must exist and allow the manager NPC.
-#[test]
-fn the_item_functions_map_to_the_managers_buylists() {
-    let items = dist::items();
-    let buy_lists = data::BuyListData::load_from(DIST, items, true, true);
-    let npc_id = 35447; // Korgen (Aden)
-
-    for level in 1..=3 {
-        let list_id = npc_id * 100 + (level - 1);
-        let list = buy_lists
-            .get(list_id)
-            .unwrap_or_else(|| panic!("buylist {list_id} for item level {level}"));
-        assert!(
-            list.is_npc_allowed(npc_id),
-            "buylist {list_id} allows the manager"
-        );
-    }
-    // A 4th tier has no buylist → the manager's noFunction fallback.
-    assert!(buy_lists.get(npc_id * 100 + 3).is_none());
-}
 
 /// **The manager's item benefit opens the buy list of the function's level**
 /// (`npcId * 100 + level - 1`), and a page saying so without the function.

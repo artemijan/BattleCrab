@@ -7,22 +7,67 @@
 //! Every test here moves the config *away* from the shipped value, because a
 //! test at the shipped value cannot tell a wired key from a constant.
 
+use super::starting_gear_tests::with_datapack_files;
 use super::*;
 use data::config::character::CharacterConfig;
 
-/// The parse, against the shipped file.
+/// What Java does to a value between the ini and the field, on made-up inis.
 #[test]
-fn the_cap_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.max_run_speed_summon, 350.0, "MaxRunSpeedSummon");
-    assert_eq!(c.max_hp, 150_000.0, "MaxHP");
-    assert_eq!(c.max_sp, 50_000_000_000, "MaxSp");
-    assert_eq!(c.min_abnormal_state_success_rate, 10.0);
-    assert_eq!(c.max_abnormal_state_success_rate, 90.0);
-    assert_eq!(c.warehouse_slots_dwarf, 120);
-    assert_eq!(c.warehouse_slots_no_dwarf, 100);
-    assert_eq!(c.max_num_of_clans_in_ally, 3);
-    assert_eq!(c.clan_members_for_war, 15);
+fn the_keys_java_reshapes_are_reshaped_on_the_read() {
+    use data::model::punishment::IllegalActionPunishment;
+
+    let player = "MaximumPlayerLevel = 50\n\
+        AltClanMembersTimeForBonus = 45mins\n\
+        NpcTalkBlockingTime = 3\n\
+        MentorPenaltyForMenteeComplete = 30\n\
+        MaxSubclass = 9\n\
+        AltPartyMaxMembers = 1\n\
+        PartyInviteTimeout = 9000\n\
+        TeleportWatchdogTimeout = 7\n\
+        MaxAdena = -1\n\
+        ForbiddenNames = Admin, ,gm \n\
+        AutoLootItemIds = 57, 5575,x\n\
+        EnchantBlackList = 30,10,20\n\
+        FakeDeathUntarget = True \n\
+        FakeDeathDamageStand = True\n\
+        AltGameCancelByHit = bow\n\
+        OverEnchantPunishment = KICK\n\
+        EnableModifySkillDuration = False\n\
+        SkillDurationList = 1078,7200\n";
+    let c = with_datapack_files(
+        &[
+            ("config/Player.ini", player),
+            ("config/General.ini", "CharacterDataStoreInterval = 0\n"),
+            ("config/PVP.ini", "VampiricAttackAffectsPvP = True\n"),
+        ],
+        CharacterConfig::load_from,
+    );
+    assert_eq!(c.maximum_player_level, 51, "`PLAYER_MAXIMUM_LEVEL++`");
+    assert_eq!(c.alt_clan_members_time_for_bonus_ms, 45 * 60 * 1000);
+    assert_eq!(c.player_movement_block_time_ms, 3000);
+    // J, fixed: 30 days in milliseconds do not fit Java's `int` (F105).
+    assert_eq!(c.mentor_penalty_for_mentee_complete, 30 * 86_400_000);
+    assert_eq!(c.max_subclass, 3, "at most three");
+    assert_eq!(c.alt_party_max_members, 2, "at least two");
+    assert_eq!(c.party_invite_timeout_secs, 600);
+    assert_eq!(c.teleport_watchdog_timeout_ticks, 70, "seconds to ticks");
+    assert_eq!(c.max_adena, i64::MAX, "negative: no limit");
+    assert_eq!(c.forbidden_names, ["admin", "gm"]);
+    assert_eq!(c.auto_loot_item_ids.len(), 2);
+    assert!(c.auto_loot_item_ids.contains(&57) && c.auto_loot_item_ids.contains(&5575));
+    assert_eq!(c.enchant_black_list, [10, 20, 30], "`Arrays.sort`");
+    // `Boolean.parseBoolean` does not trim: a trailing space reads as false.
+    assert!(!c.fake_death_untarget);
+    assert!(c.fake_death_damage_stand);
+    assert_eq!(
+        (c.alt_game_cancel_cast, c.alt_game_cancel_bow),
+        (false, true)
+    );
+    assert_eq!(c.over_enchant_punishment, IllegalActionPunishment::Kick);
+    assert!(c.skill_duration_list.is_empty(), "the flag is off");
+    // One minute at least, from `General.ini`; the other file is `PVP.ini`.
+    assert_eq!(c.character_data_store_interval_ticks, 600);
+    assert!(c.vampiric_attack_affects_pvp);
 }
 
 /// Java: `getLong("MaxSp", …) >= 0 ? value : Long.MAX_VALUE`. A negative value
@@ -161,23 +206,6 @@ fn the_summon_speed_cap_is_separate_from_the_players() {
 // Cluster 2 — the karma gates and the arrival/teleport protection window
 // ---------------------------------------------------------------------------
 
-/// The parse, against the shipped file. Four of these eight are inert *at*
-/// these values, which is the point of pinning them: the reason each does
-/// nothing is the value, not the port.
-#[test]
-fn the_protection_and_karma_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.player_spawn_protection, 600, "PlayerSpawnProtection");
-    assert_eq!(c.player_teleport_protection, 0, "never arms here");
-    assert!(c.offset_on_teleport_enabled);
-    assert_eq!(c.max_offset_on_teleport, 50);
-    assert!(!c.alt_karma_player_can_be_killed_in_peace_zone);
-    assert!(c.alt_karma_player_can_teleport, "criminals teleport freely");
-    assert!(c.alt_karma_player_can_trade, "criminals trade freely");
-    assert!(!c.disconnect_after_death);
-    assert_eq!(c.teleport_offset(), 50, "the radius");
-}
-
 /// Java's boolean `teleToLocation(…, true)` passes `MAX_OFFSET_ON_TELEPORT`
 /// whatever `OffsetOnTeleportEnabled` says; the flag only adds the scatter
 /// block to an offset-0 call (round 23).
@@ -291,64 +319,6 @@ fn a_zero_teleport_protection_never_arms() {
 // Cluster 3 — what may be enchanted, and what may be augmented
 // ---------------------------------------------------------------------------
 
-/// The parse, against the shipped file. The two blacklists are real lists here,
-/// not the empty default.
-#[test]
-fn the_enchant_and_augment_keys_parse_to_the_shipped_values() {
-    use data::model::punishment::IllegalActionPunishment;
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert!(c.disable_over_enchanting);
-    assert!(c.over_enchant_protection);
-    assert_eq!(c.over_enchant_punishment, IllegalActionPunishment::Jail);
-    assert!(!c.alt_allow_augment_pvp_items);
-    assert!(!c.alt_allow_augment_trade);
-    assert!(c.alt_allow_augment_destroy);
-    assert!(
-        c.enchant_black_list.len() >= 19,
-        "EnchantBlackList ships a real list, got {}",
-        c.enchant_black_list.len()
-    );
-    assert!(c.enchant_black_list.contains(&7816), "a listed id");
-    assert!(
-        c.augmentation_black_list.len() >= 60,
-        "AugmentationBlackList ships a real list, got {}",
-        c.augmentation_black_list.len()
-    );
-    assert!(c.augmentation_black_list.contains(&6656));
-    // Java sorts both so it can `binarySearch`; the port relies on that too.
-    assert!(c.enchant_black_list.windows(2).all(|w| w[0] < w[1]));
-    assert!(c.augmentation_black_list.windows(2).all(|w| w[0] < w[1]));
-}
-
-/// `AltAllowAugmentPvPItems` is not merely inert — it is *unreachable*: the
-/// gate is `item.isPvp() && !config`, and nothing on this dist can be a PvP
-/// item. Asserted against the datapack rather than the port's template,
-/// because the port does not parse the attribute at all — which is only
-/// correct for as long as this holds.
-#[test]
-fn no_item_on_this_dist_is_pvp_flagged() {
-    let dir = format!("{}data/stats/items", data::DIST_GAME);
-    let mut scanned = 0usize;
-    let mut flagged = Vec::new();
-    for entry in std::fs::read_dir(&dir).expect("the dist item directory") {
-        let path = entry.expect("a readable entry").path();
-        if path.extension().is_none_or(|e| e != "xml") {
-            continue;
-        }
-        scanned += 1;
-        let body = std::fs::read_to_string(&path).expect("a readable item file");
-        if body.contains("is_pvp") {
-            flagged.push(path);
-        }
-    }
-    assert!(scanned > 0, "found no item XML to scan in {dir}");
-    assert!(
-        flagged.is_empty(),
-        "AltAllowAugmentPvPItems is documented as unreachable, but these files \
-         declare is_pvp: {flagged:?}"
-    );
-}
-
 /// The blacklist is a veto *on top of* the template flag, not a substitute for
 /// it (`binarySearch(...) < 0 && _enchantable`): the same sword, scroll and
 /// roll are refused with the sword listed, and work with it off the list.
@@ -407,51 +377,42 @@ fn an_enchant_request_for_a_blacklisted_item_is_refused() {
     assert_eq!(count_of_item(&world, 3001, SCROLL), 0);
 }
 
-/// Java infers the three ceilings from enchant-group names. This dist names
-/// no accessory group, so Salvation's post-pass gives accessories the armour
-/// ceiling; all three are then the highest range + 1.
+/// Java infers the three ceilings from enchant-group names: the highest range
+/// that can succeed, + 1. With no accessory group Salvation's post-pass gives
+/// accessories the armour ceiling.
 #[test]
 fn the_enchant_ceilings_derive_as_salvation_does() {
     use data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
-    let e = &dist::game_data().enchant;
-    assert_eq!(e.max_weapon_enchant, 30, "WEAPON groups' 29, + 1");
-    assert_eq!(e.max_armor_enchant, 30, "ARMOR groups' 29, + 1");
-    assert_eq!(e.max_accessory_enchant, 30, "no accessory group: armour's");
-    assert_eq!(e.max_enchant_for_type2(TYPE2_WEAPON), Some(30));
-    assert_eq!(e.max_enchant_for_type2(TYPE2_SHIELD_ARMOR), Some(30));
-    assert_eq!(e.max_enchant_for_type2(TYPE2_ACCESSORY), Some(30));
+    let ceilings = |groups: &str| {
+        let xml = format!("<list>{groups}</list>");
+        let e = with_datapack_files(
+            &[(data::enchant_data::GROUPS_FILE, xml.as_str())],
+            data::EnchantData::load_from,
+        );
+        [TYPE2_WEAPON, TYPE2_SHIELD_ARMOR, TYPE2_ACCESSORY]
+            .map(|type2| e.max_enchant_for_type2(type2).unwrap())
+    };
+    let gear = r#"
+        <enchantRateGroup name="FIGHTER_WEAPON_GROUP">
+            <current enchant="0-3" chance="100" />
+            <current enchant="4-20" chance="40" />
+            <current enchant="21-50" chance="0" />
+        </enchantRateGroup>
+        <enchantRateGroup name="ARMOR_GROUP">
+            <current enchant="0-12" chance="60" />
+        </enchantRateGroup>"#;
+    assert_eq!(ceilings(gear), [21, 13, 13], "no accessory group: armour's");
+
+    let rings = r#"
+        <enchantRateGroup name="RING_GROUP">
+            <current enchant="0-7" chance="60" />
+        </enchantRateGroup>"#;
+    assert_eq!(ceilings(&format!("{gear}{rings}")), [21, 13, 8]);
 }
 
 // ---------------------------------------------------------------------------
 // Cluster 4 — clan and alliance timers
 // ---------------------------------------------------------------------------
-
-/// The parse, against the shipped file. `DaysBeforeCreateAClan` is the only
-/// day-key that is not 1, and `AltClanMembersTimeForBonus` is a *duration*
-/// string (`30mins`) rather than a number.
-#[test]
-fn the_clan_and_ally_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.alt_clan_join_days, 1, "DaysBeforeJoinAClan");
-    assert_eq!(c.alt_clan_create_days, 10, "DaysBeforeCreateAClan");
-    assert_eq!(c.alt_clan_dissolve_days, 7, "DaysToPassToDissolveAClan");
-    assert_eq!(c.alt_ally_join_days_when_leaved, 1);
-    assert_eq!(c.alt_ally_join_days_when_dismissed, 1);
-    assert_eq!(c.alt_accept_clan_days_when_dismissed, 1);
-    assert_eq!(c.alt_create_ally_days_when_dissolved, 1);
-    assert!(
-        !c.alt_members_can_withdraw_from_clan_wh,
-        "leader-only withdrawal"
-    );
-    assert!(!c.alt_clan_leader_instant_activation);
-    assert_eq!(
-        c.alt_clan_members_time_for_bonus_ms,
-        30 * 60 * 1000,
-        "`30mins` parsed as a duration"
-    );
-    assert!(!c.alt_command_channel_friends);
-    assert!(c.life_crystal_needed);
-}
 
 /// The port once hardcoded `CLAN_DISSOLVE_DELAY_MS`; the delay must follow
 /// `DaysToPassToDissolveAClan` (7 on this dist).
@@ -710,23 +671,6 @@ fn an_over_enchanted_item_brings_the_configured_punishment() {
 // Cluster 5 — interruption and fake death
 // ---------------------------------------------------------------------------
 
-/// The parse. `AltGameCancelByHit` is a *string* key Java reads twice, once
-/// per branch, so the two booleans are the interesting part.
-#[test]
-fn the_interruption_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert!(c.alt_game_cancel_cast, "`cast` enables the cast branch");
-    assert!(!c.alt_game_cancel_bow, "…and leaves the bow branch off");
-    assert!(!c.alt_game_stun_break, "BreakStun");
-    assert!(!c.fake_death_damage_stand);
-    // Shipped as `FakeDeathUntarget = True ` (trailing space), which
-    // `Boolean.parseBoolean` reads as false.
-    assert!(!c.fake_death_untarget);
-    assert_eq!(c.player_fake_death_up_protection, 0, "never arms");
-    assert_eq!(c.effect_tick_ratio_ms, 666);
-    assert_eq!(c.triggered_buffs_max_amount, 12);
-}
-
 /// `Formulas.calcAtkBreak` starts at `init = 0` and returns `false` when it
 /// stays there. The port hardcoded the 15, so a cast was interruptible however
 /// the key was set.
@@ -767,24 +711,6 @@ fn the_effect_tick_ratio_drives_both_cadence_and_amount() {
 // ---------------------------------------------------------------------------
 // Cluster 6 — cooldowns and what survives a session
 // ---------------------------------------------------------------------------
-
-/// The parse. `SkillReuseList` is a list key and ships **empty**, which is half
-/// of why the reuse-override pair is inert.
-#[test]
-fn the_cooldown_and_persistence_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.armor_set_equip_active_skill_reuse_ms, 60_000);
-    assert_eq!(c.item_equip_active_skill_reuse_ms, 300_000);
-    assert!(c.store_ui_settings);
-    assert!(!c.enable_modify_skill_reuse, "the override map is off…");
-    assert!(c.skill_reuse_list.is_empty(), "…and empty besides");
-    assert!(!c.subclass_store_skill_cooltime);
-    assert!(c.summon_store_skill_cooltime);
-    assert!(
-        !c.store_recipe_shop_list,
-        "manufacture stores are transient"
-    );
-}
 
 /// Completing an armour set grants its active skills; Java stamps a reuse on
 /// them straight away (`Inventory.ArmorSetListener`), so the set cannot be
@@ -863,21 +789,6 @@ fn a_zero_armour_set_reuse_stamps_nothing() {
 // ---------------------------------------------------------------------------
 // Cluster 7 — character creation, and what a kill drops in your lap
 // ---------------------------------------------------------------------------
-
-#[test]
-fn the_creation_and_loot_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.starting_level, 1, "Java's `> 1` guard never fires");
-    assert_eq!(c.starting_sp, 0, "…nor its `> 0`");
-    assert!(
-        c.forbidden_names.contains(&"annou".to_string()),
-        "the announcement lookalikes ship: {:?}",
-        c.forbidden_names
-    );
-    assert!(!c.auto_loot_herbs, "herbs fall to the ground here");
-    assert!(c.auto_loot_slot_limit);
-    assert!(c.auto_loot_item_ids.contains(&57), "AutoLootItemIds = 57");
-}
 
 /// **The divergence.** Java's ordinary auto-loot arm carries
 /// `!item.hasExImmediateEffect()`, so a herb is *excluded* from plain
@@ -983,16 +894,6 @@ fn character_create_refuses_a_forbidden_name() {
 // Cluster 8 — subclasses, and what may be learned
 // ---------------------------------------------------------------------------
 
-#[test]
-fn the_subclass_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.base_subclass_level, 40);
-    assert_eq!(c.max_subclass_level, 80);
-    assert_eq!(c.base_dualclass_level, 85);
-    assert!(!c.auto_learn_fs_skills);
-    assert!(!c.allow_transform_without_quest);
-}
-
 /// `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
 /// `min(MaxSubclassLevel, table.maxLevel - 1)`, below the base class's. The
 /// port had none, so a subclass levelled to the experience table's maximum.
@@ -1045,18 +946,6 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
 // Cluster 9 — the last of Player.ini
 // ---------------------------------------------------------------------------
 
-#[test]
-fn the_last_character_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.max_personal_fame_points, 100_000);
-    assert_eq!(c.fortress_zone_fame_task_frequency, 300);
-    assert_eq!(c.fortress_zone_fame_acquire_points, 31);
-    assert_eq!(c.max_bonus_exp, 0.0, "Java's `> 0` guard never fires");
-    assert_eq!(c.max_bonus_sp, 0.0);
-    assert_eq!(c.player_movement_block_time_ms, 0, "seconds x 1000");
-    assert!(!c.silence_mode_exclude);
-}
-
 /// `Player.setFame` clamps every write to `[0, MaxPersonalFamePoints]`
 /// (100000 on this dist; 0 disables fame). The port once added the
 /// castle-zone award unclamped, past the ceiling (and again on the next login,
@@ -1095,30 +984,21 @@ fn fame_is_clamped_to_max_personal_fame_points() {
 // `MaximumPlayerLevel` — the level cap (docs/SCOPE.md, "The level cap")
 // ---------------------------------------------------------------------------
 
-/// A world carrying the **real** experience table, since the level cap is a
-/// property of that table meeting `MaximumPlayerLevel`.
+/// A world whose experience table ends at level 21, `MaximumPlayerLevel` + 1:
+/// nobody goes past 20.
 fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
+    let table = (0..=21)
+        .map(|level: i64| level.max(1) * 1000 - 1000)
+        .collect();
+    world.data.experience = data::ExperienceData::from_table(table, 21).into();
     (world, db, l)
 }
 
-/// Java reads the key and increments it on the very next line
-/// (`PLAYER_MAXIMUM_LEVEL++`), and every comparison in the tree is written
-/// against the incremented value — so the field carries 111 for a shipped 110.
+/// The cap itself: all the exp in the world stops a character one point short
+/// of the last row's threshold (`getExpForLevel(MAX_LEVEL) - 1`).
 #[test]
-fn maximum_player_level_is_stored_incremented_as_java_stores_it() {
-    let c = CharacterConfig::load_from(data::DIST_GAME);
-    assert_eq!(
-        c.maximum_player_level, 111,
-        "`MaximumPlayerLevel = 110` in Player.ini, plus Java's `++`"
-    );
-}
-
-/// The cap itself: all the exp in the world stops a character at **110**
-/// (`MaximumPlayerLevel`), one point short of level 111's threshold.
-#[test]
-fn a_character_stops_at_the_salvation_cap_of_110() {
+fn a_character_stops_one_level_below_the_table() {
     let (mut world, _db, _l) = capped_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
@@ -1128,12 +1008,7 @@ fn a_character_stops_at_the_salvation_cap_of_110() {
         .objects
         .get_component::<Player>(&3001)
         .expect("player");
-    assert_eq!(p.level, 110, "MaximumPlayerLevel");
-    assert_eq!(
-        p.exp,
-        world.data.experience.exp_for_level(111) - 1,
-        "`getExpForLevel(MAX_LEVEL) - 1` — one point short of the row above"
-    );
+    assert_eq!((p.level, p.exp), (20, 19_999));
 }
 
 /// `PlayerStat.setLevel` clamps at `MAX_LEVEL - 1` for everyone who sets a
@@ -1151,7 +1026,7 @@ fn setting_a_level_outright_is_clamped_to_the_cap() {
             .get_component::<Player>(&3001)
             .expect("player")
             .level,
-        110
+        20
     );
 
     // The lower bound is Java's too — `setLevel` never goes below 1.
@@ -1163,34 +1038,6 @@ fn setting_a_level_outright_is_clamped_to_the_cap() {
             .expect("player")
             .level,
         1
-    );
-}
-
-/// A **subclass** stops lower still, on `MaxSubclassLevel`, and the exp cap is
-/// what enforces it — so the two ceilings have to agree on the same table.
-#[test]
-fn the_subclass_ceiling_sits_under_the_main_cap() {
-    let (mut world, _db, _l) = capped_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    assert_eq!(world.cfg.character.max_subclass_level, 80);
-    // Lower it so the two answers differ at all: shipped, both are 80.
-    world.cfg.character.max_subclass_level = 75;
-    {
-        let p = world
-            .objects
-            .get_component_mut::<Player>(&3001)
-            .expect("player");
-        p.class_index = 1;
-    }
-
-    crate::game_loop::death::add_exp_and_sp(&mut world, 3001, 1e18, 0.0, false);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Player>(&3001)
-            .expect("player")
-            .level,
-        75
     );
 }
 

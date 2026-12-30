@@ -355,13 +355,20 @@ fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 #[test]
 fn the_faction_manager_sets_the_side_and_it_is_stored() {
     let (mut world, mut rx) = manager_world();
+    {
+        let cfg = &mut world.cfg.custom_misc;
+        cfg.faction_good_team_name = "Dawn".into();
+        cfg.faction_evil_team_name = "Dusk".into();
+        cfg.faction_good_name_color = 0x123456;
+        cfg.faction_good_base_location = (1_200, 3_400, 0);
+    }
     crate::game_loop::quests::notify_first_talk(&mut world, 1, GOOD, MANAGER_OID, 500);
     let page = drain(&mut rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("manager page");
     assert!(page.contains("What will your destiny be P4601?"), "{page}");
-    assert!(page.contains("I choose Good!") && page.contains("I choose Evil!"));
+    assert!(page.contains("I choose Dawn!") && page.contains("I choose Dusk!"));
 
     // The balance is a key of its own: off here, so an empty server lets
     // anyone in.
@@ -376,14 +383,14 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
     );
     let p = player(&world, GOOD);
     assert!(p.is_good && !p.is_evil);
-    assert_eq!((p.name_color, p.title_color), (0x00FF00, 0x00FF00));
-    assert_eq!(p.title, "Good");
+    assert_eq!((p.name_color, p.title_color), (0x123456, 0x123456));
+    assert_eq!(p.title, "Dawn");
     let (x, y, _) = crate::game_loop::space::position::pos_of(&world, GOOD).unwrap();
-    assert_eq!((x, y), (45306, 48878), "sent to the good base");
+    assert_eq!((x, y), (1_200, 3_400), "sent to the good base");
     assert!(
         texts(&drain(&mut rx))
             .iter()
-            .any(|t| t == "You are now fighting for the Good faction."),
+            .any(|t| t == "You are now fighting for the Dawn faction."),
     );
     let pos = *world
         .objects

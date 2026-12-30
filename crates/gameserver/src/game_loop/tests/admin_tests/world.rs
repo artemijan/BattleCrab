@@ -396,8 +396,11 @@ fn admin_announce_screen_broadcasts_a_banner() {
 fn oversized_html_is_clipped_to_java_limit() {
     let big = "a".repeat(20_000);
     let pkt = server_packets::npc_html_message_item(0, 1, &big);
-    let decoded = decode_npc_html(&pkt).expect("html packet");
-    assert_eq!(decoded.chars().count(), 17_200);
+    // Clipped and not wrapped.
+    assert_eq!(
+        decode_npc_html(&pkt).expect("html packet"),
+        "a".repeat(17_200)
+    );
 
     let small = "b".repeat(100);
     let pkt = server_packets::npc_html_message_item(0, 1, &small);
@@ -595,7 +598,9 @@ fn reload_config_rereads_ini() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7921, 100);
     drain(&mut gm_rx);
 
-    world.cfg.feature.allow_ride_wyvern_always = true; // drift from the ini
+    let in_the_ini =
+        data::config::FeatureConfig::load_from(data::DIST_GAME).allow_ride_wyvern_always;
+    world.cfg.feature.allow_ride_wyvern_always = !in_the_ini; // drift from the ini
     on_packet(&mut world, 1, build_admin("reload config"));
     on_packet(
         &mut world,
@@ -606,9 +611,9 @@ fn reload_config_rereads_ini() {
         ]
         .concat(),
     );
-    assert!(
-        !world.cfg.feature.allow_ride_wyvern_always,
-        "ini value (False) restored by the reload"
+    assert_eq!(
+        world.cfg.feature.allow_ride_wyvern_always, in_the_ini,
+        "the ini value is restored by the reload"
     );
 }
 
@@ -1100,35 +1105,24 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     );
 }
 
-/// A numeric argument visualises that one zone by id; an unknown id drops
-/// nothing (Java's null zone throws, so it answers nothing either).
+/// A numeric argument visualises that one zone by id, not the others that
+/// cover the GM; an unknown id drops nothing (Java's null zone throws, so it
+/// answers nothing either).
 #[test]
 fn zone_visual_takes_a_zone_id() {
+    use data::zone_data::ZoneKind;
     let (mut world, ..) = admin_world();
-    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     world.next_npc_object_id = 0x6100_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5402, 100);
-    let zone_id = world
-        .data
-        .zone_data
-        .zones
-        .iter()
-        .map(|z| z.id)
-        .find(|&id| id > 0)
-        .expect("the dist ships zones with ids");
+    // Both around the GM: a border of 80 markers and one of 40.
+    for (id, half) in [(4301, 100), (4302, 50)] {
+        insert_zone(&mut world, ZoneKind::Peace, -half, half, -half, half);
+        world.data.zone_data.zones.last_mut().unwrap().id = id;
+    }
     drain(&mut gm_rx);
 
-    admin::use_admin_command(
-        &mut world,
-        1,
-        &format!("admin_zone_visual {zone_id}"),
-        false,
-    );
-    assert!(
-        !world.zone_debug_items.is_empty(),
-        "the named zone was outlined"
-    );
+    admin::use_admin_command(&mut world, 1, "admin_zone_visual 4302", false);
+    assert_eq!(world.zone_debug_items.len(), 40, "the named zone alone");
 
     admin::use_admin_command(&mut world, 1, "admin_zone_visual_clear", false);
     admin::use_admin_command(&mut world, 1, "admin_zone_visual 99999999", false);

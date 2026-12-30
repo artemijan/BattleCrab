@@ -1,7 +1,6 @@
 //! Round 26 (world/instances): the 3D world regions, `MinionRespawnTask`
 //! reviving the same minion, a ground-item target released when the item
-//! leaves, `TradeStart`'s available byte, the instance enter heading and
-//! Balok's cell for a dead player.
+//! leaves, `TradeStart`'s available byte and Balok's cell for a dead player.
 
 use super::balok_tests::{balok, inside};
 use super::minion_tests::kill;
@@ -172,17 +171,6 @@ fn trade_start_rows_carry_the_available_byte() {
         .map(|(x, y)| (*x, *y))
         .collect();
     assert_eq!(diff, [(1, 0)]);
-}
-
-/// `parseLocation` keeps an enter location's heading: Memory of Disaster's
-/// 52800.
-#[test]
-fn an_instance_enter_location_keeps_its_heading() {
-    let data = data::instance_data::InstanceData::load_from(data::DIST_GAME);
-    let t = data
-        .get(200) // `MemoryOfDisaster.xml`
-        .expect("Memory of Disaster");
-    assert_eq!(t.enter_locations, [(119_667, -181_970, -1_864, 52_800)]);
 }
 
 /// `imprission_minions` teleports the player even when dead by then.

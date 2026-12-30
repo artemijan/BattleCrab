@@ -145,34 +145,125 @@ fn own(world: &mut World, clan: i32) {
     assert!(fort::set_owner(world, SHANTY, clan, false));
 }
 
-/// Every fortress of `fort.sql` finds its pole, commanders and zones.
+/// `Fort.load`: whoever lives in a fortress is there from the boot, the
+/// garrison waits for a battle. Only a fortress a living clan holds flies its
+/// flag, and only while that clan is undecided do the lords' envoys wait.
 #[test]
 fn a_fortress_stands_with_its_people_and_its_pole() {
-    let Scene { world, .. } = scene();
-    for id in [SHANTY, SOUTHERN] {
-        assert!(fort::flagpole(&world, id).is_some(), "{id}");
-        let spawns = &world.forts[&id].spawns;
-        assert!(!spawns.residents.is_empty() && !spawns.guards.is_empty());
-    }
-    let shanty = &world.forts[&SHANTY];
+    use data::model::fort::{STATE_INDEPENDENT, STATE_UNDECIDED};
+    use data::model::static_object::StaticObj;
+    use data::static_object_data::StaticObjectTemplate;
+    const NPC: i32 = 81_001;
+    /// Castles: one with a lord, one without.
+    const HELD: i32 = 1;
+    const LORDLESS: i32 = 2;
+
+    // The fortress after a boot with this owner and state: how many of each
+    // role stand, and whether the flag is up.
+    let boot = |owner_id: i32, state: i32| {
+        let (mut world, _db, _l) = quest_test_world();
+        for n in 0..7 {
+            register_npc_kind(&mut world, NPC + n, "Folk");
+        }
+        let object = |id: i32, kind: i32, name: &str| StaticObjectTemplate {
+            id,
+            name: name.into(),
+            kind,
+            texture: "none".into(),
+            map: (0, 0),
+            x: id * 10,
+            y: 0,
+            z: 0,
+        };
+        // A flagpole is known by its kind and the fortress's name.
+        world.data.static_object_data.objects = vec![
+            object(1, 1, "Test Keep Chair"),
+            object(2, 3, "Another Keep Flagpole"),
+            object(3, 3, "Test Keep Flagpole"),
+        ];
+        crate::game_loop::space::static_objects::spawn_static_objects(&mut world);
+        world.clans.insert(OWNERS, test_clan(OWNERS, OWNER));
+        let mut lord = test_clan(ATTACKERS, LEADER);
+        lord.castle_id = HELD;
+        world.clans.insert(ATTACKERS, lord);
+
+        let spawn = |n: i32| SiegeSpawn {
+            npc_id: NPC + n,
+            x: 100 * n,
+            y: 0,
+            z: 0,
+            heading: 0,
+        };
+        let mut keep = Fort {
+            id: SHANTY,
+            name: "Test Keep".into(),
+            owner_id,
+            state,
+            ..Default::default()
+        };
+        keep.spawns.residents = vec![spawn(0), spawn(1)];
+        keep.spawns.commanders = vec![spawn(2)];
+        keep.spawns.merchants = vec![spawn(3)];
+        keep.spawns.envoys = vec![(spawn(4), HELD), (spawn(5), LORDLESS)];
+        keep.spawns.guards = vec![FortGuard {
+            spawn: spawn(6),
+            respawn_delay: 60,
+        }];
+        fort::load(&mut world, vec![keep], Vec::new());
+
+        let pole = fort::flagpole(&world, SHANTY).expect("the pole is found");
+        let pole = world.objects.get_component::<StaticObj>(&pole).unwrap();
+        assert_eq!(pole.static_id, 3);
+        let people = [
+            FortRole::Resident,
+            FortRole::NpcCommander,
+            FortRole::Merchant,
+            FortRole::Envoy,
+            FortRole::Guard,
+        ]
+        .map(|role| standing(&world, role).len());
+        (people, pole.mesh == 1)
+    };
+
     assert_eq!(
-        standing(&world, FortRole::Resident).len(),
-        shanty.spawns.residents.len()
-    );
-    assert_eq!(standing(&world, FortRole::Merchant).len(), 1);
-    assert!(standing(&world, FortRole::Guard).is_empty());
-    assert!(
-        standing(&world, FortRole::Envoy).is_empty(),
+        boot(0, STATE_UNDECIDED),
+        ([2, 1, 1, 0, 0], false),
         "nobody holds it, so nobody is courted"
     );
-    assert!(!shanty.is_border());
     assert_eq!(
-        world
-            .data
-            .zone_data
-            .siege_fort_at(POLE.0, POLE.1, POLE.2 + 10),
-        Some(SHANTY)
+        boot(OWNERS, STATE_UNDECIDED),
+        ([2, 1, 1, 1, 0], true),
+        "the envoy of the castle that has a lord"
     );
+    assert_eq!(boot(OWNERS, STATE_INDEPENDENT), ([2, 1, 1, 0, 0], true));
+    assert_eq!(
+        boot(999, STATE_UNDECIDED),
+        ([2, 1, 1, 0, 0], false),
+        "the clan is gone"
+    );
+}
+
+/// `Fort.isBorderFortress`: envoys of more than one castle come here.
+#[test]
+fn a_border_fortress_is_courted_by_more_than_one_castle() {
+    let envoy = |castle: i32| {
+        let spawn = SiegeSpawn {
+            npc_id: 1,
+            x: 0,
+            y: 0,
+            z: 0,
+            heading: 0,
+        };
+        (spawn, castle)
+    };
+    let border = |castles: &[i32]| {
+        let mut fort = Fort::default();
+        fort.spawns.envoys = castles.iter().map(|&c| envoy(c)).collect();
+        fort.is_border()
+    };
+    assert!(!border(&[]));
+    assert!(!border(&[4, 4]), "two envoys of one castle");
+    assert!(border(&[4, 4, 5]));
 }
 
 /// The first clan pays 250,000 and the battle begins an hour later; the

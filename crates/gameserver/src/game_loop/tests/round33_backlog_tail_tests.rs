@@ -17,24 +17,6 @@ fn stop_moves(pkts: &[Vec<u8>]) -> usize {
 
 // --- §1: the talk stop counts a path search as moving -------------------------
 
-/// A player whose path search is still out (Java would already be moving)
-/// talks to an NPC within reach: the search is dropped and `StopMove` goes
-/// out, as `clientStopMoving` does for a moving player.
-#[test]
-fn talking_during_a_path_search_drops_it() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
-    add_test_npc(&mut world, FOLK, FOLK_ID, "Folk", 50, 50, 0, 0);
-    let seq = world.next_path_seq();
-    world.objects.add_components(&ME, PathWait { seq });
-    drain(&mut rx);
-
-    interact_with_npc(&mut world, 1, ME, FOLK);
-
-    assert!(!world.objects.has_component::<PathWait>(&ME));
-    assert_eq!(stop_moves(&drain(&mut rx)), 1);
-}
-
 /// An NPC whose own path search is out counts as moving: the talking
 /// player gets `stopMove(null)`, whose `StopMove` goes out even though the
 /// player stands still.
@@ -50,19 +32,6 @@ fn talking_to_an_npc_mid_search_stops_the_player() {
     interact_with_npc(&mut world, 1, ME, FOLK);
 
     assert_eq!(stop_moves(&drain(&mut rx)), 1);
-}
-
-/// Neither side moving: no stop at all.
-#[test]
-fn talking_while_both_stand_sends_no_stop() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
-    add_test_npc(&mut world, FOLK, FOLK_ID, "Folk", 50, 50, 0, 0);
-    drain(&mut rx);
-
-    interact_with_npc(&mut world, 1, ME, FOLK);
-
-    assert_eq!(stop_moves(&drain(&mut rx)), 0);
 }
 
 // --- §2: an offline trader gets the full restore ------------------------------

@@ -5,6 +5,7 @@ use super::*;
 
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::olympiad::{self, matches};
+use crate::game_loop::skills::cast::handle_request_magic_skill_use;
 use crate::game_loop::space::position::pos_of;
 use data::model::Player;
 use data::model::components::player::{LastFolkNpc, OlympiadObserver};
@@ -340,12 +341,41 @@ fn a_heros_fight_is_added_to_their_page() {
     assert!(!world.olympiad.hero_fights.contains_key(&TWO));
 }
 
-/// `blockedInOlympiad` is read from the skill data.
+/// `SkillCaster.checkUseConditions`: a `blockedInOlympiad` skill is refused
+/// in the arena with its message. The same skill outside it, and a skill
+/// without the flag inside it, are cast.
 #[test]
-fn the_datapack_names_the_skills_refused_in_the_arena() {
-    let data = dist::skills_owned();
-    assert!(data.get(395, 1).unwrap().blocked_in_olympiad);
-    assert!(!data.get(1086, 1).unwrap().blocked_in_olympiad, "Haste");
+fn a_blocked_skill_is_refused_in_the_arena_only() {
+    const BLOCKED: i32 = 93_001;
+    const FREE: i32 = 93_002;
+    let (mut world, mut one, _two, _db) = oly_world();
+    to_battle(&mut world);
+    let mut guest = noble(&mut world, 3, GUEST);
+    for id in [BLOCKED, FREE] {
+        let skill = Skill {
+            id,
+            hit_time: 4000,
+            blocked_in_olympiad: id == BLOCKED,
+            ..Default::default()
+        };
+        learn_skill(&mut world, ONE, &skill);
+        learn_skill(&mut world, GUEST, &skill);
+    }
+    drain(&mut one);
+    drain(&mut guest);
+    let refused = sm_ids::YOU_CANNOT_USE_THAT_SKILL_IN_A_OLYMPIAD_MATCH;
+
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(BLOCKED, false));
+    assert!(has_sm(&drain(&mut one), refused));
+    assert!(!world.objects.has_component::<Casting>(&ONE));
+
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(FREE, false));
+    assert!(!has_sm(&drain(&mut one), refused));
+    assert!(world.objects.has_component::<Casting>(&ONE), "no flag");
+
+    handle_request_magic_skill_use(&mut world, 3, &magic_skill_use_body(BLOCKED, false));
+    assert!(!has_sm(&drain(&mut guest), refused));
+    assert!(world.objects.has_component::<Casting>(&GUEST), "no match");
 }
 
 /// `OpNotOlympiad` in a passive block (parity round 11): Harp's Sealed Rune

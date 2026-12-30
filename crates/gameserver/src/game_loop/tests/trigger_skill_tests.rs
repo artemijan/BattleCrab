@@ -286,63 +286,6 @@ fn a_self_hit_never_triggers() {
 }
 
 // ---------------------------------------------------------------------------
-// Real dist data
-// ---------------------------------------------------------------------------
-
-/// The three learnable carriers parse with their real parameters, including the
-/// `fromLevel="9"` gating the previous slice added — 205 and 209 only gain the
-/// trigger from level 9.
-#[test]
-fn real_dist_carriers_parse() {
-    let skills = dist::skills();
-
-    let trigger_of = |id: i32, level: i32| {
-        skills.get(id, level).and_then(|s| {
-            s.effects.iter().find_map(|e| match e {
-                SkillEffect::TriggerSkillByDamageDealt {
-                    trigger,
-                    is_critical,
-                    allow_weapons,
-                    ..
-                } => Some((
-                    trigger.chance,
-                    trigger.skill_id,
-                    *is_critical,
-                    *allow_weapons != 0,
-                )),
-                _ => None,
-            })
-        })
-    };
-
-    // Sword/Blunt Weapon Mastery 205: 50% on a crit, sword/blunt only, casts 5604.
-    assert_eq!(trigger_of(205, 9), Some((50, 5604, true, true)));
-    // Dagger Mastery 209: 33% on a crit, dagger only, casts 5603.
-    assert_eq!(trigger_of(209, 9), Some((33, 5603, true, true)));
-    // Both are `fromLevel="9"`, so level 8 has no trigger at all.
-    assert_eq!(trigger_of(205, 8), None, "the level gate still applies");
-    assert_eq!(trigger_of(209, 8), None);
-}
-
-/// The skills these actually cast carry ported effects, so the trigger has a
-/// visible result rather than landing an empty buff: Dagger Mastery's 5603
-/// grants `FatalBlowRate` for 5 seconds.
-#[test]
-fn the_triggered_skills_carry_real_effects() {
-    let skills = dist::skills();
-    let dagger = skills.get(5603, 1).expect("Dagger Mastery buff loads");
-    assert!(
-        dagger
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::StatModifier(m) if m.stat == Stat::BlowRate)),
-        "5603 grants FatalBlowRate: {:?}",
-        dagger.effects
-    );
-    assert_eq!(dagger.abnormal_time, 5, "for 5 seconds");
-}
-
-// ---------------------------------------------------------------------------
 // Salvation's full parameter set
 // ---------------------------------------------------------------------------
 

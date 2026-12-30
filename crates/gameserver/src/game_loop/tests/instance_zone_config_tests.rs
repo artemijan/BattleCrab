@@ -11,8 +11,30 @@ use data::instance_data::{ExitType, InstanceTemplate};
 use data::model::components::stats::Vitals;
 use data::zone_data::ZoneKind;
 
-/// A minimal instance template: no spawns, no doors, ORIGIN exit.
 const TEST_TEMPLATE: i32 = 920;
+
+/// A minimal instance template: no spawns, no doors, no conditions, no end,
+/// ORIGIN exit.
+pub(super) fn instance_template(id: i32) -> InstanceTemplate {
+    InstanceTemplate {
+        id,
+        name: Some("Config Test".into()),
+        max_worlds: -1,
+        duration_min: -1,
+        empty_destroy_min: 5,
+        enter_type: data::instance_data::EnterType::Fixed,
+        enter_locations: vec![(5000, 5000, 100, 0)],
+        conditions: Vec::new(),
+        reenter: Vec::new(),
+        reenter_type: Default::default(),
+        remove_buffs: false,
+        is_pvp: false,
+        params: Default::default(),
+        exit: ExitType::Origin,
+        doors: vec![],
+        groups: vec![],
+    }
+}
 
 fn instance_world() -> (
     World,
@@ -24,24 +46,7 @@ fn instance_world() -> (
     world
         .data
         .instance_templates
-        .insert_for_test(InstanceTemplate {
-            id: TEST_TEMPLATE,
-            name: Some("Config Test".into()),
-            max_worlds: -1,
-            duration_min: -1,
-            empty_destroy_min: 5,
-            enter_type: data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(5000, 5000, 100, 0)],
-            conditions: Vec::new(),
-            reenter: Vec::new(),
-            reenter_type: Default::default(),
-            remove_buffs: false,
-            is_pvp: false,
-            params: Default::default(),
-            exit: ExitType::Origin,
-            doors: vec![],
-            groups: vec![],
-        });
+        .insert_for_test(instance_template(TEST_TEMPLATE));
     (world, tx, db_rx, link)
 }
 
@@ -121,10 +126,9 @@ fn peace_zone_mode_one_exempts_only_siege_participants() {
 #[test]
 fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
     let (mut world, ..) = test_world();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
+    insert_zone(&mut world, ZoneKind::Jail, 1000, 2000, 1000, 2000);
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    // A point inside `gm_room.xml`, which is uniformly JailZone.
-    let jail = jail_point(&world).expect("the dist ships a jail zone");
+    let jail = (1500, 1500, 0);
 
     for key in [false, true] {
         world.cfg.general.jail_is_pvp = key;
@@ -146,15 +150,6 @@ fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
         0,
         "somewhere that is not the jail stays unflagged"
     );
-}
-
-/// Find a point inside the dist's jail zone by probing its declared bounds.
-fn jail_point(world: &World) -> Option<(i32, i32, i32)> {
-    // `gm_room.xml`'s interior, from the datapack.
-    let candidates = [(-114_356, -249_645, -2_984), (-114_400, -249_500, -2_984)];
-    candidates
-        .into_iter()
-        .find(|&(x, y, z)| world.data.zone_data.in_jail_zone(x, y, z))
 }
 
 /// `EjectDeadPlayerTime` (**1** minute) — a corpse in an instance is expelled

@@ -1977,8 +1977,8 @@ fn buying_seeds_says_what_was_obtained() {
 #[test]
 fn buying_seeds_twice_at_once_is_refused() {
     let (mut world, _rx, _db) = seed_shop_world();
-    // The fixtures run with the protectors off; this one wants the dist's.
-    world.cfg.flood_protector = data::config::FloodProtectorsConfig::load_from(data::DIST_GAME);
+    // The fixtures run with the protectors off.
+    super::flood_tests::set_flood_config(&mut world, "FloodProtectorTransactionInterval = 10\n");
     let body = buy_seed_body(1, &[(5016, 5)]);
 
     crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);

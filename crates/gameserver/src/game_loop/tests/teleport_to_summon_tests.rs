@@ -3,7 +3,9 @@
 
 use super::*;
 use data::model::components::summons::SummonRef;
+use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
 
 const PLAYER: i32 = 3001;
 
@@ -27,15 +29,16 @@ fn at(world: &World) -> (i32, i32) {
 }
 
 fn cast_return(world: &mut World) {
-    let skill = dist::skills().get(11775, 1).unwrap().clone();
+    let skill = Skill {
+        id: 9823,
+        level: 1,
+        operate_type: OperateType::Active,
+        effects: vec![SkillEffect::TeleportToSummon {
+            max_distance: 700.0,
+        }],
+        ..Default::default()
+    };
     effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
-}
-
-#[test]
-fn return_parses_with_its_range() {
-    assert!(dist::skills().get(11775, 1).unwrap().effects.iter().any(
-        |e| matches!(e, SkillEffect::TeleportToSummon { max_distance } if *max_distance == 1000.0)
-    ));
 }
 
 /// The servitor faces heading 0, so "behind" it is 25 units back along x.
@@ -46,10 +49,14 @@ fn return_lands_behind_the_servitor() {
     assert_eq!(at(&world), (475, 0));
 }
 
-/// `distance` 1000: at 1000 or beyond (`>=`), nothing moves.
+/// `distance` 700: one unit inside it dashes; at 700 (`>=`) nothing moves.
 #[test]
 fn return_refuses_a_servitor_out_of_range() {
-    let mut world = world_with_servitor_at(1000);
+    let mut world = world_with_servitor_at(699);
+    cast_return(&mut world);
+    assert_eq!(at(&world), (674, 0));
+
+    let mut world = world_with_servitor_at(700);
     cast_return(&mut world);
     assert_eq!(at(&world), (0, 0));
 }

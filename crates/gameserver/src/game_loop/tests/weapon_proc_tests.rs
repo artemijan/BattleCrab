@@ -242,31 +242,32 @@ fn runes_in_the_bag_hold_their_passives() {
 const CURSED_STAFF_MAGIC_HOLD: i32 = 4873;
 const DRYAD_ROOT: i32 = 1201;
 const SHADOW_SNARE: i32 = 11058;
-const VOLCANO: i32 = 1419;
-/// A magic `RANGE` skill at an enemy.
-const DIVINE_CLOUD: i32 = 695;
 /// Whisper of Fear, the snare's zone.
 const WHISPER_OF_FEAR: i32 = 13323;
 
-/// The rule on the real data: a cast at one creature procs; a ground skill
-/// (whatever its scope) and an area skill do not.
+/// A cast at one creature procs; a ground skill (whatever its scope) and an
+/// area skill do not.
 #[test]
 fn only_a_single_target_cast_procs_the_weapon() {
-    let (world, _rx) = proc_world();
-    assert!(skill(&world, WIND_STRIKE, 1).procs_weapon_skills());
-    assert!(skill(&world, BLESSED_BODY, 1).procs_weapon_skills());
-    assert!(
-        !skill(&world, SHADOW_SNARE, 1).procs_weapon_skills(),
-        "ground, single scope"
-    );
-    assert!(
-        !skill(&world, VOLCANO, 1).procs_weapon_skills(),
-        "ground, point blank"
-    );
-    assert!(
-        !skill(&world, DIVINE_CLOUD, 1).procs_weapon_skills(),
-        "an area skill"
-    );
+    use data::model::skill::target::{AffectScope, TargetType};
+    for (target_type, affect_scope, procs) in [
+        (TargetType::Enemy, AffectScope::Single, true),
+        (TargetType::Self_, AffectScope::Single, true),
+        (TargetType::Ground, AffectScope::Single, false),
+        (TargetType::Ground, AffectScope::PointBlank, false),
+        (TargetType::Enemy, AffectScope::Range, false),
+    ] {
+        let skill = data::model::skill::Skill {
+            target_type,
+            affect_scope,
+            ..Default::default()
+        };
+        assert_eq!(
+            skill.procs_weapon_skills(),
+            procs,
+            "{target_type:?} {affect_scope:?}"
+        );
+    }
 }
 
 /// Shadow Snare's only "target" is its caster, standing in for the point.

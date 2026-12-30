@@ -3,45 +3,10 @@
 //! consumers.
 
 use super::*;
-use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatModifierType};
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
-
-fn pump(id: i32, level: i32, stat: Stat) -> Option<(StatModifierType, f64)> {
-    dist::skills()
-        .get(id, level)
-        .unwrap()
-        .effects
-        .iter()
-        .find_map(|e| match e {
-            SkillEffect::StatModifier(m) if m.stat == stat => Some((m.mode, m.amount)),
-            _ => None,
-        })
-}
-
-#[test]
-fn the_carriers_parse() {
-    use StatModifierType::{Diff, Per};
-    for (id, stat, mode) in [
-        (8415, Stat::BonusDropRate, Per),
-        (22588, Stat::BonusDropAmount, Per),
-        (28172, Stat::BonusDropAdena, Per),
-        (22588, Stat::BonusSpoilRate, Per),
-        (39177, Stat::BonusRaidPoints, Per),
-        (28185, Stat::FishingExpSpBonus, Per),
-        (19144, Stat::RearDamageRate, Per),
-        (1985, Stat::ReflectDamagePercentDefense, Diff),
-        (9369, Stat::EnchantRate, Diff),
-    ] {
-        let got = pump(id, 1, stat);
-        assert!(
-            got.is_some_and(|(m, a)| m == mode && a != 0.0),
-            "{id} {stat:?}: {got:?}"
-        );
-    }
-}
 
 /// `RearDamage` multiplies a hit from behind only, and never a DoT tick.
 #[test]

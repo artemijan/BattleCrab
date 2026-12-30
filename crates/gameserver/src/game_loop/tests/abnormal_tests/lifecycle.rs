@@ -1,71 +1,11 @@
 //! When an effect fires and stops: next-action chaining, a caster shrugging
-//! one off, second-stage and end-effect firing, and the castable operate
-//! types.
+//! one off, and end-effect firing.
 
 use super::*;
 
-/// **The `operateType` fail-closed bug.** `use_magic_on` returns outright for
-/// anything that is neither `Active` nor `Channeling`, and the parser dropped
-/// every unmapped `operateType` to `Other` — so **A3** (Blinding Blow 321,
-/// Vengeance 368, Evade Shot 369, Critical Blow 409, Aura Flare 1231) and
-/// **CA5** (Battle Stance 426, Spell Stance 427) were seven learnable skills
-/// that could not be cast at all.
-///
-/// Unlike the rest of this epic's gaps, this one fails *closed*: the skill did
-/// nothing because the cast never started, not because an effect was missing.
-#[test]
-fn a3_and_ca5_skills_parse_as_castable_operate_types() {
-    use data::model::skill::target::OperateType;
-
-    let skills = dist::skills();
-    for (id, name, expected) in [
-        (321, "Blinding Blow", OperateType::Active),
-        (409, "Critical Blow", OperateType::Active),
-        (1231, "Aura Flare", OperateType::Active),
-        (426, "Battle Stance", OperateType::Channeling),
-        (427, "Spell Stance", OperateType::Channeling),
-    ] {
-        let s = skills.get(id, 1).unwrap_or_else(|| panic!("{name} ({id})"));
-        assert_eq!(
-            s.operate_type, expected,
-            "{name} ({id}) must be castable — `Other` makes `use_magic_on` bail"
-        );
-    }
-    // A3 is continuous, which is read off the string and not this enum.
-    assert!(
-        skills.get(321, 1).unwrap().is_continuous,
-        "A3 is one of Java's continuous types"
-    );
-}
-
-/// **`<nextAction>`** — `SkillCaster.finishSkill`'s "attack target after skill
-/// use" block, on **339** skills with `ATTACK` and 11 with `CAST`. Without it
-/// every offensive skill *ends* your combat: you fire Power Strike and stand
-/// there. Java gates it on a real target that is neither you nor
-/// un-attackable.
-#[test]
-fn a_next_action_attack_skill_leaves_the_caster_swinging() {
-    let skills = dist::skills();
-    use data::model::skill::NextAction;
-    // Power Strike (3) is the archetype; Wind Strike (1177-style nukes) too.
-    let ps = skills.get(3, 1).expect("Power Strike");
-    assert_eq!(
-        ps.next_action,
-        NextAction::Attack,
-        "Power Strike declares nextAction=ATTACK"
-    );
-    // And the tag is not universally set — a buff must not drag you into melee.
-    let wind_walk = skills.get(1204, 1).expect("Wind Walk");
-    assert_eq!(
-        wind_walk.next_action,
-        NextAction::None,
-        "a self-buff has no next action"
-    );
-}
-
-/// The behavioural half: a finished `ATTACK` cast has to leave a live attack
-/// intent behind. A parsed tag that never reaches the intent is the failure
-/// this epic keeps finding.
+/// `<nextAction>ATTACK`, `SkillCaster.finishSkill`'s "attack target after skill
+/// use" block: a finished cast leaves the caster attacking its target. Without
+/// it every offensive skill ends the fight.
 #[test]
 fn finishing_a_next_action_cast_starts_the_attack_intent() {
     let (mut world, _db, _l) = cc2_world();
@@ -220,36 +160,8 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     );
 }
 
-/// **Anchor (1170) was doing half its job.** Its own description promises the
-/// body goes "completely rigid for 5 seconds **and** causes paralysis for 5
-/// seconds" — and that second half is an `<endEffects>` block firing
-/// `CallSkill(6091)` when the first stage comes off. Neither the `END` effect
-/// scope nor `CallSkill` existed, so the second stage never happened.
-///
-/// This is the last learnable gap G34's census had left, and it only surfaced
-/// because the S8 gate forced every residual entry to be *examined* rather
-/// than counted.
-#[test]
-fn anchors_second_stage_fires_when_the_first_expires() {
-    let skills = dist::skills();
-    let anchor = skills.get(1170, 1).expect("Anchor");
-    assert_eq!(
-        anchor.end_effects.len(),
-        1,
-        "the <endEffects> block is parsed, not dropped"
-    );
-    assert!(
-        matches!(
-            anchor.end_effects[0],
-            SkillEffect::CallSkill { skill_id: 6091, .. }
-        ),
-        "and it calls Anchor's paralysis stage, got {:?}",
-        anchor.end_effects[0]
-    );
-}
-
-/// The behavioural half: the called skill has to actually land when the first
-/// stage expires.
+/// A `CallSkill` in `<endEffects>` lands when the buff that carries it expires:
+/// Anchor (1170) roots its target for five seconds, then paralyzes it.
 #[test]
 fn an_end_effect_call_skill_lands_on_expiry() {
     let (mut world, _db, _l) = cc2_world();
@@ -284,10 +196,7 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     // lands it once that has run out.
     assert!(!has(&world, 9461), "not before its hit time");
     advance_ticks(&mut world, data::model::ticks::ms_to_ticks(100));
-    assert!(
-        has(&world, 9461),
-        "and its expiry fired the second — the half Anchor was missing"
-    );
+    assert!(has(&world, 9461), "and its expiry fired the second");
 }
 
 /// The `<endEffects>` are those of the level that was cast: each level of

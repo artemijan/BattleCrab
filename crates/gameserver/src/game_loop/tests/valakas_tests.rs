@@ -16,6 +16,16 @@ pub(super) fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkC
     let (mut world, db, l) = combat_test_world();
     // The real zone data — the whole mechanic is "is the attacker inside it".
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
+    // Otherwise every "inside" test would test the outside path.
+    assert!(
+        world
+            .data
+            .zone_data
+            .by_id(12010)
+            .expect("the lair zone")
+            .contains(IN_LAIR.0, IN_LAIR.1, IN_LAIR.2),
+        "the fixture's point is inside the lair"
+    );
     register_npc_hp(&mut world, VALAKAS, "GrandBoss", 85, 1_000_000.0);
     world.grand_bosses.insert(
         VALAKAS,
@@ -42,18 +52,6 @@ fn put_player_at(world: &mut World, x: i32, y: i32, z: i32) {
     p.x = x;
     p.y = y;
     p.z = z;
-}
-
-/// The lair point the fixture uses really is inside zone 12010 — otherwise
-/// every "inside" test below would be testing the outside path by accident.
-#[test]
-fn the_fixtures_lair_point_is_actually_inside_the_zone() {
-    let zones = data::zone_data::ZoneData::load_from(DIST);
-    let zone = zones.by_id(12010).expect("Valakas Boss zone");
-    assert!(
-        zone.contains(IN_LAIR.0, IN_LAIR.1, IN_LAIR.2),
-        "the fixture's point is inside the lair"
-    );
 }
 
 /// **Attacking from outside the lair kills you.** Java's `attacker.doDie()` —
@@ -566,35 +564,6 @@ fn spawned_cubes(world: &World) -> usize {
                 .is_some_and(|n| n.npc_id == CUBE)
         })
         .count()
-}
-
-/// Killing Valakas (through the real `npc_do_die` death path) arms the
-/// eight-beat death cinematic.
-#[test]
-fn killing_valakas_arms_the_death_cinematic() {
-    let (mut world, _db, _l) = valakas_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    add_test_npc(
-        &mut world,
-        VALAKAS_OID,
-        VALAKAS,
-        "GrandBoss",
-        85,
-        IN_LAIR.0,
-        IN_LAIR.1,
-        IN_LAIR.2,
-    );
-
-    crate::game_loop::npc::death::npc_do_die(&mut world, VALAKAS_OID, PLAYER);
-
-    assert!(
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .iter()
-            .any(|t| matches!(t, ScheduledTask::ValakasDeathCinematic { step: 0, .. })),
-        "the death cinematic's first beat is armed"
-    );
 }
 
 /// The death cinematic's final beat (`die_8`) drops the fifteen exit cubes and

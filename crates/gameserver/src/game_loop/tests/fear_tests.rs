@@ -20,8 +20,7 @@ const VICTIM_CID: u32 = 2;
 
 /// A `Fear`-only skill, so the assertions can't be satisfied by some other
 /// effect on the same skill. The real dist skills pair `Fear` with
-/// `BlockControl` (and sometimes `Lethal`); `real_dist_fear_skill_*` below
-/// covers that shape.
+/// `BlockControl` (and sometimes `Lethal`).
 fn fear_skill(id: i32) -> Skill {
     Skill {
         without_action: false,
@@ -394,45 +393,4 @@ fn fear_expiry_returns_the_mob_to_active() {
         NpcIntention::Active,
         "the mob starts thinking again the moment the fear drops"
     );
-}
-
-// ---------------------------------------------------------------------------
-// Real dist data
-// ---------------------------------------------------------------------------
-
-/// The real skills parse to a `Fear` effect alongside the `BlockControl` they
-/// all carry. The pairing is why this was a *quiet* gap: the buff already
-/// landed (icon, duration, `BLOCK_CONTROL`) off `BlockControl` alone, so the
-/// debuff looked like it worked — it just never moved anyone.
-#[test]
-fn real_dist_fear_skills_parse_a_fear_effect() {
-    let skills = dist::skills();
-
-    // Horror 65, Banish Undead 405, Banish Seraph 450, Fear 1092, Curse Fear
-    // 1169, Word of Fear 1272, Mass Curse Fear 1381, Turn Undead 1400 — every
-    // learnable `Fear` instance in this dist.
-    for id in [65, 405, 450, 1092, 1169, 1272, 1381, 1400] {
-        let skill = skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id} loads"));
-        assert!(
-            skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::Fear { ticks: 5 })),
-            "skill {id} carries Fear with Java's hard-coded 5 ticks: {:?}",
-            skill.effects
-        );
-        assert!(
-            skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::BlockControl)),
-            "skill {id} still carries its BlockControl too"
-        );
-        assert!(
-            skill.effect_flags() & model::skill::effect_flag::FEAR != 0,
-            "skill {id} contributes the FEAR flag"
-        );
-    }
 }

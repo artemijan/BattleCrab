@@ -1164,11 +1164,7 @@ fn valakas_and_wyvern_scopes_affect_nobody() {
     let _out = ingame_caster(&mut world, CID, CASTER, 50, 0);
     let (valakas, _b, _far) = spawn_cluster(&mut world);
 
-    let meteor_storm = dist::skills()
-        .get(4690, 1)
-        .cloned()
-        .expect("Valakas Meteor Storm");
-    assert_eq!(meteor_storm.affect_scope, AffectScope::Valakas);
+    let meteor_storm = aoe_skill(4690, AffectScope::Valakas, AffectObject::All, 200);
     assert!(targets_affected(&mut world, valakas, valakas, &meteor_storm).is_empty());
 
     let wyvern_breath = aoe_skill(4289, AffectScope::Wyvern, AffectObject::WyvernObject, 200);

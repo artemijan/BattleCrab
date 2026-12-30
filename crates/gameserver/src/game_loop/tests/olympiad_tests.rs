@@ -575,6 +575,7 @@ fn a_timed_out_match_is_a_draw() {
     for (oid, points) in [(100, 24), (200, 16)] {
         let n = &world.olympiad.nobles[&oid];
         assert_eq!((n.comp_won, n.comp_lost, n.comp_done), (0, 0, 1));
+        assert_eq!(n.comp_drawn, 1);
         assert_eq!(n.points, points);
     }
 }
@@ -1639,20 +1640,6 @@ fn an_expired_round_at_boot_moves_the_weekly_refresh_on() {
 
     assert_eq!(world.olympiad.next_weekly_change, MON_1800 + 2 * MS_PER_DAY);
     assert_eq!(world.olympiad.olympiad_end, MON_1800 + 10 * MS_PER_DAY);
-}
-
-/// J (not copied): Java's fought-out tie never counts `competitions_drawn`.
-/// The port counts it for both.
-#[test]
-fn a_fought_tie_counts_a_draw() {
-    let (mut world, _tx, _db, _l) = test_world();
-    stage_match(&mut world, 100, 200, 30, 20);
-
-    run_to_verdict(&mut world);
-
-    for oid in [100, 200] {
-        assert_eq!(world.olympiad.nobles[&oid].comp_drawn, 1);
-    }
 }
 
 /// `Hero.claimHero` pays the clan only from clan level 5.

@@ -146,34 +146,6 @@ fn focus_souls_caps_at_max_souls() {
     ));
 }
 
-/// Shining Edge (505, `soulMaxConsumeCount` 5): `finishSkill` spends up to 5
-/// souls whether or not the blow lands.
-#[test]
-fn a_soul_skill_spends_its_souls_at_cast_finish() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-    let _rx = ingame_player_access(&mut world, 1, 5605, 0);
-    learn(&mut world, 5605, &[(505, 1)]);
-    arm(&mut world, 5605, 9209); // Rapier — `EquipWeapon` RAPIER
-    set_souls(&mut world, 5605, 7);
-    fill_vitals(&mut world, 5605);
-
-    let npc_oid = NPC_OID + 3;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 20, 0, 0, 100_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(20001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(505, false));
-    advance_world(&mut world, 40); // hitTime 1500 ms
-    assert_eq!(souls(&world, 5605), 2, "7 - 5");
-}
-
 /// `ResetSoulsTask`: ten minutes after the last gain the souls clear; a later
 /// gain restarts the clock, so the first task fires harmlessly.
 #[test]

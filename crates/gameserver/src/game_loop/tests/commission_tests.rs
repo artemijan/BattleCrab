@@ -516,21 +516,22 @@ fn the_search_filters_by_category_grade_and_name() {
     assert_eq!(search(&mut f, 0, 0, 1, ""), none);
 }
 
+/// `commission_item_type_id` is a hand-made copy of Java's `CommissionItemType`,
+/// and a name it lacks files the item under "other" without a word. Java's
+/// `getEnum` would refuse the item, so every name the items use has to be in it.
 #[test]
 fn every_commission_item_type_in_the_dist_is_known() {
     let dir = std::path::Path::new(data::DIST_GAME).join("data/stats/items");
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+    let mut names = std::collections::BTreeSet::new();
+    for path in data::xml::xml_files_in(dir) {
+        let text = std::fs::read_to_string(path).unwrap();
         for part in text.split("name=\"commissionItemType\" val=\"").skip(1) {
-            let name = part.split('"').next().unwrap();
-            assert!(
-                data::item_data::kinds::commission_item_type_id(name).is_some(),
-                "{name}"
-            );
+            names.insert(part.split('"').next().unwrap().to_string());
         }
     }
-    let ore = data::dist::items_owned();
-    assert_eq!(ore.get(ORE).unwrap().commission_item_type, 59);
+    assert!(names.len() > 1, "the scan found the types");
+    names.retain(|name| data::item_data::kinds::commission_item_type_id(name).is_none());
+    assert!(names.is_empty(), "unknown types: {names:?}");
 }
 
 #[test]

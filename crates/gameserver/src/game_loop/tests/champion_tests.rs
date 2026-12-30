@@ -520,23 +520,43 @@ fn champion_passive_stops_the_aggro_scan() {
 // Config-level reward behaviour
 // ---------------------------------------------------------------------------
 
-/// `Attackable.useVitalityRate()` — the gate that decides whether a champion
-/// kill charges vitality and pays PA points at all.
+/// `Attackable.useVitalityRate()` on a real kill: an ordinary mob always
+/// charges vitality, a champion only under `ChampionEnableVitality`, and then
+/// for its multiplied exp.
 #[test]
 fn a_champion_kill_skips_vitality_unless_the_flag_is_set() {
-    let cfg = champion_on();
-    assert!(
-        cfg.uses_vitality_rate(false),
-        "an ordinary kill always consumes vitality"
-    );
-    assert!(
-        !cfg.uses_vitality_rate(true),
-        "ChampionEnableVitality = False → a champion kill does not"
-    );
-
-    let mut with_vitality = champion_on();
-    with_vitality.enable_vitality = true;
-    assert!(with_vitality.uses_vitality_rate(true));
+    // The fixture mob pays 2000 exp: 2 points, 20 for a champion's tenfold.
+    for (champion, flag, cost, why) in [
+        (false, false, 2, "an ordinary kill always consumes"),
+        (true, false, 0, "a champion does not, with the flag off"),
+        (true, true, 20, "and does with it on"),
+    ] {
+        let (mut world, _db, _l) = combat_test_world();
+        let _out = ingame_caster(&mut world, KILLER_CID, KILLER, 0, 0);
+        world.cfg.character.enable_vitality = true;
+        world.cfg.rates.rate_xp = 1.0;
+        world.cfg.rates.rate_vitality_lost = 1.0;
+        world.cfg.champion = ChampionConfig {
+            enable_vitality: flag,
+            reward_items: Vec::new(),
+            ..champion_on()
+        };
+        world
+            .objects
+            .get_component_mut::<Player>(&KILLER)
+            .unwrap()
+            .vitality_points = 10_000;
+        add_test_npc(&mut world, MOB, 40001, "Monster", 5, 30, 0, 0);
+        world
+            .objects
+            .get_component_mut::<Npc>(&MOB)
+            .unwrap()
+            .champion = champion;
+        // Exp is shared by damage dealt.
+        add_hate(&mut world, MOB, KILLER, 100.0, 100.0);
+        slay(&mut world, KILLER, MOB);
+        assert_eq!(vitality_of(&world, KILLER), 10_000 - cost, "{why}");
+    }
 }
 
 // ---------------------------------------------------------------------------

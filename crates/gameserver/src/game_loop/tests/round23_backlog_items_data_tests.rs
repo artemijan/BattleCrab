@@ -162,11 +162,40 @@ fn an_npc_drop_keeps_its_stamp() {
     assert_eq!(stamp, -1, "a protected player drop");
 }
 
-/// Arrows and bolts are worn by use, so double-clicking them equips.
+/// Double-clicking arrows or bolts puts them in the left hand; other etc items
+/// stay in the bag, even one that names a body part (a coupon for it).
 #[test]
 fn arrows_are_worn_by_use() {
-    let items = dist::items();
-    assert!(items.get(17).unwrap().is_worn_by_use(), "Wooden Arrow");
+    use data::item_data::kinds::EtcItemType;
+    use data::item_data::{SLOT_L_HAND, SLOT_NONE};
+    use data::model::inventory::PaperdollSlot;
+    for (item_id, etc_item_type, body_part, worn) in [
+        (999_001, EtcItemType::Arrow, SLOT_L_HAND, true),
+        (999_002, EtcItemType::Bolt, SLOT_L_HAND, true),
+        (999_003, EtcItemType::Arrow, SLOT_NONE, false),
+        (999_004, EtcItemType::Other, SLOT_L_HAND, false),
+    ] {
+        let (mut world, _rx) = items_world();
+        world
+            .data
+            .item_data
+            .insert_for_test(data::item_data::template::ItemTemplate {
+                item_id,
+                etc_item_type,
+                body_part,
+                is_stackable: true,
+                ..data::item_data::template::ItemTemplate::for_test()
+            });
+        inventory::add_inventory_item(&mut world, PLAYER, item_id, 10).unwrap();
+        let oid = item_oid(&world, PLAYER, item_id);
+        on_packet(&mut world, 1, use_item_packet(oid));
+        let left_hand = world
+            .objects
+            .get_component::<Inventory>(&PLAYER)
+            .unwrap()
+            .paperdoll_item_id(PaperdollSlot::LHand);
+        assert_eq!(left_hand, if worn { item_id } else { 0 }, "item {item_id}");
+    }
 }
 
 /// `WeaponType.ETC` is its own type with its own trait, not FIST's.
@@ -174,7 +203,6 @@ fn arrows_are_worn_by_use() {
 fn etc_weapons_keep_their_type() {
     use data::item_data::kinds::WeaponType;
     assert_eq!(WeaponType::from_name("ETC"), WeaponType::Etc);
-    assert_eq!(dist::items().weapon_type(11817), WeaponType::Etc);
 }
 
 /// `Inventory.restore`: a non-hero's worn hero item comes back in the bag;
@@ -197,27 +225,4 @@ fn a_non_hero_s_hero_item_is_unworn_at_login() {
     world.olympiad.heroes.push((PLAYER, 88));
     world.olympiad.claimed_heroes.insert(PLAYER);
     assert_eq!(locations_after_restore(&world), ["PAPERDOLL", "PAPERDOLL"]);
-}
-
-/// Item 48133 is defined twice; the agathion of `48100-48199.xml` is kept,
-/// not the bracelet copy of `48100-48999.xml`.
-#[test]
-fn the_duplicate_item_is_the_agathion() {
-    let t = dist::items().get(48133).unwrap();
-    assert_eq!(t.body_part, data::item_data::SLOT_AGATHION);
-}
-
-/// Every clan-hall door names a door DoorData has.
-#[test]
-fn clan_hall_doors_exist() {
-    let data = dist::game_data();
-    for hall in data.clan_halls.values() {
-        for door in &hall.doors {
-            assert!(
-                data.door_data.get(*door).is_some(),
-                "hall {} door {door}",
-                hall.id
-            );
-        }
-    }
 }

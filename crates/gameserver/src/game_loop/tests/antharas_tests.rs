@@ -877,26 +877,6 @@ fn the_heart_serves_the_refusal_htmls() {
     );
 }
 
-/// The Teleportation Cubic sends a player to the Giran side.
-#[test]
-fn the_cubic_teleports_out() {
-    let (mut world, _db, _l) = gate_world();
-    let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
-
-    crate::game_loop::npc::bosses::antharas::teleport_out(&mut world, LEADER);
-    let pos = world
-        .objects
-        .get_component::<Position>(&LEADER)
-        .copied()
-        .unwrap();
-    assert!(
-        (79800..=80400).contains(&pos.x)
-            && (151200..=152300).contains(&pos.y)
-            && (pos.z - -3534).abs() < 100,
-        "out to Giran: {pos:?}"
-    );
-}
-
 /// The status-model fix: a killed Antharas stores DEAD as **3** (not the
 /// two-state 1, which the four-state ladder reads as WAITING), entry refuses
 /// it as BossDead, and the boot branch still recognises 3 as dead — an
@@ -1143,7 +1123,9 @@ fn the_death_cube_teleports_out_through_the_router() {
         .copied()
         .unwrap();
     assert!(
-        (79800..=80400).contains(&pos.x) && (151200..=152300).contains(&pos.y),
+        (79800..=80400).contains(&pos.x)
+            && (151200..=152300).contains(&pos.y)
+            && (pos.z - -3534).abs() < 100,
         "the death cube teleported the player out: {pos:?}"
     );
 }

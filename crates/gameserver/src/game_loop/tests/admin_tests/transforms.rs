@@ -356,23 +356,48 @@ fn transform_skills_never_persist() {
     assert!(book.0.contains_key(&1177), "learned skill survives restore");
 }
 
+/// A made-up stance, a skill a tree teaches too and a skill only it grants.
+const STANCE: i32 = 9010;
+const SHARED: i32 = 9301;
+const STANCE_ONLY: i32 = 9302;
+
+/// The data of [`STANCE`] after `GameData::load_from` has consulted the skill
+/// trees, which teach [`SHARED`].
+fn stance_data(name: &str) -> data::TransformData {
+    let body = format!(
+        r#"<skills><skill id="{SHARED}" level="3" /><skill id="{STANCE_ONLY}" level="2" /></skills>
+        <additionalSkills>
+            <skill id="{SHARED}" level="19" minLevel="44" />
+            <skill id="{SHARED}" level="25" minLevel="60" />
+        </additionalSkills>"#
+    );
+    let xml = format!(
+        r#"<list><transform id="{STANCE}" type="MODE_CHANGE">
+            <Male>{body}</Male><Female>{body}</Female>
+        </transform></list>"#
+    );
+    let mut transforms = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
+        name,
+        data::transform_data::TRANSFORM_DIR,
+        &xml,
+        data::TransformData::load_from,
+    );
+    assert!(transforms.is_transform_skill(SHARED));
+    transforms.forget_learnable(&std::collections::BTreeSet::from([SHARED]));
+    transforms
+}
+
 /// Round 8: a learned skill that shares its id with a transform skill is kept.
 /// Java holds transform skills apart (`Player._transformSkills`); the port
 /// overrides the book entry and remembers the learned level
-/// (`TransformGrantedSkills`). A Paladin with Aggression 28 at level 30 who
-/// enters Vanguard (312) at level 50 fights with the stance's Aggression, saves
-/// her own 30, and has it back on leaving the stance; a stance skill she never
-/// learned (Full Swing 814) leaves with the stance and is never saved.
+/// (`TransformGrantedSkills`). In the stance the player fights with the
+/// stance's level, saves her own, and has it back on leaving; a skill only the
+/// stance grants leaves with it and is never saved.
 #[test]
 fn a_learned_skill_shared_with_a_transform_survives_it() {
     use data::model::components::skills::TransformGrantedSkills;
     let (mut world, ..) = admin_world();
-    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
-    // What `GameData::load_from` does with the real trees, which teach 28.
-    world
-        .data
-        .transforms
-        .forget_learnable(&std::collections::BTreeSet::from([28]));
+    world.data.transforms = stance_data("stance_shared_skill").into();
     let mut rx = ingame_player_access(&mut world, 1, 8947, 0);
     drain(&mut rx);
     world
@@ -385,38 +410,16 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
         .get_component_mut::<SkillBook>(&8947)
         .unwrap()
         .0
-        .insert(28, 30);
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&8947)
-        .unwrap()
-        .0
-        .remove(&814);
+        .insert(SHARED, 30);
 
-    let female = world
-        .objects
-        .get_component::<Player>(&8947)
-        .unwrap()
-        .is_female;
-    let stance_level = world
-        .data
-        .transforms
-        .get(312)
-        .unwrap()
-        .template(female)
-        .skills_at(50)
-        .filter(|&(id, _)| id == 28)
-        .last()
-        .map(|(_, lvl)| lvl)
-        .unwrap();
-    crate::game_loop::admin::transforms::apply_transform_state(&mut world, 8947, 312, true);
+    crate::game_loop::admin::transforms::apply_transform_state(&mut world, 8947, STANCE, true);
     let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
     assert_eq!(
-        book.0.get(&28),
-        Some(&stance_level),
-        "the stance's Aggression"
+        book.0.get(&SHARED),
+        Some(&19),
+        "the stance's level for a level 50 player"
     );
-    assert!(book.0.contains_key(&814), "Full Swing granted");
+    assert_eq!(book.0.get(&STANCE_ONLY), Some(&2), "granted");
 
     let save = build_save_data(&world, 8947).expect("save data");
     let saved = |id: i32| {
@@ -425,45 +428,43 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
             .find(|&&(sid, _, _)| sid == id)
             .map(|&(_, l, _)| l)
     };
-    assert_eq!(saved(28), Some(30), "the learned level is what gets stored");
     assert_eq!(
-        saved(814),
+        saved(SHARED),
+        Some(30),
+        "the learned level is what gets stored"
+    );
+    assert_eq!(
+        saved(STANCE_ONLY),
         None,
         "a skill only the stance gave is not stored"
     );
 
     crate::game_loop::admin::transforms::remove_transform_state(&mut world, 8947);
     let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
-    assert_eq!(book.0.get(&28), Some(&30), "learned Aggression is back");
+    assert_eq!(book.0.get(&SHARED), Some(&30), "the learned level is back");
     assert!(
-        !book.0.contains_key(&814),
-        "Full Swing leaves with the stance"
+        !book.0.contains_key(&STANCE_ONLY),
+        "the stance's skill leaves with it"
     );
     assert!(!world.objects.has_component::<TransformGrantedSkills>(&8947));
 }
 
-/// Round 8: once the skill trees have been consulted
-/// (`TransformData::forget_learnable`, run by `GameData::load_from`), the
-/// login filter drops only skills no tree teaches: a stale Dissonance 5437 row
-/// goes, a learned Aggression 28 row stays though the knight stances grant 28.
+/// Round 8: the login filter drops only skills no tree teaches: a stale row of
+/// a skill only the form grants goes, a learned row stays though the form
+/// grants that skill too.
 #[test]
 fn login_drops_only_transform_only_rows() {
     let (mut world, ..) = admin_world();
-    let mut transforms = data::TransformData::load_from(data::DIST_GAME);
-    assert!(transforms.is_transform_skill(28));
-    transforms.forget_learnable(&std::collections::BTreeSet::from([28]));
-    assert!(!transforms.is_transform_skill(28));
-    assert!(transforms.is_transform_skill(5437));
-    world.data.transforms = transforms.into();
+    world.data.transforms = stance_data("stance_login_rows").into();
     let mut chr = dummy_char(8948, "Knight");
-    chr.skills = vec![(28, 30, 0), (5437, 2, 0)];
+    chr.skills = vec![(SHARED, 30, 0), (STANCE_ONLY, 2, 0)];
     crate::game_loop::client::lobby::enter_world::spawn_into(
         Player::from_char(&world.data, &chr),
         &mut world,
     );
     let book = world.objects.get_component::<SkillBook>(&8948).unwrap();
-    assert_eq!(book.0.get(&28), Some(&30));
-    assert!(!book.0.contains_key(&5437));
+    assert_eq!(book.0.get(&SHARED), Some(&30));
+    assert!(!book.0.contains_key(&STANCE_ONLY));
 }
 
 /// Every `ExBasicActionList` (0xFE 0x60 00) in `pkts`, decoded back to its id
@@ -544,110 +545,82 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
 
 /// Java `IStatFunction.calcWeaponBaseValue`: the transform's `<base>` values
 /// replace the equipped weapon's for every form *except* `COMBAT` and
-/// `MODE_CHANGE`, which keep the weapon. Both forms a player can enter on this
-/// dist are on the transform-wins side of that line (105 = NON_COMBAT,
-/// 20008 = RIDING_MODE).
+/// `MODE_CHANGE`, which keep the weapon.
 #[test]
 fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
+    const WEAPON: i32 = 41_320;
+    const NON_COMBAT: i32 = 9011;
+    const COMBAT: i32 = 9012;
     let (mut world, ..) = admin_world();
-    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
-    world.data.skill_data = dist::skills_owned();
-    // The fixture's single synthetic class template does not cover the test
-    // player's class, so `recalculate_stats` would fall back to
-    // `PlayerTemplate::default()` — every class base 0, which makes a ratio
-    // assertion meaningless. Load the real templates.
-    world.data.player_templates = dist::player_templates_owned();
-
-    let non_combat = world.data.transforms.get(105).expect("105 loaded");
-    assert!(
-        !non_combat.kind.weapon_overrides_base(),
-        "105 is NON_COMBAT — the transform's base wins"
-    );
-    let tf_p_atk = non_combat
-        .template(false)
-        .base
-        .as_ref()
-        .and_then(|b| b.p_atk)
-        .expect("105 carries <base pAtk=…>");
-
-    // A COMBAT form is the control: Java hands the weapon branch back to it.
-    let combat = world.data.transforms.get(1).expect("1 loaded");
-    assert!(
-        combat.kind.weapon_overrides_base(),
-        "transform 1 is COMBAT — the weapon wins"
-    );
+    for (id, kind, level_mod) in [(NON_COMBAT, "NON_COMBAT", 2.0), (COMBAT, "COMBAT", 1.5)] {
+        let body = format!(
+            r#"<common><base pAtk="7" /></common>
+            <levels><level val="1" levelMod="{level_mod}" /></levels>"#
+        );
+        world.data.transforms.insert_xml_for_test(&format!(
+            r#"<list><transform id="{id}" type="{kind}">
+                <Male>{body}</Male><Female>{body}</Female>
+            </transform></list>"#
+        ));
+    }
+    world
+        .data
+        .item_data
+        .insert_for_test(data::item_data::template::ItemTemplate {
+            item_id: WEAPON,
+            kind: data::item_data::kinds::ItemKind::Weapon,
+            body_part: data::item_data::SLOT_R_HAND,
+            ..data::item_data::template::ItemTemplate::for_test()
+        });
+    world
+        .data
+        .item_data
+        .insert_stats_for_test(WEAPON, vec![(Stat::PhysicalAttack, 40.0)]);
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8932, 100);
+    let row = item_row(
+        90_000,
+        WEAPON,
+        1,
+        data::model::inventory::PaperdollSlot::RHand,
+    );
+    world
+        .objects
+        .add_components(&8932, Inventory::from_rows(&[row]));
     // Java's `//transform` needs a player target (no self fallback).
     world.objects.add_components(&8932, TargetRef(Some(8932)));
     drain(&mut gm_rx);
-    let naked_p_atk = world
-        .objects
-        .get_component::<CombatStats>(&8932)
-        .unwrap()
-        .p_atk;
-    // The finalizer is `base * STR bonus * levelMod` and only `base` moves, so
-    // the expected total scales by exactly the ratio of the two bases. Deriving
-    // it from the class template keeps the assertion honest whichever way the
-    // numbers happen to fall.
-    let class_base_p_atk = {
-        let (class_id, base_class_id) = {
-            let p = world.objects.get_component::<Player>(&8932).unwrap();
-            (p.class_id, p.base_class_id)
-        };
-        // The same lookup `recalculate_stats` does, fallback included.
-        world
-            .data
-            .player_templates
-            .get(class_id)
-            .or_else(|| world.data.player_templates.get(base_class_id))
-            .expect("class template loaded")
-            .base_p_atk as f64
-    };
-    assert!(
-        class_base_p_atk > 0.0 && class_base_p_atk != tf_p_atk,
-        "the two bases must differ, or this test proves nothing \
-         (class {class_base_p_atk}, transform {tf_p_atk})"
-    );
 
-    on_packet(&mut world, 1, build_admin("transform 105"));
-    let transformed = world
-        .objects
-        .get_component::<CombatStats>(&8932)
-        .unwrap()
-        .p_atk;
-    // And the level modifier: 105 has no `<levels>`, so Java's
-    // `Transform.getLevelMod` gives 1 in place of `(level + 89) / 100`.
-    let level = world.objects.get_component::<Player>(&8932).unwrap().level;
-    let lm = |tf| world.data.transforms.level_mod(tf, false, level);
-    let expected = naked_p_atk * tf_p_atk / class_base_p_atk * lm(105) / lm(0);
-    assert!(
-        (transformed - expected).abs() < 1e-6,
-        "the NON_COMBAT form's <base pAtk={tf_p_atk}> displaces the class base \
-         {class_base_p_atk}: expected {expected}, got {transformed}"
-    );
-
-    on_packet(&mut world, 1, build_admin("untransform"));
-    assert_eq!(
-        world
+    // The test world has no stat bonus tables, so p.atk is the base times the
+    // level modifier: `(level + 89) / 100` untransformed, else the form's own.
+    for (command, expected, why) in [
+        (
+            format!("transform {NON_COMBAT}"),
+            7.0 * 2.0,
+            "the form's <base> displaces the weapon",
+        ),
+        (
+            "untransform".to_string(),
+            40.0 * 0.9,
+            "the weapon is back with the player's own form",
+        ),
+        (
+            format!("transform {COMBAT}"),
+            40.0 * 1.5,
+            "a COMBAT form ignores <base> and keeps the weapon",
+        ),
+    ] {
+        on_packet(&mut world, 1, build_admin(&command));
+        let p_atk = world
             .objects
             .get_component::<CombatStats>(&8932)
             .unwrap()
-            .p_atk,
-        naked_p_atk,
-        "reverting restores the untransformed base"
-    );
-
-    on_packet(&mut world, 1, build_admin("transform 1"));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<CombatStats>(&8932)
-            .unwrap()
-            .p_atk,
-        naked_p_atk,
-        "a COMBAT form ignores <base> and keeps the weapon/class value"
-    );
+            .p_atk;
+        assert!(
+            (p_atk - expected).abs() < 1e-6,
+            "{why}: expected {expected}, got {p_atk}"
+        );
+    }
 }
 
 /// `//untransform` is `stopTransformation(true)`: the transforming buff

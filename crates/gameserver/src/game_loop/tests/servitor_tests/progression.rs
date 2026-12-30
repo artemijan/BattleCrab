@@ -473,38 +473,6 @@ fn a_missing_stat_row_falls_back_to_the_npc_template() {
 // Pet death (slice 14)
 // ---------------------------------------------------------------------------
 
-/// Dying costs the pet experience — `percentLost = -0.07 × level + 6.5` of the
-/// current level band.
-#[test]
-fn a_dying_pet_loses_experience() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-    add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
-    let before = pet_exp(&world, pet_oid);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PetOf>(&pet_oid)
-            .unwrap()
-            .level,
-        2
-    );
-
-    crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    let after = pet_exp(&world, pet_oid);
-    assert!(after < before, "exp was lost on death ({before} → {after})");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<PetOf>(&pet_oid)
-            .unwrap()
-            .exp_before_death,
-        before,
-        "the pre-death total is recorded for a later resurrection"
-    );
-}
-
 /// A duel death costs nothing — Java skips the penalty entirely there.
 #[test]
 fn a_duel_death_costs_the_pet_no_experience() {

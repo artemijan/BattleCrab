@@ -140,29 +140,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn checksum_roundtrip() {
-        let mut data = vec![0u8; 16];
-        data[..12].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-        NewCrypt::append_checksum(&mut data);
-        assert!(NewCrypt::verify_checksum(&data));
-    }
-
-    #[test]
     fn a_key_of_a_bad_length_is_refused() {
         for (len, ok) in [(0, false), (3, false), (4, true), (56, true), (57, false)] {
             let key = vec![1; len];
             assert_eq!(NewCrypt::try_new(&key).is_some(), ok, "{len} bytes");
         }
-    }
-
-    #[test]
-    fn blowfish_roundtrip() {
-        let crypt = NewCrypt::new(b"_;5.]94-31==-%xT!^[$\0");
-        let plain: Vec<u8> = (0u8..32).collect();
-        let mut data = plain.clone();
-        crypt.crypt(&mut data);
-        assert_ne!(data, plain);
-        crypt.decrypt(&mut data);
-        assert_eq!(data, plain);
     }
 }

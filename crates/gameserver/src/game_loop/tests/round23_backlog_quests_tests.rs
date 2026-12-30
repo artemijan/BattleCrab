@@ -136,16 +136,24 @@ fn reconnaissance_event_without_a_quest_shows_the_no_quest_page() {
     assert!(page.contains(NO_QUEST), "{page}");
 }
 
-/// 468's level refusal names a page the datapack lacks: as in Java, nothing
-/// is shown.
+/// 468's level refusal names `32892-00a.html`, which the datapack lacks: as in
+/// Java a missing page shows nothing, not even the no-quest page.
 #[test]
 fn mysterious_scent_level_refusal_shows_nothing() {
     const Q468: &str = "Q00468_BeLostInTheMysteriousScent";
     let (mut world, mut rx) = ti_world(85);
     let selina = npc_here(&mut world, 33032);
-    drain(&mut rx);
-    talk(&mut world, selina, Q468);
-    let page = any_html(&mut rx);
-    assert!(!page.contains(NO_QUEST), "{page}");
-    assert!(page.is_empty(), "{page}");
+    let no_quest = ("data/html/noquest.htm", "<html>no quest</html>");
+    let refusal = format!("data/scripts/quests/{Q468}/32892-00a.html");
+    let mut answer = |files: &[(&str, &str)]| {
+        super::misc_tests::with_datapack_root("scent", files, |root| {
+            world.data.root = root.to_string();
+            drain(&mut rx);
+            talk(&mut world, selina, Q468);
+            any_html(&mut rx)
+        })
+    };
+    assert_eq!(answer(&[no_quest]), "", "the page is missing");
+    let too_low = "<html>too low</html>";
+    assert_eq!(answer(&[no_quest, (refusal.as_str(), too_low)]), too_low);
 }

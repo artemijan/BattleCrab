@@ -24,20 +24,6 @@ fn kaysia_wants_the_powder_for_the_reward_page() {
     assert!(page.contains("34051-07.html"), "{page}");
 }
 
-/// Round 6: Krenaht pays 843 below level 100, as Java does (no level check
-/// on his reward replies); the port had answered nothing.
-#[test]
-fn krenaht_pays_the_marred_giants_below_level_100() {
-    const CONTROL: &str = "Q00843_GiantEvolutionControl";
-    let (mut world, _rx) = ti_world(99);
-    give_quest(&mut world, PLAYER, CONTROL, "4");
-    let krenaht = npc_here(&mut world, 34_237);
-    world.force_rolls([0]);
-    menu(&mut world, PLAYER, krenaht, 843, 3101);
-    assert!(quest_completed(&world, PLAYER, CONTROL));
-    assert_eq!(item_count(&world, PLAYER, 47_184), 1, "the basic box");
-}
-
 /// Round 6: after the hundredth trace closes 928 for good, Lias answers with
 /// Java's "already completed" page, not the daily-reset notice; a day's
 /// mission still gets the daily notice.

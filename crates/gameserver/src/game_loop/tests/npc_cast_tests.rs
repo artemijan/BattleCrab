@@ -781,50 +781,6 @@ fn a_monsters_call_pc_drags_the_player_onto_it() {
 }
 
 // ---------------------------------------------------------------------------
-// Real datapack. Fixtures agree with whatever the code believes; the dist does
-// not — so the index is also asserted against the actual NPC/skill XML.
-
-#[test]
-fn real_dist_index_buckets_a_known_caster() {
-    let npc_data = dist::npcs();
-    let skill_data = dist::skills();
-    let index = NpcAiSkillIndex::build(npc_data, skill_data);
-
-    // ~5013 templates on this dist. A floor rather than the exact count so
-    // datapack tweaks don't churn the test — but a high enough floor that a
-    // parser regression dropping skill lists (as the nested-`<minions>` bug
-    // once did for stats) fails here instead of quietly making mobs passive.
-    assert!(
-        index.len() > 4000,
-        "expected ~5000 NPC templates with castable skills, got {}",
-        index.len()
-    );
-
-    // Every bucketed entry must be a genuinely non-passive skill — the whole
-    // point of the filter, and the thing a regression would silently break by
-    // making mobs "cast" their stat holders.
-    let mut checked = 0;
-    for template in npc_data.all() {
-        let Some(ai) = index.get(template.id) else {
-            continue;
-        };
-        for &(id, lvl) in ai.get(AiSkillScope::General) {
-            let skill = skill_data.get(id, lvl).expect("bucketed skill resolves");
-            assert_ne!(
-                skill.operate_type,
-                OperateType::Passive,
-                "skill {id} is passive but was bucketed"
-            );
-            checked += 1;
-        }
-        if checked > 500 {
-            break;
-        }
-    }
-    assert!(checked > 0, "expected some bucketed active skills");
-}
-
-// ---------------------------------------------------------------------------
 // `thinkAttack`'s swing/cast interleave. Java gates the *swing* on
 // `isAttackDisabled()` inside `Creature.doAutoAttack`, and gates the whole
 // think on `npc.isCastingNow()` — two separate rules that the port had

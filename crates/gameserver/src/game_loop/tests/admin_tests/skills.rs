@@ -262,13 +262,26 @@ fn admin_getbuffs_lists_active_buffs() {
     );
 }
 
+/// A named two-minute stat buff for `//buff`, in a slot of its own.
+fn gm_buff(id: i32) -> Skill {
+    Skill {
+        id,
+        name: format!("Buff {id}"),
+        abnormal_time: 120,
+        abnormal_type: format!("TEST_{id}"),
+        effects: vec![model::skill::effects::SkillEffect::StatModifier(
+            test_stat_modifier_effect(),
+        )],
+        ..Default::default()
+    }
+}
+
 /// `//getbuffs` pages at 7 skills (Java `AdminBuffs.PAGE_LIMIT`),
 /// and the pager links carry the target's name so a page button works even when
 /// the window was opened off a selection.
 #[test]
 fn admin_getbuffs_pages_at_seven() {
     let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
     world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8402, 100);
     drain(&mut gm_rx);
@@ -278,7 +291,8 @@ fn admin_getbuffs_pages_at_seven() {
         .add_components(&8402, model::components::combat::TargetRef(Some(8402)));
 
     // Eight buffs → two pages.
-    for id in [1068, 1204, 1085, 1077, 1086, 1040, 1035, 1036] {
+    for id in 9601..=9608 {
+        world.data.skill_data.insert_for_test(gm_buff(id));
         on_packet(&mut world, 1, build_admin(&format!("buff {id} 1")));
     }
     drain(&mut gm_rx);
@@ -299,8 +313,7 @@ fn admin_getbuffs_pages_at_seven() {
         "a pager appears past one page"
     );
 
-    // Page two holds the remainder. The link the pager builds is what a GM
-    // would click, so drive it rather than a hand-made command.
+    // Page two holds the remainder.
     let second = page(&mut world, &mut gm_rx, "getbuffs P8402 1");
     assert_eq!(rows(&second), 1, "page two holds the eighth: {second}");
 }
@@ -311,17 +324,20 @@ fn admin_getbuffs_pages_at_seven() {
 #[test]
 fn admin_viewskilleffects_lists_the_effects() {
     let (mut world, ..) = admin_world();
-    world.data.skill_data = dist::skills_owned();
+    world.data.skill_data.insert_for_test(Skill {
+        effect_names: vec!["PhysicalAttack".into(), "Speed".into()],
+        ..gm_buff(9609)
+    });
     world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8403, 100);
     // `//buff` needs a creature target; the GM targets itself.
     world
         .objects
         .add_components(&8403, model::components::combat::TargetRef(Some(8403)));
-    on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
+    on_packet(&mut world, 1, build_admin("buff 9609 1"));
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("viewskilleffects 8403 1068 1"));
+    on_packet(&mut world, 1, build_admin("viewskilleffects 8403 9609 1"));
     let html = drain(&mut gm_rx)
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -330,14 +346,16 @@ fn admin_viewskilleffects_lists_the_effects() {
         !html.contains("My text is missing"),
         "getbuff_effects.htm found"
     );
-    assert!(
-        html.contains("Lv. 1 (PhysicalAttack)"),
-        "the effect row: {html}"
-    );
-    assert!(html.contains("admin_stopbuff 8403 1068"));
+    for effect in ["PhysicalAttack", "Speed"] {
+        assert!(
+            html.contains(&format!("Buff 9609 Lv. 1 ({effect})")),
+            "the {effect} row: {html}"
+        );
+    }
+    assert!(html.contains("admin_stopbuff 8403 9609"));
 
     // An unknown object id is refused with Java's line.
-    on_packet(&mut world, 1, build_admin("viewskilleffects 999 1068 1"));
+    on_packet(&mut world, 1, build_admin("viewskilleffects 999 9609 1"));
     let pkts = drain(&mut gm_rx);
     assert!(pkts.iter().all(|p| decode_npc_html(p).is_none()));
 }

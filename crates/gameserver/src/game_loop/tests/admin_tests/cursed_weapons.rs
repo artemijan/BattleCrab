@@ -3,33 +3,49 @@
 
 use super::*;
 
-/// `//cw_info` lists both cursed weapons; `//cw_add` activates one on the GM
+/// `//cw_info` lists the cursed weapons; `//cw_add` activates one on the GM
 /// (item + karma swap + cursed-weapon flag + DB persist + world announce);
 /// `//cw_remove` reverses it. Port of `AdminCursedWeapons`.
 #[test]
 fn admin_cursed_weapons_info_add_remove() {
-    const ROOT: &str = data::DIST_GAME;
+    const BLADE: i32 = 48190;
     let (mut world, _db_tx, mut db_rx, _link) = admin_world();
-    world.data.root = ROOT.to_string();
-    // Boot-equivalent: load config, then build the runtime list (as net.rs does).
-    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData {
+        weapons: vec![model::cursed_weapon::CursedWeapon {
+            item_id: BLADE,
+            skill_id: 48191,
+            name: "Made-up Blade".into(),
+            disappear_chance: 0,
+            drop_rate: 0,
+            duration: 300,
+            duration_lost: 0,
+            stage_kills: 10,
+            skill_max_level: 1,
+            is_activated: false,
+            is_dropped: false,
+            player_id: 0,
+            player_reputation: 0,
+            player_pk_kills: 0,
+            nb_kills: 0,
+            end_time: 0,
+            dropped_item_oid: 0,
+        }],
+    }
+    .into();
+    // As at boot: the runtime list is built from the config.
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
-    assert_eq!(
-        world.cursed_weapons.len(),
-        2,
-        "Zariche + Akamanah loaded from XML"
-    );
 
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 7001, 100);
     drain(&mut rx);
-    let original_rep = world
+    let original_rep = -120;
+    world
         .objects
-        .get_component::<Player>(&7001)
+        .get_component_mut::<Player>(&7001)
         .unwrap()
-        .reputation;
+        .reputation = original_rep;
 
-    // //cw_info — both weapons inactive.
+    // //cw_info — the weapon is nowhere.
     on_packet(
         &mut world,
         1,
@@ -40,16 +56,15 @@ fn admin_cursed_weapons_info_add_remove() {
         .filter_map(|p| sysmsg_text(p))
         .collect();
     assert!(
-        info.iter()
-            .any(|t| t.contains("Demonic Sword Zariche (8190)")),
-        "lists Zariche"
+        info.iter().any(|t| t.contains("Made-up Blade (48190)")),
+        "lists it by name and id"
     );
     assert!(
         info.iter().any(|t| t.contains("Don't exist in the world.")),
         "inactive status"
     );
 
-    // //cw_add 8190 — Java marks it confirmDlg, so it prompts first; the "yes"
+    // //cw_add 48190 — Java marks it confirmDlg, so it prompts first; the "yes"
     // reply then activates it on the GM (no target).
     drain_db(&mut db_rx);
     on_packet(
@@ -57,7 +72,7 @@ fn admin_cursed_weapons_info_add_remove() {
         1,
         [
             vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_add 8190"),
+            build_cmd_body("cw_add 48190"),
         ]
         .concat(),
     );
@@ -81,7 +96,7 @@ fn admin_cursed_weapons_info_add_remove() {
     );
     let add_pkts = drain(&mut rx);
     let p = world.objects.get_component::<Player>(&7001).unwrap();
-    assert_eq!(p.cursed_weapon_equipped_id, 8190, "cursed-weapon flag set");
+    assert_eq!(p.cursed_weapon_equipped_id, BLADE, "cursed-weapon flag set");
     assert_eq!(
         p.reputation, -9_999_999,
         "karma slammed to the cursed value"
@@ -89,7 +104,7 @@ fn admin_cursed_weapons_info_add_remove() {
     let cw = world
         .cursed_weapons
         .iter()
-        .find(|c| c.item_id == 8190)
+        .find(|c| c.item_id == BLADE)
         .unwrap();
     assert!(
         cw.is_activated && cw.player_id == 7001,
@@ -104,7 +119,7 @@ fn admin_cursed_weapons_info_add_remove() {
         cmds.iter().any(|c| matches!(
             c,
             db::DbCommand::StoreCursedWeapon {
-                item_id: 8190,
+                item_id: BLADE,
                 char_id: 7001,
                 ..
             }
@@ -132,14 +147,14 @@ fn admin_cursed_weapons_info_add_remove() {
         "shows the holder"
     );
 
-    // //cw_remove 8190 — end of life restores the wielder + resets state.
+    // //cw_remove 48190 — end of life restores the wielder + resets state.
     drain_db(&mut db_rx);
     on_packet(
         &mut world,
         1,
         [
             vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_remove 8190"),
+            build_cmd_body("cw_remove 48190"),
         ]
         .concat(),
     );
@@ -150,13 +165,13 @@ fn admin_cursed_weapons_info_add_remove() {
     let cw = world
         .cursed_weapons
         .iter()
-        .find(|c| c.item_id == 8190)
+        .find(|c| c.item_id == BLADE)
         .unwrap();
     assert!(!cw.is_active(), "weapon reset to not-in-world");
     let cmds = drain_db(&mut db_rx);
     assert!(
         cmds.iter()
-            .any(|c| matches!(c, db::DbCommand::RemoveCursedWeapon { item_id: 8190 })),
+            .any(|c| matches!(c, db::DbCommand::RemoveCursedWeapon { item_id: BLADE })),
         "db row dropped"
     );
     assert!(

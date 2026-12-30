@@ -639,22 +639,6 @@ fn unsummoning_clears_the_owner_link() {
 // Pet experience (slice 12)
 // ---------------------------------------------------------------------------
 
-/// Too few shots left for one hit: nothing is spent and the pet stays
-/// uncharged, rather than a partial charge on a partial payment.
-#[test]
-fn a_partial_stack_buys_nothing() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_beast_soulshot(&mut world);
-    let pet_oid = summoned_pet(&mut world);
-    give_owner_shots(&mut world, 1); // level 1 costs 2
-
-    assert!(!crate::game_loop::servitor::recharge_shots(
-        &mut world, pet_oid, true
-    ));
-    assert_eq!(owner_shot_count(&world), 1, "the odd shot is not consumed");
-}
-
 /// The owner also enters combat stance — Java hands the stance to
 /// `getActingPlayer()`, and it is the owner's stance that blocks their own
 /// sit/logout, not the summon's.

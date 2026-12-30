@@ -324,60 +324,59 @@ fn admin_set_and_add_level() {
 /// .getMaxLevel()`, narrowed to `MaxSubclassLevel` while a subclass is active.
 /// A value outside it is refused with the usage line and nothing changes;
 /// **inside** it, `setLevel`'s own clamp still applies — which is why asking
-/// for the top of the range (111) lands on 110.
+/// for the top of the range (12 here) lands one below it.
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
-    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
+    world.data.experience =
+        data::ExperienceData::from_table((0..=12).map(|l| l * 1000).collect(), 12).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
     // `//set_level` needs a player target; the GM targets itself.
     world.objects.add_components(&7306, TargetRef(Some(7306)));
-    on_packet(&mut world, 1, build_admin("set_level 20"));
+    let level = |w: &World| w.objects.get_component::<Player>(&7306).unwrap().level;
+    on_packet(&mut world, 1, build_admin("set_level 5"));
+    assert_eq!(level(&world), 5);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("set_level 999"));
-    assert_eq!(
-        world.objects.get_component::<Player>(&7306).unwrap().level,
-        20,
-        "out of range: refused outright, not clamped"
-    );
-    assert!(
-        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::S1_2),
-        "…and said so"
-    );
+    for refused in ["0", "13", "999"] {
+        on_packet(&mut world, 1, build_admin(&format!("set_level {refused}")));
+        assert_eq!(level(&world), 5, "{refused}: refused outright, not clamped");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            ["You must specify level between 1 and 12."],
+            "{refused}: and said so"
+        );
+    }
 
-    on_packet(&mut world, 1, build_admin("set_level 111"));
-    let p = world.objects.get_component::<Player>(&7306).unwrap();
+    on_packet(&mut world, 1, build_admin("set_level 12"));
     assert_eq!(
-        p.level, 110,
+        level(&world),
+        11,
         "the top of the range is accepted, then clamped by setLevel"
     );
     assert_eq!(
-        p.exp,
-        world.data.experience.exp_for_level(110),
+        world.objects.get_component::<Player>(&7306).unwrap().exp,
+        11_000,
         "and the exp that goes with the level it settled on, not the one asked for"
     );
 
-    // A subclass lowers the range itself, so the same value is now refused.
-    world.cfg.character.max_subclass_level = 75;
+    // A subclass lowers the range itself, so a value inside the old one is
+    // now refused.
+    world.cfg.character.max_subclass_level = 8;
     world
         .objects
         .get_component_mut::<Player>(&7306)
         .unwrap()
         .class_index = 1;
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("set_level 80"));
+    on_packet(&mut world, 1, build_admin("set_level 9"));
+    assert_eq!(level(&world), 11, "9 is past MaxSubclassLevel");
     assert_eq!(
-        world.objects.get_component::<Player>(&7306).unwrap().level,
-        110,
-        "refused: 80 is past MaxSubclassLevel, the level stays"
+        texts(&drain(&mut gm_rx)),
+        ["You must specify level between 1 and 8."]
     );
-    on_packet(&mut world, 1, build_admin("set_level 70"));
-    assert_eq!(
-        world.objects.get_component::<Player>(&7306).unwrap().level,
-        70,
-        "inside the narrowed range"
-    );
+    on_packet(&mut world, 1, build_admin("set_level 8"));
+    assert_eq!(level(&world), 8, "the top of the narrowed range");
 }
 
 /// `//changelvl` to an undefined level is refused and changes nothing.
@@ -643,36 +642,75 @@ fn admin_setclass_changes_the_race_of_the_base_class_only() {
     }
 }
 
-/// `//setclass` to an advanced class recalculates the skill set: with
-/// `AutoLearnSkills`, the target gains the new class's reachable skills —
-/// including ancestor-tier and common (Expertise) skills through the complete
-/// class tree — not just the base-class ones.
+/// `//setclass` to an advanced class recalculates the skill set: every skill
+/// known goes, and with `AutoLearnSkills` the target gains what the new
+/// class's level reaches, its ancestor's skills included.
 #[test]
 fn admin_setclass_grants_advanced_class_skills() {
+    const BASE: i32 = 0;
+    const ADVANCED: i32 = 3;
+    const OWN: i32 = 48201;
+    const ANCESTORS: i32 = 48202;
+    const TOO_HIGH: i32 = 48203;
+    const FORMER: i32 = 48204;
     let (mut world, ..) = admin_world();
-    world.data.player_templates = dist::player_templates_owned();
-    world.data.skill_trees = dist::skill_trees_owned();
-    // `getAvailableSkills` drops a tree level above the skill's highest loaded
-    // one, so the skills themselves must be there.
-    world.data.skill_data = dist::skills_owned();
+    let mut advanced = cast_test_template();
+    advanced.class_id = ADVANCED;
+    world.data.player_templates =
+        data::PlayerTemplateData::from_vec(vec![cast_test_template(), advanced]).into();
+    world.data.skill_trees.set_parent_for_test(ADVANCED, BASE);
+    for (class_id, skill_id, skill_level, get_level) in [
+        (ADVANCED, OWN, 1, 5),
+        (ADVANCED, TOO_HIGH, 1, 6),
+        (BASE, ANCESTORS, 1, 1),
+        (BASE, ANCESTORS, 2, 5),
+    ] {
+        world.data.skill_trees.insert_for_test(
+            class_id,
+            data::skill_tree::SkillLearn {
+                skill_id,
+                skill_level,
+                get_level,
+                ..Default::default()
+            },
+        );
+        // `getAvailableSkills` drops a tree level above the skill's highest
+        // loaded one, so the skills themselves must be there.
+        world
+            .data
+            .skill_data
+            .insert_for_test(data::model::skill::Skill {
+                id: skill_id,
+                level: skill_level,
+                ..Default::default()
+            });
+    }
     world.cfg.character.auto_learn_skills = true;
     let mut gm_rx = ingame_player_access(&mut world, 1, 8703, 100);
     drain(&mut gm_rx);
-    // Warlord's 2nd-class skills gate at getLevel 40.
-    set_level(&mut world, 8703, 40);
+    set_level(&mut world, 8703, 5);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&8703)
+        .unwrap()
+        .0
+        .insert(FORMER, 1);
 
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8703, TargetRef(Some(8703)));
-    gm_cmd_confirmed(&mut world, "setclass 3"); // Warlord (2nd class)
+    gm_cmd_confirmed(&mut world, &format!("setclass {ADVANCED}"));
 
     let p = world.objects.get_component::<Player>(&8703).unwrap();
-    assert_eq!(p.class_id, 3);
-    let book = world.objects.get_component::<SkillBook>(&8703).unwrap();
-    assert!(book.0.contains_key(&36), "gained Warlord's Whirlwind (36)");
-    assert!(
-        book.0.contains_key(&239),
-        "gained common Expertise (239) via the complete tree"
+    assert_eq!(p.class_id, ADVANCED);
+    let book = &world.objects.get_component::<SkillBook>(&8703).unwrap().0;
+    assert_eq!(book.get(&OWN), Some(&1), "the new class's own skill");
+    assert_eq!(
+        book.get(&ANCESTORS),
+        Some(&2),
+        "its ancestor's, at the highest level reached"
     );
+    assert_eq!(book.get(&TOO_HIGH), None, "not one a level away");
+    assert_eq!(book.get(&FORMER), None, "the old skills are removed");
 }
 
 /// `//setclass` with an unknown class id is refused.

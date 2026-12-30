@@ -1,8 +1,7 @@
 //! Round 25 (bosses/instances): the field-raid missions' NPC log after each
 //! kill, Kegor's blessing timer, the Maguen's distance guard, Kelbim's quake
-//! only by his timer, the `spawnAnimation` attribute, the mercenary ticket
-//! clicked twice, the airship helm click and the captain drawn after his
-//! ship.
+//! only by his timer, the mercenary ticket clicked twice, the airship helm
+//! click and the captain drawn after his ship.
 
 use super::clan_airship_tests::{
     LEADER, SHIP_INFO, captain, fixture, ship_state, summoned_and_docked,
@@ -85,32 +84,6 @@ fn kelbim_quakes_only_by_his_timer() {
         drain(&mut rx).iter().any(|p| p[0] == 0xD3),
         "timer: the quake"
     );
-}
-
-/// `spawnAnimation="true"` is read: Baylor's twelve prison guards and the
-/// Chamber of Prophecies' Makkum.
-#[test]
-fn the_spawn_animation_attribute_is_read() {
-    let data = data::instance_data::InstanceData::load_from(data::DIST_GAME);
-    let animated = |id: i32, npc: i32| {
-        data.get(id)
-            .expect("template")
-            .groups
-            .iter()
-            .flat_map(|g| g.npcs.iter())
-            .filter(|n| n.npc_id == npc && n.spawn_animation)
-            .count()
-    };
-    assert_eq!(animated(166, 29104), 12);
-    assert_eq!(animated(255, 19571), 1);
-    let plain = data
-        .get(166)
-        .unwrap()
-        .groups
-        .iter()
-        .flat_map(|g| g.npcs.iter())
-        .any(|n| n.npc_id != 29104 && n.spawn_animation);
-    assert!(!plain, "only the lines that say so");
 }
 
 /// A refused mercenary ticket clicked again is "no target change":

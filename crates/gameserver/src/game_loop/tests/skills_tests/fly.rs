@@ -584,21 +584,3 @@ fn pull_back_does_not_move_town_npcs() {
     assert_eq!(xy(&world, NPC_OID), (0, 0));
     assert_eq!(xy(&world, NPC_OID + 1), (0, 300));
 }
-
-/// Unison Rush (1715) pulls at speed 90 with a 600 ms delay.
-#[test]
-fn unison_rush_parses_its_pull() {
-    let skills = dist::skills();
-    let s = skills.get(1715, 1).unwrap();
-    assert!(s.effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::PullBack {
-            fly_type: FlyType::WarpForward,
-            timing: data::model::skill::effects::FlyTiming {
-                speed: 90,
-                delay: 600,
-                animation_speed: 0,
-            },
-        }
-    )));
-}

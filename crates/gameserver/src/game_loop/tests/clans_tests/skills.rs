@@ -346,33 +346,42 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     );
 }
 
-/// The admin `//superhaste 4` case (Super Haste 7029 L4, a toggle): its
-/// `+100% MaxMp` effect must double the MP bar through the active-buff path
-/// (`apply_skill_effects` → `recompute_max_vitals`). This is the modifier that
-/// was missing from the Archmage's MP (Java applied it, Rust didn't recompute
-/// the vitals for it).
+/// The admin `//superhaste 4` case: a buff with a percent `MaxMp` effect must
+/// raise the MP bar through the active-buff path (`apply_skill_effects` →
+/// `recompute_max_vitals`). This is the modifier that was missing from the
+/// Archmage's MP (Java applied it, Rust didn't recompute the vitals for it).
 #[test]
 fn superhaste_maxmp_doubles_mp() {
     use data::model::components::stats::Vitals;
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
-    // The real Super Haste 7029 L4 from the datapack (+100% MaxMp, PER).
-    let sh = dist::skills()
-        .get(7029, 4)
-        .expect("Super Haste 7029 L4")
-        .clone();
-    world.data.skill_data.insert_for_test(sh.clone());
+    let haste = Skill {
+        id: 92_702,
+        level: 1,
+        operate_type: OperateType::Toggle,
+        abnormal_type: "TEST_HASTE".into(),
+        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+            stat: Stat::MaxMp,
+            mode: StatModifierType::Per,
+            amount: 100.0,
+            ..Default::default()
+        })],
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(haste.clone());
 
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let base_mp = world.objects.get_component::<Vitals>(&3001).unwrap().max_mp;
+    let max_mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().max_mp;
+    let base_mp = max_mp(&world);
+    assert!(base_mp > 0);
 
-    effects::apply_skill_effects(&mut world, 3001, 3001, &sh);
+    effects::apply_skill_effects(&mut world, 3001, 3001, &haste);
+    assert_eq!(max_mp(&world), base_mp * 2, "+100 % doubles the bar");
 
-    let after = world.objects.get_component::<Vitals>(&3001).unwrap().max_mp;
-    assert!(
-        (after - base_mp * 2).abs() <= 1,
-        "Super Haste +100% MaxMp doubles the bar: {base_mp} -> {after}"
-    );
+    effects::handle_buff_expire(&mut world, 3001, haste.id);
+    assert_eq!(max_mp(&world), base_mp, "and it shrinks back");
 }
 
 /// Login path: a passive skill in the character's book that carries a `MaxMp`

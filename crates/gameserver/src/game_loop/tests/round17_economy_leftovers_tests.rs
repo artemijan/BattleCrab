@@ -58,16 +58,6 @@ fn trait_option(id: i32) -> OptionEntry {
     }
 }
 
-/// The dist's trait options load their traits: `helios_opt` 30800 is
-/// "Sleep Attack Success Rate +20%".
-#[test]
-fn the_dist_trait_options_carry_their_traits() {
-    let data = data::option_data::OptionData::load_from(data::DIST_GAME);
-    let o = data.get(30800).expect("option 30800");
-    assert_eq!(o.attack_traits, vec![(TraitType::Sleep, 0.2)]);
-    assert!(o.has_effects());
-}
-
 /// `Options.apply` runs `AttackTrait.onStart`/`DefenceTrait.onStart` for an
 /// option's trait effects, and `Options.remove` their `onExit`. Before round
 /// 17 the trait options (340 + 672 on the dist) did nothing.

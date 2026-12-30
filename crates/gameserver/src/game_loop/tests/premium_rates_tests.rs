@@ -7,12 +7,28 @@
 use super::*;
 
 use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
+use data::config::premium::PremiumConfig;
 use data::model::Player;
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
 const ADENA: i32 = 57;
-const DIST: &str = data::DIST_GAME;
+/// An item the per-item maps pin to x1, and one they do not name.
+const PINNED: i32 = 6656;
+const UNLISTED: i32 = 1060;
+
+/// Flat death-drop rates of x5 chance and x3 amount; adena is x2 on both by
+/// item, [`PINNED`] x1.
+fn drop_rates() -> PremiumConfig {
+    let by_id = || [(ADENA, 2.0), (PINNED, 1.0)].into_iter().collect();
+    PremiumConfig {
+        rate_drop_chance: 5.0,
+        rate_drop_amount: 3.0,
+        rate_drop_chance_by_id: by_id(),
+        rate_drop_amount_by_id: by_id(),
+        ..Default::default()
+    }
+}
 
 pub(super) fn grant_premium(world: &mut World, oid: i32) {
     world.cfg.premium.enabled = true;
@@ -33,34 +49,26 @@ pub(super) fn grant_premium(world: &mut World, oid: i32) {
 // Per-item drop overrides
 // ---------------------------------------------------------------------------
 
-/// The dist declares `PremiumRateDropChanceByItemId = 57,2;6656,1;…`. Adena is
-/// doubled; the listed jewels are pinned to **×1**, which is the whole point of
-/// the map — it *replaces* the flat rate rather than stacking with it, so
-/// premium buys nothing on them even though the flat amount rate is ×2.
+/// `PremiumRateDropChanceByItemId` / `…AmountByItemId` **replace** the flat
+/// rate rather than stacking with it: an item pinned to x1 gains nothing from
+/// premium, and one the map does not name takes the flat rate.
 #[test]
 fn the_per_item_override_replaces_the_flat_rate() {
     let (mut world, _db, _l) = cast_test_world();
-    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = drop_rates();
+    // The two maps are told apart by an item only one of them names.
+    world.cfg.premium.rate_drop_chance_by_id.insert(1061, 4.0);
 
-    assert_eq!(
-        premium_drop_mult(&world, ADENA, false, PremiumDropRate::Amount),
-        2.0,
-        "adena is in the map at 2"
-    );
-    assert_eq!(
-        premium_drop_mult(&world, 6656, false, PremiumDropRate::Amount),
-        1.0,
-        "a mapped jewel is pinned to 1, NOT the flat 2"
-    );
-    // Something absent from the map falls through to the flat rate.
-    assert_eq!(
-        premium_drop_mult(&world, 1060, false, PremiumDropRate::Amount),
-        world.cfg.premium.rate_drop_amount,
-    );
-    assert_eq!(
-        premium_drop_mult(&world, 1060, false, PremiumDropRate::Chance),
-        world.cfg.premium.rate_drop_chance,
-    );
+    for (item, chance, amount) in [
+        (ADENA, 2.0, 2.0),
+        (PINNED, 1.0, 1.0),
+        (UNLISTED, 5.0, 3.0),
+        (1061, 4.0, 3.0),
+    ] {
+        let mult = |which| premium_drop_mult(&world, item, false, which);
+        assert_eq!(mult(PremiumDropRate::Chance), chance, "chance of {item}");
+        assert_eq!(mult(PremiumDropRate::Amount), amount, "amount of {item}");
+    }
 }
 
 /// **Java's herb and raid arms are empty** — a premium killer gets no bonus at
@@ -68,39 +76,27 @@ fn the_per_item_override_replaces_the_flat_rate() {
 /// `Premium herb chance? :)` musings are Java's own.)
 #[test]
 fn herbs_and_raid_drops_get_no_premium_bonus() {
+    use data::item_data::template::ItemTemplate;
+    // `ex_immediate_effect` on the item template is what marks a herb.
+    const HERB: i32 = 8600;
     let (mut world, _db, _l) = cast_test_world();
-    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
-    world.cfg.premium.rate_drop_chance = 5.0;
-    world.cfg.premium.rate_drop_amount = 5.0;
+    world.cfg.premium = drop_rates();
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: HERB,
+        ex_immediate_effect: true,
+        ..ItemTemplate::for_test()
+    });
 
-    // A herb — `ex_immediate_effect` on the item template is what marks one.
-    let herb_id = {
-        let dist_items = dist::items();
-        let herb = dist_items.get(8600).expect("Herb of Life");
-        assert!(herb.ex_immediate_effect, "8600 really is a herb");
-        world.data.item_data.insert_for_test(herb.clone());
-        8600
-    };
-    assert_eq!(
-        premium_drop_mult(&world, herb_id, false, PremiumDropRate::Chance),
-        1.0,
-        "no premium herb bonus"
-    );
-    assert_eq!(
-        premium_drop_mult(&world, herb_id, false, PremiumDropRate::Amount),
-        1.0,
-    );
-    assert_eq!(
-        premium_drop_mult(&world, 1060, true, PremiumDropRate::Amount),
-        1.0,
-        "no premium raid bonus"
-    );
-    // …but the map still wins over both.
-    assert_eq!(
-        premium_drop_mult(&world, ADENA, true, PremiumDropRate::Amount),
-        2.0,
-        "a mapped item is checked before the raid arm"
-    );
+    for which in [PremiumDropRate::Chance, PremiumDropRate::Amount] {
+        let mult = |item, is_raid| premium_drop_mult(&world, item, is_raid, which);
+        assert_eq!(mult(HERB, false), 1.0, "no premium herb bonus");
+        assert_eq!(mult(UNLISTED, true), 1.0, "no premium raid bonus");
+        assert_eq!(
+            mult(ADENA, true),
+            2.0,
+            "the map is read before the raid arm"
+        );
+    }
 }
 
 /// End to end: the same mob, killed by the same character, drops twice the
@@ -116,7 +112,7 @@ fn a_premium_killer_gets_the_doubled_adena_count() {
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = drop_rates();
 
     let plain = loot(&mut world);
     assert_eq!(plain, vec![(ADENA, 5)], "the fixture drop is 5 adena");
@@ -135,7 +131,7 @@ fn a_premium_killer_gets_the_doubled_adena_count() {
 // ---------------------------------------------------------------------------
 
 /// `PremiumRateQuestXp`/`Sp` multiply a quest turn-in **before** the server's
-/// `RateQuestReward*`. Both are 1 on this dist, so the test sets them.
+/// `RateQuestReward*`.
 #[test]
 fn premium_multiplies_quest_rewards() {
     // `combat_test_world` for its exp table — `add_exp_and_sp` needs one to
@@ -166,25 +162,6 @@ fn premium_multiplies_quest_rewards() {
     assert_eq!(s2 - s1, 600);
 }
 
-/// The dist's own values, so a change to the ini is visible here.
-#[test]
-fn the_premium_rate_block_is_read_from_the_dist_ini() {
-    let cfg = data::config::premium::PremiumConfig::load_from(DIST);
-    assert!(
-        (cfg.rate_quest_xp - 1.0).abs() < 1e-9,
-        "PremiumRateQuestXp = 1"
-    );
-    assert!((cfg.rate_quest_sp - 1.0).abs() < 1e-9);
-    assert_eq!(cfg.rate_drop_chance_by_id.get(&ADENA).copied(), Some(2.0));
-    assert_eq!(cfg.rate_drop_amount_by_id.get(&ADENA).copied(), Some(2.0));
-    assert_eq!(cfg.rate_drop_amount_by_id.get(&6656).copied(), Some(1.0));
-    assert_eq!(
-        cfg.rate_drop_amount_by_id.len(),
-        11,
-        "all eleven entries parse"
-    );
-}
-
 /// The **chance** side, which the amount test above can't see: a drop the base
 /// rate would have missed lands once the premium multiplier doubles its chance.
 #[test]
@@ -199,7 +176,7 @@ fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = drop_rates();
 
     assert!(loot(&mut world).is_empty(), "80 % roll misses a 70 % drop");
 
@@ -223,7 +200,7 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = drop_rates();
     // The fixture mob has no spoil list; give it a 70 % one worth 5.
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();
@@ -236,9 +213,12 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
         });
         world.data.npc_data.insert_for_test(t);
     }
-    // `PremiumRateSpoilChance` is 1 on this dist and the amount 2 — set the
-    // chance so the roll can see it.
-    world.cfg.premium.rate_spoil_chance = 2.0;
+    // The death-drop pair, flat or by item, would neither land the roll nor
+    // give this amount.
+    world.cfg.premium.rate_spoil_chance = 1.5;
+    world.cfg.premium.rate_spoil_amount = 4.0;
+    world.cfg.premium.rate_drop_chance = 1.0;
+    world.cfg.premium.rate_drop_chance_by_id.insert(ADENA, 1.0);
 
     assert!(
         spoil(&mut world).is_empty(),
@@ -248,8 +228,8 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
     grant_premium(&mut world, PLAYER);
     assert_eq!(
         spoil(&mut world),
-        vec![(ADENA, 10)],
-        "x2 chance lands it, x2 amount doubles it"
+        vec![(ADENA, 20)],
+        "x1.5 chance lands it, x4 amount makes it 20"
     );
 }
 

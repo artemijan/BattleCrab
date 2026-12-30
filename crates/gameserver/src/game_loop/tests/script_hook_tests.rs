@@ -10,9 +10,8 @@ use std::sync::Mutex;
 const PLAYER: i32 = 3001;
 const NPC: i32 = 900_001;
 const NPC_ID: i32 = 30001;
-/// Labyrinth of Belis' script zone (`custom_script.xml`, minZ -8000 / maxZ
-/// -8700 — the bounds are written the wrong way round).
-const BELIS_ZONE: i32 = 12014;
+/// A made-up script zone.
+const SCRIPT_ZONE: i32 = 930;
 
 /// Records every hook call as a line in `log`.
 struct Recorder {
@@ -48,10 +47,10 @@ impl quests::QuestScript for Recorder {
         &[NPC_ID]
     }
     fn enter_zone_ids(&self) -> &[i32] {
-        &[BELIS_ZONE]
+        &[SCRIPT_ZONE]
     }
     fn exit_zone_ids(&self) -> &[i32] {
-        &[BELIS_ZONE]
+        &[SCRIPT_ZONE]
     }
     fn handles_global_events(&self) -> bool {
         true
@@ -180,25 +179,32 @@ fn an_npc_reaching_its_destination_fires_move_finished() {
     assert_eq!(take(&log), [format!("moved {NPC}")]);
 }
 
-/// Entry and exit fire on the edges only, and the zone's reversed Z bounds
-/// still contain a player standing between them (`ZoneNPoly` swaps them).
+/// Entry and exit fire on the edges only.
 #[test]
 fn zone_enter_and_exit_fire_on_the_edges() {
-    let (mut world, _rx, log) = hook_world(-118300, 214800, -8600);
-    world.data = dist::game_data_owned();
+    let (mut world, _rx, log) = hook_world(0, 0, 0);
+    insert_zone(
+        &mut world,
+        data::zone_data::ZoneKind::Script,
+        -500,
+        500,
+        -500,
+        500,
+    );
+    world.data.zone_data.zones.last_mut().unwrap().id = SCRIPT_ZONE;
     crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
     assert_eq!(
         take(&log),
-        [format!("enter {BELIS_ZONE} {PLAYER} player={PLAYER}")]
+        [format!("enter {SCRIPT_ZONE} {PLAYER} player={PLAYER}")]
     );
     crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
     assert!(take(&log).is_empty(), "still inside: no second enter");
 
     if let Some(p) = world.objects.get_component_mut::<Position>(&PLAYER) {
-        p.x = -117000;
+        p.x = 1000;
     }
     crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
-    assert_eq!(take(&log), [format!("exit {BELIS_ZONE} {PLAYER}")]);
+    assert_eq!(take(&log), [format!("exit {SCRIPT_ZONE} {PLAYER}")]);
 }
 
 /// `ON_CREATURE_DEATH` runs whoever landed the blow — here another NPC.

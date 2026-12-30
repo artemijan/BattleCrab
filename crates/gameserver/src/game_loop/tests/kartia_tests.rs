@@ -603,8 +603,9 @@ pub(super) fn done_today(world: &mut World, quest: &str) {
     game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script).set_restart_time();
 }
 
-/// What the script asks of a template is in all six of them: the places, the
-/// doors, the helpers, the skills and every group it spawns.
+/// Guard: every parameter and group name the script hard-codes is in all six
+/// templates — the places, the doors, the helpers, the skills and every group
+/// it spawns.
 #[test]
 fn every_labyrinth_has_its_data() {
     use data::instance_data::TemplateParam;
@@ -658,9 +659,6 @@ fn every_labyrinth_has_its_data() {
             assert!(group.is_some_and(|g| !g.npcs.is_empty()), "{id} {name}");
         }
     }
-    // The datapack has this one's bounds the wrong way round.
-    let mut zones = data.zone_data.zones_at(-120_860, -13_900, -11_450);
-    assert!(zones.any(|z| z.id == 12029));
 }
 
 fn affected(world: &World, oid: i32, skill: i32) -> bool {

@@ -3,11 +3,8 @@
 //! Thirteen keys were parsed and five of them wired to a consumer that already
 //! existed (`AltAttackableNpcs` came later — its tests live with the forced
 //! attack in `combat_tests::attack`). These tests hold the five to Java's
-//! behaviour, and the config test at the bottom holds the parse itself to the
-//! shipped file — the seven inert
-//! ones have no observable behaviour to pin at their shipped values (see the
-//! field docs in [`data::config::npc`]), so what matters for them is that the
-//! numbers are read correctly.
+//! behaviour, and the config test at the bottom reads all thirteen from a
+//! made-up file.
 
 use super::*;
 use data::config::npc::NpcConfig;
@@ -281,40 +278,43 @@ fn champion_and_raid_multipliers_compose() {
     assert_eq!(raid_only.atk, 1.0);
 }
 
-/// The parse itself, against the shipped file. `NpcConfig::default()` is
-/// Java's fallbacks rather than the dist's values (`AnnounceMammonSpawn`
-/// already differs), so this pins the thirteen new keys by name instead of
-/// comparing whole structs.
+/// The parse of the thirteen keys, each away from its default. The four raid
+/// stat multipliers are percentages (`getDouble(key, 100) / 100`); the two
+/// respawn ones are plain factors.
 #[test]
-fn the_thirteen_npc_keys_parse_to_the_shipped_values() {
-    let c = NpcConfig::load_from(data::DIST_GAME);
-    assert_eq!(c.inventory_maximum_pet, 12, "MaximumSlotsForPet");
-    assert_eq!(c.spoiled_corpse_extend_time, 10, "SpoiledCorpseExtendTime");
-    assert_eq!(
-        c.corpse_consume_skill_allowed_time_before_decay, 2000,
-        "CorpseConsumeSkillAllowedTimeBeforeDecay"
+fn the_thirteen_npc_keys_are_read_from_the_file() {
+    use commons::config::PropertiesParser;
+    let npc = PropertiesParser::from_content(
+        "NPC.ini",
+        "MaximumSlotsForPet = 17\n\
+         SpoiledCorpseExtendTime = 23\n\
+         CorpseConsumeSkillAllowedTimeBeforeDecay = 3500\n\
+         RaidPAttackMultiplier = 150\n\
+         RaidMAttackMultiplier = 250\n\
+         RaidPDefenceMultiplier = 50\n\
+         RaidMDefenceMultiplier = 75\n\
+         RaidMinRespawnMultiplier = 0.5\n\
+         RaidMaxRespawnMultiplier = 1.5\n\
+         AltAttackableNpcs = False\n\
+         AltMobAgroInPeaceZone = False\n\
+         AttackablesCampPlayerCorpses = True\n\
+         GuardAttackAggroMob = True\n",
     );
-    // The four stat multipliers ship as `100` and Java divides by 100.
-    assert_eq!(c.raid_p_atk_multiplier, 1.0, "RaidPAttackMultiplier");
-    assert_eq!(c.raid_m_atk_multiplier, 1.0, "RaidMAttackMultiplier");
-    assert_eq!(c.raid_p_def_multiplier, 1.0, "RaidPDefenceMultiplier");
-    assert_eq!(c.raid_m_def_multiplier, 1.0, "RaidMDefenceMultiplier");
-    assert_eq!(
-        c.raid_min_respawn_multiplier, 1.0,
-        "RaidMinRespawnMultiplier"
-    );
-    assert_eq!(
-        c.raid_max_respawn_multiplier, 1.0,
-        "RaidMaxRespawnMultiplier"
-    );
-    assert!(c.alt_attackable_npcs, "AltAttackableNpcs");
-    // The three inert ones, at the values that make them inert.
-    assert!(c.alt_mob_agro_in_peace_zone, "AltMobAgroInPeaceZone");
-    assert!(
-        !c.attackables_camp_player_corpses,
-        "AttackablesCampPlayerCorpses"
-    );
-    assert!(!c.guard_attack_aggro_mob, "GuardAttackAggroMob");
+    let empty = PropertiesParser::from_content("empty.ini", "");
+    let c = NpcConfig::from_parsers(&npc, &empty, &empty);
+    assert_eq!(c.inventory_maximum_pet, 17);
+    assert_eq!(c.spoiled_corpse_extend_time, 23);
+    assert_eq!(c.corpse_consume_skill_allowed_time_before_decay, 3500);
+    assert_eq!(c.raid_p_atk_multiplier, 1.5);
+    assert_eq!(c.raid_m_atk_multiplier, 2.5);
+    assert_eq!(c.raid_p_def_multiplier, 0.5);
+    assert_eq!(c.raid_m_def_multiplier, 0.75);
+    assert_eq!(c.raid_min_respawn_multiplier, 0.5);
+    assert_eq!(c.raid_max_respawn_multiplier, 1.5);
+    assert!(!c.alt_attackable_npcs);
+    assert!(!c.alt_mob_agro_in_peace_zone);
+    assert!(c.attackables_camp_player_corpses);
+    assert!(c.guard_attack_aggro_mob);
 }
 
 /// `isPlayable() ? Max… : Double.MAX_VALUE`: a monster's P.Atk and crit run

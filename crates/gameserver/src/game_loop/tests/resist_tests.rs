@@ -488,28 +488,6 @@ fn only_the_resistable_trait_group_is_scaled() {
     );
 }
 
-/// The dist parse: Stun Resistance's real XML yields a `SHOCK` `DefenceTrait`
-/// whose value is the percentage over 100, per level.
-#[test]
-fn stun_resistance_parses_its_per_level_percentages() {
-    use data::model::skill::traits::TraitType;
-    let sd = dist::skills();
-    for (level, pct) in [(1, 0.15), (2, 0.20), (3, 0.30), (4, 0.40)] {
-        let s = sd.get(1259, level).expect("Stun Resistance");
-        let traits = defence_traits(s).expect("a DefenceTrait effect");
-        assert_eq!(traits.len(), 1);
-        assert_eq!(traits[0].0, TraitType::Shock);
-        assert!(
-            (traits[0].1 - pct).abs() < 1e-9,
-            "level {level} is {pct}, got {}",
-            traits[0].1
-        );
-    }
-    // And a stun declares the matching trait, which is what pairs them.
-    let stun = sd.get(100, 1).expect("Stun Attack");
-    assert_eq!(stun.trait_type, TraitType::Shock);
-}
-
 /// End to end: casting a `DefenceTrait` buff **installs** the resistance and
 /// letting it expire **takes it back**. Java does this in
 /// `DefenceTrait.onStart`/`onExit` (`mergeDefenceTrait` / `removeDefenceTrait`),

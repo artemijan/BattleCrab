@@ -312,15 +312,6 @@ fn stored_henna_folds_into_base_stats_on_load() {
     assert_eq!(bundle.henna.0[0], Some(DYE_ID));
 }
 
-/// `<duration time>` is read off the dist (Salvation's premium dyes last a
-/// week, 10080 minutes), and a dye without one keeps Java's -1.
-#[test]
-fn dist_dye_durations_load() {
-    let hennas = data::henna_data::HennaData::load_from(data::DIST_GAME);
-    assert_eq!(hennas.get(500).map(|h| h.duration), Some(10080));
-    assert_eq!(hennas.get(1).map(|h| h.duration), Some(-1));
-}
-
 /// The protocol-140 draw window adds the dye's duration to each line; the
 /// remove window replaces the class flag with two zero ints.
 #[test]

@@ -3,135 +3,70 @@
 
 use super::*;
 
-/// Delevel skill filtering runs at character *select*, before `from_char`, so
-/// the built `Player` folds only the surviving passives and its enter-world
-/// `UserInfo` is right the first time (the casting-speed-349 bug). A robe
-/// mystic delevelled to 4 has Weapon Mastery 2 (getLevel 14) fall outside the
-/// 9-level grace and drop to level 1, but keeps Spellcraft (getLevel 1), so
-/// casting speed stays 599.
+/// Java `restoreCharData` runs `checkPlayerSkills` before the stats are read:
+/// at character *select* the stored skills are cut to the level first, so the
+/// built `Player` folds the downgraded passive at its new level next to the
+/// one that survives, and its enter-world `UserInfo` is right the first time.
 #[test]
 fn delevel_filter_on_select_keeps_passive_stats() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    data.skill_trees = dist::skill_trees_owned();
-    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
+    let (mut world, _db_tx, _db_rx, _link) = test_world();
+    world.data.player_templates =
+        data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+    register_delevel_passives(&mut world.data);
+    // Skill 93: its only level is within any character's reach.
+    world
+        .data
+        .skill_trees
+        .insert_for_test(0, skill_learn(93, 1, "Survivor", 1, 100));
+    world
+        .data
+        .skill_data
+        .insert_for_test(p_atk_passive(93, 1, 7.0));
 
     let mut chr = dummy_char(4213, "Robe");
-    chr.class_id = 10;
-    chr.base_class_id = 10;
-    chr.level = 4; // 4 < 14 − 9: Weapon Mastery 2 is out of the grace
-    chr.items = vec![
-        paperdoll_row(1001, 6, 5),
-        paperdoll_row(1002, 425, 6),
-        paperdoll_row(1003, 461, 11),
-    ];
-    // Spellcraft (163, getLevel 1) + Magician's Movement (118, getLevel 1) +
-    // Weapon Mastery 2 (249, getLevel 14) that a level-4 delevel downgrades.
-    chr.skills = vec![(163, 1, 0), (118, 1, 0), (249, 2, 0)];
+    chr.level = 30; // 30 < 40 - 9: level 2 of skill 91 is out of the grace
+    chr.skills = vec![(91, 2, 0), (93, 1, 0)];
+    let _out = crate::game_loop::tests::lobby_tests::at_lobby(&mut world, 1, vec![chr]);
+    select_unchanged(&mut world, 1, 0);
 
-    // The select-time filter (what `filter_skills_on_select` runs).
-    let mut skills: rustc_hash::FxHashMap<i32, i32> =
-        chr.skills.iter().map(|&(id, lvl, _)| (id, lvl)).collect();
-    let changes = death::maybe_skill_remove_on_delevel(
-        &world,
-        chr.object_id,
-        chr.class_id,
-        chr.level,
-        &mut skills,
-    );
-    assert!(
-        changes.iter().any(|&(id, a)| id == 249 && a == Some(1)),
-        "Weapon Mastery downgraded at level 4"
-    );
-    chr.skills = skills.into_iter().map(|(id, lvl)| (id, lvl, 0)).collect();
-
-    // `from_char` on the corrected skills: Weapon Mastery at 1, Spellcraft
-    // kept, so the casting-speed bonus is folded in and the first UserInfo is
-    // 599 (not 419).
-    let bundle = Player::from_char(&world.data, &chr);
+    let Some(ClientSession::Entering(s)) = world.clients.get(&1) else {
+        panic!("entering");
+    };
+    let bundle = s.player();
+    assert_eq!(bundle.skills.0.get(&91), Some(&1), "downgraded in the book");
+    assert_eq!(bundle.skills.0.get(&93), Some(&1), "the other one stays");
     assert_eq!(
-        bundle.skills.0.get(&249),
-        Some(&1),
-        "Weapon Mastery downgraded in the book"
-    );
-    assert!(bundle.skills.0.contains_key(&163), "Spellcraft survives");
-    assert_eq!(
-        bundle.combat.m_atk_spd, 599,
-        "Spellcraft's casting-speed bonus intact"
+        bundle.stat_modifiers.add.get(&Stat::PhysicalAttack),
+        Some(&17.0),
+        "10 of the reachable level, not 25, and the survivor's 7"
     );
 }
 
-/// A live level-down (`check_player_skills`) downgrades a now-too-high passive
-/// and re-folds the stat block: Weapon Mastery 2 (249, getLevel 14, +m.atk)
-/// drops to level 1 at level 4, lowering m.atk, while Spellcraft (getLevel 1)
-/// stays and keeps casting speed at 599. Only passive skills move stats — step 4.
-#[test]
-fn live_delevel_removes_passive_and_recomputes_stats() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    data.skill_trees = dist::skill_trees_owned();
-    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
+/// A passive that adds `amount` to P. Atk.
+fn p_atk_passive(id: i32, level: i32, amount: f64) -> Skill {
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    Skill {
+        id,
+        level,
+        operate_type: OperateType::Passive,
+        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+            stat: Stat::PhysicalAttack,
+            amount,
+            ..Default::default()
+        })],
+        ..Default::default()
+    }
+}
 
-    let mut chr = dummy_char(4214, "Mage");
-    chr.class_id = 10;
-    chr.base_class_id = 10;
-    chr.level = 4;
-    chr.items = vec![
-        paperdoll_row(1001, 6, 5),
-        paperdoll_row(1002, 425, 6),
-        paperdoll_row(1003, 461, 11),
-    ];
-    // Spellcraft (163, getLevel 1) + Weapon Mastery 2 (249, getLevel 14, passive +m.atk).
-    chr.skills = vec![(163, 1, 0), (249, 2, 0)];
-    let bundle = Player::from_char(&world.data, &chr);
-    let m_atk_with_mastery = bundle.combat.m_atk;
-    crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut world);
-
-    // Level-down check downgrades Weapon Mastery (4 < 14 − 9) and re-folds
-    // the stats.
-    death::check_player_skills(&mut world, 4214);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&4214)
-            .unwrap()
-            .0
-            .get(&249),
-        Some(&1),
-        "Weapon Mastery downgraded"
-    );
-    assert!(
-        world
-            .objects
-            .get_component::<SkillBook>(&4214)
-            .unwrap()
-            .0
-            .contains_key(&163),
-        "Spellcraft kept"
-    );
-    // Weapon Mastery 2's extra +m.atk is gone; Spellcraft's casting-speed bonus (599)
-    // is now un-corrupted by 249 and correctly folded from the reduced book.
-    assert!(
-        pcs(&world, 4214).m_atk < m_atk_with_mastery,
-        "downgrading Weapon Mastery lowered m.atk"
-    );
-    assert_eq!(
-        pcs(&world, 4214).m_atk_spd,
-        599,
-        "recompute re-folds only the surviving passives"
-    );
+/// Skill 91 for the delevel tests: level 1 at getLevel 20 adds 10 P. Atk,
+/// level 2 at getLevel 40 adds 25.
+fn register_delevel_passives(data: &mut GameData) {
+    for (level, get_level, amount) in [(1, 20, 10.0), (2, 40, 25.0)] {
+        data.skill_trees
+            .insert_for_test(0, skill_learn(91, level, "Passive", get_level, 100));
+        data.skill_data
+            .insert_for_test(p_atk_passive(91, level, amount));
+    }
 }
 
 /// The skills the auto-learn fixtures' trees name: `getAvailableSkills` drops
@@ -392,18 +327,14 @@ fn learning_keeps_the_shortcut_enchant() {
 /// `Player.checkPlayerSkills` on delevel: a skill above the `(level − 9)` grace
 /// is downgraded to the highest still-reachable level, then removed once even
 /// level 1 is out of range — and kept untouched when `DecreaseSkillOnDelevel`
-/// is off.
+/// is off. The passive's stats follow the book each time.
 #[test]
 fn delevel_downgrades_then_removes_skills() {
     let mk_data = || {
         let mut data = GameData::for_test();
         data.player_templates =
             data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
-        // Skill 91: level 1 @ getLevel 20, level 2 @ getLevel 40.
-        data.skill_trees
-            .insert_for_test(0, skill_learn(91, 1, "S1", 20, 100));
-        data.skill_trees
-            .insert_for_test(0, skill_learn(91, 2, "S2", 40, 200));
+        register_delevel_passives(&mut data);
         // Skill 92: a single level @ getLevel 7 — the 9-level grace keeps it
         // at any character level.
         data.skill_trees
@@ -412,8 +343,9 @@ fn delevel_downgrades_then_removes_skills() {
     };
 
     // Spawn a level-40 character who knows the skills, then force the level down
-    // (a delevel already applied to the model) and run the check.
-    let run = |decrease_flag: bool, new_level: i32, skill_id: i32| -> Option<i32> {
+    // (a delevel already applied to the model) and run the check. Returns the
+    // skill's level and the P. Atk the passives add.
+    let run = |decrease_flag: bool, new_level: i32, skill_id: i32| -> (Option<i32>, f64) {
         let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
         let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
         let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
@@ -427,6 +359,8 @@ fn delevel_downgrades_then_removes_skills() {
         let s = get_test_session(1, link_out, bundle);
         let (_session, bundle) = s.into_ingame();
         crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut world);
+        let p_atk = |w: &World| crate::game_loop::helpers::stat_add(w, 2001, Stat::PhysicalAttack);
+        assert_eq!(p_atk(&world), 25.0, "level 2 is folded in at first");
 
         world
             .objects
@@ -434,34 +368,39 @@ fn delevel_downgrades_then_removes_skills() {
             .unwrap()
             .level = new_level;
         death::check_player_skills(&mut world, 2001);
-        world
+        let known = world
             .objects
             .get_component::<SkillBook>(&2001)
             .unwrap()
             .0
             .get(&skill_id)
-            .copied()
+            .copied();
+        (known, p_atk(&world))
     };
 
     // 40 → 30: skill 91 @ level 2 (getLevel 40) is out of the grace (30 < 31)
     // → downgrade to the highest reachable level (1, getLevel 20).
     assert_eq!(
         run(true, 30, 91),
-        Some(1),
+        (Some(1), 10.0),
         "downgraded to the highest reachable level"
     );
     // 40 → 5: even level 1 (getLevel 20) is out of the grace (5 < 11) → removed.
-    assert_eq!(run(true, 5, 91), None, "removed when no level is reachable");
+    assert_eq!(
+        run(true, 5, 91),
+        (None, 0.0),
+        "removed when no level is reachable"
+    );
     // Skill 92 (getLevel 7) at level 1: the grace keeps it (1 ≥ 7 − 9).
     assert_eq!(
         run(true, 1, 92),
-        Some(1),
+        (Some(1), 0.0),
         "grace keeps a getLevel-7 skill at level 1"
     );
     // Flag off: kept despite being out of range.
     assert_eq!(
         run(false, 5, 91),
-        Some(2),
+        (Some(2), 25.0),
         "kept when DecreaseSkillOnDelevel is off"
     );
 }

@@ -1076,15 +1076,38 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     use data::model::components::stats::StatModifiers;
     use data::model::stats::Stat;
 
-    const VIRGO: i32 = 48048; // main 35057, sub 35045
-    const CAPRICORN: i32 = 48049; // main 35058, sub 35046
+    // Each charm has one main and one sub skill; the first grows at +4.
+    const FIRST: i32 = 50001;
+    const SECOND: i32 = 50002;
+    const CHARMS: &str = r#"<list>
+        <agathion id="50001" enchant="0" mainSkill="701,1" subSkill="702,1" />
+        <agathion id="50001" enchant="4" mainSkill="701,2" subSkill="702,5" />
+        <agathion id="50002" enchant="0" mainSkill="703,1" subSkill="704,1" />
+    </list>"#;
     let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.skill_data = dist::skills_owned();
-    world.data.agathions = data::AgathionData::load_from(
-        data::DIST_GAME,
-        &world.data.item_data,
-        &world.data.skill_data,
+    for item_id in [FIRST, SECOND] {
+        world
+            .data
+            .item_data
+            .insert_for_test(data::item_data::template::ItemTemplate {
+                item_id,
+                kind: data::item_data::kinds::ItemKind::Armor,
+                type2: data::item_data::TYPE2_ACCESSORY,
+                body_part: data::item_data::SLOT_AGATHION,
+                ..data::item_data::template::ItemTemplate::for_test()
+            });
+    }
+    for (id, level) in [(701, 1), (701, 2), (702, 1), (702, 5), (703, 1), (704, 1)] {
+        world.data.skill_data.insert_for_test(Skill {
+            id,
+            level,
+            operate_type: OperateType::Active,
+            ..Default::default()
+        });
+    }
+    world.data.agathions = crate::game_loop::tests::starting_gear_tests::with_datapack_files(
+        &[("data/AgathionData.xml", CHARMS)],
+        |root| data::AgathionData::load_from(root, &world.data.item_data, &world.data.skill_data),
     )
     .into();
     world.id_pool = 0x4800_0000..0x4800_0200;
@@ -1103,7 +1126,7 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
             .add
             .insert(Stat::AgathionSlots, 2.0);
     };
-    let [virgo, capricorn] = [VIRGO, CAPRICORN].map(|id| {
+    let [first, second] = [FIRST, SECOND].map(|id| {
         inventory::add_inventory_item(&mut world, 8904, id, 1).unwrap();
         item_oid(&world, 8904, id)
     });
@@ -1120,22 +1143,22 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
         v
     };
 
-    for oid in [virgo, capricorn] {
+    for oid in [first, second] {
         open_two(&mut world);
         items::use_equipable_item(&mut world, 1, 8904, oid);
     }
-    assert_eq!(granted(&world), vec![(35045, 1), (35046, 1), (35057, 1)]);
+    assert_eq!(granted(&world), vec![(701, 1), (702, 1), (704, 1)]);
 
     world
         .objects
         .get_component_mut::<Inventory>(&8904)
         .unwrap()
-        .set_item_enchant(virgo, 4);
-    crate::game_loop::items::agathion::on_enchant_change(&mut world, 8904, virgo, 0);
-    assert_eq!(granted(&world), vec![(35045, 5), (35046, 1), (35057, 2)]);
+        .set_item_enchant(first, 4);
+    crate::game_loop::items::agathion::on_enchant_change(&mut world, 8904, first, 0);
+    assert_eq!(granted(&world), vec![(701, 2), (702, 5), (704, 1)]);
 
-    items::use_equipable_item(&mut world, 1, 8904, virgo);
-    assert_eq!(granted(&world), vec![(35046, 1)], "the charm came off");
+    items::use_equipable_item(&mut world, 1, 8904, first);
+    assert_eq!(granted(&world), vec![(704, 1)], "the charm came off");
 }
 
 /// `RequestUnEquipItem` leaves ammunition in the left hand ("Arrows and

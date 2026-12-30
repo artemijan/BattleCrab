@@ -12,17 +12,6 @@ const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 const MOB: i32 = NPC_OID + 9;
 
-#[test]
-fn sweeper_carries_op_sweeper() {
-    assert!(
-        dist::skills()
-            .get(42, 1)
-            .unwrap()
-            .conditions
-            .contains(&SkillCondition::OpSweeper)
-    );
-}
-
 /// Someone else's spoil is refused with "no priority rights", the caster's
 /// own passes, a full bag sends both inventory lines, and the effect itself
 /// sends nothing and leaves the loot on the corpse.

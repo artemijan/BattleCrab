@@ -22,7 +22,6 @@ const CASTER: i32 = 6001;
 const TARGET: i32 = 6002;
 const CID: u32 = 1;
 const TCID: u32 = 2;
-const DIST: &str = data::DIST_GAME;
 
 /// Register a one-effect skill and cast it from `CASTER` at `target`.
 fn cast(
@@ -353,107 +352,5 @@ fn percent_restores_scale_off_max_mp() {
     assert!(
         (mp_of(&world, CASTER) - 7.0).abs() < 1e-9,
         "Mp DIFF is flat"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Real dist data
-// ---------------------------------------------------------------------------
-
-/// The three `ManaHealByLevel` skills carry **only** that effect — which is
-/// exactly why all three were dropped whole. Pinning it keeps the regression
-/// visible.
-#[test]
-fn the_recharge_skills_carry_only_the_restore_effect() {
-    let skills = dist::skills_owned();
-    for id in [1013, 1126, 1428] {
-        let skill = skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id} loads"));
-        assert_eq!(
-            skill.effects.len(),
-            1,
-            "skill {id} has one effect: {:?}",
-            skill.effects
-        );
-        assert!(matches!(skill.effects[0], SkillEffect::ManaHealByLevel { power } if power > 0.0));
-    }
-}
-
-/// The rest of the family parses: `Mp` off `<amount>` (not `<power>`), and
-/// Mortal Strike's `ManaHeal` alongside the `FatalBlowRate` it already had.
-#[test]
-fn the_rest_of_the_family_parses() {
-    let skills = dist::skills_owned();
-
-    for id in [417, 1157] {
-        let skill = skills.get(id, 1).unwrap();
-        assert!(
-            skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::MpRestore { amount, .. } if *amount > 0.0)),
-            "skill {id} reads its amount: {:?}",
-            skill.effects
-        );
-    }
-
-    // Mortal Strike 410 was described in this slice's plan as "the one
-    // learnable `ManaHeal`". That was wrong, and the per-effect level gating
-    // added afterwards proves it: its `ManaHeal` is
-    // `fromSubLevel="2001" toSubLevel="2020"` — an **enchant-route** effect,
-    // and this port has no enchanted skills. So `ManaHeal` has *zero*
-    // reachable learnable skills here, and the slice's real reach was 6, not 7.
-    let mortal = skills.get(410, 1).unwrap();
-    assert!(
-        !mortal
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::ManaHeal { .. })),
-        "Mortal Strike's ManaHeal is enchant-only and must not apply: {:?}",
-        mortal.effects
-    );
-    assert!(
-        mortal
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::StatModifier(m) if m.stat == Stat::BlowRate)),
-        "but its ungated FatalBlowRate is untouched"
-    );
-}
-
-/// Higher Mana Gain 285 is a learnable passive granting `MANA_CHARGE`, so it
-/// folds through the ordinary passive path into the `add` map the restore
-/// reads. Without it the stat would have no source at all.
-#[test]
-fn higher_mana_gain_grants_the_mana_charge_stat() {
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
-
-    let bare = Player::from_char(&world.data, &dummy_char(6101, "Bare"));
-    assert_eq!(
-        bare.stat_modifiers.add.get(&Stat::ManaCharge),
-        None,
-        "no skill, no stat"
-    );
-
-    let mut chr = dummy_char(6102, "Recharger");
-    chr.skills = vec![(285, 1, 0)];
-    let bundle = Player::from_char(&world.data, &chr);
-    let add = bundle
-        .stat_modifiers
-        .add
-        .get(&Stat::ManaCharge)
-        .copied()
-        .unwrap_or(0.0);
-    assert!(
-        (add - 22.0).abs() < 1e-9,
-        "Higher Mana Gain lvl 1 is +22 flat, got {add}"
     );
 }

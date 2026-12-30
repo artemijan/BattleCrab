@@ -51,91 +51,6 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
     world.data.fishing_data.bait_distance_max = world.data.fishing_data.bait_distance_min;
 }
 
-/// Fishing (G32) — the gate line: **cast, hook, and land a fish.** With a rod
-/// equipped and a bait hooked, toggling auto-fish casts the line; after the
-/// bait's reel time the cast lands (forced win), consuming one bait and awarding
-/// a fish + XP.
-#[test]
-fn fishing_cast_hook_and_land_a_fish() {
-    use data::model::inventory::{Inventory, PaperdollSlot};
-
-    const ROD: i32 = 45492;
-    const BAIT: i32 = 47547;
-    const FISH: i32 = 47550;
-
-    let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(
-        &mut world,
-        &[
-            (ROD, "Fishing Rod", false),
-            (BAIT, "Bait", true),
-            (FISH, "Ugly Fish", true),
-        ],
-    );
-    install_tackle(&mut world, ROD, BAIT, FISH);
-
-    let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 20;
-    // Equip the rod (right hand) and hook the bait (left hand), 5 baits held.
-    let inv = Inventory::from_rows(&[
-        item_row(0x4700_0001, ROD, 1, PaperdollSlot::RHand),
-        item_row(0x4700_0002, BAIT, 5, PaperdollSlot::LHand),
-    ]);
-    world.objects.add_components(&3001, inv);
-    // The shore fishing zone holds the player (100,200); the adjacent water zone
-    // holds the bob (the heading-0 cast lands 90 units east, at ~190,200). They
-    // must not overlap — a player standing *in* water can't fish.
-    insert_zone(
-        &mut world,
-        data::zone_data::ZoneKind::Fishing,
-        0,
-        160,
-        0,
-        1000,
-    );
-    insert_zone(
-        &mut world,
-        data::zone_data::ZoneKind::Water,
-        160,
-        1000,
-        0,
-        1000,
-    );
-
-    // Cast: the reel is scheduled for the bait's time (1000 ms → tick +10).
-    fishing::request_auto_fish(&mut world, 3001, true);
-    assert_eq!(item_count(&world, 3001, FISH), 0, "no catch mid-cast");
-
-    // Force a win (roll ≤ 40) then the first catch (roll → Ugly Fish).
-    world.force_roll(0); // reel win roll
-    world.force_roll(0); // catch-table roll
-    advance_ticks(&mut world, 12); // past the 10-tick reel time
-
-    assert_eq!(item_count(&world, 3001, FISH), 1, "landed a fish");
-    assert_eq!(item_count(&world, 3001, BAIT), 4, "one bait consumed");
-
-    // --- Away from any fishing zone, the cast can't start. ---
-    world
-        .objects
-        .get_component_mut::<Position>(&3001)
-        .unwrap()
-        .x = 50_000; // out of the synthetic zones
-    fishing::request_auto_fish(&mut world, 3001, false); // stop (was still fishing)
-    fishing::request_auto_fish(&mut world, 3001, true); // try to start
-    world.force_roll(0);
-    world.force_roll(0);
-    advance_ticks(&mut world, 12);
-    assert_eq!(
-        item_count(&world, 3001, FISH),
-        1,
-        "no fishing outside a fishing zone"
-    );
-}
-
 /// Fishing (G32) `canFish` gates: premium-only bait needs a premium account
 /// while the premium system is on, and a player standing in water can't fish.
 #[test]
@@ -461,6 +376,7 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
     assert_eq!(end_reason(&out), Some(1), "WIN");
     assert!(user_info_fishing_off(&out));
     assert_eq!(item_count(&world, ANGLER, FISH), 1);
+    assert_eq!(item_count(&world, ANGLER, BAIT), 3, "and one more bait");
 
     fishing::request_auto_fish(&mut world, ANGLER, false);
     let out = drain(&mut rx);

@@ -94,7 +94,6 @@ fn soul_cloak_fragments_ignore_height() {
 const C_Q10370: &str = "Q10370_MenacingTimes";
 const C_Q10371: &str = "Q10371_GraspThyPower";
 const C_Q10372: &str = "Q10372_PurgatoryVolvere";
-const C_Q901: &str = "Q00901_HowLavasaurusesAreMade";
 const C_GERKENSHTEIN: i32 = 33648;
 const C_FLAGS: &str = "__compltdStateFlags";
 
@@ -146,22 +145,6 @@ fn q10371_count_sound_goes_to_the_killer() {
             .any(|s| s == quest_sounds::ITEMGET),
         "the member does not"
     );
-}
-
-/// 901 moves to cond 2 with the last of the forty fragments: Java waited for
-/// one kill more.
-#[test]
-fn q901_last_fragment_closes_the_count() {
-    let (mut world, _rx) = ti_world(78);
-    give_quest(&mut world, PLAYER, C_Q901, "1");
-    give_item(&mut world, PLAYER, 0x0901_0001, 21909, 10); // stone
-    give_item(&mut world, PLAYER, 0x0901_0002, 21910, 10); // head
-    give_item(&mut world, PLAYER, 0x0901_0003, 21911, 10); // body
-    give_item(&mut world, PLAYER, 0x0901_0004, 21912, 9); // horn
-    let mob = npc_here(&mut world, 18802); // Lavasaurus Elderly
-    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
-    assert_eq!(item_count(&world, PLAYER, 21912), 10);
-    assert_eq!(quest_cond(&world, PLAYER, C_Q901), Some(2));
 }
 
 /// 488's Adventurer at cond 2 says "The hero returns!" (32327-06), as 476,

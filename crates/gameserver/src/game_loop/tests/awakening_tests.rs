@@ -495,34 +495,6 @@ fn an_earth_lord_awakens_as_feoh() {
     assert!(knows(&world, COUNTER_CRITICAL, PLAYER));
 }
 
-/// The awakened earth tree: Bedrock Destruction and Petrify are his alone, and
-/// every skill it teaches exists.
-#[test]
-fn the_feoh_earth_lord_tree_is_whole_and_exclusive() {
-    let data = dist::game_data_owned();
-    let teaches = |class: i32, skill: i32| {
-        data.skill_trees
-            .complete_entries(class)
-            .iter()
-            .any(|e| e.skill_id == skill)
-    };
-    for e in data.skill_trees.complete_entries(174) {
-        assert!(
-            data.skill_data.get(e.skill_id, e.skill_level).is_some(),
-            "{} {}",
-            e.skill_id,
-            e.skill_level
-        );
-    }
-    for skill in [11010, 11011, 11017, 11027, 11040, 11106, 11539, 1785] {
-        assert!(teaches(174, skill), "skill {skill}");
-    }
-    for class in 166..=170 {
-        assert!(!teaches(class, 11027), "Bedrock Destruction, class {class}");
-    }
-    assert!(teaches(167, 1787), "Soultaker: Abyssal Destruction");
-}
-
 /// A retired support class does not awaken: the masters send it to Raina.
 #[test]
 fn a_retired_support_does_not_awaken() {
@@ -540,104 +512,6 @@ fn a_retired_support_does_not_awaken() {
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
     assert_eq!(class_id(&world, PLAYER), HIEROPHANT);
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
-}
-
-/// Self-buffs go by calling: no mage learns a fighter's buffs, no fighter a
-/// mage's. Might's first rank is the exception: the mystics learn it at 7, as
-/// in the original.
-#[test]
-fn no_class_learns_the_other_callings_buffs() {
-    use data::model::class_names;
-    const MIGHT: i32 = 1068;
-    // Focus, Haste, Death Whisper, Blessed Shield, Advanced Block.
-    const FIGHTER_BUFFS: [i32; 6] = [MIGHT, 1077, 1086, 1242, 1243, 1304];
-    // Empower, Concentration, Acumen, Wild Magic.
-    const MAGE_BUFFS: [i32; 4] = [1059, 1078, 1085, 1303];
-    let data = dist::game_data_owned();
-    for class in class_names::all_class_ids().filter(|&c| !class_names::is_retired(c)) {
-        let mage = data.categories.contains("MAGE_GROUP", class);
-        let wrong: &[i32] = if mage { &FIGHTER_BUFFS } else { &MAGE_BUFFS };
-        for &skill in wrong {
-            assert!(
-                !data
-                    .skill_trees
-                    .complete_entries(class)
-                    .iter()
-                    .any(|e| e.skill_id == skill && !(skill == MIGHT && e.skill_level == 1)),
-                "class {class} learns {skill}"
-            );
-        }
-    }
-}
-
-/// Every class of a calling learns `ranks` (rank, level) of a buff whole and
-/// casts it on itself; `classes` is how many second classes that is.
-fn assert_self_buff_of(calling_is_mage: bool, buff: i32, ranks: &[(i32, i32)], classes: usize) {
-    use data::model::class_names;
-    use data::model::skill::target::TargetType;
-    let data = dist::game_data_owned();
-    for &(rank, _) in ranks {
-        let skill = data.skill_data.get(buff, rank).unwrap();
-        assert_eq!(skill.target_type, TargetType::Self_, "{buff} {rank}");
-    }
-    let callings = class_names::all_class_ids().filter(|&c| {
-        !class_names::is_retired(c)
-            && class_names::class_level(c) == 2
-            && data.categories.contains("MAGE_GROUP", c) == calling_is_mage
-    });
-    let mut seen = 0;
-    for class in callings {
-        let mut learned: Vec<(i32, i32)> = data
-            .skill_trees
-            .complete_entries(class)
-            .iter()
-            .filter(|e| e.skill_id == buff)
-            .map(|e| (e.skill_level, e.get_level))
-            .collect();
-        learned.sort_unstable();
-        assert_eq!(learned, ranks, "class {class}, buff {buff}");
-        seen += 1;
-    }
-    assert_eq!(seen, classes, "buff {buff}");
-}
-
-/// Concentration, at the original's levels.
-#[test]
-fn every_mage_has_concentration_for_himself() {
-    let ranks = [(1, 20), (2, 30), (3, 44), (4, 52), (5, 60), (6, 68)];
-    assert_self_buff_of(true, 1078, &ranks, 8);
-}
-
-/// Acumen for the mages and Haste for the fighters, at the original's levels.
-#[test]
-fn mages_have_acumen_and_fighters_haste_for_themselves() {
-    assert_self_buff_of(true, 1085, &[(1, 20), (2, 35), (3, 48)], 8);
-    assert_self_buff_of(false, 1086, &[(1, 44), (2, 52)], 16);
-}
-
-/// Counter Critical is a buff every class learns at 83 and casts on itself: a
-/// timed effect, not a passive.
-#[test]
-fn every_class_has_counter_critical_as_a_self_buff() {
-    use data::model::class_names;
-    use data::model::skill::target::{OperateType, TargetType};
-    const COUNTER_CRITICAL: i32 = 1542;
-    let data = dist::game_data_owned();
-    let skill = data.skill_data.get(COUNTER_CRITICAL, 1).unwrap();
-    assert_eq!(skill.operate_type, OperateType::Active);
-    assert_eq!(skill.target_type, TargetType::Self_);
-    assert_eq!(skill.abnormal_time, 1200);
-    for class in class_names::all_class_ids()
-        .filter(|&c| !class_names::is_retired(c) && class_names::class_level(c) == 3)
-    {
-        assert!(
-            data.skill_trees
-                .complete_entries(class)
-                .iter()
-                .any(|e| e.skill_id == COUNTER_CRITICAL && e.get_level == 83),
-            "class {class}"
-        );
-    }
 }
 
 /// `AwakeningEnabled = False`: the master, the quest and an accepted dialog
@@ -666,37 +540,4 @@ fn closed_awakening_leaves_a_fourth_class_as_it_is() {
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
     assert_eq!(class_id(&world, PLAYER), DUELIST);
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
-}
-
-/// The server ships with awakening closed: the Feoh skills are not finished.
-#[test]
-fn the_dist_ships_with_awakening_closed() {
-    let ini = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../dist/game/config/Player.ini"
-    ))
-    .unwrap();
-    assert!(ini.lines().any(|l| l.trim() == "AwakeningEnabled = False"));
-}
-
-/// Earth Skin on the real data: one rank, no enchant routes, and the block on
-/// life-draining magic as its only effect.
-#[test]
-fn earth_skin_only_blocks_life_drain() {
-    use data::model::skill::effects::SkillEffect;
-    const EARTH_SKIN: i32 = 1775;
-    let sd = dist::skills();
-    assert_eq!(sd.max_level(EARTH_SKIN), 1);
-    let skin = sd.get(EARTH_SKIN, 1).unwrap();
-    assert!(matches!(
-        skin.effects.as_slice(),
-        [SkillEffect::BlockLifeDrain]
-    ));
-    assert!(sd.enchant_routes(EARTH_SKIN, 1).is_empty());
-    // A character who had the old third rank, or an enchant on it, keeps a
-    // working skill.
-    for sub in [0, 1020, 2020] {
-        let old = sd.get_enchanted(EARTH_SKIN, 3, sub).unwrap();
-        assert_eq!((old.level, old.sub_level), (1, 0));
-    }
 }

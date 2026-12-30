@@ -247,32 +247,40 @@ mod clan_hall {
         h.paid_until = paid_until;
     }
 
-    /// **The maid's hall is the hall whose zone she stands in**; out of every
-    /// zone she falls back on the `<npcs>` lookup, which (as Java's map order)
-    /// gives the lowest of the nine halls listing her. Any other agent ignores
-    /// the zone.
+    /// Java `Npc.getClanHall()`: **the maid's hall is the hall whose zone she
+    /// stands in**, a zone without a hall passed over; out of every zone she
+    /// falls back on the `<npcs>` lookup, which (as Java's map order) gives the
+    /// lowest hall listing her. Any other agent ignores the zone.
     #[test]
     fn the_maids_hall_is_found_by_zone() {
-        let (mut world, _rx, npc) = maid_world();
-        assert_eq!(hall_of_npc(&world, npc, MAID), Some(ORCHID_2));
-
-        let stray = NPC_OID + 701;
-        add_test_npc(&mut world, stray, MAID, "Merchant", 85, 0, 0, 0);
-        assert_eq!(hall_of_npc(&world, stray, MAID), Some(ORCHID_1));
-
-        // Onyx Hall's manager standing in Orchid Hall 2 still belongs to Onyx.
-        let onyx_manager = NPC_OID + 702;
-        add_test_npc(
-            &mut world,
-            onyx_manager,
-            35394,
-            "Merchant",
-            70,
-            HALL_X,
-            HALL_Y,
-            HALL_Z,
-        );
-        assert_eq!(hall_of_npc(&world, onyx_manager, 35394), Some(27));
+        const AGENT: i32 = 40_394;
+        let (mut world, _db, _l) = combat_test_world();
+        for (id, npc) in [(11, MAID), (12, MAID), (13, AGENT)] {
+            let mut h = hall(id, 0, (0, 0, 0));
+            h.npcs = vec![npc];
+            world.clan_halls.insert(id, h);
+        }
+        // Hall 12's zone, under one that names no loaded hall.
+        for clan_hall_id in [99, 12] {
+            insert_zone(
+                &mut world,
+                data::zone_data::ZoneKind::ClanHall,
+                -100,
+                100,
+                -100,
+                100,
+            );
+            let zone = world.data.zone_data.zones.last_mut().unwrap();
+            zone.clan_hall_id = clan_hall_id;
+        }
+        let mut hall_at = |slot: i32, npc_id: i32, x: i32| {
+            let npc = NPC_OID + 700 + slot;
+            add_test_npc(&mut world, npc, npc_id, "Merchant", 85, x, 0, 0);
+            hall_of_npc(&world, npc, npc_id)
+        };
+        assert_eq!(hall_at(0, MAID, 0), Some(12), "the zone's hall");
+        assert_eq!(hall_at(1, MAID, 5_000), Some(11), "the lowest listing her");
+        assert_eq!(hall_at(2, AGENT, 0), Some(13), "an agent keeps its own");
     }
 
     /// **The owning clan gets the provisional console `-01b`** — even with the

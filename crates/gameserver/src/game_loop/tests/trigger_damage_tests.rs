@@ -9,35 +9,6 @@ use data::model::skill::target::{OperateType, TargetType};
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    for id in [1439, 5522] {
-        assert!(
-            skills.get(id, 1).unwrap().effects.iter().any(
-                |e| matches!(e, SkillEffect::MagicalDamageByAbnormal { power } if *power > 0.0)
-            ),
-            "{id}"
-        );
-    }
-    // Arcana's Call: Lord of Arcana on the caster.
-    assert!(
-        skills
-            .get(11387, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::TriggerSkill {
-                    skill: (11388, 1),
-                    target_type: TargetType::Self_,
-                    adjust_level: false
-                }
-            ))
-    );
-}
-
 fn timed_buff(id: i32, bad: bool) -> Skill {
     Skill {
         id,

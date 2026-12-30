@@ -303,27 +303,6 @@ fn a_pet_refuses_food_it_does_not_eat() {
     );
 }
 
-/// The fixture above uses a hand-built skill, so it cannot catch a parse-arm
-/// mistake. This reads the **real** Wolf Food skill out of the datapack: if
-/// `<effect name="Feed"><normal>100</normal>` stops reaching `SkillEffect::Feed`,
-/// every pet food in the game silently restores nothing.
-#[test]
-fn the_real_wolf_food_skill_parses_its_feed_value() {
-    let skills = dist::skills();
-    let skill = skills
-        .get(2048, 1)
-        .expect("Wolf Food skill 2048 exists in the datapack");
-    let feed = skill
-        .effects
-        .iter()
-        .find_map(|e| match e {
-            SkillEffect::Feed { normal, .. } => Some(*normal),
-            _ => None,
-        })
-        .expect("Wolf Food carries a Feed effect");
-    assert_eq!(feed, 100, "the <normal> value from 2048");
-}
-
 // ---------------------------------------------------------------------------
 // Client-visibility gaps (slice 10)
 // ---------------------------------------------------------------------------

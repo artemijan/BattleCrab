@@ -141,8 +141,10 @@ fn adler_sends_the_finished_home() {
     super::talking_island_tests::complete(&mut world, Q128);
     drain(&mut rx);
     talk(&mut world, adler, Q128);
-    let page = any_html(&mut rx);
-    assert!(page.contains("Scroll of Escape I gave you"), "{page}");
+    assert_eq!(
+        any_html(&mut rx),
+        dist_page(&format!("data/scripts/quests/{Q128}/32510-00.htm"), adler)
+    );
 }
 
 #[test]

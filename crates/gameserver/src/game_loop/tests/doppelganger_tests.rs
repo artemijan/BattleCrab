@@ -1,5 +1,5 @@
 //! Clone Attack's clones (`SummonHallucination`, `Doppelganger`), from
-//! Salvation's Java, on the real dist skill and Incarnation template.
+//! Salvation's Java, on the shipped Incarnation template.
 
 use super::*;
 use crate::game_loop::npc::doppelganger;
@@ -28,16 +28,14 @@ pub(super) fn world() -> (
 }
 
 pub(super) fn clone_attack(world: &mut World) -> Vec<i32> {
-    let skill = dist::skills().get(CLONE_ATTACK, 1).unwrap().clone();
-    let summon: Vec<_> = skill
-        .effects
-        .iter()
-        .filter(|e| matches!(e, SkillEffect::SummonHallucination { .. }))
-        .cloned()
-        .collect();
-    let skill = data::model::skill::Skill {
-        effects: summon,
-        ..skill
+    let skill = Skill {
+        id: CLONE_ATTACK,
+        effects: vec![SkillEffect::SummonHallucination {
+            npc_id: INCARNATION,
+            npc_count: 3,
+            despawn_ms: 17_000,
+        }],
+        ..Default::default()
     };
     effects::apply_skill_effects(world, OWNER, MOB, &skill);
     clones(world)
@@ -49,19 +47,6 @@ fn clones(world: &World) -> Vec<i32> {
         .get_component::<SummonedNpcs>(&OWNER)
         .map(|l| l.0.clone())
         .unwrap_or_default()
-}
-
-#[test]
-fn clone_attack_parses() {
-    let skill = dist::skills().get(CLONE_ATTACK, 1).unwrap();
-    assert!(skill.effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::SummonHallucination {
-            npc_id: INCARNATION,
-            npc_count: 3,
-            despawn_ms: 17000
-        }
-    )));
 }
 
 /// Three clones beside the target, drawn as the summoner (CLONE carries the

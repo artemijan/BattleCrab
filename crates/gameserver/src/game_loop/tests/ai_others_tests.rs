@@ -123,24 +123,6 @@ fn the_black_marketeer_exchanges_ancient_adena() {
     assert_eq!(count_of(&world, 57), 40);
 }
 
-/// Round 9: the success page's Back button is a script bypass, as on the
-/// other pages; Java's `action="Quest …"` (no `bypass`) did nothing.
-#[test]
-fn the_black_marketeer_success_page_leads_back() {
-    let (mut world, mut rx) = others_world();
-    world.id_pool = 0x4000_0000..0x4000_0100;
-    give_item(&mut world, PLAYER, 60_051, 5575, 10);
-    let marketeer = npc_here(&mut world, 31092);
-    drain(&mut rx);
-
-    bypass(&mut world, marketeer, "BlackMarketeerOfMammon exchange 5");
-    let page = any_html(&mut rx);
-    assert!(
-        page.contains("Script BlackMarketeerOfMammon 31092-01.html") && !page.contains("\"Quest "),
-        "Back is a bypass: {page}"
-    );
-}
-
 /// The device page follows its `device_place`, and `teleport_N` moves the
 /// player to the N-th point.
 #[test]

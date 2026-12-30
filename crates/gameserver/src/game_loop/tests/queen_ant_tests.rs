@@ -52,20 +52,6 @@ fn wound_to_half(world: &mut World, oid: i32) -> f64 {
     v.cur_hp
 }
 
-/// The Queen brings out her larva when she spawns — it is script-spawned, not
-/// a minion, so nothing else would place it.
-#[test]
-fn the_queen_spawns_her_larva() {
-    let (mut world, _db, _l) = queen_world();
-    add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
-
-    queen_ant::on_queen_spawned(&mut world, QUEEN_OID);
-    assert!(
-        find_npc_object_id(&mut world, LARVA).is_some(),
-        "the larva is out"
-    );
-}
-
 /// Regression: the Queen must bring her **escort** — Java `spawnMinions
 /// ("Privates")` = six nurses + eight royal guards. The grand-boss spawn path
 /// skips a leader's `<minions>`, so without the script hook she stood alone

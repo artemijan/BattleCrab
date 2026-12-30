@@ -57,22 +57,29 @@ fn hit(world: &mut World, damage: f64, hit: DamageHit) {
     combat::apply_physical_damage(world, MOB, PLAYER, damage, hit);
 }
 
-/// Blessing Barrier, with its 20000 pool cut to 50 so two hits spend it.
-fn barrier(world: &mut World) -> Skill {
-    let mut s = dist::skills().get(BARRIER, 1).unwrap().clone();
-    assert!(matches!(
-        s.effects.as_slice(),
-        [SkillEffect::AbsorbDamage {
-            damage: 20000.0,
-            per: false
-        }]
-    ));
-    s.effects = vec![SkillEffect::AbsorbDamage {
-        damage: 50.0,
-        per: false,
-    }];
+/// A buff that carries just `effect`, as the client's two named above do.
+fn listener_buff(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
+    let s = Skill {
+        id,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 3600,
+        abnormal_level: 1,
+        abnormal_type: format!("TYPE_{id}"),
+        effects: vec![effect],
+        ..Default::default()
+    };
     world.data.skill_data.insert_for_test(s.clone());
     s
+}
+
+/// Blessing Barrier with a pool of 50, so two hits spend it.
+fn barrier(world: &mut World) -> Skill {
+    let effect = SkillEffect::AbsorbDamage {
+        damage: 50.0,
+        per: false,
+    };
+    listener_buff(world, BARRIER, effect)
 }
 
 /// A `DIFF` shield soaks hits until its pool is spent; the hit that empties
@@ -113,32 +120,37 @@ fn a_dot_tick_passes_the_barrier() {
     assert!(buffed(&world, BARRIER));
 }
 
-/// Shillien Protection: the death blow leaves the bearer at full HP and the
-/// buff goes; the next lethal blow kills.
+/// Shillien Protection: the death blow leaves the bearer at full HP and MP and
+/// the buff goes; the next lethal blow kills.
 #[test]
 fn shillien_protection_cheats_one_death() {
     let (mut world, _rx) = world();
-    let s = dist::skills().get(SHILLIEN_PROTECTION, 1).unwrap().clone();
-    assert!(matches!(
-        s.effects.as_slice(),
-        [SkillEffect::CheatDeath {
-            hp_percent: 100,
-            mp_percent: 100,
-            cp_percent: 100,
-            removed: true,
-            ..
-        }]
-    ));
-    world.data.skill_data.insert_for_test(s.clone());
+    let effect = SkillEffect::CheatDeath {
+        hp: -1,
+        mp: -1,
+        cp: -1,
+        hp_percent: 100,
+        mp_percent: 100,
+        cp_percent: 100,
+        removed: true,
+        trigger_skills: Vec::new(),
+    };
+    let s = listener_buff(&mut world, SHILLIEN_PROTECTION, effect);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
     assert!(buffed(&world, SHILLIEN_PROTECTION));
     set_hp(&mut world, 100.0);
+    world
+        .objects
+        .get_component_mut::<Vitals>(&PLAYER)
+        .unwrap()
+        .cur_mp = 1.0;
 
     hit(&mut world, 500.0, DamageHit::default());
     assert!(!buffed(&world, SHILLIEN_PROTECTION));
     let v = world.objects.get_component::<Vitals>(&PLAYER).unwrap();
     assert!(!v.dead);
     assert_eq!(v.cur_hp, f64::from(v.max_hp));
+    assert_eq!(v.cur_mp, f64::from(v.max_mp));
 
     set_hp(&mut world, 100.0);
     hit(&mut world, 500.0, DamageHit::default());
@@ -152,8 +164,7 @@ fn shillien_protection_cheats_one_death() {
 #[test]
 fn a_partial_cheat_death_restores_its_share() {
     let (mut world, _rx) = world();
-    let mut s = dist::skills().get(SHILLIEN_PROTECTION, 1).unwrap().clone();
-    s.effects = vec![SkillEffect::CheatDeath {
+    let effect = SkillEffect::CheatDeath {
         hp: -1,
         mp: -1,
         cp: -1,
@@ -162,8 +173,8 @@ fn a_partial_cheat_death_restores_its_share() {
         cp_percent: -1,
         removed: false,
         trigger_skills: Vec::new(),
-    }];
-    world.data.skill_data.insert_for_test(s.clone());
+    };
+    let s = listener_buff(&mut world, SHILLIEN_PROTECTION, effect);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &s);
     set_hp(&mut world, 100.0);
 

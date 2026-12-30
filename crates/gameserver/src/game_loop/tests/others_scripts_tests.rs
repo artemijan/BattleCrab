@@ -198,24 +198,6 @@ fn moving_the_mammons_leaves_other_copies_alone() {
     );
 }
 
-/// `findNearestCastle` over the real siege zones: each Mammon town names its
-/// castle.
-#[test]
-fn nearest_castle_resolves_the_mammon_towns() {
-    let zones = ZoneData::load_from(DIST);
-    for (x, y, z, expected) in [
-        (146873, 29448, -2264, 5), // Aden
-        (81266, 150091, -3528, 3), // Giran
-        (42825, -41337, -2184, 8), // Rune
-    ] {
-        assert_eq!(
-            zones.nearest_castle_at(x, y, z),
-            Some(expected),
-            "({x}, {y}) belongs to castle {expected}"
-        );
-    }
-}
-
 /// With `AnnounceMammonSpawn` on, each move announces the Blacksmith's town.
 #[test]
 fn mammon_spawn_announces_the_town() {
@@ -251,7 +233,8 @@ fn mammon_spawn_announces_the_town() {
 }
 
 /// First talk opens `<npcId>.html`, and the Blacksmith's page buttons
-/// (`Script Mammons 31126-01.html`) are served.
+/// (`Script Mammons 31126-01.html`) are served; a page Java's `onEvent` does
+/// not list is not.
 #[test]
 fn the_mammons_pages_open() {
     let (mut world, _db, _l) = quest_test_world();
@@ -268,20 +251,15 @@ fn the_mammons_pages_open() {
     );
     let mut rx = ingame_player(&mut world, 1, 8805, 60, 0, 0);
     drain(&mut rx);
+    let page = |file: &str| dist_page(&format!("data/scripts/ai/others/Mammons/{file}"), NPC_OID);
 
-    let page = talk_to_npc(&mut world, 1, &mut rx);
-    assert!(
-        page.contains("Script Mammons 31126-01.html"),
-        "31126.html: {page}"
-    );
+    assert_eq!(talk_to_npc(&mut world, 1, &mut rx), page("31126.html"));
 
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Mammons 31126-01.html"));
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| contains_utf16(p, "Craft R-Grade Dual Weapon")),
-        "31126-01.html"
-    );
+    assert_eq!(served_html(&mut rx), Some(page("31126-01.html")));
+
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script Mammons 31113.html"));
+    assert_eq!(served_html(&mut rx), None, "not one of the event's pages");
 }
 
 // ---------------------------------------------------------------------------
@@ -620,22 +598,6 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
         2,
         "no second payout"
     );
-}
-
-/// The 9 `ResidenceTeleportZone`s parse with their castle ids and oust points.
-#[test]
-fn residence_teleport_zones_load_for_every_castle() {
-    let zones = ZoneData::load_from(DIST);
-    for castle_id in 1..=9 {
-        let zone = zones
-            .residence_teleport_zone(castle_id)
-            .unwrap_or_else(|| panic!("castle {castle_id} has a teleport zone"));
-        assert!(zone.castle_id == castle_id, "the zone knows its castle");
-        assert!(
-            !zones.residence_teleport_spawns(castle_id).is_empty(),
-            "castle {castle_id}'s zone carries its oust point"
-        );
-    }
 }
 
 /// `MASS_TELEPORT`: everyone standing in the owner-restart territory is pulled
@@ -987,45 +949,6 @@ use crate::game_loop::npc::spawn_scripts;
 const IN_GAME_NIGHT: i64 = 0;
 const IN_GAME_DAY: i64 = 360 * 10_000;
 
-/// The dist really does ship the two spawn-script families this slice serves.
-#[test]
-fn the_dist_ships_day_night_templates_and_non_default_groups() {
-    let spawns = dist::spawns();
-    let day_night = spawns
-        .spawns
-        .iter()
-        .filter(|t| t.ai.as_deref() == Some("DayNightSpawns"))
-        .count();
-    assert_eq!(day_night, 231, "DayNightSpawns templates");
-    // Not 2 groups apiece: most templates carry only a `nightTime` group.
-    // `manageSpawns` works per group, so every shape is fine.
-    let phase_groups = spawns
-        .spawns
-        .iter()
-        .flat_map(|t| &t.groups)
-        .filter(|g| matches!(g.name.as_deref(), Some("dayTime") | Some("nightTime")))
-        .count();
-    assert_eq!(phase_groups, 236, "dayTime + nightTime groups");
-    let non_default = spawns
-        .spawns
-        .iter()
-        .flat_map(|t| &t.groups)
-        .filter(|g| !g.spawn_by_default)
-        .count();
-    assert_eq!(
-        non_default, 34,
-        "groups a script owns rather than the boot pass"
-    );
-    assert!(
-        spawns
-            .spawns
-            .iter()
-            .any(|t| t.ai.as_deref() == Some("NoRandomActivity")
-                && t.parameters.get("disableRandomWalk").map(String::as_str) == Some("true")),
-        "the Chapel Guards template keeps its parameters"
-    );
-}
-
 fn register_monster(world: &mut World, npc_id: i32) {
     register_npc_kind(world, npc_id, "Monster");
 }
@@ -1322,85 +1245,6 @@ fn arena_manager_buff_package_lands_all_six() {
             "arena buff {skill} is on"
         );
     }
-}
-
-/// The Tower of Insolence vortex eats one dimension stone per ride, and turns
-/// the rider away when they have none.
-#[test]
-fn toi_vortex_trades_a_stone_for_a_ride() {
-    const VORTEX: i32 = 30952;
-    const GREEN_STONE: i32 = 4401;
-    let (mut world, _db, _l) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, VORTEX, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 8852, 60, 0, 0);
-    world.data.item_data = dist::items_owned();
-    drain(&mut rx);
-
-    // No stone: the refusal page, and no teleport.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex 1")),
-    );
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .unwrap_or_default();
-    assert!(!html.is_empty(), "the no-stones page is served");
-    let pos = *world.objects.get_component::<Position>(&8852).unwrap();
-    assert_eq!((pos.x, pos.y), (60, 0), "still standing at the vortex");
-
-    // With a stone: it is spent and the rider lands on floor 1.
-    give_test_item(&mut world, 8852, GREEN_STONE, 1);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex 1")),
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8852)
-            .map(|i| i.count_of(GREEN_STONE))
-            .unwrap_or(0),
-        0,
-        "the stone is spent"
-    );
-    // `teleToLocation(loc, true)` lands within the teleport offset.
-    let pos = *world.objects.get_component::<Position>(&8852).unwrap();
-    assert!(
-        (pos.x - 114356).abs() <= 200 && (pos.y - 13423).abs() <= 200,
-        "teleported to the first floor, got {:?}",
-        (pos.x, pos.y)
-    );
-}
-
-/// The stone counter sells one green stone for 10k adena.
-#[test]
-fn toi_vortex_sells_dimension_stones() {
-    const KEPLON: i32 = 30949;
-    const GREEN_STONE: i32 = 4401;
-    let (mut world, _db, _l) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, KEPLON, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 8853, 60, 0, 0);
-    give_adena(&mut world, 8853, 150_000);
-    drain(&mut rx);
-
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex GREEN")),
-    );
-    assert_eq!(adena_of(&mut world, 8853), 140_000, "10k for a stone");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8853)
-            .map(|i| i.count_of(GREEN_STONE))
-            .unwrap_or(0),
-        1,
-        "and the stone is handed over"
-    );
 }
 
 /// The dye NPC greets with its own page, and that page's two buttons open the

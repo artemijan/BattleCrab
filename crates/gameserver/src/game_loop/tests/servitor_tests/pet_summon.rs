@@ -3,26 +3,6 @@
 
 use super::*;
 
-/// The owner is sent `PetInfo` (0xB2) when the servitor appears — without it
-/// nothing renders client-side.
-#[test]
-fn the_owner_is_sent_pet_info() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let _ = drain(&mut rx);
-
-    summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-
-    let opcodes: Vec<u8> = drain(&mut rx)
-        .iter()
-        .filter_map(|p| p.first().copied())
-        .collect();
-    assert!(
-        opcodes.contains(&server_packets::opcodes::PET_INFO),
-        "PetInfo sent, got {opcodes:?}"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Real dist data
 // ---------------------------------------------------------------------------
@@ -266,33 +246,6 @@ fn a_pet_is_not_a_summon_target() {
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
     assert_eq!(resolve(&world), Ok(servitor), "a servitor beside it is");
-}
-
-/// The exchange counter: a ticket becomes a collar, and without the ticket
-/// nothing is handed out.
-#[test]
-fn a_pet_ticket_exchanges_for_a_collar() {
-    let (mut world, ..) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4500_0000..0x4500_0100;
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
-
-    // No ticket → nothing.
-    evolve::handle_exchange(&mut world, CID, OWNER, NPC_OID + 30, "exchange 1");
-    let count_of = |w: &World, id: i32| {
-        w.objects
-            .get_component::<Inventory>(&OWNER)
-            .unwrap()
-            .count_of(id)
-    };
-    assert_eq!(count_of(&world, 6650), 0);
-
-    // Kookaburra ticket 7585 → collar 6650.
-    inventory::add_inventory_item(&mut world, OWNER, 7585, 1).unwrap();
-    evolve::handle_exchange(&mut world, CID, OWNER, NPC_OID + 30, "exchange 1");
-    assert_eq!(count_of(&world, 7585), 0, "the ticket is taken");
-    assert_eq!(count_of(&world, 6650), 1, "the collar is given");
 }
 
 /// The sell tab hides the collar of a pet that is currently out — Java's

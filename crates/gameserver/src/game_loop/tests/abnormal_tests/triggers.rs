@@ -794,23 +794,6 @@ fn call_learned_skill_fires_the_effectors_known_level() {
     assert_eq!(level_of(&world, victim, 9418), Some(3));
 }
 
-/// Ensemble Melody (19421) calls the four melodies, Horn Melody (11517) first.
-#[test]
-fn ensemble_melody_calls_the_learned_melodies() {
-    let skills = dist::skills();
-    let called: Vec<i32> = skills
-        .get(19421, 1)
-        .unwrap()
-        .effects
-        .iter()
-        .filter_map(|e| match e {
-            SkillEffect::CallLearnedSkill { skill_id } => Some(*skill_id),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(called, vec![11517, 11518, 11519, 11520]);
-}
-
 // ---------------------------------------------------------------------------
 // `TriggerSkillBySkill` / `TriggerSkillBySkillDamage`
 // ---------------------------------------------------------------------------
@@ -887,40 +870,6 @@ fn by_skill_damage_fires_on_its_attack_skill_only() {
     assert!(has_buff(&world, CASTER, 9418));
 }
 
-/// Both parse off the dist: Collector's Experience 952 (`castSkillId` 997,
-/// 30 %, `SELF`) and Templar's Frenzy 10101 (`attackSkillId` 10010 Vanishing
-/// Stun, Lightning Strike 19571 at 30 %, `TARGET`).
-#[test]
-fn by_skill_triggers_parse_from_the_dist() {
-    let skills = dist::skills();
-    let effects_of = |id: i32| {
-        skills
-            .get(id, 1)
-            .map(|s| s.effects.clone())
-            .unwrap_or_default()
-    };
-    assert!(effects_of(952).iter().any(|e| matches!(
-        e,
-        SkillEffect::TriggerSkillBySkill {
-            cast_skill_id: 997,
-            cast_skill_level: 0,
-            chance: 30,
-            skill_id: 6920,
-            skill_level: 1,
-            target_type: TargetType::Self_,
-            replace: true,
-            ..
-        }
-    )));
-    assert!(effects_of(10101).iter().any(|e| matches!(
-        e,
-        SkillEffect::TriggerSkillBySkillDamage { attack_skill_id: 10010, trigger }
-            if trigger.skill_id == 19571
-                && trigger.chance == 30
-                && trigger.target_type == TargetType::Target
-    )));
-}
-
 // ---------------------------------------------------------------------------
 // `TriggerSkillByKill`
 // ---------------------------------------------------------------------------
@@ -950,29 +899,6 @@ fn by_kill_fires_when_the_bearer_kills_its_victim_type() {
     assert!(
         !has_buff(&world, CASTER, 9418),
         "a monster is not a Player victim"
-    );
-}
-
-/// Parses off the dist: Berserker (10274) fires HP Drain (10285) on any kill.
-#[test]
-fn by_kill_parses_from_the_dist() {
-    use model::skill::effects::AttackerType;
-    let skills = dist::skills();
-    assert!(
-        skills
-            .get(10274, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::TriggerSkillByKill {
-                    chance: 100,
-                    skill_id: 10285,
-                    skill_level: 1,
-                    victim_type: AttackerType::Creature,
-                }
-            ))
     );
 }
 
@@ -1020,23 +946,4 @@ fn by_avoid_scales_the_held_level() {
     assert_eq!(level_of(&world, CASTER, 9418), Some(2));
     effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
     assert_eq!(level_of(&world, CASTER, 9418), Some(2), "capped");
-}
-
-/// Parses off the dist: Evasion Haste 820 (fires 5675 on itself).
-#[test]
-fn by_avoid_parses_from_the_dist() {
-    let skills = dist::skills();
-    let effects = skills
-        .get(820, 1)
-        .map(|s| s.effects.clone())
-        .unwrap_or_default();
-    assert!(effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::TriggerSkillByAvoid {
-            skill_id: 5675,
-            skill_level: 1,
-            target_type: TargetType::Self_,
-            ..
-        }
-    )));
 }

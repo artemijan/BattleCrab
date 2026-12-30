@@ -391,7 +391,6 @@ mod round24_backlog_admin_tests;
 mod round24_backlog_bosses_airship_tests;
 mod round24_backlog_bosses_castle_tests;
 mod round24_backlog_bosses_grand_boss_bookkeeping_tests;
-mod round24_backlog_bosses_instance_templates_tests;
 mod round24_backlog_bosses_tests;
 mod round24_backlog_items_skills_tests;
 mod round24_backlog_net_a_tests;
@@ -978,16 +977,6 @@ fn multisell_choose_body(list_id: i32, entry_id: i32, amount: i64) -> Vec<u8> {
     w.write_u8(0);
     w.write_u8(0);
     w.into_bytes()
-}
-
-fn stat_value_of(id: i32, level: i32, stat: Stat) -> Option<f64> {
-    let skills = dist::skills_owned();
-    skills.get(id, level).and_then(|s| {
-        s.stat_modifier_effects()
-            .iter()
-            .find(|m| m.stat == stat)
-            .map(|m| m.amount)
-    })
 }
 
 fn npc_count(world: &mut World, npc_id: i32) -> usize {
@@ -2001,24 +1990,6 @@ fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u64) {
             effect_flags: flags,
             ..test_buff()
         });
-}
-
-/// The `(trait, value)` pairs a skill's `DefenceTrait` effect carries — the
-/// per-trait resistances — or `None` when the skill has no such effect.
-fn defence_traits(skill: &Skill) -> Option<&[(model::skill::traits::TraitType, f64)]> {
-    skill.effects.iter().find_map(|e| match e {
-        model::skill::effects::SkillEffect::DefenceTrait { traits } => Some(traits.as_slice()),
-        _ => None,
-    })
-}
-
-/// The attacker-side twin of [`defence_traits`]: what an `AttackTrait` effect
-/// declares the wielder is strong against.
-fn attack_traits(skill: &Skill) -> Option<&[(model::skill::traits::TraitType, f64)]> {
-    skill.effects.iter().find_map(|e| match e {
-        model::skill::effects::SkillEffect::AttackTrait { traits } => Some(traits.as_slice()),
-        _ => None,
-    })
 }
 
 /// Arm `reuse` on an existing `Reuses` component under `key` — Java's reuse
@@ -3151,13 +3122,6 @@ fn is_ex(pkt: &[u8], sub: i16) -> bool {
     pkt.len() >= 3
         && pkt[0] == server_packets::opcodes::EX
         && i16::from_le_bytes([pkt[1], pkt[2]]) == sub
-}
-
-/// Whether a datapack file ships. Named so the dist-coverage assertions read
-/// as claims about the datapack rather than as filesystem calls; `path` is a
-/// full path, usually built from a test's `DIST` constant.
-fn ships(path: &str) -> bool {
-    std::path::Path::new(path).exists()
 }
 
 /// The html of an `ExNpcQuestHtmlMessage` — the quest window a `.htm` quest

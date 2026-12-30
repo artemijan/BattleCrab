@@ -87,21 +87,3 @@ fn alliance_master_gates_every_page_but_the_menu_on_having_a_clan() {
         );
     }
 }
-
-/// The four pages exist, and they are numbered against the **virtual** NPC id
-/// 9001 — no real master ships a page of its own.
-#[test]
-fn alliance_master_pages_exist_in_dist() {
-    const DIST: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../dist/game/data/scripts/village_master/AllianceMaster/"
-    );
-    for n in 1..=4 {
-        let p = format!("{DIST}9001-{n:02}.htm");
-        assert!(ships(&p), "missing 9001-{n:02}.htm");
-    }
-    for npc in [30026, 30031, 30913] {
-        let p = format!("{DIST}{npc}-01.htm");
-        assert!(!ships(&p), "pages are 9001-*, not per-NPC");
-    }
-}

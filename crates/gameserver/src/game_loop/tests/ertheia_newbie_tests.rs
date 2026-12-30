@@ -691,33 +691,75 @@ fn q10745_runs_the_karaphon_habitat() {
     assert_eq!(item_count(&world, PLAYER, 40263), 1, "the mage's box");
 }
 
-/// `calculateReenterTime`: the earliest of a template's weekly resets, in
-/// UTC; a fixed delay at once.
+/// `calculateReenterTime`: the next of a template's daily and weekly resets, in
+/// UTC and strictly after now; a fixed delay beats them all.
 #[test]
 fn reenter_times_follow_the_template() {
-    let data = dist::game_data_owned();
+    const MINUTE: i64 = 60_000;
+    const HOUR: i64 = 60 * MINUTE;
+    const DAY: i64 = 24 * HOUR;
     // Tuesday 2026-12-08 12:00 UTC.
     let now = 1_796_731_200_000;
-    let altar = data.instance_templates.get(194).unwrap();
-    assert_eq!(
-        altar.calculate_reenter_time(now),
-        now + 18 * 3_600_000 + 30 * 60_000,
-        "every day 06:30: tomorrow's"
-    );
-    let mut friday = altar.clone();
-    friday.reenter.retain(|r| {
-        matches!(
-            r,
-            data::instance_data::ReenterReset::At { day: Some(4), .. }
+    let reenter_time = |resets: &str| {
+        super::effect_scope_tests::with_datapack_file(
+            "reenter",
+            "data/instances",
+            &format!(
+                r#"<instance id="7"><reenter apply="ON_FINISH">{resets}</reenter></instance>"#
+            ),
+            data::instance_data::InstanceData::load_from,
         )
-    });
-    assert_eq!(
-        friday.calculate_reenter_time(now),
-        1_796_970_600_000,
-        "Friday 06:30"
-    );
-    let karaphon = data.instance_templates.get(253).unwrap();
-    assert_eq!(karaphon.calculate_reenter_time(now), now + 765 * 60_000);
+        .get(7)
+        .expect("the template")
+        .calculate_reenter_time(now)
+    };
+    let daily = r#"<reset hour="6" minute="30" />"#;
+    let friday = r#"<reset day="FRIDAY" hour="6" minute="30" />"#;
+    for (why, resets, wait) in [
+        (
+            "daily, passed today",
+            daily.to_string(),
+            18 * HOUR + 30 * MINUTE,
+        ),
+        (
+            "daily, still to come",
+            r#"<reset hour="18" />"#.to_string(),
+            6 * HOUR,
+        ),
+        (
+            "daily, this very moment",
+            r#"<reset hour="12" />"#.to_string(),
+            DAY,
+        ),
+        (
+            "weekly, later this week",
+            friday.to_string(),
+            3 * DAY - 5 * HOUR - 30 * MINUTE,
+        ),
+        (
+            "weekly, later today",
+            r#"<reset day="TUESDAY" hour="18" />"#.to_string(),
+            6 * HOUR,
+        ),
+        (
+            "weekly, passed today: a week on",
+            r#"<reset day="TUESDAY" hour="6" minute="30" />"#.to_string(),
+            7 * DAY - 5 * HOUR - 30 * MINUTE,
+        ),
+        (
+            "the earliest of several, in any order",
+            format!("{friday}{daily}{friday}"),
+            18 * HOUR + 30 * MINUTE,
+        ),
+        (
+            "a fixed delay wins, even a later one",
+            format!(r#"{daily}<reset time="4000" />"#),
+            4000 * MINUTE,
+        ),
+    ] {
+        assert_eq!(reenter_time(&resets), now + wait, "{why}");
+    }
+    assert_eq!(reenter_time(""), -1, "no reset: no penalty");
 }
 
 /// Karla to Astiel, the trip to Gludin, Levian's equipment set.

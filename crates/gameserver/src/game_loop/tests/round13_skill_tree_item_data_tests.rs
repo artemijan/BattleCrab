@@ -1,19 +1,37 @@
 //! Round 13 parity: skill trees, enchanting, item systems, talisman
 //! sub-levels.
 //!
-//! The loader tests read the real dist files; the game-loop tests drive the
-//! paths the audit fixed.
+//! Rules checked on made-up items and skills, plus the cursed-weapon and
+//! ground-item paths the audit fixed.
 
 use super::*;
 use crate::game_loop::items::{cursed_weapon, ground_items};
 use crate::game_loop::stats::passive_skills;
 use data::model::Player;
 use data::model::components::skills::{Buffs, OptionSkills, SkillBook};
-use data::model::stats::Stat;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::stats::{Stat, StatModifierType};
 use data::skill_tree::{Learner, SkillLearn, SkillTreeData};
 
-const TALISMAN_ABUNDANCE_HIGH_1: i32 = 26455; // 21364 lv 1 sub 9001
-const TALISMAN_ABUNDANCE_SKILL: i32 = 21364;
+/// A made-up talisman and the passive it grants.
+const TALISMAN: i32 = 91_301;
+const TALISMAN_SKILL: i32 = 91_302;
+
+/// A passive adding `amount` to `stat`.
+fn passive(id: i32, level: i32, stat: Stat, amount: f64) -> Skill {
+    Skill {
+        id,
+        level,
+        operate_type: OperateType::Passive,
+        effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+            stat,
+            mode: StatModifierType::Diff,
+            amount,
+            ..Default::default()
+        })],
+        ..Default::default()
+    }
+}
 
 /// The passive buff `skill_id` pumps on `oid`, as `(stat, amount)` pairs.
 fn pumped_effects(world: &World, oid: i32, skill_id: i32) -> Option<Vec<(Stat, f64)>> {
@@ -27,135 +45,73 @@ fn pumped_effects(world: &World, oid: i32, skill_id: i32) -> Option<Vec<(Stat, f
 }
 
 // ---------------------------------------------------------------------------
-// Loaders against the dist
+// Item lines and looks
 // ---------------------------------------------------------------------------
 
-/// `DocumentItem` reads `<skill subLevel>`: the 26 talisman lines keep their
-/// variant, and the skill data has the instance they name.
+/// `DocumentItem` reads `<skill subLevel>`: the line stays in the item's plain
+/// list and keeps its variant beside it; a line without one is plain only.
 #[test]
 fn a_talisman_line_keeps_its_sub_level() {
-    let items = dist::items();
-    let t = items.get(TALISMAN_ABUNDANCE_HIGH_1).unwrap();
-    assert!(t.item_skills.contains(&(TALISMAN_ABUNDANCE_SKILL, 1)));
-    assert_eq!(t.normal_sub_level(TALISMAN_ABUNDANCE_SKILL, 1), 9001);
-    let lines = items
-        .all()
-        .flat_map(|t| t.typed_skills.iter())
-        .filter(|s| s.kind == data::item_data::template::ItemSkillType::Normal)
-        .count();
-    assert_eq!(
-        lines, 26,
-        "every subLevel line on the dist, and nothing else"
+    let items = super::effect_scope_tests::with_datapack_file(
+        "talisman_line",
+        data::item_data::ITEMS_DIR,
+        r#"<list><item id="91301" name="Talisman" type="Armor">
+            <set name="bodypart" val="talisman" />
+            <skills>
+                <skill id="50" level="1" subLevel="2001" />
+                <skill id="50" level="2" />
+            </skills>
+        </item></list>"#,
+        data::ItemData::load_from,
     );
-    let skill = dist::skills()
-        .get_enchanted(TALISMAN_ABUNDANCE_SKILL, 1, 9001)
-        .unwrap();
-    assert_eq!(skill.sub_level, 9001);
+    let t = items.get(TALISMAN).unwrap();
+    assert_eq!(t.item_skills, [(50, 1), (50, 2)]);
+    assert_eq!(t.normal_sub_level(50, 1), 2001);
+    assert_eq!(t.normal_sub_level(50, 2), 0, "the plain line");
+    assert_eq!(t.typed_skills.len(), 1, "only the line with a sub-level");
 }
 
-/// `ProductList._products` is keyed by item id: a repeated line is one entry.
-#[test]
-fn a_buy_list_lists_a_repeated_item_once() {
-    let list = dist::game_data().buy_lists.get(3006300).unwrap();
-    assert_eq!(
-        list.products.iter().filter(|p| p.item_id == 5589).count(),
-        1
-    );
-}
-
-/// `registerTeleportList` merges an npc's lists across files; the `<npcs>`
-/// aliases get the lists (kept fixed).
-#[test]
-fn teleport_lists_of_one_npc_merge_across_files() {
-    let tp = &dist::game_data().teleporters;
-    let rift = tp.holder(34265, "return_to_aden").unwrap();
-    assert_eq!(
-        (
-            rift.locations[0].x,
-            rift.locations[0].y,
-            rift.locations[0].z
-        ),
-        (146961, 26760, -2200)
-    );
-    assert!(tp.holder(34265, "OTHER").is_some(), "Lias.xml's list too");
-    let alias = tp.holder(36657, "tel1").unwrap();
-    assert_eq!(alias.locations[0].npc_string_id, 1010693);
-}
-
-/// Recipes: the last duplicate id wins; the recipe scroll taught by two ids
-/// resolves as Java's `findAny` meets it (round 23: 138, not 436).
-#[test]
-fn recipe_lookups_match_the_dist() {
-    let recipes = &dist::game_data().recipes;
-    assert_eq!(recipes.get(1001).unwrap().name, "mk_R1_dagger");
-    assert_eq!(recipes.by_recipe_item_id(5008).unwrap().id, 138);
-}
-
-/// A FIXED stone with a plain and a magical one-handed blunt look gives the
-/// magical one to a magic weapon, the plain one otherwise.
+/// J, fixed: a FIXED stone that lists a plain one-handed blunt look ahead of a
+/// magical one gives the magical one to a magic weapon, the plain one
+/// otherwise, whatever the order in the file.
 #[test]
 fn a_magic_blunt_gets_the_magic_look() {
+    use data::appearance_data::{AppearanceHolder, AppearanceStone, HandType, MagicType};
     use data::item_data::kinds::{ItemKind, WeaponType};
-    let data = dist::game_data();
-    let items = &data.item_data;
-    let one_handed_blunt = |magic: bool| {
-        items
-            .all()
-            .find(|t| {
-                t.kind == ItemKind::Weapon
-                    && t.body_part == data::item_data::SLOT_R_HAND
-                    && items.weapon_type(t.item_id) == WeaponType::Blunt
-                    && t.is_magic_weapon == magic
-            })
-            .unwrap()
+    use data::item_data::template::ItemTemplate;
+    const PLAIN_LOOK: i32 = 11;
+    const MAGIC_LOOK: i32 = 12;
+    let mut items = data::ItemData::empty();
+    let mut one_handed_blunt = |item_id: i32, is_magic_weapon: bool| {
+        items.set_weapon_type_for_test(item_id, WeaponType::Blunt);
+        ItemTemplate {
+            item_id,
+            kind: ItemKind::Weapon,
+            body_part: data::item_data::SLOT_R_HAND,
+            is_magic_weapon,
+            ..ItemTemplate::for_test()
+        }
     };
-    let stone = data.appearance.stone(46268).unwrap();
-    assert_eq!(
-        stone
-            .find_visual_change(items, one_handed_blunt(true))
-            .unwrap()
-            .visual_id,
-        46386
-    );
-    assert_eq!(
-        stone
-            .find_visual_change(items, one_handed_blunt(false))
-            .unwrap()
-            .visual_id,
-        46384
-    );
-}
-
-/// `EnchantSkillGroups.xml`: the route values the enchant window reads.
-#[test]
-fn enchant_skill_group_rows_match_the_dist() {
-    let groups = &dist::game_data().enchant_skill_groups;
-    let top = groups.cost_for(20).unwrap();
-    assert_eq!(top.sp.get("NORMAL"), Some(&690_500_000));
-    assert_eq!(top.chance.get("NORMAL"), Some(&59));
-    assert_eq!(top.enchant_fail_level, 10);
-    assert_eq!(groups.cost_for(10).unwrap().enchant_fail_level, 0);
-    let first = groups.cost_for(1).unwrap();
-    assert_eq!(first.items.get("IMMORTAL"), Some(&vec![(37044, 1)]));
-    assert!(!first.sp.contains_key("IMMORTAL") && !first.chance.contains_key("IMMORTAL"));
-}
-
-/// `hennaList.xml`: dye 440 is declared twice; the last one is kept.
-#[test]
-fn henna_440_takes_its_last_declaration() {
-    let h = dist::game_data().hennas.get(440).unwrap();
-    assert_eq!((h.luc, h.cha), (5, 5));
-    assert_eq!((h.wear_count, h.wear_fee), (10, 64_831_200));
-    assert_eq!((h.cancel_count, h.cancel_fee), (5, 16_207_800));
-}
-
-/// `AgathionData`: the skills per enchant.
-#[test]
-fn agathion_skills_follow_the_enchant() {
-    let a = dist::game_data().agathions.skills(48049).unwrap();
-    assert_eq!(a.main_skills(10), &[(35058, 4)]);
-    assert_eq!(a.sub_skills(10), &[(35046, 11)]);
-    assert_eq!(a.main_skills(4), &[(35058, 2)]);
+    let club = one_handed_blunt(1, false);
+    let staff = one_handed_blunt(2, true);
+    let look = |visual_id, magic_type| AppearanceHolder {
+        visual_id,
+        weapon_type: WeaponType::Blunt,
+        hand_type: HandType::OneHanded,
+        magic_type,
+        ..Default::default()
+    };
+    let plain = look(PLAIN_LOOK, MagicType::None);
+    let magical = look(MAGIC_LOOK, MagicType::Magical);
+    for visuals in [vec![plain, magical], vec![magical, plain]] {
+        let stone = AppearanceStone {
+            visuals,
+            ..Default::default()
+        };
+        let given = |t| stone.find_visual_change(&items, t).unwrap().visual_id;
+        assert_eq!(given(&staff), MAGIC_LOOK);
+        assert_eq!(given(&club), PLAIN_LOOK);
+    }
 }
 
 /// Java `CursedWeapon.getLevel()`: `nbKills / stageKills`, clamped to the
@@ -230,27 +186,39 @@ fn auto_learn_applies_remove_skills_and_stops_at_a_book() {
 // Talisman sub-levels
 // ---------------------------------------------------------------------------
 
-/// Talisman - Abundance Lv. 1 (High-grade) pumps its 9001 variant (P. Def.
-/// +971), not the level-1 base (P. Atk. +154).
+/// A talisman whose line names a sub-level pumps that variant of its skill,
+/// not the plain level it shares.
 #[test]
 fn a_talisman_pumps_its_own_variant() {
+    use data::item_data::template::{ItemSkill, ItemSkillType, ItemTemplate};
     const PLAYER: i32 = 8913;
+    const SUB_LEVEL: i32 = 2001;
     let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    world.data.skill_data = dist::skills_owned();
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: TALISMAN,
+        kind: data::item_data::kinds::ItemKind::Armor,
+        body_part: data::item_data::SLOT_DECO,
+        item_skills: vec![(TALISMAN_SKILL, 1)],
+        typed_skills: vec![ItemSkill {
+            skill_id: TALISMAN_SKILL,
+            level: 1,
+            sub_level: SUB_LEVEL,
+            kind: ItemSkillType::Normal,
+            chance: 100,
+            value: 0,
+        }],
+        ..ItemTemplate::for_test()
+    });
+    let skills = &mut world.data.skill_data;
+    skills.insert_for_test(passive(TALISMAN_SKILL, 1, Stat::PhysicalAttack, 7.0));
+    skills.insert_enchanted_for_test(Skill {
+        sub_level: SUB_LEVEL,
+        ..passive(TALISMAN_SKILL, 1, Stat::PhysicalDefence, 11.0)
+    });
     world.id_pool = 0x4910_0000..0x4910_0100;
     // Not yet entered: `PlayerStat` reports every talisman slot open.
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, PLAYER, TALISMAN_ABUNDANCE_HIGH_1, 1).unwrap();
-    let oid = world
-        .objects
-        .get_component::<Inventory>(&PLAYER)
-        .unwrap()
-        .items()
-        .iter()
-        .find(|i| i.item_id == TALISMAN_ABUNDANCE_HIGH_1)
-        .unwrap()
-        .object_id;
+    let oid = inventory::add_inventory_item(&mut world, PLAYER, TALISMAN, 1).unwrap()[0];
     items::use_equipable_item(&mut world, 1, PLAYER, oid);
     passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
 
@@ -258,16 +226,11 @@ fn a_talisman_pumps_its_own_variant() {
         .objects
         .get_component::<OptionSkills>(&PLAYER)
         .unwrap();
-    assert_eq!(options.0.get(&TALISMAN_ABUNDANCE_SKILL), Some(&1));
-    assert_eq!(options.sub_level(TALISMAN_ABUNDANCE_SKILL), 9001);
-    let effects = pumped_effects(&world, PLAYER, TALISMAN_ABUNDANCE_SKILL).unwrap();
-    assert!(
-        effects.contains(&(Stat::PhysicalDefence, 971.0)),
-        "{effects:?}"
-    );
-    assert!(
-        !effects.contains(&(Stat::PhysicalAttack, 154.0)),
-        "{effects:?}"
+    assert_eq!(options.0.get(&TALISMAN_SKILL), Some(&1));
+    assert_eq!(options.sub_level(TALISMAN_SKILL), SUB_LEVEL);
+    assert_eq!(
+        pumped_effects(&world, PLAYER, TALISMAN_SKILL),
+        Some(vec![(Stat::PhysicalDefence, 11.0)])
     );
 
     items::use_equipable_item(&mut world, 1, PLAYER, oid);
@@ -275,8 +238,8 @@ fn a_talisman_pumps_its_own_variant() {
         .objects
         .get_component::<OptionSkills>(&PLAYER)
         .unwrap();
-    assert_eq!(options.sub_level(TALISMAN_ABUNDANCE_SKILL), 0, "taken off");
-    assert!(pumped_effects(&world, PLAYER, TALISMAN_ABUNDANCE_SKILL).is_none());
+    assert_eq!(options.sub_level(TALISMAN_SKILL), 0, "taken off");
+    assert!(pumped_effects(&world, PLAYER, TALISMAN_SKILL).is_none());
 }
 
 // ---------------------------------------------------------------------------
@@ -289,35 +252,41 @@ fn a_talisman_pumps_its_own_variant() {
 #[test]
 fn an_option_passive_skill_is_granted_and_pumps() {
     const PLAYER: i32 = 8914;
-    const HELIOS_OPT: i32 = 32400; // passive 13740 lv 6, M. Def. +5%
+    const OPTION: i32 = 91_303;
+    const GRANTED: i32 = 91_304;
     let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
+    world
+        .data
+        .options
+        .insert_for_test(data::option_data::OptionEntry {
+            id: OPTION,
+            passive_skills: vec![(GRANTED, 2)],
+            ..Default::default()
+        });
+    for (level, amount) in [(1, 3.0), (2, 8.0)] {
+        let skill = passive(GRANTED, level, Stat::MagicalDefence, amount);
+        world.data.skill_data.insert_for_test(skill);
+    }
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    let held = |world: &World| {
+        let options = world.objects.get_component::<OptionSkills>(&PLAYER);
+        options.unwrap().0.get(&GRANTED).copied()
+    };
 
-    crate::game_loop::stats::options::apply_option_id(&mut world, PLAYER, HELIOS_OPT);
-    let held = world
-        .objects
-        .get_component::<OptionSkills>(&PLAYER)
-        .unwrap()
-        .0
-        .get(&13740)
-        .copied();
-    assert_eq!(held, Some(6));
-    assert!(
-        pumped_effects(&world, PLAYER, 13740).is_some(),
-        "the passive pumps"
+    crate::game_loop::stats::options::apply_option_id(&mut world, PLAYER, OPTION);
+    assert_eq!(held(&world), Some(2));
+    assert_eq!(
+        pumped_effects(&world, PLAYER, GRANTED),
+        Some(vec![(Stat::MagicalDefence, 8.0)]),
+        "the passive pumps at the option's level"
     );
 
-    crate::game_loop::stats::options::remove_option_ids(&mut world, PLAYER, &[HELIOS_OPT]);
+    crate::game_loop::stats::options::remove_option_ids(&mut world, PLAYER, &[OPTION]);
+    assert_eq!(held(&world), None);
     assert!(
-        !world
-            .objects
-            .get_component::<OptionSkills>(&PLAYER)
-            .unwrap()
-            .0
-            .contains_key(&13740)
+        pumped_effects(&world, PLAYER, GRANTED).is_none(),
+        "and stops"
     );
-    assert!(pumped_effects(&world, PLAYER, 13740).is_none(), "and stops");
 }
 
 // ---------------------------------------------------------------------------

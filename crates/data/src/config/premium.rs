@@ -211,3 +211,20 @@ impl PremiumConfig {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_per_item_rates_are_read_from_their_own_keys() {
+        let c = PremiumConfig::from_parser(&PropertiesParser::from_content(
+            "PremiumSystem.ini",
+            "PremiumRateDropChanceByItemId = 57,2;6656,1\nPremiumRateDropAmountByItemId = 57,3\n",
+        ));
+        assert_eq!(c.rate_drop_chance_by_id.get(&57), Some(&2.0));
+        assert_eq!(c.rate_drop_chance_by_id.get(&6656), Some(&1.0));
+        assert_eq!(c.rate_drop_amount_by_id.get(&57), Some(&3.0));
+        assert_eq!(c.rate_drop_amount_by_id.get(&6656), None);
+    }
+}

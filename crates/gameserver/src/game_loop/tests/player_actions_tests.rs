@@ -220,38 +220,22 @@ fn walking_slows_the_move_speed_the_movement_maths_reads() {
 // The table itself
 // ---------------------------------------------------------------------------
 
-/// The dispatch is only as good as the table behind it, and a fixture cannot
-/// catch a parse regression — so read the shipped file. These are the rows the
-/// two ported handlers stand on.
+/// Guard: every option the shipped `SocialAction` rows carry has an arm in the
+/// handler (an unknown one warns instead of playing), and the id the code
+/// hard-codes for sitting is the `SitStand` row.
 #[test]
-fn the_real_action_data_binds_the_emote_and_gait_rows() {
+fn the_shipped_action_rows_match_the_hard_coded_ones() {
     let data = ActionData::load_from(DIST);
-
-    let run_walk = data.row(ACTION_RUN_WALK).expect("id 1 ships");
-    assert_eq!(run_walk.handler, "RunWalk");
-
-    let hello = data.row(ACTION_HELLO).expect("id 12 ships");
-    assert_eq!(hello.handler, "SocialAction");
-    assert_eq!(hello.option, SOCIAL_HELLO, "/socialhello");
-
-    // All 20 emote rows are present, and every option is one the handler has an
-    // arm for — the three couple socials included, which are matched and
-    // deliberately dropped rather than left to the unknown-option warn.
-    let socials: Vec<i32> = data
-        .action_ids()
-        .iter()
-        .filter_map(|id| data.row(*id))
-        .filter(|r| r.handler == "SocialAction")
-        .map(|r| r.option)
-        .collect();
-    assert_eq!(socials.len(), 20, "the dist's emote rows");
-    assert!(
-        socials.iter().all(|o| matches!(o, 2..=18 | 28 | 29 | 30)),
-        "an option outside the handler's arms would warn instead of playing: {socials:?}"
-    );
-
-    // And the row `SitStand` has always been reached by — proof the table
-    // carries the ids the old allow-list hard-coded.
+    for &id in data.action_ids() {
+        let row = data.row(id).expect("listed");
+        if row.handler == "SocialAction" {
+            assert!(
+                matches!(row.option, 2..=18 | 28..=30),
+                "action {id}: option {}",
+                row.option
+            );
+        }
+    }
     assert_eq!(
         data.row(actions::action::SIT_STAND)
             .map(|r| r.handler.as_str()),
@@ -259,13 +243,42 @@ fn the_real_action_data_binds_the_emote_and_gait_rows() {
     );
 }
 
+/// `SocialAction.useAction`: options 2-15 and 28-30 play the emote of their
+/// own number, and 30 (Show Off) alone re-sends the character's info. An
+/// option Java has no case for plays nothing.
+#[test]
+fn every_plain_emote_plays_its_own_number() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 7008, 0, 0, 0);
+    for option in (2..=15).chain(28..=31) {
+        world
+            .data
+            .action_data
+            .insert_row_for_test(ACTION_HELLO, "SocialAction", option);
+        drain(&mut rx);
+
+        press(&mut world, 1, ACTION_HELLO);
+
+        let out = drain(&mut rx);
+        let played: Vec<i32> = out.iter().filter_map(|p| social_id_of(p)).collect();
+        let expected = if option == 31 { vec![] } else { vec![option] };
+        assert_eq!(played, expected, "option {option}");
+        assert_eq!(
+            out.iter()
+                .any(|p| p[0] == network::user_info::OPCODE_USER_INFO),
+            option == 30,
+            "option {option}"
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // TacticalSignUse / TacticalSignTarget
 // ---------------------------------------------------------------------------
 
 /// `ActionData.xml` ids 78..=81 → `TacticalSignUse` options 1..=4, and 82..=85
-/// → `TacticalSignTarget`. Only the first of each family is exercised here;
-/// the shipped-file test below checks all eight rows bind.
+/// → `TacticalSignTarget`. The tests press the first of each family and one
+/// more.
 const ACTION_SIGN_1: i32 = 78;
 const ACTION_SIGN_2: i32 = 79;
 const ACTION_TARGET_SIGN_1: i32 = 82;
@@ -560,24 +573,6 @@ fn signs_follow_party_membership_in_and_out() {
         vec![(1, 7382)],
         "the party keeps the sign itself"
     );
-}
-
-/// The eight rows the two handlers stand on, read from the shipped file: four
-/// `TacticalSignUse` options and four `TacticalSignTarget`, numbered 1..=4.
-#[test]
-fn the_real_action_data_binds_all_eight_tactical_rows() {
-    let data = ActionData::load_from(DIST);
-
-    for (id, option) in (78..=81).zip(1..=4) {
-        let row = data.row(id).unwrap_or_else(|| panic!("id {id} ships"));
-        assert_eq!(row.handler, "TacticalSignUse", "id {id}");
-        assert_eq!(row.option, option, "id {id} is /tacticalsign{option}");
-    }
-    for (id, option) in (82..=85).zip(1..=4) {
-        let row = data.row(id).unwrap_or_else(|| panic!("id {id} ships"));
-        assert_eq!(row.handler, "TacticalSignTarget", "id {id}");
-        assert_eq!(row.option, option, "id {id} is /targettacticalsign{option}");
-    }
 }
 
 // ---------------------------------------------------------------------------

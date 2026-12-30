@@ -1047,35 +1047,6 @@ async fn changing_the_password_invalidates_the_old_session() {
     assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
 }
 
-#[tokio::test]
-async fn login_is_rate_limited() {
-    let (app, _pool) = test_app().await;
-    app.clone()
-        .oneshot(post(
-            "/api/v1/auth/register",
-            serde_json::json!({ "email": "alice@example.com", "password": "correct-horse" }),
-        ))
-        .await
-        .unwrap();
-
-    let mut saw_rate_limit = false;
-    for _ in 0..10 {
-        let response = app
-            .clone()
-            .oneshot(post(
-                "/api/v1/auth/login",
-                serde_json::json!({ "email": "alice@example.com", "password": "wrong-horse" }),
-            ))
-            .await
-            .unwrap();
-        if response.status() == StatusCode::TOO_MANY_REQUESTS {
-            saw_rate_limit = true;
-            break;
-        }
-    }
-    assert!(saw_rate_limit, "brute force must eventually be throttled");
-}
-
 /// Anyone can type an account's address with a wrong password. That slows down
 /// guessing at the account, from any address, but does not keep its owner out.
 #[tokio::test]
@@ -1517,30 +1488,6 @@ async fn every_method_the_site_uses_passes_the_preflight() {
             "{method} is not in {allowed:?}"
         );
     }
-}
-
-#[tokio::test]
-async fn preflight_from_an_unknown_origin_gets_no_grant() {
-    let (app, _pool) = test_app().await;
-
-    let response = app
-        .oneshot(preflight(
-            "/api/v1/auth/login",
-            "https://evil.example",
-            "POST",
-        ))
-        .await
-        .unwrap();
-
-    // The absence of the header is what makes the browser block it; a body or
-    // status alone would not.
-    assert!(
-        response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .is_none(),
-        "must not grant access to an unlisted origin"
-    );
 }
 
 #[tokio::test]

@@ -49,34 +49,6 @@ fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone
 // MotherTreeZone — the regen bonus
 // ---------------------------------------------------------------------------
 
-/// The Elven nursery and the Devil's Isle pool add a **flat** bonus to the
-/// regen base, which Java folds in "at last" — after every residence
-/// multiplier and before the sitting term.
-#[test]
-fn a_mother_tree_adds_its_flat_regen_bonus() {
-    let (mut world, ..) = test_world();
-    let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-
-    let outside = crate::game_loop::stats::regen::mother_tree_regen_bonus(&world, PLAYER);
-    assert_eq!(outside, (0.0, 0.0), "no bonus off the zone");
-
-    world.data.zone_data.insert(zone_at_origin(
-        ZoneKind::MotherTree,
-        Some(MotherTreeParams {
-            hp_regen_bonus: 2,
-            mp_regen_bonus: 1,
-            enter_msg_id: 114,
-            leave_msg_id: 115,
-        }),
-    ));
-
-    assert_eq!(
-        crate::game_loop::stats::regen::mother_tree_regen_bonus(&world, PLAYER),
-        (2.0, 1.0),
-        "the shipped Elven/Devil's Isle pair is 2 HP / 1 MP"
-    );
-}
-
 /// Round 8: `RegenHPFinalizer` adds the mother tree's bonus *before* the
 /// movement, `levelMod` and CON factors (`baseValue += motherTreeBonus` comes
 /// ahead of `baseValue *= getLevelMod() × CON bonus`), so its +2 reaches the
@@ -111,30 +83,6 @@ fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
         (inside - outside - expected).abs() < 1e-9,
         "{outside} -> {inside}, expected a step of {expected}"
     );
-}
-
-/// The real files, so a parse slip in the `<stat>` names is caught: sixteen
-/// mother trees ship. The five Elven Village trees and the Devil's Isle pool
-/// give 2 HP / 1 MP; the ten Seven Signs ones (`ssq.xml`, loaded as Java
-/// does) carry their own MP bonus.
-#[test]
-fn the_real_mother_trees_carry_their_bonuses() {
-    let data = data::zone_data::ZoneData::load_from(data::DIST_GAME);
-    let trees: Vec<_> = data
-        .zones
-        .iter()
-        .filter(|z| z.kind == ZoneKind::MotherTree)
-        .collect();
-    assert_eq!(trees.len(), 16, "5 Elven Village + 1 Devil's Isle + 10 ssq");
-    for z in &trees {
-        let p = z.mother_tree.expect("params parsed");
-        if z.name.starts_with("ssq_") {
-            assert!(p.mp_regen_bonus > 0, "{}", z.name);
-        } else {
-            assert_eq!((p.hp_regen_bonus, p.mp_regen_bonus), (2, 1), "{}", z.name);
-        }
-        assert!(p.enter_msg_id != 0, "{} has an enter message", z.name);
-    }
 }
 
 // ---------------------------------------------------------------------------

@@ -227,11 +227,3 @@ fn an_air_bind_offers_heavy_hit_once_per_bind() {
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
     assert_eq!(offer(&mut rx), Some((10249, 10249, 5)));
 }
-
-/// Shield Charge (10008) carries an air bind beside its damage.
-#[test]
-fn shield_charge_carries_air_bind() {
-    let skills = dist::skills();
-    let s = skills.get(10008, 1).unwrap();
-    assert!(s.effects.iter().any(|e| matches!(e, SkillEffect::AirBind)));
-}

@@ -169,21 +169,6 @@ fn recruit_rows_keep_the_last_seen_identity() {
     assert_eq!((w.name.as_str(), w.level, w.class_id), ("P3001", 40, 1));
 }
 
-/// `isSummonSpawn` is parsed off the dist (Birthday Cake 22034).
-#[test]
-fn summon_npc_reads_is_summon_spawn() {
-    use data::model::skill::effects::SkillEffect;
-    let sd = dist::skills();
-    let cake = sd.get(22034, 1).expect("Birthday Cake");
-    assert!(cake.effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::SummonNpc {
-            summon_spawn: true,
-            ..
-        }
-    )));
-}
-
 /// `EvolveFinalizer`: `MagicSkillLaunched(player, 2046, 1)` to the owner.
 #[test]
 fn the_evolve_finalizer_sends_the_launch() {

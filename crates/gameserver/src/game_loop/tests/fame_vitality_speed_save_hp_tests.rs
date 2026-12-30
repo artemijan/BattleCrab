@@ -10,29 +10,6 @@ use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 
-#[test]
-fn the_carriers_parse() {
-    assert!(
-        effects_of(9439)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::GiveFame { fame: 10_000 }))
-    );
-    assert!(effects_of(16423).iter().any(|e| matches!(
-        e,
-        SkillEffect::RecoverVitalityInPeaceZone { amount, ticks: 10 } if *amount == 100.0
-    )));
-    // Superior Light Armor Mastery: DEX's Java ordinal, light armor only.
-    assert!(effects_of(10503).iter().any(|e| matches!(
-        e,
-        SkillEffect::StatModifier(m)
-            if m.stat == Stat::StatBonusSpeed && m.amount == 2.0 && m.armor_condition != 0
-    )));
-    assert!(effects_of(10803).iter().any(|e| matches!(
-        e,
-        SkillEffect::PhysicalDamageSaveHp { save_hp, .. } if *save_hp == 10.0
-    )));
-}
-
 fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
     let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
@@ -46,13 +23,48 @@ pub(crate) fn player(world: &World) -> &data::model::Player {
         .unwrap()
 }
 
-/// A fame scroll credits its user.
+/// A skill of one instant effect.
+fn instant(id: i32, effect: SkillEffect) -> Skill {
+    Skill {
+        id,
+        level: 1,
+        effects: vec![effect],
+        ..Default::default()
+    }
+}
+
+/// `GiveFame.instant`: the fame goes to the **effector**, on top of what it
+/// has, and nothing comes of a dead effected.
 #[test]
 fn give_fame_credits_the_effector() {
+    const OTHER: i32 = 3002;
     let (mut world, _rx) = player_world();
-    let scroll = dist::skills().get(9439, 1).unwrap().clone();
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
-    assert_eq!(player(&world).fame, 10_000);
+    let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    let fame = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<data::model::Player>(&oid)
+            .unwrap()
+            .fame
+    };
+    for (oid, amount) in [(PLAYER, 100), (OTHER, 40)] {
+        world
+            .objects
+            .get_component_mut::<data::model::Player>(&oid)
+            .unwrap()
+            .fame = amount;
+    }
+    let scroll = instant(9843, SkillEffect::GiveFame { fame: 250 });
+    effects::apply_skill_effects(&mut world, PLAYER, OTHER, &scroll);
+    assert_eq!((fame(&world, PLAYER), fame(&world, OTHER)), (350, 40));
+
+    world
+        .objects
+        .get_component_mut::<Vitals>(&OTHER)
+        .unwrap()
+        .dead = true;
+    effects::apply_skill_effects(&mut world, PLAYER, OTHER, &scroll);
+    assert_eq!(fame(&world, PLAYER), 350);
 }
 
 fn treat() -> Skill {
@@ -204,11 +216,31 @@ fn physical_damage_save_hp_keeps_ten_percent() {
     );
 }
 
+/// A made-up revelation skill, and the ability passive that raises it from
+/// level 3 to 5.
+const UNBIND: i32 = 29_904;
+const GUIDANCE: i32 = 29_244;
+
 fn set_book(world: &mut World, skills: &[(i32, i32)]) {
-    for (id, level) in [(19244, 1), (1904, 1), (1904, 2)] {
-        let skill = dist::skills().get(id, level).unwrap().clone();
-        world.data.skill_data.insert_for_test(skill);
+    for level in [3, 4, 5] {
+        world.data.skill_data.insert_for_test(Skill {
+            id: UNBIND,
+            level,
+            ..Default::default()
+        });
     }
+    world.data.skill_data.insert_for_test(Skill {
+        operate_type: OperateType::Passive,
+        ..instant(
+            GUIDANCE,
+            SkillEffect::AddSkillBySkill {
+                existing_id: UNBIND,
+                existing_level: 3,
+                added_id: UNBIND,
+                added_level: 5,
+            },
+        )
+    });
     let book = &mut world
         .objects
         .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
@@ -224,115 +256,117 @@ fn unbind_level(world: &World) -> Option<i32> {
         .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
         .unwrap()
         .0
-        .get(&1904)
+        .get(&UNBIND)
         .copied()
 }
 
-/// Guardian's Guidance raises Unbind 1 → 2 unsaved, and losing the ability
-/// puts level 1 back (F34: Java removes Unbind outright).
+/// The ability raises Unbind unsaved, and losing the ability puts the level
+/// before it back (F34: Java removes Unbind outright).
 #[test]
 fn add_skill_by_skill_raises_and_restores() {
     let (mut world, _rx) = player_world();
-    assert!(effects_of(19244).iter().any(|e| matches!(
-        e,
-        SkillEffect::AddSkillBySkill {
-            existing_id: 1904,
-            existing_level: 1,
-            added_id: 1904,
-            added_level: 2
-        }
-    )));
-    set_book(&mut world, &[(1904, 1), (19244, 1)]);
+    set_book(&mut world, &[(UNBIND, 3), (GUIDANCE, 1)]);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
-    assert_eq!(unbind_level(&world), Some(2));
+    assert_eq!(unbind_level(&world), Some(5));
     assert_eq!(
-        crate::game_loop::skills::added::saved_level(&world, PLAYER, 1904, 2),
-        Some(1),
-        "the save keeps level 1"
+        crate::game_loop::skills::added::saved_level(&world, PLAYER, UNBIND, 5),
+        Some(3),
+        "the save keeps level 3"
     );
 
-    set_book(&mut world, &[(1904, 2)]);
+    set_book(&mut world, &[(UNBIND, 5)]);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
-    assert_eq!(unbind_level(&world), Some(1));
+    assert_eq!(unbind_level(&world), Some(3));
 }
 
-/// No pump while transformed, and none without the existing skill.
+/// No pump while transformed, and none without the existing skill at exactly
+/// its level.
 #[test]
 fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     let (mut world, _rx) = player_world();
-    set_book(&mut world, &[(19244, 1)]);
+    set_book(&mut world, &[(GUIDANCE, 1)]);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
     assert_eq!(unbind_level(&world), None);
 
-    set_book(&mut world, &[(1904, 1), (19244, 1)]);
+    set_book(&mut world, &[(UNBIND, 4), (GUIDANCE, 1)]);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(unbind_level(&world), Some(4), "another level");
+
+    set_book(&mut world, &[(UNBIND, 3), (GUIDANCE, 1)]);
     world
         .objects
         .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .transform_id = 1;
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
-    assert_eq!(unbind_level(&world), Some(1));
+    assert_eq!(unbind_level(&world), Some(3));
 }
 
-/// Power of Sayha (9373) takes its caster to the T-shirt Portal they
-/// summoned: a hop when it is near, a teleport when it is far; and nowhere
-/// without one of their own.
+/// `TeleportToNpc` (Power of Sayha) takes its caster to the last portal they
+/// summoned, and nowhere without one of their own. How they get there depends on
+/// the distance (`teleport_to_npc_hops_inside_900_and_teleports_at_900`).
 #[test]
 fn power_of_sayha_goes_to_the_summoned_portal() {
+    use crate::game_loop::npc::spawn::spawn_npc_at;
     use data::model::components::summons::SummonerRef;
+    const PORTAL: i32 = 81_030;
     let (mut world, _rx) = player_world();
-    world.data.npc_data = dist::npcs_owned();
-    assert!(effects_of(9373).iter().any(|e| matches!(
-        e,
+    register_npc_kind(&mut world, PORTAL, "Folk");
+    let sayha = instant(
+        9844,
         SkillEffect::TeleportToNpc {
-            npc_id: 13354,
-            party: false
-        }
-    )));
-    let sayha = dist::skills().get(9373, 1).unwrap().clone();
+            npc_id: PORTAL,
+            party: false,
+        },
+    );
     let at = |world: &World| {
         let p = world.objects.get_component::<Position>(&PLAYER).unwrap();
         (p.x, p.y)
     };
-    let strangers =
-        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 13354, 300, 0, 0, 0).unwrap();
+    let strangers = spawn_npc_at(&mut world, PORTAL, 300, 0, 0, 0).unwrap();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
     assert_eq!(at(&world), (0, 0), "not theirs");
     world
         .objects
         .add_components(&strangers, SummonerRef(PLAYER));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
-    assert_eq!(at(&world), (300, 0), "a hop");
-    let far = crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 13354, 5000, 0, 0, 0).unwrap();
+    assert_eq!(at(&world), (300, 0), "theirs now");
+    let far = spawn_npc_at(&mut world, PORTAL, 1200, 0, 0, 0).unwrap();
     world.objects.add_components(&far, SummonerRef(PLAYER));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &sayha);
-    assert_eq!(at(&world), (5000, 0), "a teleport");
+    assert_eq!(at(&world), (1200, 0), "the later one");
 }
 
-/// The "+N … Pack" skills nest their item under `<items>`: the pack gives
-/// it, enchanted (F274; Java's handler reads item 0 and gives nothing).
+/// `Restoration` with an enchant level (the "+N … Pack" skills): the item
+/// comes enchanted (F274; Java's handler reads item 0 and gives nothing).
 #[test]
 fn an_item_pack_gives_its_enchanted_item() {
-    assert!(effects_of(27318).iter().any(|e| matches!(
-        e,
-        SkillEffect::GiveItem {
-            item_id: 18011,
-            item_count: 1,
-            item_enchant_level: 4
-        }
-    )));
+    use data::item_data::{kinds::ItemKind, template::ItemTemplate};
+    const HELM: i32 = 9_301;
     let (mut world, _rx) = player_world();
-    world.data.item_data = dist::items_owned();
-    let pack = dist::skills().get(27318, 1).unwrap().clone();
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: HELM,
+        name: "Test Helm".into(),
+        kind: ItemKind::Armor,
+        ..ItemTemplate::for_test()
+    });
+    let pack = instant(
+        9845,
+        SkillEffect::GiveItem {
+            item_id: HELM,
+            item_count: 1,
+            item_enchant_level: 4,
+        },
+    );
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &pack);
-    let inv = world
+    let given: Vec<_> = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&PLAYER)
-        .unwrap();
-    let item = inv
+        .unwrap()
         .items()
         .iter()
-        .find(|i| i.item_id == 18011)
-        .expect("given");
-    assert_eq!(item.enchant_level, 4);
+        .filter(|i| i.item_id == HELM)
+        .map(|i| (i.count, i.enchant_level))
+        .collect();
+    assert_eq!(given, [(1, 4)]);
 }

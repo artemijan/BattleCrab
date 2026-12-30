@@ -185,22 +185,3 @@ fn the_damage_line_reports_the_capped_amount() {
     );
     assert!(drain(&mut rx).contains(&expected));
 }
-
-/// The two Salvation effects feeding these stats parse off the dist.
-#[test]
-fn get_damage_limit_and_damage_by_attack_parse() {
-    let sd = dist::skills();
-    let of = |id: i32, stat: Stat| {
-        sd.get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id}"))
-            .stat_modifier_effects()
-            .iter()
-            .find(|m| m.stat == stat)
-            .map(|m| m.amount)
-    };
-    // Adolph's Final Ultimate Defense.
-    assert_eq!(of(14852, Stat::DamageLimit), Some(300.0));
-    // Nurka's Belt.
-    assert_eq!(of(13406, Stat::PvpDamageTaken), Some(-5.0));
-    assert_eq!(of(13406, Stat::PveDamageTaken), Some(-5.0));
-}

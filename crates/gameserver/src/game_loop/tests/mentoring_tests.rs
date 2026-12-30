@@ -3,7 +3,7 @@
 //! cancelling from either side, the mentor's logout timer, the lists, the
 //! whisper mask, and the skill condition and target.
 //!
-//! Against the dist's skills, categories and `MentorCoins.xml`. Class 148
+//! Against the dist's skills and categories. Class 148
 //! (Sigel Phoenix Knight) is awakened; the mentee is a level-20 Human Fighter.
 
 use super::*;
@@ -39,7 +39,6 @@ fn fixture() -> Fixture {
     let (mut world, _db_tx, db_rx, _link_rx) = test_world();
     world.data.skill_data = data::dist::skills_owned();
     world.data.categories = data::CategoryData::load_from(data::DIST_GAME).into();
-    world.data.mentor_coins = data::mentor_coins::MentorCoins::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4400_0000..0x4400_0100;
     let mentor_rx = ingame_player(&mut world, MENTOR_CID, MENTOR, 0, 0, 0);
     let mentee_rx = ingame_player(&mut world, MENTEE_CID, MENTEE, 100, 0, 0);
@@ -325,9 +324,13 @@ fn the_offer_is_refused_in_javas_order() {
     );
 }
 
+/// `checkLevelForReward`: a level of the table mails its own amount of
+/// Mentee's Marks to the mentor, once.
 #[test]
 fn a_mentee_level_mails_the_mentor_coins_once() {
     let mut f = fixture();
+    f.world.data.mentor_coins =
+        data::mentor_coins::MentorCoins([(10, 7), (12, 3)].into_iter().collect()).into();
     bond(&mut f);
     set_class_and_level(&mut f.world, MENTEE, 0, 9);
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 9, 10);
@@ -335,7 +338,7 @@ fn a_mentee_level_mails_the_mentor_coins_once() {
     assert_eq!(mails.len(), 1);
     assert_eq!(mails[0].subject, "Mentee coin from Mentee leveling");
     assert!(mails[0].content.contains("P8202 has reached level 10"));
-    assert_eq!(mail_item(&f.world, mails[0].id), Some((33804, 2)));
+    assert_eq!(mail_item(&f.world, mails[0].id), Some((33804, 7)));
 
     // Down and back up: the level was already paid.
     set_class_and_level(&mut f.world, MENTEE, 0, 9);
@@ -344,6 +347,15 @@ fn a_mentee_level_mails_the_mentor_coins_once() {
     // A level not in the table pays nothing.
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 10, 11);
     assert_eq!(mails_to(&f.world, MENTOR).len(), 1);
+    // The next one that is pays what its own row says.
+    crate::game_loop::death::add_level(&mut f.world, MENTEE, 11, 12);
+    let mails = mails_to(&f.world, MENTOR);
+    assert_eq!(mails.len(), 2);
+    let second = mails
+        .iter()
+        .find(|m| m.content.contains("P8202 has reached level 12"))
+        .expect("the level 12 mail");
+    assert_eq!(mail_item(&f.world, second.id), Some((33804, 3)));
 }
 
 #[test]

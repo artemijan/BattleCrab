@@ -30,23 +30,62 @@ fn stat_skill(id: i32, level: i32, operate_type: OperateType) -> Skill {
     }
 }
 
-/// `attachSkillList` and `attachToggleGroupId` reach the skill: Elemental
-/// Spike (11011) turns into Elemental Spike (Fire) 11012 under Fire Stance
-/// 11007, and so on for the six stances.
+/// `Skill.getAttachedSkill`: with a toggle of its group up, a click casts the
+/// skill attached to that toggle, at the clicked level or the attached skill's
+/// highest; with none up, or one the list doesn't name, the clicked skill.
 #[test]
-fn elemental_spike_carries_its_attach_list() {
-    let skills = dist::skills();
-    let spike = skills.get(11011, 1).expect("Elemental Spike");
-    assert_eq!(spike.attach_toggle_group_id, 1);
-    assert_eq!(spike.attach_skills.len(), 6);
-    assert!(spike.attach_skills.contains(&(11007, 11012)));
-    assert!(spike.attach_skills.contains(&(19313, 19314)));
-    let stance = skills.get(11007, 1).expect("Fire Stance");
-    assert_eq!(stance.toggle_group_id, spike.attach_toggle_group_id);
-    // A skill without the tags keeps the defaults.
-    let other = skills.get(11007, 1).unwrap();
-    assert_eq!(other.attach_toggle_group_id, -1);
-    assert!(other.attach_skills.is_empty());
+fn a_stance_casts_the_skill_attached_to_it() {
+    const SPIKE: i32 = 92_310;
+    const STANCE: i32 = 92_311;
+    const OTHER_STANCE: i32 = 92_312;
+    const UNLISTED_STANCE: i32 = 92_313;
+    const ATTACHED: i32 = 92_321;
+    const OTHER_ATTACHED: i32 = 92_322;
+    const GROUP: i32 = 4;
+    let cast_under = |stance: Option<i32>| {
+        let (mut world, ..) = combat_test_world();
+        let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        for id in [STANCE, OTHER_STANCE, UNLISTED_STANCE] {
+            world.data.skill_data.insert_for_test(Skill {
+                toggle_group_id: GROUP,
+                ..stat_skill(id, 1, OperateType::Toggle)
+            });
+        }
+        let timed = |id, level| Skill {
+            hit_time: 2000,
+            ..stat_skill(id, level, OperateType::Active)
+        };
+        let spike = Skill {
+            attach_toggle_group_id: GROUP,
+            attach_skills: vec![(OTHER_STANCE, OTHER_ATTACHED), (STANCE, ATTACHED)],
+            ..timed(SPIKE, 3)
+        };
+        world.data.skill_data.insert_for_test(spike);
+        for (id, levels) in [(ATTACHED, 2), (OTHER_ATTACHED, 4)] {
+            for level in 1..=levels {
+                world.data.skill_data.insert_for_test(timed(id, level));
+            }
+        }
+        world
+            .objects
+            .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
+            .unwrap()
+            .0
+            .insert(SPIKE, 3);
+        if let Some(id) = stance {
+            let skill = skill_by_id(&world, id, 1).unwrap();
+            effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);
+        }
+        handle_request_magic_skill_use(&mut world, CID, &magic_skill_use_body(SPIKE, false));
+        world
+            .objects
+            .get_component::<data::model::components::combat::Casting>(&PLAYER)
+            .map(|c| (c.0.skill_id, c.0.skill_level))
+    };
+    assert_eq!(cast_under(None), Some((SPIKE, 3)));
+    assert_eq!(cast_under(Some(STANCE)), Some((ATTACHED, 2)), "its highest");
+    assert_eq!(cast_under(Some(OTHER_STANCE)), Some((OTHER_ATTACHED, 3)));
+    assert_eq!(cast_under(Some(UNLISTED_STANCE)), Some((SPIKE, 3)));
 }
 
 /// A raise of an id a transform currently grants lands under the transform:

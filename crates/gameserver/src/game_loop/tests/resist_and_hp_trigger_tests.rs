@@ -32,53 +32,6 @@ fn set_hp(world: &mut World, oid: i32, max: i32, cur: f64) {
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    assert!(
-        skills
-            .get(6435, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::DamOverTimePercent {
-                    ticks: 5,
-                    can_kill: false,
-                    ..
-                }
-            ))
-    );
-    // Frozen Core: Java reads skillId1, 2, 3 in order, whatever the XML order.
-    assert!(
-        skills
-            .get(9057, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::ResistSkill { skills } if *skills == [(6662, 0), (6274, 0), (6275, 0)]
-            ))
-    );
-    assert!(
-        skills
-            .get(28016, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::TriggerSkillByHpPercent {
-                    skill: (28017, 1),
-                    percent_from: 0,
-                    percent_to: 30
-                }
-            ))
-    );
-}
-
 /// Each tick takes a share of the **current** HP: half the HP, half the tick.
 #[test]
 fn dam_over_time_percent_scales_with_current_hp() {

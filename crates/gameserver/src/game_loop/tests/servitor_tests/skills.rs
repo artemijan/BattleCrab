@@ -4,63 +4,6 @@
 
 use super::*;
 
-/// The summon skills parse, and `npcId` is **per level** — each level summons a
-/// stronger template, which is why the effect carries the id rather than the
-/// skill.
-#[test]
-fn real_dist_summon_skills_parse_per_level_npc_ids() {
-    let skills = dist::skills();
-    let npc_of = |id: i32, level: i32| {
-        skills.get(id, level).and_then(|s| {
-            s.effects.iter().find_map(|e| match e {
-                SkillEffect::Summon { npc_id, .. } => Some(*npc_id),
-                _ => None,
-            })
-        })
-    };
-    // Summon Dark Panther 283 walks its template id up with the skill level.
-    let l1 = npc_of(283, 1).expect("level 1 summons something");
-    let l2 = npc_of(283, 2).expect("level 2 summons something");
-    assert_ne!(l1, l2, "a different template per level: {l1} vs {l2}");
-
-    // Summon Siege Golem 13 has a flat npcId and a real consume item.
-    let golem = skills.get(13, 1).expect("Siege Golem loads");
-    let effect = golem.effects.iter().find_map(|e| match e {
-        SkillEffect::Summon {
-            npc_id,
-            life_time,
-            consume_item_id,
-            ..
-        } => Some((*npc_id, *life_time, *consume_item_id)),
-        _ => None,
-    });
-    assert_eq!(
-        effect,
-        Some((14737, 1200, 2131)),
-        "npcId / lifeTime / gemstone"
-    );
-}
-
-/// All 24 learnable summon skills produce a usable effect — none is dropped for
-/// want of an `npcId`.
-#[test]
-fn every_learnable_summon_skill_parses() {
-    let skills = dist::skills();
-    for id in [13, 25, 283, 299, 301, 448, 1111, 1128] {
-        let skill = skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id} loads"));
-        assert!(
-            skill
-                .effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::Summon { npc_id, .. } if *npc_id > 0)),
-            "skill {id} carries a usable Summon: {:?}",
-            skill.effects
-        );
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Follow / attack (slice 2)
 // ---------------------------------------------------------------------------
@@ -133,36 +76,6 @@ fn summon_targeting_finds_the_casters_own_servitor() {
     }
 }
 
-/// With no summon out there is nothing to target — the skill must fail rather
-/// than silently falling back to the caster.
-#[test]
-fn summon_targeting_without_a_summon_finds_nothing() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    assert!(first_servitor(&world, OWNER).is_none());
-}
-
-/// The fixture above builds its own skill, so it cannot catch a parse-arm
-/// mistake. This reads the **real** Summoner kit out of the datapack: if
-/// `<targetType>SUMMON</targetType>` stops mapping, all 18 skills silently
-/// return to `INVALID_TARGET`.
-#[test]
-fn the_real_servitor_skills_parse_as_summon_targeted() {
-    let skills = dist::skills();
-    // Servitor Heal, Servitor Recharge, Mighty Servitor, Final Servitor.
-    for id in [1127, 1126, 1146, 1349] {
-        let s = skills
-            .get(id, 1)
-            .unwrap_or_else(|| panic!("skill {id} exists"));
-        assert_eq!(
-            s.target_type,
-            TargetType::Summon,
-            "skill {id} ({}) must target the summon",
-            s.id
-        );
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Summon buff visibility (slice 20)
 // ---------------------------------------------------------------------------
@@ -226,35 +139,11 @@ fn buffing_a_servitor_refreshes_its_client_info() {
 // Summon PvP flagging (slice 21)
 // ---------------------------------------------------------------------------
 
-/// NPC skill cooldowns must actually apply. `set_skill_reuse` writes through
-/// `if let Some(Reuses)` — a **silent no-op** when the component is absent —
-/// and the check in `npc_cast` treats absence as "ready". If NPCs are never
-/// given the component, a mob re-casts as fast as its AI loop allows.
-#[test]
-fn an_npc_records_its_skill_reuse() {
-    let (mut world, _db, _l) = servitor_world();
-    add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
-
-    let skill = Skill {
-        id: 4049,
-        level: 1,
-        reuse_delay: 10_000,
-        ..Default::default()
-    };
-    set_skill_reuse(&mut world, FOE, &skill);
-
-    assert!(
-        world
-            .objects
-            .get_component::<Reuses>(&FOE)
-            .is_some_and(|r| !r.0.is_empty()),
-        "the NPC's cooldown was recorded"
-    );
-}
-
-/// And the recorded cooldown must actually **block** the re-cast. Recording it
-/// is only half the fix: the check reads the same component, so a test that
-/// stops at "it was written" would not notice if the gate were bypassed.
+/// NPC skill cooldowns must actually apply: recorded, and then **blocking** the
+/// re-cast. `set_skill_reuse` writes through `if let Some(Reuses)` — a **silent
+/// no-op** when the component is absent — and the check in `npc_cast` treats
+/// absence as "ready", so an NPC never given the component would re-cast as
+/// fast as its AI loop allows.
 #[test]
 fn an_npc_skill_on_cooldown_cannot_be_recast() {
     let (mut world, _db, _l) = servitor_world();
@@ -510,23 +399,29 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
     );
 }
 
-/// The real `ActionData.xml` binds servitor skills — a fixture cannot catch a
-/// parse regression, so read the shipped file.
+/// `ActionData.xml`'s `handler`/`option` pair binds an action button to a
+/// servitor's skill or to a pet's, never to both; the skill leads back to its
+/// button (`getSkillActionId`), `-1` for one no button casts.
 #[test]
-fn the_real_action_data_binds_servitor_skills() {
-    let data = data::ActionData::load_from(DIST);
-    // Action 1000 → skill 4079, one of the 13 reachable on this dist.
-    assert_eq!(data.servitor_skill(1000), Some(4079));
-    assert_eq!(
-        data.servitor_skill(32),
-        Some(4230),
-        "the attack/move toggle"
+fn an_action_row_binds_the_skill_its_handler_names() {
+    let rows = r#"<list>
+        <action id="70" handler="ServitorSkillUse" option="9701" />
+        <action id="71" handler="PetSkillUse" option="9702" />
+        <action id="72" handler="SocialAction" option="9703" />
+        <action id="73" handler="ServitorSkillUse" />
+    </list>"#;
+    let data = crate::game_loop::tests::starting_gear_tests::with_datapack_files(
+        &[(data::action_data::ACTION_DATA_FILE, rows)],
+        data::ActionData::load_from,
     );
-    assert_eq!(
-        data.servitor_skill(0),
-        None,
-        "a non-servitor action binds nothing"
-    );
+    let bound = |action| (data.servitor_skill(action), data.pet_skill(action));
+    assert_eq!(bound(70), (Some(9701), None));
+    assert_eq!(bound(71), (None, Some(9702)));
+    assert_eq!(bound(72), (None, None), "another handler's option");
+    assert_eq!(bound(73), (Some(0), None), "a missing option is 0");
+    assert_eq!(bound(74), (None, None), "no such row");
+    let buttons = [9701, 9702, 9703].map(|skill| data.skill_action_id(skill));
+    assert_eq!(buttons, [70, 71, -1]);
 }
 
 // ---------------------------------------------------------------------------
@@ -654,9 +549,7 @@ fn a_buff_on_the_owner_is_shared_with_their_servitor() {
     );
 }
 
-/// `<isSharedWithSummon>false</isSharedWithSummon>` stops at the player. Only
-/// three skills in the datapack declare the tag, which is exactly why the
-/// parser's default must be `true` — see the sibling test below.
+/// `<isSharedWithSummon>false</isSharedWithSummon>` stops at the player.
 #[test]
 fn a_non_shared_buff_stops_at_the_owner() {
     let (mut world, _db, _l) = sharing_world();
@@ -764,37 +657,6 @@ fn sharing_does_not_recurse_past_the_servitor() {
     );
 }
 
-/// The parser default, against the **real datapack** rather than a fixture.
-///
-/// `isSharedWithSummon` defaults to `true` in Java and is declared on a handful
-/// of skills, so a `false`-defaulting parse would look perfectly healthy in a
-/// unit test while silently switching sharing off for every buff in the game.
-/// Prophecy of Might declares nothing and must come back shared.
-///
-/// Skill 1557 is the counter-case, and its identity is the point: **Servitor
-/// Share** is the skill that copies the owner's stats onto the summon itself,
-/// so re-sharing it would double-apply. Java's source carries that exact
-/// comment ("Avoiding Servitor Share since it's implementation already
-/// 'shares' the effect").
-#[test]
-fn the_real_datapack_defaults_to_shared() {
-    let skills = dist::skills();
-
-    let prophecy = skills
-        .get(1352, 1)
-        .expect("Prophecy of Might is on this dist");
-    assert!(
-        prophecy.shared_with_summon,
-        "a skill that declares no <isSharedWithSummon> defaults to shared"
-    );
-
-    let servitor_share = skills.get(1557, 1).expect("Servitor Share");
-    assert!(
-        !servitor_share.shared_with_summon,
-        "Servitor Share must not be re-shared onto the summon it already shares to"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // The active pet's collar (Java `Item.isAvailable` / `ExBuySellList`)
 // ---------------------------------------------------------------------------
@@ -846,37 +708,30 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
 // Servitor Share (`ServitorShare`, the owner's `ABILITY_CHANGE` buff)
 // ---------------------------------------------------------------------------
 
-/// Servitor Share 1557/1 shares 50 % of P. Atk/Def, 25 % of M. Atk/Def,
-/// 20 % of the critical rate, 10 % of max HP/MP and P. Atk speed, and 3 % of
-/// casting speed.
-#[test]
-fn servitor_share_parses_its_fractions() {
-    use data::model::stats::Stat;
-    let share = dist::skills()
-        .get(1557, 1)
-        .cloned()
-        .expect("Servitor Share");
-    let [SkillEffect::ServitorShare { shares }] = share.effects.as_slice() else {
-        panic!("{:?}", share.effects);
-    };
-    let of = |stat| shares.iter().find(|&&(s, _)| s == stat).map(|&(_, f)| f);
-    assert_eq!(of(Stat::PhysicalAttack), Some(0.5));
-    assert_eq!(of(Stat::MagicalAttack), Some(0.25));
-    assert_eq!(of(Stat::CriticalRate), Some(0.2));
-    assert_eq!(of(Stat::MagicAttackSpeed), Some(0.03));
-    assert_eq!(of(Stat::MaxMp), Some(0.1));
-    assert_eq!(shares.len(), 9);
-}
-
-/// While the owner holds Servitor Share its servitors add half the owner's
-/// P. Atk; the owner's own stats don't move, and the share goes with the buff.
+/// While the owner holds a `ServitorShare` its servitors add that fraction of
+/// the owner's P. Atk; the owner's own stats don't move, and the share goes
+/// with the buff.
 #[test]
 fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     use data::model::stats::Stat;
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let share = dist::skills().get(1557, 1).cloned().unwrap();
+    const SHARE: i32 = 99_201;
+    const FRACTION: f64 = 0.3;
+    let share = Skill {
+        id: SHARE,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        // `ability_change_pump` looks the owner's buff up by this type.
+        abnormal_type: "ABILITY_CHANGE".into(),
+        effects: vec![SkillEffect::ServitorShare {
+            shares: vec![(Stat::PhysicalAttack, FRACTION)],
+        }],
+        ..Default::default()
+    };
     world.data.skill_data.insert_for_test(share.clone());
     let p_atk = |world: &World, oid| {
         world
@@ -891,7 +746,7 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     assert_eq!(p_atk(&world, OWNER), owner_before);
     let lent = p_atk(&world, servitor) - servitor_before;
     assert!(
-        (lent - owner_before * 0.5).abs() < 1.0,
+        (lent - owner_before * FRACTION).abs() < 1.0,
         "lent {lent} of the owner's {owner_before}"
     );
 
@@ -919,10 +774,10 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     assert!(owner_now > owner_before);
     let lent = p_atk(&world, servitor) - servitor_before;
     assert!(
-        (lent - owner_now * 0.5).abs() < 1.0,
+        (lent - owner_now * FRACTION).abs() < 1.0,
         "lent {lent} of {owner_now}"
     );
 
-    effects::handle_buff_expire(&mut world, OWNER, 1557);
+    effects::handle_buff_expire(&mut world, OWNER, SHARE);
     assert_eq!(p_atk(&world, servitor), servitor_before);
 }

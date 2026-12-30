@@ -12,10 +12,6 @@ const A: i32 = 3001;
 const B: i32 = 3002;
 const C: i32 = 3003;
 
-fn effects_of(id: i32, level: i32) -> Vec<SkillEffect> {
-    dist::skills().get(id, level).unwrap().effects.clone()
-}
-
 fn insert(world: &mut World, ids: &[i32]) {
     for &id in ids {
         let skill = dist::skills().get(id, 1).unwrap().clone();
@@ -29,45 +25,6 @@ fn pos(world: &World, oid: i32) -> (i32, i32) {
         .get_component::<Position>(&oid)
         .map(|p| (p.x, p.y))
         .unwrap()
-}
-
-#[test]
-fn the_carriers_parse() {
-    assert!(effects_of(28009, 1).iter().any(|e| matches!(
-        e,
-        SkillEffect::TriggerSkillByDeathBlow { trigger } if trigger.skill_id == 19221
-    )));
-    assert!(
-        effects_of(19223, 1)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::TeleportToPlayer))
-    );
-    assert!(
-        effects_of(23249, 1)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::CallTargetParty))
-    );
-    assert!(effects_of(18797, 1).iter().any(|e| matches!(
-        e,
-        SkillEffect::GiveItemByExp {
-            exp: 5_000_000_000,
-            item_id: 47919
-        }
-    )));
-    // The craft level is the skill level at every level, which is what
-    // `crafting` reads.
-    for level in 1..=15 {
-        assert!(effects_of(172, level).iter().any(|e| matches!(
-            e,
-            SkillEffect::CreateItem { recipe_level } if *recipe_level == level
-        )));
-    }
-    for level in 1..=10 {
-        assert!(effects_of(1320, level).iter().any(|e| matches!(
-            e,
-            SkillEffect::CreateCommonItem { recipe_level } if *recipe_level == level
-        )));
-    }
 }
 
 /// A killing blow on the cloak's bearer casts Power of Darkness, which heals
@@ -158,32 +115,53 @@ fn call_target_party_gathers_at_the_target() {
     assert_eq!(pos(&world, B), (2000, 0));
 }
 
-/// Nevit's Gold Hourglass: exp adds up across gains, pays one scroll per
-/// 5 billion, and the tally goes with the buff.
+/// `GiveItemByExp` (Nevit's Gold Hourglass, one scroll per 5 billion): exp
+/// adds up across gains, reaching the amount pays one item and starts the
+/// tally over from nothing, and the tally goes with the buff.
 #[test]
 fn the_hourglass_pays_per_five_billion_exp() {
     use crate::game_loop::skills::effects::support::on_exp_gained;
     use data::model::components::skills::GiveItemByExpProgress;
+    use data::model::skill::Skill;
+    const HOURGLASS: i32 = 29_797;
+    const SCROLL: i32 = 47_001;
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, A, 0, 0);
-    insert(&mut world, &[18797]);
-    land_skill_on_target(&mut world, 18797, A);
+    add_quest_items(&mut world, &[(SCROLL, "Test Scroll", false)]);
+    world.data.skill_data.insert_for_test(Skill {
+        id: HOURGLASS,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 600,
+        abnormal_type: "TEST_HOURGLASS".into(),
+        effects: vec![SkillEffect::GiveItemByExp {
+            exp: 1000,
+            item_id: SCROLL,
+        }],
+        ..Default::default()
+    });
+    land_skill_on_target(&mut world, HOURGLASS, A);
     let scrolls = |world: &World| {
         world
             .objects
             .get_component::<data::model::inventory::Inventory>(&A)
-            .map_or(0, |inv| inv.count_of(47919))
+            .map_or(0, |inv| inv.count_of(SCROLL))
     };
-    on_exp_gained(&mut world, A, 3_000_000_000);
+    on_exp_gained(&mut world, A, 600);
     assert_eq!(scrolls(&world), 0);
-    on_exp_gained(&mut world, A, 2_500_000_000);
+    on_exp_gained(&mut world, A, 500);
     assert_eq!(scrolls(&world), 1);
     assert!(!world.objects.has_component::<GiveItemByExpProgress>(&A));
 
-    on_exp_gained(&mut world, A, 1_000);
+    on_exp_gained(&mut world, A, 950);
+    assert_eq!(scrolls(&world), 1, "the 100 over is not carried");
+    on_exp_gained(&mut world, A, 50);
+    assert_eq!(scrolls(&world), 2, "exactly the amount pays");
+
+    on_exp_gained(&mut world, A, 10);
     assert!(world.objects.has_component::<GiveItemByExpProgress>(&A));
-    effects::handle_buff_expire(&mut world, A, 18797);
+    effects::handle_buff_expire(&mut world, A, HOURGLASS);
     assert!(!world.objects.has_component::<GiveItemByExpProgress>(&A));
-    on_exp_gained(&mut world, A, 6_000_000_000);
-    assert_eq!(scrolls(&world), 1, "no buff, no scroll");
+    on_exp_gained(&mut world, A, 6000);
+    assert_eq!(scrolls(&world), 2, "no buff, no scroll");
 }

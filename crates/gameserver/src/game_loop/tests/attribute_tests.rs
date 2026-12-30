@@ -1,6 +1,5 @@
 //! Elemental attributes (G19, PLAN_G19_ATTRIBUTES.md): `calcAttributeBonus`'s
-//! arithmetic, the dist parse of skill elements / the AttackAttribute+
-//! DefenceAttribute effects / NPC template defences, and the damage behavior —
+//! arithmetic and the damage behavior —
 //! resistance reduces, Surrender-style debuffs restore, Holy Weapon elects.
 
 use super::*;
@@ -105,53 +104,6 @@ fn attribute_bonus_curve_and_caps() {
         Default::default(),
     );
     assert!(weak > strong);
-}
-
-// ---------------------------------------------------------------------------
-// Dist parse
-// ---------------------------------------------------------------------------
-
-/// Volcano carries FIRE 20; Holy Weapon 1043 is an `AttackAttribute HOLY +20`
-/// (a `HolyPower` modifier); Day of Doom's aura 5145 debuffs four resistances
-/// by 50; totem 13028's template declares 20 across the board.
-#[test]
-fn dist_attributes_parse() {
-    let sd = dist::skills();
-    let volcano = sd.get(1419, 1).expect("Volcano");
-    assert_eq!(volcano.attribute_type, Some(Element::Fire));
-    assert_eq!(volcano.attribute_value, 20);
-
-    let holy_weapon = sd.get(1043, 1).expect("Holy Weapon");
-    assert!(
-        holy_weapon
-            .stat_modifier_effects()
-            .iter()
-            .any(|m| m.stat == Stat::HolyPower && m.amount == 20.0),
-        "Holy Weapon grants HolyPower +20: {:?}",
-        holy_weapon.effects
-    );
-
-    let dod_aura = sd.get(5145, 1).expect("Day of Doom aura");
-    let res_debuffs: Vec<_> = dod_aura
-        .stat_modifier_effects()
-        .into_iter()
-        .filter(|m| {
-            matches!(
-                m.stat,
-                Stat::FireRes | Stat::WaterRes | Stat::WindRes | Stat::EarthRes
-            ) && m.amount == -50.0
-        })
-        .collect();
-    assert_eq!(
-        res_debuffs.len(),
-        4,
-        "four elemental −50s: {:?}",
-        dod_aura.effects
-    );
-
-    let npcs = dist::npcs();
-    let totem = npcs.get(13028).expect("totem 13028");
-    assert_eq!(totem.base_element_res, [20; 6]);
 }
 
 // ---------------------------------------------------------------------------

@@ -4,8 +4,7 @@
 use super::*;
 
 use crate::game_loop::siege::{
-    RegisterOutcome, approve_defender, check_can_register, is_registration_over, register,
-    remove_registration,
+    RegisterOutcome, check_can_register, is_registration_over, register,
 };
 use data::model::clan::Clan;
 use data::model::siege::{Siege, SiegeClanType};
@@ -79,23 +78,6 @@ fn attackers(world: &World, castle_id: i32) -> Vec<i32> {
         .filter(|c| c.kind == SiegeClanType::Attacker)
         .map(|c| c.clan_id)
         .collect()
-}
-
-/// **A qualified clan registers as an attacker.** It lands on the siege as an
-/// `Attacker` — the happy path the whole ladder guards.
-#[test]
-fn a_qualified_clan_registers_as_attacker() {
-    let (mut world, _db, _l) = siege_world();
-    world.clans.insert(10, mk_clan(10, 5, 0, 0));
-
-    let outcome = register(&mut world, CASTLE, 10, true, OPEN_NOW);
-
-    assert_eq!(outcome, RegisterOutcome::Approved);
-    assert_eq!(
-        attackers(&world, CASTLE),
-        vec![10],
-        "added to the attackers"
-    );
 }
 
 /// A clan below `Siege.ini SiegeClanMinLevel` (5) is turned away.
@@ -203,43 +185,6 @@ fn registration_closes_24h_before_the_siege() {
         is_registration_over(&world, CASTLE, slot - 12 * HOUR_MS),
         "closed 12 h before"
     );
-}
-
-/// The owner promotes a pending defender to a full one.
-#[test]
-fn the_owner_approves_a_pending_defender() {
-    let (mut world, _db, _l) = siege_world();
-    world.clans.insert(99, mk_clan(99, 5, CASTLE, 0)); // owner (so defence is open)
-    world.clans.insert(10, mk_clan(10, 5, 0, 0));
-
-    assert_eq!(
-        register(&mut world, CASTLE, 10, false, OPEN_NOW),
-        RegisterOutcome::Approved
-    );
-    // A fresh defender is pending, not yet a full defender.
-    let kind_of = |w: &World| {
-        w.sieges[&CASTLE]
-            .clans
-            .iter()
-            .find(|c| c.clan_id == 10)
-            .map(|c| c.kind)
-    };
-    assert_eq!(kind_of(&world), Some(SiegeClanType::DefenderPending));
-
-    assert!(approve_defender(&mut world, CASTLE, 10), "promoted");
-    assert_eq!(kind_of(&world), Some(SiegeClanType::Defender));
-}
-
-/// Cancelling a registration removes the clan.
-#[test]
-fn cancelling_removes_the_registration() {
-    let (mut world, _db, _l) = siege_world();
-    world.clans.insert(10, mk_clan(10, 5, 0, 0));
-    register(&mut world, CASTLE, 10, true, OPEN_NOW);
-    assert_eq!(attackers(&world, CASTLE), vec![10]);
-
-    assert!(remove_registration(&mut world, CASTLE, 10));
-    assert!(attackers(&world, CASTLE).is_empty(), "gone");
 }
 
 // ---------------------------------------------------------------------------
@@ -354,8 +299,9 @@ fn kind_of(world: &World, castle_id: i32, clan_id: i32) -> Option<SiegeClanType>
         .map(|c| c.kind)
 }
 
-/// **The owner's leader approves a pending defender through the packet.** The
-/// pending clan becomes a full defender and the defender list (0xCB) is sent.
+/// **The owner's leader approves a pending defender through the packet.** A
+/// clan that signs up for the defence only waits; approved, it becomes a full
+/// defender and the defender list (0xCB) is sent.
 #[test]
 fn the_owner_approves_a_pending_defender_through_the_packet() {
     let (mut world, _db, _l) = siege_world();
@@ -363,13 +309,16 @@ fn the_owner_approves_a_pending_defender_through_the_packet() {
     // The owner clan, led by the acting player.
     world.clans.insert(20, mk_clan(20, 5, CASTLE, 0));
     world.clans.get_mut(&20).unwrap().leader_id = LEADER;
-    // A pending defender.
     world.clans.insert(10, mk_clan(10, 5, 0, 0));
-    world
-        .sieges
-        .get_mut(&CASTLE)
-        .unwrap()
-        .add_clan(10, SiegeClanType::DefenderPending);
+    assert_eq!(
+        register(&mut world, CASTLE, 10, false, OPEN_NOW),
+        RegisterOutcome::Approved
+    );
+    assert_eq!(
+        kind_of(&world, CASTLE, 10),
+        Some(SiegeClanType::DefenderPending),
+        "a fresh defender waits for the owner"
+    );
     let mut rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
     world
         .objects

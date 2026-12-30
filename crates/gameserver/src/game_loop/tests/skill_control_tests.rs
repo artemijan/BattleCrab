@@ -12,41 +12,6 @@ use data::model::skill::effects::SkillEffect;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-#[test]
-fn the_carriers_parse() {
-    // Identity Crisis: every magic type but 6.
-    assert!(effects_of(1570).iter().any(|e| matches!(
-        e,
-        SkillEffect::BlockSkill { magic_types, skill_ids }
-            if magic_types == &[0, 1, 2, 3, 4, 5, 7, 22] && skill_ids.is_empty()
-    )));
-    // Final Ultimate Defense locks 10020 and 10021.
-    assert!(effects_of(10017).iter().any(|e| matches!(
-        e,
-        SkillEffect::DisableSkill { skill_ids } if skill_ids == &[10020, 10021]
-    )));
-    assert!(effects_of(11262).iter().any(|e| matches!(
-        e,
-        SkillEffect::SkillTurningOverTime {
-            chance: 25,
-            static_chance: false,
-            ticks: 1
-        }
-    )));
-    assert!(matches!(
-        effects_of(489).as_slice(),
-        [SkillEffect::TransferHate { chance: 100 }] | [SkillEffect::TransferHate { .. }]
-    ));
-    assert!(
-        dist::skills()
-            .get(11755, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::HpCpHeal { .. }))
-    );
-}
-
 /// A timed copy of `effect` under its own id.
 fn buff(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
     let s = Skill {

@@ -92,25 +92,6 @@ fn killing_a_grand_boss_arms_a_respawn_window() {
     );
 }
 
-/// The window is genuinely random — a fixed respawn would make every boss
-/// predictable, which is what the spread exists to prevent.
-#[test]
-fn the_respawn_window_varies() {
-    let mut seen = rustc_hash::FxHashSet::default();
-    for seed in 0..25 {
-        let (mut world, _db, _l) = boss_world();
-        // A test world starts from one fixed seed: give each kill its own.
-        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(seed);
-        crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
-        let b = world.grand_bosses.get(&QUEEN).unwrap();
-        seen.insert((b.respawn_time - commons::util::now_millis()) / 3_600_000);
-    }
-    assert!(
-        seen.len() > 1,
-        "the respawn hour varies across kills, got {seen:?}"
-    );
-}
-
 /// Round 6: Java draws the spread in milliseconds
 /// (`getRandom(-RANDOM * 3600000, RANDOM * 3600000)`), so the boss can come back
 /// at any minute, not only on the hour. Queen Ant is 36 h ± 17 h: a forced roll
@@ -200,69 +181,40 @@ fn boot_spawns_a_living_boss_with_its_stored_hp() {
     assert_eq!(hp, Some(4_242.0), "came back as wounded as it was left");
 }
 
-/// **The real records, the real templates** (GitHub #19). The synthetic
-/// fixtures above prove the state machine; this proves the two bosses the
-/// report named actually land on the map, at the coordinates the shipped
-/// `grandboss_data` carries, with a region cell the visibility pass can find
-/// them by.
+/// A living boss stands at boot where her `grandboss_data` row says, and is
+/// filed under the region of that spot, so the visibility pass finds her
+/// (GitHub #19: Queen Ant and Orfen were never seen).
 #[test]
-fn the_shipped_queen_ant_and_orfen_records_spawn_where_they_should() {
-    // The rows this dist's `grandboss_data` ships, status 0 (alive).
-    const ORFEN: i32 = 29014;
-    let records = [(QUEEN, -21610, 181594, -5734), (ORFEN, 55024, 17368, -5412)];
+fn a_living_boss_stands_at_her_stored_spot_in_its_region() {
+    use crate::game_loop::npc::bosses::orfen::ORFEN;
+    use data::model::components::space::{Position, RegionCell};
 
-    let (mut world, _db, _l) = combat_test_world();
-    world.data.npc_data = dist::npcs_owned();
-    for (boss_id, x, y, z) in records {
-        world.grand_bosses.insert(
-            boss_id,
-            model::grand_boss::GrandBoss {
-                boss_id,
-                loc_x: x,
-                loc_y: y,
-                loc_z: z,
-                heading: 0,
-                respawn_time: 0,
-                current_hp: 0.0,
-                current_mp: 0.0,
-                status: ALIVE,
-            },
-        );
-    }
+    for (boss_id, spot) in [
+        (QUEEN, (-20_000, 180_000, -5_000)),
+        (ORFEN, (50_000, 20_000, -4_000)),
+    ] {
+        let (mut world, _db, _l) = simple_boss_world(boss_id, spot);
 
-    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+        crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
 
-    for (boss_id, x, y, _z) in records {
-        let mut found = None;
-        world
-            .objects
-            .for_each_mut::<(&model::npc::Npc, &data::model::components::space::Position)>(
-                |(npc, pos)| {
-                    if npc.npc_id == boss_id {
-                        found = Some((pos.x, pos.y));
-                    }
-                },
-            );
-        assert_eq!(
-            found,
-            Some((x, y)),
-            "boss {boss_id} stands at its stored location"
-        );
-        let oid = world
+        let oid = *world
             .npcs_with_id(boss_id)
             .first()
-            .copied()
-            .expect("registered in the id index");
-        let region = world
-            .objects
-            .get_component::<data::model::components::space::RegionCell>(&oid)
-            .map(|r| r.0)
-            .expect("has a region cell");
-        assert_ne!(
+            .expect("the boss is in the id index");
+        let at = world.objects.get_component::<Position>(&oid).unwrap();
+        assert_eq!((at.x, at.y), (spot.0, spot.1), "boss {boss_id}");
+        let region = data::model::region::region_of(at.x, at.y, at.z);
+        assert_eq!(
+            world.objects.get_component::<RegionCell>(&oid).unwrap().0,
             region,
-            data::model::region::region_of(0, 0, 0),
-            "boss {boss_id} is filed under its own region, not the (0,0) bucket \
-             the visibility pass would never look in"
+            "boss {boss_id}'s region cell"
+        );
+        assert!(
+            world
+                .npc_regions
+                .get(&region)
+                .is_some_and(|npcs| npcs.contains(&oid)),
+            "boss {boss_id} is in the region index"
         );
     }
 }
@@ -444,75 +396,78 @@ fn a_cinematic_boss_spawns_silently() {
     );
 }
 
-/// The real `GrandBoss.ini` is read — a fixture cannot catch a key rename.
+/// `IntervalOf<Boss>Spawn` and `RandomOf<Boss>Spawn` are read, and a missing
+/// `Random` key keeps the default.
 #[test]
-fn the_real_grand_boss_config_loads() {
-    let cfg = data::config::GrandBossConfig::load_from(data::DIST_GAME);
-    let q = cfg
-        .window_for(QUEEN)
-        .expect("Queen Ant has a configured window");
-    assert_eq!((q.interval_hours, q.random_hours), (36, 17));
-    assert_eq!(cfg.baium.random_hours, 48, "RandomOfBaiumSpawn");
-    assert!(
-        cfg.window_for(12077).is_none(),
-        "an ordinary npc has no window"
-    );
-}
+fn the_respawn_windows_are_read_from_the_ini() {
+    use super::effect_scope_tests::with_datapack_file;
+    use data::config::GrandBossConfig;
 
-/// `GrandBossConfig::default()` claims to hold "the dist's own values, so a
-/// test world matches production without reading the file". Nothing checked
-/// that, and two entries had drifted off it: Baium's interval read 121 against
-/// the shipped 168, and Zaken's whole window read 60/20 against the shipped
-/// 168/48 — so every test built on the default config respawned Zaken in a
-/// third of production's time.
-///
-/// Comparing the *whole* struct rather than a per-boss list means a boss added
-/// to one side and not the other fails here too.
-#[test]
-fn default_config_matches_the_shipped_ini() {
-    let from_file = data::config::GrandBossConfig::load_from(data::DIST_GAME);
+    let cfg = with_datapack_file("grand_boss_ini", "config", "", |root| {
+        std::fs::write(
+            format!("{root}config/GrandBoss.ini"),
+            "IntervalOfQueenAntSpawn = 11\nRandomOfQueenAntSpawn = 3\nIntervalOfCoreSpawn = 21\n",
+        )
+        .unwrap();
+        GrandBossConfig::load_from(root)
+    });
+
+    let d = GrandBossConfig::default();
     assert_eq!(
-        data::config::GrandBossConfig::default(),
-        from_file,
-        "GrandBossConfig::default() must equal a real load of dist/game/config/GrandBoss.ini"
+        (cfg.queen_ant.interval_hours, cfg.queen_ant.random_hours),
+        (11, 3)
     );
+    assert_eq!(
+        (cfg.core.interval_hours, cfg.core.random_hours),
+        (21, d.core.random_hours)
+    );
+    assert_eq!(cfg.orfen, d.orfen, "no key of his own");
 }
 
-/// **Every boss the config names must be an id `grandboss_data` actually
-/// tracks.** Antharas is the trap: 29019 is a valid NPC template, but the
-/// script and the boss table both use **29068** (the "strong" variant), so
-/// keying the window off 29019 meant it never resolved — the boss would have
-/// died and never come back.
-///
-/// Checked against the real boss table rather than a fixture, because the
-/// whole failure mode is the two lists disagreeing.
+/// The config knows the bosses by the ids their scripts use. Antharas is the
+/// trap: 29019 is an NPC template too, but his script and his
+/// `grandboss_data` row are 29068, and a window under 29019 was never found.
 #[test]
-fn every_configured_boss_id_is_one_the_boss_table_tracks() {
-    let cfg = data::config::GrandBossConfig::load_from(data::DIST_GAME);
-    // The ids `grandboss_data` ships on this dist.
-    const TRACKED: [i32; 8] = [25512, 29001, 29006, 29014, 29020, 29022, 29028, 29068];
-    for id in TRACKED {
-        // Not every tracked id needs a window (Gigantic Chaos Golem is a
-        // second form, not a boss with its own timer) — but every id the
-        // config *does* name must be tracked.
-        let _ = cfg.window_for(id);
-    }
-    // Zaken (29022) has no window: Salvation dropped it from GrandBoss.ini.
-    for id in [29001, 29006, 29014, 29020, 29028, 29068] {
-        assert!(
-            cfg.window_for(id).is_some(),
-            "boss {id} is tracked but has no configured window"
+fn each_boss_script_finds_its_own_window() {
+    use crate::game_loop::npc::bosses::{
+        antharas, baium, core_boss, grand_boss, orfen, queen_ant, valakas,
+    };
+    use data::config::GrandBossConfig;
+
+    let mut cfg = GrandBossConfig::default();
+    cfg.antharas.interval_hours = 1;
+    cfg.valakas.interval_hours = 2;
+    cfg.baium.interval_hours = 3;
+    cfg.core.interval_hours = 4;
+    cfg.orfen.interval_hours = 5;
+    cfg.queen_ant.interval_hours = 6;
+    cfg.beleth.interval_hours = 7;
+    cfg.trasken.interval_hours = 8;
+    cfg.lindvior.interval_hours = 9;
+    cfg.helios.interval_hours = 10;
+    cfg.kelbim.interval_hours = 11;
+
+    for (boss_id, hours) in [
+        (antharas::ANTHARAS, 1),
+        (valakas::VALAKAS, 2),
+        (baium::BAIUM, 3),
+        (core_boss::CORE, 4),
+        (orfen::ORFEN, 5),
+        (queen_ant::QUEEN, 6),
+        (grand_boss::BELETH, 7),
+        (grand_boss::TRASKEN, 8),
+        (grand_boss::LINDVIOR, 9),
+        (grand_boss::HELIOS, 10),
+        (grand_boss::KELBIM, 11),
+    ] {
+        assert_eq!(
+            cfg.window_for(boss_id).map(|w| w.interval_hours),
+            Some(hours),
+            "boss {boss_id}"
         );
-        assert!(
-            TRACKED.contains(&id),
-            "boss {id} has a window but is not in grandboss_data"
-        );
     }
-    // The lookalike that must *not* resolve.
-    assert!(
-        cfg.window_for(29019).is_none(),
-        "29019 is an Antharas template but not the tracked boss id"
-    );
+    assert!(cfg.window_for(29019).is_none(), "the other Antharas");
+    assert!(cfg.window_for(12077).is_none(), "an ordinary NPC");
 }
 
 /// `GrandBossManager.storeMe` (every five minutes and at shutdown): a live

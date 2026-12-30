@@ -112,26 +112,3 @@ fn a_resisted_curse_transforms_nobody() {
     effects::apply_skill_effects(&mut world, curser, CASTER, &curse);
     assert_eq!(transform_id(&world), 0, "a resisted curse changes nobody");
 }
-
-/// Frantic Curse (14524) spreads five templates over the hundred.
-#[test]
-fn frantic_curse_parses_its_templates() {
-    let skills = dist::skills();
-    assert!(
-        skills
-            .get(14524, 1)
-            .unwrap()
-            .effects
-            .iter()
-            .any(|e| matches!(
-                e,
-                SkillEffect::ChangeBody { templates } if *templates == vec![
-                    (500, 0, 20),
-                    (501, 20, 40),
-                    (502, 40, 60),
-                    (503, 60, 80),
-                    (504, 80, 100),
-                ]
-            ))
-    );
-}

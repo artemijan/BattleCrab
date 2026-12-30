@@ -125,40 +125,60 @@ const C_Q10791: &str = "Q10791_TheManOfMystery";
 const C_Q10794: &str = "Q10794_InvestigateTheForest";
 const C_Q10797: &str = "Q10797_CrossingFate";
 
-/// The refusal pages Java copied from other quests now name their own NPC,
-/// level band and previous quest: Dokara's 10791 page asks for 65–70 (not
-/// 58–61), Hatuba's 10794 page asks for "Save the Souls" (not 10794
-/// itself), and the Eye of Argos speaks its own 10797 pages (not "Research
-/// Pio" or "High Priest Orven").
+/// Which refusal page the three Ertheia quests answer with, in Java's order of
+/// their start conditions; the last one is the quest before not being done.
 #[test]
-fn c_ertheia_refusal_pages_name_their_own_quest() {
+fn c_ertheia_refusals_name_the_condition_that_failed() {
+    const ERTHEIA: i32 = 6;
+    const HUMAN: i32 = 0;
+    const MARAUDER: i32 = 184;
+    const CLOUD_BREAKER: i32 = 185;
+    const HUMAN_MAGE: i32 = 10;
+    // (quest, its NPC, [(level, race, class, page)])
+    let quests = [
+        (
+            C_Q10791,
+            33847,
+            vec![
+                (64, ERTHEIA, MARAUDER, "no_level.html"),
+                (65, HUMAN, HUMAN_MAGE, "noErtheia.html"),
+                (65, ERTHEIA, CLOUD_BREAKER, "no_quest.html"),
+                (65, ERTHEIA, MARAUDER, "restriction.html"),
+            ],
+        ),
+        (
+            C_Q10794,
+            33849,
+            vec![
+                (65, HUMAN, HUMAN_MAGE, "33849-00.htm"),
+                (64, ERTHEIA, CLOUD_BREAKER, "33849-01.htm"),
+                (65, ERTHEIA, MARAUDER, "33849-01.htm"),
+                (65, ERTHEIA, CLOUD_BREAKER, "restriction.html"),
+            ],
+        ),
+        (
+            C_Q10797,
+            31683,
+            vec![
+                (69, ERTHEIA, MARAUDER, "no_level.html"),
+                (70, HUMAN, HUMAN_MAGE, "noErtheia.html"),
+                (70, ERTHEIA, MARAUDER, "restriction.html"),
+            ],
+        ),
+    ];
     let (mut world, mut rx) = ti_world(65);
     world.data.root = data::DIST_GAME.to_string();
-
-    // A Marauder of 65 who has not done 10790.
-    set_level_race_class(&mut world, PLAYER, 65, 6, 184);
-    let dokara = npc_here(&mut world, 33847);
-    drain(&mut rx);
-    talk(&mut world, dokara, C_Q10791);
-    let html = any_html(&mut rx);
-    assert!(html.contains("Tracker Dokara:"), "{html}");
-    assert!(html.contains("Lv. 65-70"), "{html}");
-
-    // A Cloud Breaker of 65 who has not done 10793.
-    set_level_race_class(&mut world, PLAYER, 65, 6, 185);
-    let hatuba = npc_here(&mut world, 33849);
-    drain(&mut rx);
-    talk(&mut world, hatuba, C_Q10794);
-    let html = any_html(&mut rx);
-    assert!(html.contains("Tracker Hatuba:"), "{html}");
-    assert!(html.contains("\"Save the Souls.\""), "{html}");
-
-    // A Human of 70 at the Eye of Argos.
-    set_level_race_class(&mut world, PLAYER, 70, 0, 0);
-    let eye = npc_here(&mut world, 31683);
-    drain(&mut rx);
-    talk(&mut world, eye, C_Q10797);
-    let html = any_html(&mut rx);
-    assert!(html.contains("Eye of Argos:"), "{html}");
-    assert!(!html.contains("Orven"), "{html}");
+    for (quest, npc_id, rows) in quests {
+        let npc = npc_here(&mut world, npc_id);
+        for (level, race, class, page) in rows {
+            set_level_race_class(&mut world, PLAYER, level, race, class);
+            drain(&mut rx);
+            talk(&mut world, npc, quest);
+            assert_eq!(
+                any_html(&mut rx),
+                dist_page(&format!("data/scripts/quests/{quest}/{page}"), npc),
+                "{quest}: level {level}, race {race}, class {class} gets {page}"
+            );
+        }
+    }
 }

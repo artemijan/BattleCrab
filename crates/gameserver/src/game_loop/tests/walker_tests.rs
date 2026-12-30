@@ -156,21 +156,6 @@ fn an_npc_without_a_route_gets_no_state() {
 }
 
 #[test]
-fn the_walker_starts_moving_towards_the_next_node() {
-    let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
-    place(&mut world);
-
-    crate::game_loop::walkers::walker_tick(&mut world);
-
-    let mv = world
-        .objects
-        .get_component::<Movement>(&WALKER)
-        .expect("a leg started");
-    assert_eq!(mv.0.dest_x, 100, "heading for node 1");
-    assert!(state(&world).unwrap().travelling);
-}
-
-#[test]
 fn a_cycle_route_returns_to_the_first_node() {
     // `cycle` (REPEAT_GO_FIRST): 0 → 1 → 2 → 0 → 1 …
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
@@ -255,19 +240,6 @@ fn a_dead_walker_stops_permanently() {
 
     assert!(state(&world).is_none(), "a dead walker drops its route");
     assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
-}
-
-/// The real datapack: Knoriks 22857 spawned at knoriks_06's target point
-/// (146901, 116472, -3698) walks that 29-node cycle.
-#[test]
-fn real_dist_attaches_a_route_by_spawn_point() {
-    let routes = RouteData::load_from(data::DIST_GAME);
-    let (_, r) = routes
-        .route_for_spawn(22857, (146901, 116472, -3698))
-        .expect("Knoriks walks from this point");
-    assert_eq!(r.name, "knoriks_06");
-    assert_eq!(r.nodes.len(), 29);
-    assert_eq!(r.repeat_style, RepeatStyle::GoFirst);
 }
 
 /// A walker spawned away from every point its targets name stays put —

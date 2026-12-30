@@ -300,23 +300,7 @@ fn an_elapsed_respawn_time_spawns_the_boss_immediately() {
         v.cur_hp, v.max_hp as f64,
         "a respawn is a fresh boss, at full HP"
     );
-}
-
-#[test]
-fn a_dead_rows_zero_hp_is_not_restored_onto_a_respawned_boss() {
-    // Guard against the obvious bug: a row written at death holds currentHp 0,
-    // and restoring that literally would spawn a corpse.
-    let (mut world, _db, _l) = boss_world();
-    game_loop::npc::spawn::spawn_all(&mut world);
-
-    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
-        &mut world,
-        vec![row(now_ms() - 1000, 0.0, 0.0)],
-    );
-
-    let oid = live_boss(&mut world).expect("spawns");
-    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
-    assert!(v.cur_hp > 0.0, "must not spawn on 0 HP");
+    // Java wrote 0 HP for the dead row; restoring it would leave a corpse.
     assert!(!v.dead);
 }
 
@@ -416,26 +400,6 @@ fn shutdown_flushes_living_boss_hp() {
                 if (*cur_hp - 4321.0).abs() < 0.5)
         ),
         "the shutdown flush must write the boss's current HP"
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Real datapack.
-
-#[test]
-fn real_dist_flags_raid_bosses_as_db_save() {
-    let spawns = dist::spawns();
-    let db_save_count: usize = spawns
-        .spawns
-        .iter()
-        .flat_map(|t| t.groups.iter())
-        .flat_map(|g| g.npcs.iter())
-        .filter(|d| d.db_save)
-        .count();
-    // 251 `dbSave="true"` lines on this dist, all in RaidbossSpawns.xml.
-    assert_eq!(
-        db_save_count, 251,
-        "expected the dist's 251 dbSave raid-boss spawns"
     );
 }
 

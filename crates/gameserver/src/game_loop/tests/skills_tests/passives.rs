@@ -10,6 +10,9 @@ use super::*;
 /// draws — including the Spellcraft-boosted casting speed of 599. Locks in the
 /// finalizer fixes (pDef levelMod + slot-sub, mDef MEN×levelMod, RunSpeedBoost,
 /// `(int)` truncation) *and* the armor-conditioned passives end to end.
+///
+/// The one golden test on shipped data: its numbers were read off the Java
+/// client, and move only when the class template or the starting gear does.
 #[test]
 fn human_mystic_lvl1_full_loadout_matches_java_client() {
     const DIST: &str = data::DIST_GAME;
@@ -398,57 +401,6 @@ fn assassination_passive_raises_blow_rate_stat() {
     assert!(
         (mul - 1.03).abs() < 1e-9,
         "Assassination: +3% PER -> ×1.03, got {mul}"
-    );
-}
-
-/// G19 `EnlargeSlot`: Expand Inventory (1372, real dist data, no `<type>` so
-/// it defaults to `Stat::InventoryNormal`) raises the inventory-slot cap
-/// `UserInfo`'s INVENTORY_LIMIT block reports. Passives fold into
-/// `StatModifiers` at `Player::from_char`, matching the `ShieldDefence` test
-/// above; before this slice the effect fell through and the skill did
-/// nothing (the client always showed the bare race-based cap).
-#[test]
-fn enlarge_slot_expand_inventory_raises_reported_cap() {
-    const DIST: &str = data::DIST_GAME;
-    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut data = GameData::for_test();
-    data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
-    data.item_data = dist::items_owned();
-    data.skill_data = dist::skills_owned();
-    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
-    let cfg = world.cfg.character.clone();
-
-    let mut bare = dummy_char(5301, "Bare");
-    bare.race = 0; // human, not a dwarf
-    let bare_bundle = Player::from_char(&world.data, &bare);
-    let bare_view = bare_bundle.view();
-    let bare_limit = model::stat_finalize::finalize(
-        bare_view.mods,
-        Stat::InventoryNormal,
-        cfg.inventory_limit(0) as f64,
-    ) as i32;
-    assert_eq!(
-        bare_limit,
-        cfg.inventory_limit(0),
-        "no skill: unmodified race base"
-    );
-
-    let mut expanded = dummy_char(5302, "Expanded");
-    expanded.race = 0;
-    expanded.skills = vec![(1372, 3, 0)]; // Expand Inventory lvl3, real dist: +18
-    let expanded_bundle = Player::from_char(&world.data, &expanded);
-    let expanded_view = expanded_bundle.view();
-    let expanded_limit = model::stat_finalize::finalize(
-        expanded_view.mods,
-        Stat::InventoryNormal,
-        cfg.inventory_limit(0) as f64,
-    ) as i32;
-    assert_eq!(
-        expanded_limit,
-        cfg.inventory_limit(0) + 18,
-        "Expand Inventory lvl3: +18 slots"
     );
 }
 

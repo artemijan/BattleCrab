@@ -1171,26 +1171,32 @@ fn four_sepulchers_boss_pays_goblets() {
     );
 }
 
-/// The real spawn table parses — the whole dungeon is data-driven, so an
-/// XML rename or schema drift must fail loudly here.
+/// `FourSepulchers.xml`, as the Java script's own reader takes it: one row per
+/// `<spawn>`, each number from its own attribute. A missing file is an empty
+/// table.
 #[test]
-fn four_sepulchers_real_spawn_table_loads() {
-    let data = data::four_sepulchers_data::FourSepulchersData::load_from(data::DIST_GAME);
-    assert!(
-        data.spawns.len() > 700,
-        "expected the full wave table, got {}",
-        data.spawns.len()
+fn four_sepulchers_spawn_rows_are_read_by_attribute() {
+    use data::four_sepulchers_data::FourSepulchersData;
+    let xml = r#"<list>
+        <spawn sepulcherId="1" wave="2" npcId="18120" x="3" y="-4" z="-5" heading="6" />
+        <!-- <spawn sepulcherId="9" wave="9" npcId="9" x="9" y="9" z="9" heading="9" /> -->
+        <spawn sepulcherId="4" wave="7" npcId="18121" x="30" y="40" z="50"></spawn>
+    </list>"#;
+    let rows = |files: &[(&str, &str)]| -> Vec<[i32; 7]> {
+        super::misc_tests::with_datapack_root("sepulchers", files, FourSepulchersData::load_from)
+            .spawns
+            .iter()
+            .map(|s| [s.sepulcher, s.wave, s.npc_id, s.x, s.y, s.z, s.heading])
+            .collect()
+    };
+    assert_eq!(
+        rows(&[(
+            "data/scripts/ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.xml",
+            xml
+        )]),
+        [[1, 2, 18120, 3, -4, -5, 6], [4, 7, 18121, 30, 40, 50, 0]]
     );
-    for sep in 1..=4 {
-        for wave in 1..=7 {
-            assert!(
-                data.spawns
-                    .iter()
-                    .any(|r| r.sepulcher == sep && r.wave == wave),
-                "sepulcher {sep} wave {wave} has no rows"
-            );
-        }
-    }
+    assert!(rows(&[]).is_empty(), "no file");
 }
 
 #[test]

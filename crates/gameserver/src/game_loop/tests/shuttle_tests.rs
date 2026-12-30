@@ -283,13 +283,36 @@ fn the_fence_list_reaches_its_last_page() {
 
 // --- PetSkillData ---------------------------------------------------------------
 
+/// `getAvailableLevel`: a row with a level is served at the highest one listed,
+/// whatever the servitor's; a row of level 0 grows with it, a level for every
+/// ten up to 70 and for every five after, and no further than the skill goes.
 #[test]
 fn a_servitors_orders_have_the_levels_of_pet_skill_data() {
-    let data = data::pet_skill_data::PetSkillData::load_from(DIST_GAME, data::dist::skills());
-    assert_eq!(data.available_level(15194, 60, 4708, 99), 15, "a fixed one");
-    assert_eq!(data.available_level(14038, 5, 4260, 99), 1, "a growing one");
-    assert_eq!(data.available_level(14038, 69, 4260, 99), 6);
-    assert_eq!(data.available_level(14038, 80, 4260, 99), 9);
-    assert_eq!(data.available_level(14038, 80, 4260, 8), 8, "no further");
-    assert_eq!(data.available_level(14038, 80, 4702, 99), 0, "not its own");
+    const SERVITOR: i32 = 500;
+    const FIXED: i32 = 10;
+    const GROWING: i32 = 20;
+    let mut data = data::pet_skill_data::PetSkillData::default();
+    for (skill, level) in [(FIXED, 3), (FIXED, 7), (FIXED, 5), (GROWING, 0)] {
+        data.insert_for_test(SERVITOR, skill, level);
+    }
+    let level =
+        |skill, servitor_level, max| data.available_level(SERVITOR, servitor_level, skill, max);
+    assert_eq!(level(FIXED, 1, 99), 7, "a fixed one");
+
+    for (servitor_level, want) in [
+        (5, 1),
+        (19, 1),
+        (20, 2),
+        (69, 6),
+        (70, 7),
+        (74, 7),
+        (75, 8),
+        (80, 9),
+    ] {
+        assert_eq!(level(GROWING, servitor_level, 99), want, "{servitor_level}");
+    }
+    assert_eq!(level(GROWING, 80, 8), 8, "no further");
+
+    assert_eq!(level(30, 80, 99), 0, "not its own");
+    assert_eq!(data.available_level(501, 80, GROWING, 99), 0, "another's");
 }

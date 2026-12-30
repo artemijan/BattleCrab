@@ -393,19 +393,36 @@ fn restore_drops_a_spent_modification() {
     assert_eq!(row.appearance.visual_id, DARK_LEGIONS_EDGE);
 }
 
-/// `getVisualId()` hides a FIXED look whose stone excludes the owner's race.
+/// `getVisualId()` hides a FIXED look whose stone keeps the owner's race out,
+/// by its `raceNot` or by a `race` list without it. No stone, or one that is
+/// not loaded, hides nothing.
 #[test]
 fn a_race_barred_stone_hides_the_look() {
-    let items = dist::items();
-    let data = AppearanceData::load_from(data::DIST_GAME, items);
-    // Emerald Weapon Appearance Stone: Shield — raceNot ERTHEIA.
-    let a = ItemAppearance {
-        visual_id: 22664,
-        stone_id: 22680,
-        life_time: 0,
-    };
-    assert_eq!(data.visual_id(&a, data::enums::Race::Human as i32), 22664);
-    assert_eq!(data.visual_id(&a, data::enums::Race::Ertheia as i32), 0);
+    use data::appearance_data::AppearanceStone;
+    use data::enums::Race;
+    const LOOK: i32 = 500;
+    let mut data = AppearanceData::default();
+    data.insert_for_test(AppearanceStone {
+        id: 1,
+        races_not: vec![Race::Ertheia],
+        ..Default::default()
+    });
+    data.insert_for_test(AppearanceStone {
+        id: 2,
+        races: vec![Race::Ertheia],
+        ..Default::default()
+    });
+    // (stone, look on a Human, look on an Ertheia)
+    for (stone_id, human, ertheia) in [(1, LOOK, 0), (2, 0, LOOK), (0, LOOK, LOOK), (3, LOOK, LOOK)]
+    {
+        let a = ItemAppearance {
+            visual_id: LOOK,
+            stone_id,
+            life_time: 0,
+        };
+        let seen = [Race::Human, Race::Ertheia].map(|r| data.visual_id(&a, r as i32));
+        assert_eq!(seen, [human, ertheia], "stone {stone_id}");
+    }
 }
 
 /// Metal Suit set (291, `Visual_Sets.xml`): Resurrection Device per piece.

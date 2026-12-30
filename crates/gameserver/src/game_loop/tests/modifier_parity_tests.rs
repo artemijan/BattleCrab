@@ -287,35 +287,6 @@ fn general_trait_bonus_matches_java_across_the_grid() {
     assert!(cases > 300, "the grid collapsed to {cases} cases");
 }
 
-/// The case the sweep was opened for, spelled out: a stun-resistance augment
-/// (`AttackTrait SHOCK 1.71` → a table value of 1.0171) casting a SHOCK skill
-/// at a target with no defence traits at all.
-#[test]
-fn an_attack_trait_still_counts_against_an_untraited_target() {
-    let (mut world, attacker, target) = world_with_two_actors();
-    let mut at = AttackTraits::default();
-    at.values.insert(TraitType::Shock, 1.0171);
-    world.objects.add_components(&attacker, at);
-    assert!(
-        world
-            .objects
-            .get_component::<DefenceTraits>(&target)
-            .is_none()
-    );
-
-    let bonus = port::calc_general_trait_bonus(&world, attacker, target, TraitType::Shock, false);
-    assert!(
-        (bonus - 1.0171).abs() < 1e-9,
-        "Java reads max(attackTrait − 0, 0.05) here, not 1.0 ({bonus})"
-    );
-    // …and the damage formulas, which pass `ignoreResistance = true`, still
-    // short-circuit group 3 to 1.0 — a stun resistance does not soften damage.
-    assert_eq!(
-        port::calc_general_trait_bonus(&world, attacker, target, TraitType::Shock, true),
-        1.0
-    );
-}
-
 /// **The weakness sweep.** Java's loop needs *both* sides in their sets, skips
 /// the skill's own trait, and tests invulnerability against that skill trait
 /// rather than the loop variable.

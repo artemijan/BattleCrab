@@ -338,13 +338,6 @@ fn a_female_npc_takes_the_female_template() {
     );
 }
 
-/// The NPC data reads `<sex>`.
-#[test]
-fn npc_sex_is_parsed() {
-    assert!(dist::npcs().get(30003).unwrap().is_female, "Silvia");
-    assert!(!dist::npcs().get(30001).unwrap().is_female, "Lector");
-}
-
 /// A transformed NPC moves at the form's `<moving>` speed
 /// (`calcWeaponPlusBaseValue`), and the revert gives its own back.
 #[test]

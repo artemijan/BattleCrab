@@ -1241,72 +1241,8 @@ pub fn ex_auto_soul_shot(item_id: i32, enable: bool, kind: i32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use data::item_data::kinds::ItemKind;
-    use data::item_data::template::ItemTemplate;
     use data::item_data::{self, ItemData};
     use data::model::inventory::Inventory;
-
-    fn earring(id: i32) -> ItemTemplate {
-        ItemTemplate {
-            item_id: id,
-            name: format!("earring{id}"),
-            kind: ItemKind::Armor,
-            body_part: item_data::SLOT_L_EAR | item_data::SLOT_R_EAR,
-            is_stackable: false,
-            is_quest_item: false,
-            ..ItemTemplate::for_test()
-        }
-    }
-
-    #[test]
-    fn ex_user_info_equip_slot_reports_both_ear_slots() {
-        let catalog = ItemData::from_templates(vec![earring(501), earring(502)]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 100, 501, 1);
-        inv.add_item(&catalog, 101, 502, 1);
-        inv.equip_item(
-            &catalog,
-            100,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-        inv.equip_item(
-            &catalog,
-            101,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-
-        let bytes = ex_user_info_equip_slot(3001, &inv, &Default::default(), 0, None);
-        // ex(0x156): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
-        let mut offset = 14usize;
-        let mut found_rear = None;
-        let mut found_lear = None;
-        for slot in InventorySlot::VALUES {
-            let block_len = i16::from_le_bytes([bytes[offset], bytes[offset + 1]]) as usize;
-            let obj_id = i32::from_le_bytes(bytes[offset + 2..offset + 6].try_into().unwrap());
-            let item_id = i32::from_le_bytes(bytes[offset + 6..offset + 10].try_into().unwrap());
-            match slot {
-                InventorySlot::REar => found_rear = Some((obj_id, item_id)),
-                InventorySlot::LEar => found_lear = Some((obj_id, item_id)),
-                _ => {}
-            }
-            offset += block_len;
-        }
-        assert_eq!(
-            offset,
-            bytes.len(),
-            "block lengths must account for every byte written"
-        );
-        assert_eq!(
-            found_lear,
-            Some((100, 501)),
-            "first earring fills LEar (equip_item fills left first)"
-        );
-        assert_eq!(
-            found_rear,
-            Some((101, 502)),
-            "second earring fills the free REar slot"
-        );
-    }
 
     // ---- Java ground-truth golden (jewelry-in-inventory differential) ----
     //

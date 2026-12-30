@@ -102,53 +102,32 @@ fn ferry_cycles_through_its_waypoints() {
     assert_eq!(pos(&world), (1200, 1000), "loops back to waypoint 0");
 }
 
+/// Each ferry starts anchored at the harbor its route ends at, so it is
+/// boardable at boot, and every harbor announces each stage of its dwell and
+/// departs right after the last.
+///
+/// No two harbors of a route share a departure line, which names where the
+/// ferry goes. F166: Java's Gludin harbor announced the ferry to Rune with
+/// Rune's own "departing for Gludin Harbor".
 #[test]
-fn all_three_ferries_spawn_docked() {
+fn every_ferry_starts_docked_and_every_harbor_announces_its_own_departure() {
     let (mut world, _tx, _db, _l) = test_world();
     boats::spawn_boats(&mut world);
 
-    // Collect every spawned ferry's route.
     let mut routes: Vec<RouteId> = Vec::new();
     world.objects.for_each_mut::<&Boat>(|boat| {
-        // Each ferry begins anchored at a harbor, so it is boardable at boot.
         assert!(!boat.moving, "ferry starts anchored at a dock");
         routes.push(boat.route);
     });
+    assert!(!routes.is_empty(), "the ferries spawn");
 
-    assert_eq!(routes.len(), 3, "Salvation's three ferries spawn");
-
-    for &id in &routes {
+    for id in routes {
+        let def = world.boat_routes.get(id);
         assert!(
-            world.boat_routes.get(id).waypoints.last().unwrap().dock,
+            def.waypoints.last().unwrap().dock,
             "every route ends at a dock (the ferry spawns anchored there)"
         );
-    }
-
-    // The two point-to-point ferries have two harbors; the Innadril scenic
-    // tour loops through a single harbor. Match the multiset of dock counts.
-    let mut dock_counts: Vec<usize> = routes
-        .iter()
-        .map(|&id| {
-            world
-                .boat_routes
-                .get(id)
-                .waypoints
-                .iter()
-                .filter(|p| p.dock)
-                .count()
-        })
-        .collect();
-    dock_counts.sort_unstable();
-    assert_eq!(
-        dock_counts,
-        vec![1, 2, 2],
-        "Innadril tour has one harbor, the other two ferries two each"
-    );
-
-    // Every harbor on every ferry now carries a departure-announcement schedule
-    // whose final stage departs silently (empty) — never; it always shouts.
-    for &id in &routes {
-        let def = world.boat_routes.get(id);
+        let mut departures = Vec::new();
         for dock_wp in def.waypoints.iter().filter(|p| p.dock) {
             let sched = def
                 .schedule_of(dock_wp)
@@ -161,11 +140,17 @@ fn all_three_ferries_spawn_docked() {
                 sched.stages.iter().all(|s| !s.messages.is_empty()),
                 "every dwell stage announces something"
             );
+            let last = sched.stages.last().unwrap();
             assert_eq!(
-                sched.stages.last().unwrap().then_ms,
-                0,
+                last.then_ms, 0,
                 "the final stage departs immediately after its shout"
             );
+            assert!(
+                !departures.contains(&&last.messages),
+                "two harbors announce the same departure: {:?}",
+                last.messages
+            );
+            departures.push(&last.messages);
         }
     }
 }
@@ -495,84 +480,6 @@ fn a_stop_on_deck_for_the_wrong_boat_is_ignored() {
     let iv = world.objects.get_component::<InVehicle>(&100).unwrap();
     assert_eq!((iv.seat_x, iv.seat_y), (7, 7), "the seat is untouched");
     assert!(drain(&mut rx).is_empty(), "and nothing is broadcast");
-}
-
-/// The route whose harbors are at `dock_xy`, of the ferries `spawn_boats` made.
-fn spawned_route(world: &mut World, dock_xy: (i32, i32)) -> (i32, RouteId) {
-    let mut found = None;
-    world.objects.for_each_mut::<(&Boat, &Position)>(|(b, p)| {
-        if (p.x, p.y) == dock_xy {
-            found = Some(b.route);
-        }
-    });
-    let route = found.expect("a ferry docked there");
-    let oid = *world
-        .boats
-        .iter()
-        .find(|&&oid| {
-            world
-                .objects
-                .get_component::<Boat>(&oid)
-                .is_some_and(|b| b.route == route)
-        })
-        .unwrap();
-    (oid, route)
-}
-
-/// `BoatGludinRune`: docked at Gludin at boot, Gludin's fare is ticket 7905
-/// and Rune's 7904, and the Gludin departure says Rune (F166: Java's 1624
-/// says Gludin).
-#[test]
-fn gludin_rune_ferry_runs_salvations_route() {
-    let (mut world, _tx, _db, _l) = test_world();
-    boats::spawn_boats(&mut world);
-    let (_, route) = spawned_route(&mut world, (-95686, 150514));
-    let def = world.boat_routes.get(route);
-    let docks: Vec<&VehiclePathPoint> = def.waypoints.iter().filter(|p| p.dock).collect();
-    assert_eq!(
-        docks.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>(),
-        vec![(34381, -37680), (-95686, 150514)],
-        "Rune, then back to Gludin"
-    );
-    let gludin = &def.schedules[docks[1].schedule.unwrap() as usize];
-    let rune = &def.schedules[docks[0].schedule.unwrap() as usize];
-    assert_eq!(gludin.fare.ticket_item_id, 7905);
-    assert_eq!(rune.fare.ticket_item_id, 7904);
-    assert_eq!(gludin.stages[0].messages, vec![986, 1625]);
-    assert_eq!(gludin.stages.last().unwrap().messages, vec![1629]);
-    assert_eq!(rune.stages[0].messages, vec![1620, 980]);
-    assert_eq!(rune.stages.last().unwrap().messages, vec![1624]);
-    assert_eq!(
-        gludin.voyage[0],
-        (250_000, vec![1634]),
-        "15 minutes to Rune"
-    );
-    assert_eq!(rune.voyage[0], (60_000, vec![1630]), "15 minutes to Gludin");
-}
-
-/// Each Rune↔Primeval harbor's second arrival line names the other harbor.
-#[test]
-fn rune_primeval_arrival_lines_name_the_next_harbor() {
-    let (mut world, _tx, _db, _l) = test_world();
-    boats::spawn_boats(&mut world);
-    let (_, route) = spawned_route(&mut world, (34381, -37680));
-    let def = world.boat_routes.get(route);
-    let first_stage = |xy: (i32, i32)| {
-        let dock = def.waypoints.iter().find(|p| (p.x, p.y) == xy).unwrap();
-        def.schedules[dock.schedule.unwrap() as usize].stages[0]
-            .messages
-            .clone()
-    };
-    assert_eq!(
-        first_stage((10342, -27279)),
-        vec![1988, 1989],
-        "Primeval: for Rune"
-    );
-    assert_eq!(
-        first_stage((34381, -37680)),
-        vec![1620, 1991],
-        "Rune: for Primeval"
-    );
 }
 
 /// A ferry is part of the visibility system: a player who comes into range

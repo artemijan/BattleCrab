@@ -34,31 +34,20 @@ fn alive(world: &World, ids: &[i32]) -> Vec<i32> {
 
 #[test]
 fn herphah_tarti_and_penny_show_their_pages() {
+    let page = |file: &str, npc: i32| dist_page(&format!("data/scripts/ai/areas/Aden/{file}"), npc);
     let (mut world, mut rx) = world_of(85);
     let herphah = npc_here(&mut world, 34362);
     drain(&mut rx);
     first_talk(&mut world, herphah);
-    assert!(any_html(&mut rx).contains("I traveled around the continent"));
+    assert_eq!(any_html(&mut rx), page("Herphah/34362.html", herphah));
     event(&mut world, herphah, "Herphah", "34362-03.html");
-    assert!(any_html(&mut rx).contains("Zones recommended for level 85"));
+    assert_eq!(any_html(&mut rx), page("Herphah/34362-03.html", herphah));
     event(&mut world, herphah, "Herphah", "34362-11.html");
     assert!(any_html(&mut rx).is_empty(), "only pages 01 to 10");
 
-    for (npc, script, roll, voice, page) in [
-        (
-            34360,
-            "Tarti",
-            1,
-            "tarti_ep50_greeting_9",
-            "Unworldly Visitors",
-        ),
-        (
-            34413,
-            "Penny",
-            2,
-            "peny_ep50_greeting_9",
-            "Your ability is a reflection",
-        ),
+    for (npc, script, roll, voice) in [
+        (34360, "Tarti", 1, "tarti_ep50_greeting_9"),
+        (34413, "Penny", 2, "peny_ep50_greeting_9"),
     ] {
         let oid = npc_here(&mut world, npc);
         drain(&mut rx);
@@ -73,7 +62,7 @@ fn herphah_tarti_and_penny_show_their_pages() {
             .iter()
             .find_map(|p| decode_any_html(p))
             .unwrap_or_default();
-        assert!(html.contains(page), "{script}: {html}");
+        assert_eq!(html, page(&format!("{script}/{npc}.html"), oid));
     }
     let penny = npc_here(&mut world, 34413);
     drain(&mut rx);

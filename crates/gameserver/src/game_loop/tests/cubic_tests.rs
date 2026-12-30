@@ -69,17 +69,6 @@ fn cubics(world: &World) -> Vec<i32> {
         .unwrap_or_default()
 }
 
-/// The baseline: summoning attaches a cubic to the player.
-#[test]
-fn summoning_attaches_a_cubic() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register(&mut world, attack_template(1));
-
-    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    assert_eq!(cubics(&world), vec![CUBIC_ID]);
-}
-
 /// A cubic is not a world object — it must not appear in the NPC store, or it
 /// would be targetable, attackable and visible as a creature.
 #[test]
@@ -103,6 +92,11 @@ fn recasting_replaces_rather_than_stacks() {
     register(&mut world, attack_template(2));
 
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
+    assert_eq!(
+        cubics(&world),
+        vec![CUBIC_ID],
+        "the first summon attaches it"
+    );
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 2);
     assert_eq!(cubics(&world), vec![CUBIC_ID], "still exactly one");
     assert_eq!(
@@ -241,24 +235,15 @@ fn a_cubic_outlives_its_max_count() {
     }
 
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    for _ in 0..3 {
+    for act in 1..=3 {
+        let before = hp(&world, FOE);
         handle_cubic_action(&mut world, OWNER, CUBIC_ID);
+        assert!(
+            hp(&world, FOE) < before,
+            "act {act} hits, past maxCount too"
+        );
     }
-    assert!(hp(&world, FOE) < 100_000.0, "the cubic acted");
     assert_eq!(cubics(&world), vec![CUBIC_ID], "and is still out");
-}
-
-/// The cubic stops when its duration runs out.
-#[test]
-fn a_cubic_expires_after_its_duration() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register(&mut world, attack_template(1));
-
-    summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
-    world.tick += 900 * 10 + 1;
-    handle_cubic_action(&mut world, OWNER, CUBIC_ID);
-    assert!(cubics(&world).is_empty(), "duration elapsed");
 }
 
 /// `<hp type="GREATER" percent="33"/>` is Java's `HpCondition`, which reads

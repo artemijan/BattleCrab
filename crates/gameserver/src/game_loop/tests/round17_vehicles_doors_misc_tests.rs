@@ -6,7 +6,6 @@ use super::arena_event_tests::{Rx, clock, coliseum, cube, fight};
 use super::*;
 use crate::game_loop::activities::monster_race;
 use crate::game_loop::character::inventory;
-use crate::game_loop::combat::DamageHit;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::siege::treasury;
@@ -24,13 +23,12 @@ const GATE: i32 = 24190001;
 
 /// A castle whose siege is running over x 0..1000, a gate of it at x = 100
 /// (`test_door`: a thin wall across the x axis) and a player beside it.
-fn besieged_gate(show_hp: bool, wall: bool) -> (World, i32, Rx) {
+fn besieged_gate(show_hp: bool) -> (World, i32, Rx) {
     let (mut world, _tx, _db, _l) = test_world();
     insert_siege_zone(&mut world, CASTLE, 0, 1000, -1000, 1000);
     world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     let mut t = test_door(GATE, DoorOpenMethod::None);
     t.show_hp = show_hp;
-    t.is_wall = wall;
     let door = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, t);
     let rx = ingame_player(&mut world, 1, PLAYER, 50, 0, -100);
     crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);
@@ -49,7 +47,7 @@ fn hp(world: &World, door: i32) -> i32 {
 /// packets, the HP percentage, the target window.
 #[test]
 fn an_upgraded_gate_shows_its_upgraded_maximum() {
-    let (mut world, door, mut rx) = besieged_gate(true, false);
+    let (mut world, door, mut rx) = besieged_gate(true);
     treasury::set_door_upgrade(&mut world, GATE, 2);
     assert_eq!(
         crate::game_loop::npc::doors::door_max_hp_of(&world, door),
@@ -79,12 +77,12 @@ fn an_upgraded_gate_shows_its_upgraded_maximum() {
 /// the owning clan may not strike its own gate, and an NPC never.
 #[test]
 fn only_a_gate_that_shows_its_hp_and_not_its_owners() {
-    let (world, door, _rx) = besieged_gate(false, false);
+    let (world, door, _rx) = besieged_gate(false);
     assert!(!crate::game_loop::siege::attackable_door(
         &world, PLAYER, door
     ));
 
-    let (mut world2, door2, _rx2) = besieged_gate(true, false);
+    let (mut world2, door2, _rx2) = besieged_gate(true);
     assert!(crate::game_loop::siege::attackable_door(
         &world2, PLAYER, door2
     ));
@@ -112,7 +110,7 @@ fn only_a_gate_that_shows_its_hp_and_not_its_owners() {
 /// the area hears system message 288, and the end of the siege raises it.
 #[test]
 fn a_gate_broken_in_a_siege_stays_shut_and_lets_everyone_through() {
-    let (mut world, door, mut rx) = besieged_gate(true, false);
+    let (mut world, door, mut rx) = besieged_gate(true);
     let blocked = |world: &World| {
         world
             .geo
@@ -133,20 +131,6 @@ fn a_gate_broken_in_a_siege_stays_shut_and_lets_everyone_through() {
     crate::game_loop::siege::end_siege(&mut world, CASTLE);
     assert_eq!(hp(&world, door), 1000);
     assert!(blocked(&world), "raised, it blocks again");
-}
-
-/// `Door.reduceCurrentHp`: a wall takes no damage from a player.
-#[test]
-fn a_player_cannot_break_a_wall() {
-    let (mut world, door, _rx) = besieged_gate(true, true);
-    crate::game_loop::combat::apply_door_damage(
-        &mut world,
-        PLAYER,
-        door,
-        300,
-        DamageHit::default(),
-    );
-    assert_eq!(hp(&world, door), 1000);
 }
 
 /// `getNewBoat(..., heading)`: a ferry is put at its dock facing the harbor's

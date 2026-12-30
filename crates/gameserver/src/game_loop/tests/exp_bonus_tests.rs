@@ -6,31 +6,8 @@
 
 use super::*;
 use crate::game_loop::character::vitality::{exp_bonus_multiplier, sp_bonus_multiplier};
-use data::model::skill::effects::SkillEffect;
-use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
-
-/// Mentor's Guidance (9233): 50 % exp and 50 % sp, additive.
-#[test]
-fn mentors_guidance_adds_to_both_bonus_stats() {
-    let skills = dist::skills();
-    for stat in [Stat::BonusExp, Stat::BonusSp] {
-        assert!(
-            skills
-                .get(9233, 1)
-                .unwrap()
-                .effects
-                .iter()
-                .any(|e| matches!(
-                    e,
-                    SkillEffect::StatModifier(m)
-                        if m.stat == stat && m.amount == 50.0 && m.mode == StatModifierType::Diff
-                )),
-            "{stat:?}"
-        );
-    }
-}
 
 /// Each multiplier reads its own stat, and `MaxExpBonus` clamps when
 /// positive.

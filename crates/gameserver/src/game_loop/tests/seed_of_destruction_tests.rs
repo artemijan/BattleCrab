@@ -122,24 +122,16 @@ fn meet_tiat(world: &mut World) -> i32 {
     living(world, TIAT)[0]
 }
 
-#[test]
-fn every_garrison_stands_somewhere_and_every_must_kill_is_heard() {
-    let data = &dist::game_data_owned().seed_of_destruction;
-    let script = world_scripts();
-    let heard = script.kill_npcs().to_vec();
-    assert_eq!(data.spawns.len(), 9);
-    assert!(data.zones.len() >= 50);
-    for spawn in data.spawns.values().flatten() {
-        if let SodPlace::InZone { zone, count } = spawn.place {
-            assert!(count > 0 && data.zones.contains_key(&zone), "{zone}");
-        }
-        assert!(!spawn.must_kill || heard.contains(&spawn.npc_id));
-    }
-}
-
-fn world_scripts() -> std::sync::Arc<dyn crate::game_loop::quests::QuestScript> {
-    let (world, _rx) = super::talking_island_tests::ti_world(95);
-    world.quests.by_name("Stage1").unwrap()
+/// How many the data calls at `flag` that must die for the stage to end.
+fn called(world: &World, flag: i32) -> usize {
+    world.data.seed_of_destruction.spawns[&flag]
+        .iter()
+        .filter(|spawn| spawn.must_kill)
+        .map(|spawn| match spawn.place {
+            SodPlace::At(..) => 1,
+            SodPlace::InZone { count, .. } => count as usize,
+        })
+        .sum()
 }
 
 #[test]
@@ -149,14 +141,15 @@ fn the_fortress_falls_room_by_room() {
     assert!(!open(&world, id, 12240001) && living(&world, OBELISK).is_empty());
     // All but one will not do.
     let garrison = must_kill(&world, id);
-    assert_eq!(garrison.len(), 21);
+    assert!(garrison.len() > 1);
+    assert_eq!(garrison.len(), called(&world, 0), "all of them stand");
     slay(&mut world, &garrison[1..]);
     assert_eq!(status(&world, id), 1);
     slay(&mut world, &garrison[..1]);
     assert_eq!(status(&world, id), 2);
     assert!(open(&world, id, 12240001) && !open(&world, id, 12240003));
     let square = must_kill(&world, id);
-    assert_eq!(square.len(), 48);
+    assert_eq!(square.len(), called(&world, 1));
     slay(&mut world, &square);
     assert_eq!(status(&world, id), 3);
 
@@ -167,14 +160,15 @@ fn the_fortress_falls_room_by_room() {
     assert_eq!(status(&world, id), 5);
     assert!(open(&world, id, 12240003) && !open(&world, id, 12240027));
     let devices = living(&world, 18777);
-    assert_eq!(devices.len(), 3);
-    slay(&mut world, &devices[..2]);
+    assert!(devices.len() > 1);
+    assert_eq!(devices.len(), called(&world, 4));
+    slay(&mut world, &devices[1..]);
     assert_eq!(status(&world, id), 5);
-    slay(&mut world, &devices[2..]);
+    slay(&mut world, &devices[..1]);
     assert_eq!(status(&world, id), 6);
     assert!(open(&world, id, 12240027) && !open(&world, id, 12240031));
     let devices = living(&world, 18778);
-    assert_eq!(devices.len(), 2);
+    assert_eq!(devices.len(), called(&world, 5));
     slay(&mut world, &devices);
     assert_eq!(status(&world, id), 7);
     assert!(open(&world, id, 12240031) && living(&world, TIAT).is_empty());

@@ -270,65 +270,6 @@ fn an_npc_caster_lands_no_soul_damage() {
     assert_eq!(hp_of(&world, victim), before);
 }
 
-/// The dist side: Salvation's `PhysicalAttack`/`MagicalAttack` are stat
-/// effects, the damage handlers are `*Damage`, and the soul and energy
-/// handlers read their own params.
-#[test]
-fn salvation_damage_names_parse_from_the_dist() {
-    let sd = dist::skills();
-    let ws = sd.get(WIND_STRIKE, 1).expect("Wind Strike");
-    assert!(matches!(
-        ws.effects.as_slice(),
-        [SkillEffect::MagicalDamage { power, debuff_modifier, race_modifier, .. }]
-            if *power > 0.0 && *debuff_modifier == 1.0 && *race_modifier == 1.0
-    ));
-    // Might 1068: a `PhysicalAttack` stat buff, not a damage effect.
-    let might = sd.get(1068, 1).expect("Might");
-    assert!(
-        might
-            .stat_modifier_effects()
-            .iter()
-            .any(|e| e.stat == model::stats::Stat::PhysicalAttack),
-        "{:?}",
-        might.effects
-    );
-    assert!(
-        !might
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::PhysicalDamage { .. })),
-    );
-    // Skill 30500 carries `PhysicalDamage` with `abnormalType`/`damageModifier`.
-    let abn = sd.get(30500, 1).expect("skill 30500");
-    assert!(
-        abn.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::PhysicalDamage { abnormals, abnormal_damage_mod, .. }
-                if !abnormals.is_empty() && *abnormal_damage_mod != 1.0
-        )),
-        "{:?}",
-        abn.effects
-    );
-    // Fallen Arrow 1431 is a `MagicalSoulDamage` nuke.
-    let fallen = sd.get(1431, 1).expect("skill 1431");
-    assert!(
-        fallen
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::MagicalSoulDamage { .. }))
-    );
-    // Sonic Blaster 6 reads `chargeConsume` off its own effect.
-    let sonic = sd.get(6, 1).expect("Sonic Blaster");
-    assert!(
-        sonic.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::EnergyDamage { charge_consume, .. } if *charge_consume > 0
-        )),
-        "{:?}",
-        sonic.effects
-    );
-}
-
 fn weapon_bonus(bonus: Vec<(data::item_data::kinds::WeaponType, f64)>) -> SkillEffect {
     SkillEffect::PhysicalDamageWeaponBonus {
         power: 300.0,
@@ -430,17 +371,4 @@ fn the_weapon_bonus_handler_guards_the_general_trait() {
         s.trait_type = TraitType::Shock;
     });
     assert!(dealt > 1.0, "{dealt}");
-}
-
-/// Spectral Slash (19435) is a carrier: power 100, no weapon bonus.
-#[test]
-fn spectral_slash_parses_its_weapon_bonus_damage() {
-    let skills = dist::skills();
-    let s = skills.get(19435, 1).unwrap();
-    assert!(s.over_hit);
-    assert!(s.effects.iter().any(|e| matches!(
-        e,
-        SkillEffect::PhysicalDamageWeaponBonus { power, weapon_bonus, .. }
-            if *power == 100.0 && weapon_bonus.is_empty()
-    )));
 }

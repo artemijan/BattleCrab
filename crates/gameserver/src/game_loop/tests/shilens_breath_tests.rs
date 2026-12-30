@@ -35,60 +35,6 @@ fn sms(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i16> {
         .collect()
 }
 
-#[test]
-fn the_carriers_parse() {
-    assert!(
-        effects_of(30512)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::AttackBehind))
-    );
-    assert!(
-        effects_of(19209)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::HpCpHealCritical))
-    );
-    assert!(
-        effects_of(14577)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::ProtectDeathPenalty))
-    );
-    assert!(
-        effects_of(239)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::RemoveEquipPenalty))
-    );
-    assert!(
-        effects_of(2353)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::DetectHiddenObjects))
-    );
-    assert!(
-        effects_of(2274)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::ChangeFishingMastery))
-    );
-    assert!(
-        effects_of(2841)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::AddPcCafePoints { amount: 700 }))
-    );
-    assert!(
-        effects_of(10526)
-            .iter()
-            .any(|e| matches!(e, SkillEffect::DeleteTopAgro { chance: 100 }))
-    );
-    assert!(effects_of(11271).iter().any(|e| matches!(
-        e,
-        SkillEffect::MagicalAbnormalDispelDamage { abnormal_type, .. } if abnormal_type == "MARK_DEBUF_B"
-    )));
-    // Noblesse Fortune: `deathPenalty -100` against raids.
-    assert!(effects_of(1325).iter().any(|e| matches!(
-        e,
-        SkillEffect::ReduceDropPenalty { death_penalty_mul, kind: data::model::skill::ReduceDropKind::Raid, .. }
-            if *death_penalty_mul == 0.0
-    )));
-}
-
 /// A death to a monster rolls `DeathPenaltyChance`; on a hit the breath lands
 /// at level 1 with its notice and stays through the death (`irreplaceableBuff`).
 #[test]

@@ -153,6 +153,15 @@ fn the_ticket_exchange_is_the_pet_managers_and_says_so() {
             .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE),
         "the manager's page comes back"
     );
+
+    crate::game_loop::servitor::evolve::handle_exchange(
+        &mut world,
+        CID,
+        OWNER,
+        MANAGER,
+        "exchange 1",
+    );
+    assert_eq!(count_of(&world, 6650), 1, "no ticket, no collar");
 }
 
 // ---------------------------------------------------------------------------

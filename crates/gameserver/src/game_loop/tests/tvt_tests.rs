@@ -111,26 +111,6 @@ fn participate_registers_an_eligible_player() {
 }
 
 #[test]
-fn can_register_rejects_a_too_low_level_player() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    register_manager_template(&mut world);
-    tvt::event_start(&mut world);
-    // Default dummy level is 1 — below the level 85 floor.
-    ingame_player(&mut world, 1, 100, 0, 0, 0);
-
-    let html = tvt::on_manager_event(&mut world, 1, 100, "Participate");
-    assert_eq!(html.as_deref(), Some("registration-failed.html"));
-    assert!(world.events.tvt.player_list.is_empty());
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&100)
-            .unwrap()
-            .registered_on_event
-    );
-}
-
-#[test]
 fn cancel_participation_removes_the_registrant() {
     let (mut world, _tx, _rx, _link) = test_world();
     register_manager_template(&mut world);
@@ -258,13 +238,19 @@ fn end_fight_tears_the_arena_down_and_frees_players() {
     tvt::start_fight(&mut world);
 
     tvt::end_fight(&mut world);
+    // The arena stays up for the scoreboard until the teleport-out timer.
+    assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
     tvt::teleport_out(&mut world); // the 7s teleport-out timer
 
-    // Event over, arena destroyed.
+    // Event over, arena destroyed, nothing left behind.
     assert_eq!(world.events.active, None);
     assert_eq!(world.events.tvt.phase, TvtPhase::Inactive);
     assert!(world.events.tvt.world_id.is_none());
     assert!(!world.instances.contains(instance_id));
+    assert_eq!(world.instances.len(), 0);
+    assert!(world.events.tvt.player_list.is_empty());
+    assert!(world.events.tvt.blue_team.is_empty());
+    assert!(world.events.tvt.red_team.is_empty());
     // Players ousted: no instance tag, team + event flags cleared.
     for oid in &oids {
         assert!(world.objects.get_component::<InstanceId>(oid).is_none());
@@ -272,27 +258,6 @@ fn end_fight_tears_the_arena_down_and_frees_players() {
         assert_eq!(p.team, 0);
         assert!(!p.on_event);
     }
-}
-
-#[test]
-fn a_full_event_runs_start_to_finish() {
-    // open → register → teleport in → fight window → end (rewards) →
-    // teleport-out teardown, with no state left behind.
-    let (mut world, _oids) = started_with_players(4);
-    tvt::teleport_to_arena(&mut world);
-    tvt::start_fight(&mut world);
-    tvt::end_fight(&mut world);
-    // EndFight resolves + freezes but leaves the arena up for the scoreboard;
-    // the teleport-out timer (fired here) does the teardown.
-    assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
-    tvt::teleport_out(&mut world);
-
-    assert_eq!(world.events.active, None);
-    assert_eq!(world.events.tvt.phase, TvtPhase::Inactive);
-    assert!(world.events.tvt.player_list.is_empty());
-    assert!(world.events.tvt.blue_team.is_empty());
-    assert!(world.events.tvt.red_team.is_empty());
-    assert_eq!(world.instances.len(), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -518,26 +483,6 @@ fn a_logout_that_empties_a_team_forfeits_the_match() {
     assert_eq!(world.events.tvt.phase, TvtPhase::Fighting);
     advance_ticks(&mut world, 1);
     assert_eq!(world.events.tvt.phase, TvtPhase::Ending);
-}
-
-#[test]
-fn a_full_event_with_a_winner_end_to_end() {
-    // The G28 gate in full: open → register → arena → a scored kill → EndFight
-    // (winner rewarded) → teleport-out, clean.
-    let (mut world, _oids) = fighting_arena(4);
-    insert_adena_template(&mut world);
-    let killer = world.events.tvt.blue_team[0];
-    let victim = world.events.tvt.red_team[0];
-
-    tvt::on_player_death(&mut world, victim, killer);
-    assert_eq!(world.events.tvt.blue_score, 1);
-
-    tvt::end_fight(&mut world);
-    assert_eq!(adena_count(&world, killer), 1_000_000);
-
-    tvt::teleport_out(&mut world);
-    assert_eq!(world.events.active, None);
-    assert_eq!(world.instances.len(), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -810,22 +755,30 @@ fn idling_in_your_headquarters_eventually_kicks_you() {
     );
 }
 
-/// **The event's cron schedule arms itself and re-arms on firing.** This dist
-/// ships the pattern commented out, so the loader reads an empty list — the
-/// mechanism is exercised with a pattern directly.
+/// `TvT.loadConfig` takes every `<schedule>` pattern in file order; a
+/// commented-out one (as shipped) is not a schedule, nor is a missing file.
+#[test]
+fn the_schedule_is_read_from_the_config() {
+    let xml = r#"<event name="Team vs Team">
+        <!-- <schedule pattern="0 18 * * *" /> -->
+        <schedule pattern="0 20 * * *" />
+        <schedule pattern="30 21 * * 6"></schedule>
+    </event>"#;
+    let path = "data/scripts/custom/events/TeamVsTeam/config.xml";
+    let read = |files: &[(&str, &str)]| {
+        super::starting_gear_tests::with_datapack_files(files, tvt::load_schedule)
+    };
+    assert_eq!(read(&[(path, xml)]), ["0 20 * * *", "30 21 * * 6"]);
+    assert!(read(&[]).is_empty());
+}
+
+/// **The event's cron schedule arms itself and re-arms on firing.**
 #[test]
 fn a_cron_schedule_starts_the_event_and_re_arms() {
     let (mut world, _tx, _rx, _link) = test_world();
     world.id_pool = 0x5100_0000..0x5100_1000;
     register_manager_template(&mut world);
     register_coliseum_template(&mut world);
-
-    // The dist's own config: every schedule line is commented out.
-    let dist = data::DIST_GAME;
-    assert!(
-        tvt::load_schedule(dist).is_empty(),
-        "this dist ships no active TvT schedule"
-    );
 
     // Arm a slot by hand and fire it: the event opens and the slot re-arms.
     crate::game_loop::events::arm_schedule(&mut world, 0, "0 20 * * *");
@@ -969,6 +922,8 @@ fn can_register_honours_every_ported_busy_gate() {
             world.events.tvt.player_list.is_empty(),
             "and must not land in the participant list ({label})"
         );
+        let p = world.objects.get_component::<Player>(&100).unwrap();
+        assert!(!p.registered_on_event, "nor be flagged ({label})");
     }
 }
 

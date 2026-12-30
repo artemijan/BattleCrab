@@ -146,18 +146,21 @@ fn the_drops_keep_to_their_own_dates() {
     assert!(!world.long_time_events.is_event_period("HungryHorse"));
 }
 
+/// Guard: every event the code names has its `config.xml` in the datapack and
+/// its script in the registry.
 #[test]
-fn every_shipped_config_reads_and_is_long_over() {
+fn every_named_event_has_its_config_and_script() {
     let (mut world, ..) = setup();
     lte::init_all(&mut world, commons::util::now_millis());
-    assert_eq!(
-        world.long_time_events.events.len(),
-        lte::EVENT_SCRIPTS.len()
-    );
-    for ev in &world.long_time_events.events {
-        assert!(ev.start.is_some() && ev.end.is_some(), "{}", ev.script);
-        assert!(!ev.active, "{}", ev.script);
-        assert!(world.quests.by_name(ev.script).is_some(), "{}", ev.script);
+    let read: Vec<&str> = world
+        .long_time_events
+        .events
+        .iter()
+        .map(|ev| ev.script)
+        .collect();
+    assert_eq!(read, lte::EVENT_SCRIPTS);
+    for script in lte::EVENT_SCRIPTS {
+        assert!(world.quests.by_name(script).is_some(), "{script}");
     }
 }
 

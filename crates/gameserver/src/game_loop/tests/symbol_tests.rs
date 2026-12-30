@@ -108,60 +108,6 @@ fn ground_body(x: i32, y: i32, z: i32, skill_id: i32) -> Vec<u8> {
 }
 
 // ---------------------------------------------------------------------------
-// Dist parse
-// ---------------------------------------------------------------------------
-
-/// Day of Doom 1422 as the dist writes it: a `SummonNpc` of totem 13028 gated
-/// by `OpExistNpc` (ids 13018–13024, 200 around the caster, isAround=false),
-/// and totem 13028's template carries the pulse parameters. The dist quirk —
-/// 13028 itself is NOT in the gate's id list, only the Interlude-era symbol
-/// ids are — is data, not a bug; ported as written.
-#[test]
-fn day_of_doom_parses_with_its_totem_and_gate() {
-    let sd = dist::skills();
-    let dod = sd.get(1422, 1).expect("Day of Doom lvl 1");
-    assert!(
-        dod.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::SummonNpc {
-                npc_id: 13028,
-                npc_count: 1,
-                ..
-            }
-        )),
-        "SummonNpc totem 13028: {:?}",
-        dod.effects
-    );
-    // G34 S1: the gate is now a `SkillCondition` in the skill's GENERAL
-    // condition list rather than a dedicated `Skill` field — one
-    // representation, evaluated by `skills::conditions` with every other
-    // condition.
-    assert_eq!(
-        dod.conditions,
-        vec![SkillCondition::ExistNpc(OpExistNpcCondition {
-            npc_ids: vec![13018, 13019, 13020, 13021, 13022, 13023, 13024],
-            range: 200,
-            is_around: false,
-        })],
-        "OpExistNpc parsed into the condition list"
-    );
-
-    let npcs = dist::npcs();
-    let totem = npcs.get(13028).expect("totem 13028");
-    assert_eq!(totem.type_name, "EffectPoint");
-    assert_eq!(totem.ai_param_f64("skill_delay", 0.0), 2.0);
-    assert_eq!(totem.ai_param_f64("despawn_time", 0.0), 15.0);
-    assert_eq!(totem.ai_skill_params.get("union_skill"), Some(&(5145, 1)));
-    // The dist declares 5145 in BOTH places — as the union_skill parameter
-    // and again in `<skillList>` — so the parameter parse must not have eaten
-    // the skill-list row (or vice versa).
-    assert!(
-        totem.skill_list.contains(&(5145, 1)),
-        "the skillList row survives alongside the parameter"
-    );
-}
-
-// ---------------------------------------------------------------------------
 // The seal's life
 // ---------------------------------------------------------------------------
 

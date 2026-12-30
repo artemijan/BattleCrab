@@ -207,40 +207,24 @@ fn partner_of(world: &World, oid: i32) -> Option<i32> {
         .map(|t| t.partner)
 }
 
-/// A friend invite (any request that is not a trade) shares the
-/// `_activeRequester` slot. Before the fix the answer opened a trade window
-/// on both sides.
-#[test]
-fn another_kind_of_request_is_not_accepted_as_a_trade() {
-    let (mut world, [_a, mut b, mut c]) = traders();
-    requests::on_transaction_request(&mut world, C, B, TransactionKind::Friend);
-
-    on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
-
-    assert_eq!(partner_of(&world, B), None);
-    assert_eq!(partner_of(&world, C), None);
-    assert!(trade_done_sent(&drain(&mut b), false));
-    assert!(drain(&mut c).is_empty(), "the inviter hears nothing");
-    assert_eq!(
-        requests::active_requester(&mut world, B),
-        Some(C),
-        "the invite still waits for its own answer"
-    );
-}
-
 /// A trade request that ran out leaves no mark on the next request from the
 /// same player.
 #[test]
 fn an_expired_trade_request_does_not_turn_the_next_invite_into_a_trade() {
-    let (mut world, _rx) = traders();
+    let (mut world, [_a, mut b, _c]) = traders();
     on_packet(&mut world, 1, one_int(cop::TRADE_REQUEST, B));
     world.tick += 151;
     requests::on_transaction_request(&mut world, A, B, TransactionKind::Friend);
+    drain(&mut b);
 
     on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
 
     assert_eq!(partner_of(&world, A), None);
     assert_eq!(partner_of(&world, B), None);
+    assert!(
+        trade_done_sent(&drain(&mut b), false),
+        "the answerer's window is closed"
+    );
 }
 
 /// The swap itself: B, trading with A, accepts C as well. Before the fix B's

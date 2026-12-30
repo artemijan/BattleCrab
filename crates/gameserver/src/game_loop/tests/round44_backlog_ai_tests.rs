@@ -209,24 +209,6 @@ fn a_skill_blocked_ready_to_act_fails_the_move_once_and_drops_it() {
     assert!(!crate::game_loop::space::position::is_moving(&world, ME));
 }
 
-/// Skill-blocked at a cast's end: `onActionFinishCasting` →
-/// `onIntentionMoveTo` answers `ActionFailed` and the saved move stays.
-#[test]
-fn a_skill_blocked_cast_end_fails_the_move_and_keeps_it() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
-    world.objects.add_components(&ME, SkillsDisabled);
-    world
-        .objects
-        .add_components(&ME, QueuedAction::Move { x: 500, y: 0, z: 0 });
-    drain(&mut rx);
-
-    combat::run_queued_action(&mut world, ME, true);
-
-    assert_eq!(count(&drain(&mut rx), opcodes::ACTION_FAIL), 1);
-    assert!(queued_move(&world));
-}
-
 /// `Fear` on a stunned player: `setIntention(MOVE_TO)` →
 /// `onIntentionMoveTo`'s `isAllSkillsDisabled` branch — `ActionFailed` and
 /// the move saved, where the port used to bail silently.

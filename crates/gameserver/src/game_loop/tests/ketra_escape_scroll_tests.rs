@@ -4,7 +4,9 @@
 
 use super::*;
 use crate::game_loop::space::position;
-use data::item_data::kinds::{ActionType, ItemHandler};
+use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
+use data::item_data::template::ItemTemplate;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 7701;
 /// Town of Goddard, where the scroll pack's buyer stands.
@@ -21,19 +23,68 @@ fn count(world: &World, item_id: i32) -> i64 {
         .map_or(0, |i| i.count_of(item_id))
 }
 
-/// The handler-less scrolls whose skill teleports get `ItemSkills` and
-/// `SKILL_REDUCE`; the two whose skill carries no effect (37033 Wall of Argos,
-/// 37038 Plains of the Lizardmen) stay as the datapack has them.
+/// J, fixed: an etc item with skills but no handler and no default action gets
+/// `ItemSkills` and `SKILL_REDUCE` when every one of its skills teleports.
+/// Anything else stays as the datapack has it.
 #[test]
-fn the_handlerless_escape_scrolls_get_item_skills() {
-    let items = &dist::game_data().item_data;
-    for id in [37035, 37036, 37037, 37039, 37040] {
-        let t = items.get(id).unwrap();
-        assert_eq!(t.handler, ItemHandler::ItemSkills, "{id}");
-        assert_eq!(t.default_action, ActionType::SkillReduce, "{id}");
+fn a_handlerless_teleport_item_gets_item_skills() {
+    const TELEPORTS: (i32, i32) = (9771, 1);
+    const INERT: (i32, i32) = (9772, 1);
+    const UNKNOWN: (i32, i32) = (9773, 1);
+    let mut skills = data::SkillData::empty();
+    let teleport = SkillEffect::Teleport { x: 1, y: 2, z: 3 };
+    for ((id, level), effects) in [(TELEPORTS, vec![teleport]), (INERT, Vec::new())] {
+        skills.insert_for_test(Skill {
+            id,
+            level,
+            effects,
+            ..Default::default()
+        });
     }
-    for id in [37033, 37038] {
-        assert_eq!(items.get(id).unwrap().handler, ItemHandler::None, "{id}");
+    let scroll = |item_skills: &[(i32, i32)]| ItemTemplate {
+        item_id: 1,
+        kind: ItemKind::Etc,
+        item_skills: item_skills.to_vec(),
+        ..ItemTemplate::for_test()
+    };
+    let fixed = (ItemHandler::ItemSkills, ActionType::SkillReduce);
+    let untouched = (ItemHandler::None, ActionType::None);
+    let rows = [
+        ("teleports", scroll(&[TELEPORTS]), fixed),
+        ("no effect", scroll(&[INERT]), untouched),
+        ("one of the two", scroll(&[TELEPORTS, INERT]), untouched),
+        ("not a skill", scroll(&[UNKNOWN]), untouched),
+        ("no skill", scroll(&[]), untouched),
+        (
+            "an action of its own",
+            ItemTemplate {
+                default_action: ActionType::Capsule,
+                ..scroll(&[TELEPORTS])
+            },
+            (ItemHandler::None, ActionType::Capsule),
+        ),
+        (
+            "a handler of its own",
+            ItemTemplate {
+                handler: ItemHandler::ExtractableItems,
+                ..scroll(&[TELEPORTS])
+            },
+            (ItemHandler::ExtractableItems, ActionType::None),
+        ),
+        (
+            "a weapon",
+            ItemTemplate {
+                kind: ItemKind::Weapon,
+                ..scroll(&[TELEPORTS])
+            },
+            untouched,
+        ),
+    ];
+    for (what, template, want) in rows {
+        let mut items = data::item_data::ItemData::from_templates(vec![template]);
+        items.fix_item_skill_actions(&skills);
+        let t = items.get(1).unwrap();
+        assert_eq!((t.handler, t.default_action), want, "{what}");
     }
 }
 

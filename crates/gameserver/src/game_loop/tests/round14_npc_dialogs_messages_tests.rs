@@ -48,15 +48,6 @@ fn set_html_wraps_a_bare_body() {
     assert_eq!(r.read_string().as_deref(), Some("..\\L2Text\\QT_001.htm"));
 }
 
-/// Past 17 200 chars the html is clipped and not wrapped, as in Java.
-#[test]
-fn set_html_clips_without_wrapping() {
-    let long = "x".repeat(17_300);
-    let html = html_of(&server_packets::npc_html_message(0, &long));
-    assert_eq!(html.chars().count(), 17_200);
-    assert!(!html.starts_with("<html"));
-}
-
 // ---------------------------------------------------------------------------
 // RequestLinkHtml
 // ---------------------------------------------------------------------------

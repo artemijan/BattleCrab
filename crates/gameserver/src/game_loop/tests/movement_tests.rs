@@ -825,111 +825,58 @@ fn move_click_cancels_walk_to_cast() {
 /// snapshotted target even after a re-target.
 #[test]
 fn retarget_mid_walk_keeps_cast_intent() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_a = NPC_OID + 60;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_a, 700);
+    // B in cast range, and far off to the side (the reported live repro).
+    for (bx, by) in [(300, 300), (700, 1500)] {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let npc_a = NPC_OID + 60;
+        spawn_targeted_monster(&mut world, &mut a_rx, npc_a, 700);
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(
-        world.objects.has_component::<Intent>(&3001),
-        "walk-to-cast started"
-    );
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+        assert!(
+            world.objects.has_component::<Intent>(&3001),
+            "walk-to-cast started"
+        );
 
-    // Walk a couple of ticks, then switch to monster B — the client emits
-    // a target cancel followed by the new select click.
-    advance_world(&mut world, 2);
-    let npc_b = NPC_OID + 61;
-    let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, 300, 300, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_b);
-    world.objects.spawn(npc_b, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_b, cs);
-    handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
-    handle_action(&mut world, 1, &action_body(npc_b, 0));
-    drain(&mut a_rx);
+        // Walk a couple of ticks, then switch to monster B — the client emits
+        // a target cancel followed by the new select click.
+        advance_world(&mut world, 2);
+        let npc_b = NPC_OID + 61;
+        let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, bx, by, 0, 5000, 30);
+        world.npc_regions.insert(extra.1.0, npc_b);
+        world.objects.spawn(npc_b, (npc, extra));
+        let cs = data::model::npc_stats::npc_combat_stats(
+            world.data.npc_data.get(40001).unwrap(),
+            &world.data.stat_bonus,
+        );
+        world.objects.add_components(&npc_b, cs);
+        handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
+        handle_action(&mut world, 1, &action_body(npc_b, 0));
+        drain(&mut a_rx);
 
-    assert!(
-        world.objects.has_component::<Intent>(&3001),
-        "re-target must not drop the cast intent"
-    );
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(npc_b),
-        "target switched to B"
-    );
-    advance_world(&mut world, 60);
-    let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
-        "cast fires at the snapshotted target after the walk"
-    );
-    assert!(
-        nvit(&world, npc_a).cur_hp < 5000.0,
-        "nuke landed on monster A"
-    );
-    assert_eq!(nvit(&world, npc_b).cur_hp, 5000.0, "monster B untouched");
-}
-
-/// Same as `retarget_mid_walk_keeps_cast_intent`, but the new target is far
-/// away (out of the skill's cast range) — the reported live repro: the switch
-/// must still not drop the walk-to-cast, and the nuke still lands on A.
-#[test]
-fn retarget_mid_walk_to_far_target_keeps_cast_intent() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_a = NPC_OID + 62;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_a, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(
-        world.objects.has_component::<Intent>(&3001),
-        "walk-to-cast started"
-    );
-
-    // Walk a couple of ticks, then switch to monster B, far off to the side
-    // (well beyond castRange 600 from the walking player).
-    advance_world(&mut world, 2);
-    let npc_b = NPC_OID + 63;
-    let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, 700, 1500, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_b);
-    world.objects.spawn(npc_b, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_b, cs);
-    handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
-    handle_action(&mut world, 1, &action_body(npc_b, 0));
-    drain(&mut a_rx);
-
-    assert!(
-        world.objects.has_component::<Intent>(&3001),
-        "re-target must not drop the cast intent"
-    );
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&3001).unwrap().0,
-        Some(npc_b),
-        "target switched to B"
-    );
-    advance_world(&mut world, 60);
-    let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
-        "cast fires at the snapshotted target after the walk"
-    );
-    assert!(
-        nvit(&world, npc_a).cur_hp < 5000.0,
-        "nuke landed on monster A"
-    );
-    assert_eq!(nvit(&world, npc_b).cur_hp, 5000.0, "monster B untouched");
+        assert!(
+            world.objects.has_component::<Intent>(&3001),
+            "re-target must not drop the cast intent"
+        );
+        assert_eq!(
+            world.objects.get_component::<TargetRef>(&3001).unwrap().0,
+            Some(npc_b),
+            "target switched to B"
+        );
+        advance_world(&mut world, 60);
+        let packets = drain(&mut a_rx);
+        assert!(
+            packets
+                .iter()
+                .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE),
+            "cast fires at the snapshotted target after the walk"
+        );
+        assert!(
+            nvit(&world, npc_a).cur_hp < 5000.0,
+            "nuke landed on monster A"
+        );
+        assert_eq!(nvit(&world, npc_b).cur_hp, 5000.0, "monster B untouched");
+    }
 }
 
 /// Off-axis approach where the reach-boundary point rounds to integer
@@ -2136,31 +2083,28 @@ fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
     assert_eq!(last(&world), (900, 0, 0), "not across the door");
 }
 
-/// A flying form flies: the Aura Bird's rider is `isFlying`. (Only in
-/// Gracia: `Creature.transform` refuses a flying form east of
-/// `GRACIA_MAX_X`.)
+/// A `FLYING` form flies and another does not. (Only in Gracia:
+/// `Creature.transform` refuses a flying form east of `GRACIA_MAX_X`.)
 #[test]
 fn a_flying_transform_flies() {
+    const BIRD: i32 = 9001;
+    const GROUND: i32 = 9002;
     let (mut world, ..) = test_world();
-    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
+    for (id, kind) in [(BIRD, "FLYING"), (GROUND, "NON_COMBAT")] {
+        world.data.transforms.insert_xml_for_test(&format!(
+            r#"<list><transform id="{id}" type="{kind}"><Male></Male><Female></Female></transform></list>"#
+        ));
+    }
     let _rx = runner(&mut world);
     crate::game_loop::space::position::set_position(&mut world, 4001, (-170_000, 0, 0));
-    crate::game_loop::admin::transforms::apply_transform_state(&mut world, 4001, 8, false);
-    assert!(
-        world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .is_flying()
-    );
-    crate::game_loop::admin::transforms::remove_transform_state(&mut world, 4001);
-    assert!(
-        !world
-            .objects
-            .get_component::<Player>(&4001)
-            .unwrap()
-            .is_flying()
-    );
+    for (form, flies) in [(GROUND, false), (BIRD, true)] {
+        crate::game_loop::admin::transforms::apply_transform_state(&mut world, 4001, form, false);
+        let p = world.objects.get_component::<Player>(&4001).unwrap();
+        assert_eq!((p.transform_id, p.is_flying()), (form, flies));
+        crate::game_loop::admin::transforms::remove_transform_state(&mut world, 4001);
+        let p = world.objects.get_component::<Player>(&4001).unwrap();
+        assert!(!p.is_flying());
+    }
 }
 
 /// `MoveToLocation`: "Check if target location is obstructed." A click into

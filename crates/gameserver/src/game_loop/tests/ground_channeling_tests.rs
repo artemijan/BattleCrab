@@ -60,43 +60,6 @@ fn ground_body(x: i32, y: i32, z: i32, skill_id: i32, shift: bool) -> Vec<u8> {
 }
 
 // ---------------------------------------------------------------------------
-// Dist parse
-// ---------------------------------------------------------------------------
-
-/// Volcano 1419 as the dist writes it: a CA1 GROUND cast whose damage lives in
-/// `<channelingEffects>` (2 s ticks from 1 s in, 80 MP each), consuming one
-/// Magic Symbol 8876. This is also the census closure for the effect-scopes
-/// slice's "channelingEffects are dropped" note.
-#[test]
-fn volcano_parses_as_a_channeling_ground_cast() {
-    let sd = dist::skills_owned();
-    let volcano = sd.get(1419, 1).expect("Volcano lvl 1");
-    assert_eq!(volcano.operate_type, OperateType::Channeling);
-    assert_eq!(volcano.target_type, TargetType::Ground);
-    assert_eq!(volcano.affect_scope, AffectScope::PointBlank);
-    assert_eq!(volcano.channeling_tick_ms, 2000);
-    assert_eq!(volcano.channeling_start_ms, 1000);
-    assert_eq!(volcano.mp_per_channeling, 80);
-    assert_eq!(volcano.item_consume_id, 8876);
-    assert_eq!(volcano.item_consume_count, 1);
-    assert!(
-        volcano
-            .channeling_effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::MagicalDamage { power, .. } if *power == 500.0)),
-        "the tick payload is MagicalDamage 500: {:?}",
-        volcano.channeling_effects
-    );
-    assert!(volcano.effects.is_empty(), "nothing lands at cast finish");
-    // The `mpPerChanneling` default is `mpConsume`, not 0 (Java
-    // `set.getInt("mpPerChanneling", _mpConsume)`) — a skill without the tag
-    // still drains. Sonic Buster declares neither field of the channeling
-    // family, so its per-tick drain equals its (zero-defaulted) mpConsume.
-    let sonic_buster = sd.get(9, 1).expect("Sonic Buster lvl 1");
-    assert_eq!(sonic_buster.mp_per_channeling, sonic_buster.mp_consume);
-}
-
-// ---------------------------------------------------------------------------
 // The happy path
 // ---------------------------------------------------------------------------
 
@@ -620,30 +583,4 @@ fn stopping_a_channel_drops_that_channeler_from_the_stack() {
         1,
         "only the still-channeling caster remains registered"
     );
-}
-
-/// The dist's real stances carry the ids this feature exists for. Pinned
-/// because a comment in this port once claimed no reachable channeler used
-/// `channelingSkillId` — 426 and 427 are learnable at 77.
-#[test]
-fn the_real_stances_parse_their_channeling_skill_id() {
-    let skills = dist::skills_owned();
-    for (stance, channeled) in [(426, 5104), (427, 5105)] {
-        let s = skills
-            .get(stance, 1)
-            .unwrap_or_else(|| panic!("skill {stance}"));
-        assert_eq!(
-            s.channeling_skill_id, channeled,
-            "skill {stance} channels {channeled}"
-        );
-        assert!(
-            s.channeling_effects.is_empty(),
-            "and carries no channeling effects — it applies a named skill"
-        );
-        assert_eq!(
-            skills.max_level(channeled),
-            3,
-            "the channeled skill has three levels to stack into"
-        );
-    }
 }

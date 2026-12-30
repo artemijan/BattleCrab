@@ -62,32 +62,24 @@ fn go(world: &mut World, id: i32) {
     request(world, 4, |w| w.write_i32(id));
 }
 
-#[test]
-fn the_book_skill_parses() {
-    let skill = dist::skills().get(2587, 1).unwrap();
-    assert!(
-        skill
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::AddTeleportBookmarkSlot { amount: 3 }))
-    );
-    assert!(
-        skill
-            .conditions
-            .iter()
-            .any(|c| matches!(c, SkillCondition::CanBookmarkAddSlot { slots: 3 }))
-    );
-}
-
 /// The book adds three slots, sends the window and its line; the condition
 /// refuses once three more would pass 18.
 #[test]
 fn the_book_adds_slots_up_to_eighteen() {
     let (mut world, mut rx) = world();
-    let skill = dist::skills().get(2587, 1).unwrap().clone();
+    let book = Skill {
+        id: 90_587,
+        effects: vec![SkillEffect::AddTeleportBookmarkSlot { amount: 3 }],
+        ..Default::default()
+    };
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .bookmark_slot = 2;
     drain(&mut rx);
-    effects::apply_skill_effects(&mut world, ME, ME, &skill);
-    assert_eq!(player(&world).bookmark_slot, 3);
+    effects::apply_skill_effects(&mut world, ME, ME, &book);
+    assert_eq!(player(&world).bookmark_slot, 5);
     let out = drain(&mut rx);
     assert!(out.iter().any(|p| is_ex(p, INFO)));
     assert!(has_sm(
@@ -237,18 +229,37 @@ fn combat_and_death_refuse() {
     assert_eq!(count(&world, FLAG), 1);
 }
 
-/// `no_bookmark.xml` is loaded: in Valakas's lair saving says "cannot reach
-/// this area" and going says "cannot use in this area".
+/// A `ConditionZone` declaring `NoBookmark`: saving there says "cannot reach
+/// this area", going from there "cannot use in this area", and neither spends
+/// its item. The zone without the flag allows both.
 #[test]
 fn no_bookmark_zones_refuse() {
+    use data::zone_data::{ConditionZoneParams, ZoneKind};
     let (mut world, mut rx) = world();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
-    assert!(!world.data.zone_data.no_bookmark_at(1000, 2000, 0));
     bookmarks::add_slots(&mut world, ME, 3);
-    give(&mut world, FLAG, 1);
+    give(&mut world, FLAG, 2);
     give(&mut world, SCROLL, 1);
-    crate::game_loop::space::position::set_position(&mut world, ME, (210_000, -115_000, 0));
-    assert!(world.data.zone_data.no_bookmark_at(210_000, -115_000, 0));
+    insert_zone(&mut world, ZoneKind::Condition, 5000, 6000, 5000, 6000);
+    set_position(&mut world, ME, (5500, 5500, 0));
+    save(&mut world, "Before", 1, "");
+    assert!(
+        player(&world).bookmarks.contains_key(&1),
+        "a zone without the flag"
+    );
+    assert_eq!(count(&world, FLAG), 1);
+
+    let mut lair = world
+        .data
+        .zone_data
+        .zones_at(5500, 5500, 0)
+        .next()
+        .expect("the zone")
+        .clone();
+    lair.condition = Some(ConditionZoneParams {
+        no_bookmark: true,
+        ..Default::default()
+    });
+    world.data.zone_data.insert(lair);
     drain(&mut rx);
     save(&mut world, "Lair", 1, "");
     assert!(has_sm(
@@ -260,5 +271,6 @@ fn no_bookmark_zones_refuse() {
         &drain(&mut rx),
         sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_IN_THIS_AREA
     ));
+    assert_eq!(player(&world).bookmarks.len(), 1);
     assert_eq!((count(&world, FLAG), count(&world, SCROLL)), (1, 1));
 }

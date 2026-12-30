@@ -393,31 +393,54 @@ fn a_real_kill_pays_pa_points_even_with_vitality_off() {
     }
 }
 
-/// The block is read from the dist's own `Custom/PremiumSystem.ini` — the file
-/// Java's `CUSTOM_PREMIUM_SYSTEM_CONFIG_FILE` points at. (`Custom/PcCafe.ini`
-/// also exists on this dist and is **read by nothing**: no Java constant names
-/// it, so its `PcCafeEnabled = True` is inert and the authoritative answer is
-/// PremiumSystem.ini's `False`.)
+/// The block is read from `Custom/PremiumSystem.ini`, the file Java's
+/// `CUSTOM_PREMIUM_SYSTEM_CONFIG_FILE` points at; `Custom/PcCafe.ini` is read
+/// by nothing. Java declares `PC_CAFE_REWARD_TIME` and never assigns it; the
+/// port reads `PcCafeRewardTime`.
 #[test]
-fn the_pc_cafe_block_is_read_from_the_dist_ini() {
-    let cfg = data::config::premium::PremiumConfig::load_from(data::DIST_GAME);
-    assert!(!cfg.pc_cafe_enabled, "PcCafeEnabled = False");
-    assert!(cfg.pc_cafe_retail_like, "PcCafeRetailLike = True");
-    assert!(cfg.pc_cafe_only_premium, "PcCafeOnlyPremium = True");
-    // Java declares PC_CAFE_REWARD_TIME and never assigns it; the ini's value
-    // is the specification, so the port reads it.
-    assert_eq!(cfg.pc_cafe_reward_time, 300_000);
-    assert_eq!(cfg.pc_cafe_max_points, 200_000);
-    assert_eq!(cfg.acquisition_pc_cafe_retail_like_points, 10);
-    assert!((cfg.pc_cafe_point_rate - 1.0).abs() < 1e-9);
-    assert!(!cfg.pc_cafe_random_point);
-    assert!(
-        cfg.pc_cafe_enable_double_points,
-        "DoublingAcquisitionPoints"
-    );
-    assert_eq!(cfg.pc_cafe_double_points_chance, 1);
-    assert!(cfg.pc_cafe_reward_low_exp_kills);
-    assert_eq!(cfg.pc_cafe_low_exp_kills_chance, 50);
+fn the_pc_cafe_block_is_read_from_premium_system_ini() {
+    let files = [
+        (
+            "config/Custom/PremiumSystem.ini",
+            "PcCafeEnabled = True\n\
+             PcCafeOnlyPremium = True\n\
+             PcCafeRetailLike = False\n\
+             PcCafeRewardTime = 7000\n\
+             MaxPcCafePoints = 900\n\
+             DoublingAcquisitionPoints = True\n\
+             DoublingAcquisitionPointsChance = 30\n\
+             AcquisitionPointsRetailLikePoints = 4\n\
+             AcquisitionPointsRate = 2.5\n\
+             AcquisitionPointsRandom = True\n\
+             RewardLowExpKills = False\n\
+             RewardLowExpKillsChance = 60\n",
+        ),
+        (
+            "config/Custom/PcCafe.ini",
+            "PcCafeEnabled = False\nPcCafeRewardTime = 1\n",
+        ),
+    ];
+    let cfg = premium_config("pc_cafe_keys", &files);
+    assert!(cfg.pc_cafe_enabled);
+    assert!(cfg.pc_cafe_only_premium);
+    assert!(!cfg.pc_cafe_retail_like);
+    assert_eq!(cfg.pc_cafe_reward_time, 7_000);
+    assert_eq!(cfg.pc_cafe_max_points, 900);
+    assert!(cfg.pc_cafe_enable_double_points);
+    assert_eq!(cfg.pc_cafe_double_points_chance, 30);
+    assert_eq!(cfg.acquisition_pc_cafe_retail_like_points, 4);
+    assert_eq!(cfg.pc_cafe_point_rate, 2.5);
+    assert!(cfg.pc_cafe_random_point);
+    assert!(!cfg.pc_cafe_reward_low_exp_kills);
+    assert_eq!(cfg.pc_cafe_low_exp_kills_chance, 60);
+}
+
+fn premium_config(name: &str, files: &[(&str, &str)]) -> data::config::premium::PremiumConfig {
+    super::misc_tests::with_datapack_root(
+        name,
+        files,
+        data::config::premium::PremiumConfig::load_from,
+    )
 }
 
 /// Java's two out-of-range rules differ, and both are Java's rather than
@@ -426,20 +449,11 @@ fn the_pc_cafe_block_is_read_from_the_dist_ini() {
 /// and a negative rate resets to 1.
 #[test]
 fn the_out_of_range_rules_differ_between_the_two_chances() {
-    let dir = std::env::temp_dir().join(format!("l2r_pc_cafe_cfg_{}", std::process::id()));
-    let ini = dir.join("config/Custom/PremiumSystem.ini");
-    std::fs::create_dir_all(ini.parent().unwrap()).unwrap();
-    std::fs::write(
-        &ini,
-        "DoublingAcquisitionPointsChance = 500\n\
-         RewardLowExpKillsChance = 500\n\
-         MaxPcCafePoints = -7\n\
-         AcquisitionPointsRate = -2.0\n",
-    )
-    .unwrap();
-
-    let cfg = data::config::premium::PremiumConfig::load_from(&format!("{}/", dir.display()));
-    std::fs::remove_dir_all(&dir).ok();
+    let ini = "DoublingAcquisitionPointsChance = 500\n\
+               RewardLowExpKillsChance = 500\n\
+               MaxPcCafePoints = -7\n\
+               AcquisitionPointsRate = -2.0\n";
+    let cfg = premium_config("pc_cafe_range", &[("config/Custom/PremiumSystem.ini", ini)]);
     assert_eq!(cfg.pc_cafe_double_points_chance, 1, "reset, not clamped");
     assert_eq!(cfg.pc_cafe_low_exp_kills_chance, 100, "clamped, not reset");
     assert_eq!(cfg.pc_cafe_max_points, 0);

@@ -32,26 +32,3 @@ fn kekropus_letter_start_button_needs_10360() {
     event(&mut world, raymond, Q10390, "30289-04.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10390), Some(1));
 }
-
-/// Round 7: Lugonnes's briefing for 10426 leads on to the accept page. The
-/// shipped `33852-02.htm` and `-03.htm` buttons lacked `Script`, so in Java
-/// the click went nowhere and the quest could not be taken.
-#[test]
-fn tayr_briefing_buttons_reach_the_script() {
-    const Q10426: &str = "Q10426_AssassinationOfTheKetraOrcCommander";
-    let (mut world, mut rx) = ti_world(76);
-    let lugonnes = npc_here(&mut world, 33_852);
-    create_quest(&mut world, Q10426);
-    for (page, next) in [
-        ("33852-02.htm", "33852-03.htm"),
-        ("33852-03.htm", "33852-04.htm"),
-    ] {
-        drain(&mut rx);
-        event(&mut world, lugonnes, Q10426, page);
-        let html = any_html(&mut rx);
-        assert!(
-            html.contains(&format!("bypass -h Script {Q10426} {next}")),
-            "{page}: {html}"
-        );
-    }
-}

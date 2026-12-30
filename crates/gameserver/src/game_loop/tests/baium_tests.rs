@@ -454,19 +454,6 @@ fn a_hit_makes_baium_cast() {
     assert_eq!(casts, 1, "the damage hook chose a skill and cast it");
 }
 
-/// A passive Archangel engages the nearest player when it re-picks its target
-/// (Java `SELECT_TARGET`) — without this the archangels never fight.
-#[test]
-fn an_archangel_engages_a_nearby_player() {
-    let (mut world, _db, _l) = baium_world();
-    add_test_npc(&mut world, BAIUM_OID, BAIUM, "GrandBoss", 75, 0, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 500, 100, 100, 0);
-    add_test_npc(&mut world, 601, ARCHANGEL, "Monster", 75, 150, 150, 0);
-    baium::handle_select_target(&mut world);
-    let hate = hate_of(&world, 601, 500);
-    assert!(hate > 0.0, "the archangel engaged the intruder");
-}
-
 /// Baium gone without a kill (no DEAD record), his archangels leave with him.
 #[test]
 fn archangels_despawn_when_baium_dies() {
@@ -786,17 +773,6 @@ fn state_is_reported_before_the_fabric_check() {
     );
 }
 
-/// Killing Baium drops the exit cube where the raid can find it.
-#[test]
-fn killing_baium_drops_the_exit_cube() {
-    let (mut world, _db, _l) = baium_world();
-    assert_eq!(npc_count(&mut world, TELE_CUBE), 0);
-
-    baium::on_baium_killed(&mut world);
-
-    assert_eq!(npc_count(&mut world, TELE_CUBE), 1, "the way out appeared");
-}
-
 /// The cube scatters people to one of three surface points, jittered — never
 /// dropping them back at a fixed, campable spot.
 #[test]
@@ -949,6 +925,7 @@ fn the_lair_is_emptied_after_the_kill() {
     let (mut world, _db, _l) = baium_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
     let before = world.scheduler.len();
+    assert_eq!(npc_count(&mut world, TELE_CUBE), 0);
 
     baium::on_baium_killed(&mut world);
     assert_eq!(npc_count(&mut world, TELE_CUBE), 1, "the cube dropped");

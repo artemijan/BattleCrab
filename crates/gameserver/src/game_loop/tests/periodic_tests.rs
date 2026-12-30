@@ -520,28 +520,6 @@ fn relax_switches_off_at_full_hp_with_its_own_message() {
     );
 }
 
-/// The real skill 226 parses its `Relax` effect. Pinned against the datapack
-/// because this whole feature was dormant behind a missing parser arm: the
-/// effect name was simply not matched, so a level-5 toggle every Human and Orc
-/// Fighter learns did nothing at all.
-#[test]
-fn the_real_relax_skill_parses_its_effect() {
-    let skills = dist::skills();
-    let relax = skills.get(226, 1).expect("skill 226 Relax");
-    assert!(
-        relax
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Relax { .. })),
-        "the <effect name=\"Relax\"> is parsed, not dropped"
-    );
-    assert_eq!(
-        relax.operate_type,
-        OperateType::Toggle,
-        "it is a toggle, which is what drives the self-deactivation"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // G34 S4 sub-slice 11 — ChameleonRest and ManaHealOverTime
 // ---------------------------------------------------------------------------

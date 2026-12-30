@@ -11,7 +11,6 @@ use crate::game_loop;
 use crate::game_loop::stats::basic_property::{
     RESIST_DURATION_TICKS, has_resist, increase_resist_level, resist_bonus, resist_level,
 };
-use data::model::components::stats::Vitals;
 use data::model::skill::BasicProperty;
 
 const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 7701;
@@ -166,64 +165,56 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     );
 }
 
-/// End-to-end: a **real dist stun** landing on a mob accrues, and the accrual
-/// sits on the *landed* path — a resisted stun builds nothing. Java puts it
+/// End to end: the accrual sits on the *landed* path, so a resisted stun builds
+/// nothing, and the next stun rolls against the lowered rate. Java puts it
 /// inside `applyEffects`' `if (addContinuousEffects)` branch, past
 /// `calcEffectSuccess`, precisely so a debuff you keep failing to land can't
 /// lock you out of it.
 ///
-/// Stun Attack (100): `<basicProperty>PHYSICAL`, `<abnormalType>STUN`,
-/// `activateRate 50` — so the roll is live and `forced_rolls` decides it.
+/// The stun's `activateRate` 50 and no level bonus make a rate of 80, then
+/// 80 · 0.6 = 48 once one has landed.
 #[test]
 fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
-    const STUN_ATTACK: i32 = 100;
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-    add_test_npc(&mut world, MOB, 20001, "Monster", 20, 0, 0, 0);
+    use data::model::skill::effects::SkillEffect;
+    let mut world = world_with_mob();
     let _rx = ingame_player_access(&mut world, 1, PLAYER, 0);
-    let skill = world
-        .data
-        .skill_data
-        .get(STUN_ATTACK, 1)
-        .expect("Stun Attack 1")
-        .clone();
-    assert_eq!(
-        skill.basic_property,
-        BasicProperty::Physical,
-        "the dist declares <basicProperty>PHYSICAL</basicProperty>"
-    );
+    let stun = Skill {
+        id: 90_100,
+        name: "Test Stun".into(),
+        target_type: TargetType::Enemy,
+        is_continuous: true,
+        is_debuff: true,
+        activate_rate: 50,
+        abnormal_time: 9,
+        abnormal_level: 1,
+        abnormal_type: "STUN".into(),
+        basic_property: BasicProperty::Physical,
+        effects: vec![SkillEffect::BlockActions {
+            allowed_skills: Vec::new(),
+        }],
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(stun.clone());
 
-    // `forced_rolls` is a queue shared by *every* roll the cast makes — a
-    // physical skill rolls for crit and more before the effect-land roll, so
-    // seeding one value seeds the wrong one ([[l2r-forced-rolls-flake]]).
-    // Filling the queue with 99 makes the outcome independent of ordering:
-    // the land rate is clamped to at most 90, and `resisted = rate <= roll`,
-    // so a 99 resists wherever in the sequence it lands.
-    // Stun Attack's hit lands before its stun, and nothing lands on the dead
-    // (`EffectList.add`): a mob that outlives both hits.
-    {
-        let v = world.objects.get_component_mut::<Vitals>(&MOB).unwrap();
-        v.max_hp = 1_000_000;
-        v.cur_hp = 1_000_000.0;
+    // The whole queue holds one value, so what else rolls does not matter.
+    for (roll, level, bonus, why) in [
+        (80, 0, 1.0, "resisted: no resistance is built"),
+        (79, 1, 0.6, "landed: one level"),
+        (48, 1, 0.6, "resisted at the lowered rate"),
+        (47, 2, 0.3, "landed again: the second level"),
+    ] {
+        world.clear_forced_rolls();
+        world.force_rolls([roll; 16]);
+        effects::apply_skill_effects(&mut world, PLAYER, MOB, &stun);
+        assert_eq!(
+            resist_level(&world, MOB, BasicProperty::Physical),
+            level,
+            "{why}"
+        );
+        assert_eq!(
+            resist_bonus(&world, MOB, BasicProperty::Physical),
+            bonus,
+            "{why}"
+        );
     }
-    // The hit also wakes the mob, whose think in the blow draws from the
-    // same queue ahead of the stun's land roll.
-    world.force_rolls([99; 64]);
-    effects::apply_skill_effects(&mut world, PLAYER, MOB, &skill);
-    assert_eq!(
-        resist_level(&world, MOB, BasicProperty::Physical),
-        0,
-        "a resisted stun must not build the resistance that would lock it out"
-    );
-
-    // Same trick inverted: the rate is floored at 10, so a 0 never resists.
-    world.clear_forced_rolls();
-    world.force_rolls([0; 8]);
-    effects::apply_skill_effects(&mut world, PLAYER, MOB, &skill);
-    assert_eq!(
-        resist_level(&world, MOB, BasicProperty::Physical),
-        1,
-        "a landed stun accrues one level"
-    );
-    assert_eq!(resist_bonus(&world, MOB, BasicProperty::Physical), 0.6);
 }

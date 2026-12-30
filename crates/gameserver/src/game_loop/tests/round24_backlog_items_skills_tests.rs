@@ -3,7 +3,6 @@
 use super::*;
 
 use crate::game_loop::space::position;
-use data::item_data::kinds::{ActionType, ItemHandler};
 use data::model::inventory::{ItemAppearance, PaperdollSlot};
 use data::model::skill::active_buff::ActiveBuff;
 use network::server_packets::sm_ids;
@@ -19,20 +18,83 @@ fn count(world: &World, item_id: i32) -> i64 {
 
 /// J, fixed: `ItemSkills` items with no `default_action` whose skill consumes
 /// the item itself get `SKILL_REDUCE` (escape scrolls, elixirs, buff items),
-/// so a cast no longer takes a second one as a reagent.
+/// so a cast no longer takes a second one as a reagent; and a scroll with no
+/// handler either gets both when its skill teleports. Nothing else is touched.
 #[test]
 fn self_consuming_item_skills_get_skill_reduce() {
-    let items = &dist::game_data().item_data;
-    for id in [
-        37025, 37034, 37112, 37124, 39574, 39587, 37041, 37100, 36400,
-    ] {
-        let t = items.get(id).unwrap();
-        assert_eq!(t.handler, ItemHandler::ItemSkills, "{id}");
-        assert_eq!(t.default_action, ActionType::SkillReduce, "{id}");
+    use data::item_data::kinds::{ActionType as A, ItemHandler as H, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::skill::effects::SkillEffect;
+    const REAGENT: i32 = 9_299;
+    let teleport = || vec![SkillEffect::Teleport { x: 1, y: 2, z: 3 }];
+    // Each item's one skill has the item's id: what it consumes, its effects.
+    let rows = [
+        (
+            "its skill consumes it",
+            (ItemKind::Etc, H::ItemSkills, A::None),
+            (9_201, vec![]),
+            (H::ItemSkills, A::SkillReduce),
+        ),
+        (
+            "its skill consumes another item",
+            (ItemKind::Etc, H::ItemSkills, A::None),
+            (REAGENT, teleport()),
+            (H::ItemSkills, A::None),
+        ),
+        (
+            "no handler, and its skill teleports",
+            (ItemKind::Etc, H::None, A::None),
+            (0, teleport()),
+            (H::ItemSkills, A::SkillReduce),
+        ),
+        (
+            "no handler, and an inert skill",
+            (ItemKind::Etc, H::None, A::None),
+            (9_204, vec![]),
+            (H::None, A::None),
+        ),
+        (
+            "an action of its own",
+            (ItemKind::Etc, H::ItemSkills, A::Other),
+            (9_205, vec![]),
+            (H::ItemSkills, A::Other),
+        ),
+        (
+            "not an EtcItem",
+            (ItemKind::Weapon, H::ItemSkills, A::None),
+            (9_206, vec![]),
+            (H::ItemSkills, A::None),
+        ),
+    ];
+    let mut items = data::ItemData::empty();
+    let mut skills = data::SkillData::empty();
+    let mut expected = Vec::new();
+    for (item_id, row) in (9_201..).zip(rows) {
+        let (name, (kind, handler, default_action), (item_consume_id, effects), after) = row;
+        items.insert_for_test(ItemTemplate {
+            item_id,
+            kind,
+            handler,
+            default_action,
+            item_skills: vec![(item_id, 1)],
+            ..ItemTemplate::for_test()
+        });
+        skills.insert_for_test(Skill {
+            id: item_id,
+            level: 1,
+            item_consume_id,
+            item_consume_count: 1,
+            effects,
+            ..Default::default()
+        });
+        expected.push((item_id, name, after));
     }
-    // Inert in the datapack (skills 9983 and 9979 carry no effect): kept.
-    for id in [37033, 37038] {
-        assert_eq!(items.get(id).unwrap().handler, ItemHandler::None, "{id}");
+
+    items.fix_item_skill_actions(&skills);
+
+    for (item_id, name, after) in expected {
+        let t = items.get(item_id).unwrap();
+        assert_eq!((t.handler, t.default_action), after, "{name}");
     }
 }
 
@@ -219,16 +281,6 @@ fn a_freight_send_waits_for_the_preview() {
     );
 }
 
-/// `calcCrit` for a non-magic skill with a magic damage effect takes the
-/// physical skill-crit branch (`magicCriticalRate` as the base rate).
-#[test]
-fn magic_critical_rate_is_parsed() {
-    // Dash (4): not magic, `magicCriticalRate` 5.
-    let s = dist::game_data().skill_data.get(4, 1).unwrap().clone();
-    assert_ne!(s.magic_type, 1);
-    assert_eq!(s.magic_critical_rate, 5.0);
-}
-
 /// `BuffInfo.setInUse(true)`: a buff coming back into use is felt again, but
 /// one restored at login (`hideStartMessage`) says nothing.
 #[test]
@@ -264,16 +316,6 @@ fn a_restored_buff_coming_back_into_use_is_not_felt() {
             "restored at login: {restored}"
         );
     }
-}
-
-/// `Player.findFistsWeaponItem`: the fist template by class id.
-#[test]
-fn fists_map_by_class() {
-    use data::ItemData;
-    assert_eq!(ItemData::fists_item_id(0), 246);
-    assert_eq!(ItemData::fists_item_id(0x31), 252);
-    assert_eq!(ItemData::fists_item_id(0x35), 247);
-    assert_eq!(ItemData::fists_item_id(200), 246);
 }
 
 /// `NpcData.parse`: a `<skillList>` row whose skill SkillData lacks is skipped

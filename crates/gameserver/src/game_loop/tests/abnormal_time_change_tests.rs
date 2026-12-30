@@ -19,15 +19,16 @@ pub(crate) fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     (world, [a, b])
 }
 
-/// A dispellable 30 s copy of Might under its own id and slot.
+/// A dispellable 30 s stat buff (or debuff) under its own id and slot.
 fn timed(world: &mut World, id: i32, abnormal_type: &str, debuff: bool) -> Skill {
-    let mut s = dist::skills().get(1068, 1).unwrap().clone();
-    s.id = id;
-    s.abnormal_time = 30;
-    s.abnormal_type = abnormal_type.into();
-    s.can_be_dispelled = true;
-    s.is_debuff = debuff;
-    s.activate_rate = -1;
+    let s = Skill {
+        id,
+        abnormal_time: 30,
+        abnormal_type: abnormal_type.into(),
+        is_debuff: debuff,
+        effects: vec![SkillEffect::StatModifier(test_stat_modifier_effect())],
+        ..Default::default()
+    };
     world.data.skill_data.insert_for_test(s.clone());
     s
 }
@@ -53,22 +54,6 @@ fn time_change(slots: &[&str], time: i32, debuff: bool) -> Skill {
         }],
         ..Default::default()
     }
-}
-
-#[test]
-fn the_carriers_parse() {
-    let skills = dist::skills();
-    let sway = skills.get(11095, 1).unwrap();
-    assert!(matches!(
-        sway.effects.as_slice(),
-        [SkillEffect::AbnormalTimeChange { slots, time: -1, debuff: true }]
-            if slots.len() == 9 && slots.contains(&"STUN".to_string())
-    ));
-    let reset = skills.get(11783, 1).unwrap();
-    assert!(matches!(
-        reset.effects.as_slice(),
-        [SkillEffect::AbnormalTimeChange { slots, debuff: true, .. }] if slots.is_empty()
-    ));
 }
 
 /// `DEBUFF` with no slots (Reset): each debuff restarts from its full
@@ -113,16 +98,25 @@ fn diff_extends_the_listed_slots() {
 }
 
 /// F28: Beat Extension leaves `mode` at `DEBUFF` and names buff slots; the
-/// port resets those buffs where Java's `getDebuffs()` found nothing.
+/// port resets the buffs of those slots, and only those, where Java's
+/// `getDebuffs()` found nothing.
 #[test]
 fn beat_extension_resets_the_drum_buffs() {
     let (mut world, _rx) = world();
     let drum = timed(&mut world, 9735, "ENCHANTER_MOD", false);
+    let other = timed(&mut world, 9737, "PA_UP", false);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &drum);
+    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &other);
+    let other_expiry = expiry(&world, 9737).unwrap();
     advance_ticks(&mut world, 100);
-    let beat = dist::skills().get(19507, 1).unwrap().clone();
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &beat);
+    effects::apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &time_change(&["ENCHANTER_MOD"], -1, true),
+    );
     assert_eq!(expiry(&world, 9735), Some(world.tick + 300));
+    assert_eq!(expiry(&world, 9737), Some(other_expiry));
 }
 
 /// Faceoff: another player's `Heal` does nothing to the bearer; their own
@@ -130,15 +124,14 @@ fn beat_extension_resets_the_drum_buffs() {
 #[test]
 fn faceoff_refuses_someone_elses_heal() {
     let (mut world, _rx) = world();
-    let faceoff = dist::skills().get(10320, 1).unwrap().clone();
-    assert!(
-        faceoff
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::Faceoff))
-    );
+    let faceoff = Skill {
+        id: 9738,
+        abnormal_time: 30,
+        abnormal_type: "TEST_FACEOFF".into(),
+        effects: vec![SkillEffect::Faceoff],
+        ..Default::default()
+    };
     world.data.skill_data.insert_for_test(faceoff.clone());
-    world.force_rolls([0; 8]);
     effects::apply_continuous_effects(&mut world, OTHER, PLAYER, &faceoff, None);
     assert!(
         crate::game_loop::skills::abnormal::flags_of(&world, PLAYER)

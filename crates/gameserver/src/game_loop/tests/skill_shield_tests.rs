@@ -467,38 +467,6 @@ fn the_physical_attack_path_consults_the_shield_switch() {
     );
 }
 
-/// The dist really does declare the flag, and only on the skills that should
-/// have it.
-#[test]
-fn ignore_shield_defence_is_read_from_the_dist() {
-    let sd = dist::skills();
-    // Armor Crush (362) ignores shields; Power Strike (3) does not.
-    let crush = sd.get(362, 1).expect("Armor Crush");
-    assert!(
-        crush.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::PhysicalDamage {
-                ignore_shield_defence: true,
-                ..
-            }
-        )),
-        "{:?}",
-        crush.effects
-    );
-    let strike = sd.get(3, 1).expect("Power Strike");
-    assert!(
-        strike.effects.iter().any(|e| matches!(
-            e,
-            SkillEffect::PhysicalDamage {
-                ignore_shield_defence: false,
-                ..
-            }
-        )),
-        "{:?}",
-        strike.effects
-    );
-}
-
 /// The same wiring check for the other two damage paths that open on the
 /// shield switch: `calcBlowDamage` (daggers) and `EnergyAttack` (the Force
 /// spenders). The mob's shield has a block rate of 0, so no block ever shows;

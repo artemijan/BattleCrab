@@ -10,26 +10,6 @@ use super::*;
 /// the victim can't retaliate without taking the karma, which is the shape of
 /// an exploit rather than a cosmetic gap.
 #[test]
-fn a_summon_attacking_a_player_flags_its_owner() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let victim = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-
-    crate::game_loop::combat::pvp::update_pvp_status_target(&mut world, servitor, victim);
-
-    let flagged = world
-        .objects
-        .get_component::<model::components::combat::PvpState>(&OWNER)
-        .is_some_and(|s| s.flag > 0);
-    assert!(flagged, "the owner is flagged for their summon's attack");
-}
-
-/// End-to-end: a real summon swing must flag the owner, not just the helper
-/// called directly. The unit test above proves `update_pvp_status_target`
-/// resolves the owner; this proves the attack path actually reaches it.
-#[test]
 fn a_real_summon_swing_flags_the_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
