@@ -123,7 +123,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
     {
         let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
         let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
+        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
         world.cfg.character.auto_learn_skills = true;
         spawn_level_5(&mut world);
         death::reward_skills(&mut world, 2001);
@@ -140,7 +140,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
     {
         let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
         let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
+        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
         assert!(!world.cfg.character.auto_learn_skills, "default is off");
         spawn_level_5(&mut world);
         death::reward_skills(&mut world, 2001);
@@ -178,7 +178,7 @@ fn auto_learn_notice_counts_new_skills_only() {
     register_tree_skills(&mut data);
     let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
     world.cfg.character.auto_learn_skills = true;
     let mut chr = dummy_char(2001, "Al");
     chr.level = 5;
@@ -230,7 +230,7 @@ fn login_notice_counts_new_skills_only() {
         register_tree_skills(&mut data);
         let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
         let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
+        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
         world.cfg.character.auto_learn_skills = true;
         let mut chr = dummy_char(2001, "Al");
         chr.level = 10;
@@ -329,7 +329,7 @@ fn delevel_downgrades_then_removes_skills() {
     let run = |decrease_flag: bool, new_level: i32, skill_id: i32| -> (Option<i32>, f64) {
         let (link_tx, _l) = tokio::sync::mpsc::unbounded_channel();
         let (db_tx, _d) = tokio::sync::mpsc::unbounded_channel();
-        let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
+        let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, mk_data(), db_tx);
         world.cfg.character.decrease_skill_level = decrease_flag;
 
         let mut chr = dummy_char(2001, "Al");

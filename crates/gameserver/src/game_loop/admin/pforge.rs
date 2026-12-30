@@ -528,7 +528,7 @@ mod tests {
     /// short packet quietly put on the wire.
     #[test]
     fn a_missing_value_aborts_the_whole_packet() {
-        let (world, ..) = crate::game_loop::tests::admin_world();
+        let (world, ..) = crate::game_loop::testutils::admin_world();
         assert_eq!(
             build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into()]),
             Err(BuildError::NotEnoughValues)

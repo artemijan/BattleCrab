@@ -854,3 +854,166 @@ fn the_creation_screen_is_offered_the_allowed_races_only() {
         "the orc mystic is still offered"
     );
 }
+
+/// Reproduction: character creation must actually insert against the real
+/// characters schema and report success (the "can't create" report).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn character_create_inserts_into_real_schema() {
+    // The real schema, from the migrations.
+    let test_db = migration::testing::migrated_db("create").await;
+    let url = test_db.url.clone();
+
+    let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (db_event_tx, db_event_rx) = std::sync::mpsc::channel();
+    let db_handle = db::spawn(
+        url,
+        1,
+        7,
+        db::IdManagerBoot::dist(false),
+        db::GroundItemBootConfig {
+            save_dropped_item: false,
+            clear_dropped_item_table: false,
+            empty_dropped_item_table_after_load: false,
+        },
+        db_cmd_rx,
+        crate::game_loop::channel::db_event_tx(db_event_tx),
+    );
+
+    let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
+    let data = GameData {
+        root: String::new(),
+        experience: data::ExperienceData::empty().into(),
+        player_templates: data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into(),
+        skill_trees: data::SkillTreeData::empty().into(),
+        sell_buff_data: data::sell_buff_data::SellBuffData::default().into(),
+        beauty_shop: Default::default(),
+        seed_of_destruction: Default::default(),
+        pledge_skill_trees: data::PledgeSkillTreeData::empty().into(),
+        stat_bonus: data::StatBonus::empty().into(),
+        action_data: data::ActionData::empty().into(),
+        item_data: data::ItemData::empty().into(),
+        initial_equipment: data::InitialEquipmentData::empty().into(),
+        initial_shortcuts: data::InitialShortcutData::empty().into(),
+        skill_data: data::SkillData::empty().into(),
+        npc_data: data::NpcData::empty().into(),
+        cubic_data: data::CubicData::empty().into(),
+        fishing_data: data::FishingData::empty().into(),
+        pet_data: Default::default(),
+        npc_ai_skills: Default::default(),
+        spawn_data: data::SpawnData::empty().into(),
+        hit_condition_bonus: data::HitConditionBonusData::default().into(),
+        karma: data::KarmaLossData::empty().into(),
+        enchant_hp_bonus: data::EnchantHpBonusData::empty().into(),
+        ensoul: data::EnsoulData::empty().into(),
+        elemental_items: Default::default(),
+        mentor_coins: Default::default(),
+        combination_items: Default::default(),
+        alchemy: Default::default(),
+        monster_book: Default::default(),
+        arena_events: Default::default(),
+        appearance: Default::default(),
+        item_crystallization: Default::default(),
+        clan_levels: data::clan_level_data::ClanLevelData::load_from(data::DIST_GAME).into(),
+        clan_masteries: Default::default(),
+        clan_shop: Default::default(),
+        daily_missions: Default::default(),
+        agathions: data::AgathionData::empty().into(),
+        experience_loss: data::ExperienceLossData::empty().into(),
+        map_region: data::MapRegionData::empty().into(),
+        zone_data: data::ZoneData::empty().into(),
+        door_data: data::DoorData::empty().into(),
+        static_object_data: data::StaticObjectData::empty().into(),
+        shuttles: Default::default(),
+        fences: Default::default(),
+        pet_skills: Default::default(),
+        buy_lists: data::BuyListData::empty().into(),
+        multisells: MultisellData::empty().into(),
+        instance_templates: data::instance_data::InstanceData::empty().into(),
+        item_auctions: data::item_auction_data::ItemAuctionData::empty().into(),
+        scheme_buffer: data::SchemeBufferData::default().into(),
+        hennas: data::HennaData::empty().into(),
+        manor: data::manor_data::ManorData::empty().into(),
+        recipes: data::RecipeData::empty().into(),
+        routes: Default::default(),
+        sayune: Default::default(),
+        categories: data::CategoryData::empty().into(),
+        class_list: data::class_list_data::ClassListData::load_from(data::DIST_GAME).into(),
+        cursed_weapons: data::CursedWeaponData::empty().into(),
+        four_sepulchers: data::FourSepulchersData::empty().into(),
+        siege_towers: rustc_hash::FxHashMap::default().into(),
+        flame_tower_zones: rustc_hash::FxHashMap::default().into(),
+        siege_settings: Default::default(),
+        siege_schedule: rustc_hash::FxHashMap::default().into(),
+        residence_restart_points: rustc_hash::FxHashMap::default().into(),
+        fort_siege: Default::default(),
+        clan_halls: rustc_hash::FxHashMap::default().into(),
+        castle_siege_guards: data::castle_siege_guards::CastleSiegeGuards::empty().into(),
+        residence_functions: data::residence_function_data::ResidenceFunctionData::default().into(),
+        teleporters: data::TeleporterData::empty().into(),
+        transforms: data::TransformData::empty().into(),
+        armor_sets: data::armor_set_data::ArmorSetData::empty().into(),
+        enchant: data::EnchantData::for_test().into(),
+        enchant_skill_groups: data::EnchantSkillGroups::empty().into(),
+        variations: data::VariationData::empty().into(),
+        options: data::OptionData::empty().into(),
+        admin: data::AdminData::empty().into(),
+        combat_caps: data::CombatCaps::default(),
+        gm: data::GmSettings::default(),
+        skill_check: data::SkillCheckSettings::default(),
+        default_access_level: 0,
+    };
+    let mut world = crate::game_loop::testutils::new_world(link_tx, 7, 3, 0, data, db_tx);
+    apply_dist_general_config(&mut world);
+    // As in `test_world`: fixtures drive a whole interaction from one tick.
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
+
+    let (out_tx, _out_rx) = tokio::sync::mpsc::unbounded_channel();
+    let account = format!("acct{}", std::process::id());
+    let s = lobby_session(1, out_tx, &account, vec![]);
+    world.clients.insert(1, ClientSession::InLobby(s));
+
+    let name = format!("Tc{}", std::process::id() % 100000);
+    handle_character_create(&mut world, 1, &character_create_body(&name, 0));
+
+    // The DB thread pushes its boot-time loads first (id block, clans, mail,
+    // …). That list grows with every milestone — enumerating it here
+    // rotted more than once — so instead skip everything that is not an event
+    // this test asserts on. A create that never answers still fails via the
+    // recv timeout.
+    let next_event = || loop {
+        match db_event_rx.recv_timeout(Duration::from_secs(5)).unwrap() {
+            crate::game_loop::channel::GameEvent::Db(
+                e @ (DbEvent::CharacterCreated { .. } | DbEvent::CharactersLoaded { .. }),
+            ) => return e,
+            _ => continue,
+        }
+    };
+    // The DB thread sends the reloaded list, then reports the insert.
+    match next_event() {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert_eq!(chars.len(), 1);
+            assert_eq!(chars[0].name, name);
+            assert_eq!(chars[0].class_id, 0);
+            assert_eq!(chars[0].x, -71338);
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+    match next_event() {
+        DbEvent::CharacterCreated { result, .. } => {
+            assert_eq!(
+                result,
+                db::CreateResult::Ok,
+                "character insert failed against real schema"
+            );
+        }
+        _ => panic!("expected CharacterCreated"),
+    }
+
+    // Clean up the copied database.
+    world.db.send(db::DbCommand::Shutdown).ok();
+    tokio::task::spawn_blocking(move || db_handle.join())
+        .await
+        .unwrap()
+        .ok();
+    test_db.remove().await;
+}

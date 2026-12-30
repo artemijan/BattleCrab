@@ -1,3 +1,87 @@
 //! What the game loop's tests share. `docs/CONVENTIONS.md` lists the modules.
 
 mod access;
+mod carried;
+mod clans;
+mod npcs;
+mod packets;
+mod players;
+mod quests;
+mod sent;
+mod skills;
+mod time;
+mod world;
+
+pub(super) use carried::*;
+pub(super) use clans::*;
+pub(super) use npcs::*;
+pub(super) use packets::*;
+pub(super) use players::*;
+pub(super) use quests::*;
+pub(super) use sent::*;
+pub(super) use skills::*;
+pub(super) use time::*;
+pub(super) use world::*;
+
+pub(super) use super::client::dispatch::*;
+pub(super) use super::client::lobby::*;
+pub(super) use super::client::lobby::{create::*, delete::*, enter_world::*, select::*};
+pub(super) use super::combat::handle_attack_request;
+pub(super) use super::combat::target::attackable::is_auto_attackable;
+pub(super) use super::combat::target::npc_chat::{interact_with_npc, show_chat_window};
+pub(super) use super::combat::target::*;
+pub(super) use super::net::*;
+pub(super) use super::skills::acquire::handle_request_acquire_skill;
+pub(super) use super::skills::cast::*;
+pub(super) use super::skills::*;
+pub(super) use super::space::position::*;
+pub(super) use super::space::position::{move_to::*, requests::*};
+pub(super) use crate::game_loop;
+pub(super) use crate::game_loop::character::inventory;
+pub(super) use crate::game_loop::combat::death::handle_request_restart_point;
+pub(super) use crate::game_loop::npc::ai;
+pub(super) use crate::game_loop::session;
+pub(super) use crate::game_loop::session::{ClientSession, Session};
+pub(super) use crate::game_loop::skills::skill_by_id;
+pub(super) use crate::game_loop::space::visibility;
+pub(super) use crate::game_loop::space::zones;
+pub(super) use crate::game_loop::tasks::apply_due_tasks;
+pub(super) use crate::game_loop::world::World;
+pub(super) use crate::game_loop::{combat, items};
+pub(super) use commons::network::PacketWriter;
+/// The dist catalogues — see [`data::dist`]. Re-exported here because
+/// nearly every user is a `game_loop::tests` module and `dist::skills()` reads
+/// better in them than the full path.
+pub(super) use data::dist;
+pub(super) use data::model;
+pub(super) use data::model::char_data::CharData;
+pub(super) use data::model::char_data::FriendInfo;
+pub(super) use data::model::clan::Clan;
+pub(super) use data::model::components::combat::{Casting, Intent, TargetRef};
+pub(super) use data::model::components::player::{AdminFlags, LastFolkNpc};
+pub(super) use data::model::components::player::{Macros, Shortcuts};
+pub(super) use data::model::components::skills::{Buffs, Reuses, SkillBook};
+pub(super) use data::model::components::social::Friends;
+pub(super) use data::model::components::social::{PartyRef, PendingRequest};
+pub(super) use data::model::components::space::{ClientPos, Movement, Position};
+pub(super) use data::model::components::stats::{CombatStats, PlayerVitals, Speeds, Vitals};
+pub(super) use data::model::formulas;
+pub(super) use data::model::inventory::Inventory;
+pub(super) use data::model::npc::{AggroList, NpcAi, NpcIntention};
+pub(super) use data::model::party::LootRule;
+pub(super) use data::model::shortcut::{Macro, MacroCmd, MacroType, Shortcut, ShortcutType};
+pub(super) use data::model::skill::Skill;
+pub(super) use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+pub(super) use data::model::stats::Stat;
+pub(super) use data::model::{Player, PlayerData};
+pub(super) use data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
+pub(super) use data::{GameData, MultisellData};
+pub(super) use db::DbEvent;
+pub(super) use geo::worker::PathRequest;
+pub(super) use network::client_packets::{self as cp, opcodes as cop};
+pub(super) use network::loginlink::LoginLinkCommand;
+pub(super) use network::loginlink::SessionKey;
+pub(super) use network::server_packets;
+pub(super) use std::sync::Arc;
+pub(super) use std::time::Duration;
+pub(super) use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
