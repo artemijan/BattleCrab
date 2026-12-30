@@ -10,74 +10,13 @@
 use super::*;
 
 use data::item_data::SLOT_L_HAND;
-use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
-use data::item_data::template::{ItemStats, ItemTemplate};
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemStats;
 use data::model::skill::effects::SkillEffect;
 
 const CASTER: i32 = 3001;
 const CID: u32 = 1;
 const SHIELD_ID: i32 = 7700;
-
-pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
-    ItemTemplate {
-        trade_flags: Default::default(),
-        pre_conditions: Vec::new(),
-        is_oly_restricted: false,
-        is_event_restricted: false,
-        for_npc: false,
-        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
-        change_weapon_id: 0,
-        ensoul_normal_slots: 0,
-        ensoul_special_slots: 0,
-        elementable: false,
-        attributes: Default::default(),
-        time: -1,
-        duration: -1,
-        immediate_effect: false,
-        ex_immediate_effect: false,
-        default_action: ActionType::Other,
-        item_id,
-        name: format!("gear{item_id}"),
-        kind,
-        body_part,
-        weight: 0,
-        is_stackable: false,
-        is_infinite: false,
-        type1: 0,
-        type2: 0,
-        is_quest_item: false,
-        is_sellable: true,
-        is_freightable: false,
-        price: 0,
-        handler: ItemHandler::None,
-        crystal_type: CrystalType::None,
-        blessed: false,
-        is_dragon_weapon: false,
-        crystal_count: 0,
-        attack_radius: 40,
-        attack_angle: 0,
-        mp_consume: 0,
-        reduced_mp_consume: 0,
-        reduced_mp_consume_chance: 0,
-        reduced_soulshot: 0,
-        reduced_soulshot_chance: 0,
-        capsuled_items: Vec::new(),
-        extractable_count_min: 0,
-        extractable_count_max: 0,
-        item_skills: Vec::new(),
-        typed_skills: Vec::new(),
-        equip_reuse_delay_ms: 0,
-        reuse_delay: 0,
-        shared_reuse_group: 0,
-        enchant_options: Default::default(),
-        is_appearanceable: false,
-        etc_item_type: EtcItemType::Other,
-        enchant_enabled: false,
-        enchant_limit: 0,
-        is_magic_weapon: false,
-        is_force_equip: false,
-    }
-}
 
 /// A world with a caster and a **player** victim.
 ///

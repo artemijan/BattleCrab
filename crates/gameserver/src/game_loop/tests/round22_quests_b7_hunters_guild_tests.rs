@@ -1,10 +1,9 @@
 //! Round 22, quests batch 7 (Hunters' Guild, Garden of Genesis, the Orbis
 //! and Spezion story).
 
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{MATE, PLAYER, kill, mate_on, npc_here, ti_world};
 
 const Q462: &str = "Q00462_StuffedAncientHeroes";
 const Q466: &str = "Q00466_PlacingMySmallPower";

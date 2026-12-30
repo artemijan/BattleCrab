@@ -2,7 +2,6 @@
 //! random-range roll, and the punishment for pressing too fast.
 
 use super::*;
-use crate::game_loop::tests::starting_gear_tests::with_datapack_files;
 use data::EnchantData;
 use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;

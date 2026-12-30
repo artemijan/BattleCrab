@@ -1,10 +1,6 @@
 //! Round 19: the outposts, the camps, the wild areas and the scenes (scripts
 //! batch 10). Every roll a test depends on is pinned with `force_rolls`.
 
-use super::crystal_caverns_tests::stand;
-use super::last_areas_tests::world_of;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here};
-use super::tauti_tests::strike;
 use super::wild_areas_tests::hates;
 use super::*;
 use crate::game_loop::helpers::is_dead;
@@ -12,6 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, strike, unhurt_world};
 use data::model::npc::Npc;
 
 fn living(world: &World, ids: &[i32]) -> Vec<i32> {
@@ -28,7 +25,7 @@ const AMIS: i32 = 26133;
 /// her guard at 80%, 50% and 10% of her health, who leave with her.
 #[test]
 fn isabella_calls_her_guard_three_times() {
-    let (mut world, _rx) = world_of(105);
+    let (mut world, _rx) = unhurt_world(105);
     // In her hall, where the guard comes.
     let lair = (-50_592, 83_219, -5129);
     stand(&mut world, PLAYER, (lair.0 + 100, lair.1, lair.2));
@@ -73,7 +70,7 @@ fn isabella_calls_her_guard_three_times() {
 /// The ferry answers the page's `TELEPORT` button, to Salvation's landing.
 #[test]
 fn gariachin_ferries_on_the_button() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     let gariachin = npc_here(&mut world, 32112);
     talk(&mut world, gariachin, "ElrokiTeleporters");
     let here = pos_of(&world, PLAYER).unwrap();
@@ -92,7 +89,7 @@ fn gariachin_ferries_on_the_button() {
 #[test]
 fn an_egg_leaves_the_stone_of_the_beginning() {
     const STONE: i32 = 14828;
-    let (mut world, mut rx) = world_of(85);
+    let (mut world, mut rx) = unhurt_world(85);
     let deino = npc_here(&mut world, 22743);
     world.force_rolls([0]);
     quests::dispatch::notify_kill(&mut world, PLAYER, deino, 22743, false);
@@ -117,7 +114,7 @@ fn an_egg_leaves_the_stone_of_the_beginning() {
 /// specials can fire before the first blow.
 #[test]
 fn a_dinosaur_spawns_with_its_multiplier() {
-    let (mut world, _rx) = world_of(85);
+    let (mut world, _rx) = unhurt_world(85);
     let ornit = npc_here(&mut world, 22742);
     let vars = |world: &World, key: &str| {
         let npc = world.comp::<Npc>(ornit);
@@ -131,7 +128,7 @@ fn a_dinosaur_spawns_with_its_multiplier() {
 /// invincibility.
 #[test]
 fn the_tyrannosaurus_finishes_its_hunt() {
-    let (mut world, _rx) = world_of(85);
+    let (mut world, _rx) = unhurt_world(85);
     stand(&mut world, PLAYER, (SPOT.0 + 5000, SPOT.1, SPOT.2));
     let trex = npc_here(&mut world, 22215);
     let prey = npc_here(&mut world, 22200);
@@ -150,7 +147,7 @@ fn the_tyrannosaurus_finishes_its_hunt() {
 /// A Tanta guard comes on the very spot of the lizardman, not beside it.
 #[test]
 fn the_tanta_guard_comes_on_the_spot() {
-    let (mut world, _rx) = world_of(85);
+    let (mut world, _rx) = unhurt_world(85);
     let scout = npc_here(&mut world, 22768);
     let at = pos_of(&world, scout).unwrap();
     // The guard's 1 in 1000, then no gift at all.

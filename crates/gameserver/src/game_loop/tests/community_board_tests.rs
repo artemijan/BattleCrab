@@ -785,7 +785,7 @@ fn npc_trace_marks_a_spawn_line() {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7301, 0, 0, 0);
-    let mut line = super::npc_tests::spawn_line(12345);
+    let mut line = crate::game_loop::testutils::spawn_line(12345);
     line.loc = Some(data::spawn_data::FixedLoc {
         x: 111,
         y: 222,
@@ -796,7 +796,7 @@ fn npc_trace_marks_a_spawn_line() {
         .data
         .spawn_data
         .spawns
-        .push(super::npc_tests::spawn_line_template(line));
+        .push(crate::game_loop::testutils::spawn_line_template(line));
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbs_npc_trace 12345");

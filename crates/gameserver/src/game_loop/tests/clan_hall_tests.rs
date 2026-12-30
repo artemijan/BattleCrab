@@ -1,7 +1,6 @@
 //! Clan halls (G24) — the residence definitions load, and persisted ownership
 //! overlays onto them at boot.
 
-use super::starting_gear_tests::with_datapack_files;
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 

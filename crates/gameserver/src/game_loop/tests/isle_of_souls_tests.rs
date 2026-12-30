@@ -1,13 +1,13 @@
 //! The Isle of Souls and the Seal of Shilen: quests 493, 567–569, 587, 588,
 //! 752, 753, 10386, 10387 and 10567.
 
-use super::hunters_guild_tests::{MATE, mate_on};
 use super::kartia_tests::done_today;
-use super::level_74_to_79_tests::kill_until;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::{ADEN_SCROLL, PENNY, guild_points, page};
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
+use super::penny_missions_tests::{ADEN_SCROLL, PENNY};
 use super::*;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, complete, guild_points, kill, kill_rolling, kill_until, mate_on, new_day,
+    npc_here, talk_page, ti_world,
+};
 use data::model::components::social::Quests;
 use data::model::components::stats::Vitals;
 
@@ -39,17 +39,9 @@ fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
     qs.vars.insert(key.into(), value.into());
 }
 
-/// A kill where every roll comes out as `roll`.
-pub(super) fn kill_rolling(world: &mut World, npc_id: i32, roll: i32) {
-    let mob = npc_here(world, npc_id);
-    world.force_rolls([roll; 200]);
-    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
-    world.clear_forced_rolls();
-}
-
 /// 10386: one Vaccine Box however often the button is pressed, and each step
 /// in its turn. 10387 wants it done, the party kills Spicula Zero, and the
-/// third reward is the page's four pouches (F215).
+/// third reward is the talk_page's four pouches (F215).
 #[test]
 fn q10386_and_q10387() {
     let (mut world, mut rx) = ti_world(92);
@@ -94,7 +86,7 @@ fn q10386_and_q10387() {
     event(&mut world, verna, Q10387, "reward3");
     kill(&mut world, 25901);
     assert_eq!(quest_cond(&world, PLAYER, Q10387), Some(3));
-    assert!(page(&mut world, &mut rx, verna, Q10387).contains("33796-08.html"));
+    assert!(talk_page(&mut world, &mut rx, verna, Q10387).contains("33796-08.html"));
     event(&mut world, verna, Q10387, "reward3");
     assert!(quest_completed(&world, PLAYER, Q10387));
     assert_eq!(item_count(&world, PLAYER, 34861), 4);
@@ -150,12 +142,12 @@ fn q588_head_on_crash() {
     assert!(quest_completed(&world, PLAYER, Q588));
     set_level(&mut world, PLAYER, 93);
     new_day(&mut world, Q588);
-    assert!(page(&mut world, &mut rx, verna, Q588).contains("33796-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, verna, Q588).contains("33796-02.htm"));
     // Too high by the next day.
     set_level(&mut world, PLAYER, 104);
     complete(&mut world, Q588);
     new_day(&mut world, Q588);
-    assert!(!page(&mut world, &mut rx, verna, Q588).contains("33796-02.htm"));
+    assert!(!talk_page(&mut world, &mut rx, verna, Q588).contains("33796-02.htm"));
 }
 
 /// 752: ten traces from the Yin kind, twenty from the rest.
@@ -163,7 +155,7 @@ fn q588_head_on_crash() {
 fn q752_uncover_the_secret() {
     let (mut world, mut rx) = ti_world(93);
     let hesed = npc_here(&mut world, HESED);
-    assert!(page(&mut world, &mut rx, hesed, Q752).contains("Mystrerious Journey"));
+    assert!(talk_page(&mut world, &mut rx, hesed, Q752).contains("Mystrerious Journey"));
     complete(&mut world, Q10386);
     talk(&mut world, hesed, Q752);
     event(&mut world, hesed, Q752, "33780-04.htm");
@@ -274,7 +266,7 @@ fn q753_keys_first() {
 fn q567_basic_mission_isle_of_souls() {
     let (mut world, mut rx) = ti_world(93);
     let [penny, tapoy, hesed] = [PENNY, TAPOY, HESED].map(|n| npc_here(&mut world, n));
-    assert!(page(&mut world, &mut rx, penny, Q567).contains("faction level 5"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q567).contains("faction level 5"));
     game_loop::helpers::set_player_var_int(&mut world, PLAYER, "ADVENTURE_GUILD", 40000);
     let points = guild_points(&world);
     talk(&mut world, penny, Q567);
@@ -301,9 +293,9 @@ fn q567_basic_mission_isle_of_souls() {
         Some(3),
         "the journey first"
     );
-    assert!(page(&mut world, &mut rx, penny, Q567).contains("Lapathia"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q567).contains("Lapathia"));
     complete(&mut world, Q10386);
-    assert!(page(&mut world, &mut rx, tapoy, Q567).contains("Teleport Device"));
+    assert!(talk_page(&mut world, &mut rx, tapoy, Q567).contains("Teleport Device"));
     assert_eq!(quest_cond(&world, PLAYER, Q567), Some(4));
     talk(&mut world, hesed, Q567);
     event(&mut world, hesed, Q567, "33780-03.html");
@@ -331,14 +323,14 @@ fn q567_basic_mission_isle_of_souls() {
     assert_eq!((at.x, at.y), (146632, 26760));
     let penny =
         game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146632, 26760, -2213, 0).unwrap();
-    assert!(page(&mut world, &mut rx, penny, Q567).contains("34413-10.html"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q567).contains("34413-10.html"));
     event(&mut world, penny, Q567, "34413-10.html");
     assert!(quest_completed(&world, PLAYER, Q567));
     assert_eq!(guild_points(&world), points + 260);
     assert_eq!(item_count(&world, PLAYER, 47059), 1);
     set_level(&mut world, PLAYER, 94);
     new_day(&mut world, Q567);
-    assert!(page(&mut world, &mut rx, penny, Q567).contains("34413-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q567).contains("34413-02.htm"));
 }
 
 /// 568 wants 753 and 588, and takes level 95.
@@ -382,13 +374,13 @@ fn q10567_special_mission_nornils_garden() {
     event(&mut world, penny, Q10567, "34413-08.html");
     event(&mut world, tapoy, Q10567, "30499-03.html");
     complete(&mut world, Q10386);
-    assert!(page(&mut world, &mut rx, tapoy, Q10567).contains("Soulless One"));
+    assert!(talk_page(&mut world, &mut rx, tapoy, Q10567).contains("Soulless One"));
     event(&mut world, hesed, Q10567, "33780-03.html");
     talk(&mut world, hesed, Q10567);
     assert_eq!(quest_cond(&world, PLAYER, Q10567), Some(5));
     complete(&mut world, Q10387);
     new_day(&mut world, Q10387);
-    assert!(page(&mut world, &mut rx, hesed, Q10567).contains("33780-05.html"));
+    assert!(talk_page(&mut world, &mut rx, hesed, Q10567).contains("33780-05.html"));
     event(&mut world, hesed, Q10567, "33780-05.html");
     event(&mut world, hesed, Q10567, "33780-05.html");
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 1);
@@ -398,7 +390,7 @@ fn q10567_special_mission_nornils_garden() {
     assert_eq!(item_count(&world, PLAYER, 39503), 1);
     set_level(&mut world, PLAYER, 96);
     new_day(&mut world, Q10567);
-    assert!(!page(&mut world, &mut rx, penny, Q10567).contains("34413-02.htm"));
+    assert!(!talk_page(&mut world, &mut rx, penny, Q10567).contains("34413-02.htm"));
 }
 
 /// 493: fifty of each, for the party too. 569 sends the player there.
@@ -440,7 +432,7 @@ fn q493_and_q569_seal_of_shilen() {
     assert!(quest_completed(&world, PLAYER, Q493));
     assert!(exp(&world) > before);
 
-    assert!(page(&mut world, &mut rx, georgio, Q569).contains("Teleport Device"));
+    assert!(talk_page(&mut world, &mut rx, georgio, Q569).contains("Teleport Device"));
     assert_eq!(quest_cond(&world, PLAYER, Q569), Some(3));
     event(&mut world, georgio, Q569, "33515-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q569), Some(3));
@@ -452,8 +444,8 @@ fn q493_and_q569_seal_of_shilen() {
     // F215: Georgio has nothing of it to offer.
     set_level(&mut world, PLAYER, 95);
     new_day(&mut world, Q569);
-    assert!(!page(&mut world, &mut rx, georgio, Q569).contains("34413-02.htm"));
-    assert!(page(&mut world, &mut rx, penny, Q569).contains("34413-02.htm"));
+    assert!(!talk_page(&mut world, &mut rx, georgio, Q569).contains("34413-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q569).contains("34413-02.htm"));
 }
 
 /// Verna's Vaccine used from the bag on a Golem Generator.

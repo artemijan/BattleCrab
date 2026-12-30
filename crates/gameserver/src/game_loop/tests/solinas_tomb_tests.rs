@@ -1,10 +1,11 @@
 //! The end of the Seven Signs story, 10293–10296, in the Library of Sages
 //! and the Monastery of Silence.
 
-use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_by};
-use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, complete, ti_world};
+use super::freya_line_tests::inner_talk;
 use super::*;
+use crate::game_loop::testutils::story::{
+    PLAYER, beside, complete, created, inner, inside, ti_world, warp_to_npc,
+};
 use data::model::components::player::{AdminFlags, AdminVisuals};
 use data::model::components::space::InMovie;
 use game_loop::space::instances;
@@ -27,7 +28,7 @@ fn at(world: &World, oid: i32) -> (i32, i32) {
 /// What the one NPC of `npc_id` in the player's instance says to a click.
 fn click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, npc_id: i32) -> String {
     let npc = inner(world, npc_id)[0];
-    stand_by(world, npc);
+    warp_to_npc(world, npc);
     drain(rx);
     game_loop::quests::dispatch::notify_first_talk(world, 1, PLAYER, npc, npc_id);
     any_html(rx)
@@ -37,7 +38,7 @@ fn click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, npc_id: i3
 /// pressed.
 fn press(world: &mut World, npc_id: i32, script: &str, button: &str) {
     let npc = inner(world, npc_id)[0];
-    stand_by(world, npc);
+    warp_to_npc(world, npc);
     event(world, npc, script, button);
 }
 
@@ -56,7 +57,7 @@ fn movie(world: &mut World) -> Option<i32> {
 }
 
 fn door_open(world: &World, door_id: i32) -> bool {
-    super::instance_script_tests::door_open(world, inside(world), door_id)
+    crate::game_loop::testutils::door_open(world, inside(world), door_id)
 }
 
 fn script_ctx<R>(
@@ -114,7 +115,7 @@ fn q10293_forbidden_book() {
     press(&mut world, 32861, LIBRARY, "exit");
     assert_eq!(inside(&world), 0);
 
-    stand_by(&mut world, elcadia);
+    warp_to_npc(&mut world, elcadia);
     set_subclass(&mut world, 1);
     event(&mut world, elcadia, Q10293, "REWARD");
     assert_eq!(quest_cond(&world, PLAYER, Q10293), Some(8), "main class");
@@ -346,7 +347,7 @@ fn q10295_solinas_tomb() {
     to_monastery(&mut world);
     created(&mut world, Q10295);
     let eris = inner(&world, ERIS)[0];
-    stand_by(&mut world, eris);
+    warp_to_npc(&mut world, eris);
     drain(&mut rx);
     talk(&mut world, eris, Q10295);
     assert!(!any_html(&mut rx).is_empty(), "F210: a refusal is said");
@@ -379,12 +380,12 @@ fn q10295_solinas_tomb() {
         press(&mut world, device, Q10295, enable);
         assert_eq!(item_count(&world, PLAYER, relic), 0);
         assert_eq!(barrier(&world, guardian), (false, false));
-        stand_by(&mut world, guardian);
+        warp_to_npc(&mut world, guardian);
         slay(&mut world, PLAYER, guardian);
     }
     assert_eq!(movie(&mut world), Some(27), "the fourth");
 
-    stand_by(&mut world, eris);
+    warp_to_npc(&mut world, eris);
     drain(&mut rx);
     talk(&mut world, eris, Q10295);
     assert!(any_html(&mut rx).contains("teleport_to_room"), "F210");
@@ -407,7 +408,7 @@ fn q10295_solinas_tomb() {
     let mut trap = inner(&world, 27403);
     trap.extend(inner(&world, 27404));
     let tomb = inner(&world, 32843)[0];
-    stand_by(&mut world, tomb);
+    warp_to_npc(&mut world, tomb);
     for &monster in &trap[..26] {
         slay(&mut world, PLAYER, monster);
     }
@@ -428,7 +429,7 @@ fn q10295_solinas_tomb() {
     assert_eq!(quest_cond(&world, PLAYER, Q10295), Some(3), "F210");
     press(&mut world, 32793, Q10295, "teleport_back");
     assert_eq!(at(&world, PLAYER), (120727, -86868));
-    stand_by(&mut world, eris);
+    warp_to_npc(&mut world, eris);
     talk(&mut world, eris, Q10295);
     assert!(quest_completed(&world, PLAYER, Q10295));
 }
@@ -447,7 +448,7 @@ fn q10295_a_new_tomb_starts_over() {
     }
     press(&mut world, 32841, Q10295, "enable_staff_guardian");
     let guardian = inner(&world, 18952)[0];
-    stand_by(&mut world, guardian);
+    warp_to_npc(&mut world, guardian);
     slay(&mut world, PLAYER, guardian);
     let kills = |world: &mut World| script_ctx(world, Q10295, |ctx| ctx.get_int("guardianKills"));
     assert_eq!(kills(&mut world), 1);
@@ -480,7 +481,7 @@ fn q10296_power_of_the_seal() {
     to_monastery(&mut world);
     created(&mut world, Q10296);
     let eris = inner(&world, ERIS)[0];
-    stand_by(&mut world, eris);
+    warp_to_npc(&mut world, eris);
     event(&mut world, eris, Q10296, "32792-03.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10296), Some(0), "F176: 10295");
     complete(&mut world, Q10295);
@@ -497,7 +498,7 @@ fn q10296_power_of_the_seal() {
     assert!(inner(&world, 18949).is_empty());
     seconds(&mut world, 10);
     let etis = inner(&world, 18949)[0];
-    stand_by(&mut world, etis);
+    warp_to_npc(&mut world, etis);
     slay(&mut world, PLAYER, etis);
     assert_eq!(movie(&mut world), Some(30));
     assert!(inner(&world, ELCADIA).is_empty());
@@ -536,7 +537,7 @@ fn q10296_elcadia_comes_back() {
     press(&mut world, ERIS, Q10296, "start_video_1");
     seconds(&mut world, 71);
     let etis = inner(&world, 18949)[0];
-    stand_by(&mut world, etis);
+    warp_to_npc(&mut world, etis);
     slay(&mut world, PLAYER, etis);
     let instance = inside(&world);
     game_loop::quests::dispatch::notify_instance_enter(&mut world, PLAYER, instance, false);

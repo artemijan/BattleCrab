@@ -1,16 +1,14 @@
 //! Istina's Cavern (instances 169 and 170), Rumiese, and her quests (149, 150,
 //! 10703).
 
-use super::ai_others_tests::first_talk;
-use super::instance_script_tests::door_open;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{RAID, alive, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, casts, give_quest, npc_here, open_chat, raid, strike, talk_page,
+};
 use data::model::npc::AggroList;
 
 const SCRIPT: &str = "IstinaCavern";
@@ -51,7 +49,7 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
     let beside = pos_of(world, rumiese).unwrap();
     set_position(world, PLAYER, beside);
     drain(rx);
-    first_talk(world, rumiese);
+    open_chat(world, rumiese);
     assert!(any_html(rx).contains("leaveInstance"));
     event(world, rumiese, SCRIPT, "giveDevice");
     event(world, rumiese, SCRIPT, "giveDevice");
@@ -132,7 +130,7 @@ fn the_common_cavern_and_q149() {
     let (mut world, mut rx, _) = raid();
     level_all(&mut world, 89);
     let rumiese = npc_here(&mut world, INSIDE);
-    assert!(page(&mut world, &mut rx, rumiese, Q149).contains("90"));
+    assert!(talk_page(&mut world, &mut rx, rumiese, Q149).contains("90"));
     level_all(&mut world, 95);
     talk(&mut world, rumiese, Q149);
     event(&mut world, rumiese, Q149, "33293-04.htm");
@@ -142,7 +140,7 @@ fn the_common_cavern_and_q149() {
     give_quest(&mut world, RAID[13], Q149, "1");
     let door = npc_here(&mut world, RUMIESE);
     drain(&mut rx);
-    first_talk(&mut world, door);
+    open_chat(&mut world, door);
     assert!(any_html(&mut rx).contains("enterInstanceCommon"));
 
     set_level(&mut world, RAID[13], 96);

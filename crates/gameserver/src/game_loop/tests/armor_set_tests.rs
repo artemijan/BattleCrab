@@ -213,8 +213,7 @@ fn the_armor_min_enchant_byte_follows_the_completed_set() {
 #[test]
 fn a_complete_set_adds_its_flat_base_stats() {
     let (mut world, _db, _l) = armor_set_world();
-    world.data.armor_sets = super::effect_scope_tests::with_datapack_file(
-        "set_base_stats",
+    world.data.armor_sets = crate::game_loop::testutils::with_datapack_file(
         data::armor_set_data::ARMOR_SET_DIR,
         &format!(
             r#"<list><set id="1" minimumPieces="3">

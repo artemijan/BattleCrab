@@ -98,8 +98,7 @@ fn guts_keeps_its_ungated_effect_and_drops_the_enchant_only_one() {
 /// enchanted instances meet. Each effect is a `Heal` whose power names it.
 #[test]
 fn each_level_attribute_gates_its_own_effect() {
-    let skills = super::effect_scope_tests::skills_from_xml(
-        "level_attributes",
+    let skills = crate::game_loop::testutils::skills_from_xml(
         r#"<list><skill id="9960" toLevel="5" name="Gated">
             <operateType>A1</operateType>
             <effects>

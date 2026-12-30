@@ -1,12 +1,10 @@
 //! The Cavern of the Pirate Captain: the candles, Zaken and his jewels.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{RAID, appear, raid};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{PLAYER, RAID, appear, npc_here, open_chat, raid};
 
 const SCRIPT: &str = "CavernOfThePirateCaptain";
 const ELAPSED_TIME: i32 = 1911119;
@@ -46,7 +44,7 @@ fn light(world: &mut World, at: (i32, i32, i32)) -> i32 {
         .find(|&c| pos_of(world, c) == Some(at))
         .unwrap();
     set_position(world, PLAYER, at);
-    first_talk(world, candle);
+    open_chat(world, candle);
     candle
 }
 
@@ -77,7 +75,7 @@ fn the_candles_lead_to_zaken() {
         assert_eq!(has_line(&mut rx, ELAPSED_TIME), 1, "the clock");
         // The same corner two floors lower is no corner of his.
         let red = light(&mut world, (54325, 219095, -3498));
-        first_talk(&mut world, red);
+        open_chat(&mut world, red);
         pass(&mut world, 1);
         assert_eq!(glow(&world, red), 1);
         assert_eq!(crew(&world, &ids), [0; 5]);

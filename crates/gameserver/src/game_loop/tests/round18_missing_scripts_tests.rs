@@ -2,12 +2,10 @@
 //! war for summons and NPCs and for a logout on the battlefield, and the
 //! Wastelands commander's shout radius.
 
-use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, ti_world};
-
 use super::*;
 use crate::game_loop::npc::spawn::spawn_npc_at;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, ti_world};
 use data::zone_data::ZoneKind;
 
 /// Gainak's town alone, and its battlefield alone.

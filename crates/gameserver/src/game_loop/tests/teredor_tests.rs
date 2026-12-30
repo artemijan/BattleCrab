@@ -1,9 +1,5 @@
 //! Teredor's dwelling (instance 160) and Filaur's quests about it (459, 460).
 
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{RAID, alive, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::combat::target::{current, is_targetable};
 use crate::game_loop::helpers::instance_of;
@@ -11,6 +7,9 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::npc::walkers::walker_tick;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, give_quest, new_day, npc_here, raid, strike, talk_page,
+};
 
 const SCRIPT: &str = "TeredorWarzone";
 const FILAUR: i32 = 30535;
@@ -26,7 +25,7 @@ const FRAGMENT: i32 = 17735;
 const Q459: &str = "Q00459_TheVillainOfTheUndergroundMineTeredor";
 const Q460: &str = "Q00460_PreciousResearchMaterial";
 
-/// The party of seven in front of Filaur, in through his page.
+/// The party of seven in front of Filaur, in through his talk_page.
 pub(super) fn enter(world: &mut World) -> i32 {
     let filaur = npc_here(world, FILAUR);
     event(world, filaur, SCRIPT, "enterInstance");
@@ -78,12 +77,12 @@ fn teredor_and_q459() {
     event(&mut world, filaur, SCRIPT, "checkConditions");
     assert!(any_html(&mut rx).contains("Elder Filaur is awesome!!"));
     set_level(&mut world, PLAYER, 84);
-    assert!(page(&mut world, &mut rx, filaur, Q459).contains("85+"));
+    assert!(talk_page(&mut world, &mut rx, filaur, Q459).contains("85+"));
     set_level(&mut world, PLAYER, 85);
     talk(&mut world, filaur, Q459);
     event(&mut world, filaur, Q459, "30535-05.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q459), Some(1));
-    assert!(page(&mut world, &mut rx, filaur, Q459).contains("gather allies"));
+    assert!(talk_page(&mut world, &mut rx, filaur, Q459).contains("gather allies"));
     give_quest(&mut world, RAID[6], Q459, "1");
 
     let id = enter(&mut world);
@@ -148,11 +147,11 @@ fn teredor_and_q459() {
     talk(&mut world, filaur, Q459);
     assert_eq!(item_count(&world, PLAYER, PROOF), 6);
     for _ in 0..2 {
-        let again = page(&mut world, &mut rx, filaur, Q459);
+        let again = talk_page(&mut world, &mut rx, filaur, Q459);
         assert!(again.contains("once a day"), "F230: {again}");
     }
     new_day(&mut world, Q459);
-    assert!(page(&mut world, &mut rx, filaur, Q459).contains("Vicious one"));
+    assert!(talk_page(&mut world, &mut rx, filaur, Q459).contains("Vicious one"));
 }
 
 #[test]
@@ -260,7 +259,7 @@ fn the_eggs_of_teredor_and_q460() {
     game_loop::space::instances::exit(&mut world, PLAYER);
     appear(&mut world);
     let filaur = npc_here(&mut world, FILAUR);
-    assert!(page(&mut world, &mut rx, filaur, Q460).contains("What's that you're holding"));
+    assert!(talk_page(&mut world, &mut rx, filaur, Q460).contains("What's that you're holding"));
     event(&mut world, filaur, Q460, "30535-02.html");
     assert_eq!(item_count(&world, PLAYER, PROOF), 3);
     assert_eq!(item_count(&world, PLAYER, FRAGMENT), 0);

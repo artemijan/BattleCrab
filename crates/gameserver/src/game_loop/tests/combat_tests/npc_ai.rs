@@ -237,7 +237,7 @@ fn on_spawn_hook_fires_for_registered_npcs() {
             .get_component::<model::npc::Npc>(&oid)
             .map(|n| n.script_value)
     };
-    let mut line = crate::game_loop::tests::npc_tests::spawn_line(40001);
+    let mut line = crate::game_loop::testutils::spawn_line(40001);
     line.loc = Some(data::spawn_data::FixedLoc {
         x: 30,
         y: 0,
@@ -249,9 +249,7 @@ fn on_spawn_hook_fires_for_registered_npcs() {
         .data
         .spawn_data
         .spawns
-        .push(crate::game_loop::tests::npc_tests::spawn_line_template(
-            line,
-        ));
+        .push(crate::game_loop::testutils::spawn_line_template(line));
 
     let oid = npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     assert_eq!(stamp(&world, oid), Some(7), "a spawn line");

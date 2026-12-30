@@ -2,7 +2,6 @@
 //! equipment-slot checks, and the GM's click on another player's item.
 
 use super::*;
-use crate::game_loop::tests::skill_shield_tests::gear;
 use data::item_data::kinds::{ActionType, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::item_data::{SLOT_DECO, SLOT_R_HAND};

@@ -3,6 +3,7 @@
 //! SeeThroughSilentMove, Valakas's target choice and the Frintezza song roll.
 
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, RAID, raid, strike};
 
 // --- Balok and Teredor ---
 
@@ -11,7 +12,6 @@ use super::*;
 #[test]
 fn balok_drains_a_warden_only_once() {
     use super::balok_tests::{balok, inside, next_warden};
-    use super::tauti_tests::strike;
     let (mut world, _rx, id) = inside();
     let balok = balok(&mut world, id);
     strike(&mut world, balok, 0.84);
@@ -42,7 +42,6 @@ fn balok_drains_a_warden_only_once() {
 /// in the first band, and only 59 % sends him off the second time.
 #[test]
 fn teredor_sixty_percent_is_still_the_first_band() {
-    use super::tauti_tests::{RAID, alive, raid, strike};
     use super::teredor_tests::{clear, enter, walk_in};
     use crate::game_loop::combat::target::is_targetable;
     let (mut world, _rx, _) = raid();
@@ -76,8 +75,6 @@ fn teredor_sixty_percent_is_still_the_first_band() {
 /// The far poison is rolled on every blow, the one that sends him off too.
 #[test]
 fn teredor_far_poison_on_the_blow_that_sends_him_off() {
-    use super::talking_island_tests::PLAYER;
-    use super::tauti_tests::{RAID, alive, raid, strike};
     use super::teredor_tests::{clear, enter, walk_in};
     use crate::game_loop::combat::target::is_targetable;
     use crate::game_loop::space::position::{pos_of, set_position};
@@ -115,7 +112,7 @@ fn teredor_far_poison_on_the_blow_that_sends_him_off() {
 fn energy_seeds_early_close_drops_the_pending_end() {
     use crate::game_loop::upkeep::global_vars;
     use crate::scripts::ai::others::energy_seeds;
-    let (mut world, _rx) = super::talking_island_tests::ti_world(95);
+    let (mut world, _rx) = crate::game_loop::testutils::story::ti_world(95);
     world.cfg.gracia_seeds.stage_2_minutes = 1;
     energy_seeds::start(&mut world);
     energy_seeds::set_sod_state(&mut world, 2);
@@ -137,7 +134,7 @@ fn energy_seeds_early_close_drops_the_pending_end() {
 fn energy_seeds_an_expired_open_seed_starts_closed() {
     use crate::game_loop::upkeep::global_vars;
     use crate::scripts::ai::others::energy_seeds;
-    let (mut world, _rx) = super::talking_island_tests::ti_world(95);
+    let (mut world, _rx) = crate::game_loop::testutils::story::ti_world(95);
     global_vars::set(&mut world, "SoDState", 2);
     global_vars::set(&mut world, "SoDLSCDate", 0);
     global_vars::set(&mut world, energy_seeds::TIAT_KILLS_VAR, 10);
@@ -166,8 +163,8 @@ fn anakim_escort_turns_on_a_healer() {
     let boss = to_the_boss(&mut world, case, gate);
     let escort_id = case.escort[0].0;
     let escort = living(&world, escort_id)[0];
-    let healer = super::tauti_tests::RAID[5];
-    let other = super::tauti_tests::RAID[6];
+    let healer = crate::game_loop::testutils::story::RAID[5];
+    let other = crate::game_loop::testutils::story::RAID[6];
     let see = |world: &mut World, target: i32, roll: i32| {
         world.clear_forced_rolls();
         world
@@ -209,8 +206,8 @@ fn lilith_escort_turns_on_a_healer() {
     to_the_boss(&mut world, case, gate);
     let escort_id = case.escort[1].0;
     let escort = living(&world, escort_id)[0];
-    let healer = super::tauti_tests::RAID[5];
-    let other = super::tauti_tests::RAID[6];
+    let healer = crate::game_loop::testutils::story::RAID[5];
+    let other = crate::game_loop::testutils::story::RAID[6];
     world
         .objects
         .add_components(&escort, TargetRef(Some(other)));
@@ -265,19 +262,19 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
     super::helios_tests::hold_court(&mut world);
     // The raid steps back out of his aggro range (1000), within his reach.
     let (x, y, z) = crate::game_loop::space::position::pos_of(&world, boss).unwrap();
-    for member in super::tauti_tests::RAID {
+    for member in crate::game_loop::testutils::story::RAID {
         let at = (x - 1500, y, z);
         crate::game_loop::space::position::set_position(&mut world, member, at);
         world.set_player_region(member, data::model::region::region_of(at.0, at.1, at.2));
     }
-    super::tauti_tests::strike(&mut world, boss, 0.9);
+    crate::game_loop::testutils::story::strike(&mut world, boss, 0.9);
     // Each blow is a chance roll per skill timer: wait, second by second, for
     // the first one (deterministic with the seed above).
     let struck = (0..60).any(|_| {
-        super::tauti_tests::strike(&mut world, boss, 0.9);
+        crate::game_loop::testutils::story::strike(&mut world, boss, 0.9);
         pass(&mut world, 1);
         world.objects.has_component::<Casting>(&boss)
-            || !super::tauti_tests::casts(&mut world, boss, None, 1).is_empty()
+            || !crate::game_loop::testutils::story::casts(&mut world, boss, None, 1).is_empty()
     });
     assert!(struck, "in the fight he strikes");
     world
@@ -286,7 +283,7 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
     pass(&mut world, 15);
     assert!(!world.objects.has_component::<Casting>(&boss));
     assert!(
-        super::tauti_tests::casts(&mut world, boss, None, 5).is_empty(),
+        crate::game_loop::testutils::story::casts(&mut world, boss, None, 5).is_empty(),
         "out of the fight the last spell's timer starts nothing"
     );
 }

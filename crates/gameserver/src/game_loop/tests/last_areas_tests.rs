@@ -1,10 +1,6 @@
 //! The Seed of Annihilation, the Enchanted Megaliths, the Atelia Fortress,
 //! Fantasy Isle, Venom and the last small areas. F257.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::strike;
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::{death::npc_do_die, minions, npc_id_of, spawn::spawn_npc_at};
@@ -13,6 +9,9 @@ use crate::game_loop::quests::{self, timers};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::{effects::apply_skill_effects, skill_by_id};
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{
+    PLAYER, SPOT, npc_here, open_chat, strike, ti_world, unhurt_world,
+};
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::{
     ai::areas::area_scenes, ai::areas::fantasy_isle,
@@ -24,16 +23,6 @@ use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
-
-pub(crate) fn world_of(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
-    (world, rx)
-}
 
 fn alive(world: &World, id: i32) -> Vec<i32> {
     let all = world.npcs_with_id(id).iter().copied();
@@ -57,7 +46,7 @@ fn hates(world: &World, npc: i32, whom: i32) -> bool {
 
 #[test]
 fn the_energies_of_the_seed_change_places() {
-    let (mut world, _rx) = world_of(85);
+    let (mut world, _rx) = unhurt_world(85);
     seed_of_annihilation::start(&mut world);
     let furnaces = alive(&world, 18928);
     assert_eq!(furnaces.len(), 6);
@@ -115,7 +104,7 @@ fn the_energies_of_the_seed_change_places() {
 
 #[test]
 fn the_seed_has_its_escorts_ways_and_bomona() {
-    let (mut world, mut rx) = world_of(85);
+    let (mut world, mut rx) = unhurt_world(85);
     for elite in [22750, 22757, 22763] {
         let elite = npc_here(&mut world, elite);
         assert_eq!(minions::live_pack(&world, elite).len(), 3);
@@ -161,7 +150,7 @@ fn collect(world: &mut World, maguen: i32) -> i32 {
 
 #[test]
 fn nemo_lends_a_maguen_for_a_trial() {
-    let (mut world, mut rx) = world_of(85);
+    let (mut world, mut rx) = unhurt_world(85);
     // The colour and the plasma's landing are rolled: seeded (unseeded, the
     // plasma missed now and then under load).
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
@@ -196,7 +185,7 @@ fn plasmas_become_powers_or_explode() {
         (vec![(1, 1), (2, 1)], false),
         (vec![(1, 2)], true),
     ] {
-        let (mut world, mut rx) = world_of(85);
+        let (mut world, mut rx) = unhurt_world(85);
         // The Maguen's colour and its plasma rolls are random; a fixed seed
         // keeps the draw the same every run.
         *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
@@ -235,7 +224,7 @@ fn plasmas_become_powers_or_explode() {
 
 #[test]
 fn the_megaliths_go_from_stage_to_stage() {
-    let (mut world, mut rx) = world_of(99);
+    let (mut world, mut rx) = unhurt_world(99);
     enchanted_megaliths::start(&mut world);
     let guards = alive(&world, 23363).len();
     assert!(guards > 0);
@@ -289,7 +278,7 @@ fn the_megaliths_go_from_stage_to_stage() {
 
 #[test]
 fn the_strongholds_are_taken_and_held() {
-    let (mut world, mut rx) = world_of(101);
+    let (mut world, mut rx) = unhurt_world(101);
     for (infuser, at, people, device) in [
         (23537, (-45_673, 59_241, -2904), &[34059, 34063][..], 46146),
         (23537, (-41_839, 50_506, -2032), &[34060, 34064], 46147),
@@ -318,7 +307,7 @@ fn the_strongholds_are_taken_and_held() {
         let beside = pos_of(&world, who).unwrap();
         stand(&mut world, PLAYER, beside);
         drain(&mut rx);
-        first_talk(&mut world, who);
+        open_chat(&mut world, who);
         let button = format!("give_tp_st_{}", device - 46145);
         assert!(any_html(&mut rx).contains(&button));
         for _ in 0..2 {
@@ -332,7 +321,7 @@ fn the_strongholds_are_taken_and_held() {
 
 #[test]
 fn the_commanders_of_the_atelia_fortress() {
-    let (mut world, mut rx) = world_of(101);
+    let (mut world, mut rx) = unhurt_world(101);
     let burnstein = npc_here(&mut world, 23587);
     assert_eq!(alive(&world, 23589).len(), 18);
     npc_do_die(&mut world, burnstein, PLAYER);
@@ -372,7 +361,7 @@ fn the_commanders_of_the_atelia_fortress() {
 
 #[test]
 fn the_parade_walks_and_goes() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     stand(&mut world, PLAYER, (-54_860, -57_400, -2015));
     timers::add(&mut world, "Parade", "START", 0, 0, 0, false);
     pass(&mut world, 2);
@@ -390,7 +379,7 @@ fn the_parade_walks_and_goes() {
 
 #[test]
 fn the_evening_with_leyla_mira() {
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     stand(&mut world, PLAYER, (-56_600, -56_400, -2008));
     timers::add(&mut world, "TalentShow", "Start", 0, 0, 0, false);
     let mut heard = Vec::new();
@@ -414,7 +403,7 @@ fn the_evening_with_leyla_mira() {
 
 #[test]
 fn venom_breaks_out_during_the_siege() {
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     let mut siege = data::model::siege::Siege::new(8);
     siege.control_tower_count = 5;
     world.sieges.insert(8, siege);
@@ -471,7 +460,7 @@ fn venom_breaks_out_during_the_siege() {
 
 #[test]
 fn the_dark_water_dragon_and_the_kindred() {
-    let (mut world, _rx) = world_of(83);
+    let (mut world, _rx) = unhurt_world(83);
     let dragon = npc_here(&mut world, 22267);
     let shades = |world: &World| alive(world, 22268).len() + alive(world, 22269).len();
     for (ratio, expected) in [(0.9, 5), (0.8, 5), (0.4, 10), (0.3, 10)] {
@@ -498,7 +487,7 @@ fn the_dark_water_dragon_and_the_kindred() {
 #[test]
 fn the_succubi_speak() {
     for succubus in [23185, 23191, 23192, 23197, 23198] {
-        let (mut world, mut rx) = world_of(83);
+        let (mut world, mut rx) = unhurt_world(83);
         let npc = npc_here(&mut world, succubus);
         let spoke = |rx: &mut Rx| {
             let out = drain(rx);
@@ -520,7 +509,7 @@ fn the_succubi_speak() {
 
 #[test]
 fn theorn_pays_or_does_not() {
-    let (mut world, mut rx) = world_of(99);
+    let (mut world, mut rx) = unhurt_world(99);
     let theorn = npc_here(&mut world, 33897);
     let sp = |world: &World| world.player(PLAYER).sp;
     event(&mut world, theorn, "Theorn", "light_1");
@@ -552,11 +541,11 @@ fn theorn_pays_or_does_not() {
 
 #[test]
 fn rignos_lailly_and_the_portals() {
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     let rignos = npc_here(&mut world, 32349);
     let mut page = |world: &mut World, npc: i32| {
         drain(&mut rx);
-        first_talk(world, npc);
+        open_chat(world, npc);
         any_html(&mut rx)
     };
     let free = page(&mut world, rignos);
@@ -590,7 +579,7 @@ fn lindvior_flies_from_tuesday_to_friday() {
     for (now, days) in [(0, 0), (at, 1), (day, 1), (day + at, 5), (2 * day, 5)] {
         assert_eq!(area_scenes::next_visit_for_test(now), days * day + at);
     }
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     for id in [18669, 32552, 32559] {
         npc_here(&mut world, id);
     }

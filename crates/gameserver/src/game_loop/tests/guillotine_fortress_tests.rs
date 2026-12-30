@@ -1,16 +1,12 @@
 //! The Guillotine Fortress: its monsters' shields and proofs, and quests 751
 //! and 10377–10380.
 
-use super::ai_others_tests::first_talk;
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::isle_of_souls_tests::kill_rolling;
-use super::kimerian_apherus_tests::affected;
-use super::level_74_to_79_tests::kill_until;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, complete, kill, kill_rolling, kill_until, mate_on, new_day, npc_here, open_chat,
+    talk_page, ti_world,
+};
 
 const ENDRIGO: i32 = 30632;
 const RODERIK: i32 = 30631;
@@ -59,7 +55,7 @@ fn q10377_the_three_tombstones() {
     );
 
     drain(&mut rx);
-    first_talk(&mut world, crook);
+    open_chat(&mut world, crook);
     assert!(any_html(&mut rx).contains("tombstone of the criminal Crook"));
     assert_eq!(
         quest_cond(&world, PLAYER, Q10377),
@@ -67,7 +63,7 @@ fn q10377_the_three_tombstones() {
         "Houpon's first"
     );
     for (stone, step) in [(houpon, 4), (crook, 5), (guillotine, 6)] {
-        first_talk(&mut world, stone);
+        open_chat(&mut world, stone);
         assert_eq!(quest_cond(&world, PLAYER, Q10377), Some(step));
     }
     event(&mut world, harlan, Q10377, "hitsran_q10377_03.html");
@@ -120,7 +116,9 @@ fn q10378_weeding_work() {
 fn q10379_and_q10380_endrigos_hunts() {
     let (mut world, mut rx) = ti_world(95);
     let endrigo = npc_here(&mut world, ENDRIGO);
-    assert!(page(&mut world, &mut rx, endrigo, Q10379).contains("The Invaded Execution Grounds"));
+    assert!(
+        talk_page(&mut world, &mut rx, endrigo, Q10379).contains("The Invaded Execution Grounds")
+    );
     complete(&mut world, Q10377);
 
     talk(&mut world, endrigo, Q10379);
@@ -185,11 +183,11 @@ fn q751_liberating_the_spirits() {
     assert_eq!(quest_cond(&world, PLAYER, Q751), Some(2));
     event(&mut world, roderik, Q751, "30631-5.html");
     assert!(quest_completed(&world, PLAYER, Q751));
-    assert!(page(&mut world, &mut rx, roderik, Q751).contains("once a day"));
+    assert!(talk_page(&mut world, &mut rx, roderik, Q751).contains("once a day"));
     // A reward works the level out again from the exp.
     set_level(&mut world, PLAYER, 95);
     new_day(&mut world, Q751);
-    assert!(page(&mut world, &mut rx, roderik, Q751).contains("30631-1.htm"));
+    assert!(talk_page(&mut world, &mut rx, roderik, Q751).contains("30631-1.htm"));
 }
 
 /// The shield goes up at the first blow and breaks at 85%, with one word of

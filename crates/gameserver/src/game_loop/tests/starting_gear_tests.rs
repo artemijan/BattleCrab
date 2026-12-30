@@ -8,28 +8,6 @@ use data::item_data::template::ItemTemplate;
 use data::item_data::{SLOT_CHEST, SLOT_LR_EAR, SLOT_R_HAND};
 use data::model::inventory::PaperdollSlot as Slot;
 
-/// Run `load` on a throwaway datapack root (ending in `/`, as the loaders
-/// expect) that holds just `files`, each a path below the root and its text.
-/// For the loaders that read one fixed file; `effect_scope_tests::
-/// with_datapack_file` serves those that scan a folder.
-pub(super) fn with_datapack_files<T>(files: &[(&str, &str)], load: impl FnOnce(&str) -> T) -> T {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let root = std::env::temp_dir().join(format!(
-        "l2r_datapack_{}_{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    for (path, text) in files {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    }
-    let out = load(&format!("{}/", root.display()));
-    let _ = std::fs::remove_dir_all(root);
-    out
-}
-
 /// A line marked `equipped` is worn in its own slot, the second of a pair in the
 /// other one; every other line lies in the bag, and so does the adena. Each
 /// class has its own list.

@@ -1,9 +1,8 @@
 //! Round 7 of the parity audit, quests batch 2: levels 76–84.
 
-use super::super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::super::tauti_tests::give_quest;
 use super::*;
 use crate::game_loop::space::position::set_position;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, ti_world};
 use network::server_packets::quest_sounds;
 
 const A_Q764: &str = "Q00764_WeakeningTheVarkaSilenosForces";

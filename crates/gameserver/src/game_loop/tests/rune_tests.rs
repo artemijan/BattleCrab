@@ -2,8 +2,8 @@
 //! (470), Waiting for the Summer (474), Into the Flame (618) and Heart in
 //! Search of Power (627).
 
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 
 const Q15: &str = "Q00015_SweetWhispers";
 const Q470: &str = "Q00470_DivinityProtector";
@@ -151,7 +151,7 @@ const HIERARCH: i32 = 31517;
 fn q17_and_q16_the_altars() {
     let (mut world, mut rx) = ti_world(61);
     let hierarch = npc_here(&mut world, HIERARCH);
-    super::talking_island_tests::complete(&mut world, Q15);
+    crate::game_loop::testutils::story::complete(&mut world, Q15);
     talk(&mut world, hierarch, Q17);
     event(&mut world, hierarch, Q17, "31517-03.htm");
     event(&mut world, hierarch, Q17, "31517-03.htm");

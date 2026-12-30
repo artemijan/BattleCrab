@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::space::position;
+use crate::game_loop::testutils::story::open_chat;
 
 const PLAYER: i32 = 7601;
 const SPOT: (i32, i32, i32) = (43000, -47700, -792);
@@ -91,10 +92,6 @@ fn aden_reconstructor_calls_for_donations() {
     assert!(says(&drain(&mut rx), 1811314));
     advance_ticks(&mut world, 10);
     assert!(says(&drain(&mut rx), 1811315));
-}
-
-pub(super) fn first_talk(world: &mut World, npc: i32) {
-    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Chat 0")));
 }
 
 fn count_of(world: &World, item_id: i32) -> i64 {
@@ -189,7 +186,7 @@ fn the_proclaimer_greets_and_blesses() {
     world.clans.get_mut(&77).unwrap().castle_id = 8;
     let proclaimer = npc_here(&mut world, 36616);
     drain(&mut rx);
-    first_talk(&mut world, proclaimer);
+    open_chat(&mut world, proclaimer);
     let out = drain(&mut rx);
     assert!(says(&out, 1300172), "the whisper");
     let html = out
@@ -211,7 +208,7 @@ fn the_proclaimer_greets_and_blesses() {
     world.castles[0].side = data::model::castle::CastleSide::Dark;
     world.player_mut(PLAYER).clan_id = 77;
     drain(&mut rx);
-    first_talk(&mut world, proclaimer);
+    open_chat(&mut world, proclaimer);
     let out = drain(&mut rx);
     assert!(!says(&out, 1300172), "no whisper for the Dark side");
 }
@@ -222,7 +219,7 @@ fn first_talk_html(
     npc: i32,
 ) -> String {
     drain(rx);
-    first_talk(world, npc);
+    open_chat(world, npc);
     any_html(rx)
 }
 

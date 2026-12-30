@@ -1,12 +1,10 @@
 //! The Seed of Hellfire's dailies (754–756), Sizrak's trade (782) and the
 //! second audience with Tauti (10705).
 
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::level_74_to_79_tests::kill_until;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, complete, kill, kill_until, mate_on, new_day, npc_here, talk_page, ti_world,
+};
 use data::model::components::social::Quests;
 
 const SIZRAK: i32 = 33669;
@@ -47,9 +45,9 @@ fn q754_assisting_the_rebel_forces() {
     assert_eq!(item_count(&world, PLAYER, 34909), 1);
     assert_eq!(item_count(&world, PLAYER, 35549), 1);
     set_level(&mut world, PLAYER, 97);
-    assert!(page(&mut world, &mut rx, sizrak, Q754).contains("Come back tomorrow"));
+    assert!(talk_page(&mut world, &mut rx, sizrak, Q754).contains("Come back tomorrow"));
     new_day(&mut world, Q754);
-    assert!(page(&mut world, &mut rx, sizrak, Q754).contains("sofa_sizraku_q0754_03.html"));
+    assert!(talk_page(&mut world, &mut rx, sizrak, Q754).contains("sofa_sizraku_q0754_03.html"));
     event(&mut world, sizrak, Q754, "quest_accpted.htm");
     kill(&mut world, 23224);
     assert_eq!(quest_cond(&world, PLAYER, Q754), Some(1), "and counts anew");
@@ -63,7 +61,7 @@ fn q755_in_need_of_petras() {
     talk(&mut world, aku, Q755);
     event(&mut world, aku, Q755, "sofa_aku_q0755_04.html");
     give_item(&mut world, PLAYER, 990_001, PETRA, 49);
-    assert!(page(&mut world, &mut rx, minion, Q755).contains("enough"));
+    assert!(talk_page(&mut world, &mut rx, minion, Q755).contains("enough"));
     kill_until(&mut world, Q755, 23229, 1);
     assert_eq!(quest_cond(&world, PLAYER, Q755), Some(2));
     give_item(&mut world, PLAYER, 990_002, PETRA, 7);
@@ -72,9 +70,9 @@ fn q755_in_need_of_petras() {
     assert_eq!(item_count(&world, PLAYER, PETRA), 7);
     assert_eq!(item_count(&world, PLAYER, 35550), 1);
     set_level(&mut world, PLAYER, 97);
-    assert!(page(&mut world, &mut rx, aku, Q755).contains("tomorrow"));
+    assert!(talk_page(&mut world, &mut rx, aku, Q755).contains("tomorrow"));
     new_day(&mut world, Q755);
-    assert!(page(&mut world, &mut rx, aku, Q755).contains("sofa_aku_q0755_03.html"));
+    assert!(talk_page(&mut world, &mut rx, aku, Q755).contains("sofa_aku_q0755_03.html"));
 }
 
 /// A Lesser Zahak's petra, one to each of the party, and Aku's Mark for it.
@@ -102,7 +100,7 @@ fn q756_top_quality_petra() {
     click(&mut world);
     assert_eq!(quest_cond(&world, PLAYER, Q756), Some(1));
     assert_eq!(item_count(&world, PLAYER, ZAHAKS_PETRA), 0);
-    assert!(page(&mut world, &mut rx, aku, Q756).contains("delightful"));
+    assert!(talk_page(&mut world, &mut rx, aku, Q756).contains("delightful"));
     event(&mut world, aku, Q756, "sofa_aku_q0756_02.html");
     event(&mut world, aku, Q756, "sofa_aku_q0756_02.html");
     assert!(quest_completed(&world, PLAYER, Q756));
@@ -146,7 +144,7 @@ fn q782_utilize_the_darkness() {
     assert_eq!(item_count(&world, PLAYER, PETRA), 100);
     assert_eq!(item_count(&world, PLAYER, 34976), 0);
     set_level(&mut world, PLAYER, 97);
-    assert!(page(&mut world, &mut rx, sizrak, Q782).contains("sofa_sizraku_q0782_03.htm"));
+    assert!(talk_page(&mut world, &mut rx, sizrak, Q782).contains("sofa_sizraku_q0782_03.htm"));
 }
 
 /// A bottle for another audience, which pays a bottle and no adena.
@@ -155,10 +153,10 @@ fn q10705_bottle_of_tautis_soul() {
     let (mut world, mut rx) = ti_world(97);
     let fergason = npc_here(&mut world, FERGASON);
     complete(&mut world, Q10383);
-    assert!(page(&mut world, &mut rx, fergason, Q10705).contains("An Audience With Tauti"));
+    assert!(talk_page(&mut world, &mut rx, fergason, Q10705).contains("An Audience With Tauti"));
     complete(&mut world, Q10384);
     give_item(&mut world, PLAYER, 990_001, 35295, 1);
-    assert!(page(&mut world, &mut rx, fergason, Q10705).contains("33681-02.html"));
+    assert!(talk_page(&mut world, &mut rx, fergason, Q10705).contains("33681-02.html"));
     drain(&mut rx);
     event(&mut world, fergason, Q10705, "33681-05.html");
     assert!(any_html(&mut rx).contains("33681-06.html"), "F227");

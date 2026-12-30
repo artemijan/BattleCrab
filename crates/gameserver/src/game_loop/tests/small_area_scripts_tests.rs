@@ -1,14 +1,11 @@
 //! The small scripts of `ai/areas`: those with a page and a button, and the
 //! monsters with something of their own to do. F255.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
-
 use super::*;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, complete, npc_here, open_chat, ti_world};
 use data::model::components::combat::Immobilized;
 use data::model::components::player::AdminFlags;
 use data::model::npc::{AggroList, Npc};
@@ -66,7 +63,7 @@ fn the_devices_of_the_areas_lead_on() {
         // The Mithril crystal stands off its three spots here, where Java's
         // first talk answers no page (round 20); its buttons still lead on.
         if ![32864, 32640, 32652].contains(&npc) {
-            first_talk(&mut world, oid);
+            open_chat(&mut world, oid);
             assert!(!any_html(&mut rx).is_empty(), "{npc}");
         }
         event(&mut world, oid, script, button);

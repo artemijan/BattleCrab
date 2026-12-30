@@ -3,10 +3,10 @@
 //! button the pages offer, kills what the quest hunts, and must come out with
 //! the quest finished. [`STUCK`] names those it cannot finish, and why.
 
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::set_position;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, ti_world};
 use data::model::components::{player::LastFolkNpc, social::Quests};
 use data::model::quest::state;
 use rustc_hash::FxHashSet;

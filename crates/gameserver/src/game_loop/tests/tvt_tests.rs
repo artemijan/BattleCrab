@@ -711,7 +711,7 @@ fn the_schedule_is_read_from_the_config() {
     </event>"#;
     let path = "data/scripts/custom/events/TeamVsTeam/config.xml";
     let read = |files: &[(&str, &str)]| {
-        super::starting_gear_tests::with_datapack_files(files, tvt::load_schedule)
+        crate::game_loop::testutils::with_datapack_files(files, tvt::load_schedule)
     };
     assert_eq!(read(&[(path, xml)]), ["0 20 * * *", "30 21 * * 6"]);
     assert!(read(&[]).is_empty());

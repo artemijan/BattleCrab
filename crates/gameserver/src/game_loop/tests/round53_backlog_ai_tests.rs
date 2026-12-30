@@ -5,9 +5,9 @@
 //! Deterministic: rolls are seeded, no wall clock is read.
 
 use super::frintezza_tests::invul;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::combat::target;
+use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};

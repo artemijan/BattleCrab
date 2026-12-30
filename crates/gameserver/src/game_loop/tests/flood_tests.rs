@@ -5,18 +5,9 @@
 
 use super::*;
 use crate::game_loop::client::flood;
-use commons::config::PropertiesParser;
-use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use data::config::flood_protector::FloodAction;
 use data::model::punishment::{PunishmentAffect, PunishmentType};
 use network::client_packets::ex_opcodes as exop;
-
-/// Overwrite the world's flood config from an ini body, so a test sets exactly
-/// the keys it cares about and inherits Java's code defaults for the rest.
-pub(crate) fn set_flood_config(world: &mut World, ini: &str) {
-    world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
-        &PropertiesParser::from_content("FloodProtector.ini", ini),
-    );
-}
 
 /// A long interval makes the window deterministic regardless of how fast the
 /// test runs: 6000 ticks = 10 minutes, so both packets land inside it.

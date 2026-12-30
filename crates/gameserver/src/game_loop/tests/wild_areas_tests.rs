@@ -1,16 +1,13 @@
 //! The outposts, the Sel Mahum camps, the wild areas, Nerva's prisons and the
 //! small scenes. F256.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::strike;
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, strike, ti_world};
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
 use data::model::npc::{AggroList, Npc};
@@ -62,7 +59,7 @@ fn the_outposts_serve_their_allies() {
         let keeper = npc_here(&mut world, gatekeeper);
         let mut page = |world: &mut World, npc: i32| {
             drain(&mut rx);
-            first_talk(world, npc);
+            open_chat(world, npc);
             any_html(&mut rx)
         };
         let stranger = page(&mut world, hierarch);

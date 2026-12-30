@@ -2,9 +2,9 @@
 //! reward button before the mission is done answers with Java's "not yet"
 //! page, and pays nothing.
 
-use super::penny_missions_tests::{PENNY, guild_points};
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
+use super::penny_missions_tests::PENNY;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, guild_points, npc_here, ti_world};
 
 /// Talks to Penny, takes `quest` with `start`, and clicks `reward` at once.
 fn reward_too_early(

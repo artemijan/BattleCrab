@@ -2,6 +2,7 @@
 //! no roll is left unpinned, no wall clock.
 
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 use data::model::movement::{GeoPath, MoveData};
 use network::server_packets::opcodes;
 
@@ -123,7 +124,6 @@ fn a_chase_already_in_reach_arrives_at_once() {
 /// took the kill gets no list, and the killer one.
 #[test]
 fn q493_kill_sends_the_log_list_to_the_killer_once() {
-    use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
     use data::model::components::social::Quests;
     const MATE: i32 = 29_401;
     const Q493: &str = "Q00493_KickingOutUnwelcomeGuests";
@@ -144,7 +144,7 @@ fn q493_kill_sends_the_log_list_to_the_killer_once() {
     qs.state = model::quest::state::STARTED;
     qs.vars.insert("cond".into(), "1".into());
     world.objects.add_components(&MATE, quests);
-    super::affect_tests::put_in_party(&mut world, PLAYER, MATE);
+    crate::game_loop::testutils::put_in_party(&mut world, PLAYER, MATE);
     drain(&mut rx);
     drain(&mut mate_rx);
 

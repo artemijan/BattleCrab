@@ -1,11 +1,9 @@
 //! Round 22 parity: quests batch 12 — Dimensional Warp, Annihilated Plains,
 //! Embryo, Teredor.
 
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
 use crate::game_loop::quests::dispatch::notify_kill;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, talk_page, ti_world};
 
 const Q459: &str = "Q00459_TheVillainOfTheUndergroundMineTeredor";
 const Q460: &str = "Q00460_PreciousResearchMaterial";
@@ -37,13 +35,13 @@ fn q460_filaur_wants_the_twenty_fragments() {
     give_quest(&mut world, PLAYER, Q460, "2");
     let filaur = npc_here(&mut world, FILAUR);
     give_item(&mut world, PLAYER, 990_001, TEREDOR_EGG_FRAGMENT, 19);
-    assert!(!page(&mut world, &mut rx, filaur, Q460).contains("What's that you're holding"));
+    assert!(!talk_page(&mut world, &mut rx, filaur, Q460).contains("What's that you're holding"));
     event(&mut world, filaur, Q460, "30535-02.html");
     assert_eq!(item_count(&world, PLAYER, PROOF_OF_FIDELITY), 0);
     assert_eq!(quest_cond(&world, PLAYER, Q460), Some(2));
 
     give_item(&mut world, PLAYER, 990_002, TEREDOR_EGG_FRAGMENT, 1);
-    assert!(page(&mut world, &mut rx, filaur, Q460).contains("What's that you're holding"));
+    assert!(talk_page(&mut world, &mut rx, filaur, Q460).contains("What's that you're holding"));
     event(&mut world, filaur, Q460, "30535-02.html");
     assert_eq!(item_count(&world, PLAYER, PROOF_OF_FIDELITY), 3);
     assert_eq!(item_count(&world, PLAYER, TEREDOR_EGG_FRAGMENT), 0);

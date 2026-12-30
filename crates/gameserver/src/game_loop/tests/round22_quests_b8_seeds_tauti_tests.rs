@@ -1,8 +1,8 @@
 //! Round 22 parity: quests batch 8 (Seeds, Guillotine Fortress, Tauti, the
 //! soul bottles).
 
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
 use data::model::components::player::LastFolkNpc;
 use data::model::components::social::Quests;
 use data::model::quest::{QuestState, state};

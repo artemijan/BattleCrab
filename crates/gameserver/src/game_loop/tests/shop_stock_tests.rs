@@ -56,7 +56,7 @@ fn stock_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     }
     let file = format!("{}/{LIST}.xml", data::buy_list_data::BUYLISTS_DIR);
     world.data.buy_lists =
-        super::starting_gear_tests::with_datapack_files(&[(file.as_str(), LIST_XML)], |root| {
+        crate::game_loop::testutils::with_datapack_files(&[(file.as_str(), LIST_XML)], |root| {
             BuyListData::load_from(root, &world.data.item_data, true, true)
         })
         .into();

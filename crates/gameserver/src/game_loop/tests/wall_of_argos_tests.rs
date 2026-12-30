@@ -3,10 +3,8 @@
 //! line (10795–10797); and the Goddard-side dailies and repeatables (476,
 //! 485, 621, 763).
 
-use super::fields_of_massacre_tests::letter;
-use super::forsaken_plains_tests::stand_at;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
 
 const Q10414: &str = "Q10414_KekropusLetterWithCourage";
 const Q10415: &str = "Q10415_KekropusLetterWithWisdom";

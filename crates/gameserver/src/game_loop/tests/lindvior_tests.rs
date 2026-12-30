@@ -1,8 +1,5 @@
 //! Lindvior at the Altar of Sacrifice, Kato Sicanus, and quest 10453.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here};
-use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::{in_zone, is_dead};
 use crate::game_loop::npc::bosses::grand_boss;
@@ -10,6 +7,9 @@ use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR as LAIR}
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, SPOT, appear, give_quest, npc_here, open_chat, raid, strike,
+};
 use data::model::components::player::AdminFlags;
 
 const SCRIPT: &str = "Lindvior";
@@ -166,12 +166,12 @@ fn a_generator_lost_is_the_fight_lost() {
     let generators = to_generators(&mut world, kato);
     let at = pos_of(&world, generators[0]).unwrap();
     set_position(&mut world, PLAYER, at);
-    first_talk(&mut world, generators[0]);
+    open_chat(&mut world, generators[0]);
     assert!(any_html(&mut rx).contains("stage_1_activate_generator"));
     activate(&mut world, &generators[..3]);
     activate(&mut world, &generators[..3]);
     set_position(&mut world, PLAYER, at);
-    first_talk(&mut world, generators[0]);
+    open_chat(&mut world, generators[0]);
     assert!(!any_html(&mut rx).contains("stage_1_activate_generator"));
     let invul = |world: &World, oid: i32| {
         let flags = world.objects.get_component::<AdminFlags>(&oid);

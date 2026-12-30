@@ -356,7 +356,7 @@ fn an_action_row_binds_the_skill_its_handler_names() {
         <action id="72" handler="SocialAction" option="9703" />
         <action id="73" handler="ServitorSkillUse" />
     </list>"#;
-    let data = crate::game_loop::tests::starting_gear_tests::with_datapack_files(
+    let data = crate::game_loop::testutils::with_datapack_files(
         &[(data::action_data::ACTION_DATA_FILE, rows)],
         data::ActionData::load_from,
     );

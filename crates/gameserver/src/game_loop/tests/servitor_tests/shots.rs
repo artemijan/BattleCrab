@@ -635,7 +635,7 @@ fn a_servitors_shot_bonus_ignores_its_owners_weapon() {
     world
         .data
         .item_data
-        .insert_for_test(super::skill_shield_tests::gear(
+        .insert_for_test(crate::game_loop::testutils::gear(
             SWORD,
             ItemKind::Weapon,
             SLOT_R_HAND,

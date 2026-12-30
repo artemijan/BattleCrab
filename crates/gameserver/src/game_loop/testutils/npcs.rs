@@ -315,3 +315,38 @@ pub(crate) fn slay(world: &mut World, player: i32, npc: i32) {
 pub(crate) fn hit(world: &mut World, player: i32, npc: i32) {
     combat::npc_receive_damage(world, npc, player, 1.0, combat::DamageHit::default());
 }
+
+pub(crate) fn spawn_line(npc_id: i32) -> data::spawn_data::NpcSpawnDef {
+    data::spawn_data::NpcSpawnDef {
+        npc_id,
+        count: 1,
+        loc: None,
+        respawn_secs: 60,
+        respawn_random_secs: 0,
+        chase_range: 0,
+        db_save: false,
+        locations: Vec::new(),
+        minions: Vec::new(),
+        parameters: Default::default(),
+    }
+}
+
+pub(crate) fn spawn_line_template(
+    def: data::spawn_data::NpcSpawnDef,
+) -> data::spawn_data::SpawnTemplate {
+    data::spawn_data::SpawnTemplate {
+        file: "test/lines.xml".to_string(),
+        name: None,
+        ai: None,
+        parameters: Default::default(),
+        territories: Vec::new(),
+        banned_territories: Vec::new(),
+        groups: vec![data::spawn_data::SpawnGroup {
+            name: None,
+            spawn_by_default: true,
+            territories: Vec::new(),
+            banned_territories: Vec::new(),
+            npcs: vec![def],
+        }],
+    }
+}

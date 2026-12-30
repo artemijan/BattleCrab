@@ -2,9 +2,8 @@
 //! Blacksmith's Soul.
 
 use super::ertheia_tests::npc_log_counts;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, complete, give_quest, kill, npc_here, ti_world};
 
 const Q10355: &str = "Q10355_BlacksmithsSoul1";
 const Q10282: &str = "Q10282_ToTheSeedOfAnnihilation";

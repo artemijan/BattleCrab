@@ -513,3 +513,10 @@ pub(crate) fn land(world: &mut World, caster: i32, target: i32, id: i32) {
     let skill = skill_by_id(world, id, 1).unwrap();
     effects::apply_skill_effects(world, caster, target, &skill);
 }
+
+pub(crate) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<data::model::components::skills::Buffs>(&oid)
+        .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
+}

@@ -1,9 +1,9 @@
 //! Temple Champion (137, 138) and Shadow Fox (139–141): Sylvain's two
 //! quests in Giran, then Mia, Kluck and Natools.
 
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
 
 const Q137: &str = "Q00137_TempleChampionPart1";
 const Q138: &str = "Q00138_TempleChampionPart2";
@@ -94,11 +94,11 @@ fn q143_angel_is_silent_after_the_message() {
     const Q143: &str = "Q00143_FallenAngelRequestOfDusk";
     let (mut world, mut rx) = ti_world(40);
     let angel = npc_here(&mut world, 32369);
-    super::tauti_tests::give_quest(&mut world, PLAYER, Q143, "3");
+    crate::game_loop::testutils::story::give_quest(&mut world, PLAYER, Q143, "3");
     drain(&mut rx);
     talk(&mut world, angel, Q143);
     assert!(any_html(&mut rx).contains("The angel looks lost"));
-    super::tauti_tests::give_quest(&mut world, PLAYER, Q143, "5");
+    crate::game_loop::testutils::story::give_quest(&mut world, PLAYER, Q143, "5");
     talk(&mut world, angel, Q143);
     let page = any_html(&mut rx);
     assert!(!page.is_empty());

@@ -1,8 +1,8 @@
 //! Two classic quests of the 50s: Hardin's More Than Meets the Eye (136)
 //! and Reva's Shrieks of Ghosts (371).
 
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 
 const Q136: &str = "Q00136_MoreThanMeetsTheEye";
 const Q371: &str = "Q00371_ShrieksOfGhosts";

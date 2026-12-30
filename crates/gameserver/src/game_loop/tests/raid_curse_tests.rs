@@ -323,12 +323,7 @@ fn raid_points_are_read_from_the_acquire_tag() {
             <acquire exp="1000" sp="100" />
         </npc>
     </list>"#;
-    let npcs = super::effect_scope_tests::with_datapack_file(
-        "raid_points",
-        NPCS_DIR,
-        xml,
-        NpcData::load_from,
-    );
+    let npcs = crate::game_loop::testutils::with_datapack_file(NPCS_DIR, xml, NpcData::load_from);
     assert_eq!(npcs.get(41_300).unwrap().raid_points, 321.5);
     assert_eq!(npcs.get(41_301).unwrap().raid_points, 0.0);
 }

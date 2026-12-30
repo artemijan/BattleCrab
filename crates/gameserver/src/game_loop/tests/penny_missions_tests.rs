@@ -1,10 +1,10 @@
 //! Penny's basic missions for the Adventure Guild (561–563) and the dailies
 //! they want (580–584).
 
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::level_80_tests::new_day;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, guild_points, kill, mate_on, new_day, npc_here, talk_page, ti_world,
+};
 
 pub(super) const PENNY: i32 = 34413;
 const LAPATHIA: i32 = 34414;
@@ -21,22 +21,6 @@ const Q581: &str = "Q00581_ThePurificationRitual";
 const Q582: &str = "Q00582_WashBloodWithBlood";
 const Q583: &str = "Q00583_MeaningOfSurvival";
 const Q584: &str = "Q00584_NeverSayGoodBye";
-
-pub(super) fn guild_points(world: &World) -> i32 {
-    game_loop::helpers::player_var_int(world, PLAYER, "ADVENTURE_GUILD", 0)
-}
-
-/// The page `quest` answers a talk with.
-pub(super) fn page(
-    world: &mut World,
-    rx: &mut UnboundedReceiver<bytes::Bytes>,
-    npc: i32,
-    quest: &str,
-) -> String {
-    drain(rx);
-    talk(world, npc, quest);
-    any_html(rx)
-}
 
 /// The player's level now. `set_level` leaves the exp behind, so the first
 /// reward would work the level out again from next to nothing.
@@ -110,7 +94,7 @@ fn q561_by_the_gatekeepers() {
         .find(|p| p[0] == server_packets::opcodes::TUTORIAL_SHOW_HTML)
         .expect("the factions help page");
     assert_eq!(help[1..5], 2i32.to_le_bytes(), "the large window");
-    assert!(page(&mut world, &mut rx, penny, Q561).contains("Gatekeeper Elisa"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q561).contains("Gatekeeper Elisa"));
     event(&mut world, milia, Q561, "30006-04.html");
     assert_eq!(quest_cond(&world, PLAYER, Q561), Some(2), "Elisa first");
     event(&mut world, elisa, Q561, "30848-04.html");
@@ -122,8 +106,8 @@ fn q561_by_the_gatekeepers() {
 
     talk(&mut world, hadel, Q561);
     assert_eq!(quest_cond(&world, PLAYER, Q561), Some(5));
-    assert!(page(&mut world, &mut rx, hadel, Q561).contains("Beyond the Memories"));
-    assert!(!page(&mut world, &mut rx, penny, Q561).contains("34413-07.html"));
+    assert!(talk_page(&mut world, &mut rx, hadel, Q561).contains("Beyond the Memories"));
+    assert!(!talk_page(&mut world, &mut rx, penny, Q561).contains("34413-07.html"));
     event(&mut world, penny, Q561, "34413-07.html");
     assert_eq!(guild_points(&world), 0);
     beyond_the_memories(&mut world, hadel);
@@ -156,7 +140,7 @@ fn q561_next_day() {
         talk(&mut world, hadel, Q561);
         assert_eq!(quest_cond(&world, PLAYER, Q561), Some(5));
         beyond_the_memories(&mut world, hadel);
-        assert!(page(&mut world, &mut rx, penny, Q561).contains("34413-07.html"));
+        assert!(talk_page(&mut world, &mut rx, penny, Q561).contains("34413-07.html"));
         event(&mut world, penny, Q561, "34413-07.html");
         assert_eq!(guild_points(&world), points);
         talk(&mut world, penny, Q561);
@@ -194,7 +178,7 @@ fn q580_door_and_party() {
 }
 
 /// 562 the long way, with Lapathia's two quests. F212: one scroll however
-/// often her page is opened, using it takes no more than it, and neither
+/// often her talk_page is opened, using it takes no more than it, and neither
 /// she nor the teleport device sets the quest back.
 #[test]
 fn q562_altar_of_evil() {
@@ -208,7 +192,7 @@ fn q562_altar_of_evil() {
     event(&mut world, penny, Q562, "34413-04.htm");
     event(&mut world, penny, Q562, "34413-09.html");
     assert_eq!(quest_cond(&world, PLAYER, Q562), Some(2));
-    assert!(page(&mut world, &mut rx, penny, Q562).contains("Gatekeeper Elise"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q562).contains("Gatekeeper Elise"));
     talk(&mut world, device, Q562);
     assert_eq!(quest_cond(&world, PLAYER, Q562), Some(2), "in order");
     event(&mut world, elisa, Q562, "30848-02.html");
@@ -275,20 +259,20 @@ fn q563_bloody_swampland() {
     assert_eq!(quest_cond(&world, PLAYER, Q563), Some(2), "yesterday's");
     event(&mut world, penny, Q563, "34413-06.html");
     assert_eq!(guild_points(&world), 0);
-    assert!(!page(&mut world, &mut rx, penny, Q563).contains("34413-06.html"));
+    assert!(!talk_page(&mut world, &mut rx, penny, Q563).contains("34413-06.html"));
     swampland_daily(&mut world, vollodos, VOLLODOS, Q583, &survival);
     talk(&mut world, vollodos, Q563);
     assert_eq!(quest_cond(&world, PLAYER, Q563), Some(2), "both of them");
     swampland_daily(&mut world, vollodos, VOLLODOS, Q584, &goodbye);
     talk(&mut world, vollodos, Q563);
     assert_eq!(quest_cond(&world, PLAYER, Q563), Some(3));
-    assert!(page(&mut world, &mut rx, penny, Q563).contains("34413-06.html"));
+    assert!(talk_page(&mut world, &mut rx, penny, Q563).contains("34413-06.html"));
     event(&mut world, penny, Q563, "34413-06.html");
     assert!(quest_completed(&world, PLAYER, Q563));
     assert_eq!(guild_points(&world), 220);
 }
 
-/// 581's window counts trophies and kills, its last page depends on Penny's
+/// 581's window counts trophies and kills, its last talk_page depends on Penny's
 /// mission, and its other button answers (F212). A finished mate is passed
 /// over.
 #[test]
@@ -317,18 +301,18 @@ fn q581_window_and_pages() {
         kill(&mut world, 23174);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q581), Some(2));
-    assert!(page(&mut world, &mut rx, lapathia, Q581).contains("34414-07.html"));
+    assert!(talk_page(&mut world, &mut rx, lapathia, Q581).contains("34414-07.html"));
     event(&mut world, lapathia, Q581, "34414-07.html");
     assert!(any_html(&mut rx).contains("wise decision"));
     set_level(&mut world, PLAYER, 85);
     let penny = npc_here(&mut world, PENNY);
     talk(&mut world, penny, Q562);
     event(&mut world, penny, Q562, "34413-04.htm");
-    assert!(!page(&mut world, &mut rx, lapathia, Q581).contains("34414-07.html"));
+    assert!(!talk_page(&mut world, &mut rx, lapathia, Q581).contains("34414-07.html"));
 }
 
 /// `Teleporter.getHtmlPath`: while 562 is at one of a gatekeeper's conds
-/// (Elisa 2 and 4, Bella 3, the teleport device 4) her landing page is the
+/// (Elisa 2 and 4, Bella 3, the teleport device 4) her landing talk_page is the
 /// mission's, and her own at every other step.
 #[test]
 fn q562_gatekeepers_recommend_the_mission() {
@@ -358,7 +342,7 @@ fn q562_gatekeepers_recommend_the_mission() {
     drain(&mut rx);
     show_chat_window(&mut world, 1, bella, 0);
     let own = served_html(&mut rx).unwrap_or_default();
-    assert!(own.contains("showTeleports"), "her own page: {own}");
+    assert!(own.contains("showTeleports"), "her own talk_page: {own}");
 
     event(&mut world, elisa, Q562, "30848-02.html");
     assert_eq!(quest_cond(&world, PLAYER, Q562), Some(3));
@@ -373,7 +357,7 @@ fn q562_gatekeepers_recommend_the_mission() {
     let recommended = served_html(&mut rx).unwrap_or_default();
     assert!(
         recommended.contains("teleporter/30256-Q562-1.htm"),
-        "the mission's page: {recommended}"
+        "the mission's talk_page: {recommended}"
     );
 
     event(&mut world, bella, Q562, "30256-03.html");
@@ -392,7 +376,7 @@ fn q562_gatekeepers_recommend_the_mission() {
     let recommended = served_html(&mut rx).unwrap_or_default();
     assert!(
         recommended.contains("teleporter/30134-Q562-1.htm"),
-        "the mission's page: {recommended}"
+        "the mission's talk_page: {recommended}"
     );
 
     talk(&mut world, device, Q562);

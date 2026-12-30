@@ -2,10 +2,8 @@
 //! Gilmore's dragons (254), the Dragon Valley and Hellbound dailies (450,
 //! 451, 455, 492, 645, 902).
 
-use super::affect_tests::put_in_party;
-use super::level_74_to_79_tests::kill_until;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, kill_until, new_day, npc_here, ti_world};
 use data::model::components::social::Quests;
 
 const MATE: i32 = 7402;
@@ -22,16 +20,6 @@ fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
     qs.vars.insert("cond".into(), cond.to_string());
     world.objects.add_components(&MATE, quests);
     put_in_party(world, PLAYER, MATE);
-}
-
-pub(super) fn new_day(world: &mut World, quest: &str) {
-    world
-        .comp_mut::<Quests>(PLAYER)
-        .0
-        .get_mut(quest)
-        .unwrap()
-        .vars
-        .insert(model::quest::RESTART_VAR.into(), "0".into());
 }
 
 const Q10501: &str = "Q10501_ZakenEmbroideredSoulCloak";

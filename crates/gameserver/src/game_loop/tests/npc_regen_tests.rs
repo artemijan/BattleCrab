@@ -193,8 +193,7 @@ fn a_full_hp_mob_broadcasts_nothing() {
 /// `<vitals hpRegen mpRegen>`: both rates reach the template, each its own.
 #[test]
 fn a_template_reads_both_regen_rates() {
-    let data = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
-        "npc_regen",
+    let data = crate::game_loop::testutils::with_datapack_file(
         data::npc_data::NPCS_DIR,
         r#"<list><npc id="43002" level="20" type="Monster" name="Regen">
             <stats><vitals hp="1000" hpRegen="8.5" mp="500" mpRegen="3.25" /></stats>

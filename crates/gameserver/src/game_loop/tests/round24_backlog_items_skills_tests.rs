@@ -318,7 +318,7 @@ fn an_npc_skill_row_without_its_skill_is_skipped() {
         </skillList></npc></list>"#
     );
     let (checked, unchecked) =
-        super::effect_scope_tests::with_datapack_file("npc_skill_rows", NPCS_DIR, &xml, |root| {
+        crate::game_loop::testutils::with_datapack_file(NPCS_DIR, &xml, |root| {
             (
                 NpcData::load_with_skills(root, false, &skills, false),
                 NpcData::load_from_with(root, false),

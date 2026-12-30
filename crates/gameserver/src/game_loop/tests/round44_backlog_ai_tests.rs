@@ -93,7 +93,7 @@ fn a_despawn_releases_only_the_selections_around_it() {
 fn a_respawn_keeps_the_object_id() {
     let (mut world, ..) = admin_world();
     register_npc_kind(&mut world, 90_441, "Folk");
-    let mut def = super::npc_tests::spawn_line(90_441);
+    let mut def = crate::game_loop::testutils::spawn_line(90_441);
     def.loc = Some(data::spawn_data::FixedLoc {
         x: 100,
         y: 100,
@@ -104,7 +104,7 @@ fn a_respawn_keeps_the_object_id() {
         .data
         .spawn_data
         .spawns
-        .push(super::npc_tests::spawn_line_template(def));
+        .push(crate::game_loop::testutils::spawn_line_template(def));
     let idx = world.data.spawn_data.spawns.len() - 1;
     let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
 

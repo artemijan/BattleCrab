@@ -3,12 +3,13 @@
 //! a raid's corpse, and that the engine really tells the quests of a line on
 //! the world channel, of learned abilities and of a siege's end.
 
-use super::talking_island_tests::{PLAYER, SPOT, complete, kill, npc_here, ti_world};
-use super::tauti_tests::{RAID, alive, give_quest, raid};
 use super::*;
 use crate::game_loop::quests::notify_skill_see;
 use crate::game_loop::space::instances::instance_of_for_test as instance_of;
 use crate::game_loop::space::position::set_position;
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, SPOT, complete, give_quest, kill, npc_here, raid, ti_world,
+};
 
 const NOBLESSE: &str = "Q10369_NoblesseSoulTesting";
 const GOOD_TIME: &str = "Q10376_BloodyGoodTime";
@@ -270,7 +271,7 @@ fn the_corpses_give_their_essence_to_those_who_fought() {
     }
     for (place, boss) in [25_725, 25_726, 25_727].into_iter().enumerate() {
         let boss_here = npc_here(&mut world, boss);
-        super::tauti_tests::strike(&mut world, boss_here, 0.5);
+        crate::game_loop::testutils::story::strike(&mut world, boss_here, 0.5);
         game_loop::npc::death::npc_do_die(&mut world, boss_here, PLAYER);
         let body = 32_884 + place as i32;
         let corpse = super::beleth_tests::living(&world, body)[0];

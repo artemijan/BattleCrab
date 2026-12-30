@@ -1,15 +1,13 @@
 //! Messiah Castle's outer fort (265) and the castle dungeons (13–21). F251.
 
-use super::crystal_caverns_tests::{pass, stand};
 use super::pailaka_tests::lords;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::{instances, sayune};
+use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, strike, ti_world};
 use data::model::command_channel::CommandChannel;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
@@ -234,7 +232,7 @@ fn the_dungeon_under_the_castle() {
     for client in 1..=2 {
         game_loop::death::handle_appearing(&mut world, client);
     }
-    pass(&mut world, 118);
+    pass_with_sweeps(&mut world, 118);
     let leaders: [&[i32]; 3] = [
         &[25546, 25549, 25552],
         &[25553, 25554, 25557, 25560],
@@ -245,11 +243,11 @@ fn the_dungeon_under_the_castle() {
             gang.iter().flat_map(|&g| alive(world, id, g)).collect()
         };
         assert!(there(&world).is_empty());
-        pass(&mut world, 4);
+        pass_with_sweeps(&mut world, 4);
         let leader = there(&world);
         assert_eq!(leader.len(), 1);
         npc_do_die(&mut world, leader[0], PLAYER);
-        pass(&mut world, 118);
+        pass_with_sweeps(&mut world, 118);
     }
     for player in [PLAYER, mate] {
         assert_eq!(item_count(&world, player, 9798), 1260);

@@ -1,8 +1,5 @@
 //! Emperor Helios at his throne, Kekropus, and quest 10859.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here};
-use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -10,6 +7,9 @@ use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE as THRONE}
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, SPOT, appear, casts, give_quest, npc_here, open_chat, raid, strike,
+};
 use data::model::components::player::AdminFlags;
 
 const KEKROPUS: i32 = 34222;
@@ -112,7 +112,7 @@ fn kekropus_lets_a_raid_up() {
         event(world, kekropus, "Kekropus", "helios");
         any_html(rx)
     };
-    first_talk(&mut world, kekropus);
+    open_chat(&mut world, kekropus);
     assert!(any_html(&mut rx).contains("Script Kekropus helios"));
     world.cfg.grand_boss.helios_min_players = 15;
     assert!(refusal(&mut world, &mut rx).contains("at least 15 of your comrades with Lv. 99"));

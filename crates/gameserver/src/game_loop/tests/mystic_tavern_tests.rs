@@ -1,9 +1,6 @@
 //! Memory of Disaster (200), the Mystic Tavern and its stories of Freya (263)
 //! and Tauti (261). F252.
 
-use super::crystal_caverns_tests::{pass, stand};
-use super::talking_island_tests::{PLAYER, SPOT, ti_world};
-use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::character::sit_stand;
 use crate::game_loop::helpers::instance_of;
@@ -11,6 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::space::zones;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, strike, ti_world};
 use data::model::components::player::{AdminFlags, AdminVisuals};
 
 const Q833: &str = "Q00833_DevilsTreasureTauti";
@@ -81,7 +79,7 @@ fn seat(world: &mut World) {
     for id in party() {
         sit_stand::sit_down(world, id);
     }
-    pass(world, 4);
+    pass_with_sweeps(world, 4);
 }
 
 /// Into the story, the other having been told already.
@@ -91,7 +89,7 @@ pub(super) fn into(story: i32) -> (World, Vec<Rx>, i32) {
     world.instances.set_reenter_penalty(MATES, told, i64::MAX);
     seat(&mut world);
     event(&mut world, crystal, "MysticTavern", "tellStory");
-    pass(&mut world, 40);
+    pass_with_sweeps(&mut world, 40);
     appear(&mut world);
     let id = instance_of(&world, PLAYER);
     assert_eq!(world.instances.get(id).map(|i| i.template_id), Some(story));
@@ -125,12 +123,12 @@ fn who_is_told_a_story() {
     world.instances.remove_reenter_penalty(MATES, FREYA);
     assert_eq!(asks(&mut world), "");
 
-    pass(&mut world, 25);
+    pass_with_sweeps(&mut world, 25);
     assert!(says(&drain(&mut all[1]), 1_803_202), "the first line");
     // F252: one has left the room, another is dead.
     set_position(&mut world, MATES + 1, SPOT);
     game_loop::death::player_do_die(&mut world, MATES + 2, 0);
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     let id = instance_of(&world, PLAYER);
     assert_eq!(world.instances.get(id).map(|i| i.template_id), Some(FREYA));
     assert_eq!(instance_of(&world, MATES), id);
@@ -146,7 +144,7 @@ fn who_is_told_a_story() {
 #[test]
 fn the_story_of_freya() {
     let (mut world, mut all, id) = into(FREYA);
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert_eq!(conds(&world, Q835), vec![Some(1); 5]);
     let sayan = alive(&world, id, 34172)[0];
     let kanna = alive(&world, id, 34173)[0];
@@ -212,12 +210,12 @@ fn the_story_of_freya() {
     }
     assert_eq!(conds(&world, Q835), vec![Some(4); 5], "F252: once");
     event(&mut world, sayan, "StoryOfFreya", "startFreya");
-    pass(&mut world, 21);
+    pass_with_sweeps(&mut world, 21);
     let freya = alive(&world, id, 23689)[0];
     assert!((health(&world, freya) - 0.5).abs() < 0.01);
     npc_do_die(&mut world, freya, PLAYER);
     assert_eq!(conds(&world, Q835), vec![Some(5); 5]);
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
@@ -241,13 +239,13 @@ fn the_story_of_tauti() {
     assert!(health(&world, flower) < 0.3);
     go(&mut world, (142_640, -151_090, -7598));
     assert_eq!(status(&world), 1);
-    pass(&mut world, 23);
+    pass_with_sweeps(&mut world, 23);
     assert!(says(&drain(&mut all[0]), 1_803_086));
     assert_eq!(conds(&world, Q833), vec![Some(1); 5]);
 
     go(&mut world, (143_990, -148_845, -8080));
     assert_eq!(status(&world), 2);
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert_eq!(alive(&world, id, 23681).len(), 9);
     // Healed whole, a flower is picked.
     let flower = alive(&world, id, 19606)[0];
@@ -270,21 +268,21 @@ fn the_story_of_tauti() {
         let flowers = alive(world, id, 19606);
         flowers.iter().filter(|&&f| health(world, f) < 0.18).count() + 8 - flowers.len()
     };
-    pass(&mut world, 30);
+    pass_with_sweeps(&mut world, 30);
     assert!(hurt(&world) > 0, "the Stakatos eat");
-    pass(&mut world, 75);
+    pass_with_sweeps(&mut world, 75);
     assert_eq!(status(&world), 3);
     wave(&mut world, id, 23681);
     assert_eq!(status(&world), 4);
 
     go(&mut world, (146_900, -148_800, -8770));
     assert_eq!(status(&world), 5);
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert_eq!(alive(&world, id, 23682).len(), 10);
     wave(&mut world, id, 23682);
     assert_eq!(status(&world), 6);
     assert_eq!(conds(&world, Q833), vec![Some(2); 5]);
-    pass(&mut world, 60);
+    pass_with_sweeps(&mut world, 60);
     assert_ne!(
         instance_of(&world, PLAYER),
         0,
@@ -293,12 +291,12 @@ fn the_story_of_tauti() {
 
     go(&mut world, (150_660, -148_760, -9070));
     assert_eq!(status(&world), 7);
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     assert_eq!(conds(&world, Q833), vec![Some(3); 5]);
     let golem = alive(&world, id, 23680)[0];
     npc_do_die(&mut world, golem, PLAYER);
     assert_eq!(conds(&world, Q833), vec![Some(5); 5]);
-    pass(&mut world, 14);
+    pass_with_sweeps(&mut world, 14);
     go(&mut world, (150_700, -151_500, -9000));
     assert_eq!(status(&world), 8);
 
@@ -332,9 +330,9 @@ fn the_story_of_tauti() {
     assert_eq!(status(&world), 10);
     strike(&mut world, angel, 0.1);
     assert_eq!(status(&world), 10, "F252: not yet the last fight");
-    pass(&mut world, 2);
+    pass_with_sweeps(&mut world, 2);
     assert_eq!(conds(&world, Q833), vec![Some(7); 5]);
-    pass(&mut world, 11);
+    pass_with_sweeps(&mut world, 11);
     let doubles = alive(&world, id, 19626);
     assert_eq!(doubles.len(), 5, "F252: one for each");
     let mut likenesses: Vec<i32> = doubles
@@ -353,7 +351,7 @@ fn the_story_of_tauti() {
         v.is_some_and(|v| v.0.contains(&7))
     };
     assert!(stunned(&world));
-    pass(&mut world, 13);
+    pass_with_sweeps(&mut world, 13);
     assert!(!stunned(&world));
 
     wave(&mut world, id, 23685);
@@ -363,7 +361,7 @@ fn the_story_of_tauti() {
     assert_eq!(status(&world), 11);
     strike(&mut world, last, 0.04);
     assert_eq!(conds(&world, Q833), vec![Some(8); 5]);
-    pass(&mut world, 53);
+    pass_with_sweeps(&mut world, 53);
     assert_eq!(instance_of(&world, PLAYER), 0, "F252");
 }
 
@@ -409,7 +407,7 @@ fn the_call_to_awaken() {
 #[test]
 fn the_last_stand_of_the_dwarves() {
     let (mut world, mut rx, id) = memory();
-    pass(&mut world, 34);
+    pass_with_sweeps(&mut world, 34);
     game_loop::death::handle_appearing(&mut world, 1);
     assert_eq!(
         pos_of(&world, PLAYER).map(|p| (p.0, p.1)),
@@ -419,7 +417,7 @@ fn the_last_stand_of_the_dwarves() {
     let mut heard = Vec::new();
     let mut guide = false;
     for _ in 0..75 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         heard.extend(drain(&mut rx));
         guide |= alive(&world, id, 19196).iter().any(|&s| {
             let p = pos_of(&world, s).unwrap();
@@ -448,14 +446,14 @@ fn trasken_and_the_dark_elves() {
             ..Default::default()
         },
     );
-    pass(&mut world, 34);
+    pass_with_sweeps(&mut world, 34);
     game_loop::death::handle_appearing(&mut world, 1);
     let golem = alive(&world, id, 19189)[0];
     stand(&mut world, PLAYER, (116_123, -181_103, -1500));
     let mut heard = Vec::new();
     let mut chased = false;
     for _ in 0..17 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         heard.extend(drain(&mut rx));
         if !chased && !alive(&world, id, 19195).is_empty() {
             chased = true;
@@ -466,7 +464,7 @@ fn trasken_and_the_dark_elves() {
     }
     assert!(chased, "Wirphy runs");
     for _ in 0..30 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         heard.extend(drain(&mut rx));
     }
     for line in [1_620_047, 1_620_049, 1_620_050] {
@@ -474,9 +472,9 @@ fn trasken_and_the_dark_elves() {
     }
     assert!(alive(&world, id, 19194).is_empty(), "Silvera falls");
     assert_eq!(alive(&world, id, 19217).len(), 1, "Trasken is here");
-    pass(&mut world, 30);
+    pass_with_sweeps(&mut world, 30);
     assert!(!alive(&world, id, 19189).contains(&golem));
-    pass(&mut world, 12);
+    pass_with_sweeps(&mut world, 12);
     game_loop::death::handle_appearing(&mut world, 1);
     assert_eq!(
         pos_of(&world, PLAYER).map(|p| (p.0, p.1)),
@@ -486,10 +484,10 @@ fn trasken_and_the_dark_elves() {
         |world: &World| -> usize { (33536..=33546).map(|e| alive(world, id, e).len()).sum() };
     let before = elves(&world);
     assert!(before > 30);
-    pass(&mut world, 95);
+    pass_with_sweeps(&mut world, 95);
     assert_eq!(elves(&world), 0);
     drain(&mut rx);
-    pass(&mut world, 35);
+    pass_with_sweeps(&mut world, 35);
     assert_eq!(instance_of(&world, PLAYER), 0);
     let page = drain(&mut rx).iter().any(|p| {
         String::from_utf8_lossy(p)
@@ -511,12 +509,12 @@ fn whoever_lingers_is_pulled_on() {
             ..Default::default()
         },
     );
-    pass(&mut world, 34);
+    pass_with_sweeps(&mut world, 34);
     game_loop::death::handle_appearing(&mut world, 1);
-    pass(&mut world, 144);
+    pass_with_sweeps(&mut world, 144);
     let at = |world: &World| pos_of(world, PLAYER).map(|p| (p.0, p.1));
     assert_eq!(at(&world), Some((116_063, -183_167)));
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     let (x, y) = at(&world).unwrap();
     assert!(
         (x - 115_899).abs() < 20 && (y + 181_931).abs() < 20,
@@ -528,10 +526,10 @@ fn whoever_lingers_is_pulled_on() {
 #[test]
 fn whoever_leaves_stays_out() {
     let (mut world, _rx, _id) = memory();
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     game_loop::space::instances::exit(&mut world, PLAYER);
     game_loop::death::handle_appearing(&mut world, 1);
     let out = pos_of(&world, PLAYER);
-    pass(&mut world, 40);
+    pass_with_sweeps(&mut world, 40);
     assert_eq!(pos_of(&world, PLAYER), out);
 }

@@ -1093,7 +1093,7 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
             ..Default::default()
         });
     }
-    world.data.agathions = crate::game_loop::tests::starting_gear_tests::with_datapack_files(
+    world.data.agathions = crate::game_loop::testutils::with_datapack_files(
         &[("data/AgathionData.xml", CHARMS)],
         |root| data::AgathionData::load_from(root, &world.data.item_data, &world.data.skill_data),
     )

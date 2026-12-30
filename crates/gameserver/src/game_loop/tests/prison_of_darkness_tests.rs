@@ -1,14 +1,12 @@
 //! The Prison of Darkness from the cannons that earn its fragments to
 //! Spezion's death, by a party of seven.
 
-use super::ai_others_tests::first_talk;
-use super::instance_script_tests::door_open;
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat, ti_world};
 
 const SCRIPT: &str = "PrisonOfDarkness";
 const FRAGMENT: i32 = 17612;
@@ -57,7 +55,7 @@ fn at(world: &mut World, npc_id: i32) -> i32 {
     let npc = here(world, npc_id)[0];
     let to = pos_of(world, npc).unwrap();
     put(world, PLAYER, to);
-    first_talk(world, npc);
+    open_chat(world, npc);
     npc
 }
 

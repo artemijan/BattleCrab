@@ -1,10 +1,8 @@
 //! Round 25 backlog: the quests slice.
 
-use super::freya_line_tests::{beside, seconds};
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
 use crate::game_loop::character::inventory;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, beside, give_quest, npc_here, ti_world};
 
 const NO_QUEST: &str = "You are either not on a quest that involves this NPC";
 const PARTNER: i32 = 0x4783_9200;

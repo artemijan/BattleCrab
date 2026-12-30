@@ -1,12 +1,11 @@
 //! The Fairy Settlement: Penny's missions 565 and 566 with the four dailies
 //! they want, the cocoons, and her boss missions (571–574, 576).
 
-use super::ai_others_tests::first_talk;
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::{ADEN_SCROLL, PENNY, guild_points, page};
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
+use super::penny_missions_tests::{ADEN_SCROLL, PENNY};
 use super::*;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, guild_points, kill, mate_on, new_day, npc_here, open_chat, talk_page, ti_world,
+};
 
 const CITIZEN: i32 = 32921;
 const NERUPA: i32 = 30370;
@@ -102,7 +101,7 @@ fn q565_fairy_settlement_west() {
     assert_eq!(quest_cond(&world, PLAYER, Q565), Some(6), "both of them");
     calm_the_flood(&mut world, citizen);
     set_level(&mut world, PLAYER, 88);
-    assert!(page(&mut world, &mut rx, citizen, Q565).contains("32921-03.html"));
+    assert!(talk_page(&mut world, &mut rx, citizen, Q565).contains("32921-03.html"));
     assert_eq!(quest_cond(&world, PLAYER, Q565), Some(7));
     event(&mut world, citizen, Q565, "32921-04.html");
     event(&mut world, citizen, Q565, "32921-04.html");
@@ -274,7 +273,7 @@ fn q574_and_q576_one_boss() {
         assert_eq!(guild_points(&world), 33_000 + pay);
         set_level(&mut world, PLAYER, 93);
         new_day(&mut world, quest);
-        let offered = page(&mut world, &mut rx, penny, quest).contains("34413-02.htm");
+        let offered = talk_page(&mut world, &mut rx, penny, quest).contains("34413-02.htm");
         assert_eq!(offered, daily, "{quest}");
     }
 }
@@ -303,7 +302,7 @@ fn cocoons() {
     assert_eq!(guards, 6);
 
     // The contaminated cocoon: one roll of 0.
-    first_talk(&mut world, cocoon);
+    open_chat(&mut world, cocoon);
     assert!(any_html(&mut rx).contains("LargeCocoon attackPowerful"));
     world.force_rolls([0]);
     event(&mut world, cocoon, "LargeCocoon", "attack");
@@ -313,7 +312,7 @@ fn cocoons() {
 
     let cocoon = npc_here(&mut world, 32919);
     let guards = count(&mut world, &violent);
-    first_talk(&mut world, cocoon);
+    open_chat(&mut world, cocoon);
     world.force_rolls([1, 5]);
     event(&mut world, cocoon, "LargeCocoon", "attackPowerful");
     assert_eq!(npc_count(&mut world, 22886), 2, "two enraged knights");

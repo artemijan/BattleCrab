@@ -1,8 +1,7 @@
 //! Round 22 parity: quests batch 10, mixed leftovers 60–99.
 
-use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, complete, give_quest, npc_here, ti_world};
 
 const Q129: &str = "Q00129_PailakaDevilsLegacy";
 const Q144: &str = "Q00144_PailakaInjuredDragon";

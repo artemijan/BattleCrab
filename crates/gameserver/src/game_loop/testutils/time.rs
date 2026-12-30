@@ -44,3 +44,16 @@ pub(crate) fn advance_moving(world: &mut World, n: u64) {
         visibility::movement_tick(world);
     }
 }
+
+pub(crate) fn seconds(world: &mut World, s: u64) {
+    advance_ticks(world, data::model::ticks::ms_to_ticks(s * 1000));
+}
+
+/// `n` seconds with the sweeps the server runs: sight and routes.
+pub(crate) fn pass_with_sweeps(world: &mut World, seconds: u64) {
+    for _ in 0..seconds {
+        advance_world(world, 10);
+        game_loop::npc::walkers::walker_tick(world);
+        game_loop::quests::dispatch::handle_creature_see_sweep(world);
+    }
+}

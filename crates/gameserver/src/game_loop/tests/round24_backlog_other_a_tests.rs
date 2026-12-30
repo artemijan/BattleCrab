@@ -75,7 +75,7 @@ fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
     world
         .data
         .item_data
-        .insert_for_test(super::skill_shield_tests::gear(
+        .insert_for_test(crate::game_loop::testutils::gear(
             BOW_ID,
             ItemKind::Weapon,
             data::item_data::SLOT_LR_HAND,

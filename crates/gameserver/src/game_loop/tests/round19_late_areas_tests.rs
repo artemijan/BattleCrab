@@ -3,12 +3,12 @@
 
 use super::area_scripts_tests::{FS_HALL, fs_party, fs_world};
 use super::arena_event_tests::{clock, cube};
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, ti_world};
 use crate::scripts::ai::areas::rune::rune_castle::venom;
 use data::model::components::skills::DisabledSkills;
 use data::model::event::KrateisClock;

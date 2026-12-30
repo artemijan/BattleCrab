@@ -1,11 +1,10 @@
 //! Round 9 of the parity audit, quests batch 4: Seven Signs, Rafforty's line
 //! to Freya, Beast Farm.
 
-use super::super::freya_line_tests::{beside, inner, stand_by};
-use super::super::level_81_tests::created;
-use super::super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{
+    PLAYER, SPOT, beside, created, give_quest, inner, npc_here, ti_world, warp_to_npc,
+};
 
 // 192–198: Seven Signs.
 
@@ -256,7 +255,7 @@ fn b_q10295_altar_relic_comes_once_with_its_sound() {
     const STAFF_RELIC: i32 = 17231;
     let (mut world, mut rx) = b_in_monastery("1");
     let altar = inner(&world, 32857)[0];
-    stand_by(&mut world, altar);
+    warp_to_npc(&mut world, altar);
     drain(&mut rx);
     event(&mut world, altar, B_Q10295, "32857-02.html");
     let out = drain(&mut rx);
@@ -290,14 +289,14 @@ fn b_q10295_solinas_buttons_only_at_solina() {
     let eris = inner(&world, B_ERIS)[0];
     let solina = inner(&world, B_SOLINA)[0];
     for (button, from) in [("32793-04.html", 1), ("32793-08.html", 2)] {
-        stand_by(&mut world, eris);
+        warp_to_npc(&mut world, eris);
         event(&mut world, eris, B_Q10295, button);
         assert_eq!(
             quest_cond(&world, PLAYER, B_Q10295),
             Some(from),
             "{button} at Eris"
         );
-        stand_by(&mut world, solina);
+        warp_to_npc(&mut world, solina);
         event(&mut world, solina, B_Q10295, button);
         assert_eq!(
             quest_cond(&world, PLAYER, B_Q10295),

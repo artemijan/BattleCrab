@@ -1,10 +1,9 @@
 //! Round 6 of the parity audit: the quests from 10000 up with the highest
 //! start levels.
 
-use super::super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::super::tauti_tests::give_quest;
 use super::*;
 use crate::game_loop::space::position::set_position;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, ti_world};
 
 const Q10838: &str = "Q10838_TheReasonForNotBeingAbleToGetOut";
 const Q10839: &str = "Q10839_BlackbirdsNameValue";

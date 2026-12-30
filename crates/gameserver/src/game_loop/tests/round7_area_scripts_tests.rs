@@ -1,14 +1,11 @@
 //! Round 7's area scripts: Herphah, Tarti and Penny of Aden, the Zofans of the
 //! Seed of Hellfire, the Wastelands guards and Gainak's war.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::stand;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::minions::count_spawned_minions;
 use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at};
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, ti_world};
 use data::model::components::player::AdminFlags;
 use data::zone_data::ZoneKind;
 
@@ -38,7 +35,7 @@ fn herphah_tarti_and_penny_show_their_pages() {
     let (mut world, mut rx) = world_of(85);
     let herphah = npc_here(&mut world, 34362);
     drain(&mut rx);
-    first_talk(&mut world, herphah);
+    open_chat(&mut world, herphah);
     assert_eq!(any_html(&mut rx), page("Herphah/34362.html", herphah));
     event(&mut world, herphah, "Herphah", "34362-03.html");
     assert_eq!(any_html(&mut rx), page("Herphah/34362-03.html", herphah));
@@ -52,7 +49,7 @@ fn herphah_tarti_and_penny_show_their_pages() {
         let oid = npc_here(&mut world, npc);
         drain(&mut rx);
         world.force_rolls([roll]);
-        first_talk(&mut world, oid);
+        open_chat(&mut world, oid);
         let out = drain(&mut rx);
         assert!(
             out.iter().any(|p| contains_utf16(p, voice)),

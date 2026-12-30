@@ -7,7 +7,6 @@
 //! Every test here moves the config *away* from the shipped value, because a
 //! test at the shipped value cannot tell a wired key from a constant.
 
-use super::starting_gear_tests::with_datapack_files;
 use super::*;
 use data::config::character::CharacterConfig;
 

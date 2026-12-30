@@ -1,8 +1,8 @@
 //! Rafforty in the Frozen Labyrinth: The Other Side of Truth (115) and An
 //! Ice Merchant's Dream (648).
 
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 
 const Q115: &str = "Q00115_TheOtherSideOfTruth";
 const Q648: &str = "Q00648_AnIceMerchantsDream";

@@ -293,7 +293,7 @@ const STANCE_ONLY: i32 = 9302;
 
 /// The data of [`STANCE`] after `GameData::load_from` has consulted the skill
 /// trees, which teach [`SHARED`].
-fn stance_data(name: &str) -> data::TransformData {
+fn stance_data(_name: &str) -> data::TransformData {
     let body = format!(
         r#"<skills><skill id="{SHARED}" level="3" /><skill id="{STANCE_ONLY}" level="2" /></skills>
         <additionalSkills>
@@ -306,8 +306,7 @@ fn stance_data(name: &str) -> data::TransformData {
             <Male>{body}</Male><Female>{body}</Female>
         </transform></list>"#
     );
-    let mut transforms = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
-        name,
+    let mut transforms = crate::game_loop::testutils::with_datapack_file(
         data::transform_data::TRANSFORM_DIR,
         &xml,
         data::TransformData::load_from,

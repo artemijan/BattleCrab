@@ -1,16 +1,13 @@
 //! Kartia's Labyrinth from end to end, alone and with a party, its helpers,
 //! the Researcher's dailies (494–499) and Penny's missions (564, 570).
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::pass;
-use super::hunters_guild_tests::MATE;
-use super::instance_script_tests::door_open;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::{PENNY, guild_points};
-use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
+use super::penny_missions_tests::PENNY;
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::space::instances;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, complete, guild_points, new_day, npc_here, open_chat, ti_world,
+};
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;
 
@@ -107,7 +104,7 @@ fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) 
     let researcher = npc_here(&mut world, RESEARCHER);
     talk(&mut world, researcher, Q497);
     event(&mut world, researcher, Q497, "33647-03.htm");
-    first_talk(&mut world, researcher);
+    open_chat(&mut world, researcher);
     event(&mut world, researcher, LABYRINTH, "request_zellaka_solo");
     let id = instances::instance_of_for_test(&world, PLAYER);
     assert_ne!(id, 0, "inside");
@@ -126,7 +123,7 @@ fn clear_room_1(world: &mut World, id: i32, room: i64) -> usize {
         }
         killed += monsters(world, id);
         clear(world, id);
-        pass(world, 1);
+        pass_with_sweeps(world, 1);
     }
     panic!("room 1 never ends");
 }
@@ -141,7 +138,7 @@ fn solo_labyrinth() {
     let zellaka = in_world(&world, id, ZELLAKA)[0];
     assert_eq!(flags(&world, zellaka), (true, true));
     assert_eq!(in_world(&world, id, PRISONER).len(), 10);
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert!(!door_open(&world, id, DOORS[0]));
     assert_eq!(in_world(&world, id, 33618).len(), 3, "Eliyah's spirits");
     let guards = in_world(&world, id, GUARD);
@@ -155,7 +152,7 @@ fn solo_labyrinth() {
     assert!(!door_open(&world, id, DOORS[1]), "the mirror first");
     let survivors = param(&world, id, "SURVIVOR_COUNT");
     assert!(survivors > 0);
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     assert_eq!(param(&world, id, "ROOM"), 2, "no stale timer goes on");
 
     drain(&mut rx);
@@ -165,7 +162,7 @@ fn solo_labyrinth() {
     quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false, 1.0);
     assert!(!game_loop::helpers::is_dead(&world, mirror), "undying");
     assert!(door_open(&world, id, DOORS[1]));
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert!(in_world(&world, id, MIRROR).is_empty());
     assert_eq!(param(&world, id, "ROOM"), 3);
 
@@ -175,7 +172,7 @@ fn solo_labyrinth() {
     assert_eq!(others, 21);
     place(&mut world, PLAYER, (-111614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
-    pass(&mut world, 21);
+    pass_with_sweeps(&mut world, 21);
     assert!(!door_open(&world, id, DOORS[1]));
     assert!(!door_open(&world, id, DOORS[2]));
     let watchman = in_world(&world, id, WATCHMAN)[0];
@@ -185,13 +182,13 @@ fn solo_labyrinth() {
     // Room 3: the rest of room 2 dies behind the door; three stages.
     place(&mut world, PLAYER, (-111618, 18200, -10319));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12021);
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     assert!(!door_open(&world, id, DOORS[2]));
     assert!(monsters(&world, id) <= 16);
-    pass(&mut world, 2);
+    pass_with_sweeps(&mut world, 2);
     assert_eq!(in_world(&world, id, TROOP).len() as i64, survivors);
     assert_eq!(flags(&world, zellaka), (true, true));
-    pass(&mut world, 75);
+    pass_with_sweeps(&mut world, 75);
     assert_eq!(flags(&world, zellaka), (false, false), "awake");
 
     // Adolph's blow is as good as the player's.
@@ -202,7 +199,7 @@ fn solo_labyrinth() {
     let gained = world.player(PLAYER).exp - exp;
     assert!((480_000_000..488_055_934).contains(&gained), "{gained}");
     assert!(instances::instance_time(&mut world, PLAYER, 205).is_some());
-    pass(&mut world, 301);
+    pass_with_sweeps(&mut world, 301);
     assert!(world.instances.get(id).is_none());
 }
 
@@ -212,7 +209,7 @@ fn solo_labyrinth() {
 fn monsters_wake_on_sight() {
     let (mut world, _rx, id) = enter_solo("sendElise");
     place(&mut world, PLAYER, (-107700, 22037, -10962));
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     let guard = in_world(&world, id, GUARD)[0];
     // Nobody near: out of the way.
     place(&mut world, PLAYER, (-107700, 22037, -10962));
@@ -229,7 +226,7 @@ fn monsters_wake_on_sight() {
     };
     let mut walked = false;
     for _ in 0..40 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         walked |= walks(&world);
     }
     assert!(walked, "on its route");
@@ -238,7 +235,7 @@ fn monsters_wake_on_sight() {
     assert!((at.x + 109_480).abs() < 400, "the route's end: {}", at.x);
     let at = (at.x + 200, at.y, at.z);
     place(&mut world, PLAYER, at);
-    pass(&mut world, 2);
+    pass_with_sweeps(&mut world, 2);
     assert_eq!(flags(&world, guard), (false, false));
     assert!(!walks(&world));
     let hate = world.comp::<model::npc::AggroList>(guard);
@@ -249,11 +246,11 @@ fn monsters_wake_on_sight() {
 #[test]
 fn the_mirror_leaves() {
     let (mut world, _rx, id) = enter_solo("sendBarton");
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     clear_room_1(&mut world, id, 2);
-    pass(&mut world, 175);
+    pass_with_sweeps(&mut world, 175);
     assert_eq!(in_world(&world, id, MIRROR).len(), 1);
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     assert!(in_world(&world, id, MIRROR).is_empty());
     assert!(door_open(&world, id, DOORS[1]));
     assert_eq!(param(&world, id, "ROOM"), 3);
@@ -264,7 +261,7 @@ fn the_mirror_leaves() {
 #[test]
 fn helpers() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     let adolph = in_world(&world, id, ADOLPH)[0];
     let barton = in_world(&world, id, 33611)[0];
     let spirit = in_world(&world, id, 33618)[0];
@@ -283,7 +280,7 @@ fn helpers() {
     );
     let mut fought = [false; 3];
     for _ in 0..12 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         for (i, oid) in [adolph, barton, spirit].into_iter().enumerate() {
             fought[i] |= prey(&world, oid).is_some();
         }
@@ -296,13 +293,13 @@ fn helpers() {
     for oid in [adolph, barton] {
         set_hp(&mut world, oid, 0.5);
     }
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     assert!(hp(&world, adolph) >= 0.69, "{}", hp(&world, adolph));
     assert!(hp(&world, barton) >= 0.69);
 
     // Far from the player: Adolph first, then the rest.
     place(&mut world, PLAYER, (-111550, 22036, -10580));
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     for oid in [adolph, barton, spirit] {
         let p = world.position(oid);
         assert!((p.x + 111_550).abs() < 700, "{}", p.x);
@@ -343,7 +340,7 @@ pub(super) fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(87);
     world.cfg.general.instance_finish_time_min = 5;
     let researcher = npc_here(&mut world, RESEARCHER);
-    super::hunters_guild_tests::mate_on(&mut world, Q494, 1, 100);
+    crate::game_loop::testutils::story::mate_on(&mut world, Q494, 1, 100);
     for oid in [PLAYER, MATE] {
         set_undying(&mut world, oid);
     }
@@ -369,11 +366,11 @@ fn party_labyrinth() {
         }
         killed += monsters(&world, id);
         clear(&mut world, id);
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
     }
     assert_eq!(killed, 8 * 3 + 10 * 2 + 8 + 12 * 2 + 10 + 14 * 2 + 10 + 14);
     let start = *world.position(last_wave[0]);
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     let now = *world.position(last_wave[0]);
     assert!((start.y - now.y).abs() > 100, "F214: it moves");
 
@@ -381,11 +378,11 @@ fn party_labyrinth() {
     // nothing more happens by itself.
     let watchman = in_world(&world, id, 19231)[0];
     game_loop::npc::death::npc_do_die(&mut world, watchman, PLAYER);
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert!(door_open(&world, id, DOORS[1]));
     clear(&mut world, id);
     assert!(door_open(&world, id, DOORS[2]), "the second Watchman");
-    pass(&mut world, 15);
+    pass_with_sweeps(&mut world, 15);
     assert_eq!(monsters(&world, id), 0);
 
     // F214: the one who was late is brought in.
@@ -398,22 +395,22 @@ fn party_labyrinth() {
     place(&mut world, MATE, (-111620, 21300, -10577));
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12023);
     assert_eq!(x_of(&world, MATE), (-111620, 21300), "the door is open");
-    pass(&mut world, 21);
+    pass_with_sweeps(&mut world, 21);
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12023);
     assert_eq!(x_of(&world, MATE), (-111614, 20565));
     place(&mut world, PLAYER, (-111618, 18200, -10319));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12021);
-    pass(&mut world, 11);
+    pass_with_sweeps(&mut world, 11);
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12024);
     assert_eq!(x_of(&world, MATE), (-111618, 18345));
 
     // Five stages, and the fifth its own monsters.
     let mut stages = Vec::new();
     for _ in 0..5 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         stages.push(monsters(&world, id));
         clear(&mut world, id);
-        pass(&mut world, 35);
+        pass_with_sweeps(&mut world, 35);
     }
     assert_eq!(stages, [16, 18, 20, 22, 22]);
     let zellaka = in_world(&world, id, 25882)[0];
@@ -474,7 +471,7 @@ fn q497_levels_and_days() {
     event(&mut world, researcher, Q497, "33647-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(1));
     // A Zellaka in the open world is nobody's.
-    super::talking_island_tests::kill(&mut world, ZELLAKA);
+    crate::game_loop::testutils::story::kill(&mut world, ZELLAKA);
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(1));
     let quests = world.comp_mut::<Quests>(PLAYER);
     let qs = quests.0.get_mut(Q497).unwrap();
@@ -642,10 +639,10 @@ fn prisoners_get_away() {
     for &p in &prisoners {
         assert!(affected(&world, p, 14988) && affected(&world, p, 14989));
     }
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     while param(&world, id, "WAVE") != 4 {
         clear(&mut world, id);
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
     }
     assert!(!in_world(&world, id, 18830).is_empty());
     clear_room_1(&mut world, id, 2);
@@ -655,7 +652,7 @@ fn prisoners_get_away() {
     for p in left {
         assert!(!affected(&world, p, 14988) && !affected(&world, p, 14989));
     }
-    pass(&mut world, 60);
+    pass_with_sweeps(&mut world, 60);
     assert!(in_world(&world, id, PRISONER).is_empty());
 }
 
@@ -664,12 +661,12 @@ fn prisoners_get_away() {
 #[test]
 fn no_timer_is_left_over() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     let adolph = in_world(&world, id, ADOLPH)[0];
     set_invul(&mut world, adolph);
     while (param(&world, id, "STAGE"), param(&world, id, "WAVE")) != (3, 3) {
         clear(&mut world, id);
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
     }
     // The second wave of stage 3 is left standing.
     let guard = in_world(&world, id, GUARD)[0];
@@ -679,17 +676,17 @@ fn no_timer_is_left_over() {
             break;
         }
         set_hp(&mut world, guard, 1.0);
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
     }
     clear(&mut world, id);
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     assert_eq!(param(&world, id, "ROOM"), 2);
 
     let mirror = in_world(&world, id, MIRROR)[0];
-    pass(&mut world, 157);
+    pass_with_sweeps(&mut world, 157);
     set_hp(&mut world, mirror, 0.05);
     quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false, 1.0);
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     assert!(in_world(&world, id, MIRROR).is_empty());
     let next = (param(&world, id, "ROOM"), param(&world, id, "STAGE"));
     assert_eq!(next, (3, 1));
@@ -699,14 +696,14 @@ fn no_timer_is_left_over() {
 #[test]
 fn a_friend_wakes_them_too() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     clear(&mut world, id);
     let barton = in_world(&world, id, 33611)[0];
     let at = *world.position(barton);
     // Nobody picks one that cannot be targeted: this one sleeps on.
     let sleeper = instances::spawn_npc(&mut world, id, GUARD, at.x + 150, at.y, at.z, 0).unwrap();
     with_npc(&mut world, sleeper).set_npc_script_value(1);
-    pass(&mut world, 7);
+    pass_with_sweeps(&mut world, 7);
     assert_eq!(flags(&world, sleeper), (true, true));
     for helper in [ADOLPH, 33611, 33618] {
         for oid in in_world(&world, id, helper) {
@@ -749,13 +746,13 @@ fn a_friend_wakes_them_too() {
 #[test]
 fn helpers_skills() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     clear(&mut world, id);
     let adolph = in_world(&world, id, ADOLPH)[0];
     set_invul(&mut world, adolph);
     let at = *world.position(adolph);
     instances::spawn_npc(&mut world, id, MIRROR, at.x + 100, at.y, at.z, 0).unwrap();
-    pass(&mut world, 7);
+    pass_with_sweeps(&mut world, 7);
     assert_eq!(prey(&world, adolph), None);
 
     // Elise: one in need, with her own skill.
@@ -780,7 +777,7 @@ fn helpers_skills() {
     let v = world.vitals_mut(PLAYER);
     v.cur_hp = f64::from(v.max_hp);
     v.cur_mp = f64::from(v.max_mp) * 0.1;
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     assert!(affected(&world, PLAYER, 14905));
 
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 60, at.y, at.z, 0).unwrap();
@@ -793,7 +790,7 @@ fn helpers_skills() {
     let beside_him = |world: &mut World| {
         for _ in 0..10 {
             let p = *world.position(adolph);
-            super::crystal_caverns_tests::stand(world, PLAYER, (p.x, p.y, p.z));
+            crate::game_loop::testutils::stand(world, PLAYER, (p.x, p.y, p.z));
             advance_world(world, 1);
         }
         game_loop::npc::walkers::walker_tick(world);
@@ -839,13 +836,13 @@ fn party_room_3() {
     let (mut world, mut rx, id) = enter_party();
     world.instances.set_var(id, "ROOM", 2);
     world.instances.set_var(id, "SURVIVOR_COUNT", 2);
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert_eq!(param(&world, id, "ROOM"), 3);
     place(&mut world, PLAYER, (-111614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
-    pass(&mut world, 11);
+    pass_with_sweeps(&mut world, 11);
     assert!(!door_open(&world, id, DOORS[1]));
 
     let watchman = in_world(&world, id, 19231)[0];
@@ -855,13 +852,13 @@ fn party_room_3() {
     let late = instances::spawn_npc(&mut world, id, 19231, at.0, at.1 + 2500, at.2, 0).unwrap();
     place(&mut world, PLAYER, at);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12021);
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     assert!(game_loop::helpers::is_dead(&world, late));
     assert!(!door_open(&world, id, DOORS[2]));
     let mut fought = false;
     drain(&mut rx);
     for _ in 0..30 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         let troops = in_world(&world, id, TROOP);
         for &t in &troops {
             set_invul(&mut world, t);
@@ -879,7 +876,7 @@ fn party_room_3() {
         );
     }
     for _ in 0..5 {
-        pass(&mut world, 36);
+        pass_with_sweeps(&mut world, 36);
         clear(&mut world, id);
     }
     let zellaka = in_world(&world, id, 25882)[0];
@@ -894,7 +891,7 @@ fn party_room_3() {
 
     // They look for a fight themselves, before anyone strikes them.
     clear(&mut world, id);
-    pass(&mut world, 2);
+    pass_with_sweeps(&mut world, 2);
     let guard = instances::spawn_npc(&mut world, id, 19229, at.0, at.1 + 700, at.2, 0).unwrap();
     let mut ctx = with_npc(&mut world, guard);
     ctx.set_npc_script_value(1);

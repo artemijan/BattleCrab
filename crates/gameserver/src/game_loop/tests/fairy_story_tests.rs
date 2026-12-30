@@ -1,13 +1,11 @@
 //! The story of the Ancient City of Arcan: quests 466, 10301–10307 and
 //! 10310–10312.
 
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::isle_of_souls_tests::kill_rolling;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, complete, kill, kill_rolling, mate_on, new_day, npc_here, talk_page, ti_world,
+};
 
 const LADA: i32 = 33100;
 const SLASKI: i32 = 32893;
@@ -26,8 +24,8 @@ const Q10310: &str = "Q10310_TwistedCreationTree";
 const Q10311: &str = "Q10311_PeacefulDaysAreOver";
 const Q10312: &str = "Q10312_AbandonedGodsCreature";
 
-/// Lada's letter comes with the mark once, its page starts the quest, and the
-/// crystals come once. The wisp is paid for with a stone off the page only.
+/// Lada's letter comes with the mark once, its talk_page starts the quest, and the
+/// crystals come once. The wisp is paid for with a stone off the talk_page only.
 #[test]
 fn q10301_shadow_of_terror() {
     let (mut world, mut rx) = ti_world(88);
@@ -78,12 +76,12 @@ fn q10301_shadow_of_terror() {
         (Some(3), 0)
     );
 
-    assert!(page(&mut world, &mut rx, slaski, Q10301).contains("32893-02.html"));
+    assert!(talk_page(&mut world, &mut rx, slaski, Q10301).contains("32893-02.html"));
     event(&mut world, slaski, Q10301, "giveReward_57");
     assert_eq!(
         quest_cond(&world, PLAYER, Q10301),
         Some(3),
-        "only the page's stones"
+        "only the talk_page's stones"
     );
     event(&mut world, slaski, Q10301, "giveReward_9550");
     assert!(quest_completed(&world, PLAYER, Q10301));
@@ -98,7 +96,7 @@ fn q10301_shadow_of_terror() {
 
 /// 10302 goes round Arcan step by step and ends with the Old Roll of Paper,
 /// which a double click turns into 10304 at 90, though it is a quest item
-/// with no page (F216).
+/// with no talk_page (F216).
 #[test]
 fn q10302_and_the_old_roll_of_paper() {
     let (mut world, mut rx) = ti_world(88);
@@ -157,7 +155,7 @@ fn q10302_and_the_old_roll_of_paper() {
         ),
         (Some(1), 0)
     );
-    assert!(page(&mut world, &mut rx, izael, Q10304).contains("32894-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, izael, Q10304).contains("32894-02.htm"));
 }
 
 /// 10303: one kill in a hundred leaves a Trace, a double click starts it, the
@@ -180,12 +178,12 @@ fn q10303_crossroads() {
         (Some(1), 1)
     );
 
-    assert!(page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
     event(&mut world, jonah, Q10303, "32909-04.html");
-    assert!(!page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
-    assert!(page(&mut world, &mut rx, priest, Q10303).contains("33361-02.htm"));
+    assert!(!talk_page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, priest, Q10303).contains("33361-02.htm"));
     advance_world(&mut world, 610);
-    assert!(page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, jonah, Q10303).contains("32909-02.htm"));
 
     event(&mut world, priest, Q10303, "33361-03.html");
     event(&mut world, jonah, Q10303, "32909-03.html");
@@ -265,7 +263,7 @@ fn q10304_for_forgotten_heroes() {
 }
 
 /// 10305 counts the cocoons broken, however it is done, but not a client's
-/// word for it; then Kimerian twice. 10307's page sends on to its next step
+/// word for it; then Kimerian twice. 10307's talk_page sends on to its next step
 /// (F216).
 #[test]
 fn q10305_to_q10307() {
@@ -309,12 +307,12 @@ fn q10305_to_q10307() {
         "not paid at once"
     );
     kill(&mut world, 25745);
-    assert!(page(&mut world, &mut rx, naomi, Q10307).contains("32896-07.html"));
+    assert!(talk_page(&mut world, &mut rx, naomi, Q10307).contains("32896-07.html"));
     drain(&mut rx);
     event(&mut world, naomi, Q10307, "32896-07.html");
     assert!(any_html(&mut rx).contains("32896-08.html"));
     event(&mut world, naomi, Q10307, "32896-08.html");
-    assert!(page(&mut world, &mut rx, noeti, Q10307).contains("32895-02.html"));
+    assert!(talk_page(&mut world, &mut rx, noeti, Q10307).contains("32895-02.html"));
     event(&mut world, noeti, Q10307, "32895-04.html");
     assert!(quest_completed(&world, PLAYER, Q10307));
     assert_eq!(item_count(&world, PLAYER, 17527), 7);
@@ -406,7 +404,7 @@ fn q466_placing_my_small_power() {
         ),
         (1, 0)
     );
-    assert!(page(&mut world, &mut rx, asterios, Q466).contains("once a day"));
+    assert!(talk_page(&mut world, &mut rx, asterios, Q466).contains("once a day"));
     new_day(&mut world, Q466);
-    assert!(page(&mut world, &mut rx, asterios, Q466).contains("30154-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, asterios, Q466).contains("30154-02.htm"));
 }

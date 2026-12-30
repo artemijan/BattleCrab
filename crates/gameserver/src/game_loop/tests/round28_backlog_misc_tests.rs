@@ -1,10 +1,9 @@
 //! Round 28 backlog: macros, quests and admin.
 
-use super::freya_line_tests::{beside, seconds};
 use super::level_82_tests::{ERMIAN, by_the_soldier, memo, press, take_up};
-use super::talking_island_tests::PLAYER;
 use super::*;
 use crate::game_loop::client::shortcuts;
+use crate::game_loop::testutils::story::{PLAYER, beside};
 use data::model::components::social::Quests;
 
 /// A macro with a SHORTCUT-type command is stored and echoed, as Java's

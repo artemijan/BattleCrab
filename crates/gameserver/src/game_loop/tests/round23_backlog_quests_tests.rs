@@ -1,8 +1,7 @@
 //! Round 23 backlog: the quests slice.
 
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, give_quest, npc_here, ti_world};
 use network::server_packets::quest_sounds;
 
 const NO_QUEST: &str = "You are either not on a quest that involves this NPC";
@@ -146,7 +145,7 @@ fn mysterious_scent_level_refusal_shows_nothing() {
     let no_quest = ("data/html/noquest.htm", "<html>no quest</html>");
     let refusal = format!("data/scripts/quests/{Q468}/32892-00a.html");
     let mut answer = |files: &[(&str, &str)]| {
-        super::misc_tests::with_datapack_root("scent", files, |root| {
+        crate::game_loop::testutils::with_datapack_files(files, |root| {
             world.data.root = root.to_string();
             drain(&mut rx);
             talk(&mut world, selina, Q468);

@@ -51,8 +51,7 @@ fn pumped_effects(world: &World, oid: i32, skill_id: i32) -> Option<Vec<(Stat, f
 /// list and keeps its variant beside it; a line without one is plain only.
 #[test]
 fn a_talisman_line_keeps_its_sub_level() {
-    let items = super::effect_scope_tests::with_datapack_file(
-        "talisman_line",
+    let items = crate::game_loop::testutils::with_datapack_file(
         data::item_data::ITEMS_DIR,
         r#"<list><item id="91301" name="Talisman" type="Armor">
             <set name="bodypart" val="talisman" />

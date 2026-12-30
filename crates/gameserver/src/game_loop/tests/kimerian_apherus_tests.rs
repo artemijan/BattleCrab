@@ -1,11 +1,10 @@
 //! Kimerian's hideout from the door to Noeti's thanks, and Apherus' prison
 //! with the keys to it.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, open_chat, ti_world};
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InstanceSpawn;
 
@@ -55,13 +54,6 @@ fn untargetable(world: &World, npc: i32) -> bool {
         .objects
         .get_component::<AdminFlags>(&npc)
         .is_some_and(|f| f.untargetable)
-}
-
-pub(super) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
 }
 
 /// In, as the quest's button sends the player.
@@ -120,7 +112,7 @@ fn kimerian_help_and_traps() {
     let noeti = here(&world, 33098)[0];
     stand_at(&mut world, noeti);
     for _ in 0..2 {
-        first_talk(&mut world, noeti);
+        open_chat(&mut world, noeti);
         assert_eq!(item_count(&world, PLAYER, 17374), 10);
     }
     drain(&mut rx);
@@ -214,7 +206,7 @@ fn kimerian_illusion_and_flight() {
         let noeti = here(&world, 33131)[0];
         stand_at(&mut world, noeti);
         drain(&mut rx);
-        first_talk(&mut world, noeti);
+        open_chat(&mut world, noeti);
         assert!(any_html(&mut rx).contains("bypass -h Script KimerianCommon zdrhamCus"));
         event(&mut world, noeti, SCRIPT, "zdrhamCus");
         assert_eq!(instance_of(&world, PLAYER), 0);
@@ -233,7 +225,7 @@ fn apherus_lookout_packages() {
     assert_eq!(packages.len(), 3);
     for (package, roll, keys) in [(packages[0], 7, 0), (packages[1], 6, 1)] {
         stand_at(&mut world, package);
-        first_talk(&mut world, package);
+        open_chat(&mut world, package);
         world.force_rolls([roll]);
         event(&mut world, package, "ApherusLookout", "open_bag");
         world.clear_forced_rolls();
@@ -257,12 +249,12 @@ fn apherus_prison() {
     let safe = |world: &World| affected(world, boss, 14201);
     assert!(safe(&world));
     drain(&mut rx);
-    first_talk(&mut world, gate);
+    open_chat(&mut world, gate);
     assert!(any_html(&mut rx).contains("There is no key"));
 
     give_item(&mut world, PLAYER, 990_040, KEY, 3);
     world.force_rolls([60]);
-    first_talk(&mut world, gate);
+    open_chat(&mut world, gate);
     world.clear_forced_rolls();
     let guards: usize = [25776, 25777, 25778]
         .iter()
@@ -283,12 +275,12 @@ fn apherus_prison() {
 
     stand_at(&mut world, gate);
     world.force_rolls([61]);
-    first_talk(&mut world, gate);
+    open_chat(&mut world, gate);
     world.clear_forced_rolls();
     assert!(door_is_open(&world));
     advance_world(&mut world, 10);
     assert!(!safe(&world));
-    first_talk(&mut world, gate);
+    open_chat(&mut world, gate);
     assert_eq!(item_count(&world, PLAYER, KEY), 1, "no second key");
     let at = game_loop::space::position::pos_of(&world, PLAYER);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, ZONE);

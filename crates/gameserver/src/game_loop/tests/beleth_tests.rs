@@ -1,8 +1,5 @@
 //! Beleth's chamber, the Wormhole that leads there, and quests 10455 and 10459.
 
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here};
-use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -10,6 +7,9 @@ use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBE
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, SPOT, appear, complete, give_quest, npc_here, raid, strike, talk_page,
+};
 use crate::scripts::ai::bosses::beleth::reset;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 
@@ -252,8 +252,8 @@ fn beleth_and_the_coffin() {
     let (x, y, z) = pos_of(&world, coffin).unwrap();
     game_loop::death::teleport_player(&mut world, PLAYER, x + 50, y, z);
     appear(&mut world);
-    assert!(page(&mut world, &mut rx, coffin, "Beleth").contains("ring lying"));
-    assert!(page(&mut world, &mut rx, coffin, "Beleth").contains("doesn't budge"));
+    assert!(talk_page(&mut world, &mut rx, coffin, "Beleth").contains("ring lying"));
+    assert!(talk_page(&mut world, &mut rx, coffin, "Beleth").contains("doesn't budge"));
     assert_eq!(ring_count(&world, PLAYER), 1);
     assert_eq!(
         crate::game_loop::upkeep::global_vars::get_i64(&world, "BelethRingHeir", 0),
@@ -264,7 +264,7 @@ fn beleth_and_the_coffin() {
     game_loop::death::teleport_player(&mut world, PLAYER, x + 50, y, z);
     appear(&mut world);
     drain(&mut rx);
-    super::ai_others_tests::first_talk(&mut world, priestess);
+    crate::game_loop::testutils::story::open_chat(&mut world, priestess);
     assert!(!any_html(&mut rx).contains("Coffin"), "F232");
 
     // He may be challenged again on his day.
@@ -394,11 +394,11 @@ fn elikias_letter_and_a_sick_ambition() {
     let devianne = npc_here(&mut world, DEVIANNE);
     let leona = npc_here(&mut world, LEONA);
     set_level(&mut world, PLAYER, 98);
-    assert!(page(&mut world, &mut rx, elikia, Q10455).contains("Lv. 99"));
+    assert!(talk_page(&mut world, &mut rx, elikia, Q10455).contains("Lv. 99"));
     set_level(&mut world, PLAYER, 99);
-    assert!(!page(&mut world, &mut rx, elikia, Q10455).contains("%name%"));
+    assert!(!talk_page(&mut world, &mut rx, elikia, Q10455).contains("%name%"));
     event(&mut world, elikia, Q10455, "31620-04.htm");
-    assert!(page(&mut world, &mut rx, leona, Q10459).contains("Elikia's Letter"));
+    assert!(talk_page(&mut world, &mut rx, leona, Q10459).contains("Elikia's Letter"));
     talk(&mut world, devianne, Q10455);
     event(&mut world, devianne, Q10455, "31590-02.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10455), Some(2));
@@ -415,9 +415,9 @@ fn elikias_letter_and_a_sick_ambition() {
     assert_eq!(quest_cond(&world, PLAYER, Q10459), Some(1));
     let darion = npc_here(&mut world, 25603);
     npc_do_die(&mut world, darion, PLAYER);
-    assert!(page(&mut world, &mut rx, leona, Q10459).contains("illusion"));
+    assert!(talk_page(&mut world, &mut rx, leona, Q10459).contains("illusion"));
     drain(&mut rx);
     event(&mut world, leona, Q10459, "33899-02.html");
     assert!(any_html(&mut rx).contains("gift of gratitude"));
-    assert!(page(&mut world, &mut rx, leona, Q10459).contains("already"));
+    assert!(talk_page(&mut world, &mut rx, leona, Q10459).contains("already"));
 }

@@ -4,7 +4,6 @@
 
 use super::*;
 use crate::game_loop::admin::transforms::{apply_transform, remove_transform};
-use crate::game_loop::tests::skill_shield_tests::gear;
 use data::item_data::SLOT_R_HAND;
 use data::item_data::kinds::ItemKind;
 use data::item_data::template::ItemTemplate;

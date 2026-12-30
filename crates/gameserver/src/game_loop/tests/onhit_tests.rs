@@ -457,8 +457,7 @@ fn the_vampiric_switches_are_read_from_their_own_file() {
              MpVampiricAttackWorkWithMelee = False\n",
         ),
     ];
-    let cfg = super::misc_tests::with_datapack_root(
-        "vampiric_cfg",
+    let cfg = crate::game_loop::testutils::with_datapack_files(
         &files,
         data::config::character::CharacterConfig::load_from,
     );

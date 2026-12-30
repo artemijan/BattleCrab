@@ -1,14 +1,11 @@
 //! The Crystal Caverns (163–165), their portal, and the Altar of Shilen (194).
 //! F248.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::{alive, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
-use crate::game_loop::quests;
-use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, strike, ti_world};
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
     CORAL_GARDEN, EMERALD_SQUARE, STEAM_CORRIDOR, open_cavern,
 };
@@ -52,15 +49,6 @@ pub(super) fn seven(level: i32) -> (World, Vec<Rx>) {
     (world, all)
 }
 
-/// `n` seconds with the sweeps the server runs: sight and routes.
-pub(super) fn pass(world: &mut World, seconds: u64) {
-    for _ in 0..seconds {
-        advance_world(world, 10);
-        game_loop::npc::walkers::walker_tick(world);
-        quests::dispatch::handle_creature_see_sweep(world);
-    }
-}
-
 pub(super) fn arrive(world: &mut World) -> i32 {
     for client in 1..=7 {
         game_loop::death::handle_appearing(world, client);
@@ -80,11 +68,6 @@ pub(super) fn enter(world: &mut World, cavern: i32) -> i32 {
     let id = arrive(world);
     assert_eq!(world.instances.get(id).map(|i| i.template_id), Some(cavern));
     id
-}
-
-pub(super) fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
-    set_position(world, player, at);
-    world.set_player_region(player, data::model::region::region_of(at.0, at.1, at.2));
 }
 
 pub(super) fn step_to(world: &mut World, npc: i32) {
@@ -139,10 +122,10 @@ fn the_portal_shows_the_open_cavern() {
     for (now, lit, dark) in [(saturday, steam, coral), (evening, coral, steam)] {
         world.forced_now_millis = Some(now);
         drain(&mut all[0]);
-        first_talk(&mut world, portal);
+        open_chat(&mut world, portal);
         assert!(any_html(&mut all[0]).contains("At this time, you can go into"));
         drain(&mut all[1]);
-        pass(&mut world, 11);
+        pass_with_sweeps(&mut world, 11);
         let seen = drain(&mut all[1]);
         let shines = |trigger| {
             let on = network::enter_world::event_trigger(trigger, true);
@@ -164,17 +147,17 @@ fn the_coral_garden() {
     for _ in 0..2 {
         step_to(&mut world, first);
         drain(&mut all[0]);
-        first_talk(&mut world, first);
+        open_chat(&mut world, first);
         let info = game_loop::space::visibility::npc_info_bytes(&world, first).unwrap();
         for string in [10307006i32, 10307005] {
             let bytes = string.to_le_bytes();
             assert!(info.windows(4).any(|w| w == bytes), "{string}");
         }
-        pass(&mut world, 3);
+        pass_with_sweeps(&mut world, 3);
         let now = pos_of(&world, first).unwrap();
         assert_ne!(now, home, "on its way");
         stand(&mut world, PLAYER, (now.0 + 1500, now.1, now.2));
-        pass(&mut world, 8);
+        pass_with_sweeps(&mut world, 8);
         // Teleported home: teleToLocation's z + 5.
         assert_eq!(
             pos_of(&world, first),
@@ -186,11 +169,11 @@ fn the_coral_garden() {
 
     for golem in [first, second] {
         step_to(&mut world, golem);
-        first_talk(&mut world, golem);
+        open_chat(&mut world, golem);
         let mut seconds = 0;
         while world.objects.contains_id(&golem) {
             step_to(&mut world, golem);
-            pass(&mut world, 1);
+            pass_with_sweeps(&mut world, 1);
             seconds += 1;
             assert!(seconds < 600);
         }
@@ -225,17 +208,17 @@ fn the_emerald_square() {
     }
 
     // Mends itself.
-    pass(&mut world, 1);
+    pass_with_sweeps(&mut world, 1);
     let second = cannon(&world, 2);
     world.vitals_mut(second).cur_hp = 300_000.0;
-    pass(&mut world, 30);
+    pass_with_sweeps(&mut world, 30);
     let mended = world.vitals(second).cur_hp;
     assert!((313_000.0..325_000.0).contains(&mended), "{mended}");
 
     // Help comes by the minute: the second cannon's at two, three and four.
     let mut helpers = alive(&world, id, 23011);
     for wave in 1..=3 {
-        pass(&mut world, if wave == 1 { 91 } else { 60 });
+        pass_with_sweeps(&mut world, if wave == 1 { 91 } else { 60 });
         let now = alive(&world, id, 23011);
         assert!(now.iter().any(|g| !helpers.contains(g)), "{wave}");
         helpers.extend(now);
@@ -246,7 +229,7 @@ fn the_emerald_square() {
     step_to(&mut world, first);
     let mut shots = 0;
     for _ in 0..60 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         shots += alive(&world, id, 19009).len();
     }
     assert!(shots > 0);
@@ -262,13 +245,13 @@ fn the_emerald_square() {
     let mut tries = 0;
     while game_loop::inventory::item_id_of(&world, PLAYER, fragment).is_some() {
         game_loop::items::handle_use_item(&mut world, 1, &use_item_body(fragment));
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         tries += 1;
         assert!(tries < 300);
     }
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     assert!(!is_dead(&world, first));
-    pass(&mut world, 60);
+    pass_with_sweeps(&mut world, 60);
     assert!(!alive(&world, id, 19008).contains(&first), "F248");
     assert!(targetable(&world, second));
 
@@ -347,7 +330,7 @@ fn the_steam_corridor() {
         );
         let detector = of_room(&world, &[19075], room)[0];
         step_to(&mut world, detector);
-        pass(&mut world, 3);
+        pass_with_sweeps(&mut world, 3);
         assert!(!world.objects.contains_id(&detector));
         assert!(
             crowd
@@ -382,7 +365,7 @@ fn fire_and_traps() {
         .find(|&f| param(&world, f, "Limit_Time").as_deref() == Some("30"))
         .unwrap();
     step_to(&mut world, fire);
-    pass(&mut world, 85);
+    pass_with_sweeps(&mut world, 85);
     for monster in [23013, 23014, 19011, 19012] {
         for npc in alive(&world, id, monster) {
             npc_do_die(&mut world, npc, MATE);
@@ -393,7 +376,7 @@ fn fire_and_traps() {
     world.vitals_mut(PLAYER).cur_hp = f64::from(whole);
     let mut burnt = false;
     for _ in 0..40 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         burnt |= is_dead(&world, PLAYER) || health(&world, PLAYER) < 0.95;
     }
     assert!(burnt, "a minute and a half, and the room burns");
@@ -411,7 +394,7 @@ fn fire_and_traps() {
             .objects
             .has_component::<model::components::combat::Casting>(&trap)
     };
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert!(!casting(&world));
     advance_ticks(&mut world, 12);
     assert!(casting(&world), "four seconds, and it goes off");
@@ -439,7 +422,7 @@ fn ask_captain(world: &mut World, id: i32, z: i32) {
         .find(|&c| (pos_of(world, c).unwrap().2 - z).abs() < 300)
         .unwrap();
     step_to(world, captain);
-    first_talk(world, captain);
+    open_chat(world, captain);
     event(world, captain, ALTAR, "open_door");
 }
 
@@ -482,7 +465,7 @@ fn the_altar_of_shilen() {
                 .count()
         };
         assert_eq!(offerings(&world), 5);
-        pass(&mut world, 182);
+        pass_with_sweeps(&mut world, 182);
         assert_eq!(offerings(&world), 4, "F248");
 
         let boss = alive(&world, id, guardian)[0];
@@ -493,13 +476,13 @@ fn the_altar_of_shilen() {
         assert!(!invul(&world, boss));
         npc_do_die(&mut world, boss, PLAYER);
         assert_eq!(status(&world), 3 + 2 * floor);
-        pass(&mut world, 200);
+        pass_with_sweeps(&mut world, 200);
         assert_eq!(offerings(&world), 4, "the altar is still");
 
         let altar = alive(&world, id, altar)[0];
         step_to(&mut world, altar);
         drain(&mut all[0]);
-        first_talk(&mut world, altar);
+        open_chat(&mut world, altar);
         assert!(any_html(&mut all[0]).contains(event_name));
         event(&mut world, altar, ALTAR, event_name);
         arrive(&mut world);
@@ -508,7 +491,7 @@ fn the_altar_of_shilen() {
         let crowd = alive(&world, id, 23138).len();
         world.instances.get_mut(id).unwrap().status += 1;
         step_to(&mut world, altar);
-        first_talk(&mut world, altar);
+        open_chat(&mut world, altar);
         event(&mut world, altar, ALTAR, event_name);
         arrive(&mut world);
         assert!(near(&world, up), "F248");
@@ -520,27 +503,27 @@ fn the_altar_of_shilen() {
     assert_eq!(status(&world), 6);
     let spot = alive(&world, id, 8561)[0];
     step_to(&mut world, spot);
-    pass(&mut world, 12);
+    pass_with_sweeps(&mut world, 12);
     for etina in 23132..=23137 {
         assert_eq!(alive(&world, id, etina).len(), 1, "F248: {etina}");
     }
     // The last one gone, its door stays open.
     let spots = alive(&world, id, 8561);
     step_to(&mut world, spots[1]);
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     let gospels = alive(&world, id, 23132);
     assert_eq!(gospels.len(), 2);
     npc_do_die(&mut world, gospels[0], PLAYER);
     assert!(door_open(&world, id, 25180004));
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert!(!door_open(&world, id, 25180004));
     npc_do_die(&mut world, gospels[1], PLAYER);
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert!(door_open(&world, id, 25180004));
 
     let dinford = alive(&world, id, 34332)[0];
     step_to(&mut world, dinford);
-    first_talk(&mut world, dinford);
+    open_chat(&mut world, dinford);
     event(&mut world, dinford, ALTAR, "final_door");
     assert_eq!(status(&world), 7);
     assert!(door_open(&world, id, 25180007));
@@ -548,13 +531,13 @@ fn the_altar_of_shilen() {
     let isadora = alive(&world, id, 25856)[0];
     world.vitals_mut(maliss).cur_hp = 100_000.0;
     stand(&mut world, PLAYER, (179_354, 12922, -12776));
-    pass(&mut world, 180);
+    pass_with_sweeps(&mut world, 180);
     assert!(health(&world, maliss) < 0.3);
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     assert!(health(&world, maliss) > 0.5);
     npc_do_die(&mut world, maliss, PLAYER);
     npc_do_die(&mut world, isadora, PLAYER);
-    pass(&mut world, 2);
+    pass_with_sweeps(&mut world, 2);
     assert_eq!(status(&world), 8);
     assert!(alive(&world, id, 19123).is_empty());
     let last = alive(&world, id, 25876);
@@ -567,10 +550,10 @@ fn the_altar_of_shilen() {
 fn the_offerings_run_out() {
     let (mut world, _all, id) = altar_run();
     ask_captain(&mut world, id, -7392);
-    pass(&mut world, 5 * 180 - 5);
+    pass_with_sweeps(&mut world, 5 * 180 - 5);
     assert!(minutes_left(&world, id) > 10);
-    pass(&mut world, 15);
+    pass_with_sweeps(&mut world, 15);
     assert!(minutes_left(&world, id) <= 1);
-    pass(&mut world, 61);
+    pass_with_sweeps(&mut world, 61);
     assert_eq!(arrive(&mut world), 0);
 }

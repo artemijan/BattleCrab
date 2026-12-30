@@ -1,9 +1,8 @@
 //! Round 8 of the parity audit, quests batch 3: Ertheia, Queen Navari's
 //! letters and the Seal line.
 
-use super::super::talking_island_tests::{PLAYER, npc_here, ti_world};
-use super::super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, give_quest, npc_here, ti_world};
 
 /// 10774 and 10779 (`letters_from_the_queen.rs`): the town NPC's `-03`
 /// step after it is done answers nothing and gives no second scroll, as

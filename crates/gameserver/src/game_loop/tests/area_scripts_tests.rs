@@ -1141,7 +1141,7 @@ fn four_sepulchers_spawn_rows_are_read_by_attribute() {
         <spawn sepulcherId="4" wave="7" npcId="18121" x="30" y="40" z="50"></spawn>
     </list>"#;
     let rows = |files: &[(&str, &str)]| -> Vec<[i32; 7]> {
-        super::misc_tests::with_datapack_root("sepulchers", files, FourSepulchersData::load_from)
+        crate::game_loop::testutils::with_datapack_files(files, FourSepulchersData::load_from)
             .spawns
             .iter()
             .map(|s| [s.sepulcher, s.wave, s.npc_id, s.x, s.y, s.z, s.heading])

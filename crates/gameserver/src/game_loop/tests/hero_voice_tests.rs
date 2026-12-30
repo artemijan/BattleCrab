@@ -95,7 +95,10 @@ fn a_non_hero_is_refused_unless_gm() {
 #[test]
 fn a_second_line_inside_the_flood_window_is_refused() {
     let (mut world, ..) = test_world();
-    super::flood_tests::set_flood_config(&mut world, "FloodProtectorHeroVoiceInterval = 40\n");
+    crate::game_loop::testutils::set_flood_config(
+        &mut world,
+        "FloodProtectorHeroVoiceInterval = 40\n",
+    );
     let (mut rx, mut listener_rx) = two_players(&mut world);
     crate::game_loop::admin::hero::set_hero(&mut world, 2001, true);
     drain(&mut rx);

@@ -2,12 +2,11 @@
 //! game's own way of doing what it teaches.
 
 use super::ensoul_tests::ensoul_body;
-use super::penny_missions_tests::page;
 use super::premium_rates_tests::grant_premium;
-use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::items::{attributes, augment, enchant, ensoul};
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, complete, npc_here, talk_page, ti_world};
 use data::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest};
 
 const Q10566: &str = "Q10566_BestChoice";
@@ -42,7 +41,7 @@ fn begun(npc: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 fn q10566_best_choice() {
     let (mut world, mut rx) = ti_world(95);
     let herphah = npc_here(&mut world, 34362);
-    assert!(page(&mut world, &mut rx, herphah, Q10566).contains("Only Premium"));
+    assert!(talk_page(&mut world, &mut rx, herphah, Q10566).contains("Only Premium"));
     event(&mut world, herphah, Q10566, "34362-04.htm");
     assert_ne!(quest_cond(&world, PLAYER, Q10566), Some(1));
     grant_premium(&mut world, PLAYER);
@@ -56,13 +55,13 @@ fn q10566_best_choice() {
     for quest in [Q10575, Q10576, Q10577, Q10578] {
         complete(&mut world, quest);
     }
-    assert!(page(&mut world, &mut rx, herphah, Q10566).contains("tell you again"));
+    assert!(talk_page(&mut world, &mut rx, herphah, Q10566).contains("tell you again"));
     quests::handle_request_quest_abort(&mut world, 1, &10566i32.to_le_bytes());
     talk(&mut world, herphah, Q10566);
     event(&mut world, herphah, Q10566, "34362-04.htm");
     complete(&mut world, Q10579);
     for _ in 0..2 {
-        assert!(page(&mut world, &mut rx, herphah, Q10566).contains("Five certificates"));
+        assert!(talk_page(&mut world, &mut rx, herphah, Q10566).contains("Five certificates"));
     }
     event(&mut world, herphah, Q10566, "34362-07.html");
     assert!(quest_completed(&world, PLAYER, Q10566));
@@ -113,11 +112,11 @@ fn cast_until_caught(world: &mut World) {
 fn q10575_lets_go_fishing() {
     let (mut world, mut rx) = ti_world(95);
     let santiago = npc_here(&mut world, 34138);
-    assert!(page(&mut world, &mut rx, santiago, Q10575).contains("Best Choice"));
+    assert!(talk_page(&mut world, &mut rx, santiago, Q10575).contains("Best Choice"));
     let (mut world, mut rx, santiago) = begun(34138);
     talk(&mut world, santiago, Q10575);
     event(&mut world, santiago, Q10575, "34138-02.htm");
-    assert!(page(&mut world, &mut rx, santiago, Q10575).contains("34138-03.html"));
+    assert!(talk_page(&mut world, &mut rx, santiago, Q10575).contains("34138-03.html"));
     event(&mut world, santiago, Q10575, "34138-05.html");
     event(&mut world, santiago, Q10575, "34138-05.html");
     assert_eq!(
@@ -176,7 +175,7 @@ fn q10576_seven_scrolls_or_three() {
         let (mut world, mut rx, rupio) = begun(30471);
         talk(&mut world, rupio, Q10576);
         event(&mut world, rupio, Q10576, "30471-03.htm");
-        assert!(page(&mut world, &mut rx, rupio, Q10576).contains("30471-04.html"));
+        assert!(talk_page(&mut world, &mut rx, rupio, Q10576).contains("30471-04.html"));
         event(&mut world, rupio, Q10576, "30471-06.html");
         assert_eq!(
             (
@@ -233,7 +232,7 @@ fn q10577_the_practice_weapon_augmented() {
     let (mut world, mut rx, flutter) = begun(30677);
     talk(&mut world, flutter, Q10577);
     event(&mut world, flutter, Q10577, "30677-03.htm");
-    assert!(page(&mut world, &mut rx, flutter, Q10577).contains("30677-04.html"));
+    assert!(talk_page(&mut world, &mut rx, flutter, Q10577).contains("30677-04.html"));
     event(&mut world, flutter, Q10577, "30677-06.html");
     event(&mut world, flutter, Q10577, "30677-08.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10577), Some(2), "F224");
@@ -328,7 +327,7 @@ fn q10579_the_practice_stones() {
         ),
         (0, Some(3))
     );
-    assert!(page(&mut world, &mut rx, ferris, Q10579).contains("attribute practice again"));
+    assert!(talk_page(&mut world, &mut rx, ferris, Q10579).contains("attribute practice again"));
     assert_eq!(item_count(&world, PLAYER, 48169), 3);
     stones(&mut world, 1, 0);
     assert_eq!(quest_cond(&world, PLAYER, Q10579), Some(4));

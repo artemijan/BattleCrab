@@ -411,7 +411,7 @@ fn unspawnall_and_respawnall() {
     // One NPC from a spawn line, one a GM placed.
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 100, 0, 0);
     register_npc_kind(&mut world, 20002, "Monster");
-    let mut line = crate::game_loop::tests::npc_tests::spawn_line(20002);
+    let mut line = crate::game_loop::testutils::spawn_line(20002);
     line.loc = Some(data::spawn_data::FixedLoc {
         x: 200,
         y: 0,
@@ -422,9 +422,7 @@ fn unspawnall_and_respawnall() {
         .data
         .spawn_data
         .spawns
-        .push(crate::game_loop::tests::npc_tests::spawn_line_template(
-            line,
-        ));
+        .push(crate::game_loop::testutils::spawn_line_template(line));
     game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
 
     // Both commands are `confirmDlg="true"` — each is answered "yes".

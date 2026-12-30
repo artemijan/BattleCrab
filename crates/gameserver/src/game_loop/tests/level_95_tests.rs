@@ -1,11 +1,10 @@
 //! Levels 95 and 97: Strategic Reconciliation (10571) with Ruine's teleports,
 //! and Fergason's Scheme (10594).
 
-use super::ai_others_tests::first_talk;
-use super::level_74_to_79_tests::kill_until;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{
+    PLAYER, kill, kill_until, npc_here, open_chat, talk_page, ti_world,
+};
 use data::model::components::social::Quests;
 
 const TARTI: i32 = 34360;
@@ -25,7 +24,7 @@ fn q10571_strategic_reconciliation() {
     event(&mut world, tarti, Q10571, "34360-04.htm");
     assert_ne!(quest_cond(&world, PLAYER, Q10571), Some(1), "level 95");
     set_level(&mut world, PLAYER, 95);
-    assert!(page(&mut world, &mut rx, tarti, Q10571).contains("34360-02.htm"));
+    assert!(talk_page(&mut world, &mut rx, tarti, Q10571).contains("34360-02.htm"));
     event(&mut world, tarti, Q10571, "34360-04.htm");
     give_item(&mut world, PLAYER, 990_001, 48162, 49);
     event(&mut world, tarti, Q10571, "34360-07.html");
@@ -56,7 +55,7 @@ fn ruine_teleports() {
     };
     let ruine = npc_here(&mut world, RUINE);
     drain(&mut rx);
-    first_talk(&mut world, ruine);
+    open_chat(&mut world, ruine);
     assert!(any_html(&mut rx).contains("crack_teleport"));
     let stood = at(&world);
     event(&mut world, ruine, "Ruine", "crack_teleport");
@@ -88,7 +87,7 @@ fn q10594_fergasons_scheme() {
     event(&mut world, aku, Q10594, "sofa_aku_q10594_02.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10594), Some(1));
     event(&mut world, sizrak, Q10594, "sofa_sizraku_q10594_02.htm");
-    assert!(page(&mut world, &mut rx, aku, Q10594).contains("Fergason is involved"));
+    assert!(talk_page(&mut world, &mut rx, aku, Q10594).contains("Fergason is involved"));
     talk(&mut world, fergason, Q10594);
     assert_eq!(quest_cond(&world, PLAYER, Q10594), Some(3));
     kill(&mut world, 23213);

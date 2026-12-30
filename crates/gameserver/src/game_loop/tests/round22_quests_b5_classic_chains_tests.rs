@@ -1,9 +1,8 @@
 //! Round 22 parity: quests batch 5, the classic chains at 40–64 — Temple and
 //! Shadow Fox, Nikola 183–191, the Ice Merchant, the outlaw hunts.
 
-use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, complete, give_quest, npc_here, ti_world};
 
 const Q115: &str = "Q00115_TheOtherSideOfTruth";
 const Q134: &str = "Q00134_TempleMissionary";

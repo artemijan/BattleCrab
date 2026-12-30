@@ -4,9 +4,9 @@
 use super::doppelganger_tests::{MOB, OWNER, clone_attack, world as clone_world};
 use super::kartia_tests::{enter_party, in_world, monsters, set_hp};
 use super::party_chambers_tests::pair;
-use super::talking_island_tests::{PLAYER, npc_here};
 use super::*;
 use crate::game_loop::npc::doppelganger;
+use crate::game_loop::testutils::story::{PLAYER, npc_here};
 use data::model::components::space::NpcFollow;
 use data::model::components::summons::Doppelganger;
 use network::server_packets::sm_ids;

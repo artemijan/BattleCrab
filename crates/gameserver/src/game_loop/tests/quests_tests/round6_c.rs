@@ -1,9 +1,8 @@
 //! Round 6 parity (quests below 10000, the top start levels),
 //! on the real templates and htmls.
 
-use super::super::talking_island_tests::{PLAYER, npc_here, ti_world};
-use super::super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, give_quest, npc_here, ti_world};
 
 /// Round 6: at cond 2 Kaysia offers 817's reward page only to a holder of
 /// the powder, as Java's `onTalk` does; without it she has the no-quest page.

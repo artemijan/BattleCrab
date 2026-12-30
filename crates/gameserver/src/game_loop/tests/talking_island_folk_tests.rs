@@ -1,12 +1,10 @@
 //! The people of Talking Island and the alarm in the Harnak Underground
 //! Ruins. F254.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-
 use super::*;
 use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at, spawn_scripts};
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, ti_world};
 use data::model::components::stats::Vitals;
 use data::model::npc::Npc;
 
@@ -154,7 +152,7 @@ fn the_soldiers_train_and_the_guards_hunt() {
 fn the_pages_below_the_museum_lead_out_again() {
     let (mut world, mut rx) = ti_world(84);
     let roviel = npc_here(&mut world, 33485);
-    first_talk(&mut world, roviel);
+    open_chat(&mut world, roviel);
     assert!(any_html(&mut rx).contains("Script GiantSoldiers 33485-1.html"));
     event(&mut world, roviel, "GiantSoldiers", "33485-1.html");
     assert!(any_html(&mut rx).contains("Sayune's life expired"));
@@ -163,7 +161,7 @@ fn the_pages_below_the_museum_lead_out_again() {
 
     let hadel = npc_here(&mut world, 33344);
     set_position(&mut world, PLAYER, SPOT);
-    first_talk(&mut world, hadel);
+    open_chat(&mut world, hadel);
     assert!(any_html(&mut rx).contains("Hadel teleportToHarnak"));
     event(&mut world, hadel, "Hadel", "teleportToHarnak");
     assert!(!any_html(&mut rx).is_empty(), "too young");
@@ -177,7 +175,7 @@ fn the_pages_below_the_museum_lead_out_again() {
 fn the_apprentice_lends_a_kukuri() {
     let (mut world, mut rx) = ti_world(20);
     let apprentice = npc_here(&mut world, 33124);
-    first_talk(&mut world, apprentice);
+    open_chat(&mut world, apprentice);
     assert!(any_html(&mut rx).contains("rideKukuru"));
     event(&mut world, apprentice, "Apprentice", "rideKukuru");
     assert!(game_loop::skills::abnormal::has_buff(&world, PLAYER, 9204));

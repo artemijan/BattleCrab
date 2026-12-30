@@ -4,10 +4,9 @@
 
 use super::mystic_tavern_tests::{TAUTI, into};
 use super::nornils_garden_tests::enter;
-use super::talking_island_tests::PLAYER;
-use super::tauti_tests::{alive, strike};
 use super::*;
 use crate::game_loop::space::instances;
+use crate::game_loop::testutils::story::{PLAYER, strike};
 
 const NORNIL: &str = "NornilsGarden";
 const NORNIL_DOOR_3: i32 = 16200201;

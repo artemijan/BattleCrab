@@ -1,6 +1,5 @@
 //! Round 24 backlog, second half of "Other".
 
-use super::flood_tests::set_flood_config;
 use super::*;
 
 use crate::game_loop::client::flood;

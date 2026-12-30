@@ -1,26 +1,5 @@
 use super::*;
 
-/// Run `run` on a throwaway datapack root (ending in `/`, as the loaders
-/// expect) that holds `files`, each a path from the root and its text. `name`
-/// keeps two tests' roots apart.
-pub(super) fn with_datapack_root<T>(
-    name: &str,
-    files: &[(&str, &str)],
-    run: impl FnOnce(&str) -> T,
-) -> T {
-    let root = std::env::temp_dir().join(format!("l2r_root_{name}_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    for (path, text) in files {
-        let path = root.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
-    }
-    let out = run(&format!("{}/", root.display()));
-    let _ = std::fs::remove_dir_all(&root);
-    out
-}
-
 /// The generic `Link <file>` bypass: whitelisted pages are served from
 /// `data/html/` through a plain `NpcHtmlMessage` anchored at the last
 /// clicked NPC; non-whitelisted or path-escaping requests answer an empty
@@ -39,7 +18,7 @@ fn link_bypass_serves_whitelisted_html_only() {
         ("data/html/teleporter/30006.htm", "<html>teleports</html>"),
         ("data/html/merchant/30001.htm", "<html>not listed</html>"),
     ];
-    with_datapack_root("link", &pages, |root| {
+    with_datapack_files(&pages, |root| {
         world.data.root = root.to_string();
         let mut link = |world: &mut World, page: &str| {
             drain(&mut rx);

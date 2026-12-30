@@ -389,10 +389,9 @@ fn a_cinematic_boss_spawns_silently() {
 /// `Random` key keeps the default.
 #[test]
 fn the_respawn_windows_are_read_from_the_ini() {
-    use super::effect_scope_tests::with_datapack_file;
     use data::config::GrandBossConfig;
 
-    let cfg = with_datapack_file("grand_boss_ini", "config", "", |root| {
+    let cfg = with_datapack_file("config", "", |root| {
         std::fs::write(
             format!("{root}config/GrandBoss.ini"),
             "IntervalOfQueenAntSpawn = 11\nRandomOfQueenAntSpawn = 3\nIntervalOfCoreSpawn = 21\n",

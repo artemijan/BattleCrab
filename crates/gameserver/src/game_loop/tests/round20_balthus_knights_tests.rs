@@ -2,12 +2,10 @@
 //! nest, Tariah's Steel Mind and the gem dragons' yoke in the cage.
 
 use super::balthus_knights_tests::{inside, knight};
-use super::crystal_caverns_tests::pass;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::alive;
 use super::*;
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests::QuestCtx;
+use crate::game_loop::testutils::story::{PLAYER, npc_here};
 use data::model::components::combat::Casting;
 use data::model::components::social::Quests;
 
@@ -116,7 +114,7 @@ fn the_yoke_holds_only_on_the_third_step() {
         npc_do_die(&mut world, oid, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10553), Some(3));
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     let dragon = alive(&world, id, 24097)[0];
     world
         .comp_mut::<Quests>(PLAYER)

@@ -2,9 +2,9 @@
 //! (10404, 10785) and Shuvann's quests after them (10405, 10406, 10710;
 //! 10786, 10787).
 
-use super::forsaken_plains_tests::{first_of, stand_at};
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
+use super::forsaken_plains_tests::first_of;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
 
 const Q10404: &str = "Q10404_KekropusLetterAHiddenMeaning";
 const Q10405: &str = "Q10405_KartiasSeed";
@@ -22,16 +22,6 @@ const LIFE_ENERGY: i32 = 33962;
 const EMBRYO: i32 = 27521;
 const SUSPICIOUS_BOX: i32 = 33994;
 const EMBRYO_PURIFIER: i32 = 27540;
-
-pub(crate) fn letter(world: &mut World, id: i32) {
-    crate::game_loop::quests::dispatch::notify_tutorial_mark(world, 1, PLAYER, id);
-    crate::game_loop::quests::dispatch::handle_tutorial_bypass(
-        world,
-        1,
-        &format!("Q{id}_teleport"),
-        true,
-    );
-}
 
 /// Kekropus's letter to Shuvann, a hundred seeds, ten flowers, and the
 /// repository. F190: "action" works at the repository, not at 10709's

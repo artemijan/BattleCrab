@@ -6,10 +6,10 @@ use super::balok_tests::{balok, inside};
 use super::minion_tests::kill;
 use super::minion_tests::minions_of;
 use super::round13_npc_world_tests::{LEADER_OID, RAID_LEADER_ID, npc_world, place_leader};
-use super::tauti_tests::{RAID, strike};
 use super::*;
 use crate::game_loop::npc::minions;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
+use crate::game_loop::testutils::story::{RAID, strike};
 use data::model::npc::Npc;
 use data::model::region::{region_of, region_z, regions_adjacent};
 

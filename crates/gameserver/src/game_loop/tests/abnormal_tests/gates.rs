@@ -54,7 +54,6 @@ fn an_invulnerable_target_is_debuff_blocked() {
 /// `BLOCK_CONTROL` refuses item use (Java's `UseItem` gate), silently.
 #[test]
 fn control_block_refuses_item_use() {
-    use super::skill_shield_tests::gear;
     use data::item_data::SLOT_R_HAND;
     use data::item_data::kinds::ItemKind;
     let (mut world, _db, _l) = cc2_world();
@@ -195,7 +194,6 @@ fn the_passive_flag_pacifies_an_aggressive_monster() {
 /// here, on a shield that always blocks, with the attacker behind its bearer.
 #[test]
 fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
-    use super::skill_shield_tests::gear;
     use data::item_data::{SLOT_L_HAND, kinds::ItemKind, template::ItemStats};
     use data::model::formulas::physical::{SHIELD_NONE, SHIELD_SUCCEED};
     const SHIELD: i32 = 7700;

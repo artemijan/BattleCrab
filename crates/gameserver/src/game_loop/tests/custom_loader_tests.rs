@@ -5,19 +5,18 @@
 //! TvT event manager had no template and `//event_start TvT` spawned nothing.
 //! `tvt_tests` registers that template by hand, which is how the gap survived.
 
-use super::effect_scope_tests::with_datapack_file;
+use crate::game_loop::testutils::with_datapack_file;
 use data::htm_cache::{HtmlSettings, strip_htm_with};
 
 /// `load(root, custom)` with the key on, then off, over a datapack whose `dir`
 /// holds `stock` and whose `dir/custom` holds `custom`.
 fn with_and_without_overlay<T>(
-    name: &str,
     dir: &str,
     stock: &str,
     custom: &str,
     load: impl Fn(&str, bool) -> T,
 ) -> [T; 2] {
-    with_datapack_file(name, dir, stock, |root| {
+    with_datapack_file(dir, stock, |root| {
         let overlay = std::path::Path::new(root).join(dir).join("custom");
         std::fs::create_dir_all(&overlay).unwrap();
         std::fs::write(overlay.join("custom.xml"), custom).unwrap();
@@ -30,7 +29,6 @@ fn with_and_without_overlay<T>(
 #[test]
 fn custom_npcs_are_laid_over_the_stock_ones() {
     let [on, off] = with_and_without_overlay(
-        "custom_npcs",
         data::npc_data::NPCS_DIR,
         r#"<list><npc id="1" type="Folk" name="Stock"></npc><npc id="2" type="Folk" name="Stock"></npc></list>"#,
         r#"<list><npc id="2" type="Folk" name="Custom"></npc><npc id="3" type="Folk" name="Custom"></npc></list>"#,
@@ -46,7 +44,6 @@ fn custom_npcs_are_laid_over_the_stock_ones() {
 #[test]
 fn custom_skills_are_laid_over_the_stock_ones() {
     let [on, off] = with_and_without_overlay(
-        "custom_skills",
         data::skill_data::SKILLS_DIR,
         r#"<list><skill id="1" toLevel="1" name="Stock"></skill><skill id="2" toLevel="1" name="Stock"></skill></list>"#,
         r#"<list><skill id="2" toLevel="1" name="Custom"></skill><skill id="3" toLevel="1" name="Custom"></skill></list>"#,

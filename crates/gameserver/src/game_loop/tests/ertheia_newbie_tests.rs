@@ -685,8 +685,7 @@ fn reenter_times_follow_the_template() {
     // Tuesday 2026-12-08 12:00 UTC.
     let now = 1_796_731_200_000;
     let reenter_time = |resets: &str| {
-        super::effect_scope_tests::with_datapack_file(
-            "reenter",
+        crate::game_loop::testutils::with_datapack_file(
             "data/instances",
             &format!(
                 r#"<instance id="7"><reenter apply="ON_FINISH">{resets}</reenter></instance>"#

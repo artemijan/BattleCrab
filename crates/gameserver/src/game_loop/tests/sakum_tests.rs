@@ -1,9 +1,9 @@
 //! The Sakum line (10332–10337): Kakai and Bathis, Windmill Hill, the Ruins
 //! of Agony, Kanilov, and Sakum's Impact.
 
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
 use data::model::components::space::InMovie;
 
 const Q10331: &str = "Q10331_StartOfFate";

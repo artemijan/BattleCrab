@@ -314,11 +314,9 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
     const GIRAN_TOWN_ZONE: i32 = 11020;
 
     let (mut world, _db, _l) = quest_test_world();
-    world.data.castle_siege_guards =
-        crate::game_loop::tests::effect_scope_tests::with_datapack_file(
-            "castle_sides",
-            "data/residences/castles",
-            r#"<list>
+    world.data.castle_siege_guards = crate::game_loop::testutils::with_datapack_file(
+        "data/residences/castles",
+        r#"<list>
             <castle id="3"><spawns>
                 <npc id="81001" x="100" y="0" z="0" heading="0" castleSide="LIGHT" />
                 <npc id="81002" x="200" y="0" z="0" heading="0" castleSide="LIGHT" />
@@ -328,9 +326,9 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
                 <npc id="81004" x="300" y="0" z="0" heading="0" castleSide="LIGHT" />
             </spawns></castle>
         </list>"#,
-            data::castle_siege_guards::CastleSiegeGuards::load_from,
-        )
-        .into();
+        data::castle_siege_guards::CastleSiegeGuards::load_from,
+    )
+    .into();
     for id in [
         CHAMBERLAIN_OF_LIGHT,
         PROCLAIMER,

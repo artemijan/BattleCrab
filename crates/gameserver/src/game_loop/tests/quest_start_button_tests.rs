@@ -1,8 +1,8 @@
 //! F176: a start button answers only those whom the start NPC would offer the
 //! quest to, whatever the client sends.
 
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
 
 /// `(start NPC, quest, start button)`, each with a gate that a human at level
 /// 1 without any quest behind them fails.

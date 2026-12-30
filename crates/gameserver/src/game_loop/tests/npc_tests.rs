@@ -401,8 +401,7 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
 #[test]
 fn an_mp_reward_is_read_from_its_tag() {
     use data::npc_data::{MpReward, NPCS_DIR, NpcData};
-    let data = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
-        "mp_reward",
+    let data = crate::game_loop::testutils::with_datapack_file(
         NPCS_DIR,
         r#"<list>
             <npc id="90401" level="5" type="Monster" name="Shared">
@@ -737,8 +736,7 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     world.data.root = data::DIST_GAME.to_string();
     world.cfg.rates.death_drop_chance_multiplier = 1.0;
     world.cfg.rates.death_drop_amount_multiplier = 1.0;
-    world.data.item_data = crate::game_loop::tests::effect_scope_tests::with_datapack_file(
-        "drop_page_icons",
+    world.data.item_data = crate::game_loop::testutils::with_datapack_file(
         data::item_data::ITEMS_DIR,
         r#"<list>
             <item id="90501" type="EtcItem" name="Trinket"><set name="icon" val="icon.test_trinket" /></item>
@@ -1185,41 +1183,6 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     // Rolled per instance, not once per template: 60 draws over 18 values
     // practically never collapse to one (p < 18 * (1/18)^59).
     assert!(seen.len() > 1, "each instance rolls its own glow");
-}
-
-pub(super) fn spawn_line_template(
-    def: data::spawn_data::NpcSpawnDef,
-) -> data::spawn_data::SpawnTemplate {
-    data::spawn_data::SpawnTemplate {
-        file: "test/lines.xml".to_string(),
-        name: None,
-        ai: None,
-        parameters: Default::default(),
-        territories: Vec::new(),
-        banned_territories: Vec::new(),
-        groups: vec![data::spawn_data::SpawnGroup {
-            name: None,
-            spawn_by_default: true,
-            territories: Vec::new(),
-            banned_territories: Vec::new(),
-            npcs: vec![def],
-        }],
-    }
-}
-
-pub(super) fn spawn_line(npc_id: i32) -> data::spawn_data::NpcSpawnDef {
-    data::spawn_data::NpcSpawnDef {
-        npc_id,
-        count: 1,
-        loc: None,
-        respawn_secs: 60,
-        respawn_random_secs: 0,
-        chase_range: 0,
-        db_save: false,
-        locations: Vec::new(),
-        minions: Vec::new(),
-        parameters: Default::default(),
-    }
 }
 
 /// `<locations>` (`NpcSpawnTemplate.getSpawnLocation`): a point is picked by

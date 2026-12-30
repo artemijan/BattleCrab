@@ -1,15 +1,14 @@
 //! The Dimensional Warp (250), Makkum in the Dimension (10658) and the Tainted
 //! Dimension (192). F250.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::{MATE, arrive, pass, stand, step_to};
-use super::kimerian_apherus_tests::affected;
-use super::talking_island_tests::{PLAYER, SPOT, complete, npc_here, ti_world};
-use super::tauti_tests::{alive, give_quest};
+use super::crystal_caverns_tests::{MATE, arrive, step_to};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{
+    PLAYER, SPOT, complete, give_quest, npc_here, open_chat, ti_world,
+};
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InstanceDoorOpen;
 
@@ -135,31 +134,31 @@ fn a_floor_of_the_warp() {
     }
     assert_eq!(world.instances.get_var(id, "chance"), 3);
 
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     assert_eq!(monsters(&world, id).len(), 3);
     assert_eq!(alive(&world, id, 19556).len(), 1);
     // The first one out: the floors go on without them.
     game_loop::space::instances::exit(&mut world, PLAYER);
     assert_eq!(instance_of(&world, PLAYER), 0);
     slay(&mut world, id);
-    pass(&mut world, 42);
+    pass_with_sweeps(&mut world, 42);
     assert_eq!(monsters(&world, id).len(), 3, "F250");
     assert_eq!(world.instances.get_var(id, "ThirdWave"), 0);
     slay(&mut world, id);
     assert!(!open(&world, id, 13250001), "one wave more");
-    pass(&mut world, 41);
+    pass_with_sweeps(&mut world, 41);
     assert_eq!(monsters(&world, id).len(), 7);
     slay(&mut world, id);
     assert!(open(&world, id, 13250001));
 
     let before = left(&world, id);
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     let gained = left(&world, id) as i64 - before as i64 + 80;
     assert_eq!(gained, 1800, "F250: to the second");
     assert_eq!(floor(&world, id), 2);
     assert!(alive(&world, id, 19556).is_empty());
     assert_eq!(alive(&world, id, 33975).len(), 1);
-    pass(&mut world, 12);
+    pass_with_sweeps(&mut world, 12);
     assert_eq!(monsters(&world, id).len(), 3);
 }
 
@@ -170,7 +169,7 @@ fn einster_sends_up_those_who_finished_the_quest() {
     assert!(any_html(&mut all[0]).contains("haven't paid"));
     event(&mut world, einster, WARP, "12_warp_crystals");
     shield(&mut world, PLAYER);
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     drain(&mut all[0]);
     event(&mut world, einster, WARP, "send_6_f");
     assert!(any_html(&mut all[0]).contains("cannot send you"));
@@ -184,11 +183,11 @@ fn einster_sends_up_those_who_finished_the_quest() {
     assert_eq!((at.0, at.1), (-219544, 248776));
     arrive(&mut world);
     assert!(monsters(&world, id).is_empty());
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     let wave = monsters(&world, id).len();
     assert_eq!(wave, 3, "the sixth's first");
     // The first floor's second wave does not come.
-    pass(&mut world, 30);
+    pass_with_sweeps(&mut world, 30);
     assert_eq!(monsters(&world, id).len(), wave);
 
     // Back below, and up again: the floor is left as it is.
@@ -206,32 +205,32 @@ fn imps_the_abyss_and_the_end_of_the_warp() {
     shield(&mut world, PLAYER);
     event(&mut world, einster, WARP, "12_warp_crystals");
     world.instances.set_status(id, 20);
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     // Two Einsters on the twentieth floor.
     let upstairs = alive(&world, id, 33975)[1];
     step_to(&mut world, upstairs);
     drain(&mut all[0]);
-    first_talk(&mut world, upstairs);
+    open_chat(&mut world, upstairs);
     assert!(any_html(&mut all[0]).contains("haven't paid"));
     let archon = alive(&world, id, 23475)[0];
     world.instances.set_var(id, "chance", 1000);
     npc_do_die(&mut world, archon, PLAYER);
     assert_eq!(alive(&world, id, 19555).len(), 1, "an imp");
-    pass(&mut world, 81);
+    pass_with_sweeps(&mut world, 81);
     slay(&mut world, id);
     assert!(open(&world, id, 13250020));
     step_to(&mut world, upstairs);
     drain(&mut all[0]);
-    first_talk(&mut world, upstairs);
+    open_chat(&mut world, upstairs);
     assert!(any_html(&mut all[0]).contains("Abyssal Space"));
     event(&mut world, upstairs, WARP, "jump_location");
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -76136);
     arrive(&mut world);
 
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     assert_eq!(floor(&world, id), 21);
     world.instances.set_status(id, 35);
-    pass(&mut world, 100);
+    pass_with_sweeps(&mut world, 100);
     let makkum = alive(&world, id, 26090)[0];
     npc_do_die(&mut world, makkum, PLAYER);
     assert_eq!(left(&world, id), 1800);
@@ -249,7 +248,7 @@ fn the_traps_of_the_warp() {
         stand(&mut world, player, (p.0 + 90, p.1, p.2));
     }
     let hurt = |world: &World, who| affected(world, who, 16411) || affected(world, who, 16413);
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     assert!(!hurt(&world, PLAYER), "F250: it reaches 50");
     for player in [PLAYER, MATE] {
         stand(&mut world, player, (p.0 + 20, p.1, p.2));
@@ -263,7 +262,7 @@ fn the_traps_of_the_warp() {
     world.force_rolls([0, 0, 9, 0, 0]);
     let mut hit = [false; 2];
     for _ in 0..12 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         hit[0] |= hurt(&world, PLAYER);
         hit[1] |= hurt(&world, MATE);
     }
@@ -291,11 +290,11 @@ fn makkum_in_the_dimension() {
     let makkum = alive(&world, id, 26195)[0];
     npc_do_die(&mut world, makkum, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, QUEST), Some(2));
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     let piore = alive(&world, id, 34290)[0];
     step_to(&mut world, piore);
     drain(&mut rx);
-    first_talk(&mut world, piore);
+    open_chat(&mut world, piore);
     assert!(any_html(&mut rx).contains("actually defeated Makkum"));
     event(&mut world, piore, SCRIPT, "exitInstance");
     assert_eq!(instance_of(&world, PLAYER), 0);
@@ -310,9 +309,9 @@ fn makkum_is_gone_after_seven_minutes() {
     event(&mut world, lias, "DimensionMakkum", "enter_instance");
     shield(&mut world, PLAYER);
     let id = arrive(&mut world);
-    pass(&mut world, 425);
+    pass_with_sweeps(&mut world, 425);
     assert_eq!(alive(&world, id, 26195).len(), 1);
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     assert!(alive(&world, id, 26195).is_empty());
 }
 
@@ -343,23 +342,23 @@ fn the_anghel_waterfall() {
     assert_eq!(victims.len(), 9);
 
     drain(&mut rx);
-    pass(&mut world, 17);
+    pass_with_sweeps(&mut world, 17);
     let out = drain(&mut rx);
     for line in [
         8888102, 8888103, 8888104, 8888105, 8888109, 8888111, 8888113, 8888115,
     ] {
         assert!(says(&out, line), "{line}");
     }
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     assert!(victims.iter().all(|&v| is_dead(&world, v)));
     assert!(says(&drain(&mut rx), 2010111));
-    pass(&mut world, 10);
+    pass_with_sweeps(&mut world, 10);
     assert_eq!(alive(&world, id, 19117).len(), 4);
     assert_eq!(alive(&world, id, 19118).len(), 3);
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     let out = drain(&mut rx);
     assert!((44440000..=44440003).any(|l| says(&out, l)), "F250");
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert_eq!(instance_of(&world, PLAYER), 0);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, 207_528);
 }

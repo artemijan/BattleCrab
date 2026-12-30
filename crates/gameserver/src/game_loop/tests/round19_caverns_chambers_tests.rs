@@ -1,15 +1,13 @@
 //! Round 19 parity: the Crystal Caverns, the Altar of Shilen, the chambers and
 //! the dimensions.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::{MATE, arrive, enter, pass, seven, stand, step_to};
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::alive;
+use super::crystal_caverns_tests::{MATE, arrive, enter, seven, step_to};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{dispatch, timers};
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat};
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{CORAL_GARDEN, STEAM_CORRIDOR};
 use data::model::components::stats::Speeds;
 use network::server_packets::sm_ids;
@@ -153,13 +151,13 @@ fn a_lost_golem_runs_off_and_walks_home() {
     let home = pos_of(&world, golem).unwrap();
     step_to(&mut world, golem);
     drain(&mut all[0]);
-    first_talk(&mut world, golem);
-    pass(&mut world, 3);
+    open_chat(&mut world, golem);
+    pass_with_sweeps(&mut world, 3);
     let now = pos_of(&world, golem).unwrap();
     stand(&mut world, PLAYER, (now.0 + 1500, now.1, now.2));
-    pass(&mut world, 1);
+    pass_with_sweeps(&mut world, 1);
     assert!(running(&world, golem), "it runs off");
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     // Teleported home: teleToLocation's z + 5.
     assert_eq!(pos_of(&world, golem), Some((home.0, home.1, home.2 + 5)));
     assert!(!running(&world, golem), "and walks again");

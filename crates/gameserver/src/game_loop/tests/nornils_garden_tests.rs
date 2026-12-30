@@ -1,14 +1,11 @@
 //! Nornil's Garden, from the Boz Core to the death of Spicula Zero.
 
-use super::ai_others_tests::first_talk;
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::instance_script_tests::door_open;
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{MATE, PLAYER, mate_on, npc_here, open_chat, ti_world};
 
 const SCRIPT: &str = "NornilsGarden";
 const Q10387: &str = "Q10387_SoullessOne";
@@ -55,7 +52,7 @@ pub(super) fn enter() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut rx) = ti_world(95);
     world.cfg.general.instance_finish_time_min = 5;
     let core = npc_here(&mut world, 33781);
-    first_talk(&mut world, core);
+    open_chat(&mut world, core);
     drain(&mut rx);
     event(&mut world, core, SCRIPT, "enterInstance");
     assert!(any_html(&mut rx).contains("not the party leader"));

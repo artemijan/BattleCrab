@@ -7,10 +7,9 @@ use super::clan_airship_tests::{
     LEADER, SHIP_INFO, captain, fixture, ship_state, summoned_and_docked,
 };
 use super::freya_line_tests::{feed_kegor, to_the_mine};
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
 use crate::game_loop::space::position::set_position;
+use crate::game_loop::testutils::story::{PLAYER, give_quest, kill, npc_here, ti_world};
 
 fn timer_armed(world: &World, script: &str, event: &str, npc: i32) -> bool {
     world.script_timers.has_on_npc(script, event, npc)

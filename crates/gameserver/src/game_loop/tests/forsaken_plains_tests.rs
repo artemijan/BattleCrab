@@ -2,8 +2,8 @@
 //! (10401, 10782), Eblune's and Novian's quests after them (10402, 10403,
 //! 10709; 10783, 10784) and Paterson's repeatable hunt (747).
 
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, stand_at, ti_world};
 
 const Q747: &str = "Q00747_DefendingTheForsakenPlains";
 const Q10401: &str = "Q10401_KekropusLetterDecodingTheBadge";
@@ -22,12 +22,6 @@ const CONTROL_DEVICE: i32 = 33961;
 const AKUM: i32 = 27504;
 const CURSED_AKUM: i32 = 27520;
 const EMBRYO_PREDATOR: i32 = 27539;
-
-pub(super) fn stand_at(world: &mut World, npc: i32) {
-    let (x, y, z) = crate::game_loop::space::position::pos_of(world, npc).unwrap();
-    let me = world.position_mut(PLAYER);
-    (me.x, me.y, me.z) = (x, y, z);
-}
 
 pub(super) fn first_of(world: &World, id: i32) -> Option<i32> {
     world.npcs_by_id.get(&id).and_then(|v| v.first().copied())

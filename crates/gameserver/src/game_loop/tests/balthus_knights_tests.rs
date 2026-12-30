@@ -2,16 +2,15 @@
 //! Cage (270), Antharas' Nest (271), the halls of the powers (272–279) and
 //! Faeron Village (280). F253.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::{pass, stand};
-use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
-use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::client::lobby::create::handle_character_create;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{
+    PLAYER, complete, give_quest, npc_here, open_chat, strike, ti_world,
+};
 use data::model::components::player::AdminFlags;
 use data::model::components::stats::Vitals;
 
@@ -85,7 +84,7 @@ fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
     }
     let friend = one(&world, id, TARTI);
     stand(&mut world, PLAYER, (179_700, 167_600, -11232));
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     let (fx, ..) = pos_of(&world, friend).unwrap();
     assert!(fx > 179_400, "Tarti comes along: {fx}");
     let heard = drain(&mut rx);
@@ -100,7 +99,7 @@ fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10552), Some(5));
     assert_eq!(phase(&world), Some("2"));
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
@@ -117,7 +116,7 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
         npc_do_die(&mut world, oid, PLAYER);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10553), Some(3));
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     let dragons = alive(&world, id, 24097);
     assert_eq!(dragons.len(), 4);
     drain(&mut rx);
@@ -140,7 +139,7 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
         combat::npc_receive_damage(&mut world, dragon, PLAYER, 1.0, combat::DamageHit::SKILL);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10553), Some(4));
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     assert_eq!(instance_of(&world, PLAYER), 0);
     game_loop::death::handle_appearing(&mut world, 1);
     let mccoy = npc_here(&mut world, 34383);
@@ -167,7 +166,7 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
     let stig = one(&world, id, STIG);
     let (x, y, z) = pos_of(&world, stig).unwrap();
     stand(&mut world, PLAYER, (x + 60, y, z));
-    first_talk(&mut world, stig);
+    open_chat(&mut world, stig);
     assert!(any_html(&mut rx).contains("Antharas hasn't appeared yet"));
     let before = alive(&world, id, GEM_DRAGON);
     menu(&mut world, PLAYER, stig, 10555, 1);
@@ -183,14 +182,14 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
             // Of level 1 against his 85, it misses most of its blows.
             let mut shouts = false;
             for _ in 0..120 {
-                pass(&mut world, 1);
+                pass_with_sweeps(&mut world, 1);
                 shouts |= says(&drain(&mut rx), 1_803_456);
             }
             assert!(shouts, "it goes for Stig");
         }
         seen.push(fresh);
         strike(&mut world, fresh, 0.0);
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         if world
             .objects
             .get_component::<Vitals>(&fresh)
@@ -199,7 +198,7 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
             npc_do_die(&mut world, fresh, PLAYER);
         }
         if n < 5 {
-            pass(&mut world, 5);
+            pass_with_sweeps(&mut world, 5);
         }
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(3));
@@ -214,21 +213,21 @@ fn breathe(world: &mut World, id: i32) {
 /// The whole charge, for a knight of `class` whose friend is `friend`.
 fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, weapon: i32) {
     let (mut world, mut rx, id) = charge(class, race);
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     assert!(alive(&world, id, KNIGHT).is_empty() && alive(&world, id, GEM_DRAGON).is_empty());
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     let dragon = one(&world, id, ANTHARAS);
     assert_eq!(alive(&world, id, friend).len(), 1);
     let fighter = one(&world, id, friend);
-    first_talk(&mut world, fighter);
+    open_chat(&mut world, fighter);
     assert_eq!(any_html(&mut rx), "", "in the midst of the fight");
     let full = hp(&world, dragon);
-    pass(&mut world, 34);
+    pass_with_sweeps(&mut world, 34);
     assert!(hp(&world, dragon) < full, "the friends strike him");
     let mut young = false;
     let mut bombers = false;
     for _ in 0..130 {
-        pass(&mut world, 1);
+        pass_with_sweeps(&mut world, 1);
         young |= alive(&world, id, 24090).len() == 9 && alive(&world, id, KNIGHT).len() == 9;
         bombers |= alive(&world, id, 24098).len() == 9;
         if alive(&world, id, ANTHARAS).is_empty() {
@@ -240,7 +239,7 @@ fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, wea
         alive(&world, id, ANTHARAS).is_empty(),
         "he changes his shape"
     );
-    pass(&mut world, 7);
+    pass_with_sweeps(&mut world, 7);
     assert_eq!(alive(&world, id, friend).len(), 1);
     assert!(
         alive(&world, id, 34374 + i32::from(friend == 34374)).is_empty(),
@@ -250,40 +249,40 @@ fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, wea
     assert!(super::crystal_caverns_tests::targetable(&world, calls));
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(3));
     drain(&mut rx);
-    pass(&mut world, 12);
+    pass_with_sweeps(&mut world, 12);
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(cond));
     assert_eq!(alive(&world, id, HERPHAH).len(), 1);
 
     let (x, y, z) = pos_of(&world, calls).unwrap();
     stand(&mut world, PLAYER, (x + 40, y, z));
     drain(&mut rx);
-    first_talk(&mut world, calls);
+    open_chat(&mut world, calls);
     assert!(any_html(&mut rx).contains("ask=10555&reply=1"));
     menu(&mut world, PLAYER, calls, 10555, 1);
     assert_eq!(item_count(&world, PLAYER, weapon), 1);
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(14));
     menu(&mut world, PLAYER, calls, 10555, 1);
     assert_eq!(item_count(&world, PLAYER, weapon), 1, "one only");
-    pass(&mut world, 6);
+    pass_with_sweeps(&mut world, 6);
     assert!(alive(&world, id, friend).is_empty());
 
     breathe(&mut world, id);
-    pass(&mut world, 7);
+    pass_with_sweeps(&mut world, 7);
     assert_eq!(alive(&world, id, 24098).len(), 14, "his bombers");
-    pass(&mut world, 15);
+    pass_with_sweeps(&mut world, 15);
     assert!(alive(&world, id, 24098).is_empty(), "they blow up");
     breathe(&mut world, id);
     breathe(&mut world, id);
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     assert!(alive(&world, id, OTHER_SHAPE).is_empty());
     assert!(alive(&world, id, STIG).is_empty() && alive(&world, id, TARTI).is_empty());
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(15));
 
     let herphah = one(&world, id, HERPHAH);
     super::crystal_caverns_tests::step_to(&mut world, herphah);
-    first_talk(&mut world, herphah);
+    open_chat(&mut world, herphah);
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(16));
-    pass(&mut world, 8);
+    pass_with_sweeps(&mut world, 8);
     assert_eq!(instance_of(&world, PLAYER), 0);
     assert_eq!(item_count(&world, PLAYER, weapon), 0);
 }
@@ -303,11 +302,11 @@ fn a_seer_charges_at_antharas() {
 #[test]
 fn antharas_may_fall_without_his_breath() {
     let (mut world, _rx, id) = charge(146, 1);
-    pass(&mut world, 180);
+    pass_with_sweeps(&mut world, 180);
     let dragon = one(&world, id, OTHER_SHAPE);
     npc_do_die(&mut world, dragon, PLAYER);
     give_item(&mut world, PLAYER, 999_001, 48197, 1);
-    pass(&mut world, 5);
+    pass_with_sweeps(&mut world, 5);
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(15));
     game_loop::space::instances::exit(&mut world, PLAYER);
     assert_eq!(item_count(&world, PLAYER, 48197), 0);
@@ -337,7 +336,7 @@ fn the_halls_of_the_powers_awaken_a_balthus_knight() {
             .unwrap();
         super::crystal_caverns_tests::step_to(&mut world, keeper);
         drain(&mut rx);
-        first_talk(&mut world, keeper);
+        open_chat(&mut world, keeper);
         let mut page = any_html(&mut rx);
         assert!(!page.is_empty(), "{class}");
         let next = format!("awakening_symbol{button}.htm");
@@ -367,7 +366,7 @@ fn faeron_village_awakens_an_ertheia() {
         let navari = one(&world, id, 34394);
         super::crystal_caverns_tests::step_to(&mut world, navari);
         drain(&mut rx);
-        first_talk(&mut world, navari);
+        open_chat(&mut world, navari);
         let page = any_html(&mut rx);
         assert!(page.contains(&format!("reply={reply}")), "{page}");
         drain(&mut rx);
@@ -388,21 +387,21 @@ fn faeron_village_awakens_an_ertheia() {
 fn stig_and_tarti_know_how_far_the_knight_is() {
     let (mut world, mut rx) = knight(191, 6, Q10552);
     let tarti = npc_here(&mut world, 34359);
-    pass(&mut world, 3);
+    pass_with_sweeps(&mut world, 3);
     let seen = drain(&mut rx);
     assert!(says(&seen, 1_717_898), "Tarti is worried");
     equip_test_item(&mut world);
-    first_talk(&mut world, tarti);
+    open_chat(&mut world, tarti);
     let seen = drain(&mut rx);
     assert!(says(&seen, 1_803_458), "Hydro Attack for the seer");
     let stig = npc_here(&mut world, 34361);
-    first_talk(&mut world, stig);
+    open_chat(&mut world, stig);
     assert!(!any_html(&mut rx).contains("ask=-10552"));
     complete(&mut world, Q10552);
     game_loop::helpers::set_player_var(&mut world, PLAYER, "BALTHUS_PHASE", "3".to_string());
-    first_talk(&mut world, stig);
+    open_chat(&mut world, stig);
     assert!(any_html(&mut rx).contains("ask=-10552"));
-    first_talk(&mut world, tarti);
+    open_chat(&mut world, tarti);
     assert!(any_html(&mut rx).contains("hunt it down at once"));
 }
 

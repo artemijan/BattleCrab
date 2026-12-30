@@ -1,10 +1,9 @@
 //! Fortuna, wave by wave, and For Forgotten Heroes (10304) in it.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
+use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat, ti_world};
 use data::model::components::player::AdminFlags;
 
 const SCRIPT: &str = "Fortuna";
@@ -41,7 +40,7 @@ fn party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     }
     make_party(&mut world, &PARTY, LootRule::FindersKeepers);
     let izael = npc_here(&mut world, 32894);
-    first_talk(&mut world, izael);
+    open_chat(&mut world, izael);
     (world, rx, izael)
 }
 
@@ -115,7 +114,7 @@ fn coming_back() {
         game_loop::space::instances::exit(&mut world, PLAYER);
         game_loop::death::handle_appearing(&mut world, 1);
         assert_eq!(instance_of(&world, PLAYER), 0);
-        first_talk(&mut world, izael);
+        open_chat(&mut world, izael);
         event(&mut world, izael, SCRIPT, button);
         assert_eq!(instance_of(&world, PLAYER), id, "{button}");
         pass(&mut world, 20);

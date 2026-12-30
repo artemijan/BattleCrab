@@ -29,7 +29,6 @@ fn use_item(world: &mut World, object_id: i32) {
 
 #[test]
 fn disarm_takes_the_weapon_for_the_buff() {
-    use super::skill_shield_tests::gear;
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let _other = ingame_caster(&mut world, 2, OTHER, 50, 0);

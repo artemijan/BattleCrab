@@ -1,14 +1,14 @@
 //! Baylor's prison (instance 166) and Fioren's quest about him (180).
 
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{RAID, alive, appear, give_quest, raid};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, give_quest, npc_here, raid, talk_page,
+};
 use data::model::components::combat::CoreAiDisabled;
 use network::server_packets::sm_ids;
 
@@ -167,7 +167,7 @@ fn whoever_comes_back_comes_to_the_fight() {
 
 #[test]
 fn q180_is_done_once() {
-    let (mut world, mut rx) = super::talking_island_tests::ti_world(96);
+    let (mut world, mut rx) = crate::game_loop::testutils::story::ti_world(96);
     let fioren = npc_here(&mut world, 33044);
     event(&mut world, fioren, Q180, "33044-06.html");
     assert_ne!(quest_cond(&world, PLAYER, Q180), Some(1));
@@ -175,13 +175,13 @@ fn q180_is_done_once() {
     talk(&mut world, fioren, Q180);
     event(&mut world, fioren, Q180, "33044-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q180), Some(1));
-    super::talking_island_tests::kill(&mut world, BAYLOR);
-    assert!(page(&mut world, &mut rx, fioren, Q180).contains("you came, killing Baylor"));
+    crate::game_loop::testutils::story::kill(&mut world, BAYLOR);
+    assert!(talk_page(&mut world, &mut rx, fioren, Q180).contains("you came, killing Baylor"));
     assert_eq!(item_count(&world, PLAYER, 22428), 1);
     assert_eq!(item_count(&world, PLAYER, MARK), 0);
-    super::talking_island_tests::kill(&mut world, BAYLOR);
+    crate::game_loop::testutils::story::kill(&mut world, BAYLOR);
     assert_eq!(item_count(&world, PLAYER, MARK), 0);
-    assert!(page(&mut world, &mut rx, fioren, Q180).contains("Quest is completed"));
+    assert!(talk_page(&mut world, &mut rx, fioren, Q180).contains("Quest is completed"));
 }
 
 /// Round 6: the script's own party checks come before the template's — a

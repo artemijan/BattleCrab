@@ -7,8 +7,7 @@ use super::instance_zone_config_tests::instance_template;
 use super::*;
 use crate::game_loop::space::instances;
 use data::instance_data::{EnterCondition, InstanceTemplate, TemplateDoor, TemplateSpawn};
-use data::model::components::space::{InstanceDoorOpen, InstanceId};
-use data::model::door::Door;
+use data::model::components::space::InstanceId;
 use network::server_packets::sm_ids;
 
 const ZONE: i32 = 930;
@@ -83,16 +82,6 @@ fn zone_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     set_level(&mut world, PLAYER, MIN_LEVEL);
     (world, rx)
-}
-
-pub(super) fn door_open(world: &World, instance_id: i32, door_id: i32) -> bool {
-    let inst = world.instances.get(instance_id).expect("instance");
-    let oid = *inst
-        .doors
-        .iter()
-        .find(|&&oid| world.comp::<Door>(oid).door_id == door_id)
-        .expect("door copy");
-    world.comp::<InstanceDoorOpen>(oid).0
 }
 
 /// `ConditionLevel`: below `min` the whole group gets SM 2097 and nothing is

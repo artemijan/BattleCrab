@@ -1,6 +1,8 @@
 //! Worlds to test in, and the ground they stand on.
 
 use super::*;
+use commons::config::PropertiesParser;
+use data::config::flood_protector::FloodProtectorsConfig;
 
 /// `World::new` with the scripts put in (`scripts::install`), as the boot
 /// builds it. Every fixture world starts here.
@@ -598,16 +600,21 @@ pub(crate) fn teleporter_world(adena: i64) -> (World, UnboundedReceiver<bytes::B
     (world, rx)
 }
 
-pub(crate) fn door_open(world: &World, id: i32, door: i32) -> bool {
-    let doors = &world.instances.get(id).unwrap().doors;
-    doors.iter().any(|oid| {
-        world
-            .objects
-            .get_component::<model::door::Door>(oid)
-            .is_some_and(|d| d.door_id == door)
-            && world
-                .objects
-                .get_component::<data::model::components::space::InstanceDoorOpen>(oid)
-                .is_some_and(|o| o.0)
-    })
+/// Whether a door of the instance stands open. It must have the door.
+pub(crate) fn door_open(world: &World, instance: i32, door: i32) -> bool {
+    use data::model::components::space::InstanceDoorOpen;
+    let doors = &world.instances.get(instance).expect("instance").doors;
+    let oid = doors
+        .iter()
+        .find(|&&oid| world.comp::<model::door::Door>(oid).door_id == door)
+        .expect("a copy of the door");
+    world.comp::<InstanceDoorOpen>(*oid).0
+}
+
+/// Overwrite the world's flood config from an ini body, so a test sets exactly
+/// the keys it cares about and inherits Java's code defaults for the rest.
+pub(crate) fn set_flood_config(world: &mut World, ini: &str) {
+    world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
+        &PropertiesParser::from_content("FloodProtector.ini", ini),
+    );
 }

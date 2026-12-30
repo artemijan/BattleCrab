@@ -1,15 +1,15 @@
 //! The Seed of Destruction: its fortress, its state and its energy seeds, and
 //! quests 777 and 779.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::skills::trap;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, give_quest, npc_here, open_chat, raid, strike,
+};
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::ai::others::energy_seeds;
 use data::seed_of_destruction::SodPlace;
@@ -297,7 +297,7 @@ fn traps_call_the_garrison_on_players_alone() {
 
 #[test]
 fn the_tenth_tiat_opens_the_seed_for_half_a_day() {
-    let (mut world, _rx) = super::talking_island_tests::ti_world(95);
+    let (mut world, _rx) = crate::game_loop::testutils::story::ti_world(95);
     assert_eq!(world.cfg.gracia_seeds.tiat_kills, 10);
     energy_seeds::start(&mut world);
     let destruction = |world: &World| living(world, 32602).len();
@@ -340,14 +340,14 @@ fn appear_one(world: &mut World) {
 
 #[test]
 fn a_seed_is_gathered_and_grows_again() {
-    let (mut world, mut rx) = super::talking_island_tests::ti_world(95);
+    let (mut world, mut rx) = crate::game_loop::testutils::story::ti_world(95);
     energy_seeds::start(&mut world);
     let all = world.energy_seeds.len();
     let seed = living(&world, 18678)[0];
     let (x, y, z) = pos_of(&world, seed).unwrap();
     set_position(&mut world, PLAYER, (x + 30, y, z));
     drain(&mut rx);
-    first_talk(&mut world, seed);
+    open_chat(&mut world, seed);
     // Two stones, and something bursts out.
     world.force_rolls([0, 0, 0, 0]);
     game_loop::quests::dispatch::notify_skill_see(
@@ -382,7 +382,7 @@ fn a_seed_is_gathered_and_grows_again() {
 
 #[test]
 fn allenos_pays_for_tiat_and_for_her_garrison() {
-    let (mut world, _rx) = super::talking_island_tests::ti_world(92);
+    let (mut world, _rx) = crate::game_loop::testutils::story::ti_world(92);
     let allenos = npc_here(&mut world, ALLENOS);
     event(&mut world, allenos, Q777, "32526-03.htm");
     event(&mut world, allenos, Q779, "32526-03.htm");
@@ -397,7 +397,7 @@ fn allenos_pays_for_tiat_and_for_her_garrison() {
         event(&mut world, allenos, quest, "32526-06.html");
         assert_eq!(quest_cond(&world, PLAYER, quest), 1);
     }
-    super::talking_island_tests::kill(&mut world, TIAT);
+    crate::game_loop::testutils::story::kill(&mut world, TIAT);
     assert_eq!(quest_cond(&world, PLAYER, Q777), 2);
     event(&mut world, allenos, Q777, "32526-06.html");
     assert_eq!(item_count(&world, PLAYER, CHARM), 100);

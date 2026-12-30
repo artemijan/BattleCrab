@@ -4,10 +4,8 @@
 
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, complete, kill, npc_here, ti_world};
 use data::model::components::space::InMovie;
-
-pub(super) const PLAYER: i32 = 7401;
-pub(super) const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
 
 const PANTHEON: i32 = 32972;
 const THEODORE: i32 = 32975;
@@ -33,25 +31,6 @@ const Q10544: &str = "Q10544_SeekerSupplies";
 
 const SOULSHOTS: i32 = 5789;
 const BOOK: i32 = 17575;
-
-pub(super) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    set_level(&mut world, PLAYER, level);
-    (world, rx)
-}
-
-/// An NPC next to the player.
-pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-        .expect("spawned")
-}
-
-pub(super) fn complete(world: &mut World, quest: &str) {
-    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-    qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
-}
 
 /// Pantheon to Theodore (10320), Theodore to Shannon (10321). Over level 20
 /// Pantheon turns the player away.
@@ -417,12 +396,6 @@ const CELIN: i32 = 33451;
 const WALTER: i32 = 33452;
 const DEP: i32 = 33453;
 const SEBION: i32 = 32978;
-
-/// Kill `npc_id` next to the player.
-pub(super) fn kill(world: &mut World, npc_id: i32) {
-    let mob = npc_here(world, npc_id);
-    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
-}
 
 /// The master of the player's race offers the quest, another race's master
 /// does not. F80: Lakcis pays only after Mila.

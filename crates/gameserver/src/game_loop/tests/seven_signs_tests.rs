@@ -1,11 +1,11 @@
 //! The Seven Signs story: 192–198 from level 79, 10292 from 81, and the
 //! instances they pass through.
 
-use super::forsaken_plains_tests::stand_at;
-use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_by};
-use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
+use super::freya_line_tests::inner_talk;
 use super::*;
+use crate::game_loop::testutils::story::{
+    PLAYER, beside, complete, created, inner, inside, npc_here, stand_at, ti_world, warp_to_npc,
+};
 use data::model::ticks::ms_to_ticks;
 
 /// Where the player stands, x and y.
@@ -295,12 +295,12 @@ fn q198_embryo() {
     // F209: whoever's hideout closed on the fight finds Franz ready again.
     let instance = inside(&world);
     game_loop::space::instances::destroy(&mut world, instance);
-    stand_by(&mut world, wood);
+    warp_to_npc(&mut world, wood);
     talk(&mut world, wood, HIDEOUT);
     let franz = inner_talk(&mut world, 32597, Q198);
     event(&mut world, franz, Q198, "fight");
     let monster = inner(&world, EVIL_THOUGHTS)[0];
-    stand_by(&mut world, monster);
+    warp_to_npc(&mut world, monster);
     slay(&mut world, PLAYER, monster);
     assert_eq!(quest_cond(&world, PLAYER, Q198), Some(2));
     let franz = inner_talk(&mut world, 32597, Q198);
@@ -308,7 +308,7 @@ fn q198_embryo() {
     assert_eq!(item_count(&world, PLAYER, 14355), 0);
     inner_talk(&mut world, 32617, HIDEOUT);
     assert_eq!(inside(&world), 0, "Jeina lets the player out");
-    stand_by(&mut world, wood);
+    warp_to_npc(&mut world, wood);
     talk(&mut world, wood, Q198);
     assert!(quest_completed(&world, PLAYER, Q198));
     assert_eq!(item_count(&world, PLAYER, 15312), 1);
@@ -373,7 +373,7 @@ fn q10292_girl_of_doubt() {
     event(&mut world, franz, Q10292, "32597-07.html");
     inner_talk(&mut world, 32617, HIDEOUT);
 
-    stand_by(&mut world, man);
+    warp_to_npc(&mut world, man);
     talk(&mut world, man, TENT);
     let elcadia = inner_talk(&mut world, 32784, Q10292);
     event(&mut world, elcadia, Q10292, "32784-03.html");
@@ -384,7 +384,7 @@ fn q10292_girl_of_doubt() {
         slay(&mut world, PLAYER, bandit);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(4));
-    stand_by(&mut world, man);
+    warp_to_npc(&mut world, man);
     talk(&mut world, man, TENT);
     let elcadia = inner_talk(&mut world, 32784, Q10292);
     event(&mut world, elcadia, Q10292, "32784-08.html");
@@ -408,14 +408,14 @@ fn q10292_girl_of_doubt() {
 
     let hardin = beside(&mut world, 30832);
     event(&mut world, hardin, Q10292, "30832-02.html");
-    stand_by(&mut world, man);
+    warp_to_npc(&mut world, man);
     talk(&mut world, man, TENT);
     inner_talk(&mut world, 32784, Q10292);
     assert!(quest_completed(&world, PLAYER, Q10292));
     let elcadia = inner(&world, 32784)[0];
     talk(&mut world, elcadia, TENT);
     // F209: a look at the next quest does not shut the tent.
-    stand_by(&mut world, man);
+    warp_to_npc(&mut world, man);
     talk(&mut world, man, TENT);
     assert_ne!(inside(&world), 0, "the next quest starts there");
 }

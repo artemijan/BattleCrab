@@ -1,14 +1,13 @@
 //! Round 20: the small area scripts with their own file (scripts batch 14).
 //! Every roll a test depends on is pinned with `force_roll(s)`.
 
-use super::last_areas_tests::world_of;
 use super::round19_story_raid_instances_tests::script_value;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::area;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, unhurt_world};
 
 fn living(world: &World, id: i32) -> Vec<i32> {
     world
@@ -27,7 +26,7 @@ fn has_script_timer(world: &World, script: &str, event: &str, npc: i32) -> bool 
 /// and Keplon sells a stone for 10,000 adena, as his page says.
 #[test]
 fn toi_vortex_runs_on_dimensional_stones_at_ten_thousand() {
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     let vortex = npc_here(&mut world, 30952);
     give_item(&mut world, PLAYER, 999_401, 4405, 1); // Blue shard
     drain(&mut rx);
@@ -48,7 +47,7 @@ fn toi_vortex_runs_on_dimensional_stones_at_ten_thousand() {
         "the fourth floor: {x}, {y}"
     );
 
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     let keplon = npc_here(&mut world, 30949);
     give_item(&mut world, PLAYER, 999_403, 57, 15_000);
     event(&mut world, keplon, "ToIVortex", "GREEN");
@@ -64,7 +63,7 @@ fn toi_vortex_runs_on_dimensional_stones_at_ten_thousand() {
 /// even after a night kill.
 #[test]
 fn eilhalder_comes_only_at_night() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     area::eilhalder_on_day_night_change(&mut world, false);
     assert!(living(&world, area::EILHALDER).is_empty(), "not by day");
 
@@ -87,7 +86,7 @@ fn eilhalder_comes_only_at_night() {
 /// the fifth he goes elsewhere and waits again.
 #[test]
 fn rooney_is_placed_at_boot_and_moves_on() {
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     world.force_roll(0);
     crate::scripts::ai::areas::forge_of_the_gods::spawn_rooney(&mut world);
     let rooney = living(&world, 32049);
@@ -96,7 +95,7 @@ fn rooney_is_placed_at_boot_and_moves_on() {
     let (x, y, z) = pos_of(&world, rooney).unwrap();
     assert_eq!((x, y), (175_937, -112_167), "at the first spot");
 
-    super::crystal_caverns_tests::stand(&mut world, PLAYER, (x + 50, y, z));
+    crate::game_loop::testutils::stand(&mut world, PLAYER, (x + 50, y, z));
     drain(&mut rx);
     quests::handle_creature_see_sweep(&mut world);
     assert!(says(&drain(&mut rx), 1_800_886), "Welcome!");
@@ -121,7 +120,7 @@ fn rooney_is_placed_at_boot_and_moves_on() {
 /// Cruma Tower was not ported: Carsus points at the elevator every 15 s.
 #[test]
 fn carsus_points_at_the_elevator() {
-    let (mut world, mut rx) = world_of(40);
+    let (mut world, mut rx) = unhurt_world(40);
     let carsus = npc_here(&mut world, 30483);
     assert!(has_script_timer(&world, "CrumaTower", "MESSAGE", carsus));
     drain(&mut rx);
@@ -135,7 +134,7 @@ fn carsus_points_at_the_elevator() {
 /// orcs sets both whimpering, and the bribe's reward rides on the orc.
 #[test]
 fn two_frightened_orcs_whimper_each() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     let first = npc_here(&mut world, 18807);
     let second = npc_here(&mut world, 18807);
     world.force_rolls([0, 0]);
@@ -168,7 +167,7 @@ fn two_frightened_orcs_whimper_each() {
 /// the first 630 of 1000 gives the last one.
 #[test]
 fn alexandria_draws_by_the_listed_chances() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     let alexandria = npc_here(&mut world, 30098);
     for (i, (id, count)) in [
         (57, 3_550_000),
@@ -199,7 +198,7 @@ fn alexandria_draws_by_the_listed_chances() {
 #[test]
 fn the_spirits_lament_within_a_thousand() {
     let heard = |distance: i32| {
-        let (mut world, mut rx) = world_of(90);
+        let (mut world, mut rx) = unhurt_world(90);
         game_loop::npc::spawn::spawn_npc_at(
             &mut world,
             33682,
@@ -222,7 +221,7 @@ fn the_spirits_lament_within_a_thousand() {
 /// paid out coins and SP for as long as one clicked.
 #[test]
 fn merlot_takes_the_crystal_he_pays_for() {
-    let (mut world, mut rx) = world_of(99);
+    let (mut world, mut rx) = unhurt_world(99);
     let merlot = npc_here(&mut world, 34018);
     give_item(&mut world, PLAYER, 999_402, 45610, 1);
     let sp = |w: &World| w.player(PLAYER).sp;

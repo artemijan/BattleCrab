@@ -2,14 +2,14 @@
 //! with them the `TeleportZone`s, NPCs out of sight and what lies on an
 //! instance's floor.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, ti_world,
+};
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::HiddenNpc;
@@ -138,7 +138,7 @@ fn the_forgotten_temple() {
 fn adler_sends_the_finished_home() {
     let (mut world, mut rx) = ti_world(50);
     let adler = npc_here(&mut world, 32510);
-    super::talking_island_tests::complete(&mut world, Q128);
+    crate::game_loop::testutils::story::complete(&mut world, Q128);
     drain(&mut rx);
     talk(&mut world, adler, Q128);
     assert_eq!(
@@ -494,7 +494,7 @@ fn the_pailaka_under_the_castle() {
     assert_eq!(world.instances.get(id).unwrap().template_id, 80);
 
     let victim = alive(&world, id, 36562)[0];
-    first_talk(&mut world, victim);
+    open_chat(&mut world, victim);
     pass(&mut world, 118);
     assert!(monsters(&world, id).is_empty());
     pass(&mut world, 4);
@@ -585,7 +585,7 @@ fn a_wave_unbeaten_for_eight_minutes() {
     let at = pos_of(&world, victim).unwrap();
     step(&mut world, PLAYER, at);
     drain(&mut rx);
-    first_talk(&mut world, victim);
+    open_chat(&mut world, victim);
     assert!(any_html(&mut rx).contains("exit"));
     event(&mut world, victim, RUNE, "exit");
     assert_eq!(instance_of(&world, PLAYER), 0);

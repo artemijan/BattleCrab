@@ -1,17 +1,15 @@
 //! Faction amity and the Hunters Guild's dailies (665–673).
 
-use super::affect_tests::put_in_party;
-use super::level_80_tests::new_day;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::character::faction;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, kill, mate_on, new_day, npc_here, ti_world,
+};
 use data::enums::Faction;
-use data::model::components::social::Quests;
 use network::client_packets::ex_opcodes as exop;
 use network::server_packets::sm_ids;
 
-pub(super) const MATE: i32 = 7402;
 const ARCTURUS: i32 = 34267;
 const COLIN: i32 = 30703;
 const POINTS: &str = "HUNTERS_GUILD";
@@ -22,20 +20,6 @@ fn points(world: &World, player: i32) -> i32 {
 
 fn set_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, POINTS, points);
-}
-
-/// A party mate holding `quest` at `cond`, standing `offset` from the player.
-pub(super) fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
-    let p = world.position(PLAYER);
-    let (x, y, z) = (p.x + offset, p.y, p.z);
-    let _rx = ingame_player(world, 2, MATE, x, y, z);
-    set_level(world, MATE, 85);
-    let mut quests = Quests::default();
-    let qs = quests.0.entry(quest.to_string()).or_default();
-    qs.state = model::quest::state::STARTED;
-    qs.vars.insert("cond".into(), cond.to_string());
-    world.objects.add_components(&MATE, quests);
-    put_in_party(world, PLAYER, MATE);
 }
 
 fn menu(world: &mut World, npc: i32, reply: i32) {

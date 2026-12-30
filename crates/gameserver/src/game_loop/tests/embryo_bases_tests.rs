@@ -1,15 +1,13 @@
 //! The Ashen Shadow Revolutionaries (260) and the Command Post (259). F249.
 
-use super::ai_others_tests::first_talk;
-use super::crystal_caverns_tests::{MATE, arrive, pass, seven, stand, step_to, targetable};
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{alive, strike};
+use super::crystal_caverns_tests::{MATE, arrive, seven, step_to, targetable};
 use super::*;
 use crate::game_loop::combat::damage_message::is_invul;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{has_zone_flag, in_zone, revalidate_zone};
+use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat, strike};
 use data::zone_data::ZoneKind;
 use network::server_packets::ex_show_screen_message_npc_string_effect as banner;
 
@@ -46,7 +44,7 @@ fn gludin(giver: i32) -> (World, Vec<Rx>, i32, i32) {
     let (mut world, all, id, neti) = enter(103, 34095, ASHEN);
     let chest = alive(&world, id, 34101)[0];
     step_to(&mut world, chest);
-    first_talk(&mut world, chest);
+    open_chat(&mut world, chest);
     // No spy but with the one asked for.
     let rolls = [giver - 34096, 9];
     world.forced_rolls.borrow_mut().clear();
@@ -89,7 +87,7 @@ fn gludin_is_no_peace_zone() {
     // Out of town is back at the gate.
     stand(&mut world, PLAYER, (-60000, 152_746, -3100));
     revalidate_zone(&mut world, PLAYER, true);
-    pass(&mut world, 2);
+    pass_with_sweeps(&mut world, 2);
     arrive(&mut world);
     assert_eq!(
         pos_of(&world, PLAYER).map(|p| (p.0, p.1)),
@@ -112,7 +110,7 @@ fn the_captives_of_gludin() {
     let (mut world, mut all, id, neti) = gludin(34097);
     let chest = alive(&world, id, 34101)[0];
     drain(&mut all[0]);
-    first_talk(&mut world, chest);
+    open_chat(&mut world, chest);
     assert!(any_html(&mut all[0]).contains("The box is now open"));
     let captive = alive(&world, id, 34104)[0];
     assert!(!targetable(&world, captive));
@@ -120,7 +118,7 @@ fn the_captives_of_gludin() {
     // An elite soldier stays at its post.
     let soldier = alive(&world, id, 23652)[0];
     let post = pos_of(&world, soldier);
-    pass(&mut world, 60);
+    pass_with_sweeps(&mut world, 60);
     assert_eq!(pos_of(&world, soldier), post);
 
     for wave in 1..=2 {
@@ -168,7 +166,7 @@ fn the_tasks_of_gludin() {
     let altar = alive(&world, id, 34103)[0];
     let at = pos_of(&world, altar);
     step_to(&mut world, altar);
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     assert_eq!(pos_of(&world, altar), at);
     let (world, _all, id, _) = gludin(34096);
     assert!(alive(&world, id, 34102).is_empty() && alive(&world, id, 34103).is_empty());
@@ -186,7 +184,7 @@ fn height(world: &World, player: i32) -> i32 {
 #[test]
 fn the_command_post() {
     let (mut world, mut all, id, devianne) = enter(103, 34089, POST);
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     let geork = alive(&world, id, 26135)[0];
     assert!(is_invul(&world, geork) && !targetable(&world, geork));
     drain(&mut all[0]);
@@ -196,7 +194,7 @@ fn the_command_post() {
     }
     // These may live.
     assert!(!alive(&world, id, 23601).is_empty());
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     assert!(got(&mut all[0], &banner(1803018, 2, 2000, true, &[])));
     assert_eq!(status(&world, id), 2);
 
@@ -207,7 +205,7 @@ fn the_command_post() {
     for player in &inside[..5] {
         stand(&mut world, *player, FIRST_GATE);
     }
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     arrive(&mut world);
     for &player in &inside[..5] {
         assert_eq!(height(&world, player), -8092);
@@ -221,7 +219,7 @@ fn the_command_post() {
         assert!(is_invul(&world, npc) && !targetable(&world, npc));
     }
     stand(&mut world, inside[5], FIRST_GATE);
-    pass(&mut world, 7);
+    pass_with_sweeps(&mut world, 7);
     arrive(&mut world);
     assert_eq!(status(&world, id), 4, "F249");
 
@@ -249,7 +247,7 @@ fn the_command_post() {
         if cell < 3 {
             assert!(!door_open(&world, 18190102 + 2 * cell));
         }
-        pass(&mut world, 25);
+        pass_with_sweeps(&mut world, 25);
         let out: Vec<i32> = inmates(&world, ids)
             .into_iter()
             .filter(|&n| targetable(&world, n))
@@ -260,11 +258,11 @@ fn the_command_post() {
         for npc in out {
             npc_do_die(&mut world, npc, PLAYER);
         }
-        pass(&mut world, 4);
+        pass_with_sweeps(&mut world, 4);
     }
     assert_eq!(status(&world, id), 8);
     assert!(alive(&world, id, 26135).is_empty());
-    pass(&mut world, 20);
+    pass_with_sweeps(&mut world, 20);
     for (freed, x) in (34090..=34094).zip([-44020, -43922, -44014, -44120, -44072]) {
         let npc = alive(&world, id, freed)[0];
         let at = pos_of(&world, npc).unwrap();
@@ -285,17 +283,17 @@ fn the_command_post() {
     for player in inside {
         stand(&mut world, player, SECOND_GATE);
     }
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     arrive(&mut world);
     assert_eq!(height(&world, PLAYER), -6966);
     assert_eq!(status(&world, id), 8);
     for gate in [FIRST_GATE, SECOND_GATE] {
         stand(&mut world, late, gate);
-        pass(&mut world, 4);
+        pass_with_sweeps(&mut world, 4);
         arrive(&mut world);
     }
     assert_eq!(height(&world, late), -6966, "F249");
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     assert_eq!(status(&world, id), 9);
     let boss = alive(&world, id, 26136);
     assert_eq!(boss.len(), 1);
@@ -310,7 +308,7 @@ fn the_command_post() {
 #[test]
 fn the_watch_outlives_who_began_it() {
     let (mut world, _all, id, _) = enter(103, 34089, POST);
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     crate::game_loop::space::instances::exit(&mut world, PLAYER);
     arrive(&mut world);
     for npc in [23595, 23596, 23597, 23600] {
@@ -318,6 +316,6 @@ fn the_watch_outlives_who_began_it() {
             npc_do_die(&mut world, oid, MATE);
         }
     }
-    pass(&mut world, 4);
+    pass_with_sweeps(&mut world, 4);
     assert_eq!(status(&world, id), 2, "F249");
 }

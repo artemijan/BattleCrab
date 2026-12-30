@@ -6,10 +6,10 @@
 //! daily (491); the Judicator transfer (61), the Varka and Ketra dailies
 //! (764, 765) and Rooney's lavasauruses (901).
 
-use super::fields_of_massacre_tests::letter;
-use super::forsaken_plains_tests::stand_at;
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{
+    PLAYER, kill, kill_until, letter, npc_here, stand_at, ti_world,
+};
 
 const Q13: &str = "Q00013_ParcelDelivery";
 const Q119: &str = "Q00119_LastImperialPrince";
@@ -502,17 +502,6 @@ const Q10370: &str = "Q10370_MenacingTimes";
 const Q10371: &str = "Q10371_GraspThyPower";
 const Q10372: &str = "Q10372_PurgatoryVolvere";
 const GERKENSHTEIN: i32 = 33648;
-
-/// Kills `npc_id` until the quest leaves `cond` (the drops are rolled).
-pub(crate) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
-    for _ in 0..2000 {
-        if quest_cond(world, PLAYER, quest) != Some(cond) {
-            return;
-        }
-        kill(world, npc_id);
-    }
-    panic!("{quest} stuck at cond {cond}");
-}
 
 /// 10370 → 10371 → 10372 for a human Duelist. F200: no step is skipped,
 /// the 10371 reward is paid once, and Andrei pays only the stones offered.

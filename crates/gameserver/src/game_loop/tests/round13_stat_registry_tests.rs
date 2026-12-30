@@ -147,8 +147,7 @@ fn a_negative_max_cp_heal_takes_cp_away() {
 #[test]
 fn an_amount_less_stat_buff_still_lands() {
     const NOTE: i32 = 9835;
-    let skills = super::effect_scope_tests::skills_from_xml(
-        "amount_less_buff",
+    let skills = crate::game_loop::testutils::skills_from_xml(
         r#"<list><skill id="9835" toLevel="1" name="Note">
             <operateType>A2</operateType>
             <abnormalTime>4</abnormalTime>

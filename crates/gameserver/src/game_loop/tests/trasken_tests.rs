@@ -2,10 +2,6 @@
 
 use super::anakim_and_lilith_tests::gather;
 use super::beleth_tests::living;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here};
-use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::in_zone;
@@ -15,6 +11,9 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, SPOT, appear, give_quest, new_day, npc_here, raid, strike, talk_page,
+};
 use crate::scripts::ai::bosses::trasken::{admin_abort, admin_respawn};
 
 const SCRIPT: &str = "Trasken";
@@ -168,7 +167,7 @@ fn daichir_lets_a_raid_in() {
 #[test]
 fn the_heart_of_trasken_and_q759() {
     let (mut world, mut rx, daichir) = cave();
-    assert!(page(&mut world, &mut rx, daichir, Q759).contains("98 or above"));
+    assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("98 or above"));
     set_level(&mut world, PLAYER, 99);
     talk(&mut world, daichir, Q759);
     event(
@@ -215,7 +214,7 @@ fn the_heart_of_trasken_and_q759() {
     }
 
     set_position(&mut world, PLAYER, SPOT);
-    assert!(page(&mut world, &mut rx, daichir, Q759).contains("Did it go well"));
+    assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("Did it go well"));
     drain(&mut rx);
     event(
         &mut world,
@@ -224,9 +223,9 @@ fn the_heart_of_trasken_and_q759() {
         "daichir_priest_of_earth_q0759_16.htm",
     );
     assert!(any_html(&mut rx).contains("Splendid"), "F231");
-    assert!(page(&mut world, &mut rx, daichir, Q759).contains("daily quest"));
+    assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("daily quest"));
     new_day(&mut world, Q759);
-    assert!(page(&mut world, &mut rx, daichir, Q759).contains("Are you ready"));
+    assert!(talk_page(&mut world, &mut rx, daichir, Q759).contains("Are you ready"));
 
     assert!(admin_respawn(&mut world).contains("has been respawned"));
     assert_eq!(status(&world), 0);

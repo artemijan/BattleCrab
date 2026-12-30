@@ -1,12 +1,11 @@
 //! Round 20: Dragon Valley and the small areas — the page NPCs and the
 //! monsters of `scripts/ai/areas/area_npcs.rs` / `scripts/ai/areas/area_monsters.rs`.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::dispatch::notify_kill;
 use crate::game_loop::skills::abnormal::has_buff;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, ti_world};
 use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
@@ -146,7 +145,7 @@ fn a_crystal_elsewhere_has_no_page() {
         let crystal =
             crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 32652, x + 50, y, z, 0).unwrap();
         drain(&mut rx);
-        first_talk(&mut world, crystal);
+        open_chat(&mut world, crystal);
         let expected = page.map(|page| {
             dist_page(
                 &format!("data/scripts/ai/areas/MithrilMines/MithrilMinesTeleporter/{page}"),

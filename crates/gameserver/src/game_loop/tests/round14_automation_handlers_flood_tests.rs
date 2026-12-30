@@ -2,7 +2,6 @@
 //! refusal replies and double charges, and the bypass registry's lower-cased
 //! lookup.
 
-use super::flood_tests::set_flood_config;
 use super::*;
 use crate::game_loop::automation::{play, use_items};
 use crate::game_loop::client::flood;

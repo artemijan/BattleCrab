@@ -1,8 +1,5 @@
 //! Kelbim in the Atelia Castle, the Teleport Devices, and quest 10841.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, npc_here};
-use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -10,6 +7,9 @@ use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE as CASTLE}
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::npc::minions::is_raid_minion;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, casts, give_quest, npc_here, open_chat, raid, strike,
+};
 
 const DEVICE: i32 = 34052;
 const EXIT: i32 = 34053;
@@ -68,7 +68,7 @@ fn the_device_lets_a_raid_in() {
     let (mut world, mut rx, device) = fortress();
     grand_boss::resolve_at_boot(&mut world);
     assert!(world.geo.doors.is_open(DOOR), "F242");
-    first_talk(&mut world, device);
+    open_chat(&mut world, device);
     assert!(any_html(&mut rx).contains("Script Kelbim"));
     let refusal = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
         drain(rx);
@@ -139,7 +139,7 @@ fn kelbim_calls_his_guards_and_falls() {
     let exit = living(&world, EXIT)[0];
     let at = pos_of(&world, exit).unwrap();
     set_position(&mut world, PLAYER, at);
-    first_talk(&mut world, exit);
+    open_chat(&mut world, exit);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -55_730);
     pass(&mut world, 1801);
     appear(&mut world);

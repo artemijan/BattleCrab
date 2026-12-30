@@ -2,10 +2,9 @@
 //! 10789–10791) and the Forest of the Dead (mages: 10411–10413; Ertheia:
 //! 10792–10794), with 31, 761 and 762.
 
-use super::fields_of_massacre_tests::letter;
-use super::forsaken_plains_tests::{first_of, stand_at};
-use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
+use super::forsaken_plains_tests::first_of;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
 
 const Q10408: &str = "Q10408_KekropusLetterTheSwampOfScreams";
 const Q10409: &str = "Q10409_ASuspiciousVagabondInTheSwamp";

@@ -1,16 +1,12 @@
 //! The Seed of Hellfire's first quests (10381–10384) and the Temple of Tauti.
 
-use super::ai_others_tests::first_talk;
-use super::instance_script_tests::door_open;
-use super::level_74_to_79_tests::kill_until;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
-use data::model::command_channel::CommandChannel;
-use data::model::components::player::AdminFlags;
-use data::model::components::social::Quests;
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, casts, complete, give_quest, kill_until, npc_here, open_chat, raid,
+    strike, talk_page, ti_world,
+};
 
 const SCRIPT: &str = "TautiWarzone";
 const KEUCEREUS: i32 = 32548;
@@ -24,74 +20,8 @@ const Q10381: &str = "Q10381_ToTheSeedOfHellfire";
 const Q10382: &str = "Q10382_DayOfLiberation";
 const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
-/// Two parties of seven, the least the extreme temple takes.
-pub(super) const RAID: [i32; 14] = [
-    PLAYER, 7_901, 7_902, 7_903, 7_904, 7_905, 7_906, 7_911, 7_912, 7_913, 7_914, 7_915, 7_916,
-    7_917,
-];
-
 fn cond(world: &World, quest: &str) -> Option<i32> {
     quest_cond(world, PLAYER, quest)
-}
-
-pub(super) fn alive(world: &World, id: i32, npc: i32) -> Vec<i32> {
-    let inst = world.instances.get(id).unwrap();
-    inst.npcs
-        .iter()
-        .copied()
-        .filter(|&o| {
-            game_loop::npc::npc_id_of(world, o) == Some(npc)
-                && !game_loop::helpers::is_dead(world, o)
-        })
-        .collect()
-}
-
-/// A command channel of fourteen before Sizrak, none of whom can be hurt.
-pub(super) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, rx) = ti_world(97);
-    world.cfg.general.instance_finish_time_min = 5;
-    let p = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
-    for (i, &mate) in RAID.iter().enumerate().skip(1) {
-        let _rx = ingame_player(&mut world, i as u32 + 1, mate, p.0, p.1, p.2);
-        set_level(&mut world, mate, 97);
-    }
-    for member in RAID {
-        let flags = AdminFlags {
-            undying: true,
-            ..Default::default()
-        };
-        world.objects.add_components(&member, flags);
-    }
-    make_party(&mut world, &RAID[..7], LootRule::FindersKeepers);
-    make_party(&mut world, &RAID[7..], LootRule::FindersKeepers);
-    let party =
-        |world: &World, of: i32| game_loop::party::command_channel::party_id_of(world, of).unwrap();
-    let mut channel = CommandChannel::new(PLAYER, party(&world, PLAYER), 97);
-    channel.parties.push(party(&world, RAID[7]));
-    world.command_channels.insert(1, channel);
-    let sizrak = npc_here(&mut world, SIZRAK);
-    (world, rx, sizrak)
-}
-
-pub(super) fn appear(world: &mut World) {
-    for client in 1..=RAID.len() as u32 {
-        game_loop::death::handle_appearing(world, client);
-    }
-}
-
-pub(super) fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str) {
-    let mut quests = Quests::default();
-    let qs = quests.0.entry(quest.to_string()).or_default();
-    qs.state = model::quest::state::STARTED;
-    qs.vars.insert("cond".into(), cond.into());
-    world.objects.add_components(&player, quests);
-}
-
-/// The player's blow that leaves `ratio` of the HP.
-pub(super) fn strike(world: &mut World, npc: i32, ratio: f64) {
-    let vitals = world.vitals_mut(npc);
-    vitals.cur_hp = f64::from(vitals.max_hp) * ratio;
-    combat::npc_receive_damage(world, npc, PLAYER, 1.0, combat::DamageHit::SKILL);
 }
 
 /// A mark from everyone, and the level of the temple in question.
@@ -121,35 +51,6 @@ fn enter(
     event(world, sizrak, SCRIPT, button);
     assert_eq!(item_count(world, PLAYER, mark), 1);
     assert_eq!(item_count(world, last, mark), 0);
-}
-
-/// The boss's casts over `seconds`, the raid keeping `off` from him, or
-/// standing where it is.
-pub(super) fn casts(world: &mut World, boss: i32, off: Option<i32>, seconds: u64) -> Vec<i32> {
-    let mut seen = Vec::new();
-    let casting_now = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::combat::Casting>(&boss)
-            .map(|c| c.0.skill_id)
-    };
-    // One begun before does not count.
-    let mut casting = casting_now(world);
-    for _ in 0..seconds * 10 {
-        if let Some(off) = off {
-            let (x, y, z) = game_loop::space::position::pos_of(world, boss).unwrap();
-            for member in RAID {
-                game_loop::space::position::set_position(world, member, (x + off, y, z));
-            }
-        }
-        advance_world(world, 1);
-        let now = casting_now(world);
-        if now != casting {
-            seen.extend(now);
-            casting = now;
-        }
-    }
-    seen
 }
 
 /// Through the hall and Zahak's guard, up to Tauti with the axe; returns him.
@@ -182,13 +83,13 @@ fn storm(
     };
     at(world, (-147682, 174400, -10872));
     drain(rx);
-    first_talk(world, device);
+    open_chat(world, device);
     assert!(any_html(rx).contains("need a key"));
     let zahak = alive(world, id, 19266)[0];
     npc_do_die(world, zahak, PLAYER);
     assert_eq!(ground_items_of(world, KEY), 1);
     give_item(world, PLAYER, 990_002, KEY, 1);
-    first_talk(world, device);
+    open_chat(world, device);
     assert!(any_html(rx).contains("useKey"));
     event(world, device, SCRIPT, "useKey");
     assert_eq!(item_count(world, PLAYER, KEY), 0);
@@ -301,7 +202,7 @@ fn q10381_to_the_seed_of_hellfire() {
 fn q10383_fergasons_offer() {
     let (mut world, mut rx) = ti_world(97);
     let [sizrak, aku, fergason] = [SIZRAK, AKU, FERGASON].map(|n| npc_here(&mut world, n));
-    assert!(page(&mut world, &mut rx, sizrak, Q10383).contains("prerequisite"));
+    assert!(talk_page(&mut world, &mut rx, sizrak, Q10383).contains("prerequisite"));
     complete(&mut world, Q10381);
     talk(&mut world, sizrak, Q10383);
     event(&mut world, sizrak, Q10383, "sofa_sizraku_q10383_03.html");
@@ -313,7 +214,7 @@ fn q10383_fergasons_offer() {
         Q10383,
         "maestro_ferguson_q10383_04.html",
     );
-    assert!(page(&mut world, &mut rx, aku, Q10383).contains("not enough"));
+    assert!(talk_page(&mut world, &mut rx, aku, Q10383).contains("not enough"));
     give_item(&mut world, PLAYER, 990_001, 34958, 19);
     kill_until(&mut world, Q10383, 23229, 2);
     event(

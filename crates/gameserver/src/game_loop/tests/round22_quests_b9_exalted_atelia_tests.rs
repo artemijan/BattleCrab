@@ -1,9 +1,8 @@
 //! Round 22 parity: quests batch 9, the Exalted road and the Atelia/Kamael
 //! story.
 
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::give_quest;
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, ti_world};
 use network::server_packets::quest_sounds;
 
 const Q10812: &str = "Q10812_FacingSadness";

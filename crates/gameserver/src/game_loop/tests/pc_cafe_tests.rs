@@ -417,9 +417,8 @@ fn the_pc_cafe_block_is_read_from_premium_system_ini() {
     assert_eq!(cfg.pc_cafe_low_exp_kills_chance, 60);
 }
 
-fn premium_config(name: &str, files: &[(&str, &str)]) -> data::config::premium::PremiumConfig {
-    super::misc_tests::with_datapack_root(
-        name,
+fn premium_config(_name: &str, files: &[(&str, &str)]) -> data::config::premium::PremiumConfig {
+    crate::game_loop::testutils::with_datapack_files(
         files,
         data::config::premium::PremiumConfig::load_from,
     )

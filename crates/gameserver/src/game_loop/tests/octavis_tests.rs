@@ -1,16 +1,14 @@
 //! Orbis Temple's arena (instances 180 and 181), Lydia, and her quests (10351,
 //! 10354, 10704).
 
-use super::ai_others_tests::first_talk;
-use super::instance_script_tests::door_open;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, npc_here};
-use super::tauti_tests::{RAID, alive, appear, casts, give_quest, raid, strike};
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{
+    PLAYER, RAID, appear, casts, complete, give_quest, npc_here, open_chat, raid, strike, talk_page,
+};
 
 const SCRIPT: &str = "OctavisWarzone";
 const LYDIA: i32 = 32892;
@@ -188,7 +186,7 @@ fn the_common_arena_and_q10351() {
     // picks a skill: against the real clock this test failed one hour in four.
     world.forced_now_millis = Some(IN_GAME_NOON);
     let lydia = npc_here(&mut world, LYDIA);
-    assert!(page(&mut world, &mut rx, lydia, Q10351).contains("Decaying Darkness"));
+    assert!(talk_page(&mut world, &mut rx, lydia, Q10351).contains("Decaying Darkness"));
     complete(&mut world, Q10318);
     talk(&mut world, lydia, Q10351);
     event(&mut world, lydia, Q10351, "32892-08.html");
@@ -197,7 +195,7 @@ fn the_common_arena_and_q10351() {
     give_quest(&mut world, RAID[13], Q10351, "1");
 
     drain(&mut rx);
-    first_talk(&mut world, lydia);
+    open_chat(&mut world, lydia);
     assert!(any_html(&mut rx).contains("fight Octavis"));
     event(&mut world, lydia, SCRIPT, "reenterInstance");
     assert_eq!(instance_of(&world, PLAYER), 0);

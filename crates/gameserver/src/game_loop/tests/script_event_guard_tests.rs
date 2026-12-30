@@ -2,7 +2,6 @@
 //! page that carries its button, the tutorial window only what its page
 //! offered, and no script shows a page the client made up.
 
-use super::flood_tests::set_flood_config;
 use super::*;
 use crate::game_loop::quests::{self, process_script_event};
 use data::model::components::player::{LastFolkNpc, LastQuestNpc};

@@ -1,8 +1,8 @@
 //! Romp's bingo, Stolen Dignity (386), and Wilbert's card game, Seductive
 //! Whispers (663).
 
-use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
 
 const Q386: &str = "Q00386_StolenDignity";
 const Q663: &str = "Q00663_SeductiveWhispers";

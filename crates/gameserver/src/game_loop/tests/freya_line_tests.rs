@@ -2,9 +2,10 @@
 //! the Mithril Mine and the Ice Queen's Castle, the fight with Freya and its
 //! two quests (10286, 10287), and Fade to Black (10289).
 
-use super::level_81_tests::created;
-use super::talking_island_tests::{PLAYER, complete, kill, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{
+    PLAYER, beside, complete, created, inner, inside, kill, ti_world, warp_to_npc,
+};
 use data::model::components::space::InMovie;
 use game_loop::space::instances;
 
@@ -21,52 +22,10 @@ const BATTLE: &str = "IceQueensCastleBattle";
 const Q10288: &str = "Q10288_SecretMission";
 const Q10289: &str = "Q10289_FadeToBlack";
 
-/// A new NPC wherever the player now stands.
-pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
-    let (x, y, z) = at(world, PLAYER);
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 30, y, z, 0).expect("spawned")
-}
-
-pub(super) fn stand_by(world: &mut World, npc: i32) {
-    let (x, y, z) = at(world, npc);
-    game_loop::death::teleport_player(world, PLAYER, x + 30, y, z);
-    game_loop::death::handle_appearing(world, 1);
-}
-
-pub(super) fn seconds(world: &mut World, s: u64) {
-    advance_ticks(world, data::model::ticks::ms_to_ticks(s * 1000));
-}
-
-/// The player's instance, 0 outside.
-pub(super) fn inside(world: &World) -> i32 {
-    game_loop::helpers::instance_of(world, PLAYER)
-}
-
-/// The live NPCs of `npc_id` in the player's instance.
-pub(super) fn inner(world: &World, npc_id: i32) -> Vec<i32> {
-    let Some(instance) = world.instances.get(inside(world)) else {
-        return Vec::new();
-    };
-    let mut npcs: Vec<i32> = instance
-        .npcs
-        .iter()
-        .copied()
-        .filter(|&o| {
-            game_loop::npc::npc_id_of(world, o) == Some(npc_id)
-                && world
-                    .objects
-                    .get_component::<Vitals>(&o)
-                    .is_some_and(|v| !v.dead)
-        })
-        .collect();
-    npcs.sort_unstable();
-    npcs
-}
-
 /// Walks up to the instance's `npc_id` and opens `script` there.
 pub(super) fn inner_talk(world: &mut World, npc_id: i32, script: &str) -> i32 {
     let npc = inner(world, npc_id)[0];
-    stand_by(world, npc);
+    warp_to_npc(world, npc);
     talk(world, npc, script);
     npc
 }
@@ -92,7 +51,7 @@ fn q10283_request_of_ice_merchant() {
     let jinia = npcs_of(&mut world, JINIA);
     assert_eq!(jinia.len(), 1, "one Jinia at a time");
     let jinia = jinia[0];
-    stand_by(&mut world, jinia);
+    warp_to_npc(&mut world, jinia);
     talk(&mut world, jinia, Q10283);
     event(&mut world, jinia, Q10283, "32760-04.html");
     assert!(quest_completed(&world, PLAYER, Q10283));
@@ -104,10 +63,10 @@ fn q10283_request_of_ice_merchant() {
     // F207: the sculpture is free again as soon as she has answered.
     created(&mut world, Q10283);
     set_level(&mut world, PLAYER, 82);
-    stand_by(&mut world, rafforty);
+    warp_to_npc(&mut world, rafforty);
     event(&mut world, rafforty, Q10283, "32020-03.htm");
     event(&mut world, rafforty, Q10283, "32020-07.htm");
-    stand_by(&mut world, kier);
+    warp_to_npc(&mut world, kier);
     event(&mut world, kier, Q10283, "spawn");
     assert_eq!(npcs_of(&mut world, JINIA).len(), 2);
     seconds(&mut world, 6);
@@ -133,7 +92,7 @@ pub(super) fn to_the_mine(world: &mut World) {
     instances::exit(world, PLAYER);
     seconds(world, 2);
     assert_eq!(inside(world), 0);
-    stand_by(world, rafforty);
+    warp_to_npc(world, rafforty);
     talk(world, rafforty, "JiniaGuildHideout1");
     assert_ne!(inside(world), 0, "F207: back in at cond 2");
     let jinia = inner_talk(world, JINIA, Q10284);
@@ -200,7 +159,7 @@ fn q10284_acquisition_of_divine_sword() {
     assert_eq!(quest_cond(&world, PLAYER, Q10284), Some(6), "F207");
     seconds(&mut world, 4);
     assert!(says(&drain(&mut rx), 1801099), "Kegor's thanks");
-    stand_by(&mut world, kegor);
+    warp_to_npc(&mut world, kegor);
     game_loop::quests::dispatch::notify_first_talk(&mut world, 1, PLAYER, kegor, 18846);
     assert!(quest_completed(&world, PLAYER, Q10284));
     assert_eq!(item_count(&world, PLAYER, ADENA), 296_425);
@@ -245,14 +204,14 @@ fn q10285_meeting_sirra() {
     event(&mut world, jinia, Q10285, "32760-02.html");
     let kegor = inner_talk(&mut world, 32761, Q10285);
     event(&mut world, kegor, Q10285, "32761-02.html");
-    stand_by(&mut world, jinia);
+    warp_to_npc(&mut world, jinia);
     event(&mut world, jinia, Q10285, "32760-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10285), Some(5));
     assert_eq!(inner(&world, 32762).len(), 1, "Sirra");
 
     instances::exit(&mut world, PLAYER);
     seconds(&mut world, 2);
-    stand_by(&mut world, rafforty);
+    warp_to_npc(&mut world, rafforty);
     talk(&mut world, rafforty, "JiniaGuildHideout2");
     assert_eq!(quest_cond(&world, PLAYER, Q10285), Some(5), "F207: kept");
     assert_eq!(inner(&world, 32762).len(), 1, "F207: Sirra is back");
@@ -282,7 +241,7 @@ fn q10285_meeting_sirra() {
     assert_eq!(inner(&world, 18847).len(), 1, "Freya");
     let soldier = inner(&world, 18848)[0];
     drain(&mut rx);
-    stand_by(&mut world, soldier);
+    warp_to_npc(&mut world, soldier);
     game_loop::quests::dispatch::handle_creature_see_sweep(&mut world);
     assert!(says(&drain(&mut rx), 1801096), "the soldier's blessing");
     let aggro = world.comp::<model::npc::AggroList>(soldier);
@@ -414,7 +373,7 @@ fn q10286_the_hideout() {
 
     instances::exit(&mut world, PLAYER);
     seconds(&mut world, 2);
-    stand_by(&mut world, rafforty);
+    warp_to_npc(&mut world, rafforty);
     talk(&mut world, rafforty, "JiniaGuildHideout3");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(3), "F208: kept");
     let sirra = inner_talk(&mut world, 32762, Q10286);
@@ -452,7 +411,7 @@ fn q10287_story_of_those_left() {
     assert_eq!(quest_cond(&world, PLAYER, Q10287), Some(5));
     event(&mut world, jinia, Q10287, "32760-06.html");
     assert_eq!(inside(&world), 0, "F208: the button works");
-    stand_by(&mut world, rafforty);
+    warp_to_npc(&mut world, rafforty);
     event(&mut world, rafforty, Q10287, "57");
     assert!(!quest_completed(&world, PLAYER, Q10287));
     event(&mut world, rafforty, Q10287, "14219");
@@ -523,10 +482,10 @@ fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     event(world, gate, BATTLE, enter);
     assert_ne!(inside(world), 0, "in the castle");
     let sirra = inner(world, 32762)[0];
-    stand_by(world, sirra);
+    warp_to_npc(world, sirra);
     event(world, sirra, BATTLE, "openDoor");
     fight_on(world, 61);
-    stand_by(world, sirra);
+    warp_to_npc(world, sirra);
     event(world, sirra, BATTLE, "portInside");
     // The stage's wave brings one Glacier (as many as the status); it casts
     // Ice Stone on itself 21.4 s later and dies, and its replacement comes
@@ -662,7 +621,7 @@ fn the_fight_with_freya() {
             .contains_key(&freya),
         "Kegor is after her"
     );
-    stand_by(&mut world, kegor);
+    warp_to_npc(&mut world, kegor);
     assert!(first_page(&mut world, &mut rx, kegor, 18851).is_empty());
     event(&mut world, kegor, BATTLE, "killFreya");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(6), "F208: alive");
@@ -670,7 +629,7 @@ fn the_fight_with_freya() {
     game_loop::npc::death::npc_do_die(&mut world, freya, kegor);
     fight_on(&mut world, 1);
     let kegor = inner(&world, 18851)[0];
-    stand_by(&mut world, kegor);
+    warp_to_npc(&mut world, kegor);
     assert!(first_page(&mut world, &mut rx, kegor, 18851).contains("killFreya"));
     assert!(
         instances::instance_time(&mut world, PLAYER, 139).is_some(),

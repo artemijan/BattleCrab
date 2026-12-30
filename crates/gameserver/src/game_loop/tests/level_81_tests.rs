@@ -1,16 +1,10 @@
 //! Levels 81–82: Kahman's Queen Shyeed (146), Kintaijin's Stakato Nest
 //! hunts (240, 310) and Freya's soul cloak (10502).
 
-use super::level_74_to_79_tests::kill_until;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
-
-/// A quest state left CREATED, as by an earlier talk while eligible: the
-/// start button then reaches the script's own checks.
-pub(super) fn created(world: &mut World, quest: &str) {
-    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-    qs.0.entry(quest.to_string()).or_default().state = model::quest::state::CREATED;
-}
+use crate::game_loop::testutils::story::{
+    PLAYER, complete, created, kill, kill_until, npc_here, ti_world,
+};
 
 const Q146: &str = "Q00146_TheZeroHour";
 

@@ -1,14 +1,12 @@
 //! Nightmare Kamaloka (258), the Chambers of Delusion (127–132) and Dark Cloud
 //! Mansion (9). F247.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::{alive, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, strike, ti_world};
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
 
@@ -366,7 +364,7 @@ fn the_dark_cloud_mansion() {
     let click = |world: &mut World, npc_id: i32| {
         let npc = alive(world, id, npc_id)[0];
         step_to(world, PLAYER, npc);
-        first_talk(world, npc);
+        open_chat(world, npc);
     };
 
     // The start, the hall, the healers, the hall again.
@@ -397,12 +395,12 @@ fn the_dark_cloud_mansion() {
         if turn == 2 {
             let wrong = *stones.iter().find(|&&s| value(&world, s) == 4).unwrap();
             step_to(&mut world, PLAYER, wrong);
-            first_talk(&mut world, wrong);
+            open_chat(&mut world, wrong);
             assert_eq!(golems(&world).iter().sum::<usize>(), 1);
         }
         let right = *stones.iter().find(|&&s| value(&world, s) == turn).unwrap();
         step_to(&mut world, PLAYER, right);
-        first_talk(&mut world, right);
+        open_chat(&mut world, right);
     }
     assert_eq!(status(&world), 5);
     assert!(alive(&world, id, 32324).is_empty());

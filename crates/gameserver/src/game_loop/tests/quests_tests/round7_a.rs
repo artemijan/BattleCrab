@@ -1,8 +1,8 @@
 //! Round 7 parity (quests batch 1: Kekropus' letters 40–76, 10736, 10737), on the real
 //! templates and htmls.
 
-use super::super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
+use crate::game_loop::testutils::story::{PLAYER, complete, npc_here, ti_world};
 
 /// A quest state in CREATED, as a talk to the quest's NPC leaves it.
 fn create_quest(world: &mut World, quest: &str) {

@@ -1,11 +1,9 @@
 //! Round 20 parity: the Talking Island folk, the walkers and the small
 //! shouters elsewhere (El, the Mystic Tavern employees).
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{SPOT, npc_here, ti_world};
-
 use super::*;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{SPOT, npc_here, open_chat, ti_world};
 use data::model::npc::{Npc, Talkable};
 
 const TAVERN_LINES: [i32; 14] = [
@@ -45,7 +43,7 @@ fn the_tavern_employees_call_to_all_who_see_them() {
         Some(Talkable(false))
     ));
     drain(&mut rx);
-    first_talk(&mut world, near);
+    open_chat(&mut world, near);
     assert!(any_html(&mut rx).is_empty(), "no chat window");
     game_loop::npc::death::despawn_npc_by_oid(&mut world, near);
 

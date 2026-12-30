@@ -13,34 +13,6 @@ use data::model::skill::effects::SkillEffect;
 const CASTER: i32 = 9501;
 const CID: u32 = 1;
 
-/// Run `load` on a throwaway datapack root (ending in `/`, as the loaders
-/// expect) that holds `xml` as the only file of `dir`. `name` keeps two tests'
-/// roots apart.
-pub(super) fn with_datapack_file<T>(
-    name: &str,
-    dir: &str,
-    xml: &str,
-    load: impl FnOnce(&str) -> T,
-) -> T {
-    let root = std::env::temp_dir().join(format!("l2r_{name}_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join(dir)).unwrap();
-    std::fs::write(root.join(dir).join("test.xml"), xml).unwrap();
-    let out = load(&format!("{}/", root.display()));
-    let _ = std::fs::remove_dir_all(&root);
-    out
-}
-
-/// The skills of one made-up `<list>`, through the real loader.
-pub(super) fn skills_from_xml(name: &str, xml: &str) -> data::skill_data::SkillData {
-    with_datapack_file(
-        name,
-        data::skill_data::SKILLS_DIR,
-        xml,
-        data::skill_data::SkillData::load_from,
-    )
-}
-
 /// The `Heal` powers of an effect list, in order: a fixture that gives each
 /// effect its own power can name exactly which ones loaded.
 pub(super) fn heal_powers(effects: &[SkillEffect]) -> Vec<f64> {
@@ -62,7 +34,6 @@ pub(super) fn heal_powers(effects: &[SkillEffect]) -> Vec<f64> {
 #[test]
 fn each_scope_loads_into_its_own_list() {
     let skills = skills_from_xml(
-        "effect_scopes",
         r#"<list><skill id="9952" toLevel="1" name="Scoped">
             <operateType>A2</operateType>
             <effects><effect name="Heal"><power>1</power></effect></effects>

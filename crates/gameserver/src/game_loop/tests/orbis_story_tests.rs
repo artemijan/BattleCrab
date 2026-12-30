@@ -1,14 +1,12 @@
 //! The Garden of Genesis' and the Fairy Settlement's other dailies, and the
 //! way to the Orbis Temple: quests 462, 465, 468, 469, 749 and 10315–10318.
 
-use super::hunters_guild_tests::{MATE, mate_on};
-use super::isle_of_souls_tests::kill_rolling;
-use super::level_74_to_79_tests::kill_until;
-use super::level_80_tests::new_day;
-use super::penny_missions_tests::page;
-use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, complete, kill, kill_rolling, kill_until, mate_on, new_day, npc_here, talk_page,
+    ti_world,
+};
 
 const LYDIA: i32 = 32892;
 const OPERA: i32 = 32946;
@@ -57,9 +55,9 @@ fn q468_and_q469_garden_dailies() {
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(2));
         event(&mut world, npc, quest, &format!("{id}-06.html"));
         assert_eq!(item_count(&world, PLAYER, 30385), before + 2);
-        assert!(page(&mut world, &mut rx, npc, quest).contains(done));
+        assert!(talk_page(&mut world, &mut rx, npc, quest).contains(done));
         new_day(&mut world, quest);
-        assert!(page(&mut world, &mut rx, npc, quest).contains(&format!("{id}-02.htm")));
+        assert!(talk_page(&mut world, &mut rx, npc, quest).contains(&format!("{id}-02.htm")));
     }
 }
 
@@ -80,7 +78,7 @@ fn q465_we_are_friends() {
     for marks in 1..=2 {
         let freed = npc_here(&mut world, 32923);
         game_loop::npc::set_npc_title(&mut world, freed, name.clone());
-        assert!(page(&mut world, &mut rx, freed, Q465).contains("32923-02.html"));
+        assert!(talk_page(&mut world, &mut rx, freed, Q465).contains("32923-02.html"));
         event(&mut world, freed, Q465, "32923-02.html");
         event(&mut world, freed, Q465, "32923-02.html");
         assert_eq!(item_count(&world, PLAYER, 17377), marks);
@@ -128,7 +126,7 @@ fn q749_ties_with_the_guardians() {
     };
     let flood = "fairy_civilian_quest_q0773_10.htm";
 
-    assert!(page(&mut world, &mut rx, npc, Q749).contains("reply=1"));
+    assert!(talk_page(&mut world, &mut rx, npc, Q749).contains("reply=1"));
     event(&mut world, npc, Q749, "quest_accept");
     rafini(&mut world, npc, 22);
     assert_eq!(quest_cond(&world, PLAYER, Q749), Some(1), "not trusted yet");
@@ -167,7 +165,7 @@ fn q749_ties_with_the_guardians() {
 fn q10315_to_q10317() {
     let (mut world, mut rx) = ti_world(95);
     let [slaski, opera, lydia] = [32893, OPERA, LYDIA].map(|n| npc_here(&mut world, n));
-    assert!(page(&mut world, &mut rx, slaski, Q10315).contains("level 90"));
+    assert!(talk_page(&mut world, &mut rx, slaski, Q10315).contains("level 90"));
     complete(&mut world, Q10307);
     talk(&mut world, slaski, Q10315);
     event(&mut world, slaski, Q10315, "32893-04.htm");

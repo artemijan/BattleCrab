@@ -1,14 +1,14 @@
 //! The instances of the past (241, 111, 112) and the Nursery (171), with the
 //! quests that open a subclass and a dual class (10385, 10472). F246.
 
-use super::ai_others_tests::first_talk;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
-use super::tauti_tests::{alive, give_quest, strike};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::despawn_npc_by_oid, death::npc_do_die};
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::testutils::story::{
+    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, ti_world,
+};
 use data::model::components::combat::TargetRef;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InMovie;
@@ -140,7 +140,7 @@ fn the_red_thread_of_fate() {
     for (place, gift, next) in [(33788, 36071, 15), (33787, 36070, 16)] {
         let npc = npc_here(&mut world, place);
         drain(&mut rx);
-        first_talk(&mut world, npc);
+        open_chat(&mut world, npc);
         assert!(any_html(&mut rx).contains("LEVEL"), "F246: {place}");
         use_on(&mut world, gift, npc);
         assert_eq!(
@@ -170,12 +170,12 @@ fn the_red_thread_of_fate() {
         all.into_iter().flatten().copied().collect()
     };
     assert_eq!(messengers(&world).len(), 1);
-    first_talk(&mut world, altar);
+    open_chat(&mut world, altar);
     assert_eq!(messengers(&world).len(), 1, "one at a time");
     let gone = messengers(&world)[0];
     despawn_npc_by_oid(&mut world, gone);
     step(&mut world, PLAYER, altar_at);
-    first_talk(&mut world, altar);
+    open_chat(&mut world, altar);
     let messenger = messengers(&world)[0];
     npc_do_die(&mut world, messenger, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(17));
@@ -224,14 +224,14 @@ fn the_red_thread_of_fate() {
     game_loop::space::instances::exit(&mut world, PLAYER);
     arrive(&mut world);
     step(&mut world, PLAYER, SPOT);
-    first_talk(&mut world, tree);
+    open_chat(&mut world, tree);
     let id = arrive(&mut world);
     assert_ne!(id, 0, "F246: the way back in");
     assert_eq!(alive(&world, id, 33751).len(), 1);
     let knight = alive(&world, id, 33751)[0];
     step_to(&mut world, knight);
     drain(&mut rx);
-    first_talk(&mut world, knight);
+    open_chat(&mut world, knight);
     assert!(any_html(&mut rx).contains("Red Thread"));
     event(&mut world, knight, Q10385, "movieQuest");
     assert_eq!(
@@ -318,10 +318,10 @@ fn encroaching_shadows() {
     for (i, master) in round.into_iter().enumerate() {
         step(&mut world, PLAYER, SPOT);
         let out_of_turn = npc_here(&mut world, round[(i + 1) % 8]);
-        first_talk(&mut world, out_of_turn);
+        open_chat(&mut world, out_of_turn);
         assert_eq!(quest_cond(&world, PLAYER, Q10472), Some(8 + i as i32));
         let npc = npc_here(&mut world, master);
-        first_talk(&mut world, npc);
+        open_chat(&mut world, npc);
         assert_eq!(
             quest_cond(&world, PLAYER, Q10472),
             Some(9 + i as i32),
@@ -564,7 +564,7 @@ fn the_nursery() {
     };
     step_to(&mut world, tie);
     drain(&mut rx);
-    first_talk(&mut world, tie);
+    open_chat(&mut world, tie);
     assert!(any_html(&mut rx).contains("startGame"));
     event(&mut world, tie, SCRIPT, "calculatePoints");
     assert_eq!(var(&world, tie, "GAME_STAGE"), 0);
@@ -587,7 +587,7 @@ fn the_nursery() {
         if energy(&world) != [false; 3] {
             let points = var(&world, tie, "GAME_POINTS");
             step_to(&mut world, tie);
-            first_talk(&mut world, tie);
+            open_chat(&mut world, tie);
             let more = var(&world, tie, "GAME_POINTS") - points;
             assert!([40, 60, 80].contains(&more), "{more}");
             assert_eq!(energy(&world), [false; 3]);
@@ -640,7 +640,7 @@ fn the_nursery() {
     assert_eq!(item_count(&world, PLAYER, 17610), 0);
     step_to(&mut world, tie);
     drain(&mut rx);
-    first_talk(&mut world, tie);
+    open_chat(&mut world, tie);
     assert!(any_html(&mut rx).contains("calculatePoints"));
     event(&mut world, tie, SCRIPT, "calculatePoints");
     assert_eq!(item_count(&world, PLAYER, 17602), 400);

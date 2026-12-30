@@ -1,12 +1,9 @@
 //! The ceremony in Ancient Arcan City, the guards of the castles, and what an
 //! open item window keeps one from. F258.
 
-use super::crystal_caverns_tests::stand;
-use super::last_areas_tests::world_of;
-use super::talking_island_tests::{PLAYER, SPOT, npc_here};
-
 use super::*;
 use crate::game_loop::npc::spawn::spawn_npc_at;
+use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, unhurt_world};
 use data::model::components::combat::{Immobilized, SeesSilentMove};
 use data::model::components::commerce::EnchantRequest;
 use data::model::npc::AggroList;
@@ -27,7 +24,7 @@ fn hit(world: &mut World, npc: i32, times: usize) {
 
 #[test]
 fn arcan_holds_its_ceremony_every_other_half_hour() {
-    let (mut world, mut rx) = world_of(99);
+    let (mut world, mut rx) = unhurt_world(99);
     crate::scripts::ai::areas::ancient_city_arcan::arcan_city::start(&mut world);
     stand(&mut world, PLAYER, (207_559, 86_429, -1000));
     game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
@@ -50,7 +47,7 @@ fn arcan_holds_its_ceremony_every_other_half_hour() {
 
 #[test]
 fn some_see_through_silent_movement() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     for (npc, sees) in [(22750, true), (25882, true), (20001, false)] {
         let npc = npc_here(&mut world, npc);
         assert_eq!(world.objects.has_component::<SeesSilentMove>(&npc), sees);
@@ -59,7 +56,7 @@ fn some_see_through_silent_movement() {
 
 #[test]
 fn castle_guards_stand_fast_and_spare_other_defenders() {
-    let (mut world, _rx) = world_of(80);
+    let (mut world, _rx) = unhurt_world(80);
     for (guard, fast) in [(35010, false), (35011, false), (35012, true), (35013, true)] {
         let guard = npc_here(&mut world, guard);
         assert_eq!(world.objects.has_component::<Immobilized>(&guard), fast);
@@ -75,7 +72,7 @@ fn castle_guards_stand_fast_and_spare_other_defenders() {
 
 #[test]
 fn an_open_item_window_holds_one_back() {
-    let (mut world, mut rx) = world_of(80);
+    let (mut world, mut rx) = unhurt_world(80);
     let keeper = spawn_npc_at(&mut world, 30005, SPOT.0 + 30, SPOT.1, SPOT.2, 0).unwrap();
     give_item(&mut world, PLAYER, 999_400, 57, 1000);
     let mut deposit = |world: &mut World| {

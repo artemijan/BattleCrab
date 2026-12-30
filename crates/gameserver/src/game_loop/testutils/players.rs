@@ -506,3 +506,23 @@ pub(crate) fn class_id(world: &World, player: i32) -> i32 {
 pub(crate) fn player(world: &World, player: i32) -> &Player {
     world.player(player)
 }
+
+pub(crate) fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
+    set_position(world, player, at);
+    world.set_player_region(player, data::model::region::region_of(at.0, at.1, at.2));
+}
+
+/// Drop two players into one party directly — the invite/accept packet dance
+/// is exercised in `social_tests`; here only the resulting state matters.
+pub(crate) fn put_in_party(world: &mut World, leader: i32, member: i32) {
+    use data::model::components::social::PartyRef;
+    use data::model::party::{LootRule, Party};
+
+    let party_id = world.next_party_id;
+    world.next_party_id += 1;
+    let mut party = Party::new(leader, LootRule::FindersKeepers, 0);
+    party.members.push(member);
+    world.parties.insert(party_id, party);
+    world.objects.add_components(&leader, PartyRef(party_id));
+    world.objects.add_components(&member, PartyRef(party_id));
+}
